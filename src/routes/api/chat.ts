@@ -1670,6 +1670,25 @@ export const Route = createFileRoute("/api/chat")({
               RICH_RESPONSE_REQUEST.test(lastText);
             const useRichInteractiveCatalog =
               clientTool === "study" || RICH_INTERACTIVE_REQUEST.test(lastText);
+            // A greeting needs no external account access. Avoid loading every
+            // connected tool schema and reserving a second model call for it.
+            // This only skips connector discovery; normal auth, quota and
+            // per-request cost enforcement still run on the standard chat path.
+            const simpleGreeting =
+              /^(?:hi|hello|hey|hey there|hello there|hi there|good morning|good afternoon|good evening)[!?.\s]*$/i.test(
+                lastText.trim(),
+              );
+            // These complete, literal requests need no connected account data.
+            // Keep ambiguous follow-ups and all external-data requests on the
+            // normal planner path, with its existing authorization and budget.
+            const selfContainedTurn =
+              simpleGreeting ||
+              /^(?:reply|respond)(?: with)? exactly\s*:\s*[^\r\n]{1,240}$/i.test(lastText.trim()) ||
+              /^(?:(?:what is|what's|calculate|compute)\s+)?[-+]?\d+(?:\.\d+)?(?:\s*[+*/×÷-]\s*[-+]?\d+(?:\.\d+)?)+\s*[?!.]?$/i.test(
+                lastText.trim(),
+              );
+            const followupInstruction =
+              ingress.voice || selfContainedTurn ? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS;
             const body: Record<string, unknown> = {
               model,
               stream: true,
@@ -1718,7 +1737,6 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\n--- Conversation goal set by the user ---\n${goal}\n--- End goal ---\nWork toward this goal in each reply. When it looks complete, say so plainly and suggest what is left, if anything.`
                       : "") +
                     voiceStyle +
-                    (ingress.voice ? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS) +
                     memoryBlock +
                     (conversationSummary?.block ?? "") +
                     projectBlock +
@@ -1733,12 +1751,14 @@ export const Route = createFileRoute("/api/chat")({
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
-                    browserEvidenceReservation,
+                    browserEvidenceReservation +
+                    followupInstruction,
                 },
                 ...transformed,
               ],
             };
-            const browserEvidenceEnd = String((body.messages as ChatMsg[])[0].content).length;
+            const browserEvidenceEnd =
+              String((body.messages as ChatMsg[])[0].content).length - followupInstruction.length;
             const browserEvidenceStart = browserEvidenceEnd - browserEvidenceReservation.length;
             // Cost control: cap output length per mode from the router config.
             if (routeDecision.maxOutputTokens > 0) {
@@ -1782,23 +1802,6 @@ export const Route = createFileRoute("/api/chat")({
             //
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
-            // A greeting needs no external account access. Avoid loading every
-            // connected tool schema and reserving a second model call for it.
-            // This only skips connector discovery; normal auth, quota and
-            // per-request cost enforcement still run on the standard chat path.
-            const simpleGreeting =
-              /^(?:hi|hello|hey|hey there|hello there|hi there|good morning|good afternoon|good evening)[!?.\s]*$/i.test(
-                lastText.trim(),
-              );
-            // These complete, literal requests need no connected account data.
-            // Keep ambiguous follow-ups and all external-data requests on the
-            // normal planner path, with its existing authorization and budget.
-            const selfContainedTurn =
-              simpleGreeting ||
-              /^(?:reply|respond)(?: with)? exactly\s*:\s*[^\r\n]{1,240}$/i.test(lastText.trim()) ||
-              /^(?:(?:what is|what's|calculate|compute)\s+)?[-+]?\d+(?:\.\d+)?(?:\s*[+*/×÷-]\s*[-+]?\d+(?:\.\d+)?)+\s*[?!.]?$/i.test(
-                lastText.trim(),
-              );
             const selectedHostedTool = explicitHostedTool ? clientTool : null;
             const googleContext =
               !explicitBrowser &&
@@ -2031,6 +2034,24 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
             if (freeHeadroom && !freeConnectorBudget) {
+              // Follow-up suggestions are optional metadata. Never sacrifice the
+              // primary answer or mandatory context to reserve space for them.
+              const withFollowups = estimateProviderInput(
+                prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
+              );
+              if (
+                followupInstruction &&
+                freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128)
+              ) {
+                const initialSystem = (body.messages as ChatMsg[])[0];
+                for (const system of new Set([initialSystem, finalMessages[0]])) {
+                  if (typeof system.content !== "string") continue;
+                  const end = browserEvidenceEnd + followupInstruction.length;
+                  if (system.content.slice(browserEvidenceEnd, end) === followupInstruction)
+                    system.content =
+                      system.content.slice(0, browserEvidenceEnd) + system.content.slice(end);
+                }
+              }
               // The complete input is mandatory; the answer's maximum length is
               // not. A short turn must not require enough headroom for the full
               // mode ceiling. The atomic admission gate still rechecks usage.
