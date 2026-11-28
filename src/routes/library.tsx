@@ -1985,68 +1985,6 @@ function LibraryPage() {
               </div>
             </section>
 
-            {(filter !== "all" || sourceFilter !== "all" || dateFilter !== "all" || query) && (
-              <div className="spec400-filter-chips" aria-label="Active filters">
-                {filter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setFilter("all")}
-                  >
-                    <span className="truncate">Type: {filter}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {sourceFilter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setSourceFilter("all")}
-                  >
-                    <span className="truncate">Source: {sourceFilter}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {dateFilter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setDateFilter("all")}
-                  >
-                    <span className="truncate">Last {dateFilter} days</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {query && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setQuery("")}
-                  >
-                    <span className="truncate">Search: {query}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-w-full"
-                  onClick={() => {
-                    setFilter("all");
-                    setSourceFilter("all");
-                    setDateFilter("all");
-                    setQuery("");
-                    setFolderScope("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              </div>
-            )}
             <div className="kova-file-filters" role="group" aria-label="Library filters">
               {filters.map((item) => (
                 <button
