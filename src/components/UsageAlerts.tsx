@@ -71,8 +71,8 @@ function meters(usage: PlanUsageDto): Meter[] {
     ["images", "Daily image usage", usage.images, DAILY_IMAGE_LIMIT_BY_TIER[usage.tier]],
     ["uploads", "Daily upload usage", usage.uploads, DAILY_UPLOAD_LIMIT_BY_TIER[usage.tier]],
   ] as const) {
-    if (count === null || !Number.isFinite(count) || count < 0 || !Number.isFinite(cap) || cap <= 0)
-      continue;
+    if (typeof count !== "number" || !Number.isFinite(count) || count < 0) continue;
+    if (!Number.isFinite(cap) || cap <= 0) continue;
     const percent = Math.min(100, Math.floor((count * 100) / cap));
     values.push({
       id,
