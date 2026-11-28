@@ -19,3 +19,10 @@ export function registerAndDisposeAnalysisContainer(
   operations: AnalysisCleanupOperations,
   container: string,
 ): Promise<void>;
+
+export function registerAndDisposeAnalysisContainers(
+  operations: AnalysisCleanupOperations & {
+    enqueueBatch: (containers: string[]) => Promise<unknown>;
+  },
+  containers: string[],
+): Promise<void>;

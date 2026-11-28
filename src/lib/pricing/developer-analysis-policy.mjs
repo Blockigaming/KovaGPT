@@ -123,8 +123,9 @@ function cleanupCandidates(output) {
       /^ci_[A-Za-z0-9_-]{1,180}$/.test(item.id) &&
       typeof item.container_id === "string" &&
       /^cntr_[A-Za-z0-9_-]{1,180}$/.test(item.container_id)
-    ) ids.add(item.container_id);
-    if (ids.size > 1) break;
+    )
+      ids.add(item.container_id);
+    if (ids.size >= 256) break;
   }
   return [...ids];
 }
@@ -161,8 +162,12 @@ export async function readDeveloperAnalysisResponse(
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
-    const outcomes = await Promise.allSettled(containers.map(async (container) => dispose(container)));
-    if (outcomes.some((outcome) => outcome.status === "rejected"))
-      throw new Error("developer_analysis_cleanup_unavailable");
+    if (containers.length) {
+      try {
+        await dispose(containers);
+      } catch {
+        throw new Error("developer_analysis_cleanup_unavailable");
+      }
+    }
   }
 }

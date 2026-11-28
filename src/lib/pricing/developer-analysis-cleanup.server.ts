@@ -5,7 +5,7 @@ import {
   analysisCleanupReady,
   deleteObservedAnalysisContainer,
   attemptAnalysisCleanup,
-  registerAndDisposeAnalysisContainer,
+  registerAndDisposeAnalysisContainers,
   type AnalysisCleanupOperations,
 } from "./developer-analysis-cleanup.mjs";
 
@@ -31,7 +31,11 @@ function operations() {
     if (result.error) throw new Error("developer_analysis_cleanup_unavailable");
     return result.data;
   }
-  const ops: AnalysisCleanupOperations = {
+  const ops: AnalysisCleanupOperations & {
+    enqueueBatch: (containers: string[]) => Promise<unknown>;
+  } = {
+    enqueueBatch: (containers) =>
+      rpc("enqueue_developer_analysis_cleanup_batch_v2", { p_containers: containers }),
     enqueue: (container) =>
       rpc("enqueue_developer_analysis_cleanup_v1", { p_container: container }),
     claim: (container) => rpc("claim_developer_analysis_cleanup_v1", { p_container: container }),
@@ -47,10 +51,12 @@ function operations() {
 }
 
 export async function prepareDeveloperAnalysisCleanup() {
+  if (runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_BATCH_SCHEMA_READY") !== "true")
+    throw new Error("developer_analysis_cleanup_unavailable");
   const { ops, health } = operations();
   if (!analysisCleanupReady(await health()))
     throw new Error("developer_analysis_cleanup_unavailable");
-  return (container: string) => registerAndDisposeAnalysisContainer(ops, container);
+  return (containers: string[]) => registerAndDisposeAnalysisContainers(ops, containers);
 }
 
 // Maintenance remains available even when new analysis is disabled. Bounded

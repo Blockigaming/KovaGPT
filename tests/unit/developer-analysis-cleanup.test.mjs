@@ -8,6 +8,7 @@ import {
   attemptAnalysisCleanup,
   deleteObservedAnalysisContainer,
   registerAndDisposeAnalysisContainer,
+  registerAndDisposeAnalysisContainers,
 } from "../../src/lib/pricing/developer-analysis-cleanup.mjs";
 
 const key = "fixture-key-not-a-real-provider-key";
@@ -172,4 +173,66 @@ test("register first, retain failed deletions and never dispose across credentia
     ),
     /cleanup_unavailable/,
   );
+});
+
+test("batch registration persists all observed IDs and never overwrites a conflicting binding", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec("create role anon;create role authenticated;create role service_role bypassrls;");
+    await db.exec(await readFile("supabase/pending/developer_analysis_cleanup_v1.sql", "utf8"));
+    await db.exec(
+      await readFile("supabase/pending/developer_analysis_cleanup_batch_v2.sql", "utf8"),
+    );
+    const batch = async (ids, b = binding) =>
+      (await db.query("select enqueue_developer_analysis_cleanup_batch_v2($1,$2) result", [ids, b]))
+        .rows[0].result;
+    await db.exec("set role authenticated");
+    await assert.rejects(batch([id]), /permission denied/);
+    await db.exec("reset role;set role service_role");
+    assert.equal(await batch([id], other), true);
+    assert.equal(await batch([id, "cntr_second", "cntr_third"]), false);
+    assert.equal(await batch(["cntr_second", "cntr_third"]), true);
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int n from developer_analysis_cleanup_v1 where credential_binding=$1",
+          [binding],
+        )
+      ).rows[0].n,
+      2,
+    );
+    for (const ids of [
+      [],
+      [id, id],
+      ["invalid"],
+      Array.from({ length: 257 }, (_, i) => "cntr_" + i),
+    ])
+      await assert.rejects(batch(ids), /cleanup_invalid/);
+  } finally {
+    await db.close();
+  }
+});
+test("multi-ID cleanup persists before deletion and limits synchronous calls to two", async () => {
+  const calls = [];
+  const ids = [id, "cntr_second", "cntr_third"];
+  const ops = {
+    enqueueBatch: async (values) => (calls.push(["batch", ...values]), true),
+    claim: async (container) => ({ container_id: container, lease_token: lease }),
+    dispose: async (container) => {
+      calls.push(["delete", container]);
+    },
+    finish: async () => true,
+  };
+  await registerAndDisposeAnalysisContainers(ops, ids);
+  assert.deepEqual(calls, [
+    ["batch", ...ids],
+    ["delete", id],
+    ["delete", "cntr_second"],
+  ]);
+  calls.length = 0;
+  await assert.rejects(
+    registerAndDisposeAnalysisContainers({ ...ops, enqueueBatch: async () => false }, ids),
+    /cleanup_unavailable/,
+  );
+  assert.deepEqual(calls, []);
 });

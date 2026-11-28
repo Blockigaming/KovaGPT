@@ -57,7 +57,9 @@ test("response cleanup completes before returning", async () => {
     Response.json(value),
     ["test"],
     "public",
-    async (container) => deleted.push(container),
+    async (containers) => {
+      deleted.push(...containers);
+    },
   );
   assert.deepEqual(deleted, ["cntr_test"]);
   assert.equal(result.text, "Result.");
@@ -73,12 +75,22 @@ test("rejected or incomplete receipts still clean up identified containers", asy
   ]) {
     const deleted = [];
     await assert.rejects(
-      readDeveloperAnalysisResponse(Response.json({ ...value, output }), ["test"], "public",
-        async (id) => deleted.push(id)),
+      readDeveloperAnalysisResponse(
+        Response.json({ ...value, output }),
+        ["test"],
+        "public",
+        async (ids) => {
+          deleted.push(...ids);
+        },
+      ),
       /developer_analysis_invalid/,
     );
-    assert.deepEqual(deleted, output.length === 2 && output[1]?.container_id === "cntr_second"
-      ? ["cntr_test", "cntr_second"] : ["cntr_test"]);
+    assert.deepEqual(
+      deleted,
+      output.length === 2 && output[1]?.container_id === "cntr_second"
+        ? ["cntr_test", "cntr_second"]
+        : ["cntr_test"],
+    );
   }
 });
 
@@ -93,9 +105,16 @@ test("cleanup attempts are bounded and ignore untyped or invalid IDs", async () 
   ];
   const deleted = [];
   await assert.rejects(
-    readDeveloperAnalysisResponse(Response.json({ ...value, output }), ["test"], "public",
-      async (id) => { deleted.push(id); if (id === "cntr_test") throw new Error("secret"); }),
+    readDeveloperAnalysisResponse(
+      Response.json({ ...value, output }),
+      ["test"],
+      "public",
+      async (ids) => {
+        deleted.push(...ids);
+        throw new Error("secret");
+      },
+    ),
     /developer_analysis_cleanup_unavailable/,
   );
-  assert.deepEqual(deleted, ["cntr_test", "cntr_second"]);
+  assert.deepEqual(deleted, ["cntr_test", "cntr_second", "cntr_third"]);
 });

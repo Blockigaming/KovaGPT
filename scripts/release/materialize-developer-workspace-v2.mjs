@@ -24,6 +24,7 @@ const names = [
   "developer_conversation_compaction_v1",
   "developer_analysis_cleanup_v1",
   "developer_limit_alerts_v1",
+  "developer_analysis_cleanup_batch_v2",
 ];
 for (const name of names) {
   const source = await readFile(resolve(root, "supabase/pending", name + ".sql"), "utf8");

@@ -968,6 +968,7 @@ test("analysis file quotes bind expanded data and require the same ownership and
       KOVA_DEVELOPER_WORKSPACE_V2: "true",
       KOVA_DEVELOPER_ANALYSIS_ENABLED: "true",
       KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY: "true",
+      KOVA_DEVELOPER_ANALYSIS_CLEANUP_BATCH_SCHEMA_READY: "true",
     },
     providerConfig: { provider: "openai", configured: true, capabilities: ["file_analysis"] },
   });
@@ -1043,13 +1044,19 @@ test("analysis file quotes bind expanded data and require the same ownership and
   };
   const request = { ...f.input, file_ids: [id] };
   const cleanup = [];
-  globalThis[slot].prepareCleanup = async () => (container) => cleanup.push(container);
+  globalThis[slot].prepareCleanup = async () => (containers) => cleanup.push(...containers);
   globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY = "false";
   await assert.rejects(
     f.module.developerQuote(f.identity, "analysis", request),
     /analysis_unavailable/,
   );
   globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY = "true";
+  globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_BATCH_SCHEMA_READY = "false";
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "analysis", request),
+    /analysis_unavailable/,
+  );
+  globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_BATCH_SCHEMA_READY = "true";
   const quote = await f.module.developerQuote(f.identity, "analysis", request);
   assert.equal(quote.expiresAt, expiresAt);
   content = "A,2";
@@ -1074,7 +1081,7 @@ test("analysis file quotes bind expanded data and require the same ownership and
     /cleanup_unavailable/,
   );
   assert.equal(f.state.calls.length, 0);
-  globalThis[slot].prepareCleanup = async () => (container) => cleanup.push(container);
+  globalThis[slot].prepareCleanup = async () => (containers) => cleanup.push(...containers);
   const result = await (
     await f.module.executeDeveloper(
       f.identity,

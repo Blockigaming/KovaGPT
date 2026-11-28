@@ -95,3 +95,23 @@ export async function registerAndDisposeAnalysisContainer(operations, container)
   if (registered !== true) fail();
   if ((await attemptAnalysisCleanup(operations, container)) !== "removed") fail();
 }
+
+// Register every bounded typed ID before attempting any deletion. Invalid
+// multi-container receipts cannot amplify synchronous provider calls.
+export async function registerAndDisposeAnalysisContainers(operations, containers) {
+  if (
+    !Array.isArray(containers) ||
+    !containers.length ||
+    containers.length > 256 ||
+    new Set(containers).size !== containers.length ||
+    containers.some((id) => typeof id !== "string" || !idPattern.test(id))
+  )
+    fail();
+  if (containers.length === 1)
+    return registerAndDisposeAnalysisContainer(operations, containers[0]);
+  if ((await operations.enqueueBatch(containers)) !== true) fail();
+  const results = await Promise.allSettled(
+    containers.slice(0, 2).map((id) => attemptAnalysisCleanup(operations, id)),
+  );
+  if (results.some((result) => result.status !== "fulfilled" || result.value !== "removed")) fail();
+}

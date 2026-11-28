@@ -10,5 +10,5 @@ export function readDeveloperAnalysisResponse(
   response: Response,
   expectedModels: string[] | undefined,
   publicModel: string,
-  dispose: (id: string) => Promise<void>,
+  dispose: (ids: string[]) => Promise<void>,
 ): Promise<Record<string, unknown>>;

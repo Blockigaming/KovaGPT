@@ -24,6 +24,7 @@ test("developer migration sources are canonical, ordered and included in the rel
     "developer_conversation_compaction_v1.sql",
     "developer_analysis_cleanup_v1.sql",
     "developer_limit_alerts_v1.sql",
+    "developer_analysis_cleanup_batch_v2.sql",
   ];
   const files = await readdir(canonical);
   const manifest = JSON.parse(

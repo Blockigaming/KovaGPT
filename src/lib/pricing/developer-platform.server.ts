@@ -184,7 +184,8 @@ function developerAnalysisEnabled() {
   if (
     runtimeEnv("KOVA_DEVELOPER_WORKSPACE_V2") !== "true" ||
     runtimeEnv("KOVA_DEVELOPER_ANALYSIS_ENABLED") !== "true" ||
-    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY") !== "true"
+    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY") !== "true" ||
+    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_BATCH_SCHEMA_READY") !== "true"
   )
     return false;
   const config = getAiProviderConfig("file_analysis");

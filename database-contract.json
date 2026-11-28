@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 246,
+  "migrationCount": 247,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -594,6 +594,7 @@
     "enforce_work_sync_receipt_capacity",
     "enforce_work_sync_receipt_capacity",
     "enqueue_account_email",
+    "enqueue_developer_analysis_cleanup_batch_v2",
     "enqueue_developer_analysis_cleanup_v1",
     "enqueue_email",
     "enqueue_email",
@@ -2526,6 +2527,7 @@
     "execute on function public.enforce_project_owner_membership() to service_role",
     "execute on function public.enforce_work_saved_payload_capacity() to service_role",
     "execute on function public.enforce_work_sync_receipt_capacity() to service_role",
+    "execute on function public.enqueue_developer_analysis_cleanup_batch_v2(text[],text) to service_role",
     "execute on function public.enqueue_developer_analysis_cleanup_v1(text,text) to service_role",
     "execute on function public.expire_developer_conversations_v1(integer) to service_role",
     "execute on function public.expire_developer_files(integer) to service_role",
@@ -3286,6 +3288,7 @@
     "all on function public.enforce_project_owner_membership() from public, anon, authenticated",
     "all on function public.enforce_work_saved_payload_capacity()\n  from public, anon, authenticated",
     "all on function public.enforce_work_sync_receipt_capacity()\n  from public, anon, authenticated",
+    "all on function public.enqueue_developer_analysis_cleanup_batch_v2(text[],text) from public,anon,authenticated",
     "all on function public.enqueue_developer_analysis_cleanup_v1(text,text) from public,anon,authenticated",
     "all on function public.expire_developer_conversations_v1(integer) from public,anon,authenticated",
     "all on function public.expire_developer_files(integer) from public,anon,authenticated",
@@ -4389,5 +4392,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "1c5b481fec1fd105074a9c46b6e17a921d090e0ddd85161a273206b1c4b81391"
+  "sha256": "aa6b96423d1e97cef60fe0299428a8cf654c29a2b7d618db6d16df6547793689"
 }
