@@ -77,6 +77,7 @@ import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { toast } from "sonner";
 import { searchConversations } from "@/lib/conversation-search";
+import { DesktopChatSearch } from "@/components/DesktopChatSearch";
 import {
   isPrincipalBrowserStorageClearedEvent,
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
@@ -304,6 +305,13 @@ export function Sidebar({
   const [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [openedChats, setOpenedChats] = useState<{ owner: string | undefined; ids: string[] }>({ owner: undefined, ids: [] });
+  useEffect(() => {
+    setOpenedChats((previous) => {
+      const ids = previous.owner === user?.id ? previous.ids : [];
+      return { owner: user?.id, ids: user?.id && activeId ? [activeId, ...ids.filter((id) => id !== activeId)].slice(0, 20) : ids };
+    });
+  }, [user?.id, activeId]);
   const searchDialogRef = useRef<HTMLDialogElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -1720,6 +1728,7 @@ export function Sidebar({
               Done
             </Button>
           </div>
+          </>}
         </dialog>
       ) : null}
       {projectChat ? (
@@ -2371,7 +2380,7 @@ export function Sidebar({
           ref={searchDialogRef}
           aria-label="Search chats"
           aria-modal="true"
-          className="kova-chat-search-dialog"
+          className={`kova-chat-search-dialog${mobileViewport ? "" : " kova-desktop-chat-search-dialog"}`}
           onKeyDownCapture={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
@@ -2395,6 +2404,25 @@ export function Sidebar({
               closeChatSearch();
           }}
         >
+          {!mobileViewport ? <DesktopChatSearch
+            key={user?.id ?? "guest"}
+            owner={signedIn ? user?.id ?? null : null}
+            loaded={isLoaded}
+            online={online}
+            query={searchQuery}
+            setQuery={setSearchQuery}
+            inputRef={searchInputRef}
+            conversations={savedConversations}
+            lastOpened={openedChats.owner === user?.id ? openedChats.ids : []}
+            onSelect={(id) => {
+              searchReturnFocusRef.current = null;
+              closeChatSearch();
+              cancelPendingSelection();
+              closeAfterMobileNavigation("/");
+              onSelect(id);
+            }}
+            onClose={closeChatSearch}
+          /> : <>
           <div className="kova-chat-search-field">
             {mobileViewport && searchClose}
             <SearchGlyph aria-hidden="true" />
