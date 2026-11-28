@@ -26,6 +26,7 @@ export const Route = createFileRoute("/api/workspace/search")({
         const caller = await requireUser(request);
         if (caller instanceof Response) return caller;
         let query: string;
+        let keywordOnly = false;
         try {
           const body = JSON.parse(await readUtf8BodyBounded(request, 4096));
           if (
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/api/workspace/search")({
           )
             throw new Error();
           query = body.query.trim();
+          keywordOnly = body.keywordOnly === true;
         } catch {
           return respond({ error: "Search with 2 to 500 characters." }, 400);
         }
@@ -50,7 +52,7 @@ export const Route = createFileRoute("/api/workspace/search")({
             allowance.status === "limited" ? 429 : 503,
           );
         let semanticAllowed = false;
-        if (workspaceSemanticEnabled()) {
+        if (!keywordOnly && workspaceSemanticEnabled()) {
           const userBudget = await consumeOpenAiApplicationAdmission({
             identity: caller.userId,
             action: "workspace_semantic_daily",
