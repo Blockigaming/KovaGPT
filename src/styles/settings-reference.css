@@ -883,3 +883,19 @@
     padding-inline: var(--settings-inset);
   }
 }
+
+/* Text actions must look actionable without a border or a misleading left inset. */
+.kova-settings-reference .kova-settings-action-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-inline-start: 0;
+  min-height: 36px;
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 8px 14px;
+  background: var(--surface-secondary, var(--muted));
+  box-shadow: none;
+}
+.kova-settings-reference .kova-settings-action-pill:hover {
+  background: var(--accent);
+}
