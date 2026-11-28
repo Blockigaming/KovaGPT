@@ -1,0 +1,27 @@
+name: PR 788 one-time formatting diagnostic
+on:
+  push:
+    branches: [diag/pr788-format-once]
+    paths: [.github/workflows/pr788-format-once.yml]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Format only changed PR source files
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD | grep -E '\.(m?[jt]sx?|css)$' | grep -v '^\.github/')
+          npx --no-install prettier --write "${files[@]}"
+          git diff --no-color --no-ext-diff --unified=3 | sed 's/^/FORMAT|/'
+          npx --no-install prettier --check "${files[@]}"
+      - name: Type check
+        run: npm run typecheck
