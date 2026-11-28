@@ -126,7 +126,7 @@ export function DesktopChatSearch({ owner, loaded, online, query, setQuery, inpu
           const Icon = iconFor(row.category);
           const content = <><Icon aria-hidden="true" /><span><strong>{row.title}</strong>{row.snippet && <small>{row.snippet}</small>}{row.source && <small>{row.source}</small>}</span></>;
           if (row.href?.startsWith("https://")) return <a key={row.key} className="kova-desktop-search-row" href={row.href} target="_blank" rel="noopener noreferrer">{content}</a>;
-          if (row.chatId || row.href) return <button type="button" key={row.key} className="kova-desktop-search-row" aria-label={row.chatId ? "Open chat " + row.title : row.title} onClick={() => { if (row.chatId) onSelect(row.chatId); else if (row.href) { onClose(); void navigate({ to: row.href }); } }}>{content}</button>;
+          if (row.chatId || row.href) return <button type="button" key={row.key} className="kova-desktop-search-row" aria-label={row.chatId ? "Open chat " + row.title : row.title} onClick={() => { if (row.chatId) onSelect(row.chatId); else if (row.href) { onClose(); void navigate({ to: row.href as never }); } }}>{content}</button>;
           return <div key={row.key} className="kova-desktop-search-row">{content}</div>;
         })}
         {!rows.length && <div className="kova-desktop-search-empty" role="status"><Search aria-hidden="true" />{pending ? "Searching..." : current?.failures ? "Search unavailable" : "No results"}</div>}
