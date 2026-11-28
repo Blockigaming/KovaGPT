@@ -225,11 +225,10 @@ export async function authenticateDeveloper(request: Request) {
     limit: 120,
     windowSeconds: 60,
   });
-  if (!rate.allowed)
-    throw new Error(
-      rate.status === "limited" ? "developer_rate_limit" : "developer_rate_unavailable",
-    );
+  const rateError = developerRateError(rate);
+  if (rateError) throw rateError;
   const db = developerDatabase();
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10000)]);
   const result = await db
     .from("developer_billing_keys")
     .select("id,account_id,project_id,capabilities,secret_digest")
@@ -237,11 +236,12 @@ export async function authenticateDeveloper(request: Request) {
     .eq("enabled", true)
     .is("revoked_at", null)
     .gt("expires_at", new Date().toISOString())
-    .abortSignal(AbortSignal.timeout(10000))
+    .abortSignal(signal)
     .maybeSingle();
   if (
     result.error ||
     !result.data ||
+    result.data.id !== credential.keyId ||
     !equal(result.data.secret_digest ?? "", digest("key", credential.token))
   )
     throw new Error("developer_unauthorized");
@@ -251,34 +251,41 @@ export async function authenticateDeveloper(request: Request) {
     limit: 120,
     windowSeconds: 60,
   });
-  if (!authenticatedRate.allowed)
-    throw new Error(
-      authenticatedRate.status === "limited"
-        ? "developer_rate_limit"
-        : "developer_rate_unavailable",
-    );
+  const authenticatedRateError = developerRateError(authenticatedRate);
+  if (authenticatedRateError) throw authenticatedRateError;
   const owner = await db
     .from("developer_account_owners")
     .select("owner_id")
     .eq("account_id", result.data.account_id)
-    .abortSignal(AbortSignal.timeout(10000))
+    .abortSignal(signal)
     .maybeSingle();
   if (owner.error || !owner.data) throw new Error("developer_unauthorized");
   const user = await readAccountIdentity(db, owner.data.owner_id);
-  if (!user) throw new Error("developer_unauthorized");
+  if (!user || user.id !== owner.data.owner_id) throw new Error("developer_unauthorized");
   const [fence, banned] = await Promise.all([
-    db.from("account_deletion_fences").select("user_id").eq("user_id", user.id).maybeSingle(),
-    db.from("banned_users").select("user_id").eq("user_id", user.id).maybeSingle(),
+    db
+      .from("account_deletion_fences")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .abortSignal(signal)
+      .maybeSingle(),
+    db.from("banned_users").select("user_id").eq("user_id", user.id).abortSignal(signal).maybeSingle(),
   ]);
   if (fence.error || banned.error) throw new Error("developer_auth_unavailable");
   if (fence.data || banned.data) throw new Error("developer_unauthorized");
   await assertLockdownAllows(db, user.id, "agent");
-  return { ...result.data, ownerId: user.id, db };
+  signal.throwIfAborted();
+  // Authentication material must never survive into request, billing or tool contexts.
+  return {
+    id: result.data.id,
+    account_id: result.data.account_id,
+    project_id: result.data.project_id,
+    capabilities: result.data.capabilities,
+    ownerId: user.id,
+    db,
+  };
 }
-export type DeveloperIdentity = Omit<
-  Awaited<ReturnType<typeof authenticateDeveloper>>,
-  "secret_digest"
->;
+export type DeveloperIdentity = Awaited<ReturnType<typeof authenticateDeveloper>>;
 async function currentPricing(identity: DeveloperIdentity) {
   const account = await identity.db
     .from("developer_credit_accounts")

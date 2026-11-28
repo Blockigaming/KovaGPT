@@ -26,6 +26,8 @@ function fixture(overrides = {}) {
   const state = {
     enabled: true,
     validKey: true,
+    returnedKeyId: keyId,
+    resolvedOwnerId: "owner",
     ownerPresent: true,
     banned: false,
     deleted: false,
@@ -70,7 +72,8 @@ function fixture(overrides = {}) {
         data:
           table === "developer_billing_keys"
             ? {
-                id: keyId,
+                id: state.returnedKeyId,
+                private_extra: "synthetic private field",
                 account_id: "account",
                 project_id: "project",
                 capabilities: ["chat"],
@@ -133,7 +136,7 @@ function fixture(overrides = {}) {
     "@/lib/chat-ingress.server.mjs": { resolveAnonymousClientKey: () => "synthetic-client" },
     "@/lib/auth-security.mjs": { isCrossSiteMutation: () => state.crossSite },
     "@/lib/account-identity.server.mjs": {
-      readAccountIdentity: async () => (state.ownerPresent ? { id: "owner" } : null),
+      readAccountIdentity: async () => (state.ownerPresent ? { id: state.resolvedOwnerId } : null),
     },
     "@/lib/lockdown-policy.mjs": {
       assertLockdownAllows: async (_db, owner, capability) => {
@@ -186,6 +189,16 @@ test("developer authentication reaches owner checks through both exact durable m
   const identity = await f.exports.authenticateDeveloper(f.request());
   assert.equal(identity.id, keyId);
   assert.equal(identity.ownerId, "owner");
+  assert.deepEqual(Object.keys(identity).sort(), [
+    "account_id",
+    "capabilities",
+    "db",
+    "id",
+    "ownerId",
+    "project_id",
+  ]);
+  assert.equal(identity.secret_digest, undefined);
+  assert.equal(identity.private_extra, undefined);
   assert.deepEqual(f.state.admissions, [
     {
       identity: `developer-auth:${crypto.createHash("sha256").update("synthetic-client").digest("hex")}`,
@@ -231,6 +244,8 @@ test("feature, origin, credential and owner fences remain in force before provid
     [{ crossSite: true }, { origin: "https://untrusted.test" }, 400],
     [{}, { authorization: "Bearer invalid" }, 401],
     [{ validKey: false }, {}, 401],
+    [{ returnedKeyId: "22222222-2222-4222-8222-222222222222" }, {}, 401],
+    [{ resolvedOwnerId: "other-owner" }, {}, 401],
     [{ ownerPresent: false }, {}, 401],
     [{ deleted: true }, {}, 401],
     [{ banned: true }, {}, 401],

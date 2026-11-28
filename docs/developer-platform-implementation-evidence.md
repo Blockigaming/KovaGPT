@@ -1,6 +1,6 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for organization/project content retention on base 5a5aaf00e7e03f0fd7418ac4b6ac8062e34f4bd1, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for authenticated credential isolation on base 48688586a54efa26fcee1a5cfa72f3e752eea26f, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
@@ -11,6 +11,8 @@ Implementation: I = supported source implementation covers the named requirement
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Authenticated credential isolation: 41 focused Node tests passed on the recovered exact-head source plus this change (ingress admission, platform ingress, HTTP errors, MCP and MCP connection execution). Explicit principal projection removes secret digests and unexpected row fields; mismatched key/owner identities reject; durable admission requires a consistent allowed verdict; credential and owner fence queries share a bounded abort signal. R35/R97 remain partial; full cross-surface database/privacy qualification and provider/financial retention approval remain outstanding. No activation or spending.
 
 - Prospective content retention: 49 focused Node tests passed, including PostgreSQL organization/project policy precedence, bounded expiry on actual insert triggers, cross-owner denial, unchanged prior expiry, audit redaction, gated console ingress, existing resource policies and canonical migration checks. Owners configure 1–30 days for new files, conversations and vector stores; existing shorter lifetimes are preserved, existing cleanup workers remain authoritative. No change to financial/audit retention or provider data policy. R66 source coverage with credential policies and redacted audit views; R35/R97 remain partial pending broader privacy/abuse qualification. Separate console schema gate remains off; full replay and browser qualification pending. Migration version uses observed UTC clock (CLI unavailable).
 
