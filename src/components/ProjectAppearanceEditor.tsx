@@ -155,7 +155,9 @@ export function ProjectIcon({ appearance }: { appearance?: ProjectAppearance }) 
   return value.logo ? (
     <img src={value.logo} alt="" className="h-10 w-10 rounded-xl object-cover" />
   ) : value.emoji ? (
-    <span className="text-2xl leading-none" aria-hidden="true">{value.emoji}</span>
+    <span className="text-2xl leading-none" aria-hidden="true">
+      {value.emoji}
+    </span>
   ) : (
     <Folder aria-hidden="true" className="h-6 w-6" />
   );

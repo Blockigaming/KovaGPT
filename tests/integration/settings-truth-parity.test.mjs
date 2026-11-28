@@ -141,7 +141,10 @@ test("Settings delegates connector lifecycle to the server-backed Apps surface",
   assert.match(settings, /to="\/apps"/);
   assert.match(settings, /onClick=\{\(\) => onOpenChange\(false\)\}/);
   const connections = read("src/components/SettingsConnectedConnections.tsx");
-  assert.match(settings, /<SettingsConnectedConnections ownerId=\{userKey\} onNavigate=\{closeForNavigation\}/);
+  assert.match(
+    settings,
+    /<SettingsConnectedConnections ownerId=\{userKey\} onNavigate=\{closeForNavigation\}/,
+  );
   assert.match(connections, /Open connections page/);
   assert.match(connections, /composerPluginConnection/);
   assert.match(connections, /canReadConnection/);

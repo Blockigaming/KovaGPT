@@ -19,40 +19,72 @@ export const readUsageAlerts = createServerFn({ method: "GET" })
   .validator((input: unknown) => ownerSchema.parse(input))
   .handler(async ({ context, data }): Promise<UsageAlertSettings> => {
     if (context.userId !== data.ownerId) throw new Error("Your account changed.");
-    const result = await loose(context.supabase).from("user_preferences")
-      .select("settings").eq("user_id", context.userId)
-      .abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+    const result = await loose(context.supabase)
+      .from("user_preferences")
+      .select("settings")
+      .eq("user_id", context.userId)
+      .abortSignal(AbortSignal.timeout(8000))
+      .maybeSingle();
     if (result.error) throw new Error("Usage alert preferences could not be loaded.");
     return parse(result.data?.settings?.usage_alerts);
   });
 
 export const updateUsageAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => ownerSchema.extend({
-    change: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("preferences"), warningEnabled: z.boolean(), warningPercent: z.number().int().min(1).max(99), limitEnabled: z.boolean() }),
-      z.object({ kind: z.literal("dismiss"), key: z.string().min(1).max(160) }),
-    ]),
-  }).parse(input))
+  .validator((input: unknown) =>
+    ownerSchema
+      .extend({
+        change: z.discriminatedUnion("kind", [
+          z.object({
+            kind: z.literal("preferences"),
+            warningEnabled: z.boolean(),
+            warningPercent: z.number().int().min(1).max(99),
+            limitEnabled: z.boolean(),
+          }),
+          z.object({ kind: z.literal("dismiss"), key: z.string().min(1).max(160) }),
+        ]),
+      })
+      .parse(input),
+  )
   .handler(async ({ context, data }): Promise<UsageAlertSettings> => {
     if (context.userId !== data.ownerId) throw new Error("Your account changed.");
     const table = () => loose(context.supabase).from("user_preferences");
     for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await table().select("settings,updated_at").eq("user_id", context.userId)
-        .abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+      const current = await table()
+        .select("settings,updated_at")
+        .eq("user_id", context.userId)
+        .abortSignal(AbortSignal.timeout(8000))
+        .maybeSingle();
       if (current.error) throw new Error("Usage alert preferences could not be loaded.");
       const prior = parse(current.data?.settings?.usage_alerts);
       const change = data.change;
-      const next: UsageAlertSettings = change.kind === "dismiss"
-        ? { ...prior, dismissed: [...prior.dismissed.filter((key) => key !== change.key), change.key].slice(-128) }
-        : { ...prior, warningEnabled: change.warningEnabled, warningPercent: change.warningPercent, limitEnabled: change.limitEnabled };
+      const next: UsageAlertSettings =
+        change.kind === "dismiss"
+          ? {
+              ...prior,
+              dismissed: [...prior.dismissed.filter((key) => key !== change.key), change.key].slice(
+                -128,
+              ),
+            }
+          : {
+              ...prior,
+              warningEnabled: change.warningEnabled,
+              warningPercent: change.warningPercent,
+              limitEnabled: change.limitEnabled,
+            };
       const settings = { ...current.data?.settings, usage_alerts: next };
       const updated_at = new Date().toISOString();
       const query = current.data
-        ? table().update({ settings, updated_at }).eq("user_id", context.userId)
-          .eq("updated_at", current.data.updated_at).eq("settings", JSON.stringify(current.data.settings))
+        ? table()
+            .update({ settings, updated_at })
+            .eq("user_id", context.userId)
+            .eq("updated_at", current.data.updated_at)
+            .eq("settings", JSON.stringify(current.data.settings))
         : table().insert({ user_id: context.userId, settings, updated_at });
-      const result = await query.select("user_id").abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+      const result = await query
+        .select("user_id")
+        .abortSignal(AbortSignal.timeout(8000))
+        .maybeSingle();
       if (!result.error && result.data) return next;
       if (result.error && result.error.code !== "23505") break;
     }

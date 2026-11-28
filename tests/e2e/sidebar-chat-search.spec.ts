@@ -50,7 +50,9 @@ test("scrollable history and chat-body search reach older conversations", async 
     const source = search.getByRole("switch", { name: "KovaGPT" });
     await expect(source).toHaveAttribute("aria-checked", "true");
     await source.click();
-    await expect(search.getByRole("button", { name: "Open chat Bob has a friend", exact: true })).toHaveCount(0);
+    await expect(
+      search.getByRole("button", { name: "Open chat Bob has a friend", exact: true }),
+    ).toHaveCount(0);
     await source.click();
     await search.getByRole("button", { name: "Search sources" }).click();
     await search.getByRole("button", { name: "Chats", exact: true }).click();

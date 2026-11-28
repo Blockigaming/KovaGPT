@@ -2284,19 +2284,39 @@ export function SettingsDialog({
                 </div>
                 <section className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <label htmlFor="kova-location-enabled" className="text-sm font-medium">Use location in chat</label>
-                    <Switch id="kova-location-enabled" checked={settings.locationEnabled === true}
-                      onCheckedChange={(enabled) => onChange({ ...settings, locationEnabled: enabled })} />
+                    <label htmlFor="kova-location-enabled" className="text-sm font-medium">
+                      Use location in chat
+                    </label>
+                    <Switch
+                      id="kova-location-enabled"
+                      checked={settings.locationEnabled === true}
+                      onCheckedChange={(enabled) =>
+                        onChange({ ...settings, locationEnabled: enabled })
+                      }
+                    />
                   </div>
                   {settings.locationEnabled && (
                     <div className="space-y-2">
-                      <label htmlFor="kova-location-city" className="text-sm">City or region</label>
-                      <Input id="kova-location-city" maxLength={120} value={settings.locationCity ?? ""}
+                      <label htmlFor="kova-location-city" className="text-sm">
+                        City or region
+                      </label>
+                      <Input
+                        id="kova-location-city"
+                        maxLength={120}
+                        value={settings.locationCity ?? ""}
                         placeholder="Enter a city or region"
-                        onChange={(event) => onChange({ ...settings, locationCity: event.target.value })} />
+                        onChange={(event) =>
+                          onChange({ ...settings, locationCity: event.target.value })
+                        }
+                      />
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">Device location is not requested. KovaGPT will not request, save, or send your device coordinates. Your optional city is stored on this device and shared with personalized chats only when enabled. Maps remains subject to separate release approval.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Device location is not requested. KovaGPT will not request, save, or send your
+                    device coordinates. Your optional city is stored on this device and shared with
+                    personalized chats only when enabled. Maps remains subject to separate release
+                    approval.
+                  </p>
                 </section>
               </TabsContent>
 

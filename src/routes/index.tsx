@@ -629,16 +629,22 @@ function KovaGPT() {
       return activeId === null ? null : (inFlightTargets.current.get(activeId) ?? null);
     },
   };
-  const hasActiveGeneration = useCallback(() =>
-    activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current), []);
-  const refreshStreamingIds = useCallback(() => setStreamingChatIds(new Set(inFlightTargets.current.keys())), []);
+  const hasActiveGeneration = useCallback(
+    () => activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current),
+    [],
+  );
+  const refreshStreamingIds = useCallback(
+    () => setStreamingChatIds(new Set(inFlightTargets.current.keys())),
+    [],
+  );
   const abortAllGenerations = useCallback(() => {
     for (const target of inFlightTargets.current.values()) target.controller.abort();
     inFlightTargets.current.clear();
     refreshStreamingIds();
   }, [refreshStreamingIds]);
   useEffect(() => {
-    if (userKey) return registerChatHistoryActivity(userKey, () => inFlightTargets.current.size > 0);
+    if (userKey)
+      return registerChatHistoryActivity(userKey, () => inFlightTargets.current.size > 0);
   }, [userKey]);
   const [nextPrompt, setNextPrompt] = useState<NextPrompt | null>(null);
   const nextPromptRef = useRef<NextPrompt | null>(null);
@@ -1563,7 +1569,11 @@ function KovaGPT() {
   }, [nextPromptScope]);
 
   const newChat = useCallback(() => {
-    setConversations((previous) => previous.filter((conversation) => !conversation.temporary || inFlightTargets.current.has(conversation.id)));
+    setConversations((previous) =>
+      previous.filter(
+        (conversation) => !conversation.temporary || inFlightTargets.current.has(conversation.id),
+      ),
+    );
     setActiveId(null);
     setInput("");
     setAttachments([]);
@@ -1676,7 +1686,10 @@ function KovaGPT() {
       (retryActionEpochRef.current.get(active.id) ?? 0) + 1,
     );
     const saved = nextConversations.find((conversation) => conversation.id === active.id);
-    if (saved) setConversations((current) => current.map((conversation) => conversation.id === active.id ? saved : conversation));
+    if (saved)
+      setConversations((current) =>
+        current.map((conversation) => (conversation.id === active.id ? saved : conversation)),
+      );
     setTempChat(false);
     setTempChatContext("clean");
     toast.success("Chat saved to history", {
@@ -1822,7 +1835,12 @@ function KovaGPT() {
       }
       const trimmed = text.trim();
       const nextConvId = retryConversationId ?? activeId ?? newId();
-      if (!principalReady || (!trimmed && atts.length === 0) || inFlightTargets.current.has(nextConvId)) return;
+      if (
+        !principalReady ||
+        (!trimmed && atts.length === 0) ||
+        inFlightTargets.current.has(nextConvId)
+      )
+        return;
       if (!canSendChatHistory(userKey)) {
         toast.error("Chat history is not ready for editing. Check the sync status.");
         return;
@@ -2312,7 +2330,8 @@ function KovaGPT() {
         }
       } catch (e: unknown) {
         if (!isCurrentRequest()) return;
-        if (isCurrentRetryScope()) updateNextPrompt(settleNextPrompt(nextPromptRef.current, assistantMsg.id, false));
+        if (isCurrentRetryScope())
+          updateNextPrompt(settleNextPrompt(nextPromptRef.current, assistantMsg.id, false));
         const browserErrorKind = transport?.cloudBrowserErrorKind(e);
         const addressReply = transport?.browserAddressReply(e);
         if (addressReply) {
@@ -2510,11 +2529,14 @@ function KovaGPT() {
             composerDraftRef.current.tool === (retryTool ?? null)
           )
             setSelectedTool(null);
-          if (isCurrentRetryScope()) updateNextPrompt(
-            settleNextPrompt(nextPromptRef.current, assistantMsg.id, requestSucceeded),
-          );
+          if (isCurrentRetryScope())
+            updateNextPrompt(
+              settleNextPrompt(nextPromptRef.current, assistantMsg.id, requestSucceeded),
+            );
           if (tempChat && activeIdRef.current !== nextConvId) {
-            setConversations((previous) => previous.filter((chat) => chat.id !== nextConvId || !chat.temporary));
+            setConversations((previous) =>
+              previous.filter((chat) => chat.id !== nextConvId || !chat.temporary),
+            );
           }
         }
       }
@@ -2690,7 +2712,13 @@ function KovaGPT() {
         };
       }),
     );
-  }, [setConversations, updateNextPrompt, updateRequestNotice, setSelectedTool, refreshStreamingIds]);
+  }, [
+    setConversations,
+    updateNextPrompt,
+    updateRequestNotice,
+    setSelectedTool,
+    refreshStreamingIds,
+  ]);
 
   stopComposerVoiceRequestRef.current = stop;
   const submitComposerVoiceTurn = async (
@@ -3357,7 +3385,9 @@ function KovaGPT() {
           }
         />
         {desktopToolbar}
-        {isLoaded && isSignedIn && userKey && <UsageAlerts key={userKey} ownerId={userKey} activity={streamingChatIds.size} />}
+        {isLoaded && isSignedIn && userKey && (
+          <UsageAlerts key={userKey} ownerId={userKey} activity={streamingChatIds.size} />
+        )}
 
         {tempChat && chatStarted ? (
           <p

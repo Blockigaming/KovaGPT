@@ -707,10 +707,17 @@ body [role="dialog"] form.kova-project-create-form .kova-project-create-field > 
   height: 100%;
   object-fit: cover;
 }
-.kova-app-shell[data-ui="modern"] .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects .kova-file-grid .kova-project-file-link {
+.kova-app-shell[data-ui="modern"]
+  .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+  .kova-file-grid
+  .kova-project-file-link {
   align-items: center;
 }
-.kova-app-shell[data-ui="modern"] .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects .kova-file-grid .kova-project-file-name h3 {
+.kova-app-shell[data-ui="modern"]
+  .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+  .kova-file-grid
+  .kova-project-file-name
+  h3 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

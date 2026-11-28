@@ -376,9 +376,10 @@ export function chatRequestProfile(settings) {
     pronouns: settings.preferredPronouns,
     email: settings.email,
     phone: settings.phone,
-    address: settings.locationEnabled === true && typeof settings.locationCity === "string"
-      ? settings.locationCity.trim().slice(0, 120)
-      : "",
+    address:
+      settings.locationEnabled === true && typeof settings.locationCity === "string"
+        ? settings.locationCity.trim().slice(0, 120)
+        : "",
     extraFacts: settings.extraFacts,
     customInstructions: settings.customInstructions,
     mood: settings.mood,

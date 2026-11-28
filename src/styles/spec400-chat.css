@@ -2151,7 +2151,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   max-width: none;
 }
 @media (hover: none) {
-  .spec400-expand-input { opacity: 1; pointer-events: auto; }
+  .spec400-expand-input {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 @media (max-width: 767px) {
   .spec400-chat-input[data-expanded] .spec400-composer-input {

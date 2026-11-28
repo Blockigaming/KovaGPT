@@ -368,7 +368,13 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
                 Turn off on this browser
               </Button>
             )}
-            <Button size="sm" variant="secondary" className="kova-settings-action-pill" disabled={busy} onClick={() => void load()}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="kova-settings-action-pill"
+              disabled={busy}
+              onClick={() => void load()}
+            >
               Refresh
             </Button>
           </div>
