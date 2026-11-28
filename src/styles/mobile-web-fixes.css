@@ -319,7 +319,8 @@
     padding-block-start: 6px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    --composer-text-inset: 13px;
+    /* The 1px border and 6px frame padding leave 12px to the 19px text axis. */
+    --composer-text-inset: 12px;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
     gap: 8px 0;
