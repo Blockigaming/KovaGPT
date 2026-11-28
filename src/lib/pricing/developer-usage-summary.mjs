@@ -6,6 +6,7 @@ export const developerUsageDimensions = Object.freeze({
   cached_input_tokens: "Cached input tokens",
   image_input_tokens: "Image input tokens",
   output_tokens: "Output tokens",
+  reasoning_tokens: "Reasoning tokens (included in output)",
   web_search_calls: "Web search calls",
   moderation_requests: "Moderation requests",
   transcription_seconds: "Transcription seconds",
@@ -28,6 +29,11 @@ export function developerUsageDimension(usage, key) {
       ? usage?.decision_input_tokens
       : usage?.[key];
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (
+    key === "reasoning_tokens" &&
+    (!validInteger(usage?.output_tokens) || value > usage.output_tokens)
+  )
+    return null;
   if (key === "transcription_seconds" || key === "translation_seconds")
     return value > 0 && value <= (key === "translation_seconds" ? 10 : 600) ? value : null;
   return Number.isSafeInteger(value) ? value : null;

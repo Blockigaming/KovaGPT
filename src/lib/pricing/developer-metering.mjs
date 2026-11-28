@@ -511,7 +511,7 @@ export function authoritativeUsage(value, meter, fallbackId, expectedModels) {
     return null;
   if (meter !== "moderation_requests" && !object(response.usage)) return null;
   const usage = response.usage;
-  let dimensions;
+  let dimensions, reasoningTokens;
   if (
     ["responses_tokens", "responses_search", "responses_analysis", "responses_computer"].includes(
       meter,
@@ -524,6 +524,11 @@ export function authoritativeUsage(value, meter, fallbackId, expectedModels) {
       cached > usage.input_tokens
     )
       return null;
+    const reportedReasoning = usage.output_tokens_details?.reasoning_tokens;
+    if (reportedReasoning !== undefined) {
+      if (!integer(reportedReasoning) || reportedReasoning > usage.output_tokens) return null;
+      reasoningTokens = reportedReasoning;
+    }
     dimensions = {
       input_tokens: usage.input_tokens - cached,
       cached_input_tokens: cached,
@@ -602,7 +607,11 @@ export function authoritativeUsage(value, meter, fallbackId, expectedModels) {
     providerResponseId.length > 200
   )
     return null;
-  return { dimensions, providerResponseId };
+  return {
+    dimensions,
+    providerResponseId,
+    ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+  };
 }
 
 export function settleDeveloperQuote(prepared, actual) {
@@ -627,7 +636,10 @@ export function settleDeveloperQuote(prepared, actual) {
   });
   return {
     ...result,
-    usage: actual.dimensions,
+    usage: {
+      ...actual.dimensions,
+      ...(actual.reasoningTokens === undefined ? {} : { reasoning_tokens: actual.reasoningTokens }),
+    },
     providerResponseId: actual.providerResponseId,
     costBreakdown: { ...costBreakdown, upstream: finalQuote.estimatedUpstreamCost },
   };
@@ -781,53 +793,101 @@ export async function runMeteredProvider({ prepared, admit, dispatch, finish, se
     const fallbackId =
       response.headers.get("x-request-id") || response.headers.get("apim-request-id");
     const reader = response.body.getReader(),
-      decoder = new TextDecoder(),
+      decoder = new TextDecoder("utf-8", { fatal: true }),
       collector = createUsageCollector(
         ["responses_search", "responses_analysis"].includes(prepared.contract.meter),
         prepared.contract.meter === "moderation_requests",
       );
     const streaming = response.headers.get("content-type")?.includes("text/event-stream");
     let pending = "",
-      overflow = false;
+      data = [],
+      frameBytes = 0,
+      streamInvalid = false,
+      terminalSeen = false,
+      doneSeen = false;
+    const invalidate = () => {
+      streamInvalid = true;
+      actual = null;
+      pending = "";
+      data = [];
+    };
+    const frame = () => {
+      const raw = data.join("\n");
+      data = [];
+      frameBytes = 0;
+      if (!raw) return;
+      if (raw === "[DONE]") {
+        if (!terminalSeen || doneSeen) invalidate();
+        doneSeen = true;
+        return;
+      }
+      try {
+        const event = JSON.parse(raw);
+        if (!object(event) || typeof event.type !== "string" || terminalSeen || doneSeen) {
+          invalidate();
+          return;
+        }
+        if (["error", "response.failed", "response.cancelled"].includes(event.type)) {
+          invalidate();
+          return;
+        }
+        if (["response.completed", "response.incomplete"].includes(event.type)) {
+          terminalSeen = true;
+          if (event.response?.status !== event.type.slice("response.".length)) {
+            invalidate();
+            return;
+          }
+          actual = authoritativeUsage(
+            event,
+            prepared.contract.meter,
+            fallbackId,
+            prepared.contract.expectedResponseModels,
+          );
+          if (!actual) invalidate();
+        }
+      } catch {
+        invalidate();
+      }
+    };
     const observe = (text) => {
       if (!streaming) {
         collector.push(text);
         return;
       }
+      if (streamInvalid) return;
       pending += text;
-      pending = pending.replace(/\r\n/g, "\n");
-      if (pending.length > 1048576) {
-        overflow = true;
-        pending = "";
-        return;
-      }
       let end;
-      while ((end = pending.indexOf("\n\n")) >= 0) {
-        const frame = pending.slice(0, end);
-        pending = pending.slice(end + 2);
-        const data = frame
-          .split("\n")
-          .filter((line) => line.startsWith("data:"))
-          .map((line) => line.slice(5).trimStart())
-          .join("\n");
-        if (!overflow && data && data !== "[DONE]") {
-          try {
-            const event = JSON.parse(data);
-            if (["response.completed", "response.incomplete"].includes(event.type))
-              actual = authoritativeUsage(
-                event,
-                prepared.contract.meter,
-                fallbackId,
-                prepared.contract.expectedResponseModels,
-              );
-          } catch {
-            overflow = true;
-          }
+      while (!streamInvalid && (end = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, end).replace(/\r$/, "");
+        pending = pending.slice(end + 1);
+        if (line.length > 1048576) {
+          invalidate();
+          return;
         }
+        if (!line) frame();
+        else if (line === "data" || line.startsWith("data:")) {
+          const value = line === "data" ? "" : line.slice(5).replace(/^ /, "");
+          frameBytes += value.length + 1;
+          if (frameBytes > 1048576) {
+            invalidate();
+            return;
+          }
+          data.push(value);
+        }
+      }
+      if (pending.length > 1048576) invalidate();
+    };
+    const decodeObserved = (bytes, options) => {
+      try {
+        observe(decoder.decode(bytes, options));
+      } catch (error) {
+        invalidate();
+        throw error;
       }
     };
     const complete = async () => {
-      if (!streaming && !actual)
+      if (streamInvalid) actual = null;
+      if (!streaming && !streamInvalid && !actual)
         actual = authoritativeUsage(
           collector.value(),
           prepared.contract.meter,
@@ -875,8 +935,9 @@ export async function runMeteredProvider({ prepared, admit, dispatch, finish, se
           try {
             const next = await reader.read();
             if (next.done) {
-              observe(decoder.decode());
-              if (!streaming)
+              decodeObserved();
+              if (streaming && (pending.trim() || data.length)) invalidate();
+              if (!streaming && !streamInvalid)
                 actual = authoritativeUsage(
                   collector.value(),
                   prepared.contract.meter,
@@ -888,7 +949,7 @@ export async function runMeteredProvider({ prepared, admit, dispatch, finish, se
               controller.close();
               return;
             }
-            observe(decoder.decode(next.value, { stream: true }));
+            decodeObserved(next.value, { stream: true });
             controller.enqueue(next.value);
           } catch (error) {
             cleanup();

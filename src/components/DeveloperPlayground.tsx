@@ -9,11 +9,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { resourceConsoleKey } from "@/lib/pricing/developer-resource-console.mjs";
 import { createDeveloperPlaygroundStream } from "@/lib/pricing/developer-playground-stream.mjs";
-import { parseDeveloperPlaygroundOptions } from "@/lib/pricing/developer-playground-options.mjs";
+import {
+  developerPlaygroundAgentInput,
+  developerPlaygroundExamples,
+  parseDeveloperPlaygroundOptions,
+} from "@/lib/pricing/developer-playground-options.mjs";
 
 type Operation =
   | "responses"
+  | "agent-turns"
   | "streaming"
   | "images"
   | "embeddings"
@@ -45,6 +51,7 @@ type Quote = {
 
 const capability: Record<Operation, string> = {
   responses: "chat",
+  "agent-turns": "chat",
   streaming: "streaming",
   images: "image_generation",
   embeddings: "embeddings",
@@ -75,12 +82,19 @@ function safeError(value: unknown, status: number) {
     : `API request failed (${status}).`;
 }
 
-export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
+export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; keyIds: string[] }) {
   const [key, setKey] = useState("");
   const [models, setModels] = useState<Model[]>([]);
   const [operation, setOperation] = useState<Operation>("responses");
   const [model, setModel] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [agentFields, setAgentFields] = useState({
+    agentId: "",
+    version: "1",
+    conversationId: "",
+    revision: "0",
+    skills: "",
+  });
   const [maxOutput, setMaxOutput] = useState("256");
   const realtimeSession = useRef<RealtimeSession | BrowserSession | null>(null);
   const [sessionId, setSessionId] = useState("");
@@ -128,6 +142,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
   const [dispatched, setDispatched] = useState(false);
   const active = useRef<AbortController | null>(null);
   const mounted = useRef(false);
+  const token = resourceConsoleKey(key, keyIds);
 
   useEffect(() => {
     mounted.current = true;
@@ -137,6 +152,24 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
       realtimeSession.current?.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (enabled && token) return;
+    active.current?.abort();
+    realtimeSession.current?.close();
+    realtimeSession.current = null;
+    setSessionId("");
+    setQuote(null);
+    setModels([]);
+    setModel("");
+    setOutput("");
+    setImages([]);
+    setAudio(null);
+    setBrowserView(null);
+    setBrowserPoint(null);
+    setComputerQuote(null);
+    setComputerProposal(null);
+  }, [enabled, token]);
 
   const submitBrowserAction = (
     action: BrowserAction,
@@ -225,7 +258,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
       cache: "no-store",
       signal: controller.signal,
       headers: {
-        Authorization: `Bearer ${key.trim()}`,
+        Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...headers,
       },
@@ -246,7 +279,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
   ): Promise<unknown> => (await fetchRequest(path, controller, body, headers)).json();
 
   const perform = async (action: (controller: AbortController) => Promise<void>) => {
-    if (active.current || !enabled) return;
+    if (active.current || !enabled || !token) return;
     const controller = new AbortController();
     active.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), 120_000);
@@ -431,9 +464,13 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
                             };
                           })()
                         : { model, input: prompt };
-      const requestBody = JSON.stringify(input);
+      const requestInput =
+        operation === "agent-turns"
+          ? developerPlaygroundAgentInput({ ...agentFields, prompt })
+          : input;
+      const requestBody = JSON.stringify(requestInput);
       const apiOperation = operation === "streaming" ? "responses" : operation;
-      const quoteBody = JSON.stringify({ operation: apiOperation, input });
+      const quoteBody = JSON.stringify({ operation: apiOperation, input: requestInput });
       const session = ["realtime", "browser"].includes(operation) ? realtimeSession.current : null;
       if (session?.closed) throw new Error("Realtime session expired. Open a new session.");
       const closeOnAbort = () => session?.close();
@@ -441,7 +478,9 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
       let result: Record<string, unknown>;
       try {
         result = record(
-          session ? await session.quote(input) : await request("quotes", controller, quoteBody),
+          session
+            ? await session.quote(requestInput)
+            : await request("quotes", controller, quoteBody),
         );
       } finally {
         controller.signal.removeEventListener("abort", closeOnAbort);
@@ -471,7 +510,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
 
   const run = () => {
     const accepted = quote;
-    if (!accepted || dispatched || busy) return;
+    if (!accepted || dispatched || busy || !enabled || !token) return;
     if (accepted.expiresAt <= Date.now()) {
       setQuote(null);
       setError("Quote expired. Request a new quote.");
@@ -744,6 +783,13 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
                 realtimeSession.current = null;
                 setSessionId("");
                 setKey(event.target.value);
+                setAgentFields({
+                  agentId: "",
+                  version: "1",
+                  conversationId: "",
+                  revision: "0",
+                  skills: "",
+                });
                 setModels([]);
                 setModel("");
                 setEffort("");
@@ -756,13 +802,18 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
               placeholder="kova_…"
             />
           </label>
+          {key && !token && (
+            <p role="alert" className="text-sm">
+              Use an active API key belonging to this project.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             The key is held only in this mounted playground. Never paste it into a third-party
             website or application.
           </p>
           <Button
             variant="outline"
-            disabled={!enabled || busy || !key.trim()}
+            disabled={!enabled || busy || !token}
             onClick={() => void loadModels()}
           >
             Load available models
@@ -791,6 +842,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
               }}
             >
               <option value="responses">Text responses</option>
+              <option value="agent-turns">Versioned agent turn</option>
               <option value="streaming">Streaming responses</option>
               <option value="images">Images</option>
               <option value="embeddings">Embeddings</option>
@@ -804,30 +856,116 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
               <option value="audio/translations">Native audio translation</option>
             </select>
           </label>
-          <label className="block space-y-1 text-sm">
-            <span>Model</span>
-            <select
-              className="block min-h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base md:text-sm"
-              value={model}
+          <div className="space-y-2">
+            <Button
+              variant="outline"
               disabled={busy}
-              onChange={(event) => {
-                setModel(event.target.value);
+              onClick={() => {
+                const example = developerPlaygroundExamples[operation];
+                if (!example) return;
+                realtimeSession.current?.close();
+                realtimeSession.current = null;
+                setSessionId("");
+                setPrompt(example.prompt);
+                setMaxOutput("128");
+                setMaxSearchCalls("1");
                 setEffort("");
                 setAdvanced("");
+                setAnalysisFileIds("");
                 setMediaFile(null);
                 if (mediaInput.current) mediaInput.current.value = "";
+                setRealtimeInput("text");
+                setRealtimeOutput("text");
+                setSize("1024x1024");
+                setQuality("medium");
                 setDispatched(false);
                 resetQuote();
               }}
             >
-              <option value="">Select an available model</option>
-              {eligible.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.id}
-                </option>
+              Load example input
+            </Button>
+            {developerPlaygroundExamples[operation]?.prerequisite && (
+              <p className="text-xs text-muted-foreground">
+                {developerPlaygroundExamples[operation].prerequisite}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Examples only prepare fields. Select an eligible model or agent, get a quote, and
+              confirm before execution.
+            </p>
+          </div>
+          {operation === "agent-turns" ? (
+            <fieldset className="space-y-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">Scoped agent and conversation</legend>
+              <p className="text-xs text-muted-foreground">
+                Create or inspect agents and conversations in their resource views first. The
+                selected immutable agent version determines the model and output limit. Each turn is
+                quoted separately and never automatically appends to the conversation.
+              </p>
+              {(
+                [
+                  ["agentId", "Agent ID"],
+                  ["version", "Agent version"],
+                  ["conversationId", "Conversation ID (optional)"],
+                  ["revision", "Current conversation revision"],
+                ] as const
+              ).map(([field, label]) => (
+                <label key={field} className="block space-y-1 text-sm">
+                  <span>{label}</span>
+                  <Input
+                    value={agentFields[field]}
+                    disabled={busy || (field === "revision" && !agentFields.conversationId.trim())}
+                    maxLength={field === "agentId" || field === "conversationId" ? 36 : 3}
+                    onChange={(event) => {
+                      setAgentFields((old) => ({ ...old, [field]: event.target.value }));
+                      setDispatched(false);
+                      resetQuote();
+                    }}
+                  />
+                </label>
               ))}
-            </select>
-          </label>
+              <label className="block space-y-1 text-sm">
+                <span>Versioned skill references (optional JSON array)</span>
+                <Textarea
+                  value={agentFields.skills}
+                  disabled={busy}
+                  rows={3}
+                  maxLength={1024}
+                  placeholder='[{"id":"…","version":1}]'
+                  onChange={(event) => {
+                    setAgentFields((old) => ({ ...old, skills: event.target.value }));
+                    setDispatched(false);
+                    resetQuote();
+                  }}
+                />
+              </label>
+            </fieldset>
+          ) : (
+            <label className="block space-y-1 text-sm">
+              <span>Model</span>
+              <select
+                className="block min-h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base md:text-sm"
+                value={model}
+                disabled={busy}
+                onChange={(event) => {
+                  setModel(event.target.value);
+                  setEffort("");
+                  setAdvanced("");
+                  setMediaFile(null);
+                  if (mediaInput.current) mediaInput.current.value = "";
+                  setDispatched(false);
+                  resetQuote();
+                }}
+              >
+                <option value="">Select an available model</option>
+                {eligible.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {operation === "realtime" && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-sm">
@@ -871,7 +1009,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 <Button
                   variant="outline"
-                  disabled={busy || !key.trim()}
+                  disabled={busy || !token}
                   onClick={() => {
                     realtimeSession.current?.close();
                     realtimeSession.current = null;
@@ -927,7 +1065,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
-                  disabled={busy || !key.trim()}
+                  disabled={busy || !token}
                   onClick={() => {
                     realtimeSession.current?.close();
                     realtimeSession.current = null;
@@ -1225,8 +1363,9 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
             <Button
               disabled={
                 !enabled ||
+                !token ||
                 busy ||
-                !model ||
+                (operation === "agent-turns" ? !agentFields.agentId.trim() : !model) ||
                 (acceptsAudio ? !mediaFile : !prompt.trim()) ||
                 dispatched
               }
@@ -1267,7 +1406,7 @@ export function DeveloperPlayground({ enabled }: { enabled: boolean }) {
                 Expires at {new Date(quote.expiresAt).toLocaleTimeString()}. Actual settled charges
                 may be lower.
               </p>
-              <Button disabled={busy || !enabled} onClick={run}>
+              <Button disabled={busy || !enabled || !token} onClick={run}>
                 Confirm and run paid request
               </Button>
             </div>

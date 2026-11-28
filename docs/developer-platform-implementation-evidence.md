@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for expanded reference and engineering guides on base 5d705e9bbc0d5a304a5f12620bb0b21f1fa09457, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for scoped agent Playground and terminal accounting on base 7d53e9e1a9df214befcbde75a36208ff158d576e, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 48; partial: 45; missing: 7. Total 100.
-- Verification: 32 targeted requirement-level tested; 1 prior CI verified; 57 narrower evidence; 10 unverified. Total 100.
+- Implemented: 51; partial: 42; missing: 7. Total 100.
+- Verification: 35 targeted requirement-level tested; 1 prior CI verified; 54 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Agent Playground and terminal accounting: 116 focused Node tests passed; changed TSX syntax transpilation passed. Exact project-key fence, immutable agent and optional conversation/skill versions, signed quotes and confirmation, cancellation and local example drafts. Terminal SSE parsing rejects mismatched, duplicate, truncated and malformed receipts, preserving a verified terminal receipt on disconnect; reasoning usage is an optional subset of output and never separately charged. R04/R06/R52 source coverage; real provider/browser qualification remains open. R75 examples expanded but not all resource workflows are interactive. No provider calls or spending.
 
 - Expanded public reference: 15 reference/OpenAPI tests passed. All 29 frozen baseline routes and 72 distinct source pages; every registered API handler has reference coverage. Dedicated availability guides for unsupported containers, embedded chat and organization identities; three original engineering notes with dated candidate metadata and real commit links; explicit integration migration/rollback and resource-specific privacy/retention guidance. R43/R77/R80/R85 source coverage; unsupported APIs remain open and production publication/browser qualification is not asserted.
 
@@ -66,9 +68,9 @@ Implementation: I = supported source implementation covers the named requirement
 | R01 | P | F | Lazy catalog splitting (33ee41e); latest full build not qualified, keep 202000-byte gzip ceiling. |
 | R02 | I | F | responses and response-jobs routes; d1e5243; response-jobs-migration and batch-policy tests. Retrieval/cancel apply to background jobs. |
 | R03 | I | T | chat/completions, developer-chat-compat, developer-platform-ingress; d6de895 focused suite passed compatibility quote and rejection cases. |
-| R04 | P | F | SSE SDK and playground stream support; complete disconnect/recovery matrix pending. |
+| R04 | I | T | Bounded SSE framing, explicit native terminal status, duplicate/malformed/truncated receipt rejection, stable metered settlement on verified completion and uncertain early disconnect; SDK cancellation and terminal fixtures. |
 | R05 | I | T | developer-responses-policy and ingress; d1e5243 and d6de895 bind schemas, function arguments/results, scopes. |
-| R06 | P | F | Reasoning controls in Responses and quote validation; complete live effort eligibility/usage qualification pending. |
+| R06 | I | T | Approved reasoning-effort discovery and exact quote validation, provider-reported reasoning tokens bounded by output and retained as non-additive measurement in usage and CSV; focused quote and receipt tests. Live provider qualification remains separate. |
 | R07 | P | F | Conversations, revision fences and retention tested in files-migration; compaction and complete token accounting pending. |
 | R08 | P | F | Owned text attachments and bounded images exist; general document extraction and format coverage incomplete. |
 | R09 | P | F | Generation and edit policies/meters exist; model-specific streaming not complete. |
@@ -114,7 +116,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R49 | M | N | No approved production migration or rollout executed. |
 | R50 | M | N | No approved live verification or revision retirement executed. |
 | R51 | I | T | URL-addressable workspace sections, owner-scoped real metrics, shortcuts and request-history deep links; focused owner lookup and usage tests. Browser qualification pending. |
-| R52 | P | F | Playground supports text, images, audio, isolated analysis and browser; agent/session UX and full browser checks incomplete. |
+| R52 | I | T | Scoped active-project key, text/images/audio/agents, immutable versioned agent and conversation/skill binding, model parameters, exact signed quote, explicit confirmation, cancel and error handling. Local option, stream and ingress tests passed; authenticated browser qualification pending. |
 | R53 | I | T | Dedicated project-scoped saved prompts with immutable revision create/update/retrieve/list/delete, bounded text and owner quotas, exact retry/revision fences, structured console view, JS and sync/async Python SDK, OpenAPI, public guide and export/erasure. Local PostgreSQL fixture and SDK/console tests passed. Full replay and browser qualification remain release gates. |
 | R54 | I | T | Actual selected-project bearer model discovery, bounded response, alias search, capability filter, reasoning/image/search detail, loading/error/empty states and pricing version. No static eligibility claims. Policy fixtures passed; authenticated browser qualification pending. |
 | R55 | P | F | Agent definitions and session-bound turns; run/artifact/trace viewer incomplete. |
@@ -137,7 +139,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R72 | P | F | 25 guides in 43a29aa; full lifecycle guides for missing families not complete. |
 | R73 | I | F | sdk/javascript README/package/stream and errors documentation; current API support only. |
 | R74 | I | F | sdk/python README/package/async streaming and errors documentation; current API support only. |
-| R75 | P | F | Playground explicit quote confirmation and SDK examples; complete interactive example matrix missing. |
+| R75 | P | F | Local example inputs for all 13 Playground operations with explicit prerequisites, quote and confirmation; full interactive resource example matrix pending. |
 | R76 | P | F | Reference guides and SDK examples exist; substantive verified end-to-end cookbook coverage incomplete. |
 | R77 | I | T | Three original engineering notes on quotes, revision fences and verified payments; separate routes, article index, actual source links and accurately labeled candidate edit dates. Reference tests; no production publication claim. |
 | R78 | M | N | No verified deployed release to attach dated notes; do not invent launch. |

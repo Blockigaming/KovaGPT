@@ -135,3 +135,14 @@ test("every authoritative dimension is counted independently, including zero and
   assert.deepEqual(summary.dimensions.output_tokens, { measured: 0, total: 0 });
   assert.deepEqual(summary.days[0].dimensions, summary.dimensions);
 });
+
+test("reasoning measurements remain a subset of total output and missing detail stays unknown", () => {
+  const summary = summarizeDeveloperUsage([
+    { ...row, authoritative_usage: { output_tokens: 10, reasoning_tokens: 7 } },
+    { ...row, authoritative_usage: { output_tokens: 2, reasoning_tokens: 0 } },
+    { ...row, authoritative_usage: { output_tokens: 3, reasoning_tokens: 4 } },
+    { ...row, authoritative_usage: { output_tokens: 8 } },
+  ]);
+  assert.deepEqual(summary.dimensions.reasoning_tokens, { measured: 2, total: 7 });
+  assert.equal(summary.tokens.output_tokens, 23);
+});

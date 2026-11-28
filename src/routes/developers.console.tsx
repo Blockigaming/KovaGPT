@@ -62,6 +62,7 @@ const CSV_FIELDS = [
   "cached_input_tokens",
   "image_input_tokens",
   "output_tokens",
+  "reasoning_tokens",
   "web_search_calls",
   "moderation_requests",
   "transcription_seconds",
@@ -913,7 +914,20 @@ function OwnedDeveloperConsole({
             </p>
           )}
           {section === "playground" && (
-            <DeveloperPlayground key={userId} enabled={data?.enabled === true} />
+            <DeveloperPlayground
+              key={userId + ":" + account + ":" + project}
+              enabled={data?.enabled === true && Boolean(project)}
+              keyIds={(data?.keys ?? [])
+                .filter(
+                  (key) =>
+                    key.account_id === account &&
+                    key.project_id === project &&
+                    key.enabled === true &&
+                    !key.revoked_at &&
+                    Date.parse(String(key.expires_at)) > Date.now(),
+                )
+                .map((key) => String(key.id))}
+            />
           )}
           {section === "mcp-connections" && project && (
             <DeveloperMcpConnectionsPanel

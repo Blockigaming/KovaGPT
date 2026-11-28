@@ -807,3 +807,62 @@ test("speech quotes reserve the bounded input and only settle actual provider ch
     /speech_contract_invalid/,
   );
 });
+
+test("reasoning receipts are a measured subset of output, not an extra billing dimension", () => {
+  const actual = authoritativeUsage(responseValue, "responses_tokens");
+  const detailed = {
+    ...responseValue,
+    usage: { ...responseValue.usage, output_tokens_details: { reasoning_tokens: 12 } },
+  };
+  const usage = authoritativeUsage(detailed, "responses_tokens");
+  assert.equal(usage.reasoningTokens, 12);
+  assert.deepEqual(usage.dimensions, actual.dimensions);
+  const ordinary = settleDeveloperQuote(prepared(), actual);
+  const reasoning = settleDeveloperQuote(prepared(), usage);
+  assert.deepEqual(reasoning, { ...ordinary, usage: { ...ordinary.usage, reasoning_tokens: 12 } });
+  for (const invalid of [-1, 1.5, 31, "12", null])
+    assert.equal(
+      authoritativeUsage(
+        {
+          ...detailed,
+          usage: { ...detailed.usage, output_tokens_details: { reasoning_tokens: invalid } },
+        },
+        "responses_tokens",
+      ),
+      null,
+    );
+});
+
+test("SSE receipt parsing rejects duplicate, mismatched and malformed terminal frames; accepts split CRLF", async () => {
+  const completed = JSON.stringify({ type: "response.completed", response: responseValue });
+  const valid = `data: ${completed}\r\n\r\n`;
+  const cases = [
+    [[valid.slice(0, -3), valid.slice(-3, -1), valid.slice(-1), "data: [DONE]\r\n\r\n"], "settled"],
+    [[valid, valid], "uncertain"],
+    [[valid, "data: {bad}\n\n"], "uncertain"],
+    [[valid, 'data: {"type":"response.failed"}\n\n'], "uncertain"],
+    [[valid.slice(0, -2)], "uncertain"],
+    [
+      [`data: ${JSON.stringify({ type: "response.incomplete", response: responseValue })}\n\n`],
+      "uncertain",
+    ],
+    [["data: [DONE]\n\n", valid], "uncertain"],
+  ];
+  for (const [chunks, outcome] of cases) {
+    const h = harness({
+      send: async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              for (const chunk of chunks) c.enqueue(new TextEncoder().encode(chunk));
+              c.close();
+            },
+          }),
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+    });
+    await (await runMeteredProvider(h.options)).text();
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls[0].outcome, outcome);
+  }
+});
