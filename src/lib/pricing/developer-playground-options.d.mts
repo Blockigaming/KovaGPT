@@ -6,6 +6,7 @@ export function developerPlaygroundAgentInput(fields: {
   conversationId: string;
   revision: string;
   skills: string;
+  webSearchCalls?: string;
 }): import("./developer-agent-policy.mjs").DeveloperAgentTurn;
 export const developerPlaygroundExamples: Readonly<
   Record<string, { prompt: string; prerequisite?: string }>

@@ -222,7 +222,7 @@ export const developerFamilyGuides = Object.freeze({
     [
       "Retrieve an actual immutable agent version, optional skill versions and conversation revision. Supply the exact new turn input.",
       "Quote that combination, review its maximum and execute with a stable key. The server expands only authorized bounded definitions and history.",
-      "Persist a returned turn explicitly if needed. A turn does not auto-append, grant hosted tools or provide an unlimited run; use bounded batch items where applicable.",
+      "Persist a returned turn explicitly if needed. A turn does not auto-append or provide an unlimited run. Optionally request one to three metered hosted web search calls; the existing search activation and pricing gates apply. Use bounded batch items where applicable.",
     ],
     ["agents", "conversations", "skills", "batches"],
   ],

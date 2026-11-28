@@ -69,3 +69,16 @@ test("agent sessions bind an existing conversation revision without changing the
   ])
     assert.throws(() => parseDeveloperAgentTurn({ ...raw, conversation }), /agent_invalid/);
 });
+
+test("hosted search is an explicit bounded turn option, not arbitrary tool authority", () => {
+  const raw = { agent_id: id, version: 1, input: "Find evidence", web_search_calls: 2 };
+  const saved = { id, version: 1, definition };
+  const expanded = expandDeveloperAgentTurn(parseDeveloperAgentTurn(raw), saved);
+  assert.deepEqual(expanded.tools, [{ type: "web_search", search_context_size: "low" }]);
+  assert.equal(expanded.tool_choice, "required");
+  assert.equal(expanded.max_tool_calls, 2);
+  assert.equal(expanded.model, definition.model);
+  for (const web_search_calls of [0, 4, -1, 1.5, "2", null, {}])
+    assert.throws(() => parseDeveloperAgentTurn({ ...raw, web_search_calls }), /agent_invalid/);
+  assert.throws(() => parseDeveloperAgentTurn({ ...raw, tools: [] }), /agent_invalid/);
+});

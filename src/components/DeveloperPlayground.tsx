@@ -94,6 +94,7 @@ export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; key
     conversationId: "",
     revision: "0",
     skills: "",
+    webSearchCalls: "",
   });
   const [maxOutput, setMaxOutput] = useState("256");
   const realtimeSession = useRef<RealtimeSession | BrowserSession | null>(null);
@@ -789,6 +790,7 @@ export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; key
                   conversationId: "",
                   revision: "0",
                   skills: "",
+                  webSearchCalls: "",
                 });
                 setModels([]);
                 setModel("");
@@ -938,6 +940,27 @@ export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; key
                     resetQuote();
                   }}
                 />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>Hosted web search (optional)</span>
+                <select
+                  className="block min-h-11 w-full rounded-full border border-input bg-background px-4 text-base md:text-sm"
+                  value={agentFields.webSearchCalls}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setAgentFields((old) => ({ ...old, webSearchCalls: event.target.value }));
+                    setDispatched(false);
+                    resetQuote();
+                  }}
+                >
+                  <option value="">Disabled</option>
+                  <option value="1">At most 1 search call</option>
+                  <option value="2">At most 2 search calls</option>
+                  <option value="3">At most 3 search calls</option>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Requires an enabled hosted search provider and an approved agent model price.
+                </p>
               </label>
             </fieldset>
           ) : (

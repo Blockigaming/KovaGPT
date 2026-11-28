@@ -140,6 +140,7 @@ const paid = {
       agent_id: uuid,
       version: integer(1, 20),
       input: str(16000),
+      web_search_calls: integer(1, 3),
       skills: arr(obj({ id: uuid, version: integer(1, 20) }), 4),
       conversation,
     },

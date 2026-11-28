@@ -190,6 +190,7 @@ export interface AgentTurnInput {
   agent_id: string;
   version: number;
   input: string;
+  web_search_calls?: 1 | 2 | 3;
   skills?: { id: string; version: number }[];
   conversation?: { id: string; revision: number };
 }

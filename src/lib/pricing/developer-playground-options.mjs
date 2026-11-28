@@ -31,7 +31,15 @@ export function parseDeveloperPlaygroundOptions(raw) {
 // Do not let a model picker or arbitrary advanced JSON override it.
 import { parseDeveloperAgentTurn } from "./developer-agent-policy.mjs";
 export function developerPlaygroundAgentInput(fields) {
-  const { agentId, version, prompt, conversationId, revision, skills } = fields;
+  const {
+    agentId,
+    version,
+    prompt,
+    conversationId,
+    revision,
+    skills,
+    webSearchCalls = "",
+  } = fields;
   if (!/^(?:[1-9]|1[0-9]|20)$/.test(version))
     throw new Error("Select an agent version from 1 to 20.");
   const input = { agent_id: agentId.trim(), version: Number(version), input: prompt };
@@ -39,6 +47,10 @@ export function developerPlaygroundAgentInput(fields) {
     if (!/^(?:0|[1-9][0-9]{0,2})$/.test(revision))
       throw new Error("Enter the current conversation revision.");
     input.conversation = { id: conversationId.trim(), revision: Number(revision) };
+  }
+  if (webSearchCalls !== "") {
+    if (!/^[1-3]$/.test(webSearchCalls)) throw new Error("Select one to three web search calls.");
+    input.web_search_calls = Number(webSearchCalls);
   }
   if (skills.trim()) {
     try {

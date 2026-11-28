@@ -4,6 +4,7 @@ export type DeveloperAgentTurn = {
   version: number;
   input: string;
   skills?: DeveloperSkillReference[];
+  web_search_calls?: 1 | 2 | 3;
   conversation?: { id: string; revision: number };
 };
 export function parseDeveloperAgentRequest(

@@ -90,6 +90,7 @@ export function parseDeveloperAgentTurn(value) {
     "input",
     ...(value?.skills === undefined ? [] : ["skills"]),
     ...(value?.conversation === undefined ? [] : ["conversation"]),
+    ...(value?.web_search_calls === undefined ? [] : ["web_search_calls"]),
   ]);
   let conversation;
   if (value.conversation !== undefined) {
@@ -108,6 +109,9 @@ export function parseDeveloperAgentTurn(value) {
     input: text(value.input, 16000),
     ...(value.skills === undefined ? {} : { skills: parseDeveloperSkillReferences(value.skills) }),
     ...(conversation ? { conversation } : {}),
+    ...(value.web_search_calls === undefined
+      ? {}
+      : { web_search_calls: integer(value.web_search_calls, 1, 3) }),
   };
 }
 // Only the authenticated, immutable definition determines the provider request.
@@ -122,5 +126,12 @@ export function expandDeveloperAgentTurn(turn, saved) {
     max_output_tokens: config.max_output_tokens,
     stream: false,
     ...(turn.conversation ? { conversation: turn.conversation } : {}),
+    ...(turn.web_search_calls === undefined
+      ? {}
+      : {
+          tools: [{ type: "web_search", search_context_size: "low" }],
+          tool_choice: "required",
+          max_tool_calls: integer(turn.web_search_calls, 1, 3),
+        }),
   };
 }

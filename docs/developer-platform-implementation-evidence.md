@@ -1,6 +1,6 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for cross-resource privacy regression and export pagination on base 4c42029c5f625966fc0ac99d44a68cab5502c773, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for metered agent hosted search on base 5ea698842db26e674d8d86b08fa0640464c6280d, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
@@ -11,6 +11,8 @@ Implementation: I = supported source implementation covers the named requirement
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Agent hosted search: 123 focused Node tests passed, including agent turn parsing, actual quote/dispatch ingress, search metering, Playground input, OpenAPI, MCP, batch and SDK regressions. Explicit optional one-to-three-call bound maps to the existing low-context hosted search tool; disabled provider, missing approved search meter and changed quote bounds reject before dispatch. JavaScript type, OpenAPI, MCP and Playground controls expose the same option; no additional tool authority, pricing or activation flags changed. R15/R16/R55 remain partial: multi-step orchestration, durable run artifacts and redacted run views are not yet implemented.
 
 - Cross-resource privacy: a new actual PostgreSQL regression passed with independently issued keys for two owners and a same-owner sibling project, covering agents, skills, prompts, conversations, uploads, webhooks, files, vectors and batches; foreign reads, lists, consumer ID substitution, mixed principal IDs and revocation reject. Prompt and upload export pagination now orders by the full project/revision key; one-row pages verified against SQL with colliding resource IDs. Ten focused OAuth/ingress tests passed after aligning the OAuth identity test with the credential-free projection. R35/R97 remain partial: owner-approved financial/provider retention and complete qualification of existing and future service surfaces remain outstanding. No change to activation flags.
 

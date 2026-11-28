@@ -1538,3 +1538,90 @@ test("retention settings require both gates and bind owner and project", async (
     },
   ]);
 });
+
+test("agent hosted search shares the reviewed price, activation and exact quote boundary", async () => {
+  const id = "44444444-4444-4444-8444-444444444444";
+  const created_at = new Date(Date.now() - 1000).toISOString();
+  const f = await fixture({
+    env: {
+      KOVA_DEVELOPER_AGENT_SCHEMA_READY: "true",
+      KOVA_DEVELOPER_AGENTS_ENABLED: "true",
+      KOVA_DEVELOPER_WEB_SEARCH_ENABLED: "false",
+    },
+    providerConfig: { provider: "openai", capabilities: ["web_search"] },
+    rpc(name, args) {
+      assert.equal(name, "manage_developer_agents_v1");
+      assert.deepEqual(args.p_input, { id, version: 1 });
+      return {
+        data: {
+          id,
+          version: 1,
+          created_at,
+          definition: {
+            name: "Review",
+            model: "kova-fast",
+            instructions: "Summarize",
+            max_output_tokens: 100,
+          },
+        },
+        error: null,
+      };
+    },
+  });
+  const input = { agent_id: id, version: 1, input: "Find evidence", web_search_calls: 2 };
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "agent-turns", input),
+    /web_search_unavailable/,
+  );
+  globalThis[slot].env.KOVA_DEVELOPER_WEB_SEARCH_ENABLED = "true";
+  const c = f.state.version.public_price_configuration.contracts[0];
+  c.provider = "openai";
+  for (const row of f.state.registry) row.provider = "openai";
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "agent-turns", input),
+    /billing_dimensions_unsupported/,
+  );
+  Object.assign(c, {
+    meter: "responses_search",
+    searchContentAccounting: "included_in_input_tokens",
+    maximumWebSearchInputTokens: 100,
+  });
+  c.maximumUsage.web_search_calls = 3;
+  const registryId = "33333333-3333-4333-8333-333333333334";
+  f.state.version.public_price_configuration.registryIds.push(registryId);
+  f.state.registry.push({
+    ...f.state.registry[0],
+    id: registryId,
+    billing_dimension: "web_search_calls",
+    unit_quantity: 1,
+    unit_price: 3,
+  });
+  const quote = await f.module.developerQuote(f.identity, "agent-turns", input);
+  const plain = await f.module.developerQuote(f.identity, "agent-turns", {
+    agent_id: id,
+    version: 1,
+    input: input.input,
+  });
+  assert.ok(Number(quote.maximumCharge) > Number(plain.maximumCharge));
+  await assert.rejects(
+    f.module.executeDeveloper(
+      f.identity,
+      "agent-turns",
+      { ...input, web_search_calls: 1 },
+      "search-retry",
+      quote.quoteToken,
+    ),
+    /quote_changed/,
+  );
+  assert.equal(f.state.calls.length, 0);
+  await f.module.executeDeveloper(
+    f.identity,
+    "agent-turns",
+    input,
+    "search-retry",
+    quote.quoteToken,
+  );
+  assert.equal(f.state.calls[0].max_tool_calls, 2);
+  assert.deepEqual(f.state.calls[0].tools, [{ type: "web_search", search_context_size: "low" }]);
+  assert.equal(f.state.contexts.length, 1);
+});

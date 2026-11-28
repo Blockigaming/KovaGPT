@@ -253,7 +253,12 @@ const paidTools = [
     operation: "agent-turns",
     scope: "chat",
     schema: objectSchema(
-      { agent_id: { type: "string", format: "uuid" }, version: integer(20), input: text(16000) },
+      {
+        agent_id: { type: "string", format: "uuid" },
+        version: integer(20),
+        input: text(16000),
+        web_search_calls: integer(3),
+      },
       ["agent_id", "version", "input"],
     ),
   },
