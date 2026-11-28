@@ -1,6 +1,8 @@
 // Short pre-generated clips ("Let me check that.") that cover genuine delays.
 // Clips are static files generated once per configured voice by
 // scripts/generate-voice-acks.mjs, so no provider call happens during a turn.
+import { ACK_TRANSITIONS } from "./acknowledgment-transitions.mjs";
+
 export const ACK_KINDS = Object.freeze({
   search: { id: "check", text: "Let me check that." },
   reasoning: { id: "think", text: "Let me think about that." },
@@ -31,6 +33,7 @@ export const ACK_VARIANTS = Object.freeze({
     { id: "review-results", text: "I'm reviewing the results." },
     { id: "find-out-more", text: "Let me find out a little more." },
     { id: "verify-information", text: "I'll try to verify that." },
+    ...ACK_TRANSITIONS.search,
   ]),
   reasoning: Object.freeze([
     ACK_KINDS.reasoning,
@@ -53,6 +56,7 @@ export const ACK_VARIANTS = Object.freeze({
     { id: "work-through-details", text: "I'm working through the details." },
     { id: "think-next-step", text: "Let me think about the next step." },
     { id: "organize-answer", text: "I'm organizing the answer." },
+    ...ACK_TRANSITIONS.reasoning,
   ]),
   generic: Object.freeze([
     ACK_KINDS.generic,
@@ -73,12 +77,20 @@ export const ACK_VARIANTS = Object.freeze({
     { id: "getting-answer-ready", text: "I'm getting the answer ready." },
     { id: "continue-working", text: "I'm continuing to work on it." },
     { id: "moment-longer", text: "This needs another moment." },
+    ...ACK_TRANSITIONS.generic,
   ]),
 });
 // Reserve the initial response window for generated speech. If a genuine
 // delay persists, a complete acknowledgment may play without being cut off.
 export const ACK_DELAYS_MS = Object.freeze({ search: 1200, reasoning: 1200, generic: 1500 });
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
+const SEARCH_TOOLS = new Set(["search_web", "web_search", "read_source", "compare_sources"]);
+
+/** Do not claim to search because of arbitrary tool activity or a finished search. */
+export function classifyVoiceDelay(delta) {
+  if (delta?.kind !== "activity" || delta.status !== "running") return null;
+  return SEARCH_TOOLS.has(delta.tool) ? "search" : null;
+}
 
 export function ackClipUrl(voiceId, kind, variant = 0) {
   const entry = Object.hasOwn(ACK_VARIANTS, kind) ? ACK_VARIANTS[kind][variant] : undefined;

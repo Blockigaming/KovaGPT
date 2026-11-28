@@ -27,7 +27,7 @@ import {
   stopActiveSpeechPlayback,
 } from "@/lib/speech-playback.mjs";
 import type { ComposerVoiceSubmit, ComposerVoiceTurn } from "@/lib/composer-voice-turn";
-import { createAckCache } from "@/lib/voice/acknowledgments.mjs";
+import { classifyVoiceDelay, createAckCache } from "@/lib/voice/acknowledgments.mjs";
 import { createBargeInDetector } from "@/lib/voice/barge-in.mjs";
 import {
   createStreamingVoicePlayback,
@@ -799,7 +799,10 @@ export function ComposerVoiceDialog({
           if (segment) {
             words += segment.text.trim().split(/\s+/u).length;
             playback.segment(segment);
-          } else if (delta?.kind === "activity" && delta.label) playback.delay("search");
+          } else {
+            const delay = classifyVoiceDelay(delta);
+            if (delay) playback.delay(delay);
+          }
         },
       },
     };

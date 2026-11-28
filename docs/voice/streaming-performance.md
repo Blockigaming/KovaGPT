@@ -53,12 +53,15 @@ Each segment is sent with the previous segment as `previous_text` so intonation 
 
 ## Acknowledgments
 
-The catalog contains 59 distinct phrases per configured voice: 21 search, 20 reasoning and 18
-general delay acknowledgments. This includes "Let me look more into that." Clips rotate within
+The catalog contains 259 distinct phrases per configured voice: 86 search, 85 reasoning and 88
+general delay acknowledgments. This includes "Let me look more into that." The additional 200 transitions are complete delay utterances, so an unfinished connective cannot
+be joined to an unrelated answer. Search clips require an actual running search/source activity.
+Source attribution such as “According to [source]” is generated within the signed answer using
+the evidence available to the model, not spliced into it. Clips rotate within
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. With the current three voices, the full catalog requires 177 recordings.
+when new assets are missing. With the current three voices, the full catalog requires 777 recordings.
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.

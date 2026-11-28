@@ -5,6 +5,7 @@ import {
   createAcknowledgmentPolicy,
   ackClipUrl,
   ACK_VARIANTS,
+  classifyVoiceDelay,
 } from "../../src/lib/voice/acknowledgments.mjs";
 import {
   createStreamingVoicePlayback,
@@ -524,20 +525,20 @@ test("missing alternatives fall back to the existing clip without switching voic
   assert.ok(urls.every((url) => url.startsWith("/voice-acks/lauren/")));
 });
 
-test("the expanded acknowledgment catalog has exactly 59 distinct phrases and valid asset IDs", () => {
+test("the expanded acknowledgment catalog has exactly 259 distinct phrases and valid asset IDs", () => {
   const entries = Object.values(ACK_VARIANTS).flat();
-  assert.equal(entries.length, 59);
-  assert.equal(new Set(entries.map((entry) => entry.id)).size, 59);
-  assert.equal(new Set(entries.map((entry) => entry.text)).size, 59);
+  assert.equal(entries.length, 259);
+  assert.equal(new Set(entries.map((entry) => entry.id)).size, 259);
+  assert.equal(new Set(entries.map((entry) => entry.text)).size, 259);
   const counts = Object.values(ACK_VARIANTS).map((entries) => entries.length);
-  assert.deepEqual(counts, [21, 20, 18]);
+  assert.deepEqual(counts, [86, 85, 88]);
   for (const entry of entries) {
     assert.match(entry.id, /^[a-z0-9-]+$/u);
-    assert.ok(entry.text.length <= 48);
+    assert.ok(entry.text.length <= 60);
   }
 });
 
-test("warming a voice fetches only the three original clips, not all 59 alternatives", async () => {
+test("warming a voice fetches only the three original clips, not all 259 alternatives", async () => {
   const urls = [];
   const cache = createAckCache({
     fetchImpl: async (url) => {
@@ -631,4 +632,27 @@ test("an acknowledgment finishes naturally before whole-reply fallback", async (
   assert.equal(h.disposed, 1);
   assert.equal(h.ended, 0);
   assert.equal(h.playback.finish(), false);
+});
+
+test("search acknowledgments require an active matching tool, not arbitrary activity", () => {
+  assert.equal(classifyVoiceDelay({ kind: "activity", tool: "search_web", status: "running" }), "search");
+  for (const status of ["complete", "failed", "canceled", "done", "pending"]) {
+    assert.equal(classifyVoiceDelay({ kind: "activity", tool: "search_web", status }), null);
+  }
+  assert.equal(
+    classifyVoiceDelay({ kind: "activity", tool: "image_generation", status: "running" }),
+    null,
+  );
+  assert.equal(classifyVoiceDelay({ kind: "sources", sources: [] }), null);
+});
+
+test("expanded delay transitions are complete utterances without dangling attribution", () => {
+  const transitions = Object.values(ACK_VARIANTS).flat().filter((entry) =>
+    entry.id.startsWith("transition-"),
+  );
+  assert.equal(transitions.length, 200);
+  for (const { text } of transitions) {
+    assert.match(text, /[.!?…]$/u);
+    assert.doesNotMatch(text, /according to|\[|\]|___/iu);
+  }
 });
