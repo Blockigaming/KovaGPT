@@ -288,16 +288,17 @@ export function DesktopChatSearch({
     .filter((chat) => !opened.some((item) => item.id === chat.id))
     .slice(0, 3);
   const chatRow = (chat: Conversation) => (
-    <button
-      key={chat.id}
-      type="button"
-      className="kova-desktop-search-row"
-      aria-label={"Open chat " + chat.title}
-      onClick={() => onSelect(chat.id)}
-    >
-      <MessageCircle aria-hidden="true" />
-      <span>{chat.title}</span>
-    </button>
+    <div key={chat.id} role="listitem">
+      <button
+        type="button"
+        className="kova-desktop-search-row"
+        aria-label={"Open chat " + chat.title}
+        onClick={() => onSelect(chat.id)}
+      >
+        <MessageCircle aria-hidden="true" />
+        <span>{chat.title}</span>
+      </button>
+    </div>
   );
   return (
     <>
@@ -411,18 +412,18 @@ export function DesktopChatSearch({
         ) : !owner ? (
           <p>Log in to search saved chats.</p>
         ) : !normalized ? (
-          <>
+          <div role="list" aria-label="Chat search results">
             {opened.length > 0 && (
-              <section>
+              <section role="group" aria-label="Last opened">
                 <h2>Last opened</h2>
                 {opened.map(chatRow)}
               </section>
             )}
-            <section>
+            <section role="group" aria-label="Recent chats">
               <h2>Recent chats</h2>
               {recent.length ? recent.map(chatRow) : <p>No recent chats.</p>}
             </section>
-          </>
+          </div>
         ) : (
           <>
             {rows.map((row) => {

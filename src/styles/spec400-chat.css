@@ -2163,10 +2163,12 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 
 /* Keep the inline expanded editor reachable above a software keyboard. */
-.kova-assistant[data-keyboard-open="true"] .spec400-chat-input[data-expanded] .spec400-composer-input {
-  height: clamp(32px, calc(var(--kova-visible-height, 100dvh) - 176px), 240px) !important;
-  min-height: 32px !important;
-}
-.kova-assistant[data-keyboard-open="true"] .spec400-chat-input[data-expanded] .spec400-input-region {
-  min-height: 32px !important;
+.kova-assistant[data-keyboard-open="true"] {
+  .spec400-chat-input[data-expanded] .spec400-composer-input {
+    height: clamp(32px, calc(var(--kova-visible-height, 100dvh) - 176px), 240px) !important;
+    min-height: 32px !important;
+  }
+  .spec400-chat-input[data-expanded] .spec400-input-region {
+    min-height: 32px !important;
+  }
 }
