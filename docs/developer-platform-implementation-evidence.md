@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for organization/project archive lifecycle on base 9fd8ca16143f85971d8912c154b8d789e640775c, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for organization/project content retention on base 5a5aaf00e7e03f0fd7418ac4b6ac8062e34f4bd1, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 64; partial: 29; missing: 7. Total 100.
-- Verification: 48 targeted requirement-level tested; 1 prior CI verified; 41 narrower evidence; 10 unverified. Total 100.
+- Implemented: 65; partial: 28; missing: 7. Total 100.
+- Verification: 49 targeted requirement-level tested; 1 prior CI verified; 40 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Prospective content retention: 49 focused Node tests passed, including PostgreSQL organization/project policy precedence, bounded expiry on actual insert triggers, cross-owner denial, unchanged prior expiry, audit redaction, gated console ingress, existing resource policies and canonical migration checks. Owners configure 1–30 days for new files, conversations and vector stores; existing shorter lifetimes are preserved, existing cleanup workers remain authoritative. No change to financial/audit retention or provider data policy. R66 source coverage with credential policies and redacted audit views; R35/R97 remain partial pending broader privacy/abuse qualification. Separate console schema gate remains off; full replay and browser qualification pending. Migration version uses observed UTC clock (CLI unavailable).
 
 - Organization/project archive lifecycle: 39 focused Node tests passed, including PostgreSQL scoped archive/restore, irreversible credential retirement, project/member/service write fences, audit redaction, cross-tenant negatives, actual console ingress and canonical migration checks. Archive preserves financial records and stored resources; existing in-flight operations may settle. Restoration never reactivates retired keys. R34 source coverage with existing owner-only wallet, viewer/project-manager roles, membership and service accounts. Separate console schema gate remains off; full replay and browser qualification pending. Migration version uses observed UTC clock (CLI unavailable).
 
@@ -123,7 +125,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R32 | P | F | Scoped approved model catalog and price contracts; real provider approval and final eligibility incomplete. |
 | R33 | P | F | developers.console and resource panels; missing independent views below. |
 | R34 | I | T | Organization/project creation, rename, archive and restore; atomic key retirement, durable membership/invitations and viewer/project-manager roles; project-scoped service accounts and audited credentials. Owner-only spending, scoped write fences and two-tenant PostgreSQL/ingress tests. |
-| R35 | P | F | Scope and retention guards plus enforced credential issuance policies and redacted owner audit; complete retention/privacy configuration incomplete. |
+| R35 | P | F | Scope, credential issuance, redacted audit and prospective file/conversation/vector retention controls; provider/financial retention approval and broader privacy qualification incomplete. |
 | R36 | I | T | Existing atomic organization/project/key limits plus durable scoped usage-threshold capture, deduplicated in-app delivery, preferences/deletion checks and bounded retention; three PostgreSQL fixtures and existing billing regressions passed. |
 | R37 | I | T | Owner-scoped UTC/account/project/key/model/service/status filters, stable bounded pages and complete observed range summary/export, independent currency totals, all existing authoritative usage dimensions, daily/model/service/status cost breakdowns. Focused summary tests passed; browser and live qualification pending. |
 | R38 | P | F | Credit lots, expiry and wallet controls; legacy reconciliation and consumer integration remain gated. |
@@ -154,7 +156,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R63 | I | T | Owner organization/project selection and roster, invitations with recipient acceptance/decline and expiry, role management, removal/leave, separate member project selection and authorized project rename. PostgreSQL lifecycle/negative and HTTP ingress tests passed; browser qualification pending. |
 | R64 | I | T | Project-scoped service account creation, scoped key issuance, atomic rotation preserving limits, account/key revocation and owner-scoped credential audit console; PostgreSQL and HTTP tests passed. |
 | R65 | I | T | DeveloperCreditWallet, limits, funding and renewal controls, paginated payment history and verified redacted downloadable receipts including tax, refunds and reversals; 18 funding policy/database tests. Browser qualification pending. |
-| R66 | P | F | Organization/project credential policy controls and paginated redacted developer audit history; comprehensive retention configuration and audit coverage remain incomplete. |
+| R66 | I | T | Functional organization/project credential policies, prospective 1–30 day content retention enforced at insert, paginated redacted developer audit history and scoped settings; PostgreSQL and ingress tests passed. Financial/provider retention is separately gated. |
 | R67 | I | T | Shared profile settings link, owner-scoped organization name and preferences, persisted organization/project credential lifetime and issuance policies, enforced key creation/rotation and functional settings forms; PostgreSQL and ingress tests passed. |
 | R68 | I | N | developers.index source and truthful preview entry links; full browser evidence not recorded. |
 | R69 | I | T | Runnable JS/Python server quickstart with actual bearer/discovery/quote/execute handler fixture, explicit quote approval, budget denial, no automatic retry and stable operation key; synthetic provider only, real billing deduplication tested separately. Live verification remains unauthorized. |

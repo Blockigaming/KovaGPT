@@ -193,3 +193,7 @@ After migration qualification, `KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY` e
 ### Organization and project archive lifecycle
 
 After qualification, `KOVA_DEVELOPER_ARCHIVE_SCHEMA_READY` enables archive and restore controls in Settings and Projects. Archiving permanently retires the affected API keys and blocks new keys, projects, service accounts and membership changes in the archived scope. Members can still leave or be removed; historical metadata, resources and financial records are preserved. In-flight operations may settle; archiving is not a cancellation or refund. Restoration never reactivates retired credentials, and a project cannot be restored until its organization is restored. The owner retains billing responsibility; no consumer-credit preference changes.
+
+### Content retention settings
+
+After schema qualification, enable `KOVA_DEVELOPER_CONTENT_RETENTION_SCHEMA_READY` with the security settings gate to configure a 1–30 day lifetime for new files, conversations and vector stores. The shorter organization or project policy wins; a shorter resource expiry is never extended. Existing resources retain their previously assigned expiry. Existing bounded maintenance removes expired resources; this setting does not alter financial or audit records, provider retention, or other resource lifetimes. Policy changes appear in redacted developer audit history.

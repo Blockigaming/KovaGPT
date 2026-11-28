@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 
-type Policy = { days: number; paused: boolean };
+type Policy = { days: number; paused: boolean; retentionDays?: number };
 type Settings = {
   enabled?: boolean;
+  retentionEnabled?: boolean;
   organization: Policy;
   project: Policy | null;
   events: { id: string; event_type: string; created_at: string; result: string }[];
@@ -46,7 +47,11 @@ export function DeveloperSecurityPanel({
     })();
     return () => controller.abort();
   }, [userId, account, project, page, revision]);
-  async function save(policy: Policy, projectId: string | null) {
+  async function save(
+    policy: { days: number; paused?: boolean },
+    projectId: string | null,
+    retention = false,
+  ) {
     setBusy(true);
     setError("");
     try {
@@ -54,7 +59,7 @@ export function DeveloperSecurityPanel({
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Kova-Expected-User": userId },
         body: JSON.stringify({
-          operation: "set_security_policy",
+          operation: retention ? "set_content_retention" : "set_security_policy",
           accountId: account,
           projectId,
           ...policy,
@@ -127,6 +132,55 @@ export function DeveloperSecurityPanel({
               </form>
             ),
         )}
+      {settings?.retentionEnabled && (
+        <section className="space-y-3">
+          <h3 className="font-medium">Content retention</h3>
+          <p className="text-sm text-muted-foreground">
+            Applies to new files, conversations and vector stores only. The shorter organization or
+            project period wins. Existing expiry dates, financial records, audit records and other
+            resource lifetimes are unchanged.
+          </p>
+          {(
+            [
+              { label: "Organization", policy: settings.organization, id: null },
+              { label: "Selected project", policy: settings.project, id: project },
+            ] as const
+          ).map(
+            ({ label, policy, id }) =>
+              policy?.retentionDays !== undefined && (
+                <form
+                  key={`${label}:${revision}:${policy.retentionDays}`}
+                  className="space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void save(
+                      { days: Number(new FormData(event.currentTarget).get("days")) },
+                      id,
+                      true,
+                    );
+                  }}
+                >
+                  <label className="block text-sm">
+                    {label} retention (days)
+                    <Input
+                      name="days"
+                      type="number"
+                      min={1}
+                      max={30}
+                      step={1}
+                      required
+                      defaultValue={policy.retentionDays}
+                      disabled={busy}
+                    />
+                  </label>
+                  <Button type="submit" disabled={busy}>
+                    Save retention
+                  </Button>
+                </form>
+              ),
+          )}
+        </section>
+      )}
       {settings && (
         <>
           <h3 className="font-medium">Developer audit history (all your organizations)</h3>

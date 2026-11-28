@@ -1370,6 +1370,11 @@ export async function handleDeveloperConsole(request: Request) {
     if (result.error?.message === "developer_input_invalid")
       throw new Error("developer_input_invalid");
     if (result.error || !result.data) throw new Error("developer_change_unavailable");
+    if (operation === "get")
+      return developerJson({
+        ...result.data,
+        retentionEnabled: runtimeEnv("KOVA_DEVELOPER_CONTENT_RETENTION_SCHEMA_READY") === "true",
+      });
     return developerJson(result.data);
   };
   const membersEnabled =
@@ -1828,6 +1833,22 @@ export async function handleDeveloperConsole(request: Request) {
       if (result.error?.code === "42501") throw new Error("developer_owner_required");
       if (result.error || !result.data) throw new Error("developer_change_unavailable");
       return developerJson(result.data);
+    }
+    if (operation === "set_content_retention") {
+      if (runtimeEnv("KOVA_DEVELOPER_CONTENT_RETENTION_SCHEMA_READY") !== "true")
+        throw new Error("developer_workspace_upgrade_unavailable");
+      if (
+        typeof body.days !== "number" ||
+        !Number.isInteger(body.days) ||
+        body.days < 1 ||
+        body.days > 30
+      )
+        throw new Error("developer_input_invalid");
+      return await manageSecurity("set_retention", {
+        accountId: developerUuid(body.accountId),
+        projectId: body.projectId == null ? null : developerUuid(body.projectId),
+        days: body.days,
+      });
     }
     if (operation === "set_security_policy") {
       if (

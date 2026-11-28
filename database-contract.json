@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 252,
+  "migrationCount": 253,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -586,6 +586,7 @@
     "effective_user_plan_tier",
     "effective_user_usage_multiplier",
     "enforce_developer_archive_v1",
+    "enforce_developer_content_retention_v1",
     "enforce_developer_key_policy_v1",
     "enforce_family_member_cap",
     "enforce_family_member_cap",
@@ -864,6 +865,7 @@
     "manage_developer_members_v1",
     "manage_developer_prompts_v1",
     "manage_developer_realtime_sessions_v1",
+    "manage_developer_security_v1",
     "manage_developer_security_v1",
     "manage_developer_security_v1",
     "manage_developer_service_v1",
@@ -1728,6 +1730,9 @@
     "developer_archive_members_v1",
     "developer_archive_projects_v1",
     "developer_archive_services_v1",
+    "developer_content_retention_conversations_v1",
+    "developer_content_retention_files_v1",
+    "developer_content_retention_vectors_v1",
     "developer_credit_ledger_immutable",
     "developer_credit_lot_write_guard_v2",
     "developer_credit_offer_immutable",
@@ -2545,6 +2550,7 @@
     "execute on function public.effective_user_plan_tier(uuid)\n  to service_role",
     "execute on function public.effective_user_usage_multiplier(uuid) to service_role",
     "execute on function public.enforce_developer_archive_v1() to service_role",
+    "execute on function public.enforce_developer_content_retention_v1() to service_role",
     "execute on function public.enforce_developer_key_policy_v1() to service_role",
     "execute on function public.enforce_family_member_cap() to service_role",
     "execute on function public.enforce_project_owner_membership() to service_role",
@@ -2676,6 +2682,7 @@
     "execute on function public.manage_developer_members_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) to service_role",
+    "execute on function public.manage_developer_security_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_security_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_security_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_service_v1(uuid,text,jsonb) to service_role",
@@ -3318,6 +3325,7 @@
     "all on function public.dispatch_developer_billing_with_files(uuid,uuid,jsonb) from public,anon,authenticated",
     "all on function public.effective_user_usage_multiplier(uuid) from public,anon,authenticated",
     "all on function public.enforce_developer_archive_v1() from public,anon,authenticated",
+    "all on function public.enforce_developer_content_retention_v1() from public,anon,authenticated",
     "all on function public.enforce_developer_key_policy_v1() from public,anon,authenticated",
     "all on function public.enforce_family_member_cap() from public, anon, authenticated",
     "all on function public.enforce_project_owner_membership() from public, anon, authenticated",
@@ -3456,6 +3464,7 @@
     "all on function public.manage_developer_members_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) from public,anon,authenticated",
+    "all on function public.manage_developer_security_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_security_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_security_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_service_v1(uuid,text,jsonb) from public,anon,authenticated",
@@ -4453,5 +4462,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "6fd79da1eb02d94d82609b1062919c28f2564ff6b98a5e598e2b13ca37fdbf0d"
+  "sha256": "8a6e7691ab24f99fff97660d23ce691c95010814e9daa8d2e01231d46f90764b"
 }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 252,
-  "latest": "20261128191230_developer_workspace_archive_v1.sql",
+  "count": 253,
+  "latest": "20261128191459_developer_content_retention_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5189,6 +5189,20 @@
         "manage_developer_archive_v1",
         "manage_developer_security_v1"
       ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 253,
+      "filename": "20261128191459_developer_content_retention_v1.sql",
+      "timestamp": "20261128191459",
+      "sha256": "c178ac4ae43cb55d3aec2b0d126ae7cdbf0dc52916aa6b4d2def2eb1b1040869",
+      "tables": [],
+      "functions": ["enforce_developer_content_retention_v1", "manage_developer_security_v1"],
       "destructive": false,
       "dataBackfill": true,
       "reversible": false,

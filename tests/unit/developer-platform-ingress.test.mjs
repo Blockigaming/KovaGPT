@@ -1495,3 +1495,46 @@ test("workspace archive is gated and binds owner and selected project", async ()
     },
   ]);
 });
+
+test("retention settings require both gates and bind owner and project", async () => {
+  const calls = [];
+  const accountId = "33333333-3333-4333-8333-333333333333";
+  const projectId = "22222222-2222-4222-8222-222222222222";
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true" },
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { data: { ok: true }, error: null };
+    },
+  });
+  globalThis[slot].owner = "owner-a";
+  const save = (days) =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console", {
+        method: "POST",
+        headers: { "x-kova-expected-user": "owner-a", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "set_content_retention",
+          accountId,
+          projectId,
+          days,
+          ownerId: "untrusted",
+        }),
+      }),
+    );
+  globalThis[slot].env.KOVA_DEVELOPER_CONTENT_RETENTION_SCHEMA_READY = "true";
+  assert.notEqual((await save(7)).status, 200);
+  globalThis[slot].env.KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY = "true";
+  assert.notEqual((await save(31)).status, 200);
+  assert.equal((await save(7)).status, 200);
+  assert.deepEqual(calls, [
+    {
+      name: "manage_developer_security_v1",
+      args: {
+        p_owner: "owner-a",
+        p_operation: "set_retention",
+        p_input: { accountId, projectId, days: 7 },
+      },
+    },
+  ]);
+});
