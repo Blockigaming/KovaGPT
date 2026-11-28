@@ -700,3 +700,20 @@ body .kova-project-create-dialog[data-kova-dialog-surface] {
 body [role="dialog"] form.kova-project-create-form .kova-project-create-field > div:first-child {
   margin-bottom: 0;
 }
+
+.kova-project-directory .kova-project-folder-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kova-app-shell[data-ui="modern"] .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects .kova-file-grid .kova-project-file-link {
+  align-items: center;
+}
+.kova-app-shell[data-ui="modern"] .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects .kova-file-grid .kova-project-file-name h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
