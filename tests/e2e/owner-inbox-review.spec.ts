@@ -83,6 +83,9 @@ for (const theme of ["dark", "light"] as const) {
     await waitForKovaHydration(page);
     await expect(page.getByText(email.subject, { exact: true })).toBeVisible();
     await expect(page.getByText(notice.title, { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Search loaded messages" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Mail folders" })).toBeVisible();
+    await expect(page.locator(".kova-inbox-panel")).toBeVisible();
     await capture("inbox-list");
     const navigation = await revealSidebar(page);
     await expect(navigation.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();

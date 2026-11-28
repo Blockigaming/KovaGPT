@@ -1,87 +1,182 @@
+/* Gmail-style mail workspace. Keep Kova's navigation and account authority. */
 .kova-inbox {
+  --mail-shell: #f6f8fc;
+  --mail-surface: #fff;
+  --mail-search: #eaf1fb;
+  --mail-text: #202124;
+  --mail-muted: #5f6368;
+  --mail-read: #f2f6fc;
+  --mail-line: #e5e7eb;
+  --mail-selected: #d3e3fd;
+  --mail-selected-text: #041e49;
+  --mail-blue: #0b57d0;
+  --mail-hover: #e8f0fe;
   display: flex;
-  flex-direction: column;
   flex: 1;
   min-width: 0;
-  gap: 16px;
-  padding: clamp(16px, 3vw, 36px);
-  color: var(--foreground);
+  min-height: 0;
+  flex-direction: column;
+  color: var(--mail-text);
+  background: var(--mail-shell);
+  font-family: Arial, sans-serif;
+  font-size: 14px;
 }
-.kova-inbox h1 {
-  font-size: 26px;
-  font-weight: 600;
+.dark .kova-inbox {
+  --mail-shell: #202124;
+  --mail-surface: #292a2d;
+  --mail-search: #37393b;
+  --mail-text: #e8eaed;
+  --mail-muted: #bdc1c6;
+  --mail-read: #353639;
+  --mail-line: #45474a;
+  --mail-selected: #394a60;
+  --mail-selected-text: #d3e3fd;
+  --mail-blue: #8ab4f8;
+  --mail-hover: #3c4043;
 }
-.kova-inbox-controls,
-.kova-inbox-toolbar {
-  display: flex;
+.kova-mail-workspace {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: 64px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px 0;
+  gap: 0 12px;
+}
+.kova-mail-header {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 720px) minmax(0, 1fr);
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-.kova-inbox-controls {
-  justify-content: space-between;
+.kova-mail-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 24px;
+  font-size: 22px;
+  font-weight: 400;
+}
+.kova-mail-brand svg {
+  width: 24px;
+  height: 24px;
+  color: var(--mail-blue);
+}
+.kova-inbox-search {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  min-width: 0;
+  gap: 14px;
+  padding: 0 18px;
+  background: var(--mail-search);
+  border-radius: var(--kova-radius-button);
+  color: var(--mail-muted);
+}
+.kova-inbox-search:focus-within {
+  background: var(--mail-surface);
+  box-shadow: 0 1px 5px #0002;
+}
+.kova-inbox-search svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.kova-inbox-search input {
+  min-width: 0;
+  width: 100%;
+  color: var(--mail-text);
+  font-size: 16px;
+  background: transparent;
+  outline: none;
+}
+.kova-inbox-search input::placeholder {
+  color: var(--mail-muted);
+}
+.kova-inbox-account {
+  justify-self: end;
+  width: 100%;
+  max-width: 270px;
+  min-width: 0;
+}
+.kova-inbox-account select {
+  width: 100%;
+  min-height: 44px;
+  color: var(--mail-text);
+  background: var(--mail-shell);
+  border: 0;
+  border-radius: var(--kova-radius-button);
+  padding: 8px 12px;
+  text-overflow: ellipsis;
 }
 .kova-inbox-folders {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  align-self: start;
 }
 .kova-inbox-folders button {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 8px 18px;
-  border-radius: 999px;
+  gap: 18px;
+  min-height: 40px;
+  padding: 0 24px;
+  text-align: start;
+  border-radius: 0 var(--kova-radius-button) var(--kova-radius-button) 0;
+}
+.kova-inbox-folders button:hover {
+  background: var(--mail-hover);
 }
 .kova-inbox-folders button[aria-pressed="true"] {
-  background: color-mix(in srgb, #5b9df0 22%, var(--background));
+  color: var(--mail-selected-text);
+  background: var(--mail-selected);
+  font-weight: 700;
 }
 .kova-inbox-folders svg,
 .kova-inbox-row-icon svg,
-.kova-inbox-search svg {
+.kova-mail-row-actions svg {
   width: 18px;
   height: 18px;
   flex: none;
-}
-.kova-inbox-account {
-  max-width: 100%;
-  min-width: 0;
-}
-.kova-inbox-account select {
-  max-width: 100%;
-  min-height: 44px;
-  padding: 8px 28px 8px 12px;
-  border-radius: 12px;
-  background: var(--composer-background);
 }
 .kova-inbox-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--background);
-  border-radius: 24px;
-  overflow: hidden;
+  min-height: 0;
+  background: var(--mail-surface);
+  border-radius: 16px;
+  overflow: auto;
 }
 .kova-inbox-toolbar {
-  padding: 10px 14px;
-}
-.kova-inbox-search {
   display: flex;
   align-items: center;
-  flex: 1;
-  min-width: 0;
-  max-width: 720px;
-  gap: 12px;
-  background: var(--composer-background);
-  padding: 10px 16px;
-  border-radius: 999px;
+  min-height: 56px;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--mail-line);
+  color: var(--mail-muted);
 }
-.kova-inbox-search input {
-  width: 100%;
-  min-width: 0;
-  background: transparent;
-  outline: none;
+.kova-inbox-toolbar button {
+  border: 0;
+  border-radius: var(--kova-radius-button);
+  color: inherit;
+}
+.kova-inbox-toolbar button:hover {
+  background: var(--mail-hover);
+}
+.kova-mail-folder-label {
+  color: var(--mail-text);
+  font-weight: 600;
+}
+.kova-mail-count {
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .kova-inbox-list {
   margin: 0;
@@ -89,30 +184,47 @@
   list-style: none;
 }
 .kova-inbox-list li {
-  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
-  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  position: relative;
+  background: var(--mail-read);
+  border-bottom: 1px solid var(--mail-line);
 }
 .kova-inbox-list li[data-unread="true"] {
-  background: var(--background);
-  font-weight: 600;
+  background: var(--mail-surface);
+}
+.kova-inbox-list li:hover,
+.kova-inbox-list li:focus-within {
+  z-index: 1;
+  box-shadow: inset 1px 0 var(--mail-line), inset -1px 0 var(--mail-line), 0 2px 4px #0002;
 }
 .kova-inbox-row {
   display: grid;
-  grid-template-columns: 20px minmax(80px, 22%) minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(100px, 19%) minmax(0, 1fr) 65px;
   align-items: center;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 6px 16px;
   gap: 14px;
   text-align: start;
+  color: var(--mail-text);
 }
-.kova-inbox-row:hover,
-.kova-inbox-row:focus-visible {
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+.kova-inbox-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mail-muted);
+}
+.kova-mail-desktop-icon {
+  display: flex;
+}
+.kova-mail-avatar {
+  display: none;
 }
 .kova-inbox-panel[data-density="compact"] .kova-inbox-row {
-  min-height: 44px;
-  padding-block: 6px;
+  min-height: 40px;
+  padding-block: 4px;
+}
+.kova-inbox-list li[data-unread="true"] :is(.kova-inbox-sender, .kova-inbox-summary > span, time) {
+  font-weight: 700;
 }
 .kova-inbox-sender,
 .kova-inbox-summary,
@@ -126,73 +238,232 @@
 .kova-inbox-summary {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 5px;
+}
+.kova-inbox-summary > span {
+  flex-shrink: 0;
+  max-width: 70%;
 }
 .kova-inbox-summary > small {
-  color: var(--muted-foreground);
+  color: var(--mail-muted);
+  font-size: inherit;
   font-weight: 400;
 }
-.kova-inbox-row time,
-.kova-inbox-meta {
-  color: var(--muted-foreground);
-  font-size: 13px;
+.kova-inbox-summary > small::before {
+  content: "– ";
+}
+.kova-inbox-row time {
+  text-align: end;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.kova-mail-row-actions {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  background: var(--mail-surface);
+  visibility: hidden;
+}
+.kova-inbox-list li:hover .kova-mail-row-actions,
+.kova-inbox-list li:focus-within .kova-mail-row-actions {
+  visibility: visible;
+}
+.kova-mail-row-actions button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--mail-muted);
+  border-radius: var(--kova-radius-button);
+}
+.kova-mail-row-actions button:hover {
+  background: var(--mail-hover);
 }
 .kova-inbox-detail {
   display: flex;
   flex-direction: column;
-  gap: 18px;
   min-width: 0;
-  padding: clamp(12px, 3vw, 32px);
+  gap: 20px;
+  padding-bottom: 24px;
+}
+.kova-inbox-detail > :not(.kova-inbox-toolbar) {
+  margin-inline: 64px 32px;
 }
 .kova-inbox-detail h2 {
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 22px;
+  font-weight: 400;
   overflow-wrap: anywhere;
+}
+.kova-mail-sender-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.kova-mail-sender-detail > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kova-mail-sender-detail time {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--mail-muted);
+  white-space: nowrap;
+}
+.kova-mail-sender-detail .kova-mail-avatar,
+.kova-mail-avatar {
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #5f6368;
+  color: white;
+  font-size: 18px;
+  font-weight: 400;
+}
+.kova-mail-sender-detail .kova-mail-avatar {
+  display: grid;
+}
+.kova-mail-avatar[data-tone="0"] {
+  background: #1a73e8;
+}
+.kova-mail-avatar[data-tone="1"] {
+  background: #188038;
+}
+.kova-mail-avatar[data-tone="2"] {
+  background: #9334e6;
+}
+.kova-mail-avatar[data-tone="3"] {
+  background: #b06000;
+}
+.kova-mail-avatar[data-tone="4"] {
+  background: #c5221f;
+}
+.kova-inbox-meta {
+  color: var(--mail-muted);
+  font-size: 12px;
 }
 .kova-inbox-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.65;
-  min-height: 100px;
+  line-height: 1.6;
+  min-height: 72px;
 }
 .kova-inbox-reply {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
-  padding: 18px;
-  background: var(--composer-background);
-  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid var(--mail-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px #0001;
 }
 .kova-inbox-reply label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  color: var(--mail-muted);
 }
 .kova-inbox-reply textarea {
   width: 100%;
   min-height: 120px;
   resize: vertical;
-  padding: 8px;
   background: transparent;
+  color: var(--mail-text);
+  outline: none;
+}
+.kova-inbox-reply button[type="submit"] {
+  min-width: 88px;
+  border-radius: var(--kova-radius-button);
+  background: var(--mail-blue);
+  color: white;
+}
+.dark .kova-inbox-reply button[type="submit"] {
+  color: #202124;
 }
 .kova-inbox-empty,
 .kova-inbox-error {
   padding: 24px;
-  color: var(--muted-foreground);
+  color: var(--mail-muted);
+}
+.kova-inbox-error[role="alert"] {
+  color: var(--destructive);
 }
 @media (max-width: 767px) {
-  .kova-inbox {
-    padding: 14px 10px;
+  .kova-mail-workspace {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .kova-mail-header {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .kova-mail-brand {
+    display: none;
+  }
+  .kova-inbox-search {
+    flex: 1 1 100%;
+    background: var(--mail-search);
+  }
+  .kova-inbox-account {
+    max-width: 100%;
+  }
+  .kova-inbox-account select {
+    width: auto;
+    max-width: 100%;
+    min-height: 40px;
+  }
+  .kova-inbox-folders {
+    flex-direction: row;
+    align-self: stretch;
+    padding: 0 12px 8px;
+    gap: 8px;
+  }
+  .kova-inbox-folders button {
+    min-height: 44px;
+    padding: 0 18px;
+    gap: 10px;
+    border-radius: var(--kova-radius-button);
+  }
+  .kova-inbox-panel {
+    flex: 1;
+    border-radius: 0;
+  }
+  .kova-inbox-toolbar {
+    min-height: 48px;
+    padding: 2px 12px;
+  }
+  .kova-inbox-list li {
+    border-bottom: 0;
+    background: var(--mail-surface);
+  }
+  .kova-inbox-list li:hover,
+  .kova-inbox-list li:focus-within {
+    box-shadow: none;
   }
   .kova-inbox-row {
-    grid-template-columns: 24px minmax(0, 1fr) auto;
-    gap: 5px 10px;
-    min-height: 76px;
-    padding: 12px 10px;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 3px 12px;
+    min-height: 90px;
+    padding: 12px 16px;
+    align-items: start;
   }
   .kova-inbox-row-icon {
-    grid-row: span 2;
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+  .kova-mail-desktop-icon {
+    display: none;
+  }
+  .kova-mail-avatar {
+    display: grid;
   }
   .kova-inbox-summary {
     grid-column: 2 / 4;
@@ -200,13 +471,31 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 3px;
+    gap: 2px;
+  }
+  .kova-inbox-summary > span {
+    max-width: 100%;
+  }
+  .kova-inbox-summary > small::before {
+    content: none;
   }
   .kova-inbox-row time {
     grid-column: 3;
     grid-row: 1;
   }
   .kova-inbox-panel[data-density="compact"] .kova-inbox-row {
-    min-height: 64px;
+    min-height: 72px;
+    padding-block: 8px;
+  }
+  .kova-mail-row-actions {
+    display: none;
+  }
+  .kova-inbox-detail > :not(.kova-inbox-toolbar) {
+    margin-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-inbox * {
+    scroll-behavior: auto;
   }
 }

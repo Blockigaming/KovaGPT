@@ -52,7 +52,9 @@ for (const theme of ["dark", "light"] as const) {
       await capture("continue-working");
     }
 
-    await open("privacy");
+    const privacy = await open("privacy");
+    await expect(privacy.getByText("No previous account export was found.")).toBeVisible();
+    await expect(privacy.getByText("Export status unavailable")).toHaveCount(0);
     await capture("data-controls");
     const back = page.getByRole("button", { name: "Back to settings", exact: true });
     if (await back.isVisible()) await back.click();

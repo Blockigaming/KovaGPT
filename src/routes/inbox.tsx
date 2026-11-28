@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bell, Check, Mail, RefreshCw, Search, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Bell, Check, Mail, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { useUser } from "@/components/auth/ClerkSafe";
@@ -36,7 +36,7 @@ function InboxRoute() {
   return (
     <AppShell>
       <main className="kova-inbox">
-        <h1>Inbox</h1>
+        <h1 className="sr-only">Inbox</h1>
         {!isLoaded ? (
           <p role="status">Loading your account…</p>
         ) : owner ? (
@@ -53,6 +53,7 @@ function OwnerInbox({ owner }: { owner: string }) {
   const { accounts, loading, error } = useInboxAccounts(owner);
   const [selected, setSelected] = useState("");
   const [folder, setFolder] = useState<InboxFolder>("inbox");
+  const [search, setSearch] = useState("");
   const [preferences, setPreferences] = useState(DEFAULT_SETTINGS);
   const account = accounts.find((item) => item.id === selected) ?? accounts[0];
   useEffect(() => {
@@ -83,24 +84,20 @@ function OwnerInbox({ owner }: { owner: string }) {
       </section>
     );
   return (
-    <>
-      <div className="kova-inbox-controls">
-        <div role="group" aria-label="Mail folders" className="kova-inbox-folders">
-          <button
-            type="button"
-            aria-pressed={folder === "inbox"}
-            onClick={() => setFolder("inbox")}
-          >
-            <Mail aria-hidden="true" /> Inbox
-          </button>
-          <button
-            type="button"
-            aria-pressed={folder === "trash"}
-            onClick={() => setFolder("trash")}
-          >
-            <Trash2 aria-hidden="true" /> Trash
-          </button>
-        </div>
+    <div className="kova-mail-workspace">
+      <header className="kova-mail-header">
+        <span className="kova-mail-brand">
+          <Mail aria-hidden="true" /> Inbox
+        </span>
+        <label className="kova-inbox-search">
+          <Search aria-hidden="true" />
+          <input
+            aria-label="Search loaded messages"
+            placeholder="Search mail"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
         <label className="kova-inbox-account">
           <span className="sr-only">Mail account</span>
           <select value={account.id} onChange={(event) => setSelected(event.target.value)}>
@@ -111,17 +108,40 @@ function OwnerInbox({ owner }: { owner: string }) {
             ))}
           </select>
         </label>
-      </div>
+      </header>
+      <nav aria-label="Mail folders" className="kova-inbox-folders">
+        <button
+          type="button"
+          aria-pressed={folder === "inbox"}
+          onClick={() => {
+            setSearch("");
+            setFolder("inbox");
+          }}
+        >
+          <Mail aria-hidden="true" /> Inbox
+        </button>
+        <button
+          type="button"
+          aria-pressed={folder === "trash"}
+          onClick={() => {
+            setSearch("");
+            setFolder("trash");
+          }}
+        >
+          <Trash2 aria-hidden="true" /> Trash
+        </button>
+      </nav>
       <Mailbox
         key={`${account.provider}:${account.id}:${folder}`}
         owner={owner}
         account={account}
         folder={folder}
+        search={search}
         compact={preferences.inboxDensity === "compact"}
         showPreview={preferences.inboxShowPreview !== false}
         unreadFirst={preferences.inboxUnreadFirst === true}
       />
-    </>
+    </div>
   );
 }
 
@@ -131,6 +151,7 @@ function Mailbox({
   owner,
   account,
   folder,
+  search,
   compact,
   showPreview,
   unreadFirst,
@@ -138,6 +159,7 @@ function Mailbox({
   owner: string;
   account: InboxAccount;
   folder: InboxFolder;
+  search: string;
   compact: boolean;
   showPreview: boolean;
   unreadFirst: boolean;
@@ -151,7 +173,6 @@ function Mailbox({
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [notices, setNotices] = useState<CenterNotification[]>([]);
   const [next, setNext] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<Row | null>(null);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
@@ -359,6 +380,9 @@ function Mailbox({
               <>
                 <Button
                   variant="ghost"
+                  size="icon"
+                  aria-label={`Mark ${opened.message.unread ? "read" : "unread"}`}
+                  title={`Mark ${opened.message.unread ? "read" : "unread"}`}
                   disabled={busy}
                   onClick={() => mutate(opened.message, opened.message.unread ? "read" : "unread")}
                 >
@@ -367,14 +391,14 @@ function Mailbox({
                   ) : (
                     <Mail aria-hidden="true" />
                   )}
-                  Mark {opened.message.unread ? "read" : "unread"}
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={busy}
                   onClick={() => mutate(opened.message, folder === "trash" ? "restore" : "trash")}
                 >
-                  <Trash2 aria-hidden="true" /> {folder === "trash" ? "Restore" : "Move to Trash"}
+                  <Trash2 aria-hidden="true" />
+                  <span>{folder === "trash" ? "Restore" : "Move to Trash"}</span>
                 </Button>
               </>
             )}
@@ -391,9 +415,16 @@ function Mailbox({
           ) : (
             <>
               <h2>{opened.message.subject}</h2>
-              <p className="kova-inbox-meta">
-                {opened.message.from} · {formatDate(opened.message.date)}
-              </p>
+              <div className="kova-mail-sender-detail">
+                <span className="kova-mail-avatar" data-tone={opened.message.from.length % 5}>
+                  {opened.message.from.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <div>
+                  <strong>{opened.message.from}</strong>
+                  <p className="kova-inbox-meta">to me</p>
+                </div>
+                <time>{formatDate(opened.message.date)}</time>
+              </div>
               <p className="kova-inbox-body">
                 {opened.message.body || opened.message.preview || "No plain-text body available."}
               </p>
@@ -416,7 +447,7 @@ function Mailbox({
                       disabled={busy}
                     />
                     <Button type="submit" disabled={busy || !draft.trim()}>
-                      <Send aria-hidden="true" /> Send
+                      Send
                     </Button>
                   </form>
                 ) : (
@@ -439,15 +470,6 @@ function Mailbox({
       ) : (
         <>
           <div className="kova-inbox-toolbar">
-            <label className="kova-inbox-search">
-              <Search aria-hidden="true" />
-              <input
-                aria-label="Search loaded messages"
-                placeholder="Search mail"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
             <Button
               variant="ghost"
               size="icon"
@@ -457,6 +479,10 @@ function Mailbox({
             >
               <RefreshCw aria-hidden="true" />
             </Button>
+            <span className="kova-mail-folder-label">{folder === "inbox" ? "Inbox" : "Trash"}</span>
+            <span className="kova-mail-count" aria-live="polite">
+              {visible.length ? `1–${visible.length}${next ? "+" : ""}` : "0"} messages
+            </span>
           </div>
           {loading ? (
             <p role="status" className="kova-inbox-empty">
@@ -479,8 +505,19 @@ function Mailbox({
                         onClick={() => open(row)}
                         disabled={busy}
                       >
-                        <span className="kova-inbox-row-icon">
-                          {isMail ? unread(row) ? <Mail /> : <Check /> : <Bell />}
+                        <span className="kova-inbox-row-icon" aria-hidden="true">
+                          {isMail ? (
+                            <>
+                              <span className="kova-mail-desktop-icon">
+                                {unread(row) ? <Mail /> : <Check />}
+                              </span>
+                              <span className="kova-mail-avatar" data-tone={sender.length % 5}>
+                                {sender.trim().charAt(0).toUpperCase() || "?"}
+                              </span>
+                            </>
+                          ) : (
+                            <Bell />
+                          )}
                         </span>
                         <span className="kova-inbox-sender">{sender}</span>
                         <span className="kova-inbox-summary">
@@ -489,6 +526,26 @@ function Mailbox({
                         </span>
                         <time>{formatDate(date(row))}</time>
                       </button>
+                      {isMail && account.canModify && (
+                        <div className="kova-mail-row-actions">
+                          <button
+                            type="button"
+                            aria-label={`Mark ${subject} ${unread(row) ? "read" : "unread"}`}
+                            disabled={busy}
+                            onClick={() => mutate(row.message, unread(row) ? "read" : "unread")}
+                          >
+                            {unread(row) ? <Check aria-hidden="true" /> : <Mail aria-hidden="true" />}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${folder === "trash" ? "Restore" : "Trash"} ${subject}`}
+                            disabled={busy}
+                            onClick={() => mutate(row.message, folder === "trash" ? "restore" : "trash")}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
