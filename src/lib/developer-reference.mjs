@@ -424,6 +424,42 @@ export const DEVELOPER_GUIDES = [
     "Quote the exact generation input separately. Review retrieved offsets and generated claims, then delete the file when no longer needed. Retrieval itself is not proof that a claim is true.",
   ),
   guide(
+    "persistent-containers",
+    "Persistent containers and isolated analysis",
+    "Persistent container creation, retrieval, file mounting, reuse and shell execution are not exposed by this API candidate. The available analysis route is a single bounded, network-disabled invocation using an automatic 1 GB container and explicit quote.",
+    "Do not treat a provider container identifier as an authorized reusable resource or apply the isolated invocation price to persistent duration. A separately reviewed duration meter, hard lifetime and durable cleanup evidence are required before persistent execution can be enabled.",
+  ),
+  guide(
+    "embedded-chat",
+    "Embedded chat integration boundary",
+    "There is no public embedded-chat session issuance or browser-origin authorization contract. For a supported integration, keep the scoped developer key on your own server, authenticate application users independently and use the quoted Responses API.",
+    "Never put a developer bearer key in an iframe, frontend bundle or local storage. A realtime session grant is not an embedded-chat or arbitrary-origin credential. Thread ownership and end-user authorization remain the integrating application's responsibility.",
+  ),
+  guide(
+    "organization-access",
+    "Workspace identities and organization access",
+    "The current developer workspace uses verified owner accounts, projects and scoped project API keys. Organization invitations, member roles and independently managed service accounts are not currently exposed.",
+    "Use distinct projects and least-privilege keys for supported server integrations. Do not share a personal session or claim that a project key is a separate service-account identity. Revoke compromised credentials and review project usage before replacing them.",
+  ),
+  guide(
+    "engineering-quote-admission",
+    "Engineering: price authorization and idempotency",
+    "A quote binds the exact operation, canonical input, key, pricing version, currency and maximum charge. Idempotency instead identifies the logical operation; an application must preserve both through a lost acknowledgement.",
+    "Admission reserves credit and enforces budget and concurrency before dispatch. Settlement is a separate transition backed by authoritative usage. An uncertain request is not free capacity and a fresh idempotency key does not recover the original operation.",
+  ),
+  guide(
+    "engineering-revision-fences",
+    "Engineering: revision fences for stored resources",
+    "Mutable conversation state uses an expected revision; versioned prompts, skills and agent definitions resolve an explicit version. This separates reproducible inputs from concurrent edits in the same project.",
+    "A stale edit must fail rather than overwrite a newer state. A conversation-backed quote binds the snapshot and expires no later than that conversation. The generation itself does not silently append items; the application persists an explicit accepted revision.",
+  ),
+  guide(
+    "engineering-payment-evidence",
+    "Engineering: reconciling payment evidence",
+    "A checkout redirect is an acknowledgement, not evidence of funded credit. The funding worker verifies processor session, payment and charge evidence under a durable lease and uses the existing accounting record to settle once.",
+    "Refunds and disputes can reverse previously granted credit, including when available credit is insufficient. The wallet tracks debt without stealing active reservations. Downloadable payment records expose customer amounts only, not processor identifiers, internal fee calculations or a tax invoice.",
+  ),
+  guide(
     "support",
     "Developer support and FAQ",
     "For a failed request, record the route, public model, UTC timestamp, status, error code and request or job ID. Never include an API key or webhook signing secret.",
@@ -511,6 +547,117 @@ export const DEVELOPER_SOURCE_HISTORY = [
       "Scoped state and revision fences require explicit revision management rather than implicit consumer-chat access.",
   },
 ];
+const engineeringArticles = {
+  "engineering-quote-admission": {
+    source: "6488d5c08c2244c132a0db1196d3f4729c0cd300",
+    section: {
+      title: "Recover a lost acknowledgement",
+      body: "Persist the stable operation key with the canonical request before sending. If a connection closes after dispatch, inspect the original job or usage settlement before deciding whether a retry is safe.",
+      points: [
+        "An expired quote cannot authorize a changed input or newer pricing version.",
+        "A reservation is not a final charge; a completed model response is not itself a settlement receipt.",
+        "A bounded Retry-After from 429 permits a later attempt to read status. It does not establish that a previous execution never started.",
+      ],
+    },
+  },
+  "engineering-revision-fences": {
+    source: "2da44babfcef22165a6c26d408155a1c7e2c9781",
+    section: {
+      title: "Choose the right consistency boundary",
+      body: "For saved text, explicitly retrieve a version and construct the input before quoting. For an existing conversation, retrieve the current revision and bind it in the request. On conflict, inspect the current state and ask the application to resolve the edit.",
+      points: [
+        "An immutable version can be read again without inventing an edit history.",
+        "A resource ID is not authorization; every lookup must include the authenticated project fence.",
+        "Deleting a saved resource prevents new retrieval but does not retroactively undo settled work that used it.",
+      ],
+    },
+  },
+  "engineering-payment-evidence": {
+    source: "5d705e9bbc0d5a304a5f12620bb0b21f1fa09457",
+    section: {
+      title: "Observe funding without initiating another charge",
+      body: "Read the original payment attempt and verified receipt from the owner console. Keep the historical total, refunded amount and reversal amount separate from the wallet's available balance and outstanding holds.",
+      points: [
+        "Duplicate notifications do not create duplicate ledger purchases.",
+        "A reversal may include a dispute as well as a refund; the displayed total reversal is not an additional cash refund.",
+        "If payment verification is pending, do not infer credit from a redirect or open another checkout solely to check status.",
+      ],
+    },
+  },
+};
+const expandedGuides = {
+  privacy: [
+    {
+      title: "Stored resources and cleanup boundaries",
+      body: "The following are source-enforced resource lifetimes, not an absolute guarantee that backups or provider copies are deleted at the exact expiry instant. Expiry prevents new access where enforced; worker cleanup may occur later.",
+      points: [
+        "Private files, conversations and vector stores: 30-day source lifetime. Explicit resource deletion is available; vector entries linked to expired files are removed or excluded.",
+        "Resumable uploads: one-hour lifetime. Completion validates length, SHA-256 and UTF-8, creates a private file and clears temporary bytes; cancellation clears temporary bytes. Expired upload records are eligible for bounded cleanup.",
+        "Saved prompts, skills and agent definitions: stored project-scoped versions with explicit deletion; no blanket automatic 30-day lifetime is asserted.",
+        "Batch, response-job, scheduled and research resources: at most 24 hours for execution admission, with bounded cleanup eligibility seven days after expiration. Stored inputs and results are project scoped; avoid secrets in queued payloads.",
+        "Webhook delivery: at most five attempts within seven days. Payloads contain bounded settlement metadata; manual retry preserves event identity and lifetime.",
+        "Reviewed MCP delegation: at most 24 hours, limited further by key and connection expiry. Expired grants are eligible for cleanup after seven days; revocation prevents new tool dispatch.",
+      ],
+    },
+    {
+      title: "External processing, credentials and financial records",
+      body: "Approved provider adapters send the input needed for the selected capability. External systems have their own policies and may retain data; disabling optional provider storage is not a universal zero-retention commitment.",
+      points: [
+        "Responses, image, audio, embedding, moderation, search and realtime requests can disclose the submitted content to the selected approved processor. Use only content you are authorized to send.",
+        "Isolated analysis uses one bounded automatic container and attempts cleanup of identified containers; persistent storage and guaranteed provider deletion are not asserted. Browser sessions may disclose approved navigation or page content to browser and model providers.",
+        "Reviewed remote MCP reads send the explicitly approved query to the bound external tool. Credentials stay server-side and the response is bounded; a read can still expose query information to the external service.",
+        "Treat project bearer keys, short-lived session secrets and webhook signing secrets as credentials. Keep them out of logs and browsers; revoke or rotate when exposed.",
+        "Usage and payment records are separately retained for accounting and reconciliation. The owner console projects customer-visible metadata and redacts provider identifiers, input payloads and internal costs. Resource deletion or account erasure does not promise deletion of legally required financial records.",
+      ],
+    },
+  ],
+  "migration-guides": [
+    {
+      title: "Migrate synchronous and streaming requests",
+      body: "Start with unpaid discovery, replace upstream model IDs with an approved public alias and retain a stable operation key. Quote the exact bounded input including stream settings; reject a quote above the application budget before dispatch.",
+      points: [
+        "Use chat/completions only for the supported text-message subset. Move function proposals, strict structured output, approved inline images and conversation references to Responses.",
+        "Handle native Responses SSE and Chat Completions SSE with their respective SDK parsers. Assert explicit terminal completion, incomplete or failure; do not equate socket close with success.",
+        "Check expiry, key scope and changed-input rejection in a local or approved isolated test before enabling new traffic.",
+      ],
+    },
+    {
+      title: "Migrate resource and background workflows",
+      body: "Map existing data into new project-scoped resources explicitly. There is no provider-ID importer, automatic conversation migration or persistent container conversion.",
+      points: [
+        "Upload supported UTF-8 files using a stable retry key, or use resumable uploads with a content digest and exact byte offsets. Keep the returned Kova file IDs; external file IDs are not accepted.",
+        "Recreate stored prompts and agent or skill definitions as explicit versions. For conversations, append with expected revisions and retrieve the new revision before quoting.",
+        "Supply caller-generated vectors with matching model alias and dimensions. Quote embeddings separately; vector storage does not generate embeddings implicitly.",
+        "For background Responses, batch and scheduled operations, use a stable resource UUID, exact per-item quote and aggregate maximum. Retrieve the original resource after uncertain acknowledgement; verify cancellation does not claim already-running work was refunded.",
+        "For images, audio, moderation, search and decisions, select the scoped approved alias and operation. Validate supported input limits and output shape before quoting; unsupported parameters are not silently forwarded.",
+        "Replace long-lived provider realtime sockets with explicitly issued short-lived session grants and separately quoted turns. Replace unrestricted browser or computer actions with the isolated session, snapshot fence and confirmed supported action; no persistent container or desktop migration is supported.",
+        "Recreate webhook endpoints with new signing secrets; validate the original body and timestamp before processing, deduplicate original event IDs and retry only within the existing attempt budget. Recreate reviewed MCP grants through the owner console; do not copy remote credentials into developer keys.",
+      ],
+    },
+    {
+      title: "Verify compatibility before switching traffic",
+      body: "Keep the prior integration available until contract and accounting checks pass. Neither private SDK package is published, and no automatic migration or compatibility guarantee is implied.",
+      points: [
+        "Pin the reviewed source revision of the JavaScript or Python SDK; run its offline suite and compare the API reference and OpenAPI JSON for each method used.",
+        "Verify request schema, output handling, idempotency conflicts, 401/403 isolation, 429 delay, expired quotes and uncertain settlement. Verify no credentials appear in browser bundles or logs.",
+        "Use an independently approved isolated environment for live model, billing and webhook qualification. Do not switch production or fund a test account merely to validate a migration.",
+        "If a change fails qualification, keep the previous integration and reconcile existing request IDs before any re-dispatch. Do not rotate keys or discard resource IDs as a substitute for reconciliation.",
+      ],
+    },
+  ],
+  articles: [
+    {
+      title: "Engineering design notes — source candidate",
+      body: "These original notes describe the current implementation and its limitations. Edited 2026-11-28 UTC; not a claim of public publication or production release.",
+      points: [
+        "Price authorization and idempotency: how separate quote and request identities protect accounting.",
+        "Revision fences for stored resources: how explicit versions and expected revisions prevent silent state changes.",
+        "Reconciling payment evidence: why verified payment records and current balances answer different questions.",
+      ],
+    },
+  ],
+};
+
 export const DEVELOPER_REFERENCE = [...DEVELOPER_ENDPOINTS, ...DEVELOPER_GUIDES].map((entry) => ({
   ...entry,
   searchText: developerReferencePage(entry)
@@ -539,6 +686,8 @@ export function developerReferencePage(entry) {
     sections: [
       { title: "Request and integration", body: entry.request, points: [] },
       { title: "Behavior and limits", body: entry.behavior, points: [] },
+      ...(expandedGuides[entry.slug] ?? []),
+      ...(engineeringArticles[entry.slug] ? [engineeringArticles[entry.slug].section] : []),
       ...(entry.slug === "support"
         ? [
             {
@@ -628,6 +777,20 @@ export function developerReferencePage(entry) {
           ]
         : []),
     ],
+    ...(engineeringArticles[entry.slug]
+      ? {
+          review:
+            "Source design note · Edited 2026-11-28 UTC · Not a deployed release or publication claim",
+          sources: [
+            {
+              label: "Related implementation commit",
+              href:
+                "https://github.com/Blockigaming/KovaGPT/commit/" +
+                engineeringArticles[entry.slug].source,
+            },
+          ],
+        }
+      : {}),
     ...(entry.slug === "changelog"
       ? {
           sources: DEVELOPER_SOURCE_HISTORY.map((item) => ({
@@ -637,6 +800,31 @@ export function developerReferencePage(entry) {
         }
       : {}),
     related: [
+      ...(entry.slug === "articles"
+        ? [
+            {
+              label: "Price authorization and idempotency",
+              to: "/developers/engineering-quote-admission",
+            },
+            {
+              label: "Revision fences for stored resources",
+              to: "/developers/engineering-revision-fences",
+            },
+            {
+              label: "Reconciling payment evidence",
+              to: "/developers/engineering-payment-evidence",
+            },
+          ]
+        : []),
+      ...(entry.slug === "persistent-containers"
+        ? [{ label: "Bounded analysis", to: "/developers/analysis" }]
+        : []),
+      ...(entry.slug === "embedded-chat"
+        ? [{ label: "Responses", to: "/developers/responses" }]
+        : []),
+      ...(entry.slug === "organization-access"
+        ? [{ label: "API key management", to: "/developers/api-keys" }]
+        : []),
       ...(entry.slug === "support"
         ? [
             { label: "Error recovery", to: "/developers/errors" },

@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for verified funding history on base 905657aa83f66b246c98d964ab9f0554ac64d2dd, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for expanded reference and engineering guides on base 5d705e9bbc0d5a304a5f12620bb0b21f1fa09457, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 44; partial: 49; missing: 7. Total 100.
-- Verification: 28 targeted requirement-level tested; 1 prior CI verified; 59 narrower evidence; 12 unverified. Total 100.
+- Implemented: 48; partial: 45; missing: 7. Total 100.
+- Verification: 32 targeted requirement-level tested; 1 prior CI verified; 57 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Expanded public reference: 15 reference/OpenAPI tests passed. All 29 frozen baseline routes and 72 distinct source pages; every registered API handler has reference coverage. Dedicated availability guides for unsupported containers, embedded chat and organization identities; three original engineering notes with dated candidate metadata and real commit links; explicit integration migration/rollback and resource-specific privacy/retention guidance. R43/R77/R80/R85 source coverage; unsupported APIs remain open and production publication/browser qualification is not asserted.
 
 - Verified funding history: 18 funding policy and PostgreSQL tests and TS/TSX syntax checks passed. Account-scoped paginated attempts join at most 25 receipts; customer amounts, refunds and reversals are projected without provider identifiers, fees or internal evidence. Downloadable historical payment record, not a tax invoice or current balance. Existing lot, renewal and limits controls preserved; no payment dispatch. R65 source coverage; authenticated browser qualification pending.
 
@@ -103,7 +105,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R40 | P | F | Versioned JS package, declarations and streaming; f9a4323 26 SDK tests. Missing families still lack SDK parity. |
 | R41 | P | F | Versioned Python sync/async package; f9a4323 29 tests. Missing families still lack SDK parity. |
 | R42 | P | F | 1c3632e OpenAPI for 27 current routes; d6de895 updated browser contract; method/status-specific agent, skill, conversation, vector-store, webhook and response-job response contracts with three focused schema assertions executed in isolated JS. All currently registered public methods now have explicit top-level success contracts; file, batch and automation receipts checked against database fixtures. Provider-native nested schema and missing API family parity remain pending. |
-| R43 | P | F | 43a29aa searchable reference and guides; 29 baseline routes and full content inventory not reconciled. |
+| R43 | I | T | Exact 29 frozen baseline routes and 72 source pages; all registered methods have reference coverage, including dedicated guides for not-yet-supported families. Route, navigation and source content tests passed. |
 | R44 | I | C | Accepted on frozen checklist; 8c14be3 isolated migration run 46067432818 and be68daf run 46070676725; current branch SQL unchanged since successful be68daf replay except speech scope migration, which needs exact-head qualification. |
 | R45 | P | F | Isolated replay passed be68daf; two-principal fixtures exist; exact current schema replay and rollback evidence incomplete. |
 | R46 | P | F | Bounded provider adapters and mocked receipts; approved live provider prices, quotas and real smoke tests outstanding. |
@@ -137,15 +139,15 @@ Implementation: I = supported source implementation covers the named requirement
 | R74 | I | F | sdk/python README/package/async streaming and errors documentation; current API support only. |
 | R75 | P | F | Playground explicit quote confirmation and SDK examples; complete interactive example matrix missing. |
 | R76 | P | F | Reference guides and SDK examples exist; substantive verified end-to-end cookbook coverage incomplete. |
-| R77 | P | N | Public article catalog exists; developer engineering publication coverage incomplete. |
+| R77 | I | T | Three original engineering notes on quotes, revision fences and verified payments; separate routes, article index, actual source links and accurately labeled candidate edit dates. Reference tests; no production publication claim. |
 | R78 | M | N | No verified deployed release to attach dated notes; do not invent launch. |
 | R79 | I | T | Dated source-candidate history with compatibility changes, fixes and actual source links; explicitly distinct from deployed releases. Focused history/reference tests. |
-| R80 | P | N | Migration guidance exists; all supported upgrade paths and validation missing. |
+| R80 | I | T | Explicit migration paths for synchronous/streaming, stored resources, queued execution, media, realtime/browser, webhooks and MCP, with validation, rollback and unsupported conversion boundaries. Reference tests. |
 | R81 | P | N | Lifecycle guidance exists; verified complete deprecation notices not established. |
 | R82 | I | T | Sanitized public error mapping, SDK retry metadata, documented status/code and request-ID recovery examples; focused ingress and SDK tests. |
 | R83 | P | F | Key/MCP OAuth docs and tenant boundaries; service-account lifecycle absent. |
 | R84 | I | T | Source-backed service and concurrency matrix, budget/quote semantics, fail-closed rate limits and Retry-After in REST/OpenAPI and SDKs; focused tests. |
-| R85 | P | F | Private files and scope/retention docs; complete capability-specific privacy/security disclosures pending. |
+| R85 | I | T | Capability-specific resource retention and cleanup, provider processing and limitations, credential handling, financial retention and redaction disclosures; source-backed guide tests. No universal deletion or zero-retention promise. |
 | R86 | I | T | Explicit current credential-free liveness, readiness and authentication-gate checks; unavailable/degraded/unknown states, observed timestamps, no simulated uptime. Probe contract tests passed. Browser qualification pending. |
 | R87 | I | T | Actual support route and address, actionable credential/quote/upload/billing recovery FAQs and redacted incident report guidance. Reference tests. |
 | R88 | I | T | Search indexes detailed sections and resource fields; responsive directory, accessible search status/control association and developer breadcrumbs. Source tests; browser qualification pending. |

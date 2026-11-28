@@ -161,3 +161,43 @@ test("full-content search includes incident FAQs, detailed limits, and changelog
     );
   assert.ok(changelog.sections.some((section) => section.body.includes("not release dates")));
 });
+
+test("expanded guides disclose actual retention, migration boundaries and unpublished engineering notes", () => {
+  const page = (slug) => developerReferencePage(DEVELOPER_REFERENCE_BY_SLUG.get(slug));
+  const body = (slug) => JSON.stringify(page(slug).sections);
+  for (const text of [
+    "30-day",
+    "one-hour",
+    "seven days",
+    "24 hours",
+    "not a universal zero-retention commitment",
+  ])
+    assert.ok(body("privacy").includes(text), text);
+  for (const text of [
+    "stable retry key",
+    "exact per-item quote",
+    "original body",
+    "short-lived session grants",
+    "previous integration",
+  ])
+    assert.ok(body("migration-guides").includes(text), text);
+  for (const [slug, phrase] of [
+    ["persistent-containers", "not exposed"],
+    ["embedded-chat", "no public embedded-chat"],
+    ["organization-access", "not currently exposed"],
+  ]) {
+    assert.ok(body(slug).includes(phrase));
+    assert.equal(DEVELOPER_REFERENCE_BY_SLUG.get(slug).path, undefined);
+  }
+  const articles = page("articles").related.filter((link) =>
+    link.to.startsWith("/developers/engineering-"),
+  );
+  assert.equal(articles.length, 3);
+  for (const link of articles) {
+    const article = page(link.to.split("/").at(-1));
+    assert.match(article.review, /Edited 2026-11-28 UTC.*Not a deployed release/);
+    assert.equal(article.sources.length, 1);
+    assert.match(article.sources[0].href, /commit\/[a-f0-9]{40}$/);
+    assert.ok(article.sections.length >= 3);
+  }
+});
