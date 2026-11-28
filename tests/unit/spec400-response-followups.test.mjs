@@ -42,7 +42,10 @@ test("contextual followups use the existing interactive response action", () => 
   assert.match(source, /normalizeResponseFollowups/);
   assert.match(source, /const submitInteractive = onFollowUp/);
   const route = readFileSync("src/routes/api/chat.ts", "utf8");
-  assert.match(route, /ingress\.voice \? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS/);
+  assert.match(
+    route,
+    /ingress\.voice \|\| selfContainedTurn \? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS/,
+  );
   const headers = readFileSync("src/lib/chat-summary-snapshot.mjs", "utf8");
   assert.doesNotMatch(headers, /X-Kova-Response-Followups/);
 });
