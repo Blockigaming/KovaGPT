@@ -603,3 +603,94 @@ test("browser grants cannot be redeemed through Realtime and authorize exactly o
     await db.close();
   }
 });
+
+test("service account credentials retain tenant, project, limits and scopes through rotation and revocation", async () => {
+  const db = await fixture();
+  try {
+    await db.exec(
+      "reset role;create table account_audit_entries(user_id uuid,event_type text,safe_description text,actor_id uuid,target_id text,result text,created_at timestamptz default now());grant insert,select on account_audit_entries to service_role;",
+    );
+    await db.exec(await readFile("supabase/pending/developer_service_accounts_v1.sql", "utf8"));
+    await db.exec("set role service_role");
+    const a = await account(db);
+    const service = async (op, input, user = owner) =>
+      (
+        await db.query("select manage_developer_service_v1($1,$2,$3) result", [
+          user,
+          op,
+          { ...a, ...input },
+        ])
+      ).rows[0].result;
+    const { serviceAccountId } = await service("create_service", { name: "Worker" });
+    assert.equal(
+      (await service("create_service", { name: "Worker" })).serviceAccountId,
+      serviceAccountId,
+    );
+    await assert.rejects(service("create_service", { name: "Worker" }, other), /owner_required/);
+    await assert.rejects(
+      service("issue_key", keyInput(a, { serviceAccountId, projectId: id(9) })),
+      /owner_required/,
+    );
+    await service("issue_key", keyInput(a, { serviceAccountId }));
+    await assert.rejects(
+      service("issue_key", keyInput(a, { keyId: id(4), rotateKeyId: key })),
+      /owner_required/,
+    );
+    await service(
+      "issue_key",
+      keyInput(a, {
+        serviceAccountId,
+        keyId: id(4),
+        rotateKeyId: key,
+        scopes: ["files"],
+        limits: { request: 99, daily: 999, monthly: 9999, concurrent: 8 },
+      }),
+    );
+    const rotated = (
+      await db.query(
+        "select enabled,capabilities,service_account_id from developer_billing_keys where id=$1",
+        [id(4)],
+      )
+    ).rows[0];
+    assert.deepEqual(rotated, {
+      enabled: true,
+      capabilities: ["chat"],
+      service_account_id: serviceAccountId,
+    });
+    assert.equal(
+      (
+        await db.query(
+          "select request_limit::int n from developer_billing_limits where scope_id=$1",
+          [id(4)],
+        )
+      ).rows[0].n,
+      limits.request,
+    );
+    await service("revoke_key", { keyId: id(4) });
+    await service("issue_key", keyInput(a, { serviceAccountId, keyId: id(6) }));
+    await service("revoke_service", { serviceAccountId });
+    await service("revoke_service", { serviceAccountId });
+    assert.equal(
+      (await db.query("select count(*)::int n from developer_billing_keys where enabled")).rows[0]
+        .n,
+      0,
+    );
+    await assert.rejects(
+      service("issue_key", keyInput(a, { serviceAccountId, keyId: id(5) })),
+      /owner_required/,
+    );
+    assert.equal(
+      (await db.query("select count(*)::int n from account_audit_entries")).rows[0].n,
+      6,
+    );
+    assert.equal((await service("audit", {})).events.length, 6);
+    await service("issue_key", keyInput(a, { keyId: id(7) }));
+    await service("revoke_key", { keyId: id(7) });
+    assert.equal((await service("audit", {})).events.length, 8);
+    await assert.rejects(service("audit", {}, other), /owner_required/);
+    await db.exec("reset role;set role authenticated");
+    await assert.rejects(service("create_service", { name: "Bad" }), /permission denied/);
+  } finally {
+    await db.close();
+  }
+});

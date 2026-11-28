@@ -1351,6 +1351,8 @@ export async function handleDeveloperConsole(request: Request) {
   const workspaceV2 = runtimeEnv("KOVA_DEVELOPER_WORKSPACE_V2") === "true";
   const organizationSettings =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY") === "true";
+  const serviceAccountsEnabled =
+    workspaceV2 && runtimeEnv("KOVA_DEVELOPER_SERVICE_ACCOUNTS_SCHEMA_READY") === "true";
   const membersEnabled =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_MEMBERS_SCHEMA_READY") === "true";
   const manageMembers = async (operation: string, input: Record<string, unknown>) => {
@@ -1373,6 +1375,20 @@ export async function handleDeveloperConsole(request: Request) {
   try {
     if (request.method === "GET") {
       const params = new URL(request.url).searchParams;
+      if (params.has("serviceAudit")) {
+        if (!serviceAccountsEnabled || params.size !== 1)
+          throw new Error("developer_input_invalid");
+        const result = await db
+          .rpc("manage_developer_service_v1", {
+            p_owner: caller.userId,
+            p_operation: "audit",
+            p_input: { accountId: developerUuid(params.get("serviceAudit")) },
+          })
+          .abortSignal(AbortSignal.timeout(10000));
+        if (result.error?.code === "42501") throw new Error("developer_owner_required");
+        if (result.error || !result.data) throw new Error("developer_storage_unavailable");
+        return developerJson(result.data);
+      }
       if (params.has("members")) {
         if (params.size !== 1 || params.get("members") !== "1")
           throw new Error("developer_input_invalid");
@@ -1479,6 +1495,8 @@ export async function handleDeveloperConsole(request: Request) {
           enabled: developerEnabled(),
           workspaceV2,
           organizationSettings,
+          serviceAccountsEnabled,
+          serviceAccounts: [],
           moderationEnabled: developerModerationEnabled(),
           transcriptionEnabled: developerTranscriptionEnabled(),
           speechEnabled: developerSpeechEnabled(),
@@ -1603,12 +1621,22 @@ export async function handleDeveloperConsole(request: Request) {
         }
         throw new Error("developer_summary_range_too_large");
       }
+      const serviceAccounts = serviceAccountsEnabled
+        ? await db
+            .from("developer_service_accounts_v1")
+            .select("id,account_id,project_id,name,revoked_at")
+            .in("account_id", ids)
+            .order("created_at", { ascending: false })
+            .limit(1000)
+        : { data: [], error: null };
+      if (serviceAccounts.error) throw new Error("developer_storage_unavailable");
       const rows = await Promise.all([
         db.from("developer_projects").select("id,account_id,name").in("account_id", ids).limit(100),
         db
           .from("developer_billing_keys")
           .select(
-            "id,account_id,project_id,name,secret_suffix,enabled,expires_at,revoked_at,capabilities",
+            "id,account_id,project_id,name,secret_suffix,enabled,expires_at,revoked_at,capabilities" +
+              (serviceAccountsEnabled ? ",service_account_id" : ""),
           )
           .in("account_id", ids)
           .is("revoked_at", null)
@@ -1636,6 +1664,8 @@ export async function handleDeveloperConsole(request: Request) {
         enabled: developerEnabled(),
         workspaceV2,
         organizationSettings,
+        serviceAccountsEnabled,
+        serviceAccounts: serviceAccounts.data,
         moderationEnabled: developerModerationEnabled(),
         transcriptionEnabled: developerTranscriptionEnabled(),
         speechEnabled: developerSpeechEnabled(),
@@ -1690,6 +1720,30 @@ export async function handleDeveloperConsole(request: Request) {
         throw new Error("developer_credit_legacy_reconciliation_required");
       if (wallet.error) throw new Error("developer_storage_unavailable");
       return developerJson({ enabled: true, wallet: wallet.data, page: 0 });
+    }
+    if (operation === "create_service" || operation === "revoke_service") {
+      if (!serviceAccountsEnabled) throw new Error("developer_workspace_upgrade_unavailable");
+      const input =
+        operation === "create_service"
+          ? {
+              accountId: developerUuid(body.accountId),
+              projectId: developerUuid(body.projectId),
+              name: body.name,
+            }
+          : {
+              accountId: developerUuid(body.accountId),
+              serviceAccountId: developerUuid(body.serviceAccountId),
+            };
+      const result = await db
+        .rpc("manage_developer_service_v1", {
+          p_owner: caller.userId,
+          p_operation: operation,
+          p_input: input,
+        })
+        .abortSignal(AbortSignal.timeout(10000));
+      if (result.error?.code === "42501") throw new Error("developer_owner_required");
+      if (result.error || !result.data) throw new Error("developer_change_unavailable");
+      return developerJson(result.data);
     }
     if (operation === "manage_members") {
       const action = String(body.action);
@@ -1814,6 +1868,10 @@ export async function handleDeveloperConsole(request: Request) {
             !(await import("./developer-mcp-connections.server")).developerMcpReadEnabled())
         )
           throw new Error("developer_key_invalid");
+        if (body.serviceAccountId) {
+          if (!serviceAccountsEnabled) throw new Error("developer_workspace_upgrade_unavailable");
+          input.serviceAccountId = developerUuid(body.serviceAccountId);
+        }
         const keyId = crypto.randomUUID();
         secret = `kova_${keyId}_${randomBytes(32).toString("base64url")}`;
         Object.assign(input, {
@@ -1824,16 +1882,24 @@ export async function handleDeveloperConsole(request: Request) {
           suffix: secret.slice(-6),
           scopes: [...new Set(body.scopes)],
           expiresAt: new Date(Date.now() + 89 * 86400000).toISOString(),
-          limits: parseDeveloperLimits(body.limits),
+          limits:
+            body.serviceAccountId && body.rotateKeyId ? null : parseDeveloperLimits(body.limits),
           rotateKeyId: body.rotateKeyId ? developerUuid(body.rotateKeyId) : null,
         });
       } else throw new Error("developer_operation_invalid");
     }
-    const result = await db.rpc("manage_developer_workspace", {
-      p_owner: caller.userId,
-      p_operation: operation,
-      p_input: input,
-    });
+    const result = await db
+      .rpc(
+        serviceAccountsEnabled && ["issue_key", "revoke_key"].includes(operation)
+          ? "manage_developer_service_v1"
+          : "manage_developer_workspace",
+        {
+          p_owner: caller.userId,
+          p_operation: operation,
+          p_input: input,
+        },
+      )
+      .abortSignal(AbortSignal.timeout(10000));
     if (result.error) throw new Error("developer_change_unavailable");
     return developerJson({ ...result.data, ...(secret ? { secret } : {}) });
   } catch (error) {

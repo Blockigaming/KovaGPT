@@ -102,6 +102,8 @@ type ConsoleData = {
   enabled: boolean;
   workspaceV2?: boolean;
   organizationSettings?: boolean;
+  serviceAccountsEnabled?: boolean;
+  serviceAccounts?: Row[];
   moderationEnabled?: boolean;
   transcriptionEnabled?: boolean;
   speechEnabled?: boolean;
@@ -385,6 +387,8 @@ function OwnedDeveloperConsole({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [secret, setSecret] = useState("");
+  const [serviceAccountId, setServiceAccountId] = useState("");
+  const [serviceAudit, setServiceAudit] = useState<{ account: string; events: Row[] } | null>(null);
   const [projectName, setProjectName] = useState("");
   const [renameId, setRenameId] = useState("");
   const projectCreateId = useRef<string | null>(null);
@@ -392,6 +396,7 @@ function OwnedDeveloperConsole({
     [project, setProject] = useState(""),
     [name, setName] = useState(""),
     [currency, setCurrency] = useState("USD");
+  useEffect(() => setServiceAccountId(""), [account, project]);
   const [requestLimit, setRequestLimit] = useState(""),
     [daily, setDaily] = useState(""),
     [monthly, setMonthly] = useState(""),
@@ -1253,6 +1258,116 @@ function OwnedDeveloperConsole({
             <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
               {section === "keys" ? "API keys" : "Spending limits"}
             </h1>
+            {section === "keys" && data?.serviceAccountsEnabled && account && project && (
+              <section className="space-y-3 border-b border-border pb-4">
+                <h2 className="font-semibold">Service accounts</h2>
+                <p className="text-sm text-muted-foreground">
+                  Project-scoped machine identities use the same wallet, key scopes and spending
+                  limits.
+                </p>
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void mutate({
+                      operation: "create_service",
+                      accountId: account,
+                      projectId: project,
+                      name: new FormData(event.currentTarget).get("name"),
+                    });
+                  }}
+                >
+                  <label>
+                    Service account name
+                    <Input name="name" required maxLength={80} disabled={busy} />
+                  </label>
+                  <Button type="submit" disabled={busy}>
+                    Create service account
+                  </Button>
+                </form>
+                {data.serviceAccounts
+                  ?.filter((row) => row.account_id === account && row.project_id === project)
+                  .map((row) => (
+                    <div key={String(row.id)} className="flex flex-wrap items-center gap-2">
+                      <span>
+                        {row.name} · {row.revoked_at ? "revoked" : "active"}
+                      </span>
+                      <Button
+                        variant="outline"
+                        disabled={busy || Boolean(row.revoked_at)}
+                        onClick={() => {
+                          if (window.confirm("Revoke this service account and all its keys?"))
+                            void mutate({
+                              operation: "revoke_service",
+                              accountId: account,
+                              serviceAccountId: row.id,
+                            });
+                        }}
+                      >
+                        Revoke all keys
+                      </Button>
+                    </div>
+                  ))}
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      const response = await fetchWithTimeoutAuthenticated(
+                        `/api/developer/console?serviceAudit=${encodeURIComponent(account)}`,
+                        { headers: { "X-Kova-Expected-User": userId } },
+                      );
+                      const value = await response.json();
+                      if (!response.ok)
+                        throw new Error(value.error?.message ?? "Could not load audit history.");
+                      setServiceAudit({ account, events: value.events });
+                    } catch (cause) {
+                      setError(
+                        cause instanceof Error ? cause.message : "Could not load audit history.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Load credential audit
+                </Button>
+                {serviceAudit?.account === account && (
+                  <ul className="text-sm">
+                    {serviceAudit.events.map((event, i) => (
+                      <li key={i}>
+                        {event.created_at} · {event.event_type} · {event.target_id}
+                      </li>
+                    ))}
+                    {!serviceAudit.events.length && <li>No credential audit events.</li>}
+                  </ul>
+                )}
+                <label>
+                  Issue new key for
+                  <select
+                    className="block rounded-md bg-background p-2"
+                    value={serviceAccountId}
+                    onChange={(event) => setServiceAccountId(event.target.value)}
+                  >
+                    <option value="">Personal key</option>
+                    {data.serviceAccounts
+                      ?.filter(
+                        (row) =>
+                          row.account_id === account &&
+                          row.project_id === project &&
+                          !row.revoked_at,
+                      )
+                      .map((row) => (
+                        <option key={String(row.id)} value={String(row.id)}>
+                          {row.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </section>
+            )}
             {section === "keys" && (
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
@@ -1268,6 +1383,7 @@ function OwnedDeveloperConsole({
                       >
                         <span>
                           {row.name} · …{row.secret_suffix} ·{" "}
+                          {row.service_account_id ? "service account · " : ""}{" "}
                           {row.revoked_at
                             ? "revoked"
                             : `expires ${String(row.expires_at).slice(0, 10)}`}
@@ -1293,9 +1409,10 @@ function OwnedDeveloperConsole({
                               void mutate({
                                 operation: "issue_key",
                                 accountId: account,
-                                projectId: project,
+                                projectId: row.service_account_id ? row.project_id : project,
+                                serviceAccountId: row.service_account_id ?? null,
                                 name: row.name,
-                                scopes,
+                                scopes: row.service_account_id ? row.capabilities : scopes,
                                 limits: limits(),
                                 rotateKeyId: row.id,
                               })
@@ -1450,6 +1567,7 @@ function OwnedDeveloperConsole({
                       operation: "issue_key",
                       accountId: account,
                       projectId: project,
+                      serviceAccountId: serviceAccountId || null,
                       name,
                       scopes,
                       limits: limits(),

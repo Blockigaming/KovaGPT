@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for organization membership on base b7f2eecacb35c58711cf4eb959c049b0262a4d9a, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for service-account credentials on base 7c78c34a672974dd773d2d728fdfb25a982f429b, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 60; partial: 33; missing: 7. Total 100.
-- Verification: 44 targeted requirement-level tested; 1 prior CI verified; 45 narrower evidence; 10 unverified. Total 100.
+- Implemented: 62; partial: 31; missing: 7. Total 100.
+- Verification: 46 targeted requirement-level tested; 1 prior CI verified; 43 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Project-scoped service accounts and credential audit: 56 focused Node tests passed, including real PostgreSQL key issue/rotation/revocation and audit, cross-tenant denial, console ingress, canonical migration and reference tests. Service identities share the existing wallet and signed-quote controls; rotation preserves project, scopes and limits; account revocation disables all bound keys atomically. The console supports creation, key selection, rotation, revocation and bounded redacted audit. Public and repository guides disclose gated availability. R64/R83 source coverage; R34/R67 remain partial (organization/project archival and policy lifecycle). Schema gate remains off, full replay and browser qualification pending. Migration version uses observed UTC clock (CLI unavailable).
 
 - Organization membership: 35 focused Node tests passed, including PostgreSQL role/invitation lifecycle, cross-tenant and deletion-fence negatives, actual console ingress and canonical migration checks. Owner roster, recipient acceptance/decline, seven-day expiry, role changes, removal/leave and separate member project selection with role-enforced rename are implemented. Members cannot access private API data, credentials or spending. R63 source coverage; R34/R67/R83 remain partial. Separate schema gate stays off; full replay and browser qualification pending. Migration version uses observed UTC clock (CLI unavailable).
 
@@ -116,7 +118,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R31 | M | N | No public embedded developer chat sessions/origin lifecycle. |
 | R32 | P | F | Scoped approved model catalog and price contracts; real provider approval and final eligibility incomplete. |
 | R33 | P | F | developers.console and resource panels; missing independent views below. |
-| R34 | P | F | Owner/project/key management plus durable membership, invitations, viewer/project-manager roles and project metadata authorization; service accounts and broader delegated permissions incomplete. |
+| R34 | P | F | Owner/project/key management plus durable membership, invitations, viewer/project-manager roles and project metadata authorization; project-scoped service accounts and audited key lifecycle; organization/project archival and broader delegated permissions incomplete. |
 | R35 | P | F | Scope and retention guards; complete audit/privacy configuration incomplete. |
 | R36 | I | T | Existing atomic organization/project/key limits plus durable scoped usage-threshold capture, deduplicated in-app delivery, preferences/deletion checks and bounded retention; three PostgreSQL fixtures and existing billing regressions passed. |
 | R37 | I | T | Owner-scoped UTC/account/project/key/model/service/status filters, stable bounded pages and complete observed range summary/export, independent currency totals, all existing authoritative usage dimensions, daily/model/service/status cost breakdowns. Focused summary tests passed; browser and live qualification pending. |
@@ -146,7 +148,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R61 | I | T | Owner-scoped UTC time series, account/project/key/model/service/status filters, pagination, redacted rows, independently measured totals for all existing meters, complete filtered CSV including isolated container/browser counts. Focused analytics tests passed; browser qualification pending. |
 | R62 | I | T | Owner-fenced request trace with recorded timestamps and meters, capped project/service outcomes, public service checks and explicit unknown provider health. Redaction and foreign-account denial tests passed. |
 | R63 | I | T | Owner organization/project selection and roster, invitations with recipient acceptance/decline and expiry, role management, removal/leave, separate member project selection and authorized project rename. PostgreSQL lifecycle/negative and HTTP ingress tests passed; browser qualification pending. |
-| R64 | P | F | Scoped developer keys and rotation/revocation; service accounts and audit views incomplete. |
+| R64 | I | T | Project-scoped service account creation, scoped key issuance, atomic rotation preserving limits, account/key revocation and owner-scoped credential audit console; PostgreSQL and HTTP tests passed. |
 | R65 | I | T | DeveloperCreditWallet, limits, funding and renewal controls, paginated payment history and verified redacted downloadable receipts including tax, refunds and reversals; 18 funding policy/database tests. Browser qualification pending. |
 | R66 | P | F | Security and scope enforcement exists; comprehensive configuration and audit history views missing. |
 | R67 | P | F | Workspace settings/limits plus owner-scoped, audited organization display-name mutation and console form; full organization policies/preferences view missing. |
@@ -165,7 +167,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R80 | I | T | Explicit migration paths for synchronous/streaming, stored resources, queued execution, media, realtime/browser, webhooks and MCP, with validation, rollback and unsupported conversion boundaries. Reference tests. |
 | R81 | P | N | Lifecycle guidance exists; verified complete deprecation notices not established. |
 | R82 | I | T | Sanitized public error mapping, SDK retry metadata, documented status/code and request-ID recovery examples; focused ingress and SDK tests. |
-| R83 | P | F | Key/MCP OAuth docs and tenant boundaries; service-account lifecycle absent. |
+| R83 | I | T | Public organization-access and repository guides document membership, scoped keys, service-account credential lifecycle, owner wallet, tenant boundaries and gated availability; reference tests passed. |
 | R84 | I | T | Source-backed service and concurrency matrix, budget/quote semantics, fail-closed rate limits and Retry-After in REST/OpenAPI and SDKs; focused tests. |
 | R85 | I | T | Capability-specific resource retention and cleanup, provider processing and limitations, credential handling, financial retention and redaction disclosures; source-backed guide tests. No universal deletion or zero-retention promise. |
 | R86 | I | T | Explicit current credential-free liveness, readiness and authentication-gate checks; unavailable/degraded/unknown states, observed timestamps, no simulated uptime. Probe contract tests passed. Browser qualification pending. |

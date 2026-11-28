@@ -439,8 +439,8 @@ export const DEVELOPER_GUIDES = [
   guide(
     "organization-access",
     "Workspace identities and organization access",
-    "The current developer workspace uses verified owner accounts, projects and scoped project API keys. Organization invitations, member roles and independently managed service accounts are not currently exposed.",
-    "Use distinct projects and least-privilege keys for supported server integrations. Do not share a personal session or claim that a project key is a separate service-account identity. Revoke compromised credentials and review project usage before replacing them.",
+    "Organization invitations and service accounts are not currently exposed in production. The developer workspace uses verified owner accounts, projects and scoped API keys. After membership schema qualification, owners can invite an existing account ID; invitations expire in seven days and require recipient acceptance. Viewers can list project names; project managers can also rename projects. Neither role can access private API data, credentials or spending.",
+    "After service-account schema qualification, owners can create a project-scoped machine identity, issue least-privilege keys with explicit limits, rotate without changing scope or limits, and revoke all its keys atomically. Keys are shown once and must stay server-side. Service accounts share the owner wallet and signed-quote controls; they do not have user sessions or separate funding. The Keys console exposes redacted credential audit events. These features remain gated until qualification.",
   ),
   guide(
     "engineering-quote-admission",
