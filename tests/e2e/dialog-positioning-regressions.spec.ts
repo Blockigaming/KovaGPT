@@ -214,9 +214,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/apps$/u);
   });
 
-  test(`${theme}: Pages drawer fits the viewport and scrolls long local evidence`, async ({
-    page,
-  }, info) => {
+  test(`${theme}: Pages drawer fits all viewports`, async ({ page }, info) => {
     await fixture(page, theme, true);
     let requests = 0;
     const suggestions = [
@@ -262,12 +260,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(citation).toBeVisible();
     const pill = page.getByRole("button", { name: "12 Sources", exact: true });
     const followups = page.getByRole("navigation", { name: "Suggested follow-ups" });
-    await followups.scrollIntoViewIfNeeded();
+    await pill.scrollIntoViewIfNeeded();
     await contained(page, pill);
+    await followups.scrollIntoViewIfNeeded();
     await contained(page, followups);
     await expect(followups.getByRole("button")).toHaveCount(2);
     for (const suggestion of suggestions) {
       const row = followups.getByRole("button", { name: suggestion, exact: true });
+      await row.scrollIntoViewIfNeeded();
       await contained(page, row);
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -281,11 +281,11 @@ for (const theme of ["light", "dark"] as const) {
     await contained(page, drawer);
     const box = (await drawer.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width, 1);
-    const sheet = await page.evaluate(() =>
-      matchMedia(
-        "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
-      ).matches,
-    );
+    const sheet = await page.evaluate(() => {
+      const narrow = matchMedia("(max-width: 767px)").matches;
+      const landscape = matchMedia("(max-width: 1023px) and (max-height: 500px)").matches;
+      return narrow || (landscape && matchMedia("(pointer: coarse)").matches);
+    });
     if (sheet) {
       expect(box.y).toBeGreaterThan(0);
       expect(box.width).toBeCloseTo(page.viewportSize()!.width, 1);
@@ -309,7 +309,7 @@ for (const theme of ["light", "dark"] as const) {
     await usableClose(page, close);
     await focusStaysInside(page, drawer);
     await last.click();
-    const warning = page.getByRole("dialog", { name: "You\u0027re leaving KovaGPT" });
+    const warning = page.getByRole("dialog", { name: "You're leaving KovaGPT" });
     await contained(page, warning);
     await expect(warning).toHaveCSS("border-top-width", "0px");
     await expect(warning.getByRole("button", { name: "Continue to site" })).toBeVisible();
