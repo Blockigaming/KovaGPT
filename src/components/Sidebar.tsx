@@ -69,7 +69,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChatProjectSubmenu } from "@/components/ChatProjectSubmenu";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
@@ -107,6 +106,11 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   notifications: Bell,
   inbox: Mail,
 };
+const SidebarCustomizationDialog = lazy(() =>
+  import("@/components/SidebarCustomizationDialog").then((module) => ({
+    default: module.SidebarCustomizationDialog,
+  })),
+);
 const ChatProjectDialog = lazy(() =>
   import("@/components/ChatProjectDialog").then((module) => ({
     default: module.ChatProjectDialog,
@@ -505,12 +509,6 @@ export function Sidebar({
     };
   }, [railOwner]);
 
-  useEffect(() => {
-    const dialog = railDialogRef.current;
-    if (railDialogOpen && dialog && !dialog.open) dialog.showModal();
-    else if (!railDialogOpen && dialog?.open) dialog.close();
-  }, [railDialogOpen]);
-
   const openRailPersonalization = (trigger: HTMLElement) => {
     if (!railOwner) return;
     railReturnFocusRef.current = trigger;
@@ -534,8 +532,6 @@ export function Sidebar({
         : "Your choices apply now, but this browser could not save them. Try again to keep them after reload.",
     );
   };
-  const changeRailShortcuts = (shortcuts: readonly SidebarShortcutId[]) =>
-    changeLayout({ shortcuts: [...shortcuts] });
   const openChatSearch = (event?: { currentTarget: HTMLElement }) => {
     if (onOpenWorkspaceSearch) {
       cancelPendingSelection();
@@ -1457,186 +1453,17 @@ export function Sidebar({
         />
       )}
       {railDialogOpen ? (
-        <dialog
-          ref={railDialogRef}
-          className="kova-sidebar-personalization"
-          data-ui-reference="chatgpt-settings-dialog"
-          aria-labelledby="sidebar-personalization-title"
-          aria-describedby="sidebar-personalization-description"
-          aria-modal="true"
-          onCancel={(event) => {
-            event.preventDefault();
-            closeRailPersonalization();
-          }}
-          onClick={(event) => {
-            if (event.target !== event.currentTarget) return;
-            const bounds = event.currentTarget.getBoundingClientRect();
-            if (
-              event.clientX < bounds.left ||
-              event.clientX > bounds.right ||
-              event.clientY < bounds.top ||
-              event.clientY > bounds.bottom
-            )
-              closeRailPersonalization();
-          }}
-        >
-          <div className="kova-sidebar-personalization-heading">
-            <h2 id="sidebar-personalization-title">Customize sidebar</h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              aria-label="Close sidebar customization"
-              onClick={closeRailPersonalization}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </div>
-          <p id="sidebar-personalization-description">
-            Make this space yours. Show the tools you use, choose a color, and adjust the width.
-          </p>
-          <fieldset>
-            <legend>Navigation items</legend>
-            {availableShortcuts.map((shortcut) => {
-              const Icon = SHORTCUT_ICONS[shortcut.id];
-              return (
-                <label key={shortcut.id} className="kova-sidebar-shortcut-choice">
-                  <Icon aria-hidden="true" />
-                  <span>{shortcut.label}</span>
-                  <Switch
-                    aria-label={shortcut.label}
-                    checked={railShortcuts.includes(shortcut.id)}
-                    onCheckedChange={(checked) =>
-                      changeRailShortcuts(
-                        checked
-                          ? [...railShortcuts, shortcut.id]
-                          : railShortcuts.filter((id) => id !== shortcut.id),
-                      )
-                    }
-                  />
-                </label>
-              );
-            })}
-          </fieldset>
-          <fieldset className="kova-sidebar-order">
-            <legend>Item order</legend>
-            {railShortcuts.map((id, index) => {
-              const item = availableShortcuts.find((entry) => entry.id === id);
-              if (!item) return null;
-              return (
-                <div key={id}>
-                  <span>{item.label}</span>
-                  <button
-                    type="button"
-                    aria-label={`Move ${item.label} up`}
-                    disabled={index === 0}
-                    onClick={() => {
-                      const next = [...railShortcuts];
-                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                      changeRailShortcuts(next);
-                    }}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${item.label} down`}
-                    disabled={index === railShortcuts.length - 1}
-                    onClick={() => {
-                      const next = [...railShortcuts];
-                      [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                      changeRailShortcuts(next);
-                    }}
-                  >
-                    ↓
-                  </button>
-                </div>
-              );
-            })}
-          </fieldset>
-          <fieldset className="kova-sidebar-layout-controls">
-            <legend>Layout & appearance</legend>
-            <label>
-              {t("Search chats")}
-              <select
-                aria-label="Search position"
-                value={layout.searchPosition}
-                onChange={(event) =>
-                  changeLayout({
-                    searchPosition: event.target.value as SidebarLayout["searchPosition"],
-                  })
-                }
-              >
-                <option value="header">Header icon</option>
-                <option value="navigation">Navigation item</option>
-              </select>
-            </label>
-            <label>
-              Sidebar width <span>{layout.width}px</span>
-              <input
-                aria-label="Sidebar width"
-                type="range"
-                min={240}
-                max={420}
-                step={1}
-                value={layout.width}
-                onChange={(event) => changeLayout({ width: Number(event.target.value) })}
-              />
-            </label>
-            <label>
-              Sidebar color{" "}
-              <input
-                aria-label="Sidebar color"
-                type="color"
-                value={layout.color === "default" ? "#171717" : layout.color}
-                onChange={(event) => changeLayout({ color: event.target.value })}
-              />
-            </label>
-            <button
-              type="button"
-              className="kova-sidebar-color-reset"
-              onClick={() => changeLayout({ color: "default" })}
-            >
-              Use theme color
-            </button>
-            <label className="kova-sidebar-shortcut-choice">
-              <span>{t("New chat")}</span>
-              <Switch
-                aria-label="Show New chat"
-                checked={layout.newChat}
-                onCheckedChange={(newChat) => changeLayout({ newChat })}
-              />
-            </label>
-            <label className="kova-sidebar-shortcut-choice">
-              <span>{t("Recent chats")}</span>
-              <Switch
-                aria-label="Show recent chats"
-                checked={layout.recentChats}
-                onCheckedChange={(recentChats) => changeLayout({ recentChats })}
-              />
-            </label>
-          </fieldset>
-          <p className="kova-sidebar-personalization-note">
-            Saved for this account in this browser.
-          </p>
-          {railSaveError ? (
-            <p role="alert" className="kova-sidebar-personalization-error">
-              {railSaveError}
-            </p>
-          ) : null}
-          <div className="kova-sidebar-personalization-actions">
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => changeLayout({ ...DEFAULT_SIDEBAR_LAYOUT })}
-            >
-              Reset to default
-            </Button>
-            <Button type="button" onClick={closeRailPersonalization}>
-              Done
-            </Button>
-          </div>
-        </dialog>
+        <Suspense fallback={null}>
+          <SidebarCustomizationDialog
+            dialogRef={railDialogRef}
+            layout={layout}
+            availableShortcuts={availableShortcuts}
+            SHORTCUT_ICONS={SHORTCUT_ICONS}
+            railSaveError={railSaveError}
+            changeLayout={changeLayout}
+            closeRailPersonalization={closeRailPersonalization}
+          />
+        </Suspense>
       ) : null}
       {projectChat ? (
         <Suspense fallback={null}>

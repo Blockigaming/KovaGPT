@@ -334,14 +334,28 @@ test("legacy Images is filtered without losing other stored choices", () => {
     previous.filter((id) => id !== "images"),
   );
   assert.ok(storage.getItem(sidebarShortcutsKey("owner")).includes("images"));
-  const handler = nodes
+  const customization = readFileSync("src/components/SidebarCustomizationDialog.tsx", "utf8");
+  const customizationFile = ts.createSourceFile(
+    "SidebarCustomizationDialog.tsx",
+    customization,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const customizationNodes = [];
+  const visitCustomization = (node) => {
+    customizationNodes.push(node);
+    ts.forEachChild(node, visitCustomization);
+  };
+  visitCustomization(customizationFile);
+  const handler = customizationNodes
     .find(
       (node) =>
         ts.isJsxAttribute(node) &&
-        node.name.getText(file) === "onCheckedChange" &&
-        node.initializer.getText(file).includes("changeRailShortcuts"),
+        node.name.getText(customizationFile) === "onCheckedChange" &&
+        node.initializer.getText(customizationFile).includes("changeRailShortcuts"),
     )
-    .initializer.expression.getText(file);
+    .initializer.expression.getText(customizationFile);
   let changed;
   compile(`return (${handler});`, {
     railShortcuts: loaded,
@@ -360,8 +374,8 @@ test("legacy Images is filtered without losing other stored choices", () => {
     ),
     primaryLabels,
   );
-  assert.match(source, /Make this space yours/);
-  assert.match(source, /<legend>Navigation items<\/legend>/);
+  assert.match(customization, /Make this space yours/);
+  assert.match(customization, /<legend>Navigation items<\/legend>/);
 });
 
 test("every collapsed action is wrapped in the shared pointer-and-keyboard Tooltip primitive", () => {

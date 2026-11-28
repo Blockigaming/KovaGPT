@@ -30,6 +30,7 @@ function memoryStorage() {
 }
 
 const source = readFileSync("src/components/Sidebar.tsx", "utf8");
+const dialogSource = readFileSync("src/components/SidebarCustomizationDialog.tsx", "utf8");
 const css = postcss.parse(readFileSync("src/styles/sidebar-personalization.css", "utf8"));
 const rules = [];
 css.walkRules((rule) => rules.push(rule));
@@ -126,22 +127,23 @@ test("storage denial is recoverable and the UI reports unsaved choices", () => {
   assert.equal(resetSidebarShortcuts(denied, "A"), false);
   assert.equal(saveSidebarShortcuts(null, "A", ["images"]), false);
   assert.match(source, /this browser could not save them/);
-  assert.match(source, /role="alert" className="kova-sidebar-personalization-error"/);
+  assert.match(dialogSource, /role="alert" className="kova-sidebar-personalization-error"/);
 });
 
 test("customization uses labeled native controls, modal Escape handling, reset, and visible focus", () => {
   assert.match(source, /aria-label="Customize sidebar"/);
   assert.match(source, /aria-haspopup="dialog"/);
-  assert.match(source, /aria-labelledby="sidebar-personalization-title"/);
-  assert.match(source, /aria-describedby="sidebar-personalization-description"/);
-  assert.match(source, /if \(railDialogOpen && dialog && !dialog.open\) dialog.showModal\(\)/);
+  assert.match(dialogSource, /aria-labelledby="sidebar-personalization-title"/);
+  assert.match(dialogSource, /aria-describedby="sidebar-personalization-description"/);
+  assert.match(dialogSource, /if \(dialog && !dialog.open\) dialog.showModal\(\)/);
+  assert.match(source, /import\("@\/components\/SidebarCustomizationDialog"\)/);
   assert.match(
-    source,
+    dialogSource,
     /onCancel=\{\(event\) => \{\s*event.preventDefault\(\);\s*closeRailPersonalization\(\)/,
   );
-  assert.match(source, /<label key=\{shortcut.id\} className="kova-sidebar-shortcut-choice">/);
-  assert.match(source, /checked=\{railShortcuts.includes\(shortcut.id\)\}/);
-  assert.match(source, /Reset to default/);
+  assert.match(dialogSource, /<label key=\{shortcut.id\} className="kova-sidebar-shortcut-choice">/);
+  assert.match(dialogSource, /checked=\{railShortcuts.includes\(shortcut.id\)\}/);
+  assert.match(dialogSource, /Reset to default/);
   assert.match(source, /!trigger.closest\("\[inert\]"\)/);
   assert.ok(
     rules.some(

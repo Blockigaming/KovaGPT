@@ -267,7 +267,7 @@ test("sidebar shortcut switch keeps its label and immediate add/remove handler",
   let shortcuts = ["projects"];
   const changes = [];
   const render = () =>
-    consumerSwitch("src/components/Sidebar.tsx", {
+    consumerSwitch("src/components/SidebarCustomizationDialog.tsx", {
       shortcut: { id: "images", label: "Images" },
       railShortcuts: shortcuts,
       changeRailShortcuts: (value) => {
