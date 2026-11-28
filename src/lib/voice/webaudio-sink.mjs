@@ -62,7 +62,6 @@ export function createWebAudioSegmentSink({
   const PCM_FIRST_BLOCK_BYTES = 1920; // 40 ms to first substantive audio
   let queuedPcm = false;
   let decoding = Promise.resolve();
-  let playbackEpoch = 0;
   let nextStart = 0;
   let firstStart = null;
   let pending = 0;
@@ -97,10 +96,10 @@ export function createWebAudioSegmentSink({
       context.decodeAudioData(copy, resolve, reject);
     });
 
-  const scheduleAudio = async (audio, epoch) => {
-    if (disposed || signal.aborted || epoch !== playbackEpoch) return;
+  const scheduleAudio = async (audio) => {
+    if (disposed || signal.aborted) return;
     if (context.state !== "running") await context.resume?.().catch(() => undefined);
-    if (disposed || signal.aborted || epoch !== playbackEpoch) return;
+    if (disposed || signal.aborted) return;
     const source = context.createBufferSource();
     source.buffer = audio;
     source.connect(output);
@@ -109,7 +108,6 @@ export function createWebAudioSegmentSink({
     pending++;
     sources.add(source);
     source.onended = () => {
-      if (epoch !== playbackEpoch) return;
       sources.delete(source);
       pending--;
       finishIfDone();
@@ -124,37 +122,13 @@ export function createWebAudioSegmentSink({
   };
 
   const enqueue = (makeAudio) => {
-    const epoch = playbackEpoch;
     decoding = decoding
       .then(async () => {
-        if (!disposed && !signal.aborted && epoch === playbackEpoch)
-          await scheduleAudio(await makeAudio(), epoch);
+        if (!disposed && !signal.aborted) await scheduleAudio(await makeAudio());
       })
       .catch(() => {
-        if (!disposed && !signal.aborted && epoch === playbackEpoch) onError();
+        if (!disposed && !signal.aborted) onError();
       });
-  };
-  const clearQueuedAudio = () => {
-    playbackEpoch++;
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    frame = undefined;
-    for (const source of sources) {
-      source.onended = null;
-      try {
-        source.stop();
-      } catch {
-        // Already stopped.
-      }
-    }
-    sources.clear();
-    pending = 0;
-    chunks = [];
-    pcmTail = new Uint8Array(0);
-    decoding = Promise.resolve();
-    nextStart = 0;
-    firstStart = null;
-    started = false;
-    queuedPcm = false;
   };
   const enqueuePcm = (bytes) => {
     enqueue(() => {
@@ -170,11 +144,6 @@ export function createWebAudioSegmentSink({
     async write(bytes) {
       signal.throwIfAborted();
       chunks.push(bytes);
-    },
-    // Called only before the first generated audio. Invalidate pending MP3
-    // decoding as well as scheduled sources; no stale filler can play later.
-    discardAcknowledgment() {
-      if (!disposed && !signal.aborted && !endRequested) clearQueuedAudio();
     },
     async writePcm(bytes) {
       signal.throwIfAborted();
@@ -224,12 +193,23 @@ export function createWebAudioSegmentSink({
     },
     dispose() {
       disposed = true;
-      clearQueuedAudio();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      for (const source of sources) {
+        source.onended = null;
+        try {
+          source.stop();
+        } catch {
+          // Already stopped.
+        }
+      }
+      sources.clear();
       try {
         output.disconnect();
       } catch {
         // Already disconnected.
       }
+      chunks = [];
+      pcmTail = new Uint8Array(0);
     },
   };
 }

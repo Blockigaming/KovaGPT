@@ -114,12 +114,12 @@ test("an acknowledgment plays once after a real delay and is written before the 
   await h.ackWarm?.();
   h.playback.begin();
   h.playback.delay("search");
-  await h.advance(449);
+  await h.advance(1199);
   assert.deepEqual(h.writes, []);
   await h.advance(1);
   assert.deepEqual(h.writes, [16000]);
   h.sinkEvents.onPlaying();
-  assert.equal(h.tracker.records()[0].firstFeedback, 450);
+  assert.equal(h.tracker.records()[0].firstFeedback, 1200);
   h.playback.segment(seg(0));
   await h.flush();
   assert.deepEqual(h.writes, [16000, 3]);
@@ -293,7 +293,7 @@ test("learning the reason after begin() re-arms the acknowledgment sooner", asyn
   h.playback.begin();
   await h.advance(200);
   h.playback.delay("reasoning");
-  await h.advance(399);
+  await h.advance(999);
   assert.deepEqual(h.writes, []);
   await h.advance(1);
   assert.deepEqual(h.writes, [16000]);
@@ -517,8 +517,9 @@ test("missing alternatives fall back to the existing clip without switching voic
         : new Response(null, { status: 404 });
     },
   });
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 3; i++) {
     assert.equal((await cache.get("lauren", "search")).bytes.byteLength, 16000);
+  }
   assert.equal(urls.length, 3);
   assert.ok(urls.every((url) => url.startsWith("/voice-acks/lauren/")));
 });
@@ -528,7 +529,8 @@ test("the expanded acknowledgment catalog has exactly 59 distinct phrases and va
   assert.equal(entries.length, 59);
   assert.equal(new Set(entries.map((entry) => entry.id)).size, 59);
   assert.equal(new Set(entries.map((entry) => entry.text)).size, 59);
-  assert.deepEqual(Object.values(ACK_VARIANTS).map((entries) => entries.length), [21, 20, 18]);
+  const counts = Object.values(ACK_VARIANTS).map((entries) => entries.length);
+  assert.deepEqual(counts, [21, 20, 18]);
   for (const entry of entries) {
     assert.match(entry.id, /^[a-z0-9-]+$/u);
     assert.ok(entry.text.length <= 48);
@@ -564,6 +566,8 @@ test("a delayed TTS response can receive one acknowledgment after signed text ar
   await h.flush();
   assert.equal(h.writes.length, 0);
   await h.advance(1500);
+  assert.equal(h.writes.length, 0);
+  await h.advance(700);
   assert.deepEqual(h.writes, [16000]);
   resolveSpeech(
     new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "audio/mpeg" } }),
@@ -606,55 +610,25 @@ test("a PCM-capable sink requests raw audio but leaves prerecorded MP3 on the co
   playback.begin();
   playback.segment(seg(0));
   playback.finish();
-  for (let i = 0; i < 50 && !writes.includes("end"); i++)
+  for (let i = 0; i < 50 && !writes.includes("end"); i++) {
     await new Promise((resolve) => setTimeout(resolve, 10));
+  }
   assert.deepEqual(writes, [3840, "segmentEnd", "end"]);
   playback.stop();
 });
 
-test("real audio preempts a prerecorded acknowledgment on the low-latency sink", async () => {
-  const writes = [];
-  let ack;
-  const playback = createStreamingVoicePlayback({
-    ownerId: "owner-1",
-    voiceId: "jessica",
-    ackCache: {
-      async get() {
-        return { bytes: new Uint8Array(16000), durationMs: 1000 };
-      },
-    },
-    setTimer(fn) {
-      ack = fn;
-      return 1;
-    },
-    clearTimer() {},
-    createSink: () => ({
-      async write() {
-        writes.push("ack");
-      },
-      discardAcknowledgment() {
-        writes.push("discard");
-      },
-      async writePcm() {
-        writes.push("answer");
-      },
-      async segmentEnd() {},
-      async end() {},
-      dispose() {},
-    }),
-    fetchImpl: async () =>
-      new Response(new Uint8Array(1920), {
-        headers: { "Content-Type": "audio/pcm; rate=24000" },
-      }),
-  });
-  playback.begin();
-  ack();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(writes, ["ack"]);
-  playback.segment(seg(0));
-  playback.finish();
-  for (let i = 0; i < 50 && !writes.includes("answer"); i++)
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(writes, ["ack", "discard", "answer"]);
-  playback.stop();
+test("an acknowledgment finishes naturally before whole-reply fallback", async () => {
+  const h = harness();
+  h.playback.begin();
+  await h.advance(1500);
+  assert.deepEqual(h.writes, [16000]);
+  const drained = h.playback.finishAcknowledgment();
+  await h.flush();
+  assert.deepEqual(h.writes, [16000, "end"]);
+  assert.equal(h.disposed, 0);
+  h.sinkEvents.onEnded();
+  await drained;
+  assert.equal(h.disposed, 1);
+  assert.equal(h.ended, 0);
+  assert.equal(h.playback.finish(), false);
 });

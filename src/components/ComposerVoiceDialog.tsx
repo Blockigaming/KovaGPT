@@ -826,6 +826,10 @@ export function ComposerVoiceDialog({
         ...log.slice(-49),
         { speaker: "Kova", text: reply.content, at: Date.now() },
       ]);
+      if (streaming) {
+        await streaming.playback.finishAcknowledgment();
+        if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
+      }
       if (streaming?.playback.finish()) {
         // Speech is already playing from the streamed segments; its callbacks
         // finish the turn and resume listening. No second synthesis happens.

@@ -772,7 +772,7 @@ export const Route = createFileRoute("/api/chat")({
             const personalContext = usesExistingContext ? user : undefined;
             const voiceStyle =
               auth && ingress.voice && !temporary
-                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
+                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. Start with a short, substantive complete sentence when possible. Do not start with filler, a restatement of the question, or an unnecessary preamble. Preserve accuracy and all requested details. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
                 : "";
             const personalityBlock =
               usesExistingContext && personality

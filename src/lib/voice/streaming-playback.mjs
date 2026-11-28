@@ -91,11 +91,15 @@ export function createStreamingVoicePlayback({
   let sinkPlaying = false;
   let writeChain = Promise.resolve();
   let startedAt = 0;
+  let drainAck = null;
 
   // The clip's due time depends on the reason, which may be learned after begin().
   const arm = () => {
     clearTimer(timer);
-    const remaining = Math.max(0, startedAt + policy.delayMs - now());
+    // Give genuine generated speech the first opportunity to play. If
+    // synthesis is already underway, allow extra time before adding a filler.
+    const delay = realDispatched ? Math.max(policy.delayMs, 2200) : policy.delayMs;
+    const remaining = Math.max(0, startedAt + delay - now());
     timer = setTimer(() => void fireAcknowledgment(), remaining);
   };
 
@@ -168,16 +172,6 @@ export function createStreamingVoicePlayback({
             policy.realSpeechStarted();
             clearTimer(timer);
             timer = null;
-            if (ackAudibleAt !== null && typeof sink.discardAcknowledgment === "function") {
-              // Acknowledgments cover silence; they must not create more of it.
-              // Drain the acknowledgment write operation, not its audible duration.
-              await writeChain;
-              if (!live) return;
-              sink.discardAcknowledgment();
-              ackAudibleAt = null;
-              ackDurationMs = 0;
-              sinkPlaying = false;
-            }
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);
@@ -275,6 +269,9 @@ export function createStreamingVoicePlayback({
     segments = [];
     queue = [];
     if (was) tracker?.interruptSilenced();
+    const resolve = drainAck;
+    drainAck = null;
+    resolve?.();
     if (silent && was) onState("idle");
   };
 
@@ -313,9 +310,10 @@ export function createStreamingVoicePlayback({
         },
         onEnded: () => {
           if (!live) return;
+          const acknowledgmentOnly = drainAck !== null;
           stop(false);
           onState("idle");
-          onEnded();
+          if (!acknowledgmentOnly) onEnded();
         },
         onError: () => fail("speech_playback_failed"),
       });
@@ -330,13 +328,31 @@ export function createStreamingVoicePlayback({
     /** One signed segment from the chat stream; speaks as soon as bytes arrive. */
     segment({ chatId, messageId, index, text, receipt }) {
       if (!live || closed) return;
-      realDispatched = true;
+      if (!realDispatched) {
+        realDispatched = true;
+        if (timer && !realAudioReady) arm();
+      }
       const item = { chatId, messageId, index, text, receipt, response: null, reader: null };
       segments[index] = item;
       queue.push(item);
       launch();
     },
-    /** No more segments will arrive. Returns false when nothing was ever spoken. */
+    /** Preserve an already-playing acknowledgment before a whole-reply fallback. */
+    async finishAcknowledgment() {
+      if (!live || segments.length || ackAudibleAt === null) return;
+      closed = true;
+      clearTimer(timer);
+      timer = null;
+      await new Promise((resolve) => {
+        drainAck = resolve;
+        void writeChain
+          .then(() => {
+            if (live) return sink.end();
+          })
+          .catch(() => fail("speech_playback_failed"));
+      });
+    },
+    /** No more segments will arrive. Returns false when no generated segments exist. */
     finish() {
       if (!live) return false;
       closed = true;

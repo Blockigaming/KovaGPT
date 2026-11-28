@@ -75,14 +75,13 @@ previously generated assets. Commit the resulting files and manifest to the PR. 
 have only length/duration metadata; their origin cannot be independently certified from that manifest.
 Policy (`acknowledgments.mjs`):
 
-- Search/tool step known: clip due 450 ms after end of speech. Extended-reasoning mode: 600 ms.
-- Unknown reason: only if the reply is truly late (1500 ms).
-- At most one per turn, including greetings when they are slow; once real audio bytes arrive, no new
-  acknowledgment may begin. Signed text alone does not imply audio is available. Both use the same sink
-  so they never overlap. The Web Audio path discards any remaining acknowledgment as soon as the
-  first generated audio arrives, including invalidating an in-progress acknowledgment decode.
-  The MP3 MediaSource path retains ordered playback. Chat request ownership remains valid while
-  acknowledgment or reply audio plays.
+- Search/tool or reasoning delay: clip due after 1200 ms from transcript commitment.
+- Unknown reason: 1500 ms. When the first signed segment is already synthesizing, delay feedback
+  until 2200 ms so a normal reply has a chance to arrive first.
+- At most one per turn, including greetings when they are slow. An acknowledgment that has started
+  plays naturally to completion before generated speech, including the whole-reply fallback.
+  Both audio paths retain ordered playback. User-initiated interruption still stops playback.
+  Chat request ownership remains valid while acknowledgment or reply audio plays.
 
 ## Experience
 

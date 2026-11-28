@@ -75,10 +75,9 @@ export const ACK_VARIANTS = Object.freeze({
     { id: "moment-longer", text: "This needs another moment." },
   ]),
 });
-// A known search or reasoning delay gets feedback within the one-second target.
-// With no known cause a reply is only "late" much later, so the generic clip
-// waits; this keeps acknowledgments from delaying replies that were about to start.
-export const ACK_DELAYS_MS = Object.freeze({ search: 450, reasoning: 600, generic: 1500 });
+// Reserve the initial response window for generated speech. If a genuine
+// delay persists, a complete acknowledgment may play without being cut off.
+export const ACK_DELAYS_MS = Object.freeze({ search: 1200, reasoning: 1200, generic: 1500 });
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
 export function ackClipUrl(voiceId, kind, variant = 0) {
