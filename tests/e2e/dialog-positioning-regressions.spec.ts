@@ -219,6 +219,15 @@ for (const theme of ["light", "dark"] as const) {
   }, info) => {
     await fixture(page, theme, true);
     let requests = 0;
+    const suggestions = [
+      "Compare the evidence with a second independent account of the same topic",
+      "Explain the most important limitations of the available evidence",
+    ];
+    const reply =
+      "Read [the synthetic source](https://example.invalid/review/1)." +
+      "\n```kova-followups\n" +
+      JSON.stringify(suggestions) +
+      "\n```";
     const sources = Array.from({ length: 12 }, (_, index) => ({
       id: `local-source-${index + 1}`,
       title: `Synthetic source ${index + 1}`,
@@ -235,7 +244,7 @@ for (const theme of ["light", "dark"] as const) {
         contentType: "text/event-stream",
         body: [
           `data: ${JSON.stringify({ choices: [{ delta: { kind: "web_sources", sources } }] })}\n\n`,
-          `data: ${JSON.stringify({ choices: [{ delta: { content: "Read [the synthetic source](https://example.invalid/review/1)." } }] })}\n\n`,
+          `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\n`,
           "data: [DONE]\n\n",
         ].join(""),
       });
@@ -251,6 +260,22 @@ for (const theme of ["light", "dark"] as const) {
       exact: true,
     });
     await expect(citation).toBeVisible();
+    const pill = page.getByRole("button", { name: "12 Sources", exact: true });
+    const followups = page.getByRole("navigation", { name: "Suggested follow-ups" });
+    await followups.scrollIntoViewIfNeeded();
+    await contained(page, pill);
+    await contained(page, followups);
+    await expect(followups.getByRole("button")).toHaveCount(2);
+    for (const suggestion of suggestions) {
+      const row = followups.getByRole("button", { name: suggestion, exact: true });
+      await contained(page, row);
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({
+      path: info.outputPath(`response-followups-${theme}.png`),
+      animations: "disabled",
+      caret: "hide",
+    });
     await citation.click();
     const drawer = page.getByRole("dialog", { name: "Pages", exact: true });
     await contained(page, drawer);
@@ -304,6 +329,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(citation).toBeFocused();
+    await pill.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(pill).toBeFocused();
     expect(requests).toBe(1);
     expect(page.context().pages()).toHaveLength(1);
   });
