@@ -2497,6 +2497,7 @@ export function Sidebar({
               </>
             )}
           </div>
+          </>}
         </dialog>
       ) : null}
     </>
