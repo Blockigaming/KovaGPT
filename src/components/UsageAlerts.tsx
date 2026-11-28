@@ -14,38 +14,25 @@ import { Input } from "@/components/ui/input";
 
 const CHANGED = "kova:usage-alerts-changed";
 
-function validAlertSettings(
-  value: UsageAlertSettings | null | undefined,
-): value is UsageAlertSettings {
-  return Boolean(
-    value &&
-      typeof value.warningEnabled === "boolean" &&
-      Number.isInteger(value.warningPercent) &&
-      value.warningPercent >= 1 &&
-      value.warningPercent <= 99 &&
-      typeof value.limitEnabled === "boolean" &&
-      Array.isArray(value.dismissed) &&
-      value.dismissed.every((key) => typeof key === "string"),
-  );
+function validAlertSettings(value: UsageAlertSettings): boolean {
+  if (!value) return false;
+  if (typeof value.warningEnabled !== "boolean") return false;
+  if (typeof value.limitEnabled !== "boolean") return false;
+  if (!Number.isInteger(value.warningPercent)) return false;
+  if (value.warningPercent < 1 || value.warningPercent > 99) return false;
+  return Array.isArray(value.dismissed) && value.dismissed.every((key) => typeof key === "string");
 }
 
-function validUsage(value: PlanUsageDto | null | undefined): value is PlanUsageDto {
-  return Boolean(
-    value &&
-      ["free", "plus", "pro"].includes(value.tier) &&
-      Array.isArray(value.windows) &&
-      value.windows.every(
-        (window) =>
-          window &&
-          typeof window.id === "string" &&
-          typeof window.start === "string" &&
-          (window.costPercentUsed === null ||
-            (Number.isFinite(window.costPercentUsed) &&
-              window.costPercentUsed >= 0 &&
-              window.costPercentUsed <= 100)),
-      ),
-  );
+function validUsage(value: PlanUsageDto): boolean {
+  if (!value || !["free", "plus", "pro"].includes(value.tier)) return false;
+  if (!Array.isArray(value.windows)) return false;
+  return value.windows.every((window) => {
+    if (!window || typeof window.id !== "string" || typeof window.start !== "string") return false;
+    const percent = window.costPercentUsed;
+    return percent === null || (Number.isFinite(percent) && percent >= 0 && percent <= 100);
+  });
 }
+
 type Meter = { id: string; label: string; percent: number; window: string; detail: string };
 function meters(usage: PlanUsageDto): Meter[] {
   const values: Meter[] = usage.windows.flatMap((window) =>

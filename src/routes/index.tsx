@@ -2519,6 +2519,8 @@ function KovaGPT() {
       } finally {
         voiceRequest?.signal.removeEventListener("abort", cancelVoiceRequest);
         if (inFlightTargets.current.get(nextConvId)?.controller === controller) {
+          if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
+          flushAssistant();
           inFlightTargets.current.delete(nextConvId);
           refreshStreamingIds();
           if (

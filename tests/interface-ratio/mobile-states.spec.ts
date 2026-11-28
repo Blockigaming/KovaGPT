@@ -400,11 +400,12 @@ for (const theme of ["light", "dark"] as const) {
     });
     const trigger = page.getByRole("button", { name: "Expand input", exact: true });
     await trigger.click();
-    const dialog = page.getByRole("dialog", { name: "Expand input", exact: true });
-    const editor = dialog.getByRole("textbox", { name: "Message", exact: true });
-    await expect(editor).toHaveValue(draft);
+    const collapse = page.getByRole("button", { name: "Collapse input", exact: true });
+    await expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("dialog", { name: "Expand input", exact: true })).toHaveCount(0);
+    await expect(input).toHaveValue(draft);
     const edited = `${draft}Added in the expanded editor.`;
-    await editor.fill(edited);
+    await input.fill(edited);
     for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }, viewport]) {
       await page.setViewportSize(size);
       await page.evaluate((portrait) => {
@@ -414,43 +415,30 @@ for (const theme of ["light", "dark"] as const) {
         root.style.setProperty("--safe-right", portrait ? "0px" : "47px");
         root.style.setProperty("--safe-bottom", portrait ? "34px" : "21px");
       }, size.height > size.width);
-      await expect(editor).toHaveValue(edited);
-      await expectReachable(
-        dialog.getByRole("button", { name: "Close", exact: true }),
-        0,
-        size.height,
-      );
-      await expectReachable(
-        dialog.getByRole("button", { name: "Collapse input", exact: true }),
-        0,
-        size.height,
-      );
+      await expect(input).toHaveValue(edited);
+      await collapse.scrollIntoViewIfNeeded();
+      await expectReachable(collapse, 0, size.height);
+      await expect(page.getByLabel("Remove Rotation notes.txt", { exact: true })).toBeVisible();
       expect(
         await page.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
     }
-    await editor.focus();
+    await input.focus();
     await simulateKeyboard(page, 220, 12);
-    await expectReachable(dialog.getByRole("button", { name: "Close", exact: true }), 12, 232);
-    await expectReachable(
-      dialog.getByRole("button", { name: "Collapse input", exact: true }),
-      12,
-      232,
-    );
-    await expectReachable(editor, 12, 232);
-    await dialog.getByRole("button", { name: "Collapse input", exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await input.scrollIntoViewIfNeeded();
+    await expectReachable(input, 12, 232);
+    await collapse.scrollIntoViewIfNeeded();
+    await expectReachable(collapse, 12, 232);
+    await collapse.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(input).toHaveValue(edited);
     await expect(trigger).toBeFocused();
     await expect(page.getByLabel("Remove Rotation notes.txt", { exact: true })).toBeVisible();
     await trigger.click();
-    await expect(editor).toHaveValue(edited);
-    await editor.focus();
-    await simulateKeyboard(page, 220, 12);
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(dialog).toBeHidden();
     await expect(input).toHaveValue(edited);
+    await collapse.click();
     await expect(trigger).toBeFocused();
+    await expect(input).toHaveValue(edited);
     await page.screenshot({ path: info.outputPath("rotated-draft.png") });
   });
 }
