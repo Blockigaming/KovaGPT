@@ -547,9 +547,7 @@ function Mailbox({
                               <span className="kova-mail-desktop-icon">
                                 <Bell />
                               </span>
-                              <span className="kova-mail-avatar" data-tone="0">
-                                K
-                              </span>
+                              <span className="kova-mail-avatar" data-tone="0">K</span>
                             </>
                           )}
                         </span>
