@@ -343,3 +343,101 @@ test("skill lifecycle drafts exact revisions from the retrieved definition", () 
   );
   assert.equal(resourceConsoleRequiresConfirmation("skills", "update"), true);
 });
+
+test("resource followups bind observed revisions, offsets and pagination without executing mutations", () => {
+  const item = "22222222-2222-4222-8222-222222222222";
+  const future = new Date(Date.now() + 60000).toISOString();
+  const follow = (section, action, result, raw = "{}") =>
+    resourceConsoleFollowups(section, action, raw, result, () => item);
+  const choices = follow("conversations", "detail", {
+    object: "conversation",
+    id,
+    revision: 5,
+    items: [{ id: item }],
+  });
+  assert.deepEqual(
+    choices.map((x) => x.action),
+    ["append", "item", "remove", "delete"],
+  );
+  assert.deepEqual(JSON.parse(choices[2].draft), { id, item_id: item, expected_revision: 5 });
+  assert.equal(JSON.parse(choices[0].draft).item.id, item);
+  assert.ok(resourceConsoleRequiresConfirmation("conversations", "remove"));
+  const upload = {
+    object: "upload",
+    id,
+    state: "pending",
+    received_bytes: 4,
+    total_bytes: 8,
+    expires_at: future,
+  };
+  assert.deepEqual(JSON.parse(follow("uploads", "detail", upload)[0].draft), {
+    id,
+    offset: 4,
+    data: "",
+  });
+  assert.deepEqual(
+    follow("uploads", "detail", { ...upload, received_bytes: 8 }).map((x) => x.action),
+    ["complete", "cancel"],
+  );
+  assert.deepEqual(follow("uploads", "detail", { ...upload, state: "completed" }), []);
+  const page = follow(
+    "vector-stores",
+    "entries",
+    {
+      object: "list",
+      page: 1,
+      has_more: true,
+      data: [{ entry_id: "entry-a" }, { entry_id: "../invalid" }],
+    },
+    JSON.stringify({ id, entries: "true", page: 1 }),
+  );
+  assert.deepEqual(
+    page.map((x) => x.action),
+    ["entry", "deleteEntry", "entries", "entries"],
+  );
+  assert.equal(JSON.parse(page[3].draft).page, 2);
+  assert.equal(JSON.parse(page[2].draft).page, 0);
+  assert.equal(resourceConsoleRequiresConfirmation("vector-stores", "deleteEntry"), true);
+  const definition = {
+    name: "Agent",
+    model: "kova-test",
+    instructions: "Summarize",
+    max_output_tokens: 64,
+  };
+  const agent = follow("agents", "detail", {
+    object: "agent.definition",
+    id,
+    version: 2,
+    definition,
+  });
+  assert.deepEqual(
+    agent.map((x) => x.action),
+    ["version", "update", "delete"],
+  );
+  assert.deepEqual(JSON.parse(agent[1].draft), { id, expected_version: 2, definition });
+  assert.equal(
+    follow("agents", "version", { object: "agent.definition", id, version: 2, definition }).some(
+      (x) => x.action === "update",
+    ),
+    false,
+  );
+  assert.deepEqual(
+    follow("batches", "detail", {
+      object: "batch",
+      id,
+      expires_at: future,
+      items: [{ id: item }],
+    }).map((x) => x.action),
+    ["detail", "cancel", "item"],
+  );
+  assert.deepEqual(
+    follow("response-jobs", "detail", { object: "response.job", id, status: "completed" }),
+    [],
+  );
+  assert.deepEqual(
+    follow("research-runs", "detail", { object: "research.run", id, expires_at: future }).map(
+      (x) => x.action,
+    ),
+    ["detail", "cancel"],
+  );
+});

@@ -1,3 +1,4 @@
+import { parseDeveloperAgentRequest } from "./developer-agent-policy.mjs";
 import { parseDeveloperSkillRequest } from "./developer-skill-policy.mjs";
 import { parseDeveloperPromptRequest } from "./developer-prompt-policy.mjs";
 
@@ -403,8 +404,8 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
   };
   const id = result?.id;
   if (
-    section === "skills" &&
-    result?.object === "skill.definition" &&
+    ["skills", "agents"].includes(section) &&
+    result?.object === (section === "skills" ? "skill.definition" : "agent.definition") &&
     typeof id === "string" &&
     uuid.test(id) &&
     Number.isSafeInteger(result.version) &&
@@ -414,7 +415,9 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
     add("version", { id, version: result.version });
     if (action !== "version" && result.version < 20) {
       try {
-        const parsed = parseDeveloperSkillRequest("POST", new URLSearchParams(), {
+        const parse =
+          section === "skills" ? parseDeveloperSkillRequest : parseDeveloperAgentRequest;
+        const parsed = parse("POST", new URLSearchParams(), {
           operation: "update",
           id,
           expected_version: result.version,
@@ -426,6 +429,101 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
       }
     }
     add("delete", { id });
+  }
+  const hasId = typeof id === "string" && uuid.test(id);
+  if (section === "conversations" && result?.object === "conversation" && hasId) {
+    if (Number.isSafeInteger(result.revision) && result.revision >= 0 && result.revision <= 200) {
+      if (result.revision < 200)
+        add("append", {
+          id,
+          expected_revision: result.revision,
+          item: { id: randomId(), role: "user", content: "" },
+        });
+      if (Array.isArray(result.items))
+        for (const item of result.items.slice(0, 100)) {
+          if (typeof item?.id !== "string" || !uuid.test(item.id)) continue;
+          add("item", { id, item_id: item.id });
+          choices[choices.length - 1].label += " (" + item.id + ")";
+          if (result.revision < 200) {
+            add("remove", { id, expected_revision: result.revision, item_id: item.id });
+            choices[choices.length - 1].label += " (" + item.id + ")";
+          }
+        }
+      add("delete", { id });
+    }
+  }
+  if (
+    section === "uploads" &&
+    result?.object === "upload" &&
+    hasId &&
+    result.state === "pending" &&
+    Number.isSafeInteger(result.received_bytes) &&
+    Number.isSafeInteger(result.total_bytes) &&
+    result.received_bytes >= 0 &&
+    result.received_bytes <= result.total_bytes &&
+    result.total_bytes <= 32768 &&
+    Number.isFinite(Date.parse(result.expires_at)) &&
+    Date.parse(result.expires_at) > Date.now()
+  ) {
+    if (result.received_bytes < result.total_bytes)
+      add("append", { id, offset: result.received_bytes, data: "" });
+    else add("complete", { id });
+    add("cancel", { id });
+  }
+  if (section === "vector-stores" && result?.object === "vector_store" && hasId) {
+    add("entries", { id, entries: "true", page: 0 });
+    add("delete", { id });
+  }
+  if (
+    section === "vector-stores" &&
+    action === "entries" &&
+    result?.object === "list" &&
+    Array.isArray(result.data)
+  ) {
+    const store = JSON.parse(raw);
+    if (typeof store.id !== "string" || !uuid.test(store.id)) return [];
+    for (const row of result.data.slice(0, 25)) {
+      if (typeof row?.entry_id !== "string" || !entryId.test(row.entry_id)) continue;
+      add("entry", { id: store.id, entry_id: row.entry_id });
+      choices[choices.length - 1].label += " (" + row.entry_id + ")";
+      add("deleteEntry", { id: store.id, entry_id: row.entry_id });
+      choices[choices.length - 1].label += " (" + row.entry_id + ")";
+    }
+    if (
+      Number.isSafeInteger(store.page) &&
+      result.page === store.page &&
+      store.page >= 0 &&
+      store.page <= 19
+    ) {
+      if (store.page > 0) {
+        add("entries", { id: store.id, entries: "true", page: store.page - 1 });
+        choices[choices.length - 1].label = "Previous entry page";
+      }
+      if (result.has_more === true && store.page < 19) {
+        add("entries", { id: store.id, entries: "true", page: store.page + 1 });
+        choices[choices.length - 1].label = "Next entry page";
+      }
+    }
+  }
+  if (
+    section === "response-jobs" &&
+    result?.object === "response.job" &&
+    hasId &&
+    ["queued", "running"].includes(result.status)
+  ) {
+    add("detail", { id });
+    add("cancel", { id });
+  }
+  if (
+    section === "research-runs" &&
+    result?.object === "research.run" &&
+    hasId &&
+    !result.canceled_at &&
+    Number.isFinite(Date.parse(result.expires_at)) &&
+    Date.parse(result.expires_at) > Date.now()
+  ) {
+    add("detail", { id });
+    add("cancel", { id });
   }
   if (
     section === "webhooks" &&
@@ -466,7 +564,7 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
     }
   }
   if (
-    section === "automations" &&
+    ["batches", "automations"].includes(section) &&
     result?.object === "batch" &&
     typeof id === "string" &&
     uuid.test(id)
@@ -476,7 +574,8 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
       Number.isFinite(Date.parse(result.expires_at)) &&
       Date.parse(result.expires_at) > Date.now()
     ) {
-      add(result.paused_at ? "resume" : "pause", { id });
+      if (section === "automations") add(result.paused_at ? "resume" : "pause", { id });
+      if (section === "batches") add("detail", { id });
       add("cancel", { id });
     }
     if (Array.isArray(result.items))

@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for scoped agent Playground and terminal accounting on base 7d53e9e1a9df214befcbde75a36208ff158d576e, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for resource followups and funding replay on base 189ea209a33abf20e142a73ad2d4d4a3d55a9fd5, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 51; partial: 42; missing: 7. Total 100.
-- Verification: 35 targeted requirement-level tested; 1 prior CI verified; 54 narrower evidence; 10 unverified. Total 100.
+- Implemented: 52; partial: 41; missing: 7. Total 100.
+- Verification: 36 targeted requirement-level tested; 1 prior CI verified; 53 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Resource followups and funding replay: 32 focused Node and PostgreSQL tests passed. Receipt-bound agent versions, conversation revisions, upload offsets, vector entry pages, batch/job/research lifecycle drafts; existing confirmation and key fences retained. Out-of-order dispute/refund notifications, duplicate events, stale leases and stale refund evidence tested against the actual funding SQL; one purchase, exact refund deltas, preserved holds and reconciled debt. R94 source test coverage; live processor qualification remains open. No payment dispatch or spending.
 
 - Agent Playground and terminal accounting: 116 focused Node tests passed; changed TSX syntax transpilation passed. Exact project-key fence, immutable agent and optional conversation/skill versions, signed quotes and confirmation, cancellation and local example drafts. Terminal SSE parsing rejects mismatched, duplicate, truncated and malformed receipts, preserving a verified terminal receipt on disconnect; reasoning usage is an optional subset of output and never separately charged. R04/R06/R52 source coverage; real provider/browser qualification remains open. R75 examples expanded but not all resource workflows are interactive. No provider calls or spending.
 
@@ -158,7 +160,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R91 | I | T | Signed quote, exact input, idempotency and admission locks; d6de895 ingress and prior replay fixtures. |
 | R92 | I | F | Metered settlement, uncertain states and original-lot accounting; 8c14be3 and be68daf queue/accounting regressions. |
 | R93 | P | F | Purchased expiry and eligible Pro lot implementation; #774 shared consumer integration and reconciliation pending. |
-| R94 | P | F | Funding migration/policy tests exist; full refund/dispute out-of-order reconciliation evidence outstanding. |
+| R94 | I | T | Real PostgreSQL funding fixtures verify duplicate and out-of-order notification replay, stale lease/refund rejection, exact ledger deltas, preserved reservations, debt and authoritative dispute release; processor receipt policy fixtures passed. No live charge; provider qualification separate. |
 | R95 | P | F | Worker leases, deduplication, cancellation and recovery tests; complete worker health/live readiness incomplete. |
 | R96 | P | F | Bounded request, quote, quota and meter controls; missing resource families and live ceilings not qualified. |
 | R97 | P | F | Two-principal DB and ingress tests; full cross-surface privacy and abuse qualification incomplete. |
