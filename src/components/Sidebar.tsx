@@ -155,6 +155,7 @@ function RailTooltip({ label, children }: { label: string; children: React.React
 export function Sidebar({
   conversations,
   trackBackgroundReplies = false,
+  streamingChatIds,
   activeId,
   onSelect,
   onNew,
@@ -176,6 +177,7 @@ export function Sidebar({
 }: {
   conversations: Conversation[];
   trackBackgroundReplies?: boolean;
+  streamingChatIds?: ReadonlySet<string>;
   activeId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -1095,6 +1097,7 @@ export function Sidebar({
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
+      data-generating={streamingChatIds?.has(conversation.id) || undefined}
       className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
@@ -1174,7 +1177,7 @@ export function Sidebar({
         aria-label={`Open chat ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
-          unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
+          streamingChatIds?.has(conversation.id) ? "Generating response" : unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
             ? "Unread reply"
             : undefined
         }
@@ -1184,6 +1187,9 @@ export function Sidebar({
           <span className="kova-chat-unread-dot" data-testid="chat-unread-dot" aria-hidden="true" />
         )}
       </button>
+      {streamingChatIds?.has(conversation.id) && (
+        <span className="kova-chat-generating-spinner" role="status" aria-label="Generating response" />
+      )}
       {onTogglePin ? (
         <button
           type="button"
