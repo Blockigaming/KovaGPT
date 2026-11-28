@@ -859,6 +859,8 @@ test("versioned agent sessions recheck conversation identity and revision before
         assert.deepEqual(args.p_input, { id, version: 1 });
         return {
           data: {
+            object: "agent.definition",
+            project_id: project,
             id,
             version: 1,
             created_at,
@@ -1565,6 +1567,8 @@ test("agent hosted search shares the reviewed price, activation and exact quote 
       assert.deepEqual(args.p_input, { id, version: 1 });
       return {
         data: {
+          object: "agent.definition",
+          project_id: args.p_project,
           id,
           version: 1,
           created_at,
@@ -1579,6 +1583,7 @@ test("agent hosted search shares the reviewed price, activation and exact quote 
       };
     },
   });
+  f.identity.project_id = id;
   const input = { agent_id: id, version: 1, input: "Find evidence", web_search_calls: 2 };
   await assert.rejects(
     f.module.developerQuote(f.identity, "agent-turns", input),

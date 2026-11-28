@@ -4,6 +4,7 @@ import {
   expandDeveloperAgentTurn,
   parseDeveloperAgentRequest,
   parseDeveloperAgentTurn,
+  projectDeveloperAgentReceipt,
 } from "../../src/lib/pricing/developer-agent-policy.mjs";
 const id = "11111111-1111-4111-8111-111111111111";
 const definition = {
@@ -81,4 +82,79 @@ test("hosted search is an explicit bounded turn option, not arbitrary tool autho
   for (const web_search_calls of [0, 4, -1, 1.5, "2", null, {}])
     assert.throws(() => parseDeveloperAgentTurn({ ...raw, web_search_calls }), /agent_invalid/);
   assert.throws(() => parseDeveloperAgentTurn({ ...raw, tools: [] }), /agent_invalid/);
+});
+
+const project = "22222222-2222-4222-8222-222222222222";
+const owner = "33333333-3333-4333-8333-333333333333";
+const other = "44444444-4444-4444-8444-444444444444";
+const created = "2026-11-28T20:00:00Z";
+const receipt = {
+  object: "agent.definition",
+  id,
+  version: 1,
+  project_id: project,
+  owner_id: owner,
+  created_at: created,
+  definition,
+  secret_digest: "synthetic-secret",
+};
+const readReceipt = (row) => projectDeveloperAgentReceipt("get", { id, version: 1 }, row, project, owner);
+
+test("agent receipt is bound to the exact project, ID and revision before use", () => {
+  const safe = readReceipt(receipt);
+  assert.deepEqual(safe.definition, definition);
+  assert.equal(safe.project_id, project);
+  assert.equal(safe.owner_id, undefined);
+  assert.equal(safe.secret_digest, undefined);
+  for (const patch of [
+    { project_id: other },
+    { project_id: undefined },
+    { owner_id: other },
+    { id: other },
+    { version: 2 },
+    { object: "conversation" },
+    { definition: { ...definition, tool_secret: "synthetic-secret" } },
+  ])
+    assert.throws(() => readReceipt({ ...receipt, ...patch }), /agent_unavailable/);
+});
+
+test("agent list projection excludes raw instructions and fails closed for mixed scope", () => {
+  const item = {
+    id,
+    version: 1,
+    created_at: created,
+    name: definition.name,
+    model: definition.model,
+    definition,
+    authorization: "synthetic-secret",
+  };
+  const list = (data) => projectDeveloperAgentReceipt("list", {}, { object: "list", data }, project, owner);
+  assert.deepEqual(list([item]), {
+    object: "list",
+    data: [{ id, version: 1, created_at: created, name: definition.name, model: definition.model }],
+  });
+  assert.throws(() => list([item, { ...item, id: other, project_id: other }]), /agent_unavailable/);
+  assert.throws(() => list([item, item]), /agent_unavailable/);
+});
+
+test("agent mutations accept only the requested definition and revision or deletion receipt", () => {
+  const mutate = (op, input, row) => projectDeveloperAgentReceipt(op, input, row, project, owner);
+  assert.equal(mutate("create", { id, definition }, receipt).version, 1);
+  assert.equal(
+    mutate("update", { id, definition, expected_version: 1 }, { ...receipt, version: 2 }).version,
+    2,
+  );
+  assert.throws(
+    () => mutate("update", { id, definition, expected_version: 1 }, receipt),
+    /agent_unavailable/,
+  );
+  assert.throws(
+    () => mutate("create", { id, definition }, { ...receipt, definition: { ...definition, name: "Other" } }),
+    /agent_unavailable/,
+  );
+  assert.deepEqual(mutate("delete", { id }, { id, deleted: true, secret: "synthetic-secret" }), {
+    id,
+    deleted: true,
+  });
+  assert.throws(() => mutate("delete", { id }, { id: other, deleted: true }), /agent_unavailable/);
 });

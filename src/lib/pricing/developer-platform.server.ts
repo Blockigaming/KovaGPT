@@ -71,6 +71,7 @@ import {
   expandDeveloperAgentTurn,
   parseDeveloperAgentRequest,
   parseDeveloperAgentTurn,
+  projectDeveloperAgentReceipt,
 } from "./developer-agent-policy.mjs";
 import { expandDeveloperSkills, parseDeveloperSkillRequest } from "./developer-skill-policy.mjs";
 import { parseDeveloperPromptRequest } from "./developer-prompt-policy.mjs";
@@ -347,7 +348,13 @@ async function agentResource(
     )?.[0];
     throw new Error(known ?? "developer_agent_unavailable");
   }
-  return result.data;
+  return projectDeveloperAgentReceipt(
+    operation,
+    input,
+    result.data,
+    identity.project_id,
+    identity.ownerId,
+  );
 }
 export async function handleDeveloperAgentDefinitions(request: Request) {
   try {

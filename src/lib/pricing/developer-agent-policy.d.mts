@@ -17,3 +17,11 @@ export function expandDeveloperAgentTurn(
   turn: DeveloperAgentTurn,
   saved: unknown,
 ): Record<string, unknown>;
+
+export function projectDeveloperAgentReceipt(
+  operation: string,
+  input: Record<string, unknown>,
+  row: unknown,
+  projectId: string,
+  ownerId: string,
+): Record<string, unknown>;
