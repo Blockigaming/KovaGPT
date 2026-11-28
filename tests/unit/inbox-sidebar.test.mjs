@@ -58,3 +58,14 @@ test("Inbox success notifications use the shared application toast and no privat
   );
   assert.doesNotMatch(route + styles, /kova-inbox-sent/);
 });
+
+test("Inbox account polling is deferred and uses the authenticated owner-bound RPC", () => {
+  const hook = readFileSync("src/hooks/use-inbox-accounts.ts", "utf8");
+  const client = readFileSync("src/lib/inbox-accounts-client.ts", "utf8");
+  assert.match(hook, /import\("@\/lib\/inbox-accounts-client"\)/);
+  assert.doesNotMatch(hook, /from "@\/lib\/inbox.functions"/);
+  assert.match(hook, /current.current === owner/);
+  assert.match(hook, /return \(\) => controller.abort\(\)/);
+  assert.match(client, /listInboxAccounts\(\{ data: \{ owner \} \}\)/);
+  assert.match(client, /!signal.aborted && request === revision/);
+});

@@ -358,8 +358,10 @@ export function Sidebar({
     railPreferences.owner === railOwner ? railPreferences.layout : { ...DEFAULT_SIDEBAR_LAYOUT };
   const railShortcuts = layout.shortcuts;
   const railDialogOpen = Boolean(railOwner && railDialogOwner === railOwner);
-  const inboxPath = useRouterState({ select: (state) => state.location.pathname });
-  const inboxAccounts = useInboxAccounts(railOwner, inboxPath);
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const inboxAccounts = useInboxAccounts(railOwner, pathname);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
     (shortcut) =>
       (shortcut.id !== "maps" || mapsReleaseApproved) &&
@@ -370,9 +372,6 @@ export function Sidebar({
     "--sidebar-expanded": `${layout.width}px`,
   } as React.CSSProperties;
   const collapsed = !open;
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
   const chatActionContext = `${user?.id ?? ""}:${isLoaded}:${isSignedIn}:${pathname}:${open}`;
   const chatActionContextRef = useRef(chatActionContext);
   chatActionContextRef.current = chatActionContext;
