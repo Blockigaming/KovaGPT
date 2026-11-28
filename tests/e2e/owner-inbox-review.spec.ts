@@ -84,7 +84,15 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByText(email.subject, { exact: true })).toBeVisible();
     await expect(page.getByText(notice.title, { exact: true })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Search loaded messages" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Mail folders" })).toBeVisible();
+    const menu = page.getByRole("button", { name: "Mail folders menu" });
+    if (await menu.isVisible()) {
+      await menu.click();
+      await expect(page.getByRole("navigation", { name: "Mail folders" })).toBeVisible();
+      await capture("inbox-mobile-folders");
+      await menu.click();
+    } else {
+      await expect(page.getByRole("navigation", { name: "Mail folders" })).toBeVisible();
+    }
     await expect(page.locator(".kova-inbox-panel")).toBeVisible();
     await capture("inbox-list");
     const navigation = await revealSidebar(page);
@@ -92,7 +100,7 @@ for (const theme of ["dark", "light"] as const) {
     await capture("inbox-sidebar");
     await page.goto("/inbox");
     await expect(page.getByText(email.subject, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /Project notes for Monday/ }).click();
+    await page.locator(".kova-inbox-row").filter({ hasText: email.subject }).click();
     await expect(page.getByRole("heading", { name: email.subject })).toBeVisible();
     await page.getByLabel("Reply to sender").fill("Thanks for sharing the notes.");
     await capture("inbox-reply");
@@ -107,6 +115,7 @@ for (const theme of ["dark", "light"] as const) {
     );
     await capture("inbox-shared-toast");
     await page.getByRole("button", { name: "Move to Trash" }).click();
+    if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Trash", exact: true }).click();
     await expect(page.getByText(email.subject, { exact: true })).toBeVisible();
     await capture("inbox-trash");

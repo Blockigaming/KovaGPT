@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bell, Check, Mail, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Bell, Check, Mail, Menu, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { useUser } from "@/components/auth/ClerkSafe";
@@ -34,7 +34,7 @@ function InboxRoute() {
   const { isLoaded, isSignedIn, user } = useUser();
   const owner = isLoaded && isSignedIn ? user?.id : undefined;
   return (
-    <AppShell>
+    <AppShell hideUtilities>
       <main className="kova-inbox">
         <h1 className="sr-only">Inbox</h1>
         {!isLoaded ? (
@@ -54,6 +54,7 @@ function OwnerInbox({ owner }: { owner: string }) {
   const [selected, setSelected] = useState("");
   const [folder, setFolder] = useState<InboxFolder>("inbox");
   const [search, setSearch] = useState("");
+  const [folderMenuOpen, setFolderMenuOpen] = useState(false);
   const [preferences, setPreferences] = useState(DEFAULT_SETTINGS);
   const account = accounts.find((item) => item.id === selected) ?? accounts[0];
   useEffect(() => {
@@ -84,11 +85,26 @@ function OwnerInbox({ owner }: { owner: string }) {
       </section>
     );
   return (
-    <div className="kova-mail-workspace">
+    <div
+      className="kova-mail-workspace"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setFolderMenuOpen(false);
+      }}
+    >
       <header className="kova-mail-header">
         <span className="kova-mail-brand">
           <Mail aria-hidden="true" /> Inbox
         </span>
+        <button
+          type="button"
+          className="kova-mail-menu-toggle"
+          aria-label="Mail folders menu"
+          aria-expanded={folderMenuOpen}
+          aria-controls="kova-mail-folders"
+          onClick={() => setFolderMenuOpen((value) => !value)}
+        >
+          <Menu aria-hidden="true" />
+        </button>
         <label className="kova-inbox-search">
           <Search aria-hidden="true" />
           <input
@@ -100,6 +116,9 @@ function OwnerInbox({ owner }: { owner: string }) {
         </label>
         <label className="kova-inbox-account">
           <span className="sr-only">Mail account</span>
+          <span className="kova-mail-account-avatar" aria-hidden="true">
+            {account.label.trim().charAt(0).toUpperCase() || "?"}
+          </span>
           <select value={account.id} onChange={(event) => setSelected(event.target.value)}>
             {accounts.map((item) => (
               <option key={item.id} value={item.id}>
@@ -109,13 +128,19 @@ function OwnerInbox({ owner }: { owner: string }) {
           </select>
         </label>
       </header>
-      <nav aria-label="Mail folders" className="kova-inbox-folders">
+      <nav
+        id="kova-mail-folders"
+        aria-label="Mail folders"
+        className="kova-inbox-folders"
+        data-open={folderMenuOpen}
+      >
         <button
           type="button"
           aria-pressed={folder === "inbox"}
           onClick={() => {
             setSearch("");
             setFolder("inbox");
+            setFolderMenuOpen(false);
           }}
         >
           <Mail aria-hidden="true" /> Inbox
@@ -126,6 +151,7 @@ function OwnerInbox({ owner }: { owner: string }) {
           onClick={() => {
             setSearch("");
             setFolder("trash");
+            setFolderMenuOpen(false);
           }}
         >
           <Trash2 aria-hidden="true" /> Trash
@@ -421,7 +447,6 @@ function Mailbox({
                 </span>
                 <div>
                   <strong>{opened.message.from}</strong>
-                  <p className="kova-inbox-meta">to me</p>
                 </div>
                 <time>{formatDate(opened.message.date)}</time>
               </div>
@@ -516,7 +541,10 @@ function Mailbox({
                               </span>
                             </>
                           ) : (
-                            <Bell />
+                            <>
+                              <span className="kova-mail-desktop-icon"><Bell /></span>
+                              <span className="kova-mail-avatar" data-tone="0">K</span>
+                            </>
                           )}
                         </span>
                         <span className="kova-inbox-sender">{sender}</span>
