@@ -118,6 +118,8 @@ export async function recoverDeveloperBilling(): Promise<number> {
   if (runtimeEnv("KOVA_DEVELOPER_REALTIME_SESSION_SCHEMA_READY") === "true")
     await rpc<number>("expire_developer_realtime_sessions_v1", { p_limit: 100 });
   await rpc<number>("expire_discovery_usage", { p_limit: 100 });
+  if (runtimeEnv("KOVA_DEVELOPER_LIMIT_ALERTS_SCHEMA_READY") === "true")
+    await rpc<number>("deliver_developer_limit_alerts_v1", { p_limit: 25 });
   const administrators = (runtimeEnv("KOVA_ADMIN_USER_IDS") ?? "")
     .split(",")
     .map((id) => id.trim())

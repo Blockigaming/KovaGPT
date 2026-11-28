@@ -1283,7 +1283,9 @@ function OwnedDeveloperConsole({
               <div className="mt-5 space-y-5">
                 <p>
                   Enter spending limits in the account currency’s minor units. Organization,
-                  project, and key limits all apply.
+                  project, and key limits all apply. Budget notifications, when enabled, are
+                  delivered in-app at 80% or 100% of daily or monthly limits and at the concurrency
+                  ceiling.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 245,
-  "latest": "20261128135656_developer_analysis_cleanup_v1.sql",
+  "count": 246,
+  "latest": "20261128184944_developer_limit_alerts_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5093,6 +5093,20 @@
       "rls": ["developer_analysis_cleanup_v1"],
       "policies": [],
       "indexes": ["developer_analysis_cleanup_due_v1_idx"]
+    },
+    {
+      "order": 246,
+      "filename": "20261128184944_developer_limit_alerts_v1.sql",
+      "timestamp": "20261128184944",
+      "sha256": "0407d5e329269a983fa71f4449851526dbbca474de49a144b5c16d5a90d0da07",
+      "tables": ["developer_limit_alerts_v1"],
+      "functions": ["capture_developer_limit_alerts_v1", "deliver_developer_limit_alerts_v1"],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["developer_limit_alerts_v1"],
+      "policies": [],
+      "indexes": ["developer_limit_alerts_due_v1_idx"]
     }
   ]
 }

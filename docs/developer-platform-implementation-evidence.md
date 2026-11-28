@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for verified integration recipes and family lifecycle guides on base 22c6c7d4ee0c26bfc42886d7f2b4d88bc5a390ae, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for scoped usage-limit notifications on base ee2833b450526f105c81da445581bc630c54d6a9, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 58; partial: 35; missing: 7. Total 100.
-- Verification: 42 targeted requirement-level tested; 1 prior CI verified; 47 narrower evidence; 10 unverified. Total 100.
+- Implemented: 59; partial: 34; missing: 7. Total 100.
+- Verification: 43 targeted requirement-level tested; 1 prior CI verified; 46 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Scoped usage-limit notifications: 23 focused Node tests passed, including three actual PostgreSQL admission/delivery fixtures, canonical migration checks and existing billing regression tests. Organization, project and key daily/monthly 80%/100% and concurrency-ceiling alerts are captured in the reservation transaction, deduplicated by scope/UTC period/threshold, and delivered atomically through existing owner-scoped in-app notifications. Preferences and deletion fences are checked, failed delivery rolls back, and bounded maintenance prunes old obligations. No pricing or quota changes. R36 source coverage; delivery requires the separate schema-ready gate. Migration version uses observed UTC clock (CLI unavailable); full replay and browser qualification pending.
 
 - Verified quickstart and integration cookbooks: 70 focused Node regression tests, one actual HTTP handler/PostgreSQL storage lifecycle fixture, and 44 Python SDK tests passed. Quickstart runs actual bearer authentication, scoped discovery, signed quote and execution handlers with a synthetic provider, proves decline/budget denial and explicit same-key retry after lost acknowledgement (atomic deduplication is separately tested in real billing SQL). Runnable JS/Python disposable file and conversation workflows; storage fixture exercises actual HTTP handlers and scoped SQL plus lexical retrieval policy. Actual source examples displayed on guide pages without executing or exposing credentials. All 34 registered endpoint families now have distinct lifecycle/constraint guides and checked related routes; unsupported families are explicitly identified as unavailable. R69/R72/R76 source coverage; real provider, browser and publication qualification remain open. No provider calls or spending.
 
@@ -110,7 +112,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R33 | P | F | developers.console and resource panels; missing independent views below. |
 | R34 | P | F | Owner/project/key management in workspace v2; organization membership, invitations and service accounts incomplete. |
 | R35 | P | F | Scope and retention guards; complete audit/privacy configuration incomplete. |
-| R36 | P | F | Budget and concurrency limits; full notification/alert lifecycle incomplete. |
+| R36 | I | T | Existing atomic organization/project/key limits plus durable scoped usage-threshold capture, deduplicated in-app delivery, preferences/deletion checks and bounded retention; three PostgreSQL fixtures and existing billing regressions passed. |
 | R37 | I | T | Owner-scoped UTC/account/project/key/model/service/status filters, stable bounded pages and complete observed range summary/export, independent currency totals, all existing authoritative usage dimensions, daily/model/service/status cost breakdowns. Focused summary tests passed; browser and live qualification pending. |
 | R38 | P | F | Credit lots, expiry and wallet controls; legacy reconciliation and consumer integration remain gated. |
 | R39 | P | F | Funding/payment event handling; live receipts, refunds/disputes and reconciliation not fully qualified. |
