@@ -431,6 +431,8 @@ test("console filters owner-scoped API history before pagination and rejects for
     account_id: account,
     project_id: project,
     api_key_id: key,
+    secret_digest: "synthetic-private-credential",
+    consumer_chat_id: "synthetic-private-consumer",
     public_model: "kova-argon-4.6",
     capability: "chat",
     settlement_state: "settled",
@@ -475,6 +477,11 @@ test("console filters owner-scoped API history before pagination and rejects for
   assert.equal(last.usageHasMore, false);
   assert.equal(last.usage[0].id, 100);
   assert.ok(first.usage.every((item) => item.account_id === account));
+  assert.doesNotMatch(JSON.stringify(first.usage), /synthetic-private/);
+  const exported = await (await page({ ...filters, usageExport: "1" })).json();
+  assert.equal(exported.exportRows.length, 105);
+  assert.ok(exported.exportRows.every((item) => item.account_id === account));
+  assert.doesNotMatch(JSON.stringify(exported), /synthetic-private/);
   assert.ok(
     f.state.queries
       .filter((query) => query.table === "developer_api_requests")
@@ -701,6 +708,8 @@ test("key usage detail is isolated by account, project, key and request id", asy
     api_key_id: identity.id,
     settlement_state: "settled",
     authoritative_usage: { input_tokens: 12, internal: "hidden" },
+    secret_digest: "synthetic-private-credential",
+    consumer_chat_id: "synthetic-private-consumer",
   };
   f.state.rows.developer_api_requests = [
     row,
@@ -719,6 +728,8 @@ test("key usage detail is isolated by account, project, key and request id", asy
   assert.equal(detail.data.input_tokens, 12);
   assert.equal(detail.data.authoritative_usage, undefined);
   assert.equal(detail.data.internal, undefined);
+  assert.equal(detail.data.account_id, undefined);
+  assert.doesNotMatch(JSON.stringify(detail), /synthetic-private/);
   for (const n of [2, 3, 4, 5]) {
     const missing = await read(`id=${id(n)}`);
     assert.equal(missing.status, 404);

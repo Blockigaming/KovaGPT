@@ -148,3 +148,5 @@ export function summarizeDeveloperUsage(rows) {
     statuses: entries(statuses, byCount),
   };
 }
+
+export { assertDeveloperUsageScope, publicDeveloperUsageFields } from "./developer-usage-privacy.mjs";

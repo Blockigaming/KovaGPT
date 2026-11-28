@@ -37,6 +37,8 @@ import {
   summarizeDeveloperUsage,
   developerUsageDimensions,
   developerUsageDimension,
+  assertDeveloperUsageScope,
+  publicDeveloperUsageFields,
 } from "./developer-usage-summary.mjs";
 import { developerFileReferences } from "./developer-file-policy.mjs";
 import { developerImageEditBytes } from "./developer-image-edit-policy.mjs";
@@ -1115,14 +1117,14 @@ export async function executeAuthorizedBatchItem(
   );
 }
 
-const publicUsage = (row: Record<string, unknown>) => {
-  const { authoritative_usage, ...rest } = row;
+const publicUsage = (row: Record<string, unknown>, includeOwnerIdentifiers = false) => {
+  const { authoritative_usage } = row;
   const usage =
     authoritative_usage && typeof authoritative_usage === "object"
       ? (authoritative_usage as Record<string, unknown>)
       : {};
   return {
-    ...rest,
+    ...publicDeveloperUsageFields(row, includeOwnerIdentifiers),
     ...Object.fromEntries(
       Object.keys(developerUsageDimensions).map((key) => [
         key,
@@ -1156,14 +1158,21 @@ export async function developerKeyUsage(identity: DeveloperIdentity, request: Re
   const query = identity.db
     .from("developer_api_requests")
     .select(
-      "id,public_model,capability,currency,settlement_state,maximum_reserved_charge,final_customer_charge,created_at,settled_at,authoritative_usage",
+      "id,account_id,project_id,api_key_id,public_model,capability,currency,settlement_state,maximum_reserved_charge,final_customer_charge,created_at,settled_at,authoritative_usage",
     )
     .eq("account_id", identity.account_id)
     .eq("project_id", identity.project_id)
     .eq("api_key_id", identity.id);
+  const scope = {
+    accountIds: [identity.account_id],
+    projectId: identity.project_id,
+    keyId: identity.id,
+    requestId: id,
+  };
   if (id) {
     const result = await query.eq("id", id).range(0, 0).abortSignal(AbortSignal.timeout(10000));
     if (result.error || !result.data) throw new Error("developer_storage_unavailable");
+    assertDeveloperUsageScope(result.data, scope);
     if (result.data.length !== 1)
       return developerJson(
         { error: { code: "developer_request_not_found", message: "developer request not found" } },
@@ -1181,10 +1190,11 @@ export async function developerKeyUsage(identity: DeveloperIdentity, request: Re
     .range(offset, offset + limit)
     .abortSignal(AbortSignal.timeout(10000));
   if (result.error || !result.data) throw new Error("developer_storage_unavailable");
+  assertDeveloperUsageScope(result.data, scope);
   const hasMore = result.data.length > limit;
   return developerJson({
     object: "list",
-    data: result.data.slice(0, limit).map(publicUsage),
+    data: result.data.slice(0, limit).map((row) => publicUsage(row)),
     has_more: hasMore,
     next_offset: hasMore && offset + limit <= 10000 ? offset + limit : null,
     amount_unit: "currency_minor_unit",
@@ -1515,6 +1525,7 @@ export async function handleDeveloperConsole(request: Request) {
           .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
         if (trace.error || !trace.data) throw new Error("developer_storage_unavailable");
         if (trace.data.length !== 1) throw new Error("developer_request_not_found");
+        assertDeveloperUsageScope(trace.data, { accountIds: ids, requestId: id });
         const row = trace.data[0];
         const observedAt = new Date().toISOString();
         const since = new Date(Date.parse(observedAt) - 86400000).toISOString();
@@ -1625,6 +1636,11 @@ export async function handleDeveloperConsole(request: Request) {
         ].includes(usageStatus)
       )
         throw new Error("developer_input_invalid");
+      const usageScope = {
+        accountIds: usageAccount ? [usageAccount] : ids,
+        projectId: usageProject || null,
+        keyId: usageKey || null,
+      };
       let usageQuery = db
         .from("developer_api_requests")
         .select(
@@ -1662,12 +1678,12 @@ export async function handleDeveloperConsole(request: Request) {
           if (page.error || !page.data) throw new Error("developer_storage_unavailable");
           if (history.length + page.data.length > maximumRows)
             throw new Error("developer_summary_range_too_large");
-          history.push(...page.data);
+          history.push(...assertDeveloperUsageScope(page.data, usageScope));
           if (page.data.length < batchSize)
             return developerJson(
               exportRequested
                 ? {
-                    exportRows: history.map(publicUsage),
+                    exportRows: history.map((row) => publicUsage(row, true)),
                     exportReadAt: cutoff,
                   }
                 : {
@@ -1721,6 +1737,7 @@ export async function handleDeveloperConsole(request: Request) {
           .in("id", ids),
       ]);
       if (rows.some((row) => row.error)) throw new Error("developer_storage_unavailable");
+      const usageRows = assertDeveloperUsageScope(rows[3].data, usageScope);
       return developerJson({
         enabled: developerEnabled(),
         workspaceV2,
@@ -1747,7 +1764,7 @@ export async function handleDeveloperConsole(request: Request) {
         limits: rows[2].data?.slice(0, 100),
         limitsPage,
         limitsHasMore: (rows[2].data?.length ?? 0) > 100,
-        usage: rows[3].data?.slice(0, 100).map(publicUsage),
+        usage: usageRows.slice(0, 100).map((row) => publicUsage(row, true)),
         usagePage,
         usageHasMore: (rows[3].data?.length ?? 0) > 100,
         balances: rows[4].data,

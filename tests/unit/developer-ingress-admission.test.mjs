@@ -266,6 +266,11 @@ test("bearer usage is bounded to the calling key, project and account", async ()
     usageRows: [
       {
         id: "request-1",
+        account_id: "account",
+        project_id: "project",
+        api_key_id: keyId,
+        secret_digest: "synthetic-private-credential",
+        consumer_chat_id: "synthetic-private-consumer",
         public_model: "kova-argon-4.6",
         currency: "USD",
         final_customer_charge: 1.25,
@@ -275,7 +280,7 @@ test("bearer usage is bounded to the calling key, project and account", async ()
           private_provider_detail: "must not escape",
         },
       },
-      { id: "request-2" },
+      { id: "request-2", account_id: "account", project_id: "project", api_key_id: keyId },
     ],
   });
   const response = await f.exports.handleDeveloperApi(
@@ -299,7 +304,9 @@ test("bearer usage is bounded to the calling key, project and account", async ()
   assert.equal(result.data[0].input_tokens, 10);
   assert.equal(result.data[0].output_tokens, 4);
   assert.equal(result.data[0].authoritative_usage, undefined);
-  assert.doesNotMatch(JSON.stringify(result), /must not escape/);
+  assert.doesNotMatch(JSON.stringify(result), /must not escape|synthetic-private/);
+  assert.equal(result.data[0].account_id, undefined);
+  assert.equal(result.data[0].api_key_id, undefined);
   assert.equal(f.state.providerCalls, 0);
 });
 
@@ -342,6 +349,29 @@ test("invalid or oversized JSON and ambiguous quote envelopes fail before provid
     });
     const response = await f.exports.handleDeveloperApi(request, "quotes");
     assert.equal(response.status, status);
+    assert.equal(f.state.providerCalls, 0);
+  }
+});
+
+test("unexpected foreign usage rows fail closed before response serialization", async () => {
+  const valid = { id: "request-1", account_id: "account", project_id: "project", api_key_id: keyId };
+  for (const foreign of [
+    { account_id: "other-account" },
+    { project_id: "other-project" },
+    { api_key_id: "other-key" },
+    { account_id: null, project_id: null, api_key_id: null },
+  ]) {
+    const f = fixture({ usageRows: [valid, { ...valid, ...foreign, raw_request: "synthetic-secret" }] });
+    const response = await f.exports.handleDeveloperApi(
+      new Request("https://kova.test/api/v1/usage?limit=1", {
+        headers: { authorization: `Bearer ${credential}` },
+      }),
+      "usage",
+    );
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.error.code, "developer_storage_unavailable");
+    assert.doesNotMatch(JSON.stringify(body), /synthetic-secret|other-account|other-project|other-key/);
     assert.equal(f.state.providerCalls, 0);
   }
 });
