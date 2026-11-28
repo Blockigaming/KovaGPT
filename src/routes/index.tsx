@@ -296,7 +296,12 @@ function KovaGPT() {
     },
     [isLoaded, storagePrincipal, userKey],
   );
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveIdState] = useState<string | null>(null);
+  const activeIdRef = useRef<string | null>(null);
+  const setActiveId = useCallback((id: string | null) => {
+    activeIdRef.current = id;
+    setActiveIdState(id);
+  }, []);
   const [composerVoiceMode, setComposerVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const composerVoiceSessionRef = useRef<{
     mode: "dictate" | "voice";
@@ -610,8 +615,6 @@ function KovaGPT() {
     scope?: NextPromptScope;
     browserUrl?: string;
   }>({ open: false, kind: "image" });
-  const activeIdRef = useRef<string | null>(null);
-  activeIdRef.current = activeId;
   type InFlightTarget = {
     controller: AbortController;
     conversationId: string;
@@ -625,14 +628,14 @@ function KovaGPT() {
       return activeId === null ? null : (inFlightTargets.current.get(activeId) ?? null);
     },
   };
-  const hasActiveGeneration = () =>
-    activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current);
-  const refreshStreamingIds = () => setStreamingChatIds(new Set(inFlightTargets.current.keys()));
-  const abortAllGenerations = () => {
+  const hasActiveGeneration = useCallback(() =>
+    activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current), []);
+  const refreshStreamingIds = useCallback(() => setStreamingChatIds(new Set(inFlightTargets.current.keys())), []);
+  const abortAllGenerations = useCallback(() => {
     for (const target of inFlightTargets.current.values()) target.controller.abort();
     inFlightTargets.current.clear();
     refreshStreamingIds();
-  };
+  }, [refreshStreamingIds]);
   useEffect(() => {
     if (userKey) return registerChatHistoryActivity(userKey, () => inFlightTargets.current.size > 0);
   }, [userKey]);
@@ -931,6 +934,7 @@ function KovaGPT() {
     if (!isLoaded) {
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
+      abortAllGenerations();
       setConversationState({ principal: null, items: [] });
       setSettingsPrincipal(null);
       setTempChat(false);
@@ -1405,10 +1409,6 @@ function KovaGPT() {
     [setConversations],
   );
 
-  useEffect(() => {
-    activeIdRef.current = activeId;
-  }, [activeId]);
-
   useEffect(
     () => () => {
       clearRetryTimer(retryTimerRef);
@@ -1674,7 +1674,8 @@ function KovaGPT() {
       active.id,
       (retryActionEpochRef.current.get(active.id) ?? 0) + 1,
     );
-    setConversations(nextConversations);
+    const saved = nextConversations.find((conversation) => conversation.id === active.id);
+    if (saved) setConversations((current) => current.map((conversation) => conversation.id === active.id ? saved : conversation));
     setTempChat(false);
     setTempChatContext("clean");
     toast.success("Chat saved to history", {
@@ -1714,7 +1715,11 @@ function KovaGPT() {
 
   useEffect(() => {
     const reloadImportedChats = () => {
-      setConversations(loadConversations(userKey));
+      const imported = loadConversations(userKey);
+      setConversations((current) => {
+        const running = current.filter((chat) => inFlightTargets.current.has(chat.id));
+        return [...running, ...imported.filter((chat) => !inFlightTargets.current.has(chat.id))];
+      });
       setActiveId(null);
       setEditingMessage(null);
     };
@@ -2287,6 +2292,7 @@ function KovaGPT() {
           if (assembledReply) setStreamAnnouncement("KovaGPT response complete");
         } else if (
           requestSucceeded &&
+          !tempChat &&
           userKey &&
           nextPromptMountedRef.current &&
           isCurrentRequest()
@@ -2506,6 +2512,9 @@ function KovaGPT() {
           if (isCurrentRetryScope()) updateNextPrompt(
             settleNextPrompt(nextPromptRef.current, assistantMsg.id, requestSucceeded),
           );
+          if (tempChat && activeIdRef.current !== nextConvId) {
+            setConversations((previous) => previous.filter((chat) => chat.id !== nextConvId || !chat.temporary));
+          }
         }
       }
       if (
