@@ -447,7 +447,11 @@ export function getConversationStats(conversation: Conversation) {
 export function exportConversationMarkdown(conversation: Conversation): string {
   const stats = getConversationStats(conversation);
   const body = conversation.messages
-    .map((message) => `## ${message.role === "user" ? "You" : "KovaGPT"}\n\n${message.voiceAcknowledgment ? `${message.voiceAcknowledgment}\n\n` : ""}${message.content}`)
+    .map((message) => {
+      const speaker = message.role === "user" ? "You" : "KovaGPT";
+      const prefix = message.voiceAcknowledgment ? `${message.voiceAcknowledgment}\n\n` : "";
+      return `## ${speaker}\n\n${prefix}${message.content}`;
+    })
     .join("\n\n");
   return `# ${conversation.title}\n\n${body}\n\n---\nEstimated reading time: ${stats.estimatedReadingMinutes} minute${stats.estimatedReadingMinutes === 1 ? "" : "s"}.\n`;
 }

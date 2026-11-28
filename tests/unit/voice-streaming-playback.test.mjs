@@ -635,7 +635,10 @@ test("an acknowledgment finishes naturally before whole-reply fallback", async (
 });
 
 test("search acknowledgments require an active matching tool, not arbitrary activity", () => {
-  assert.equal(classifyVoiceDelay({ kind: "activity", tool: "search_web", status: "running" }), "search");
+  assert.equal(
+    classifyVoiceDelay({ kind: "activity", tool: "search_web", status: "running" }),
+    "search",
+  );
   for (const status of ["complete", "failed", "canceled", "done", "pending"]) {
     assert.equal(classifyVoiceDelay({ kind: "activity", tool: "search_web", status }), null);
   }
@@ -647,9 +650,9 @@ test("search acknowledgments require an active matching tool, not arbitrary acti
 });
 
 test("expanded delay transitions are complete utterances without dangling attribution", () => {
-  const transitions = Object.values(ACK_VARIANTS).flat().filter((entry) =>
-    entry.id.startsWith("transition-"),
-  );
+  const transitions = Object.values(ACK_VARIANTS)
+    .flat()
+    .filter((entry) => entry.id.startsWith("transition-"));
   assert.equal(transitions.length, 200);
   for (const { text } of transitions) {
     assert.match(text, /[.!?…]$/u);

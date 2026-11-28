@@ -15,6 +15,9 @@ export function createAcknowledgmentPolicy(options?: { delays?: Record<AckKind, 
   due(): AckKind | null;
 };
 export function createAckCache(options?: { fetchImpl?: typeof fetch }): {
-  get(voiceId: string, kind: string): Promise<{ bytes: Uint8Array; durationMs: number; text: string } | null>;
+  get(
+    voiceId: string,
+    kind: string,
+  ): Promise<{ bytes: Uint8Array; durationMs: number; text: string } | null>;
   warm(voiceId: string): Promise<unknown>;
 };
