@@ -54,10 +54,11 @@ export async function revealSidebar(page: Page) {
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));
   if (!(await navigation.isVisible())) {
-    // Match the application breakpoint before choosing a trigger. At 1024px
-    // WebKit can briefly report the mobile header as visible while its desktop
-    // styles settle, leaving Playwright waiting on a now-hidden mobile button.
-    const drawer = await usesSidebarDrawer(page);
+    // Use the test's configured viewport rather than a transient media-query
+    // reading during WebKit hydration. At exactly 1024 CSS pixels the desktop
+    // opener is the contract, even if the mobile header briefly appears.
+    const viewport = page.viewportSize();
+    const drawer = viewport ? viewport.width < 1024 : await usesSidebarDrawer(page);
     const trigger = page
       .getByRole("button", {
         name: drawer
@@ -66,8 +67,13 @@ export async function revealSidebar(page: Page) {
       })
       .filter({ visible: true })
       .first();
+    // Wait for the correct opener or a restored open preference, rather than
+    // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
+    await expect
+      .poll(async () => (await navigation.isVisible()) || (await trigger.isVisible()))
+      .toBe(true);
     try {
-      await trigger.click({ timeout: 5_000 });
+      if (!(await navigation.isVisible())) await trigger.click({ timeout: 5_000 });
     } catch (error) {
       // A returning profile can open its saved sidebar while the click waits.
       // That transition already satisfies this helper; other failures still fail.
