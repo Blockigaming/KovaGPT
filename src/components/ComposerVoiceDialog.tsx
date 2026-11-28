@@ -843,15 +843,15 @@ export function ComposerVoiceDialog({
       let ended = false;
       let started = false;
       const wordCount = reply.content.trim().split(/\s+/u).length;
+      const useWebAudio =
+        realtime &&
+        !supportsStreamingMp3() &&
+        typeof window !== "undefined" &&
+        (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window);
       const playback = createSpeechPlayback({
         fetchImpl: authFetch,
         createSink: (options) =>
-          (realtime &&
-          !supportsStreamingMp3() &&
-          typeof window !== "undefined" &&
-          (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window)
-            ? createWebAudioSegmentSink
-            : createBrowserSpeechSink)({
+          (useWebAudio ? createWebAudioSegmentSink : createBrowserSpeechSink)({
             ...options,
             onLevel: updateGlow,
             onProgress: (elapsed, duration) => {

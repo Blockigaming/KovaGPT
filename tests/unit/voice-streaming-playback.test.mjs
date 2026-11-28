@@ -488,7 +488,9 @@ test("acknowledgments rotate among variants for the same voice and cache each fi
   const cache = createAckCache({
     fetchImpl: async (url) => {
       urls.push(url);
-      const size = url.includes("look-more") ? 32000 : url.includes("check-details") ? 48000 : 16000;
+      let size = 16000;
+      if (url.includes("look-more")) size = 32000;
+      if (url.includes("check-details")) size = 48000;
       return new Response(new Uint8Array(size), { headers: { "Content-Type": "audio/mpeg" } });
     },
   });
@@ -607,5 +609,52 @@ test("a PCM-capable sink requests raw audio but leaves prerecorded MP3 on the co
   for (let i = 0; i < 50 && !writes.includes("end"); i++)
     await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(writes, [3840, "segmentEnd", "end"]);
+  playback.stop();
+});
+
+test("real audio preempts a prerecorded acknowledgment on the low-latency sink", async () => {
+  const writes = [];
+  let ack;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "owner-1",
+    voiceId: "jessica",
+    ackCache: {
+      async get() {
+        return { bytes: new Uint8Array(16000), durationMs: 1000 };
+      },
+    },
+    setTimer(fn) {
+      ack = fn;
+      return 1;
+    },
+    clearTimer() {},
+    createSink: () => ({
+      async write() {
+        writes.push("ack");
+      },
+      discardAcknowledgment() {
+        writes.push("discard");
+      },
+      async writePcm() {
+        writes.push("answer");
+      },
+      async segmentEnd() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async () =>
+      new Response(new Uint8Array(1920), {
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      }),
+  });
+  playback.begin();
+  ack();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(writes, ["ack"]);
+  playback.segment(seg(0));
+  playback.finish();
+  for (let i = 0; i < 50 && !writes.includes("answer"); i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(writes, ["ack", "discard", "answer"]);
   playback.stop();
 });

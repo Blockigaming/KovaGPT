@@ -79,7 +79,10 @@ Policy (`acknowledgments.mjs`):
 - Unknown reason: only if the reply is truly late (1500 ms).
 - At most one per turn, including greetings when they are slow; once real audio bytes arrive, no new
   acknowledgment may begin. Signed text alone does not imply audio is available. Both use the same sink
-  so they never overlap. Chat request ownership remains valid while acknowledgment or reply audio plays.
+  so they never overlap. The Web Audio path discards any remaining acknowledgment as soon as the
+  first generated audio arrives, including invalidating an in-progress acknowledgment decode.
+  The MP3 MediaSource path retains ordered playback. Chat request ownership remains valid while
+  acknowledgment or reply audio plays.
 
 ## Experience
 

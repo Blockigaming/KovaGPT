@@ -168,6 +168,16 @@ export function createStreamingVoicePlayback({
             policy.realSpeechStarted();
             clearTimer(timer);
             timer = null;
+            if (ackAudibleAt !== null && typeof sink.discardAcknowledgment === "function") {
+              // Acknowledgments cover silence; they must not create more of it.
+              // Drain the acknowledgment write operation, not its audible duration.
+              await writeChain;
+              if (!live) return;
+              sink.discardAcknowledgment();
+              ackAudibleAt = null;
+              ackDurationMs = 0;
+              sinkPlaying = false;
+            }
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);

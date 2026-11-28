@@ -17,7 +17,8 @@ if (args.some((arg) => arg !== "--generate")) throw new Error("Unknown argument"
 const generate = args.includes("--generate");
 const env = (name) => process.env[name];
 const catalog = readVoiceCatalog(env, "pro");
-if (!catalog.valid || !catalog.entries.length) throw new Error("Voice catalog is missing or invalid");
+if (!catalog.valid || !catalog.entries.length)
+  throw new Error("Voice catalog is missing or invalid");
 const model = process.env.KOVA_ACK_TTS_MODEL ?? "eleven_flash_v2_5";
 if (![...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS].includes(model))
   throw new Error("Invalid ElevenLabs model");
@@ -59,7 +60,13 @@ for (const voice of catalog.entries) {
 }
 const characters = plan.reduce((sum, { entry }) => sum + entry.text.length, 0);
 console.log(
-  JSON.stringify({ provider: "elevenlabs", model, clipsToGenerate: plan.length, characters, generate }),
+  JSON.stringify({
+    provider: "elevenlabs",
+    model,
+    clipsToGenerate: plan.length,
+    characters,
+    generate,
+  }),
 );
 if (!generate) process.exit(0);
 if (!plan.length) process.exit(0);
