@@ -40,7 +40,23 @@ test("scrollable history and chat-body search reach older conversations", async 
   const search = page.getByRole("dialog", { name: "Search chats", exact: true });
   const field = search.getByRole("searchbox");
   await expect(field).toBeFocused();
-  await field.fill("money unrelated-word");
+  if (info.project.name === "desktop-1440x900") {
+    await expect(search.getByRole("heading", { name: "Recent chats" })).toBeVisible();
+    await expect(search.getByRole("button", { name: "Search sources" })).toHaveCount(0);
+    await field.fill("money unrelated-word");
+    for (const category of ["All", "Chats", "Images", "Documents", "Pages", "Projects"])
+      await expect(search.getByRole("button", { name: category, exact: true })).toBeVisible();
+    await search.getByRole("button", { name: "Search sources" }).click();
+    const source = search.getByRole("switch", { name: "KovaGPT" });
+    await expect(source).toHaveAttribute("aria-checked", "true");
+    await source.click();
+    await expect(search.getByRole("button", { name: "Open chat Bob has a friend", exact: true })).toHaveCount(0);
+    await source.click();
+    await search.getByRole("button", { name: "Search sources" }).click();
+    await search.getByRole("button", { name: "Chats", exact: true }).click();
+  } else {
+    await field.fill("money unrelated-word");
+  }
   const found = search.getByRole("button", { name: "Open chat Bob has a friend", exact: true });
   await expect(found).toContainText("How much money");
   await found.click();
