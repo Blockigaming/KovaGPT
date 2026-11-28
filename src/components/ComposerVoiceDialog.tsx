@@ -669,12 +669,12 @@ export function ComposerVoiceDialog({
       typeof AudioContext === "undefined"
     )
       return;
-    const generation = bargeInGeneration.current;
+    const monitorGeneration = bargeInGeneration.current;
     void navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
       .then((micStream) => {
         if (
-          bargeInGeneration.current !== generation ||
+          bargeInGeneration.current !== monitorGeneration ||
           !isCurrent(scope) ||
           voicePlayback.current !== playback
         ) {
