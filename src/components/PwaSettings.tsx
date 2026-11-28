@@ -285,7 +285,8 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
       {canInstall && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
+          className="kova-settings-action-pill"
           onClick={() =>
             void promptPwaInstall().catch(() =>
               setError("The install prompt did not open. Use your browser’s install command."),
@@ -367,7 +368,7 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
                 Turn off on this browser
               </Button>
             )}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void load()}>
+            <Button size="sm" variant="secondary" className="kova-settings-action-pill" disabled={busy} onClick={() => void load()}>
               Refresh
             </Button>
           </div>
