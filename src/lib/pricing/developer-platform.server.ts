@@ -1353,6 +1353,23 @@ export async function handleDeveloperConsole(request: Request) {
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY") === "true";
   const serviceAccountsEnabled =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_SERVICE_ACCOUNTS_SCHEMA_READY") === "true";
+  const securitySettings =
+    workspaceV2 && runtimeEnv("KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY") === "true";
+  const manageSecurity = async (operation: string, input: Record<string, unknown>) => {
+    if (!securitySettings) throw new Error("developer_workspace_upgrade_unavailable");
+    const result = await db
+      .rpc("manage_developer_security_v1", {
+        p_owner: caller.userId,
+        p_operation: operation,
+        p_input: input,
+      })
+      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
+    if (result.error?.code === "42501") throw new Error("developer_owner_required");
+    if (result.error?.message === "developer_input_invalid")
+      throw new Error("developer_input_invalid");
+    if (result.error || !result.data) throw new Error("developer_change_unavailable");
+    return developerJson(result.data);
+  };
   const membersEnabled =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_MEMBERS_SCHEMA_READY") === "true";
   const manageMembers = async (operation: string, input: Record<string, unknown>) => {
@@ -1375,6 +1392,26 @@ export async function handleDeveloperConsole(request: Request) {
   try {
     if (request.method === "GET") {
       const params = new URL(request.url).searchParams;
+      if (params.has("securityAccount")) {
+        if (!securitySettings) return developerJson({ enabled: false });
+        if (
+          [...params.keys()].some(
+            (key) => !["securityAccount", "securityProject", "securityPage"].includes(key),
+          ) ||
+          new Set(params.keys()).size !== params.size
+        )
+          throw new Error("developer_input_invalid");
+        const page = Number(params.get("securityPage") ?? 0);
+        if (!Number.isSafeInteger(page) || page < 0 || page > 1000)
+          throw new Error("developer_input_invalid");
+        return await manageSecurity("get", {
+          accountId: developerUuid(params.get("securityAccount")),
+          projectId: params.has("securityProject")
+            ? developerUuid(params.get("securityProject"))
+            : null,
+          page,
+        });
+      }
       if (params.has("serviceAudit")) {
         if (!serviceAccountsEnabled || params.size !== 1)
           throw new Error("developer_input_invalid");
@@ -1767,6 +1804,22 @@ export async function handleDeveloperConsole(request: Request) {
         Object.assign(input, { projectId: developerUuid(body.projectId), name: body.name });
       return await manageMembers(action, input);
     }
+    if (operation === "set_security_policy") {
+      if (
+        typeof body.days !== "number" ||
+        !Number.isInteger(body.days) ||
+        body.days < 1 ||
+        body.days > 90 ||
+        typeof body.paused !== "boolean"
+      )
+        throw new Error("developer_input_invalid");
+      return await manageSecurity("set_policy", {
+        accountId: developerUuid(body.accountId),
+        projectId: body.projectId == null ? null : developerUuid(body.projectId),
+        days: body.days,
+        paused: body.paused,
+      });
+    }
     if (operation === "rename_organization") {
       if (!organizationSettings) throw new Error("developer_workspace_upgrade_unavailable");
       if (
@@ -1872,6 +1925,14 @@ export async function handleDeveloperConsole(request: Request) {
           if (!serviceAccountsEnabled) throw new Error("developer_workspace_upgrade_unavailable");
           input.serviceAccountId = developerUuid(body.serviceAccountId);
         }
+        const lifetimeDays = body.lifetimeDays === undefined ? 89 : body.lifetimeDays;
+        if (
+          typeof lifetimeDays !== "number" ||
+          !Number.isInteger(lifetimeDays) ||
+          lifetimeDays < 1 ||
+          lifetimeDays > 89
+        )
+          throw new Error("developer_input_invalid");
         const keyId = crypto.randomUUID();
         secret = `kova_${keyId}_${randomBytes(32).toString("base64url")}`;
         Object.assign(input, {
@@ -1881,7 +1942,7 @@ export async function handleDeveloperConsole(request: Request) {
           digest: digest("key", secret),
           suffix: secret.slice(-6),
           scopes: [...new Set(body.scopes)],
-          expiresAt: new Date(Date.now() + 89 * 86400000).toISOString(),
+          expiresAt: new Date(Date.now() + lifetimeDays * 86400000).toISOString(),
           limits:
             body.serviceAccountId && body.rotateKeyId ? null : parseDeveloperLimits(body.limits),
           rotateKeyId: body.rotateKeyId ? developerUuid(body.rotateKeyId) : null,
@@ -1900,6 +1961,8 @@ export async function handleDeveloperConsole(request: Request) {
         },
       )
       .abortSignal(AbortSignal.timeout(10000));
+    if (result.error?.message === "developer_key_policy_denied")
+      throw new Error("developer_key_policy_denied");
     if (result.error) throw new Error("developer_change_unavailable");
     return developerJson({ ...result.data, ...(secret ? { secret } : {}) });
   } catch (error) {

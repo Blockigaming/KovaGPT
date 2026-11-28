@@ -1,3 +1,4 @@
+import { DeveloperSecurityPanel } from "@/components/DeveloperSecurityPanel";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
@@ -388,6 +389,11 @@ function OwnedDeveloperConsole({
     [busy, setBusy] = useState(false),
     [secret, setSecret] = useState("");
   const [serviceAccountId, setServiceAccountId] = useState("");
+  const [lifetimeDays, setLifetimeDays] = useState("89");
+  const validLifetime =
+    Number.isInteger(Number(lifetimeDays)) &&
+    Number(lifetimeDays) >= 1 &&
+    Number(lifetimeDays) <= 89;
   const [serviceAudit, setServiceAudit] = useState<{ account: string; events: Row[] } | null>(null);
   const [projectName, setProjectName] = useState("");
   const [renameId, setRenameId] = useState("");
@@ -990,8 +996,12 @@ function OwnedDeveloperConsole({
                   This workspace uses your existing KovaGPT sign-in. Manage your main account on
                   KovaGPT.
                 </p>
-                <Link to="/" className="inline-flex min-h-10 items-center text-sm underline">
-                  Open KovaGPT
+                <Link
+                  to="/"
+                  search={{ settings: "profile" }}
+                  className="inline-flex min-h-10 items-center text-sm underline"
+                >
+                  Manage KovaGPT profile
                 </Link>
               </article>
               {data?.organizationSettings && account && (
@@ -1034,6 +1044,18 @@ function OwnedDeveloperConsole({
                     </Button>
                   </form>
                 </article>
+              )}
+              {account && (
+                <DeveloperSecurityPanel
+                  key={`${userId}:${account}:${project}`}
+                  userId={userId}
+                  account={account}
+                  project={
+                    data?.projects.some((row) => row.id === project && row.account_id === account)
+                      ? project
+                      : ""
+                  }
+                />
               )}
               <article className="space-y-3 border-b border-border pb-6">
                 <h2 className="font-semibold">Spending and security</h2>
@@ -1373,6 +1395,17 @@ function OwnedDeveloperConsole({
                 <p className="text-sm text-muted-foreground">
                   Manage API keys for the selected account and project.
                 </p>
+                <label className="block text-sm">
+                  New or rotated key lifetime (days)
+                  <Input
+                    type="number"
+                    min={1}
+                    max={89}
+                    step={1}
+                    value={lifetimeDays}
+                    onChange={(event) => setLifetimeDays(event.target.value)}
+                  />
+                </label>
                 <ul className="divide-y divide-border border-y border-border">
                   {data?.keys
                     .filter((row) => row.account_id === account)
@@ -1403,7 +1436,7 @@ function OwnedDeveloperConsole({
                             Revoke
                           </Button>
                           <Button
-                            disabled={busy || Boolean(row.revoked_at) || !project}
+                            disabled={busy || Boolean(row.revoked_at) || !project || !validLifetime}
                             variant="outline"
                             onClick={() =>
                               void mutate({
@@ -1415,6 +1448,7 @@ function OwnedDeveloperConsole({
                                 scopes: row.service_account_id ? row.capabilities : scopes,
                                 limits: limits(),
                                 rotateKeyId: row.id,
+                                lifetimeDays: Number(lifetimeDays),
                               })
                             }
                           >
@@ -1432,8 +1466,8 @@ function OwnedDeveloperConsole({
             {secret && (
               <div role="status" className="space-y-3 rounded-lg border border-border p-4">
                 <p>
-                  Save this key in your server’s secret manager. It is shown once and expires in 89
-                  days.
+                  Save this key in your server’s secret manager. It is shown once. Check its
+                  expiration in the key list.
                 </p>
                 <Textarea readOnly aria-label="New API key" value={secret} className={fieldClass} />
                 <Button onClick={() => setSecret("")}>Hide key</Button>
@@ -1561,13 +1595,14 @@ function OwnedDeveloperConsole({
                   />
                 </label>
                 <Button
-                  disabled={busy || !project || !name.trim()}
+                  disabled={busy || !project || !name.trim() || !validLifetime}
                   onClick={() =>
                     void mutate({
                       operation: "issue_key",
                       accountId: account,
                       projectId: project,
                       serviceAccountId: serviceAccountId || null,
+                      lifetimeDays: Number(lifetimeDays),
                       name,
                       scopes,
                       limits: limits(),

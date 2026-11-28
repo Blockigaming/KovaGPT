@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 250,
+  "migrationCount": 251,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -585,6 +585,7 @@
     "effective_user_plan_tier",
     "effective_user_plan_tier",
     "effective_user_usage_multiplier",
+    "enforce_developer_key_policy_v1",
     "enforce_family_member_cap",
     "enforce_family_member_cap",
     "enforce_project_owner_membership",
@@ -861,6 +862,7 @@
     "manage_developer_members_v1",
     "manage_developer_prompts_v1",
     "manage_developer_realtime_sessions_v1",
+    "manage_developer_security_v1",
     "manage_developer_service_v1",
     "manage_developer_skills_v1",
     "manage_developer_uploads_v1",
@@ -1724,6 +1726,7 @@
     "developer_credit_offer_immutable",
     "developer_file_immutable_digest",
     "developer_funding_deletion_barrier",
+    "developer_key_policy_v1",
     "developer_limit_alerts_capture_v1",
     "developer_pricing_approved_draft_immutable",
     "developer_pricing_events_immutable",
@@ -2534,6 +2537,7 @@
     "execute on function public.effective_user_plan_tier(uuid)\n  to service_role",
     "execute on function public.effective_user_plan_tier(uuid)\n  to service_role",
     "execute on function public.effective_user_usage_multiplier(uuid) to service_role",
+    "execute on function public.enforce_developer_key_policy_v1() to service_role",
     "execute on function public.enforce_family_member_cap() to service_role",
     "execute on function public.enforce_project_owner_membership() to service_role",
     "execute on function public.enforce_work_saved_payload_capacity() to service_role",
@@ -2663,6 +2667,7 @@
     "execute on function public.manage_developer_members_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) to service_role",
+    "execute on function public.manage_developer_security_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_service_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_skills_v1(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_uploads_v1(uuid,uuid,uuid,text,jsonb) to service_role",
@@ -3302,6 +3307,7 @@
     "all on function public.disconnect_github_account(uuid, boolean) from public, anon, authenticated",
     "all on function public.dispatch_developer_billing_with_files(uuid,uuid,jsonb) from public,anon,authenticated",
     "all on function public.effective_user_usage_multiplier(uuid) from public,anon,authenticated",
+    "all on function public.enforce_developer_key_policy_v1() from public,anon,authenticated",
     "all on function public.enforce_family_member_cap() from public, anon, authenticated",
     "all on function public.enforce_project_owner_membership() from public, anon, authenticated",
     "all on function public.enforce_work_saved_payload_capacity()\n  from public, anon, authenticated",
@@ -3438,6 +3444,7 @@
     "all on function public.manage_developer_members_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) from public,anon,authenticated",
+    "all on function public.manage_developer_security_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_service_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_skills_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_uploads_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
@@ -4433,5 +4440,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "a56a23d9f67201f805052f1bcbed9937ccfdd19ebac0c3be8036c8f24ea1bb03"
+  "sha256": "7e2beb125eb9cb546fe45e508c887578962ed178221c2227b39981fbe304a0ec"
 }

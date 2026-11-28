@@ -22,6 +22,10 @@ const mergedMainMigration = "20260925000821_e0b50040-d849-438d-a4c4-b87a01f9c1b4
 // exception to its exact body instead of admitting arbitrary non-Kova files.
 const reviewedForwardMigrations = new Map([
   [
+    "20261128190911_developer_security_settings_v1.sql",
+    "e6ebaa9192966e004438598a129bc2e56bea0e0e561bbea21c8166af1dde4c60",
+  ],
+  [
     "20261128190333_developer_service_accounts_v1.sql",
     "8d8ad961aacd3c53f617bfe63ea9e8a6ad69b1415c4bd1d7328ec2716ec04501",
   ],

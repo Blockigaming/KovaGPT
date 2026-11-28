@@ -1394,3 +1394,66 @@ test("service account console binds owner and gates creation and audit", async (
     },
   ]);
 });
+
+test("security settings gate, owner binding, and bounded policy inputs", async () => {
+  const calls = [];
+  const accountId = "33333333-3333-4333-8333-333333333333";
+  const projectId = "22222222-2222-4222-8222-222222222222";
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true" },
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { data: { ok: true }, error: null };
+    },
+  });
+  globalThis[slot].owner = "owner-a";
+  const read = (query) =>
+    f.module.handleDeveloperConsole(
+      new Request(`https://kovagpt.com/api/developer/console?${query}`, {
+        headers: { "x-kova-expected-user": "owner-a" },
+      }),
+    );
+  const save = (days) =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console", {
+        method: "POST",
+        headers: { "x-kova-expected-user": "owner-a", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "set_security_policy",
+          accountId,
+          projectId,
+          days,
+          paused: true,
+          ownerId: "untrusted",
+        }),
+      }),
+    );
+  assert.deepEqual(await (await read(`securityAccount=${accountId}`)).json(), { enabled: false });
+  assert.notEqual((await save(7)).status, 200);
+  globalThis[slot].env.KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY = "true";
+  assert.notEqual((await save(91)).status, 200);
+  assert.notEqual((await read(`securityAccount=${accountId}&securityPage=1001`)).status, 200);
+  assert.notEqual(
+    (await read(`securityAccount=${accountId}&securityAccount=${accountId}`)).status,
+    200,
+  );
+  assert.equal((await save(7)).status, 200);
+  assert.equal(
+    (await read(`securityAccount=${accountId}&securityProject=${projectId}&securityPage=1`)).status,
+    200,
+  );
+  assert.deepEqual(calls, [
+    {
+      name: "manage_developer_security_v1",
+      args: {
+        p_owner: "owner-a",
+        p_operation: "set_policy",
+        p_input: { accountId, projectId, days: 7, paused: true },
+      },
+    },
+    {
+      name: "manage_developer_security_v1",
+      args: { p_owner: "owner-a", p_operation: "get", p_input: { accountId, projectId, page: 1 } },
+    },
+  ]);
+});
