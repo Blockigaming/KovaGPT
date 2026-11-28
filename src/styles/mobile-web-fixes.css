@@ -90,9 +90,9 @@
     padding-block: 5px var(--composer-action-inset);
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    min-height: 0 !important;
-    padding-block-start: 10px;
-    /* Matches the app shell's 19px writing inset (8px padding + 1px border + 10px). */
+    min-height: 96px !important;
+    padding-block-start: 8px;
+    /* Keep the compact 96px phone frame while balancing the action insets. */
     --composer-text-inset: 10px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,

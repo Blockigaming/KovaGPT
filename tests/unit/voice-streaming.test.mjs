@@ -280,3 +280,10 @@ test("signed live segments negotiate 24 kHz PCM without changing the selected El
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array([0, 0, 1, 0]));
   assert.equal(f.calls.quota, 1);
 });
+
+test("a short complete greeting starts synthesis without waiting for a longer sentence", () => {
+  const s = createSpeechSegmenter();
+  assert.deepEqual(s.push("Hi! "), ["Hi!"]);
+  assert.deepEqual(s.push("How can I help?"), []);
+  assert.deepEqual(s.flush(), ["How can I help?"]);
+});

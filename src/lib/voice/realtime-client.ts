@@ -43,7 +43,7 @@ export async function listenForVoiceTurn({
       commit_strategy: "vad",
       // Explicit endpointing instead of waiting for the provider's default
       // silence interval. Retain provider VAD and committed transcripts.
-      vad_silence_threshold_secs: "0.8",
+      vad_silence_threshold_secs: "0.55",
     }).toString();
 
     const connection = new WebSocket(url);

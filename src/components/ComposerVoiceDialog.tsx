@@ -849,8 +849,7 @@ export function ComposerVoiceDialog({
           (realtime &&
           !supportsStreamingMp3() &&
           typeof window !== "undefined" &&
-          (typeof window.AudioContext !== "undefined" ||
-            "webkitAudioContext" in window)
+          (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window)
             ? createWebAudioSegmentSink
             : createBrowserSpeechSink)({
             ...options,

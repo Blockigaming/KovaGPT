@@ -59,6 +59,8 @@ export function createWebAudioSegmentSink({
   let pcmTail = new Uint8Array(0);
   const PCM_RATE = 24000;
   const PCM_BLOCK_BYTES = 3840; // 80 ms, signed 16-bit mono
+  const PCM_FIRST_BLOCK_BYTES = 1920; // 40 ms to first substantive audio
+  let queuedPcm = false;
   let decoding = Promise.resolve();
   let nextStart = 0;
   let firstStart = null;
@@ -149,9 +151,11 @@ export function createWebAudioSegmentSink({
       joined.set(pcmTail);
       joined.set(bytes, pcmTail.byteLength);
       let offset = 0;
-      while (joined.byteLength - offset >= PCM_BLOCK_BYTES) {
-        enqueuePcm(joined.slice(offset, offset + PCM_BLOCK_BYTES));
-        offset += PCM_BLOCK_BYTES;
+      while (joined.byteLength - offset >= (queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES)) {
+        const size = queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES;
+        enqueuePcm(joined.slice(offset, offset + size));
+        queuedPcm = true;
+        offset += size;
       }
       pcmTail = joined.slice(offset);
     },
@@ -161,6 +165,7 @@ export function createWebAudioSegmentSink({
       if (pcmTail.byteLength) {
         if (pcmTail.byteLength % 2 !== 0) throw new Error("speech_invalid_pcm");
         enqueuePcm(pcmTail);
+        queuedPcm = true;
         pcmTail = new Uint8Array(0);
       }
       if (!chunks.length) return;

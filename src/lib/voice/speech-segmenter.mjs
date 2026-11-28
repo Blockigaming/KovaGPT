@@ -3,7 +3,7 @@
 // can apply natural pauses and intonation. The first segment is cut early (at a
 // clause boundary) to minimise time to first audio; later ones prefer full
 // sentences so prosody is not chopped up.
-const FIRST_SENTENCE_MIN = 8;
+const FIRST_SENTENCE_MIN = 3;
 const FIRST_CLAUSE_MIN = 20;
 const SENTENCE_MIN = 48;
 const CLAUSE_MIN = 110;

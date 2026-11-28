@@ -174,7 +174,7 @@ test("PCM starts before the segment ends and preserves incomplete samples betwee
   const { log, sources } = installAudio();
   const { e, options } = events();
   const sink = createWebAudioSegmentSink(options);
-  await sink.writePcm(new Uint8Array(3839));
+  await sink.writePcm(new Uint8Array(1919));
   await settle();
   assert.equal(e.playing, 0);
   await sink.writePcm(new Uint8Array([0, 0, 128]));

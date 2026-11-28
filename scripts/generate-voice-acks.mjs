@@ -6,7 +6,11 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ACK_VARIANTS } from "../src/lib/voice/acknowledgments.mjs";
-import { readVoiceCatalog, TTS_MODEL_IDS, STREAM_TTS_MODEL_IDS } from "../src/lib/voice/catalog.server.mjs";
+import {
+  readVoiceCatalog,
+  TTS_MODEL_IDS,
+  STREAM_TTS_MODEL_IDS,
+} from "../src/lib/voice/catalog.server.mjs";
 
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== "--generate")) throw new Error("Unknown argument");
@@ -39,16 +43,24 @@ for (const voice of catalog.entries) {
     const meta = manifest[voice.id][entry.id];
     const voiceFingerprint = hash(voice.providerVoiceId);
     if (
-      bytes && bytes.byteLength > 0 && bytes.byteLength <= 256 * 1024 &&
-      meta?.provider === "elevenlabs" && meta.modelId === model &&
-      meta.voiceFingerprint === voiceFingerprint && meta.text === entry.text &&
-      meta.bytes === bytes.byteLength && meta.sha256 === hash(bytes)
-    ) continue;
+      bytes &&
+      bytes.byteLength > 0 &&
+      bytes.byteLength <= 256 * 1024 &&
+      meta?.provider === "elevenlabs" &&
+      meta.modelId === model &&
+      meta.voiceFingerprint === voiceFingerprint &&
+      meta.text === entry.text &&
+      meta.bytes === bytes.byteLength &&
+      meta.sha256 === hash(bytes)
+    )
+      continue;
     plan.push({ voice, entry, path, voiceFingerprint });
   }
 }
 const characters = plan.reduce((sum, { entry }) => sum + entry.text.length, 0);
-console.log(JSON.stringify({ provider: "elevenlabs", model, clipsToGenerate: plan.length, characters, generate }));
+console.log(
+  JSON.stringify({ provider: "elevenlabs", model, clipsToGenerate: plan.length, characters, generate }),
+);
 if (!generate) process.exit(0);
 if (!plan.length) process.exit(0);
 const maximum = Number(process.env.KOVA_ACK_GENERATION_MAX_CHARACTERS);
@@ -58,7 +70,7 @@ const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error("ELEVENLABS_API_KEY is required");
 for (const { voice, entry, path, voiceFingerprint } of plan) {
   const response = await fetch(
-    "https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice.providerVoiceId) + "?output_format=mp3_44100_128",
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.providerVoiceId)}?output_format=mp3_44100_128`,
     {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
@@ -91,7 +103,7 @@ for (const { voice, entry, path, voiceFingerprint } of plan) {
   await writeFile(path, bytes);
   manifest[voice.id][entry.id] = {
     bytes: bytes.byteLength,
-    durationMs: Math.round(bytes.byteLength / 16000 * 1000),
+    durationMs: Math.round((bytes.byteLength / 16000) * 1000),
     provider: "elevenlabs",
     modelId: model,
     voiceFingerprint,

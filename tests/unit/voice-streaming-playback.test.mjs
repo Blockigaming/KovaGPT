@@ -552,7 +552,10 @@ test("warming a voice fetches only the three original clips, not all 59 alternat
 test("a delayed TTS response can receive one acknowledgment after signed text arrives", async () => {
   let resolveSpeech;
   const h = harness({
-    fetchImpl: () => new Promise((resolve) => { resolveSpeech = resolve; }),
+    fetchImpl: () =>
+      new Promise((resolve) => {
+        resolveSpeech = resolve;
+      }),
   });
   h.playback.begin();
   h.playback.segment(seg(0));
@@ -576,10 +579,18 @@ test("a PCM-capable sink requests raw audio but leaves prerecorded MP3 on the co
     ownerId: "owner-1",
     voiceId: "jessica",
     createSink: () => ({
-      async write() { assert.fail("PCM must not enter the MP3 decoder"); },
-      async writePcm(bytes) { writes.push(bytes.byteLength); },
-      async segmentEnd() { writes.push("segmentEnd"); },
-      async end() { writes.push("end"); },
+      async write() {
+        assert.fail("PCM must not enter the MP3 decoder");
+      },
+      async writePcm(bytes) {
+        writes.push(bytes.byteLength);
+      },
+      async segmentEnd() {
+        writes.push("segmentEnd");
+      },
+      async end() {
+        writes.push("end");
+      },
       dispose() {},
     }),
     fetchImpl: async (_url, init) => {

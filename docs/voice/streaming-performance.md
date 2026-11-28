@@ -83,10 +83,10 @@ Policy (`acknowledgments.mjs`):
 
 ## Experience
 
-Realtime Scribe VAD uses an explicit 0.8-second silence threshold instead of the provider's
-1.5-second documented default. This reduces the configured endpointing wait by 0.7 seconds;
+Realtime Scribe VAD uses an explicit 0.55-second silence threshold instead of the provider's
+1.5-second documented default. This reduces the configured endpointing wait by 0.95 seconds;
 physical-device testing must check that normal pauses are not cut short. The first complete spoken
-sentence can be emitted at eight characters rather than twenty, while the minimum opening-clause
+sentence can be emitted at three characters rather than twenty, while the minimum opening-clause
 length remains twenty. Static acknowledgment warmup runs alongside microphone startup, not on the
 reply's critical path. These are configuration/implementation changes, not measured live latency.
 
@@ -114,7 +114,7 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
 
 - iOS Safari has no MP3 `MediaSource`, so it uses a Web Audio segment sink (`webaudio-sink.mjs`): the
   AudioContext is unlocked inside the mic/voice tap. Signed live segments negotiate raw 24 kHz PCM and
-  schedule 80 ms blocks without waiting for compressed segment completion. Cached acknowledgments
+  schedule an initial 40 ms block followed by 80 ms blocks without waiting for compressed segment completion. Cached acknowledgments
   and older MP3 responses remain supported in the same ordered queue. The per-instance speech handler
   is reused so signed segments share reply admission instead of recharging quota. No production
   latency or provider-format compatibility has been measured on a physical iOS device yet.
