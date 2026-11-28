@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
+import type { DeveloperPaymentHistory } from "@/lib/pricing/developer-funding-policy.mjs";
 type Offer = {
   id: string;
   name: string;
@@ -12,7 +13,7 @@ type Offer = {
 type Funding = {
   enabled: boolean;
   offers: Offer[];
-  attempts: { id: string; state: string; checkout_url: string | null; created_at: string }[];
+  attempts: DeveloperPaymentHistory[];
   page: number;
   hasMore: boolean;
 };
@@ -34,6 +35,33 @@ function checkoutUrl(value: string | null) {
   } catch {
     return null;
   }
+}
+function downloadReceipt(item: DeveloperPaymentHistory) {
+  if (!item.payment) return;
+  const url = URL.createObjectURL(
+    new Blob(
+      [
+        JSON.stringify(
+          {
+            type: "KovaGPT verified API credit payment record (not a tax invoice)",
+            reference: item.id,
+            initiated_at: item.created_at,
+            ...item.payment,
+            amounts:
+              "Currency minor units; credits granted are historical, not the current balance.",
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    ),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `kova-credit-${item.id}.json`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function DeveloperFundingPanel({
   userId,
@@ -173,10 +201,51 @@ export function DeveloperFundingPanel({
         </>
       )}
       <h3 className="font-medium">Payment history</h3>
-      <ul className="space-y-2 text-sm">
+      {data && !data.attempts.length && (
+        <p className="text-sm text-muted-foreground">No payments on this page.</p>
+      )}
+      <ul className="space-y-3 text-sm">
         {data?.attempts.map((item) => (
-          <li key={item.id}>
-            {new Date(item.created_at).toLocaleString()} · {item.state.replaceAll("_", " ")}
+          <li key={item.id} className="min-w-0 space-y-2 rounded-lg border p-3">
+            <p>
+              {new Date(item.created_at).toLocaleString()} · {item.state.replaceAll("_", " ")}
+            </p>
+            <p>
+              {money(item.subtotal_amount, item.currency)} before tax ·{" "}
+              {money(item.credits_amount, item.currency)} planned credit
+            </p>
+            {item.payment ? (
+              <details className="space-y-2">
+                <summary className="cursor-pointer">Verified payment record</summary>
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ["Subtotal", item.payment.subtotal],
+                      ["Tax", item.payment.tax],
+                      ["Total paid", item.payment.total_paid],
+                      ["Refunded", item.payment.refunded],
+                      ["Total payment reversal", item.payment.reversed],
+                      ["Original credit granted", item.payment.credits_granted],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd>{money(value, item.payment!.currency)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="break-all text-xs text-muted-foreground">
+                  Reference {item.id} · Last verified{" "}
+                  {new Date(item.payment.verified_at).toLocaleString()}. Historical credit is not
+                  your available balance. This record is not a tax invoice.
+                </p>
+                <Button variant="outline" onClick={() => downloadReceipt(item)}>
+                  Download payment record
+                </Button>
+              </details>
+            ) : (
+              <p className="text-muted-foreground">No verified payment record yet.</p>
+            )}
             {item.state === "open" && checkoutUrl(item.checkout_url) && (
               <a className="ml-3 underline" href={checkoutUrl(item.checkout_url)!}>
                 Resume checkout

@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for explicit public API response contracts on base 8c8aed7beb0c7bc00998eeebe0d91bc2c0999641, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for verified funding history on base 905657aa83f66b246c98d964ab9f0554ac64d2dd, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 43; partial: 50; missing: 7. Total 100.
-- Verification: 27 targeted requirement-level tested; 1 prior CI verified; 60 narrower evidence; 12 unverified. Total 100.
+- Implemented: 44; partial: 49; missing: 7. Total 100.
+- Verification: 28 targeted requirement-level tested; 1 prior CI verified; 59 narrower evidence; 12 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Verified funding history: 18 funding policy and PostgreSQL tests and TS/TSX syntax checks passed. Account-scoped paginated attempts join at most 25 receipts; customer amounts, refunds and reversals are projected without provider identifiers, fees or internal evidence. Downloadable historical payment record, not a tax invoice or current balance. Existing lot, renewal and limits controls preserved; no payment dispatch. R65 source coverage; authenticated browser qualification pending.
 
 - Explicit response contracts: 14 OpenAPI/reference tests and three PostgreSQL fixture tests passed. No generic success fallback; actual file and queue receipts checked for required and undeclared fields and enums. Session secrets are creation-only. Provider-native nested schemas and unimplemented API families remain outstanding; R42 remains partial.
 
@@ -123,7 +125,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R62 | I | T | Owner-fenced request trace with recorded timestamps and meters, capped project/service outcomes, public service checks and explicit unknown provider health. Redaction and foreign-account denial tests passed. |
 | R63 | P | F | Project selection and owner controls; full organization/member invitation and role management missing. |
 | R64 | P | F | Scoped developer keys and rotation/revocation; service accounts and audit views incomplete. |
-| R65 | P | F | DeveloperCreditWallet and DeveloperFundingPanel; complete renewal/payment history and receipt experience pending. |
+| R65 | I | T | DeveloperCreditWallet, limits, funding and renewal controls, paginated payment history and verified redacted downloadable receipts including tax, refunds and reversals; 18 funding policy/database tests. Browser qualification pending. |
 | R66 | P | F | Security and scope enforcement exists; comprehensive configuration and audit history views missing. |
 | R67 | P | F | Workspace settings/limits; full organization policies/preferences view missing. |
 | R68 | I | N | developers.index source and truthful preview entry links; full browser evidence not recorded. |

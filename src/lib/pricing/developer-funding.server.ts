@@ -9,7 +9,11 @@ import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server
 import { readUtf8BodyBounded } from "@/lib/endpoint-reliability.mjs";
 import { readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
 import { developerUuid, developerRequestKey } from "./developer-platform-policy.mjs";
-import { fundingCheckoutParameters, verifiedFundingReceipt } from "./developer-funding-policy.mjs";
+import {
+  fundingCheckoutParameters,
+  verifiedFundingReceipt,
+  publicDeveloperFundingAttempt,
+} from "./developer-funding-policy.mjs";
 import { verifyConfiguredCreditOffer } from "./developer-offer-verification.server";
 
 type Attempt = {
@@ -263,17 +267,35 @@ export async function handleDeveloperFunding(request: Request) {
           : Promise.resolve({ data: [], error: null }),
         db
           .from("developer_funding_attempts")
-          .select("id,state,checkout_url,created_at")
+          .select("id,state,checkout_url,created_at,offer_snapshot")
           .eq("account_id", accountId)
           .order("created_at", { ascending: false })
           .order("id")
           .range(page * 25, page * 25 + 25),
       ]);
       if (offers.error || attempts.error) throw new Error("developer_funding_unavailable");
+      const visible = attempts.data?.slice(0, 25) ?? [];
+      const receipts = visible.length
+        ? await db
+            .from("developer_funding_receipts")
+            .select("attempt_id,immutable_evidence,latest_evidence,updated_at")
+            .in(
+              "attempt_id",
+              visible.map((item) => item.id),
+            )
+            .limit(25)
+            .abortSignal(AbortSignal.timeout(10000))
+        : { data: [], error: null };
+      if (receipts.error) throw new Error("developer_funding_unavailable");
+      const byAttempt = new Map(
+        (receipts.data ?? []).map((receipt) => [receipt.attempt_id, receipt]),
+      );
       return json({
         enabled,
         offers: offers.data,
-        attempts: attempts.data?.slice(0, 25),
+        attempts: visible.map((item) =>
+          publicDeveloperFundingAttempt(item, byAttempt.get(item.id)),
+        ),
         page,
         hasMore: (attempts.data?.length ?? 0) > 25,
       });
