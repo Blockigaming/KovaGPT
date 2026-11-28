@@ -328,10 +328,12 @@ function ProjectChatPage() {
     let responseCompleted = false;
     let browserRejected = false;
     let assistantSources: ResponseSource[] | undefined;
+    let assistantFollowups: string[] = [];
     const responseMessage = (): ProjectChatMessage => ({
       role: "assistant",
       content: assistant,
       ...(assistantSources ? { sources: assistantSources } : {}),
+      ...(assistantFollowups.length ? { followups: assistantFollowups } : {}),
     });
     try {
       const response = await authFetch("/api/chat", {
@@ -380,7 +382,9 @@ function ProjectChatPage() {
           }
         },
       });
-      assistant = extractResponseFollowups(assistant).content;
+      const reply = extractResponseFollowups(assistant);
+      assistant = reply.content;
+      assistantFollowups = reply.followups;
       responseCompleted = true;
     } catch (error) {
       if (isCurrent() && !isAbortError(error)) {
