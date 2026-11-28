@@ -145,10 +145,23 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     source.indexOf("const googleContext =") + "const googleContext =".length,
     source.indexOf("? ((await preflight.run", source.indexOf("const googleContext =")),
   );
-  const greeting = source.slice(
-    source.indexOf("const simpleGreeting ="),
-    source.indexOf("const selectedHostedTool =", source.indexOf("const simpleGreeting =")),
-  );
+  // Extract the real declarations, not unrelated statements between them and
+  // the connector gate. Prompt assembly can move independently of this policy.
+  const parsed = ts.createSourceFile("chat.ts", source, ts.ScriptTarget.Latest, true);
+  const declarations = new Map();
+  function visit(node) {
+    if (ts.isVariableDeclaration(node)) {
+      const name = node.name.getText(parsed);
+      if (name === "simpleGreeting" || name === "selfContainedTurn")
+        declarations.set(name, node.getText(parsed));
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(parsed);
+  assert.equal(declarations.size, 2);
+  const greeting = ["simpleGreeting", "selfContainedTurn"]
+    .map((name) => `const ${declarations.get(name)};`)
+    .join("\n");
   const enabled = (input) =>
     vm.runInNewContext(`${greeting} Boolean(${expression})`, {
       selectedHostedTool: null,
