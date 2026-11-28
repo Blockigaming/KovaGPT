@@ -1153,3 +1153,29 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
     opacity: 1;
   }
 }
+
+/* Working chats keep their standard actions on hover and keyboard focus. */
+.kova-sidebar .kova-chat-row[data-generating] { position: relative; }
+.kova-chat-generating-spinner {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  margin-top: -7.5px;
+  border: 2px solid var(--muted-foreground);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: kova-chat-generating-spin 850ms linear infinite;
+  pointer-events: none;
+}
+@keyframes kova-chat-generating-spin { to { transform: rotate(360deg); } }
+@media (hover: hover) {
+  .kova-chat-row:is(:hover, :focus-within) .kova-chat-generating-spinner { opacity: 0; }
+}
+@media (hover: none) {
+  .kova-chat-row[data-generating] .kova-chat-generating-spinner { position: static; flex: none; margin: 0 4px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-chat-generating-spinner { animation: none; }
+}
