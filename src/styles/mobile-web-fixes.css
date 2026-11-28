@@ -309,12 +309,14 @@
   }
 }
 
-/* Smallest phones (320px): fit "+", the model name, mic and voice on one row.
-   Touch targets stay 44px. */
+/* Smallest phones (320px): keep compact horizontal spacing without reducing
+   the vertical action inset. Touch targets stay 44px. */
 @media (width < 350px) {
   .kova-assistant .spec400-composer {
-    --composer-action-inset: 4px;
-    padding-inline: 5px;
+    padding-inline: 6px;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
+    padding-block-start: 6px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
     --composer-text-inset: 13px;
