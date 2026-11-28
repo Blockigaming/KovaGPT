@@ -80,6 +80,7 @@ import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 
 import type { TranscriptMessageRenderer } from "@/components/ActiveChatTranscript";
 import { HomeWelcome } from "@/components/HomeChatStarters";
+import { UsageAlerts } from "@/components/UsageAlerts";
 import {
   ChatInput,
   type ChatActivityComposer,
@@ -3356,6 +3357,7 @@ function KovaGPT() {
           }
         />
         {desktopToolbar}
+        {isLoaded && isSignedIn && userKey && <UsageAlerts key={userKey} ownerId={userKey} activity={streamingChatIds.size} />}
 
         {tempChat && chatStarted ? (
           <p
