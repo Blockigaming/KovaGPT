@@ -117,3 +117,42 @@ test("Responses binds a scoped stored conversation revision and appends only the
       /conversation_invalid/,
     );
 });
+
+test("compaction and paginated reads require exact revision and ordered unique IDs", () => {
+  const other = "33333333-3333-4333-8333-333333333333";
+  const input = {
+    operation: "compact",
+    id,
+    expected_revision: 2,
+    item_ids: [id, itemId],
+    summary: { id: other, content: "summary" },
+  };
+  assert.deepEqual(parse("POST", "", input).input, {
+    id,
+    expected_revision: 2,
+    item_ids: [id, itemId],
+    summary: input.summary,
+  });
+  for (const patch of [
+    { item_ids: [id] },
+    { item_ids: [id, id] },
+    { item_ids: [id, other] },
+    { summary: { ...input.summary, role: "system" } },
+    { expected_revision: "2" },
+  ])
+    assert.throws(() => parse("POST", "", { ...input, ...patch }), /conversation_invalid/);
+  assert.deepEqual(parse("GET", `id=${id}&page=1&revision=2`), {
+    operation: "get_page",
+    input: { id, page: 1, revision: 2 },
+  });
+  assert.deepEqual(parse("GET", "page=1"), { operation: "list_page", input: { page: 1 } });
+  for (const query of [
+    `id=${id}&page=1`,
+    `id=${id}&page=4&revision=2`,
+    `id=${id}&page=0&revision=201`,
+    "page=2",
+    "revision=0",
+    `id=${id}&page=0&revision=0&item_id=${itemId}`,
+  ])
+    assert.throws(() => parse("GET", query), /conversation_invalid/);
+});

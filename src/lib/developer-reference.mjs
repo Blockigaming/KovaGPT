@@ -190,8 +190,8 @@ export const DEVELOPER_ENDPOINTS = [
     "Conversations",
     "conversations",
     "GET POST DELETE",
-    "POST create with id and title, append with id, expected_revision and item, or remove with id, expected_revision and item_id. GET id with optional item_id; DELETE id.",
-    "Responses can read a conversation by id and revision. Changed history invalidates the quote. Requests do not implicitly append messages; persist them explicitly. Developer conversation state is separate from consumer chats.",
+    "POST create with id and title, append with id, expected_revision and item, remove with id, expected_revision and item_id, or compact with id, expected_revision, 2–25 ordered oldest active item_ids and summary {id,content}. GET id with optional item_id, or page (0–3) and exact revision; GET page (0–1) lists conversations; DELETE id.",
+    "Responses can read a conversation by id and revision. Changed history invalidates the quote. Compaction stores caller-supplied assistant summary text, erases the selected prefix content, preserves retry tombstones and never performs inference. Pages return at most 25 items; 100 active items, 200 revisions, 49,152 stored JSON bytes and 30-day lifetime remain bounded. Provider-reported input and output usage for expanded history is metered under the signed quote; storage edits do not bill. Requests do not implicitly append messages; persist them explicitly. Developer conversation state is separate from consumer chats.",
   ),
   endpoint(
     "agents",

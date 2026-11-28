@@ -431,6 +431,17 @@ class Client:
     def conversation_remove(self, data):
         return self._conversation_post("remove", data)
 
+    def conversation_compact(self, data):
+        return self._conversation_post("compact", data)
+
+    def conversation_list_page(self, page):
+        _require(type(page) is int and 0 <= page <= 1, "conversation_page_invalid")
+        return self._get("conversations?page=" + str(page))
+
+    def conversation_items(self, conversation_id, revision, page=0):
+        _require(type(page) is int and 0 <= page <= 3 and type(revision) is int and 0 <= revision <= 200, "conversation_page_invalid")
+        return self._get(self._conversation_path(conversation_id) + "&page=" + str(page) + "&revision=" + str(revision))
+
     def conversation_list(self):
         return self._get("conversations")
 

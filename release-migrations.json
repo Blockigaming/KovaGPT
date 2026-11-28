@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 243,
-  "latest": "20261128124018_developer_webhook_retry_v1.sql",
+  "count": 244,
+  "latest": "20261128134348_developer_conversation_compaction_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5055,6 +5055,20 @@
       "tables": [],
       "functions": ["retry_developer_webhook_v1"],
       "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 244,
+      "filename": "20261128134348_developer_conversation_compaction_v1.sql",
+      "timestamp": "20261128134348",
+      "sha256": "b1248b6951b94ee23142482ac3d6a6565aa3491d4403f49091ed6fb61866548c",
+      "tables": [],
+      "functions": ["manage_developer_conversations_v1"],
+      "destructive": true,
       "dataBackfill": true,
       "reversible": false,
       "rls": [],

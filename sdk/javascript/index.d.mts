@@ -518,6 +518,20 @@ export class KovaGPT {
       input: { id: string; item_id: string; expected_revision: number },
       options?: { signal?: AbortSignal },
     ): Promise<Record<string, unknown>>;
+    compact(
+      input: {
+        id: string;
+        expected_revision: number;
+        item_ids: string[];
+        summary: { id: string; content: string };
+      },
+      options?: { signal?: AbortSignal },
+    ): Promise<Record<string, unknown>>;
+    listPage(page: number, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+    items(
+      id: string,
+      options: { page?: number; revision: number; signal?: AbortSignal },
+    ): Promise<Record<string, unknown>>;
     list(options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
     retrieve(id: string, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
     retrieveItem(

@@ -37,6 +37,16 @@ class AsyncSDKTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.mock.stop)
         self.client = AsyncClient(KEY)
 
+    async def test_conversation_compaction_and_pages(self):
+        self.responses.extend(FakeResponse({}) for _ in range(3))
+        data = {"id": ID, "expected_revision": 2, "item_ids": [ID, "66666666-6666-4666-8666-666666666666"], "summary": {"id": "77777777-7777-4777-8777-777777777777", "content": "summary"}}
+        await self.client.conversation_compact(data)
+        await self.client.conversation_list_page(1)
+        await self.client.conversation_items(ID, 3, 1)
+        self.assertEqual(json.loads(self.calls[0][2]), {**data, "operation": "compact"})
+        self.assertTrue(self.calls[2][1].endswith("&page=1&revision=3"))
+        self.assertTrue(all(c.closed.is_set() for c in self.connections))
+
     async def test_webhook_manual_retry(self):
         self.responses.append(FakeResponse({"id": ID, "status": "pending"}))
         data = {"id": ID, "event_id": ID, "expected_attempts": 2}

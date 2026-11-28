@@ -33,7 +33,8 @@ function revision(value) {
 }
 export function parseDeveloperConversationRequest(method, params, body) {
   for (const key of params.keys())
-    if (!["id", "item_id"].includes(key) || params.getAll(key).length !== 1) fail();
+    if (!["id", "item_id", "page", "revision"].includes(key) || params.getAll(key).length !== 1)
+      fail();
   if (method === "POST") {
     if ([...params.keys()].length) fail();
     if (body?.operation === "create") {
@@ -60,6 +61,24 @@ export function parseDeveloperConversationRequest(method, params, body) {
         },
       };
     }
+    if (body?.operation === "compact") {
+      exact(body, ["operation", "id", "expected_revision", "item_ids", "summary"]);
+      exact(body.summary, ["id", "content"]);
+      if (!Array.isArray(body.item_ids) || body.item_ids.length < 2 || body.item_ids.length > 25)
+        fail();
+      const ids = body.item_ids.map(id);
+      const summaryId = id(body.summary.id);
+      if (new Set(ids).size !== ids.length || ids.includes(summaryId)) fail();
+      return {
+        operation: "compact",
+        input: {
+          id: id(body.id),
+          expected_revision: revision(body.expected_revision),
+          item_ids: ids,
+          summary: { id: summaryId, content: text(body.summary.content, 8192) },
+        },
+      };
+    }
     if (body?.operation === "remove") {
       exact(body, ["operation", "id", "expected_revision", "item_id"]);
       return {
@@ -76,6 +95,22 @@ export function parseDeveloperConversationRequest(method, params, body) {
   if (method !== "GET" && method !== "DELETE") fail();
   const conversation = params.get("id");
   const item = params.get("item_id");
+  const page = params.get("page");
+  const snapshot = params.get("revision");
+  if (page !== null) {
+    if (method !== "GET" || item !== null) fail();
+    if (conversation === null) {
+      if (snapshot !== null || !/^[01]$/.test(page)) fail();
+      return { operation: "list_page", input: { page: Number(page) } };
+    }
+    if (!/^[0-3]$/.test(page) || snapshot === null || !/^(?:0|[1-9][0-9]{0,2})$/.test(snapshot))
+      fail();
+    return {
+      operation: "get_page",
+      input: { id: id(conversation), page: Number(page), revision: revision(Number(snapshot)) },
+    };
+  }
+  if (snapshot !== null) fail();
   if (conversation === null) {
     if (method !== "GET" || item !== null) fail();
     return { operation: "list", input: {} };

@@ -828,6 +828,28 @@ export class KovaGPT {
       create: (input, options) => conversationPost("create", input, options),
       append: (input, options) => conversationPost("append", input, options),
       remove: (input, options) => conversationPost("remove", input, options),
+      compact: (input, options) => conversationPost("compact", input, options),
+      listPage: async (page, { signal } = {}) => {
+        if (!Number.isInteger(page) || page < 0 || page > 1) fail("conversation_page_invalid");
+        return smallJson(await this.#request("conversations?page=" + page, { signal }), 131072);
+      },
+      items: async (id, { page = 0, revision, signal } = {}) => {
+        if (
+          !Number.isInteger(page) ||
+          page < 0 ||
+          page > 3 ||
+          !Number.isInteger(revision) ||
+          revision < 0 ||
+          revision > 200
+        )
+          fail("conversation_page_invalid");
+        return smallJson(
+          await this.#request(conversationPath(id) + "&page=" + page + "&revision=" + revision, {
+            signal,
+          }),
+          131072,
+        );
+      },
       list: async ({ signal } = {}) =>
         smallJson(await this.#request("conversations", { signal }), 131072),
       retrieve: async (id, { signal } = {}) =>

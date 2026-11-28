@@ -39,6 +39,11 @@ export async function handleDeveloperConversations(request: Request) {
         ? await readBoundedJsonObject(request, 16384, request.signal)
         : undefined,
     );
+    if (
+      ["compact", "get_page", "list_page"].includes(parsed.operation) &&
+      runtimeEnv("KOVA_DEVELOPER_CONVERSATION_COMPACTION_SCHEMA_READY") !== "true"
+    )
+      throw new Error("developer_conversation_unavailable");
     const result = await identity.db
       .rpc("manage_developer_conversations_v1", {
         p_owner: identity.ownerId,

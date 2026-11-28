@@ -338,6 +338,12 @@ const bodies = {
       item: obj({ id: uuid, role, content: str(8192) }),
     }),
     op("remove", { id: uuid, expected_revision: revision, item_id: uuid }),
+    op("compact", {
+      id: uuid,
+      expected_revision: revision,
+      item_ids: { ...arr(uuid, 25, 2), uniqueItems: true },
+      summary: obj({ id: uuid, content: str(8192) }),
+    }),
   ),
   agents: definition(
     obj({ name: str(160), model, instructions: str(8000), max_output_tokens: integer(1, 8192) }),
@@ -391,7 +397,7 @@ const query = {
     page: integer(0, 19),
     entry_id: vectorEntry.entry_id,
   },
-  conversations: { id: uuid, item_id: uuid },
+  conversations: { id: uuid, item_id: uuid, page: integer(0, 3), revision },
   agents: { id: uuid, version: integer(1, 20) },
   prompts: { id: uuid, version: integer(1, 20) },
   uploads: { id: uuid },
@@ -944,7 +950,25 @@ const resourceOutputs = {
     obj(skillFields),
   ),
   conversations: {
-    get: union(resourceList(obj(conversationFields)), conversationDetail, conversationItemEnvelope),
+    get: union(
+      resourceList(obj(conversationFields)),
+      conversationDetail,
+      conversationItemEnvelope,
+      obj({
+        object: { const: "list" },
+        data: arr(obj(conversationFields), 25, 0),
+        page: integer(0, 1),
+        has_more: boolean,
+      }),
+      obj({
+        object: { const: "conversation.items" },
+        conversation_id: uuid,
+        revision,
+        data: arr(conversationItemResponse, 25, 0),
+        page: integer(0, 3),
+        has_more: boolean,
+      }),
+    ),
     post: union(conversationItemEnvelope, conversationItemDeleted),
     created: conversationDetail,
     delete: deletedResource,

@@ -357,9 +357,9 @@ test("resource followups bind observed revisions, offsets and pagination without
   });
   assert.deepEqual(
     choices.map((x) => x.action),
-    ["append", "item", "remove", "delete"],
+    ["append", "items", "item", "remove", "delete"],
   );
-  assert.deepEqual(JSON.parse(choices[2].draft), { id, item_id: item, expected_revision: 5 });
+  assert.deepEqual(JSON.parse(choices[3].draft), { id, item_id: item, expected_revision: 5 });
   assert.equal(JSON.parse(choices[0].draft).item.id, item);
   assert.ok(resourceConsoleRequiresConfirmation("conversations", "remove"));
   const upload = {
@@ -439,5 +439,48 @@ test("resource followups bind observed revisions, offsets and pagination without
       (x) => x.action,
     ),
     ["detail", "cancel"],
+  );
+});
+
+test("conversation console compaction drafts oldest prefix and exact revision; page controls preserve snapshot", () => {
+  const a = "22222222-2222-4222-8222-222222222222",
+    b = "33333333-3333-4333-8333-333333333333";
+  const follow = resourceConsoleFollowups(
+    "conversations",
+    "detail",
+    "{}",
+    { object: "conversation", id, revision: 7, items: [{ id: a }, { id: b }] },
+    () => "44444444-4444-4444-8444-444444444444",
+  );
+  const compact = JSON.parse(follow.find((x) => x.action === "compact").draft);
+  assert.deepEqual(compact.item_ids, [a, b]);
+  assert.equal(compact.expected_revision, 7);
+  assert.equal(compact.summary.content, "");
+  assert.equal(resourceConsoleRequiresConfirmation("conversations", "compact"), true);
+  assert.equal(resourceConsoleMaySpend("conversations", "compact"), false);
+  const raw = JSON.stringify({ id, page: 1, revision: 7 });
+  const pages = resourceConsoleFollowups(
+    "conversations",
+    "items",
+    raw,
+    { object: "conversation.items", conversation_id: id, page: 1, revision: 7, has_more: true },
+    () => a,
+  );
+  assert.deepEqual(
+    pages.map((x) => JSON.parse(x.draft)),
+    [
+      { id, page: 0, revision: 7 },
+      { id, page: 2, revision: 7 },
+    ],
+  );
+  assert.deepEqual(
+    resourceConsoleFollowups(
+      "conversations",
+      "items",
+      raw,
+      { object: "conversation.items", conversation_id: id, page: 1, revision: 8, has_more: true },
+      () => a,
+    ),
+    [],
   );
 });

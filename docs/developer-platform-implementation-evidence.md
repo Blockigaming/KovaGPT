@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for resource followups and funding replay on base 189ea209a33abf20e142a73ad2d4d4a3d55a9fd5, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for bounded conversation compaction and pagination on base d4e633c3bb31cfc8a6968c11dd9c026b2f72ecfe, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 52; partial: 41; missing: 7. Total 100.
-- Verification: 36 targeted requirement-level tested; 1 prior CI verified; 53 narrower evidence; 10 unverified. Total 100.
+- Implemented: 53; partial: 40; missing: 7. Total 100.
+- Verification: 37 targeted requirement-level tested; 1 prior CI verified; 52 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Conversation compaction and pagination: 87 focused Node tests, 43 Python SDK tests, one targeted PostgreSQL lifecycle test and 12 migration/canonical-history tests passed; database references checked. Caller-provided summary replaces only the exact oldest active prefix at a matching revision, erases old text and retains bounded retry IDs; 25-item snapshot pages reject changed revisions. The 100-active-item, 200-revision and byte/expiry ceilings remain enforced; existing signed-quote expansion meters authoritative provider tokens for history plus new input. JS and Python sync/async SDKs, console and OpenAPI updated. R07 source coverage; forward migration uses observed UTC timestamp (CLI unavailable), remains separately gated pending exact-head replay. No inference or spending.
 
 - Resource followups and funding replay: 32 focused Node and PostgreSQL tests passed. Receipt-bound agent versions, conversation revisions, upload offsets, vector entry pages, batch/job/research lifecycle drafts; existing confirmation and key fences retained. Out-of-order dispute/refund notifications, duplicate events, stale leases and stale refund evidence tested against the actual funding SQL; one purchase, exact refund deltas, preserved holds and reconciled debt. R94 source test coverage; live processor qualification remains open. No payment dispatch or spending.
 
@@ -73,7 +75,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R04 | I | T | Bounded SSE framing, explicit native terminal status, duplicate/malformed/truncated receipt rejection, stable metered settlement on verified completion and uncertain early disconnect; SDK cancellation and terminal fixtures. |
 | R05 | I | T | developer-responses-policy and ingress; d1e5243 and d6de895 bind schemas, function arguments/results, scopes. |
 | R06 | I | T | Approved reasoning-effort discovery and exact quote validation, provider-reported reasoning tokens bounded by output and retained as non-additive measurement in usage and CSV; focused quote and receipt tests. Live provider qualification remains separate. |
-| R07 | P | F | Conversations, revision fences and retention tested in files-migration; compaction and complete token accounting pending. |
+| R07 | I | T | Project-owned conversations, revision-bound append/remove, atomic caller-supplied compaction with erased text and retry fences, metadata and exact-revision item pagination, bounded retention and authoritative token metering of expanded history. Database, ingress, SDK and console fixtures passed. |
 | R08 | P | F | Owned text attachments and bounded images exist; general document extraction and format coverage incomplete. |
 | R09 | P | F | Generation and edit policies/meters exist; model-specific streaming not complete. |
 | R10 | I | F | Embeddings route, bounded batch inputs and dimension checks; dc071f1 SDK/policy tests. |

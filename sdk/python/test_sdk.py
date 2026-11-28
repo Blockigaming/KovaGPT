@@ -348,6 +348,20 @@ class SDKTests(unittest.TestCase):
             self.client.conversation_item(ID, "../files")
         self.assertEqual(len(self.calls), 4)
 
+    def test_conversation_compaction_and_pages(self):
+        self.responses.extend(FakeResponse({}) for _ in range(3))
+        data = {"id": ID, "expected_revision": 2, "item_ids": [ID, "66666666-6666-4666-8666-666666666666"], "summary": {"id": "77777777-7777-4777-8777-777777777777", "content": "summary"}}
+        self.client.conversation_compact(data)
+        self.client.conversation_list_page(1)
+        self.client.conversation_items(ID, 3, 1)
+        self.assertEqual(json.loads(self.calls[0][2]), {**data, "operation": "compact"})
+        self.assertEqual(self.calls[1][1], "/api/v1/conversations?page=1")
+        self.assertEqual(self.calls[2][1], "/api/v1/conversations?id=" + ID + "&page=1&revision=3")
+        for page, revision in [(4,3),(0,201),(True,3)]:
+            with self.assertRaisesRegex(KovaError, "conversation_page_invalid"):
+                self.client.conversation_items(ID, revision, page)
+        self.assertEqual(len(self.calls), 3)
+
     def test_audio_transcription_quotes_and_dispatches_large_bounded_body(self):
         self.responses.extend([FakeResponse(quote()), FakeResponse({"text": "hello"})])
         data = {"model": "transcribe", "audio": "data:audio/wav;base64," + "A" * 80000}

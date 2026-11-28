@@ -453,6 +453,9 @@ test("developer conversations serialize revisions, retain retry fences and erase
   try {
     await f.db.exec("reset role");
     await f.db.exec(await readFile("supabase/pending/developer_conversations_v1.sql", "utf8"));
+    await f.db.exec(
+      await readFile("supabase/pending/developer_conversation_compaction_v1.sql", "utf8"),
+    );
     await f.db.exec("set role service_role");
     const run = async (operation, input, user = owner) =>
       (
@@ -499,6 +502,98 @@ test("developer conversations serialize revisions, retain retry fences and erase
       await f.db.query("select items from developer_conversation_export_records_v1")
     ).rows[0];
     assert.deepEqual(exported.items, [{ id: itemId, deleted: true }]);
+    const first = { id: otherItem, role: "user", content: "old secret one" };
+    const second = { id: id(53), role: "assistant", content: "old secret two" };
+    const newest = { id: id(54), role: "user", content: "retain newest" };
+    for (const [i, value] of [first, second, newest].entries())
+      await run("append", { id: conversation, expected_revision: i + 2, item: value });
+    const draft = {
+      id: conversation,
+      expected_revision: 5,
+      item_ids: [first.id, second.id],
+      summary: { id: id(55), content: "Caller summary" },
+    };
+    await assert.rejects(
+      run("compact", { ...draft, item_ids: [second.id, newest.id] }),
+      /conversation_conflict/,
+    );
+    await assert.rejects(run("compact", draft, other), /scope_required/);
+    const compacted = await run("compact", draft);
+    assert.equal(compacted.revision, 6);
+    assert.equal(compacted.item.role, "assistant");
+    assert.deepEqual((await run("get", { id: conversation })).items, [compacted.item, newest]);
+    assert.deepEqual(await run("compact", draft), compacted);
+    await assert.rejects(
+      run("compact", { ...draft, summary: { ...draft.summary, content: "changed" } }),
+      /conversation_conflict/,
+    );
+    await assert.rejects(
+      run("append", { id: conversation, expected_revision: 6, item: first }),
+      /conversation_conflict/,
+    );
+    assert.doesNotMatch(
+      JSON.stringify(
+        (await f.db.query("select items from developer_conversation_export_records_v1")).rows,
+      ),
+      /old secret/,
+    );
+    for (let i = 0; i < 25; i++)
+      await run("append", {
+        id: conversation,
+        expected_revision: 6 + i,
+        item: { id: id(100 + i), role: "user", content: "message " + i },
+      });
+    const page = await run("get_page", { id: conversation, page: 0, revision: 31 });
+    assert.equal(page.data.length, 25);
+    assert.equal(page.has_more, true);
+    const last = await run("get_page", { id: conversation, page: 1, revision: 31 });
+    assert.equal(last.data.length, 2);
+    assert.equal(last.has_more, false);
+    await assert.rejects(
+      run("get_page", { id: conversation, page: 1, revision: 30 }),
+      /conversation_conflict/,
+    );
+    assert.equal((await run("list_page", { page: 0 })).data[0].id, conversation);
+    assert.deepEqual((await run("list_page", { page: 1 })).data, []);
+    receiptFields(receiptSchema("conversations", "get").oneOf[4], page);
+    receiptFields(
+      receiptSchema("conversations", "get").oneOf[3],
+      await run("list_page", { page: 0 }),
+    );
+    // 100 active messages remains the server ceiling even with separate retry tombstones.
+    for (let i = 0; i < 73; i++)
+      await run("append", {
+        id: conversation,
+        expected_revision: 31 + i,
+        item: { id: id(200 + i), role: "user", content: "more " + i },
+      });
+    await assert.rejects(
+      run("append", {
+        id: conversation,
+        expected_revision: 104,
+        item: { id: id(300), role: "user", content: "over ceiling" },
+      }),
+      /conversation_quota_exceeded/,
+    );
+    const prefix = (await run("get", { id: conversation })).items.slice(0, 2).map((x) => x.id);
+    await run("compact", {
+      id: conversation,
+      expected_revision: 104,
+      item_ids: prefix,
+      summary: { id: id(301), content: "second summary" },
+    });
+    assert.equal(
+      (
+        await run("append", {
+          id: conversation,
+          expected_revision: 105,
+          item: { id: id(300), role: "user", content: "now within ceiling" },
+        })
+      ).revision,
+      106,
+    );
+    assert.equal((await run("get", { id: conversation })).items.length, 100);
+
     for (const role of ["anon", "authenticated"])
       assert.equal(
         (

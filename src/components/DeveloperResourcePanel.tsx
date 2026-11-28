@@ -217,6 +217,8 @@ export function DeveloperResourcePanel({
   const prepareFollowup = (next: (typeof followups)[number]) => {
     const draft = JSON.parse(next.draft);
     if (next.action === "test") draft.event_id = crypto.randomUUID();
+    if (section === "conversations" && next.action === "compact")
+      draft.summary.id = crypto.randomUUID();
     if (section === "conversations" && next.action === "append")
       draft.item.id = crypto.randomUUID();
     setAction(next.action);

@@ -387,6 +387,36 @@ test("conversation SDK keeps explicit revisions and validates item paths before 
   assert.equal(f.calls.length, 4);
 });
 
+test("conversation SDK exposes explicit compaction and revision-bound pages", async () => {
+  const id = "55555555-5555-4555-8555-555555555555";
+  const other = "66666666-6666-4666-8666-666666666666";
+  const summary = "77777777-7777-4777-8777-777777777777";
+  const f = fixture(() => Response.json({}));
+  const draft = {
+    id,
+    expected_revision: 2,
+    item_ids: [id, other],
+    summary: { id: summary, content: "summary" },
+  };
+  await f.client.conversations.compact(draft);
+  await f.client.conversations.listPage(1);
+  await f.client.conversations.items(id, { page: 1, revision: 3 });
+  assert.deepEqual(JSON.parse(f.calls[0].body), { ...draft, operation: "compact" });
+  assert.ok(f.calls[1].url.endsWith("conversations?page=1"));
+  assert.ok(f.calls[2].url.endsWith("conversations?id=" + id + "&page=1&revision=3"));
+  assert.ok(f.calls.every((call) => !call.headers["X-Kova-Quote"]));
+  await assert.rejects(
+    f.client.conversations.items(id, { page: 4, revision: 3 }),
+    /conversation_page_invalid/,
+  );
+  await assert.rejects(
+    f.client.conversations.items(id, { revision: 201 }),
+    /conversation_page_invalid/,
+  );
+  await assert.rejects(f.client.conversations.listPage(2), /conversation_page_invalid/);
+  assert.equal(f.calls.length, 3);
+});
+
 test("webhook verification authenticates the original bytes and rejects replay and tampering", () => {
   const input = {
     secret: "whsec_" + "a".repeat(43),

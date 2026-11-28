@@ -179,6 +179,14 @@ export const developerResourceSections = Object.freeze({
         item: { id: "", role: "user", content: "" },
       }),
       remove: post("Remove message", "remove", { id: "", expected_revision: 0, item_id: "" }),
+      listPage: get("List conversation page", { page: 0 }),
+      items: get("List messages at revision", { id: "", page: 0, revision: 0 }),
+      compact: post("Compact oldest messages", "compact", {
+        id: "",
+        expected_revision: 0,
+        item_ids: [],
+        summary: { id: "", content: "" },
+      }),
       delete: remove,
     },
   },
@@ -355,6 +363,7 @@ export function resourceConsoleTemplate(section, action, randomId) {
     for (const item of value.items) item.id = randomId();
   if (operation === "append" && value.item) value.item.id = randomId();
   if (operation === "test") value.event_id = randomId();
+  if (operation === "compact") value.summary.id = randomId();
   return JSON.stringify(value, null, 2);
 }
 
@@ -439,7 +448,21 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
           expected_revision: result.revision,
           item: { id: randomId(), role: "user", content: "" },
         });
-      if (Array.isArray(result.items))
+      if (Array.isArray(result.items)) {
+        if (result.items.length > 0) add("items", { id, page: 0, revision: result.revision });
+        if (result.revision < 200 && result.items.length >= 2) {
+          const ids = result.items.slice(0, 25).map((item) => item?.id);
+          if (
+            ids.every((id) => typeof id === "string" && uuid.test(id)) &&
+            new Set(ids).size === ids.length
+          )
+            add("compact", {
+              id,
+              expected_revision: result.revision,
+              item_ids: ids,
+              summary: { id: randomId(), content: "" },
+            });
+        }
         for (const item of result.items.slice(0, 100)) {
           if (typeof item?.id !== "string" || !uuid.test(item.id)) continue;
           add("item", { id, item_id: item.id });
@@ -449,7 +472,32 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
             choices[choices.length - 1].label += " (" + item.id + ")";
           }
         }
+      }
       add("delete", { id });
+    }
+  }
+  if (
+    section === "conversations" &&
+    action === "items" &&
+    result?.object === "conversation.items"
+  ) {
+    const draft = JSON.parse(raw);
+    if (
+      draft.id === result.conversation_id &&
+      draft.revision === result.revision &&
+      draft.page === result.page &&
+      Number.isInteger(draft.page) &&
+      draft.page >= 0 &&
+      draft.page <= 3
+    ) {
+      if (draft.page > 0) {
+        add("items", { ...draft, page: draft.page - 1 });
+        choices[choices.length - 1].label = "Previous message page";
+      }
+      if (draft.page < 3 && result.has_more === true) {
+        add("items", { ...draft, page: draft.page + 1 });
+        choices[choices.length - 1].label = "Next message page";
+      }
     }
   }
   if (
@@ -645,7 +693,11 @@ export function resourceConsoleRequest(section, action, raw) {
       ((key === "id" || key === "item_id") && (typeof value !== "string" || !uuid.test(value))) ||
       (key === "entry_id" && (typeof value !== "string" || !entryId.test(value))) ||
       (key === "version" && (!Number.isInteger(value) || value < 1 || value > 20)) ||
-      (key === "page" && (!Number.isInteger(value) || value < 0 || value > 19)) ||
+      (key === "page" &&
+        (!Number.isInteger(value) ||
+          value < 0 ||
+          value > (section === "conversations" ? (action === "listPage" ? 1 : 3) : 19))) ||
+      (key === "revision" && (!Number.isInteger(value) || value < 0 || value > 200)) ||
       ((key === "deliveries" || key === "entries") && value !== "true")
     )
       throw new Error("Invalid resource identifier or query.");
