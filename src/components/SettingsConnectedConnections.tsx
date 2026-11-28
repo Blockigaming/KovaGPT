@@ -10,22 +10,23 @@ export function SettingsConnectedConnections({ ownerId, onNavigate }: {
   onNavigate: () => void;
 }) {
   const { accounts, snapshot } = useComposerPluginConnections(ownerId, Boolean(ownerId));
+  const accountData = accounts.data;
   const connected = MASTER_PLUGIN_REVIEW_CATALOG.filter((entry) => {
     const id = entry.connector.id;
     if (["gmail", "google-drive", "google-calendar", "github"].includes(id)) {
       return composerPluginConnection(id, { userId: ownerId, authLoaded: Boolean(ownerId), snapshot }).connected;
     }
-    if (accounts.loading || accounts.error || !accounts.data) return false;
+    if (accounts.loading || accounts.error || !accountData) return false;
     const ids = id === "notion" ? [id, "notion-private"] : id === "ms-teams" ? [id, "ms-teams-messages"] : [id];
     return ids.some((key) => {
       const flow = CONNECTION_FLOWS[key];
       if (!flow) {
         return ["oura", "whoop"].includes(key) &&
-          accounts.data?.configuredProviders.some((provider) => provider.id === key) &&
-          accounts.data.accounts.some((account) => account.provider_id === key && account.status === "connected" && !account.deleted_at && (!account.token_expires_at || Date.parse(account.token_expires_at) > Date.now()));
+          accountData.configuredProviders.some((provider) => provider.id === key) &&
+          accountData.accounts.some((account) => account.provider_id === key && account.status === "connected" && !account.deleted_at && (!account.token_expires_at || Date.parse(account.token_expires_at) > Date.now()));
       }
-      return accounts.data?.configuredProviders.some((provider) => provider.id === flow.provider) &&
-        accounts.data.accounts.some((account) => canReadConnection(account, key));
+      return accountData.configuredProviders.some((provider) => provider.id === flow.provider) &&
+        accountData.accounts.some((account) => canReadConnection(account, key));
     });
   });
   const loading = accounts.loading || !snapshot || snapshot.loading;
