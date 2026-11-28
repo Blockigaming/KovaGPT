@@ -1,6 +1,6 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for bounded batch analysis cleanup on base 9b7024673cce9662ca6cbb3eeba619cdab18b03d, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for owner-scoped organization settings on base 0a97c180faac211e2aeb5dbe1bec4e6a83fc7a8e, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
@@ -11,6 +11,8 @@ Implementation: I = supported source implementation covers the named requirement
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Owner-scoped organization settings: 33 focused Node tests passed, including actual console HTTP handler, PostgreSQL authorization and audit fixture, and canonical migration checks. Selected organization display-name changes are persisted under existing owner/billing locks, reject cross-owner, lockdown and deletion-fenced requests, and create one redacted audit event only for an actual change. The console uses a separate schema-ready gate; no billing identity or permissions change. R35/R66/R67 remain partial pending comprehensive policy and audit views. Migration version uses observed UTC clock (CLI unavailable); full replay and browser qualification pending.
 
 - Bounded batch analysis cleanup: 68 focused Node tests passed, including actual ingress, metering, billing context, canonical history and PostgreSQL queue fixtures. Malformed receipts register up to 256 distinct typed IDs in one database operation, retain nonconflicting obligations even when a credential mismatch is detected, and attempt at most two synchronous deletions. Remaining IDs are recovered by existing maintenance; new analysis requires an additional batch-schema readiness gate. R19/R20/R95 remain incomplete; unobserved IDs, persistence failure and provider lifetime enforcement remain unresolved. No provider calls or spending. Migration version uses observed UTC clock (CLI unavailable); full replay pending.
 
@@ -145,7 +147,7 @@ Implementation: I = supported source implementation covers the named requirement
 | R64 | P | F | Scoped developer keys and rotation/revocation; service accounts and audit views incomplete. |
 | R65 | I | T | DeveloperCreditWallet, limits, funding and renewal controls, paginated payment history and verified redacted downloadable receipts including tax, refunds and reversals; 18 funding policy/database tests. Browser qualification pending. |
 | R66 | P | F | Security and scope enforcement exists; comprehensive configuration and audit history views missing. |
-| R67 | P | F | Workspace settings/limits; full organization policies/preferences view missing. |
+| R67 | P | F | Workspace settings/limits plus owner-scoped, audited organization display-name mutation and console form; full organization policies/preferences view missing. |
 | R68 | I | N | developers.index source and truthful preview entry links; full browser evidence not recorded. |
 | R69 | I | T | Runnable JS/Python server quickstart with actual bearer/discovery/quote/execute handler fixture, explicit quote approval, budget denial, no automatic retry and stable operation key; synthetic provider only, real billing deduplication tested separately. Live verification remains unauthorized. |
 | R70 | I | T | Every registered endpoint method exposes the current source contract and request templates, with authentication, status, response/error schemas, query variants and activation/pricing prerequisites. Nested provider parity remains R42. |

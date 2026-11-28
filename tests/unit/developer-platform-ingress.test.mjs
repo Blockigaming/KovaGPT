@@ -1245,3 +1245,42 @@ test("SDK quickstart exercises actual bearer auth, model discovery, signed quote
     [budget.idempotencyKey, budget.idempotencyKey],
   );
 });
+
+test("organization settings mutation requires the schema gate and authenticated owner", async () => {
+  const calls = [];
+  const accountId = "33333333-3333-4333-8333-333333333333";
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true" },
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { data: { accountId, name: args.p_name }, error: null };
+    },
+  });
+  globalThis[slot].owner = "owner-a";
+  const rename = (name) =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console", {
+        method: "POST",
+        headers: { "x-kova-expected-user": "owner-a", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "rename_organization",
+          accountId,
+          name,
+          ownerId: "untrusted",
+        }),
+      }),
+    );
+  assert.notEqual((await rename("New name")).status, 200);
+  globalThis[slot].env.KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY = "true";
+  assert.notEqual((await rename("bad\nname")).status, 200);
+  assert.equal(calls.length, 0);
+  const response = await rename(" New name ");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { accountId, name: "New name" });
+  assert.deepEqual(calls, [
+    {
+      name: "rename_developer_organization_v1",
+      args: { p_owner: "owner-a", p_account: accountId, p_name: "New name" },
+    },
+  ]);
+});

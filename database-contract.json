@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 247,
+  "migrationCount": 248,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -1004,6 +1004,7 @@
     "release_agent_lease",
     "release_browserbase_slot_with_quota",
     "release_project_storage_bytes",
+    "rename_developer_organization_v1",
     "renew_project_deletion",
     "renew_stale_project_file_cleanup",
     "renew_stale_project_file_cleanup",
@@ -2709,6 +2710,7 @@
     "execute on function public.release_agent_lease(uuid, text) to service_role",
     "execute on function public.release_agent_lease(uuid,text) to service_role",
     "execute on function public.release_browserbase_slot_with_quota(uuid, uuid, boolean) to service_role",
+    "execute on function public.rename_developer_organization_v1(uuid,uuid,text) to service_role",
     "execute on function public.reserve_account_storage_artifact(uuid,uuid,uuid,text,text),\n  public.settle_account_storage_artifact(uuid,uuid,uuid,text,text), public.retire_account_storage_artifact(uuid,uuid,uuid,text,text),\n  public.prepare_account_storage_artifact_deletion(uuid), public.claim_account_storage_artifact_cleanup(uuid,integer),\n  public.record_account_storage_artifact_cleanup(uuid) to service_role",
     "execute on function public.reserve_developer_api_credit(uuid,text,uuid,numeric) to service_role",
     "execute on function public.resolve_workflow_skill(uuid, uuid, uuid) to service_role",
@@ -3478,6 +3480,7 @@
     "all on function public.release_agent_lease(uuid, text)\n  from public, anon, authenticated",
     "all on function public.release_agent_lease(uuid,text) from public, anon, authenticated",
     "all on function public.release_browserbase_slot_with_quota(uuid, uuid, boolean) from public, anon, authenticated",
+    "all on function public.rename_developer_organization_v1(uuid,uuid,text) from public,anon,authenticated",
     "all on function public.reserve_account_storage_artifact(uuid,uuid,uuid,text,text),\n  public.settle_account_storage_artifact(uuid,uuid,uuid,text,text), public.retire_account_storage_artifact(uuid,uuid,uuid,text,text),\n  public.prepare_account_storage_artifact_deletion(uuid), public.claim_account_storage_artifact_cleanup(uuid,integer),\n  public.record_account_storage_artifact_cleanup(uuid), kova_private.fence_library_item_account_deletion()\n  from public, anon, authenticated",
     "all on function public.reserve_developer_api_credit(uuid,text,uuid,numeric) from public,anon,authenticated",
     "all on function public.resolve_workflow_skill(uuid, uuid, uuid)\n  from public, anon, authenticated",
@@ -4392,5 +4395,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "aa6b96423d1e97cef60fe0299428a8cf654c29a2b7d618db6d16df6547793689"
+  "sha256": "1a1c898cfd546fbdf955637411b364946e6e598662433519253f6c424938493a"
 }

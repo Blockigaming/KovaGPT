@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 247,
-  "latest": "20261128185254_developer_analysis_cleanup_batch_v2.sql",
+  "count": 248,
+  "latest": "20261128185450_developer_organization_settings_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5115,6 +5115,20 @@
       "sha256": "2caa8e919037302c5ed8e531920994cb3dcc8e27442063070a4825b8a516e6c3",
       "tables": [],
       "functions": ["enqueue_developer_analysis_cleanup_batch_v2"],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 248,
+      "filename": "20261128185450_developer_organization_settings_v1.sql",
+      "timestamp": "20261128185450",
+      "sha256": "705fbb08ba3fbad1af2beadf8597b81050a5872108c9cf24ff63c1d315adbe66",
+      "tables": [],
+      "functions": ["rename_developer_organization_v1"],
       "destructive": false,
       "dataBackfill": true,
       "reversible": false,

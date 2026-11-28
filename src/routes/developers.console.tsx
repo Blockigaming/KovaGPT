@@ -100,6 +100,7 @@ function downloadUsageCsv(rows: Row[], filename: string) {
 type ConsoleData = {
   enabled: boolean;
   workspaceV2?: boolean;
+  organizationSettings?: boolean;
   moderationEnabled?: boolean;
   transcriptionEnabled?: boolean;
   speechEnabled?: boolean;
@@ -987,6 +988,47 @@ function OwnedDeveloperConsole({
                   Open KovaGPT
                 </Link>
               </article>
+              {data?.organizationSettings && account && (
+                <article className="space-y-3 border-b border-border pb-6">
+                  <h2 className="font-semibold">Organization</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Change the selected organization's display name. Billing identity and
+                    permissions are unchanged.
+                  </p>
+                  <form
+                    key={
+                      account +
+                      ":" +
+                      String(data.accounts.find((row) => row.account_id === account)?.name ?? "")
+                    }
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void mutate({
+                        operation: "rename_organization",
+                        accountId: account,
+                        name: new FormData(event.currentTarget).get("organizationName"),
+                      });
+                    }}
+                  >
+                    <label className="min-w-0 flex-1 space-y-1 text-sm">
+                      Display name
+                      <Input
+                        name="organizationName"
+                        required
+                        maxLength={80}
+                        defaultValue={String(
+                          data.accounts.find((row) => row.account_id === account)?.name ?? "",
+                        )}
+                        disabled={busy}
+                      />
+                    </label>
+                    <Button type="submit" disabled={busy}>
+                      Save name
+                    </Button>
+                  </form>
+                </article>
+              )}
               <article className="space-y-3 border-b border-border pb-6">
                 <h2 className="font-semibold">Spending and security</h2>
                 <p className="text-sm text-muted-foreground">

@@ -1349,6 +1349,8 @@ export async function handleDeveloperConsole(request: Request) {
   if (rateError) return developerFailure(rateError);
   const db = developerDatabase();
   const workspaceV2 = runtimeEnv("KOVA_DEVELOPER_WORKSPACE_V2") === "true";
+  const organizationSettings =
+    workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY") === "true";
   try {
     if (request.method === "GET") {
       const params = new URL(request.url).searchParams;
@@ -1452,6 +1454,7 @@ export async function handleDeveloperConsole(request: Request) {
         return developerJson({
           enabled: developerEnabled(),
           workspaceV2,
+          organizationSettings,
           moderationEnabled: developerModerationEnabled(),
           transcriptionEnabled: developerTranscriptionEnabled(),
           speechEnabled: developerSpeechEnabled(),
@@ -1608,6 +1611,7 @@ export async function handleDeveloperConsole(request: Request) {
       return developerJson({
         enabled: developerEnabled(),
         workspaceV2,
+        organizationSettings,
         moderationEnabled: developerModerationEnabled(),
         transcriptionEnabled: developerTranscriptionEnabled(),
         speechEnabled: developerSpeechEnabled(),
@@ -1662,6 +1666,26 @@ export async function handleDeveloperConsole(request: Request) {
         throw new Error("developer_credit_legacy_reconciliation_required");
       if (wallet.error) throw new Error("developer_storage_unavailable");
       return developerJson({ enabled: true, wallet: wallet.data, page: 0 });
+    }
+    if (operation === "rename_organization") {
+      if (!organizationSettings) throw new Error("developer_workspace_upgrade_unavailable");
+      if (
+        typeof body.name !== "string" ||
+        !body.name.trim() ||
+        body.name.length > 80 ||
+        /[\x00-\x1f\x7f]/.test(body.name)
+      )
+        throw new Error("developer_input_invalid");
+      const result = await db
+        .rpc("rename_developer_organization_v1", {
+          p_owner: caller.userId,
+          p_account: developerUuid(body.accountId),
+          p_name: body.name.trim(),
+        })
+        .abortSignal(AbortSignal.timeout(10000));
+      if (result.error?.code === "42501") throw new Error("developer_owner_required");
+      if (result.error || !result.data) throw new Error("developer_change_unavailable");
+      return developerJson(result.data);
     }
     let input: Record<string, unknown>;
     let secret: string | undefined;
