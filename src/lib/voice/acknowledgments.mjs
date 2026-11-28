@@ -149,7 +149,11 @@ export function createAckCache({ fetchImpl = fetch } = {}) {
             const bytes = new Uint8Array(await response.arrayBuffer());
             if (!bytes.byteLength || bytes.byteLength > 256 * 1024) return null;
             // 128 kbps MP3 is 16000 bytes per second.
-            return { bytes, durationMs: Math.round((bytes.byteLength / 16000) * 1000) };
+            return {
+              bytes,
+              durationMs: Math.round((bytes.byteLength / 16000) * 1000),
+              text: ACK_VARIANTS[kind][variant].text,
+            };
           })
           .catch(() => null),
       );

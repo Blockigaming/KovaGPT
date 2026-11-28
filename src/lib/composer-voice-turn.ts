@@ -21,6 +21,8 @@ export type VoiceSegmentEvent = {
 
 /** Live signals from the chat stream used to start speech early and cover real delays. */
 export type VoiceTurnEvents = {
+  /** Bind spoken feedback to the exact assistant message, not to signed answer content. */
+  onAcknowledgmentTarget?: (record: (text: string) => void) => void;
   /** Every raw stream delta; validated and used by the lazily loaded voice module. */
   onStream?: (delta: Record<string, unknown> | undefined) => void;
 };

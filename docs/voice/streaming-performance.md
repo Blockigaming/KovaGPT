@@ -57,7 +57,10 @@ The catalog contains 259 distinct phrases per configured voice: 86 search, 85 re
 general delay acknowledgments. This includes "Let me look more into that." The additional 200 transitions are complete delay utterances, so an unfinished connective cannot
 be joined to an unrelated answer. Search clips require an actual running search/source activity.
 Source attribution such as “According to [source]” is generated within the signed answer using
-the evidence available to the model, not spliced into it. Clips rotate within
+the evidence available to the model, not spliced into it. When a prerecorded clip actually begins
+playing, its exact text is recorded in the Voice session transcript and the corresponding saved
+assistant message's display metadata. The original answer remains unchanged for receipt verification,
+read-aloud authorization and future model context. Missing or unplayed clips are not transcribed. Clips rotate within
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests

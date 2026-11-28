@@ -24,6 +24,7 @@ export function createStreamingVoicePlayback(options: {
   now?: () => number;
   onState?: (state: "loading" | "playing" | "idle" | "error", code?: string) => void;
   onEnded?: () => void;
+  onAcknowledgment?: (text: string) => void;
   onLevel?: (level: number) => void;
 }): {
   begin(): void;

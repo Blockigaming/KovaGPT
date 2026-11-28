@@ -1,3 +1,4 @@
+import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import { normalizeResponseFollowups } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
@@ -192,6 +193,11 @@ export function normalizeChatHistory(value, ownerId) {
           throw new Error("chat_history_invalid");
         item.voiceModelReceipt = message.voiceModelReceipt;
       }
+      const spoken =
+        message.role === "assistant"
+          ? normalizeVoiceAcknowledgment(message.voiceAcknowledgment)
+          : undefined;
+      if (spoken) item.voiceAcknowledgment = spoken;
       const followups =
         message.role === "assistant" ? normalizeResponseFollowups(message.followups) : [];
       if (followups.length) item.followups = followups;

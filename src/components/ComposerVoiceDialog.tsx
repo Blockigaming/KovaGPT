@@ -738,6 +738,7 @@ export function ComposerVoiceDialog({
   // request and server; nothing here selects or downgrades them.
   const startStreamingSpeech = (scope: OperationScope) => {
     let words = 0;
+    let recordAcknowledgment: ((text: string) => void) | undefined;
     const playback = createStreamingVoicePlayback({
       ownerId: scope.userId,
       voiceId: scope.voiceId,
@@ -746,6 +747,11 @@ export function ComposerVoiceDialog({
       // The playback engine suppresses it if actual answer audio is ready.
       ackCache,
       tracker: latencyTracker,
+      onAcknowledgment: (text) => {
+        if (!isCurrent(scope) || voicePlayback.current !== playback) return;
+        setVoiceLog((log) => [...log.slice(-49), { speaker: "Kova", text, at: Date.now() }]);
+        recordAcknowledgment?.(text);
+      },
       // MediaSource streams MP3 where available; otherwise (iPhone) segments are
       // decoded and scheduled with Web Audio on a context unlocked by the tap.
       createSink: (options) =>
@@ -794,6 +800,9 @@ export function ComposerVoiceDialog({
     return {
       playback,
       events: {
+        onAcknowledgmentTarget: (record: (text: string) => void) => {
+          recordAcknowledgment = record;
+        },
         onStream: (delta: Record<string, unknown> | undefined) => {
           const segment = parseVoiceSegment(delta);
           if (segment) {

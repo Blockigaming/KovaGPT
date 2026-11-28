@@ -69,6 +69,7 @@ export function createStreamingVoicePlayback({
   now = () => performance.now(),
   onState = () => {},
   onEnded = () => {},
+  onAcknowledgment = () => {},
   onLevel,
 }) {
   let controller = null;
@@ -85,6 +86,8 @@ export function createStreamingVoicePlayback({
   let wroteAnything = false;
   let ackAudibleAt = null;
   let ackDurationMs = 0;
+  let acknowledgmentText = null;
+  let acknowledgmentReported = false;
   let realDispatched = false;
   let realAudioReady = false;
   let substantiveMarked = false;
@@ -241,9 +244,11 @@ export function createStreamingVoicePlayback({
     timer = null;
     const kind = policy.due();
     if (!kind || !live || realAudioReady || !ackCache) return;
+    const epoch = controller;
     const clip = await ackCache.get(voiceId, kind);
     // Real audio may have arrived while the clip loaded; then skip it.
-    if (!clip || !live || realAudioReady || wroteAnything) return;
+    if (!clip || !live || controller !== epoch || realAudioReady || wroteAnything) return;
+    acknowledgmentText = typeof clip.text === "string" ? clip.text : null;
     wroteAnything = true;
     ackDurationMs = clip.durationMs;
     ackAudibleAt = now();
@@ -290,6 +295,8 @@ export function createStreamingVoicePlayback({
       pumping = false;
       wroteAnything = false;
       ackAudibleAt = null;
+      acknowledgmentText = null;
+      acknowledgmentReported = false;
       realDispatched = false;
       realAudioReady = false;
       substantiveMarked = false;
@@ -303,6 +310,10 @@ export function createStreamingVoicePlayback({
         onPlaying: () => {
           if (!live) return;
           sinkPlaying = true;
+          if (acknowledgmentText && !acknowledgmentReported) {
+            acknowledgmentReported = true;
+            onAcknowledgment(acknowledgmentText);
+          }
           const substantive = ackAudibleAt === null && realDispatched;
           tracker?.audible({ substantive });
           if (substantive) substantiveMarked = true;

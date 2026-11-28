@@ -656,3 +656,40 @@ test("expanded delay transitions are complete utterances without dangling attrib
     assert.doesNotMatch(text, /according to|\[|\]|___/iu);
   }
 });
+
+test("the exact prerecorded phrase is reported only when playback starts", async () => {
+  const spoken = [];
+  let due;
+  let sinkEvents;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "owner-1",
+    voiceId: "jessica",
+    ackCache: {
+      async get() {
+        return {
+          bytes: new Uint8Array(16000),
+          durationMs: 1000,
+          text: "Hmm, let me see.",
+        };
+      },
+    },
+    onAcknowledgment: (text) => spoken.push(text),
+    setTimer(fn) {
+      due = fn;
+      return 1;
+    },
+    clearTimer() {},
+    createSink: (events) => {
+      sinkEvents = events;
+      return { async write() {}, async end() {}, dispose() {} };
+    },
+  });
+  playback.begin();
+  due();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(spoken, []);
+  sinkEvents.onPlaying();
+  sinkEvents.onPlaying();
+  assert.deepEqual(spoken, ["Hmm, let me see."]);
+  playback.stop();
+});

@@ -1,4 +1,4 @@
-import { createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
+import { classifyVoiceDelay, createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
 import { createBargeInDetector } from "../../src/lib/voice/barge-in.mjs";
 import {
   createStreamingVoicePlayback,
@@ -315,7 +315,7 @@ function fixture(initial = {}, options = {}) {
       safeBrowserStorage: (area) => principalStorage.safeBrowserStorage(area, fakeWindow),
     },
     "@/lib/voice/speech-pause.mjs": { createVoiceSilenceGate },
-    "@/lib/voice/acknowledgments.mjs": { createAckCache },
+    "@/lib/voice/acknowledgments.mjs": { classifyVoiceDelay, createAckCache },
     "@/lib/voice/barge-in.mjs": { createBargeInDetector },
     "@/lib/voice/streaming-playback.mjs": {
       createStreamingVoicePlayback: options.streamingPlayback ?? createStreamingVoicePlayback,
