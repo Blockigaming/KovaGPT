@@ -199,7 +199,10 @@
 .kova-inbox-list li:hover,
 .kova-inbox-list li:focus-within {
   z-index: 1;
-  box-shadow: inset 1px 0 var(--mail-line), inset -1px 0 var(--mail-line), 0 2px 4px #0002;
+  box-shadow:
+    inset 1px 0 var(--mail-line),
+    inset -1px 0 var(--mail-line),
+    0 2px 4px #0002;
 }
 .kova-inbox-row {
   display: grid;
