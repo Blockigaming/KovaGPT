@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Trust the checked-out workspace in the browser container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Format candidate and record exact patch
         run: |
