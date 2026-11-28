@@ -13,6 +13,39 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 
 const CHANGED = "kova:usage-alerts-changed";
+
+function validAlertSettings(
+  value: UsageAlertSettings | null | undefined,
+): value is UsageAlertSettings {
+  return Boolean(
+    value &&
+      typeof value.warningEnabled === "boolean" &&
+      Number.isInteger(value.warningPercent) &&
+      value.warningPercent >= 1 &&
+      value.warningPercent <= 99 &&
+      typeof value.limitEnabled === "boolean" &&
+      Array.isArray(value.dismissed) &&
+      value.dismissed.every((key) => typeof key === "string"),
+  );
+}
+
+function validUsage(value: PlanUsageDto | null | undefined): value is PlanUsageDto {
+  return Boolean(
+    value &&
+      ["free", "plus", "pro"].includes(value.tier) &&
+      Array.isArray(value.windows) &&
+      value.windows.every(
+        (window) =>
+          window &&
+          typeof window.id === "string" &&
+          typeof window.start === "string" &&
+          (window.costPercentUsed === null ||
+            (Number.isFinite(window.costPercentUsed) &&
+              window.costPercentUsed >= 0 &&
+              window.costPercentUsed <= 100)),
+      ),
+  );
+}
 type Meter = { id: string; label: string; percent: number; window: string; detail: string };
 function meters(usage: PlanUsageDto): Meter[] {
   const values: Meter[] = usage.windows.flatMap((window) =>
@@ -38,7 +71,8 @@ function meters(usage: PlanUsageDto): Meter[] {
     ["images", "Daily image usage", usage.images, DAILY_IMAGE_LIMIT_BY_TIER[usage.tier]],
     ["uploads", "Daily upload usage", usage.uploads, DAILY_UPLOAD_LIMIT_BY_TIER[usage.tier]],
   ] as const) {
-    if (count === null || !Number.isFinite(cap) || cap <= 0) continue;
+    if (count === null || !Number.isFinite(count) || count < 0 || !Number.isFinite(cap) || cap <= 0)
+      continue;
     const percent = Math.min(100, Math.floor((count * 100) / cap));
     values.push({
       id,
@@ -71,7 +105,9 @@ export function UsageAlerts({ ownerId, activity }: { ownerId: string; activity: 
         read({ data: { ownerId } }),
         usageRead({ data: { ownerId } }),
       ]);
-      if (ticket === generation.current && !mutation.current) setSnapshot({ settings, usage });
+      if (ticket === generation.current && !mutation.current) {
+        setSnapshot(validAlertSettings(settings) && validUsage(usage) ? { settings, usage } : null);
+      }
     } catch {
       if (ticket === generation.current && !mutation.current) setSnapshot(null);
     }
@@ -117,6 +153,7 @@ export function UsageAlerts({ ownerId, activity }: { ownerId: string; activity: 
     setError("");
     try {
       const next = await update({ data: { ownerId, change: { kind: "dismiss", key } } });
+      if (!validAlertSettings(next)) throw new Error("Usage alert preferences were not verified.");
       if (ticket === generation.current)
         setSnapshot((previous) => (previous ? { ...previous, settings: next } : previous));
     } catch {
@@ -178,6 +215,7 @@ export function UsageAlertPreferences({ ownerId }: { ownerId: string }) {
     setError("");
     try {
       const next = await read({ data: { ownerId } });
+      if (!validAlertSettings(next)) throw new Error("Usage alert preferences were not verified.");
       if (mounted.current) {
         setSettings(next);
         setPercent(String(next.warningPercent));
@@ -216,6 +254,7 @@ export function UsageAlertPreferences({ ownerId }: { ownerId: string }) {
           },
         },
       });
+      if (!validAlertSettings(next)) throw new Error("Usage alert preferences were not verified.");
       if (mounted.current) {
         setSettings(next);
         window.dispatchEvent(new Event(CHANGED));
