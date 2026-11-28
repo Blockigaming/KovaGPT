@@ -14,6 +14,64 @@ import {
 import { developerUuid, developerRequestKey } from "./developer-platform-policy.mjs";
 import { developerFileUpload, readDeveloperMultipartFile } from "./developer-file-policy.mjs";
 
+// The RPC enforces ownership and mutation authorization. Recheck its scoped
+// receipt and project only the public contract before any serialization.
+function publicFileReceipt(
+  operation: string,
+  data: unknown,
+  ownerId: string,
+  projectId: string | null,
+  input: Record<string, unknown>,
+) {
+  const unavailable = (): never => {
+    throw new Error("developer_file_unavailable");
+  };
+  const object = (value: unknown): Record<string, unknown> => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return unavailable();
+    return value as Record<string, unknown>;
+  };
+  const receipt = object(data);
+  if (operation === "delete") {
+    if (receipt.id !== input.id || receipt.deleted !== true) return unavailable();
+    return { id: receipt.id, deleted: true };
+  }
+  const fields = [
+    "id", "project_id", "filename", "mime_type", "byte_size", "content_digest",
+    "created_at", "expires_at",
+  ];
+  const record = (value: unknown, content = false) => {
+    const row = object(value);
+    if (
+      typeof row.id !== "string" ||
+      typeof row.project_id !== "string" ||
+      (projectId !== null && row.project_id !== projectId) ||
+      (Object.hasOwn(row, "owner_id") && row.owner_id !== ownerId) ||
+      (input.id !== undefined && row.id !== input.id)
+    ) return unavailable();
+    return Object.fromEntries(
+      [...fields, ...(content ? ["content"] : [])]
+        .filter((field) => Object.hasOwn(row, field))
+        .map((field) => [field, row[field]]),
+    );
+  };
+  if (operation === "list") {
+    if (
+      !Array.isArray(receipt.data) || receipt.data.length > 25 ||
+      receipt.page !== input.page || typeof receipt.hasMore !== "boolean" ||
+      receipt.maximumFiles !== 100 || receipt.maximumBytes !== 2097152
+    ) return unavailable();
+    return {
+      data: receipt.data.map((row) => record(row)),
+      page: receipt.page,
+      hasMore: receipt.hasMore,
+      maximumFiles: receipt.maximumFiles,
+      maximumBytes: receipt.maximumBytes,
+    };
+  }
+  if (operation !== "create" && operation !== "get") return unavailable();
+  return record(receipt, operation === "get");
+}
+
 export async function handleDeveloperFiles(request: Request, ownerConsole = false) {
   try {
     let ownerId: string,
@@ -106,7 +164,10 @@ export async function handleDeveloperFiles(request: Request, ownerConsole = fals
       )?.[0];
       throw new Error(known ?? "developer_file_unavailable");
     }
-    return developerJson(result.data, operation === "create" ? 201 : 200);
+    return developerJson(
+      publicFileReceipt(operation, result.data, ownerId, projectId, input),
+      operation === "create" ? 201 : 200,
+    );
   } catch (error) {
     return developerFailure(error);
   }

@@ -14,7 +14,19 @@ async function fixture(modulePath = "developer-files.server.ts") {
     rpc: (name, args) => ({
       abortSignal: async () => {
         state.calls.push({ name, args });
-        return { data: state.rows ?? { id: file, deleted: true }, error: null };
+        const receipt =
+          args.p_operation === "delete"
+            ? { id: file, deleted: true }
+            : args.p_operation === "list"
+              ? {
+                  data: [],
+                  page: args.p_input.page,
+                  hasMore: false,
+                  maximumFiles: 100,
+                  maximumBytes: 2097152,
+                }
+              : { id: file, project_id: project };
+        return { data: state.rows ?? receipt, error: null };
       },
     }),
   };
