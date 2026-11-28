@@ -138,9 +138,9 @@ test("settings does not expose local switches for unenforced email, family, or l
 test("Settings delegates connector lifecycle to the server-backed Apps surface", () => {
   const settings = read("src/components/SettingsDialog.tsx");
 
-  assert.match(settings, /to="\/apps"/);
   assert.match(settings, /onClick=\{\(\) => onOpenChange\(false\)\}/);
   const connections = read("src/components/SettingsConnectedConnections.tsx");
+  assert.match(connections, /to="\/apps"/);
   assert.match(
     settings,
     /<SettingsConnectedConnections ownerId=\{userKey\} onNavigate=\{closeForNavigation\}/,

@@ -44,7 +44,7 @@ function fixture() {
     isCurrentRetryScope: () => generation === issuedGeneration,
     activeIdRef: { current: "chat" },
     nextConvId: "chat",
-    inFlightRef: { current: false },
+    hasActiveGeneration: () => false,
     retryTimerRef: { current: null },
     retryActionEpochRef: { current: new Map([["chat", 0]]) },
     retryActionEpoch: 0,
