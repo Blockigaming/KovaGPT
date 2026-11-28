@@ -205,6 +205,8 @@ async function fixture(options = {}) {
       return 'const developerResponses=(body)=>globalThis[Symbol.for("kova.developer-ingress-test")].provider(body),developerDecisions=developerResponses,developerAnalysis=developerResponses,developerComputerUse=developerResponses,deleteDeveloperAnalysisContainer=async()=>{},developerModerations=developerResponses,developerTranscriptions=developerResponses,embeddings=developerResponses,imageGenerations=developerResponses,imageEdits=developerResponses,getAiProviderConfig=()=>globalThis[Symbol.for("kova.developer-ingress-test")].providerConfig,providerModelId=(model)=>model;';
     if (path === "./developer-browser.server")
       return 'const developerBrowserEnabled=()=>false,assertDeveloperBrowserAuthority=async()=>{throw Error("developer_browser_unavailable")},runDeveloperBrowser=async()=>{throw Error("developer_browser_unavailable")};';
+    if (path === "./developer-analysis-cleanup.server")
+      return 'const prepareDeveloperAnalysisCleanup=()=>globalThis[Symbol.for("kova.developer-ingress-test")].prepareCleanup();';
     if (path === "./developer-billing.server")
       return 'const withDeveloperBilling=(identity,callback)=>globalThis[Symbol.for("kova.developer-ingress-test")].billing(identity,callback),meterProviderRequest=async()=>{throw Error("developer_browser_unavailable")};';
     return "";
@@ -947,7 +949,11 @@ test("structured background response authorizations bind every function argument
 
 test("analysis file quotes bind expanded data and require the same ownership and settlement path", async () => {
   const f = await fixture({
-    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true", KOVA_DEVELOPER_ANALYSIS_ENABLED: "true" },
+    env: {
+      KOVA_DEVELOPER_WORKSPACE_V2: "true",
+      KOVA_DEVELOPER_ANALYSIS_ENABLED: "true",
+      KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY: "true",
+    },
     providerConfig: { provider: "openai", configured: true, capabilities: ["file_analysis"] },
   });
   f.identity.capabilities = ["file_analysis", "files"];
@@ -1021,6 +1027,14 @@ test("analysis file quotes bind expanded data and require the same ownership and
     });
   };
   const request = { ...f.input, file_ids: [id] };
+  const cleanup = [];
+  globalThis[slot].prepareCleanup = async () => (container) => cleanup.push(container);
+  globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY = "false";
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "analysis", request),
+    /analysis_unavailable/,
+  );
+  globalThis[slot].env.KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY = "true";
   const quote = await f.module.developerQuote(f.identity, "analysis", request);
   assert.equal(quote.expiresAt, expiresAt);
   content = "A,2";
@@ -1037,6 +1051,15 @@ test("analysis file quotes bind expanded data and require the same ownership and
   );
   assert.equal(f.state.calls.length, 0);
   f.identity.capabilities = ["file_analysis", "files"];
+  globalThis[slot].prepareCleanup = async () => {
+    throw Error("developer_analysis_cleanup_unavailable");
+  };
+  await assert.rejects(
+    f.module.executeDeveloper(f.identity, "analysis", request, "analysis-retry", quote.quoteToken),
+    /cleanup_unavailable/,
+  );
+  assert.equal(f.state.calls.length, 0);
+  globalThis[slot].prepareCleanup = async () => (container) => cleanup.push(container);
   const result = await (
     await f.module.executeDeveloper(
       f.identity,
@@ -1046,6 +1069,7 @@ test("analysis file quotes bind expanded data and require the same ownership and
       quote.quoteToken,
     )
   ).json();
+  assert.deepEqual(cleanup, ["cntr_test"]);
   assert.equal(result.text, "Result.");
   assert.equal(result.usage.container_1g_sessions, 1);
   assert.equal(JSON.parse(f.state.calls[0].input).attachments[0].content, "A,1");

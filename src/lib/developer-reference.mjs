@@ -143,7 +143,7 @@ export const DEVELOPER_ENDPOINTS = [
     "analysis",
     "POST",
     "Supply model, text input up to 16,000 bytes, and max_output_tokens from 1 to 2,048. Optionally supply one to four project-owned text file_ids, requiring files scope; the expanded input must also fit 16,000 bytes. Quote analysis with file_analysis scope.",
-    "The gated adapter uses one automatic network-disabled 1 GB container and one tool call, returns bounded text, and cleans up the observed container. File contents are included as bounded untrusted text input, not mounted files. Persistent containers and hosted shell are not exposed.",
+    "The gated adapter uses one automatic network-disabled 1 GB container and one tool call, returns bounded text only after confirmed deletion of the observed container. Known IDs are registered in a credential-bound retry queue before deletion; overdue or mismatched cleanup obligations block new analysis. File contents are included as bounded untrusted text input, not mounted files. Persistent containers and hosted shell are not exposed.",
   ),
   endpoint(
     "browser",
@@ -604,7 +604,7 @@ const expandedGuides = {
       body: "Approved provider adapters send the input needed for the selected capability. External systems have their own policies and may retain data; disabling optional provider storage is not a universal zero-retention commitment.",
       points: [
         "Responses, image, audio, embedding, moderation, search and realtime requests can disclose the submitted content to the selected approved processor. Use only content you are authorized to send.",
-        "Isolated analysis uses one bounded automatic container and attempts cleanup of identified containers; persistent storage and guaranteed provider deletion are not asserted. Browser sessions may disclose approved navigation or page content to browser and model providers.",
+        "Isolated analysis uses one bounded automatic container and uses a durable retry queue for identified containers; IDs lost before observation or durable registration may be unrecoverable. Persistent storage and guaranteed provider deletion are not asserted. Browser sessions may disclose approved navigation or page content to browser and model providers.",
         "Reviewed remote MCP reads send the explicitly approved query to the bound external tool. Credentials stay server-side and the response is bounded; a read can still expose query information to the external service.",
         "Treat project bearer keys, short-lived session secrets and webhook signing secrets as credentials. Keep them out of logs and browsers; revoke or rotate when exposed.",
         "Usage and payment records are separately retained for accounting and reconciliation. The owner console projects customer-visible metadata and redacts provider identifiers, input payloads and internal costs. Resource deletion or account erasure does not promise deletion of legally required financial records.",

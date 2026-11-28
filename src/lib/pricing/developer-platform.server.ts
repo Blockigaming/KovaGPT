@@ -18,7 +18,6 @@ import {
   developerResponses,
   developerAnalysis,
   developerComputerUse,
-  deleteDeveloperAnalysisContainer,
   developerModerations,
   developerTranscriptions,
   developerDecisions,
@@ -54,6 +53,7 @@ import { normalizeDeveloperOperation } from "./developer-api-aliases.mjs";
 import { developerChatCompletion } from "./developer-chat-compat.mjs";
 import { readDeveloperDecisionResponse } from "./developer-decisions-policy.mjs";
 import { readDeveloperAnalysisResponse } from "./developer-analysis-policy.mjs";
+import { prepareDeveloperAnalysisCleanup } from "./developer-analysis-cleanup.server";
 import { readDeveloperComputerResponse } from "./developer-computer-policy.mjs";
 import {
   BROWSER_MODEL,
@@ -183,7 +183,8 @@ function developerDecisionsEnabled() {
 function developerAnalysisEnabled() {
   if (
     runtimeEnv("KOVA_DEVELOPER_WORKSPACE_V2") !== "true" ||
-    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_ENABLED") !== "true"
+    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_ENABLED") !== "true" ||
+    runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY") !== "true"
   )
     return false;
   const config = getAiProviderConfig("file_analysis");
@@ -807,6 +808,7 @@ export async function executeDeveloper(
   checkDeveloperQuote(quote, kind, parsed);
   if (kind === "browser" && parsed.body.interactive === true && !developerBrowserChannel())
     throw Error("developer_browser_session_required");
+  const cleanupAnalysis = kind === "analysis" ? await prepareDeveloperAnalysisCleanup() : null;
   const response = await withDeveloperBilling(
     {
       keyId: identity.id,
@@ -929,7 +931,7 @@ export async function executeDeveloper(
         response,
         parsed.prepared.contract.expectedResponseModels,
         parsed.publicModel,
-        deleteDeveloperAnalysisContainer,
+        cleanupAnalysis!,
       ),
     );
   if (kind === "decisions")

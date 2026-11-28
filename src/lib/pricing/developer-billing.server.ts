@@ -185,7 +185,9 @@ export async function meterProviderRequest(
     throw new Error("developer_decision_unavailable");
   if (
     input.capability === "file_analysis" &&
-    (input.provider !== "openai" || runtimeEnv("KOVA_DEVELOPER_ANALYSIS_ENABLED") !== "true")
+    (input.provider !== "openai" ||
+      runtimeEnv("KOVA_DEVELOPER_ANALYSIS_ENABLED") !== "true" ||
+      runtimeEnv("KOVA_DEVELOPER_ANALYSIS_CLEANUP_SCHEMA_READY") !== "true")
   )
     throw new Error("developer_analysis_unavailable");
   if (

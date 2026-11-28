@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 244,
-  "latest": "20261128134348_developer_conversation_compaction_v1.sql",
+  "count": 245,
+  "latest": "20261128135656_developer_analysis_cleanup_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5074,6 +5074,25 @@
       "rls": [],
       "policies": [],
       "indexes": []
+    },
+    {
+      "order": 245,
+      "filename": "20261128135656_developer_analysis_cleanup_v1.sql",
+      "timestamp": "20261128135656",
+      "sha256": "3efefd6eabb7f013f878a3fcda4689ec1c65d2a8f2f4e7da65a8fcc2a2bad230",
+      "tables": ["developer_analysis_cleanup_v1"],
+      "functions": [
+        "developer_analysis_cleanup_health_v1",
+        "enqueue_developer_analysis_cleanup_v1",
+        "claim_developer_analysis_cleanup_v1",
+        "finish_developer_analysis_cleanup_v1"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["developer_analysis_cleanup_v1"],
+      "policies": [],
+      "indexes": ["developer_analysis_cleanup_due_v1_idx"]
     }
   ]
 }
