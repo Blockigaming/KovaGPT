@@ -1,4 +1,4 @@
-import { parseDeveloperAgentRequest } from "./developer-agent-policy.mjs";
+import { parseDeveloperAgentRequest, parseDeveloperAgentTurn } from "./developer-agent-policy.mjs";
 import { parseDeveloperSkillRequest } from "./developer-skill-policy.mjs";
 import { parseDeveloperPromptRequest } from "./developer-prompt-policy.mjs";
 
@@ -96,15 +96,32 @@ const queueQuotes = {
   }),
 };
 const batchItem = { id: "", operation: "responses", input: responseInput, quote_token: "" };
+const agentRun = {
+  ...get("Inspect agent run", { batch_id: "", id: "" }),
+  path: "/api/v1/agent-turns",
+};
+const agentRunDraft = {
+  ...post("Authorize agent run", "create", {
+    id: "",
+    currency: "USD",
+    maximum_charge: 0,
+    items: [{ ...batchItem, operation: "agent-turns", input: queueQuotes.quoteAgent.fields.input }],
+  }),
+  path: "/api/v1/batches",
+};
 
 export const developerResourceSections = Object.freeze({
   agents: {
     label: "Agents",
-    description: "Manage immutable versions of agent definitions.",
+    description:
+      "Manage immutable agent definitions, authorize bounded queued turns and inspect settled artifacts and run status.",
     actions: {
       list,
       detail,
       version,
+      quoteRun: queueQuotes.quoteAgent,
+      createRun: agentRunDraft,
+      run: agentRun,
       create: post("Create agent", "create", { id: "", definition: agent }),
       update: post("Create new version", "update", {
         id: "",
@@ -225,6 +242,7 @@ export const developerResourceSections = Object.freeze({
       list,
       detail,
       item,
+      run: agentRun,
       ...queueQuotes,
       create: post("Authorize batch", "create", {
         id: "",
@@ -550,6 +568,24 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
     add("delete", { id });
   }
   const hasId = typeof id === "string" && uuid.test(id);
+  if (section === "agents" && action === "createRun" && result?.object === "batch" && hasId) {
+    const draft = JSON.parse(raw);
+    if (draft.id === id && draft.items?.length === 1 && draft.items[0]?.operation === "agent-turns") {
+      const runId = draft.items[0].id;
+      if (typeof runId === "string" && uuid.test(runId)) add("run", { batch_id: id, id: runId });
+    }
+  }
+  if (
+    ["agents", "batches"].includes(section) &&
+    action === "run" &&
+    result?.object === "agent.run"
+  ) {
+    const draft = JSON.parse(raw);
+    if (hasId && draft.id === id && draft.batch_id === result.batch_id && uuid.test(result.batch_id)) {
+      add("run", { batch_id: result.batch_id, id });
+      choices[choices.length - 1].label = "Refresh agent run";
+    }
+  }
   if (section === "conversations" && result?.object === "conversation" && hasId) {
     if (Number.isSafeInteger(result.revision) && result.revision >= 0 && result.revision <= 200) {
       if (result.revision < 200)
@@ -741,6 +777,10 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
         if (typeof item?.id === "string" && uuid.test(item.id)) {
           add("item", { id, item_id: item.id });
           choices[choices.length - 1].label += ` (${item.id})`;
+          if (section === "batches" && item.operation_kind === "agent-turns") {
+            add("run", { batch_id: id, id: item.id });
+            choices[choices.length - 1].label += ` (${item.id})`;
+          }
         }
       }
   }
@@ -793,6 +833,23 @@ export function resourceConsoleRequest(section, action, raw) {
     throw new Error(
       "Select a delegated read tool and enter a nonempty query of up to 300 characters.",
     );
+  if (section === "agents" && action === "createRun") {
+    const items = input.items;
+    if (
+      typeof input.id !== "string" ||
+      !uuid.test(input.id) ||
+      !Array.isArray(items) ||
+      items.length !== 1 ||
+      !items[0] ||
+      Object.keys(items[0]).length !== 4 ||
+      !["id", "operation", "input", "quote_token"].every((key) => Object.hasOwn(items[0], key)) ||
+      typeof items[0].id !== "string" ||
+      !uuid.test(items[0].id) ||
+      items[0].operation !== "agent-turns"
+    )
+      throw new Error("Authorize exactly one agent turn.");
+    parseDeveloperAgentTurn(items[0].input);
+  }
   if (config.method === "POST") {
     const body = JSON.stringify({ operation: config.operation, ...input });
     return { method: config.method, path, body };
@@ -800,7 +857,8 @@ export function resourceConsoleRequest(section, action, raw) {
   const query = [];
   for (const [key, value] of Object.entries(input)) {
     if (
-      ((key === "id" || key === "item_id") && (typeof value !== "string" || !uuid.test(value))) ||
+      (["id", "item_id", "batch_id"].includes(key) &&
+        (typeof value !== "string" || !uuid.test(value))) ||
       (key === "entry_id" && (typeof value !== "string" || !entryId.test(value))) ||
       (key === "version" && (!Number.isInteger(value) || value < 1 || value > 20)) ||
       (key === "page" &&
@@ -825,6 +883,7 @@ export function resourceConsoleRequiresConfirmation(section, action) {
 export function resourceConsoleMaySpend(section, action) {
   const { operation } = descriptor(section, action);
   return (
+    (section === "agents" && action === "createRun") ||
     (operation === "create" &&
       ["batches", "automations", "response-jobs", "research-runs"].includes(section)) ||
     (section === "automations" && operation === "resume")
@@ -835,7 +894,7 @@ export function resourceConsoleMaySpend(section, action) {
 export function resourceConsoleJobDraft(section, action, raw, result, randomId, now = Date.now()) {
   const request = resourceConsoleRequest(section, action, raw);
   if (
-    !["batches", "automations", "response-jobs", "research-runs"].includes(section) ||
+    !["agents", "batches", "automations", "response-jobs", "research-runs"].includes(section) ||
     request.path !== "/api/v1/quotes" ||
     !result ||
     typeof result.quoteToken !== "string" ||
@@ -851,7 +910,9 @@ export function resourceConsoleJobDraft(section, action, raw, result, randomId, 
   )
     throw new Error("Get a valid, unexpired quote before drafting a job.");
   const { operation, input } = JSON.parse(request.body);
-  const draft = JSON.parse(resourceConsoleTemplate(section, "create", randomId));
+  const draft = JSON.parse(
+    resourceConsoleTemplate(section, section === "agents" ? "createRun" : "create", randomId),
+  );
   draft.currency = result.currency;
   if (section === "response-jobs") {
     draft.input = input;

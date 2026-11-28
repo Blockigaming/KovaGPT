@@ -199,7 +199,7 @@ export function DeveloperResourcePanel({
       const draft = resourceConsoleJobDraft(section, action, input, result, () =>
         crypto.randomUUID(),
       );
-      setAction("create");
+      setAction(section === "agents" ? "createRun" : "create");
       setExampleNotes([]);
       setInput(draft);
       setConfirmed(false);
@@ -235,6 +235,9 @@ export function DeveloperResourcePanel({
     setError("");
     retry.current = null;
   };
+  const runResult = action === "run" && record(result).object === "agent.run" ? record(result) : null;
+  const runTrace = record(runResult?.trace);
+  const runArtifacts = Array.isArray(runResult?.artifacts) ? runResult.artifacts.map(record) : [];
   const data = record(result).data;
   const rows = Array.isArray(data) ? data.map(record) : null;
   const signingSecret = record(result).signing_secret;
@@ -461,7 +464,7 @@ export function DeveloperResourcePanel({
                 />
               </label>
             )}
-          {maySpend && action === "create" && (
+          {maySpend && ["create", "createRun"].includes(action) && (
             <p className="text-xs text-muted-foreground">
               Get a quote for each exact input first. Supply the signed quote token and a positive
               maximum charge in the matching currency. The server rejects expired or changed quotes.
@@ -645,12 +648,59 @@ export function DeveloperResourcePanel({
               ))}
             </div>
           )}
-          {result !== null ? (
+          {runResult && (
+            <div className="min-w-0 space-y-4" aria-label="Agent run details">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-medium">Agent run</h3>
+                <span className="rounded-full bg-muted px-3 py-1 text-xs capitalize">
+                  {String(runResult.status)}
+                </span>
+              </div>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                {[
+                  ["Run ID", runResult.id],
+                  ["Batch ID", runResult.batch_id],
+                  ["Agent", runResult.agent_id],
+                  ["Version", runResult.version],
+                  ["Settlement", runTrace.settlement_state],
+                  ["Finished", runTrace.finished_at],
+                  ["Request ID", runTrace.request_id],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{String(label)}</dt>
+                    <dd className="break-all">{String(value ?? "Not recorded")}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="space-y-2">
+                <h3 className="font-medium">Artifacts</h3>
+                {runArtifacts.length ? (
+                  runArtifacts.map((artifact, index) => (
+                    <div key={index} className="space-y-2 rounded-lg border border-border p-3">
+                      <p className="text-xs text-muted-foreground">Assistant output</p>
+                      <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">
+                        {String(artifact.text ?? "")}
+                      </pre>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground">No settled text artifact recorded.</p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Lifecycle snapshot from the stored job and accounting record. Internal tool traces and
+                unsettled output are not displayed. Runs expire with their batch.
+              </p>
+            </div>
+          )}
+          {result !== null && !runResult ? (
             <pre className="max-h-[32rem] max-w-full overflow-auto whitespace-pre-wrap break-all rounded-[var(--kova-radius-output)] bg-muted/40 p-4 text-xs">
               {JSON.stringify(publicResult, null, 2)}
             </pre>
           ) : (
-            !busy && <p className="text-sm text-muted-foreground">Run a resource operation.</p>
+            result === null && !busy && (
+              <p className="text-sm text-muted-foreground">Run a resource operation.</p>
+            )
           )}
         </div>
       </div>

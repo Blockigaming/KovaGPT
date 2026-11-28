@@ -209,7 +209,7 @@ _READS = (
     "models", "realtime_session_retrieve", "browser_session_retrieve", "usage_list", "usage_retrieve", "file_search", "file_list", "file_retrieve",
     "conversation_list", "conversation_list_page", "conversation_items", "conversation_retrieve", "conversation_item", "vector_search",
     "vector_list", "vector_retrieve", "vector_entries", "vector_entry", "agent_list",
-    "agent_retrieve", "skill_list", "skill_retrieve", "prompt_list", "prompt_retrieve", "upload_list", "upload_retrieve", "webhook_list", "webhook_retrieve",
+    "agent_retrieve", "agent_run_retrieve", "skill_list", "skill_retrieve", "prompt_list", "prompt_retrieve", "upload_list", "upload_retrieve", "webhook_list", "webhook_retrieve",
     "webhook_deliveries", "batch_list", "batch_retrieve", "batch_item", "response_job_list",
     "response_job_retrieve", "mcp_connections_list", "research_list", "research_retrieve", "automation_list", "automation_retrieve", "automation_item",
 )

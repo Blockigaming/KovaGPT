@@ -521,6 +521,12 @@ class Client:
     def agent_turn(self, data, **budget):
         return self.run("agent-turns", data, **budget)
 
+    def agent_run_retrieve(self, batch_id, run_id):
+        batch_id = _identifier(batch_id, _UUID, "batch_id_invalid")
+        run_id = _identifier(run_id, _UUID, "agent_id_invalid")
+        path = f"agent-turns?batch_id={batch_id}&id={run_id}"
+        return self._request(path, method="GET").json(262144)
+
     @staticmethod
     def _skill_path(skill_id, version=None):
         path = "skills?id=" + _identifier(skill_id, _UUID, "skill_id_invalid")

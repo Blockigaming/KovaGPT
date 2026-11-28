@@ -3,7 +3,7 @@ export type ResourceAction = {
   method: "GET" | "POST" | "DELETE";
   fields: Record<string, unknown>;
   operation?: string;
-  path?: "/api/v1/quotes";
+  path?: "/api/v1/quotes" | "/api/v1/batches" | "/api/v1/agent-turns";
 };
 export type ResourceSection = {
   label: string;

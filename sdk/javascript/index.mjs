@@ -550,6 +550,13 @@ export class KovaGPT {
       delete: async (id, { signal } = {}) =>
         smallJson(await this.#request(agentPath(id), { method: "DELETE", signal })),
       turn: (input, options) => this.run("agent-turns", input, options),
+      retrieveRun: async (batchId, id, { signal } = {}) =>
+        smallJson(
+          await this.#request(`agent-turns?batch_id=${fileId(batchId)}&id=${fileId(id)}`, {
+            signal,
+          }),
+          262144,
+        ),
     });
     const skillPath = (id, version) => {
       if (

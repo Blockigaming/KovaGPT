@@ -484,3 +484,58 @@ test("conversation console compaction drafts oldest prefix and exact revision; p
     [],
   );
 });
+
+test("agent run console preserves the exact quote and requires explicit spend approval", () => {
+  const now = 1795780800000;
+  const raw = JSON.stringify({ input: { agent_id: id, version: 2, input: "Review" } });
+  const quote = resourceConsoleRequest("agents", "quoteRun", raw);
+  assert.equal(JSON.parse(quote.body).operation, "agent-turns");
+  assert.equal(resourceConsoleMaySpend("agents", "quoteRun"), false);
+  const draft = resourceConsoleJobDraft(
+    "agents",
+    "quoteRun",
+    raw,
+    {
+      quoteToken: "payload." + "a".repeat(64),
+      currency: "USD",
+      maximumCharge: 1,
+      expiresAt: now + 60000,
+    },
+    () => id,
+    now,
+  );
+  const body = JSON.parse(draft);
+  assert.equal(body.maximum_charge, 0);
+  assert.deepEqual(body.items[0].input, JSON.parse(raw).input);
+  assert.equal(resourceConsoleRequest("agents", "createRun", draft).path, "/api/v1/batches");
+  assert.equal(resourceConsoleMaySpend("agents", "createRun"), true);
+  assert.equal(resourceConsoleRequiresConfirmation("agents", "createRun"), true);
+  body.items[0].operation = "responses";
+  assert.throws(() => resourceConsoleRequest("agents", "createRun", JSON.stringify(body)));
+});
+
+test("agent run selectors are read-only, fixed-route and strict", () => {
+  const draft = JSON.stringify({ batch_id: id, id });
+  for (const section of ["agents", "batches"]) {
+    assert.deepEqual(resourceConsoleRequest(section, "run", draft), {
+      method: "GET",
+      path: "/api/v1/agent-turns?batch_id=" + id + "&id=" + id,
+    });
+    assert.equal(resourceConsoleRequiresConfirmation(section, "run"), false);
+    assert.equal(resourceConsoleMaySpend(section, "run"), false);
+    assert.throws(() =>
+      resourceConsoleRequest(section, "run", JSON.stringify({ batch_id: "../keys", id })),
+    );
+  }
+  const receipt = { object: "batch", id, items: [{ id, operation_kind: "agent-turns" }] };
+  const followups = resourceConsoleFollowups("batches", "detail", "{}", receipt, () => id);
+  assert.ok(followups.some((item) => item.action === "run"));
+  const refreshed = resourceConsoleFollowups(
+    "agents",
+    "run",
+    draft,
+    { object: "agent.run", batch_id: id, id },
+    () => id,
+  );
+  assert.equal(refreshed[0].label, "Refresh agent run");
+});

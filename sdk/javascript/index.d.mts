@@ -303,6 +303,11 @@ export class KovaGPT {
     ): Promise<Record<string, unknown>>;
     delete(id: string, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
     turn(input: AgentTurnInput, options: Budget): Promise<Response>;
+    retrieveRun(
+      batchId: string,
+      id: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<Record<string, unknown>>;
   };
   readonly skills: {
     create(
