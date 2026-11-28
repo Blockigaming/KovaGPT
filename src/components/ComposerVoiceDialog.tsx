@@ -318,7 +318,8 @@ export function ComposerVoiceDialog({
   // a request-ownership boundary.
   const voiceChatRequest = useRef<AbortController | null>(null);
   const voicePlayback = useRef<{ stop(): void } | null>(null);
-  const bargeIn = useRef<{ stop(): void } | null>(null);
+  const bargeIn = useRef<{ stop(keepStream?: boolean): void } | null>(null);
+  const interruptionPending = useRef(false);
   const bargeInGeneration = useRef(0);
   const playbackLevel = useRef(0);
   const playbackLevelSeen = useRef(false);
@@ -365,6 +366,7 @@ export function ComposerVoiceDialog({
     generation.current += 1;
     voiceSessionActive.current = false;
     voiceChatRequest.current = null;
+    interruptionPending.current = false;
     if (current.current.mode === "voice") current.current.onVoicePlaybackProgress?.(null);
     const activePlayback = voicePlayback.current;
     voicePlayback.current = null;
@@ -616,6 +618,14 @@ export function ComposerVoiceDialog({
   }, [open, cancelOperation]);
 
   useLayoutEffect(() => {
+    if (mode === "voice" && interruptionPending.current) {
+      // Wait for the cancelled chat state to settle before listening again.
+      if (!isStreaming) {
+        interruptionPending.current = false;
+        if (voiceSessionActive.current) void resumeRecording.current?.(true);
+      }
+      return;
+    }
     if (
       mode === "voice" &&
       isStreaming &&
@@ -640,9 +650,9 @@ export function ComposerVoiceDialog({
     requestDeadline.current = null;
   };
 
-  const stopBargeInMonitor = () => {
+  const stopBargeInMonitor = (keepStream = false) => {
     bargeInGeneration.current += 1;
-    bargeIn.current?.stop();
+    bargeIn.current?.stop(keepStream);
     bargeIn.current = null;
   };
 
@@ -650,7 +660,7 @@ export function ComposerVoiceDialog({
   // playback level so speaker echo does not interrupt; needs sustained speech.
   const startBargeInMonitor = (
     scope: OperationScope,
-    playback: ReturnType<typeof createStreamingVoicePlayback>,
+    playback: { stop(): void; interrupt?(): void },
   ) => {
     stopBargeInMonitor();
     if (
@@ -672,6 +682,7 @@ export function ComposerVoiceDialog({
           return;
         }
         const context = new AudioContext();
+        void context.resume?.().catch(() => undefined);
         const analyser = context.createAnalyser();
         analyser.fftSize = 512;
         context.createMediaStreamSource(micStream).connect(analyser);
@@ -692,17 +703,29 @@ export function ComposerVoiceDialog({
             !isCurrent(scope)
           )
             return;
-          stopBargeInMonitor();
+          // Invalidate the old turn before aborting; transfer the active mic.
+          generation.current += 1;
+          interruptionPending.current = true;
+          stopBargeInMonitor(true);
+          stream.current = micStream;
           voicePlayback.current = null;
+          const oldChat = voiceChatRequest.current;
+          voiceChatRequest.current = null;
+          oldChat?.abort();
+          if (oldChat) finishRequest(oldChat);
           current.current.onVoicePlaybackProgress?.(null);
-          playback.interrupt();
+          if (playback.interrupt) playback.interrupt();
+          else playback.stop();
           updatePhase("idle");
-          void resumeRecording.current?.(true);
+          if (!current.current.isStreaming) {
+            interruptionPending.current = false;
+            void resumeRecording.current?.(true);
+          }
         }, 40);
         bargeIn.current = {
-          stop() {
+          stop(keepStream = false) {
             clearInterval(interval);
-            stopTracks(micStream);
+            if (!keepStream) stopTracks(micStream);
             void context.close().catch(() => undefined);
           },
         };
@@ -857,7 +880,11 @@ export function ComposerVoiceDialog({
         createSink: (options) =>
           (useWebAudio ? createWebAudioSegmentSink : createBrowserSpeechSink)({
             ...options,
-            onLevel: updateGlow,
+            onLevel: (level: number) => {
+              playbackLevel.current = level;
+              playbackLevelSeen.current = true;
+              updateGlow(level);
+            },
             onProgress: (elapsed, duration) => {
               if (!isCurrent(scope) || voicePlayback.current !== playback) return;
               // MP3 streams may initially report an infinite duration. Start
@@ -878,6 +905,7 @@ export function ComposerVoiceDialog({
           )
             return;
           ended = true;
+          stopBargeInMonitor();
           current.current.onVoicePlaybackProgress?.(null);
           voicePlayback.current = null;
           updatePhase("idle");
@@ -889,7 +917,10 @@ export function ComposerVoiceDialog({
         onState: (state, code) => {
           if (!isCurrent(scope) || voicePlayback.current !== playback) return;
           if (state === "loading") started = true;
-          if (state === "playing") updatePhase("speaking");
+          if (state === "playing") {
+            updatePhase("speaking");
+            startBargeInMonitor(scope, playback);
+          }
           if (state === "error") {
             failOperation(speechErrorMessage(code));
           } else if (state === "idle" && started && !ended) {
@@ -899,6 +930,7 @@ export function ComposerVoiceDialog({
             void Promise.resolve().then(() => {
               if (!isCurrent(scope) || voicePlayback.current !== playback || ended) return;
               voicePlayback.current = null;
+              stopBargeInMonitor();
               current.current.onVoicePlaybackProgress?.(null);
               voiceSessionActive.current = false;
               updatePhase("idle");
@@ -999,8 +1031,10 @@ export function ComposerVoiceDialog({
       if (voiceChatRequest.current === controller) voiceChatRequest.current = null;
       finishRequest(controller);
       if (!handedOff && streaming) {
-        if (voicePlayback.current === streaming.playback) voicePlayback.current = null;
-        stopBargeInMonitor();
+        if (voicePlayback.current === streaming.playback) {
+          voicePlayback.current = null;
+          stopBargeInMonitor();
+        }
         streaming.playback.stop();
       }
     }
@@ -1144,14 +1178,19 @@ export function ComposerVoiceDialog({
     setError("");
     setElapsed(0);
     updatePhase("requesting");
+    let inheritedStream = stream.current;
+    stream.current = null;
     if (realtime) {
       const controller = new AbortController();
       request.current = controller;
       let startedListening = false;
       let fallbackAllowed = true;
       try {
+        const transferred = inheritedStream;
+        inheritedStream = null;
         const text = await listenForVoiceTurn({
           signal: controller.signal,
+          ...(transferred ? { stream: transferred } : {}),
           getToken: async () => {
             const response = await authFetch("/api/voice", {
               method: "POST",
@@ -1215,7 +1254,7 @@ export function ComposerVoiceDialog({
     try {
       // Capture starts only after explicit Start, or after actual playback ends
       // within that same still-active Voice session.
-      acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
+      acquired = inheritedStream ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
       if (!isCurrent(scope)) {
         stopTracks(acquired);
         return;

@@ -5,8 +5,10 @@ export async function listenForVoiceTurn({
   getToken,
   onListening,
   onLevel,
+  stream: existingStream,
 }: {
   signal: AbortSignal;
+  stream?: MediaStream;
   getToken: () => Promise<string>;
   onListening: () => void;
   onLevel?: (level: number) => void;
@@ -14,7 +16,7 @@ export async function listenForVoiceTurn({
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined")
     throw new Error("Live Voice needs a browser with microphone and Web Audio support.");
 
-  let stream: MediaStream | undefined;
+  let stream: MediaStream | undefined = existingStream;
   let context: AudioContext | undefined;
   let socket: WebSocket | undefined;
   let capture: AudioWorkletNode | undefined;
@@ -22,7 +24,7 @@ export async function listenForVoiceTurn({
   signal.addEventListener("abort", stopTracks, { once: true });
   try {
     signal.throwIfAborted();
-    stream = await navigator.mediaDevices.getUserMedia({
+    stream ??= await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
     });
     signal.throwIfAborted();

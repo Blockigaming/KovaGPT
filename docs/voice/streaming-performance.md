@@ -98,7 +98,9 @@ reply's critical path. These are configuration/implementation changes, not measu
   polite live region; errors stay visible; a small icon-only "Resume Voice" button appears only when paused.
 - After the reply finishes, listening resumes automatically.
 - Barge-in: while Kova speaks, the microphone (echo-cancelled) is compared with Kova's own output level
-  (`barge-in.mjs`); sustained speech clearly above it stops playback immediately and starts listening.
+  (`barge-in.mjs`); sustained speech clearly above it stops playback and cancels the owned chat request,
+  then starts listening using the already-authorized microphone stream. Whole-reply playback also
+  supports barge-in. A cancelled turn cannot restart playback or cancel the next turn.
 
 ## Latency measurement
 

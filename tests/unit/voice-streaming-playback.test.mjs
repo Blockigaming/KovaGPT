@@ -454,7 +454,7 @@ test("listening resumes after a spoken reply, speaking over Kova interrupts, and
   // Barge-in -> interrupt, then listen.
   assert.match(
     dialog,
-    /playback\.interrupt\(\);\s*updatePhase\("idle"\);\s*void resumeRecording\.current\?\.\(true\)/u,
+    /oldChat\?\.abort\(\);[\s\S]{0,400}playback\.interrupt\(\);[\s\S]{0,400}resumeRecording\.current\?\.\(true\)/u,
   );
   // Glow breathes while thinking/searching and follows audio while listening/speaking.
   assert.match(dialog, /active === "recording" \|\| active === "speaking"/u);

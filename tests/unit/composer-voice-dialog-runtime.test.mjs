@@ -405,6 +405,7 @@ function fixture(initial = {}, options = {}) {
     File,
     FormData,
     Error,
+    performance: { now: () => fakeNow },
     Date: class extends Date {
       static now() {
         return fakeNow;
@@ -533,6 +534,14 @@ function fixture(initial = {}, options = {}) {
       fakeNow = now;
       for (const timer of [...timers.values()]) {
         if (timer.interval && timer.delay === 100) timer.callback();
+      }
+      await flush();
+    },
+    async bargeInAt(rms, now) {
+      fakeRms = rms;
+      fakeNow = now;
+      for (const timer of [...timers.values()]) {
+        if (timer.interval && timer.delay === 40) timer.callback();
       }
       await flush();
     },
@@ -1960,6 +1969,60 @@ test("a slow greeting can play an acknowledgment and signed reply while its own 
     assert.equal(submission.signal.aborted, false);
     assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
     await f.update({ isStreaming: false });
+  } finally {
+    f.unmount();
+  }
+});
+
+test("speaking over a live reply cancels its chat and audio, then reuses the microphone", async () => {
+  const listening = [];
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn(options) {
+        listening.push(options);
+        options.onListening();
+        if (listening.length === 1) return "Hello";
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+            once: true,
+          });
+        });
+      },
+      streamingPlayback: createStreamingVoicePlayback,
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    const turn = f.voiceSubmissions[0];
+    await f.update({ isStreaming: true });
+    turn.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is the answer.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    speech.resolve(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    const microphone = await f.acquire();
+    const start = Date.now();
+    await f.bargeInAt(0.4, start + 500);
+    await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, true);
+    assert.equal(speech.init.signal.aborted, true);
+    assert.ok(f.playbackSinks[0].disposed > 0);
+    assert.equal(listening.length, 1, "wait for the cancelled chat state to settle");
+    turn.resolve(savedVoiceReply());
+    await f.update({ isStreaming: false });
+    assert.equal(listening.length, 2);
+    assert.equal(listening[1].stream, microphone);
+    assert.equal(f.microphoneRequests.length, 1, "no second microphone permission request");
+    assert.equal(f.requests.length, 2, "old reply cannot restart synthesis");
   } finally {
     f.unmount();
   }
