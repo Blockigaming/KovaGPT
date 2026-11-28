@@ -1369,9 +1369,9 @@ function ChatMessageInner({
                       }}
                     >
                       <span className="kova-pages-title">{source.title}</span>
-                      {source.snippet && (
-                        <span className="kova-pages-snippet">{source.snippet}</span>
-                      )}
+                      <span className="kova-pages-snippet">
+                        {source.snippet || "No supporting passage was provided."}
+                      </span>
                       <span className="kova-pages-domain">
                         <ResponseSourceIcon
                           hostname={source.domain}
@@ -1397,6 +1397,7 @@ function ChatMessageInner({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <div className="kova-pages-metadata">
+                      <p className="text-sm text-muted-foreground">Web page</p>
                       {source.publishedAt && (
                         <p className="text-sm text-muted-foreground">
                           Published: {source.publishedAt}
