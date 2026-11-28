@@ -192,9 +192,18 @@ function fixture() {
     nextPromptScope: scope(),
     nextPromptScopeRef: { current: scope() },
     skipThinkingRef: { current: null },
-    inFlightRef: { current: false },
-    inFlightTargetRef: { current: null },
-    abortRef: { current: null },
+    inFlightTargets: { current: new Map() },
+    inFlightTargetRef: {
+      get current() {
+        return context.inFlightTargets.current.get(context.activeIdRef.current) ?? null;
+      },
+    },
+    hasActiveGeneration() {
+      return context.inFlightTargets.current.has(context.activeIdRef.current);
+    },
+    refreshStreamingIds() {
+      context.isStreaming = context.hasActiveGeneration();
+    },
     retryTimerRef: { current: null },
     retryActionEpochRef: { current: new Map() },
     guestPromptTurnsRef: { current: 0 },
@@ -247,9 +256,6 @@ function fixture() {
     },
     setSelectedToolState(value) {
       context.selectedTool = value;
-    },
-    setIsStreaming(value) {
-      context.isStreaming = value;
     },
     setStreamAnnouncement() {},
     setLimitDialog(value) {
@@ -694,7 +700,7 @@ test("old explicit Retry and session actions cannot operate on a new request or 
   oldRetry();
   assert.equal(f.timers.length, 0);
   assert.equal(f.requests.length, 2);
-  assert.equal(f.context.inFlightRef.current, true);
+  assert.equal(f.context.hasActiveGeneration(), true);
   await f.fail(Object.assign(new Error("Unauthorized"), { status: 401, retryable: false }));
   f.renderNotice();
   const sessionPanel = f.context.renderNotice();
