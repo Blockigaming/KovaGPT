@@ -778,6 +778,12 @@ export function ChatInput({
     const resize = () => {
       const limit = isMobileLayout ? 144 : 240;
       const minimum = 26;
+      if (expanded) {
+        el.dataset.multiline = "true";
+        el.style.height = "";
+        el.style.overflowY = "auto";
+        return;
+      }
       if (!el.value) {
         setLongDraft(false);
         el.dataset.multiline = "false";
@@ -845,7 +851,7 @@ export function ChatInput({
     // when we measure its content, and observing it can feed that change back.
     const shell = el.closest<HTMLElement>(".spec400-composer");
     if (shell) return observeElementWidth(shell, resize);
-  }, [value, isLoaded, user?.id, isMobileLayout, surface]);
+  }, [value, isLoaded, user?.id, isMobileLayout, surface, expanded]);
 
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
@@ -2470,6 +2476,7 @@ export function ChatInput({
     <div
       className="spec400-chat-input"
       data-composer-surface={surface}
+      data-expanded={expanded || undefined}
       data-voice-active={activeVoiceMode === "voice" || undefined}
       data-signed-in={isLoaded && user ? "true" : undefined}
       style={isMobileLayout && kbOffset > 0 ? { paddingBottom: `${kbOffset + 8}px` } : undefined}
@@ -2624,12 +2631,13 @@ export function ChatInput({
               ref={expandTriggerRef}
               type="button"
               className="spec400-expand-input"
-              aria-label="Expand input"
-              title="Expand input"
+              aria-label={expanded ? "Collapse input" : "Expand input"}
+              title={expanded ? "Collapse input" : "Expand input"}
+              aria-expanded={expanded}
               disabled={disabled}
-              onClick={() => setExpanded(true)}
+              onClick={() => setExpanded((current) => !current)}
             >
-              <ExpandViewIcon />
+              <ExpandViewIcon collapsed={expanded} />
             </button>
           </div>
           {pluginContexts.length > 0 && (
@@ -3202,61 +3210,6 @@ export function ChatInput({
             <DialogDescription>Tell us what happened in this chat.</DialogDescription>
           </DialogHeader>
           <HelpSupportForm compact />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent
-          className="spec400-expanded-input"
-          onPointerDownCapture={(event) => {
-            // Blurring the textarea hides the keyboard and moves these controls
-            // between pointer-down and click. Keep their position until dismissal.
-            if (
-              event.button === 0 &&
-              document.documentElement.hasAttribute("data-kova-keyboard") &&
-              event.target instanceof Element &&
-              event.target.closest(".spec400-dialog-footer button, [data-kova-dialog-close]")
-            )
-              event.preventDefault();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            expandTriggerRef.current?.focus({ preventScroll: true });
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Expand input</DialogTitle>
-            <DialogDescription className="spec400-expanded-description">
-              Edit the same draft. Closing this editor keeps your changes.
-            </DialogDescription>
-          </DialogHeader>
-          <label htmlFor="expanded-message" className="spec400-field-label">
-            Message
-          </label>
-          <textarea
-            id="expanded-message"
-            autoFocus
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            className="spec400-expanded-textarea"
-            placeholder="Ask KovaGPT anything..."
-            disabled={disabled}
-          />
-          {(attachments.length > 0 || pasteOffer) && (
-            <p className="spec400-composer-hint" role="status">
-              {attachments.length + (pasteOffer ? 1 : 0)} attachment
-              {attachments.length + (pasteOffer ? 1 : 0) === 1 ? "" : "s"}. Collapse input to
-              inspect or remove them.
-            </p>
-          )}
-          <div className="spec400-dialog-footer">
-            <button
-              type="button"
-              className="spec400-toolbar-button"
-              onClick={() => setExpanded(false)}
-            >
-              Collapse input
-            </button>
-          </div>
         </DialogContent>
       </Dialog>
       <Dialog
