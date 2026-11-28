@@ -407,10 +407,14 @@ function ChatMessageInner({
     (id: string, trigger: HTMLButtonElement) => openSources(trigger, id),
     [openSources],
   );
-  const [externalSource, setExternalSource] = useState<{ session: typeof sourcesSession; url: string } | null>(null);
-  const externalUrl = externalSource && externalSource.session === sourcesSession && sourcesOpen
-    ? externalSource.url
-    : null;
+  const [externalSource, setExternalSource] = useState<{
+    session: typeof sourcesSession;
+    url: string;
+  } | null>(null);
+  const externalUrl =
+    externalSource && externalSource.session === sourcesSession && sourcesOpen
+      ? externalSource.url
+      : null;
   const [memoryOpenFor, setMemoryOpenFor] = useState<string | null>(null);
   const memorySources =
     principalResolved && !isUser
@@ -1154,7 +1158,11 @@ function ChatMessageInner({
           >
             <span className="kova-response-source-stack" aria-hidden="true">
               {message.sources.slice(0, 3).map((source) => (
-                <ResponseSourceIcon key={source.id} hostname={source.domain} className="kova-response-source-icon" />
+                <ResponseSourceIcon
+                  key={source.id}
+                  hostname={source.domain}
+                  className="kova-response-source-icon"
+                />
               ))}
             </span>
             {message.sources.length} {message.sources.length === 1 ? "Source" : "Sources"}
@@ -1246,16 +1254,23 @@ function ChatMessageInner({
           )}
         </div>
       </div>
-      {!isUser && !streaming && !message.generationStatus && onFollowUp && normalizeResponseFollowups(message.followups).length > 0 && (
-        <nav className="mx-auto kova-message-reading-column kova-response-followups" aria-label="Suggested follow-ups">
-          {normalizeResponseFollowups(message.followups).map((suggestion) => (
-            <button type="button" key={suggestion} onClick={() => onFollowUp(suggestion)}>
-              <CornerDownRight aria-hidden="true" />
-              <span>{suggestion}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      {!isUser &&
+        !streaming &&
+        !message.generationStatus &&
+        onFollowUp &&
+        normalizeResponseFollowups(message.followups).length > 0 && (
+          <nav
+            className="mx-auto kova-message-reading-column kova-response-followups"
+            aria-label="Suggested follow-ups"
+          >
+            {normalizeResponseFollowups(message.followups).map((suggestion) => (
+              <button type="button" key={suggestion} onClick={() => onFollowUp(suggestion)}>
+                <CornerDownRight aria-hidden="true" />
+                <span>{suggestion}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       {showAdvertisement &&
         !isUser &&
         !streaming &&
@@ -1356,13 +1371,20 @@ function ChatMessageInner({
                       <span className="kova-pages-title">{source.title}</span>
                       {source.snippet && <span className="kova-pages-snippet">{source.snippet}</span>}
                       <span className="kova-pages-domain">
-                        <ResponseSourceIcon hostname={source.domain} className="kova-response-source-icon" />
+                        <ResponseSourceIcon
+                          hostname={source.domain}
+                          className="kova-response-source-icon"
+                        />
                         {source.domain}
                       </span>
                     </button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <button type="button" className="kova-pages-menu" aria-label={`Options for ${source.title}`}>
+                        <button
+                          type="button"
+                          className="kova-pages-menu"
+                          aria-label={`Options for ${source.title}`}
+                        >
                           <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
                         </button>
                       </DropdownMenuTrigger>
@@ -1373,24 +1395,24 @@ function ChatMessageInner({
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <div className="kova-pages-metadata">
-                    {source.publishedAt && (
-                      <p className="text-sm text-muted-foreground">
-                        Published: {source.publishedAt}
-                      </p>
-                    )}
-                    <p className="text-sm text-muted-foreground">
-                      {retrievedAt ? (
-                        <>
-                          Retrieved:{" "}
-                          <time dateTime={retrievedAt}>
-                            {formatDisplayDateTime(retrievedAt, timeFormat)}
-                          </time>{" "}
-                          (device time zone)
-                        </>
-                      ) : (
-                        "Retrieval time not provided"
+                      {source.publishedAt && (
+                        <p className="text-sm text-muted-foreground">
+                          Published: {source.publishedAt}
+                        </p>
                       )}
-                    </p>
+                      <p className="text-sm text-muted-foreground">
+                        {retrievedAt ? (
+                          <>
+                            Retrieved:{" "}
+                            <time dateTime={retrievedAt}>
+                              {formatDisplayDateTime(retrievedAt, timeFormat)}
+                            </time>{" "}
+                            (device time zone)
+                          </>
+                        ) : (
+                          "Retrieval time not provided"
+                        )}
+                      </p>
                     </div>
                   </li>
                 );
@@ -1405,7 +1427,12 @@ function ChatMessageInner({
             </button>
           </DialogContent>
           {externalUrl && (
-            <Dialog open onOpenChange={(open) => { if (!open) setExternalSource(null); }}>
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setExternalSource(null);
+              }}
+            >
               <DialogContent className="kova-external-source-warning border-0">
                 <DialogHeader>
                   <DialogTitle>You're leaving KovaGPT</DialogTitle>
@@ -1417,16 +1444,33 @@ function ChatMessageInner({
                 </DialogHeader>
                 <p className="break-all text-sm text-muted-foreground">{externalUrl}</p>
                 <div className="flex flex-col gap-2">
-                  <button type="button" className="min-h-11 rounded-full bg-foreground px-4 text-background" onClick={() => {
-                    try {
-                      const url = new URL(externalUrl);
-                      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return;
-                      window.open(url.href, "_blank", "noopener,noreferrer");
-                    } finally {
-                      setExternalSource(null);
-                    }
-                  }}>Continue to site</button>
-                  <button type="button" className="min-h-11 rounded-full bg-accent px-4" onClick={() => setExternalSource(null)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full bg-foreground px-4 text-background"
+                    onClick={() => {
+                      try {
+                        const url = new URL(externalUrl);
+                        if (
+                          !["https:", "http:"].includes(url.protocol) ||
+                          url.username ||
+                          url.password
+                        )
+                          return;
+                        window.open(url.href, "_blank", "noopener,noreferrer");
+                      } finally {
+                        setExternalSource(null);
+                      }
+                    }}
+                  >
+                    Continue to site
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full bg-accent px-4"
+                    onClick={() => setExternalSource(null)}
+                  >
+                    Cancel
+                  </button>
                 </div>
               </DialogContent>
             </Dialog>
