@@ -1503,9 +1503,10 @@ export async function handleDeveloperConsole(request: Request) {
         )
       )
         throw new Error("developer_page_invalid");
-      const accounts = await db
-        .from("developer_account_owners")
-        .select("account_id,name,created_at" + (archiveEnabled ? ",archived_at" : ""))
+      const accountQuery = db.from("developer_account_owners");
+      const accounts = await (archiveEnabled
+        ? accountQuery.select("account_id,name,created_at,archived_at")
+        : accountQuery.select("account_id,name,created_at"))
         .eq("owner_id", caller.userId)
         .order("created_at")
         .limit(10);

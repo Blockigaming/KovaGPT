@@ -1,5 +1,13 @@
-export type DeveloperAgentRunStatus = "queued" | "running" | "completed" | "uncertain" | "canceled";
-export function parseDeveloperAgentRunQuery(params: URLSearchParams): { batchId: string; id: string };
+export type DeveloperAgentRunStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "uncertain"
+  | "canceled";
+export function parseDeveloperAgentRunQuery(params: URLSearchParams): {
+  batchId: string;
+  id: string;
+};
 export function developerAgentRunView(
   row: unknown,
   scope: { batchId: string; id: string; projectId: string },

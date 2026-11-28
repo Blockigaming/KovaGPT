@@ -361,7 +361,9 @@ test("unexpected foreign usage rows fail closed before response serialization", 
     { api_key_id: "other-key" },
     { account_id: null, project_id: null, api_key_id: null },
   ]) {
-    const f = fixture({ usageRows: [valid, { ...valid, ...foreign, raw_request: "synthetic-secret" }] });
+    const f = fixture({
+      usageRows: [valid, { ...valid, ...foreign, raw_request: "synthetic-secret" }],
+    });
     const response = await f.exports.handleDeveloperApi(
       new Request("https://kova.test/api/v1/usage?limit=1", {
         headers: { authorization: `Bearer ${credential}` },

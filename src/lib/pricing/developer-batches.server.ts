@@ -1,8 +1,5 @@
 import { developerRateError } from "./developer-http-errors.mjs";
-import {
-  developerAgentRunView,
-  parseDeveloperAgentRunQuery,
-} from "./developer-agent-run-view.mjs";
+import { developerAgentRunView, parseDeveloperAgentRunQuery } from "./developer-agent-run-view.mjs";
 import { createHash } from "node:crypto";
 import { readAccountIdentity } from "@/lib/account-identity.server.mjs";
 import { assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
@@ -82,7 +79,9 @@ export async function handleDeveloperAgentRun(request: Request) {
       { id: selector.batchId, item_id: selector.id, resource_kind: "batch" },
       request.signal,
     );
-    return developerJson(developerAgentRunView(row, { ...selector, projectId: identity.project_id }));
+    return developerJson(
+      developerAgentRunView(row, { ...selector, projectId: identity.project_id }),
+    );
   } catch (error) {
     return developerFailure(error);
   }

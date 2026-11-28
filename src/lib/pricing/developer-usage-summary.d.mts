@@ -27,6 +27,14 @@ export function summarizeDeveloperUsage(rows: unknown[]): DeveloperUsageSummary;
 
 export function assertDeveloperUsageScope<T>(
   rows: T[] | null | undefined,
-  scope: { accountIds: string[]; projectId?: string | null; keyId?: string | null; requestId?: string | null },
+  scope: {
+    accountIds: string[];
+    projectId?: string | null;
+    keyId?: string | null;
+    requestId?: string | null;
+  },
 ): T[];
-export function publicDeveloperUsageFields(row: Record<string, unknown>, includeOwnerIdentifiers?: boolean): Record<string, unknown>;
+export function publicDeveloperUsageFields(
+  row: Record<string, unknown>,
+  includeOwnerIdentifiers?: boolean,
+): Record<string, unknown>;

@@ -59,8 +59,15 @@ test("valid scope preserves rows; empty and malformed results fail safely", () =
 test("bearer list/detail projection excludes credentials, consumer IDs and owner metadata", () => {
   const result = publicDeveloperUsageFields(row);
   assert.deepEqual(Object.keys(result), [
-    "id", "public_model", "capability", "currency", "settlement_state",
-    "maximum_reserved_charge", "final_customer_charge", "created_at", "settled_at",
+    "id",
+    "public_model",
+    "capability",
+    "currency",
+    "settlement_state",
+    "maximum_reserved_charge",
+    "final_customer_charge",
+    "created_at",
+    "settled_at",
   ]);
   assert.equal(result.id, row.id);
   assert.equal(result.final_customer_charge, 1);

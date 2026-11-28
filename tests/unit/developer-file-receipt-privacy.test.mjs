@@ -14,7 +14,11 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const id = (n) => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
-const owner = id(1), project = id(2), key = id(3), file = id(4), foreign = id(5);
+const owner = id(1),
+  project = id(2),
+  key = id(3),
+  file = id(4),
+  foreign = id(5);
 const secret = "synthetic-private-receipt";
 const record = {
   id: file,
@@ -31,22 +35,37 @@ const record = {
   secret_digest: secret,
   consumer_chat_id: secret,
 };
-const page = (rows) => ({ data: rows, page: 0, hasMore: false, maximumFiles: 100, maximumBytes: 2097152 });
+const page = (rows) => ({
+  data: rows,
+  page: 0,
+  hasMore: false,
+  maximumFiles: 100,
+  maximumBytes: 2097152,
+});
 function fixture(data, options = {}) {
   const calls = [];
-  const db = { rpc(name, args) {
-    calls.push({ name, args });
-    return { abortSignal: async () => ({ data, error: options.error ?? null }) };
-  } };
+  const db = {
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { abortSignal: async () => ({ data, error: options.error ?? null }) };
+    },
+  };
   const dependencies = {
     "./developer-http-errors.mjs": httpErrors,
     "node:crypto": crypto,
     "@/lib/api-auth.server": { requireVerifiedUser: async () => ({ userId: owner }) },
     "@/lib/auth-security.mjs": { isCrossSiteMutation: () => false },
-    "@/lib/distributed-rate-limit.server": { consumeApplicationRateLimit: async () => ({ allowed: true, status: "allowed" }) },
+    "@/lib/distributed-rate-limit.server": {
+      consumeApplicationRateLimit: async () => ({ allowed: true, status: "allowed" }),
+    },
     "./developer-platform-policy.mjs": { developerUuid: (value) => value },
     "./developer-platform.server": {
-      authenticateDeveloper: async () => ({ ownerId: owner, project_id: project, id: key, capabilities: options.scopes ?? ["files"] }),
+      authenticateDeveloper: async () => ({
+        ownerId: owner,
+        project_id: project,
+        id: key,
+        capabilities: options.scopes ?? ["files"],
+      }),
       developerDatabase: () => db,
       developerJson: (body, status = 200) => Response.json(body, { status }),
       developerFailure: (error) => {
@@ -56,11 +75,22 @@ function fixture(data, options = {}) {
     },
   };
   const exports = {};
-  vm.runInNewContext(compiled, { exports, URL, Response, AbortSignal, Error, require: (name) => dependencies[name] ?? {} });
+  vm.runInNewContext(compiled, {
+    exports,
+    URL,
+    Response,
+    AbortSignal,
+    Error,
+    require: (name) => dependencies[name] ?? {},
+  });
   const send = (method, query, console = false, principal = owner) =>
-    exports.handleDeveloperFiles(new Request(`https://kova.test/files?${query}`, {
-      method, headers: { "x-kova-expected-user": principal },
-    }), console);
+    exports.handleDeveloperFiles(
+      new Request(`https://kova.test/files?${query}`, {
+        method,
+        headers: { "x-kova-expected-user": principal },
+      }),
+      console,
+    );
   return { calls, send };
 }
 

@@ -47,7 +47,8 @@ test("query accepts exactly the two canonical IDs", () => {
     `batch_id=${batchId}&id=${id}&project_id=${foreign}`,
     `batch_id=${batchId}&id=consumer-chat`,
     `batch_id=${batchId}&id=${id}&owner_id=${foreign}`,
-  ]) assert.throws(() => parseDeveloperAgentRunQuery(new URLSearchParams(query)), /agent_invalid/);
+  ])
+    assert.throws(() => parseDeveloperAgentRunQuery(new URLSearchParams(query)), /agent_invalid/);
 });
 
 test("settled run returns persisted assistant text and a redacted trace", () => {
@@ -96,7 +97,9 @@ test("noncompleted runs never expose stale or unsettled output", () => {
 });
 
 test("malformed and oversized settled artifacts fail closed", () => {
-  const output = (text) => ({ output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }] });
+  const output = (text) => ({
+    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
+  });
   for (const value of [null, {}, output(123), output("é".repeat(48001))]) {
     assert.throws(() => developerAgentRunView({ ...row, output: value }, scope), /agent_run_unavailable/);
   }

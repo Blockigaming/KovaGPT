@@ -149,4 +149,7 @@ export function summarizeDeveloperUsage(rows) {
   };
 }
 
-export { assertDeveloperUsageScope, publicDeveloperUsageFields } from "./developer-usage-privacy.mjs";
+export {
+  assertDeveloperUsageScope,
+  publicDeveloperUsageFields,
+} from "./developer-usage-privacy.mjs";

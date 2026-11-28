@@ -36,8 +36,14 @@ function publicFileReceipt(
     return { id: receipt.id, deleted: true };
   }
   const fields = [
-    "id", "project_id", "filename", "mime_type", "byte_size", "content_digest",
-    "created_at", "expires_at",
+    "id",
+    "project_id",
+    "filename",
+    "mime_type",
+    "byte_size",
+    "content_digest",
+    "created_at",
+    "expires_at",
   ];
   const record = (value: unknown, content = false) => {
     const row = object(value);
@@ -47,7 +53,8 @@ function publicFileReceipt(
       (projectId !== null && row.project_id !== projectId) ||
       (Object.hasOwn(row, "owner_id") && row.owner_id !== ownerId) ||
       (input.id !== undefined && row.id !== input.id)
-    ) return unavailable();
+    )
+      return unavailable();
     return Object.fromEntries(
       [...fields, ...(content ? ["content"] : [])]
         .filter((field) => Object.hasOwn(row, field))
@@ -56,10 +63,14 @@ function publicFileReceipt(
   };
   if (operation === "list") {
     if (
-      !Array.isArray(receipt.data) || receipt.data.length > 25 ||
-      receipt.page !== input.page || typeof receipt.hasMore !== "boolean" ||
-      receipt.maximumFiles !== 100 || receipt.maximumBytes !== 2097152
-    ) return unavailable();
+      !Array.isArray(receipt.data) ||
+      receipt.data.length > 25 ||
+      receipt.page !== input.page ||
+      typeof receipt.hasMore !== "boolean" ||
+      receipt.maximumFiles !== 100 ||
+      receipt.maximumBytes !== 2097152
+    )
+      return unavailable();
     return {
       data: receipt.data.map((row) => record(row)),
       page: receipt.page,
