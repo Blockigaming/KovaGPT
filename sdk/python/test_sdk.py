@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from kovagpt import Client, KovaError, response_events, chat_completion_events, verify_webhook_signature
+from kovagpt.examples import quickstart, private_document, compact_conversation
 
 KEY = "kova_11111111-1111-4111-8111-111111111111_" + "a" * 43
 ID = "55555555-5555-4555-8555-555555555555"
@@ -58,6 +59,26 @@ class WebhookVerificationTests(unittest.TestCase):
 
 
 class SDKTests(unittest.TestCase):
+    def test_quickstart_and_storage_cookbooks(self):
+        catalog = {"data": [{"id": DATA["model"], "capability": "chat"}]}
+        args = {"model": DATA["model"], "input_text": DATA["input"], "budget": BUDGET}
+        self.responses.extend([FakeResponse(catalog), FakeResponse(quote())])
+        self.assertEqual(quickstart(self.client, **args, approve=lambda _: False), {"status": "declined"})
+        self.assertEqual(len(self.calls), 2)
+        self.responses.extend([FakeResponse(catalog), FakeResponse(quote()), FakeResponse({"id": "response"})])
+        seen = []
+        result = quickstart(self.client, **args, approve=lambda q: seen.append(q) or True)
+        self.assertEqual(result["result"], {"id": "response"})
+        self.assertEqual(set(seen[0]), {"currency", "maximumCharge", "expiresAt"})
+        self.assertEqual(self.calls[-1][3]["Idempotency-Key"], BUDGET["idempotency_key"])
+        self.responses.extend([FakeResponse({"id": ID}), FakeResponse({"content": "text"}), FakeResponse({"data": []}), FakeResponse({"deleted": True})])
+        self.assertEqual(private_document(self.client, upload_key="file-stable", text="text", query="text")["file"]["content"], "text")
+        self.assertEqual(self.calls[-1][0], "DELETE")
+        self.responses.extend(FakeResponse(value) for value in [{"revision": 0}, {"revision": 1}, {"revision": 2}, {"revision": 3}, {"data": []}, {"deleted": True}])
+        self.assertEqual(compact_conversation(self.client, id=ID, first_id="66666666-6666-4666-8666-666666666666", second_id="77777777-7777-4777-8777-777777777777", summary_id="88888888-8888-4888-8888-888888888888", first="one", second="two", summary="summary"), {"data": []})
+        self.assertEqual(self.calls[-1][0], "DELETE")
+        self.assertTrue(self.calls[-2][1].endswith("&page=0&revision=3"))
+
     def test_webhook_manual_retry(self):
         self.responses.append(FakeResponse({"id": ID, "status": "pending"}))
         data = {"id": ID, "event_id": ID, "expected_attempts": 2}

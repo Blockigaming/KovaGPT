@@ -77,3 +77,9 @@ Use `POST /api/v1/response-jobs` with `operation: "create"`, a stable UUID `id`,
 ### Saved prompts
 
 Use `prompt_create`, `prompt_list`, `prompt_retrieve(id, version=...)`, `prompt_update`, and `prompt_delete`. The sync and async clients accept the same definition: `name`, `description`, `prompt`. Retrieve and explicitly quote text before running inference.
+
+## Runnable integration recipes
+
+`from kovagpt.examples import quickstart, private_document, compact_conversation` provides the matching synchronous server-side workflows. Importing them performs no I/O. For quickstart supply `model`, `input_text`, `budget` (currency, positive maximum_charge and stable idempotency_key), and an `approve` callback returning exactly True after reviewing the quote summary. The example performs no automatic retries. Reconcile ambiguous execution before retrying the same logical operation.
+
+The two storage recipes create fresh disposable resources, retrieve the actual content or revision page, then explicitly delete the resource. They do not generate text or invoke a paid model. Never use them on shared existing resources; retain the known resource identifier and recover failed deletion. The offline SDK tests cover the recipe transport sequence without live network access.

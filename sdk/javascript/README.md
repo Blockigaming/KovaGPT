@@ -78,3 +78,11 @@ Use `POST /api/v1/response-jobs` with `operation: "create"`, a stable UUID `id`,
 ### Saved prompts
 
 Use `client.prompts.create({ id, definition: { name, description, prompt } })`, `list()`, `retrieve(id, { version })`, `update({ id, expected_version, definition })`, and `delete(id)`. Saved text does not execute inference; submit it separately with an explicit quote.
+
+## Runnable integration recipes
+
+`examples.mjs` exports `quickstart`, `privateDocument`, and `compactConversation`. Importing them does not make a request. The quickstart discovers the requested chat model, obtains a signed quote, exposes only the display-safe currency, maximum and expiry to your explicit approval callback, and dispatches only after approval. Supply a stable logical operation key and a positive budget in the account currency. Persist the key before dispatch and reconcile an uncertain attempt before retrying the same operation; the example never automatically retries.
+
+The storage recipes are for **fresh disposable resources only**. They exercise upload, retrieval, lexical search and deletion, or revision-bound conversation append, compaction, pagination and deletion. They do not invoke inference. Persist the returned resource ID in your application and recover a failed deletion rather than assuming data was erased.
+
+The local Node ingress fixture checks the quickstart against actual authentication, discovery and signed-quote handlers with a synthetic provider. The local PostgreSQL storage fixture executes the real HTTP file/conversation handlers and scoped SQL lifecycle functions. These tests do not establish live activation or provider pricing.

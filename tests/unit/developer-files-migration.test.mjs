@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import ts from "typescript";
+import { KovaGPT } from "../../sdk/javascript/index.mjs";
+import { privateDocument, compactConversation } from "../../sdk/javascript/examples.mjs";
+import {
+  parseDeveloperFileSearch,
+  searchDeveloperFileRecords,
+} from "../../src/lib/pricing/developer-file-search-policy.mjs";
+import { developerHttpError } from "../../src/lib/pricing/developer-http-errors.mjs";
 import { developerOpenApi } from "../../src/lib/developer-openapi.mjs";
 const spec = developerOpenApi();
 const receiptSchema = (route, method, status = 200) =>
@@ -1225,6 +1233,133 @@ test("resumable uploads validate byte offsets and digest, erase temporary data, 
     await assert.rejects(run("get", { id: metadata.id }), /not_found/);
     assert.equal((await f.file("get", { id: receipt.file_id })).content, "café\n");
   } finally {
+    await f.db.close();
+  }
+});
+
+test("SDK storage cookbooks reach actual HTTP handlers and PostgreSQL lifecycle functions", async () => {
+  const f = await fixture();
+  const slot = Symbol.for("kova.cookbook-storage-fixture");
+  try {
+    await f.db.exec("reset role");
+    for (const name of ["developer_conversations_v1", "developer_conversation_compaction_v1"])
+      await f.db.exec(await readFile(`supabase/pending/${name}.sql`, "utf8"));
+    await f.db.exec("set role service_role");
+    const allowed = new Set(["manage_developer_files", "manage_developer_conversations_v1"]);
+    const rpc = (name, args) => ({
+      abortSignal: async () => {
+        assert.ok(allowed.has(name));
+        try {
+          const result = await f.db.query(`select public.${name}($1,$2,$3,$4,$5) result`, [
+            args.p_owner,
+            args.p_key,
+            args.p_project,
+            args.p_operation,
+            args.p_input,
+          ]);
+          return { data: result.rows[0].result, error: null };
+        } catch (error) {
+          return { data: null, error: { message: error.message } };
+        }
+      },
+    });
+    const apiKey = `kova_${key}_${"a".repeat(43)}`;
+    globalThis[slot] = {
+      auth: async (request) => {
+        if (request.headers.get("authorization") !== `Bearer ${apiKey}`)
+          throw Error("developer_unauthorized");
+        return {
+          ownerId: owner,
+          id: key,
+          project_id: f.account.projectId,
+          capabilities: ["chat", "files"],
+          db: { rpc },
+        };
+      },
+      db: { rpc },
+      failure: (error) => {
+        const { status, code, message } = developerHttpError(error);
+        return Response.json({ error: { code, message } }, { status });
+      },
+    };
+    async function handler(name) {
+      let source = await readFile(`src/lib/pricing/${name}.server.ts`, "utf8");
+      source = source.replace(/import\s*\{[^}]+\}\s*from\s*"([^"]+)";/g, (full, path) => {
+        if (path === "node:crypto") return full;
+        if (path === "./developer-platform.server")
+          return 'const x=globalThis[Symbol.for("kova.cookbook-storage-fixture")], authenticateDeveloper=x.auth,developerDatabase=()=>x.db,developerJson=(data,status=200)=>Response.json(data,{status}),developerFailure=x.failure;';
+        if (path === "@/lib/runtime-env.server") return 'const runtimeEnv=()=>"true";';
+        if (path === "@/lib/distributed-rate-limit.server")
+          return 'const consumeApplicationRateLimit=async()=>({allowed:true,status:"allowed"});';
+        if (path === "@/lib/api-auth.server")
+          return 'const requireVerifiedUser=async()=>{throw Error("unexpected owner path")};';
+        if (path === "@/lib/auth-security.mjs") return "const isCrossSiteMutation=()=>false;";
+        if (path.endsWith(".mjs"))
+          return full.replace(
+            JSON.stringify(path),
+            JSON.stringify(
+              new URL(
+                path.startsWith("@/")
+                  ? `../../src/${path.slice(2)}`
+                  : `../../src/lib/pricing/${path.slice(2)}`,
+                import.meta.url,
+              ).href,
+            ),
+          );
+        throw Error("unexpected dependency: " + path);
+      });
+      const compiled = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      }).outputText;
+      return import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+    }
+    const { handleDeveloperFiles } = await handler("developer-files");
+    const { handleDeveloperConversations } = await handler("developer-conversations");
+    const client = new KovaGPT({
+      apiKey,
+      fetch: async (url, init) => {
+        const request = new Request(url, init);
+        const path = new URL(url).pathname;
+        if (path === "/api/v1/files") return handleDeveloperFiles(request);
+        if (path === "/api/v1/conversations") return handleDeveloperConversations(request);
+        if (path === "/api/v1/file-search") {
+          try {
+            await globalThis[slot].auth(request);
+            const input = parseDeveloperFileSearch(await request.json());
+            const files = await Promise.all(input.fileIds.map((id) => f.file("get", { id })));
+            return Response.json(searchDeveloperFileRecords(input, files));
+          } catch (error) {
+            return globalThis[slot].failure(error);
+          }
+        }
+        throw Error("unexpected dispatch");
+      },
+    });
+    const document = await privateDocument(client, {
+      uploadKey: "cookbook-file",
+      text: "Private orchid care notes",
+      query: "orchid",
+    });
+    assert.equal(document.file.content, "Private orchid care notes");
+    assert.equal(document.hits.data[0].file_id, document.file.id);
+    assert.equal(document.hits.data[0].snippet, document.file.content);
+    assert.equal((await client.files.list()).data.length, 0);
+    await assert.rejects(client.files.retrieve(document.file.id), (e) => e.status === 404);
+    const page = await compactConversation(client, {
+      id: id(80),
+      firstId: id(81),
+      secondId: id(82),
+      summaryId: id(83),
+      first: "First message",
+      second: "Second message",
+      summary: "Caller summary",
+    });
+    assert.equal(page.revision, 3);
+    assert.deepEqual(page.data, [{ id: id(83), role: "assistant", content: "Caller summary" }]);
+    assert.equal((await client.conversations.list()).data.length, 0);
+    await assert.rejects(client.conversations.retrieve(id(80)), (e) => e.status === 404);
+  } finally {
+    delete globalThis[slot];
     await f.db.close();
   }
 });

@@ -29,7 +29,24 @@ export const Route = createFileRoute("/developers/$docSlug")({
           entry.path,
         )
       : null;
-    return { kind: "website" as const, item: developerReferencePage(entry), endpointContract };
+    const recipes = ["quickstart", "tutorials"].includes(entry.slug)
+      ? await Promise.all([
+          import("../../sdk/javascript/examples.mjs?raw").then((module) => ({
+            language: "JavaScript",
+            code: module.default,
+          })),
+          import("../../sdk/python/kovagpt/examples.py?raw").then((module) => ({
+            language: "Python",
+            code: module.default,
+          })),
+        ])
+      : [];
+    return {
+      kind: "website" as const,
+      item: developerReferencePage(entry),
+      endpointContract,
+      recipes,
+    };
   },
   component: DeveloperDoc,
   head: ({ loaderData: doc }) =>
@@ -145,6 +162,27 @@ function DeveloperDoc() {
   if (doc.kind === "website")
     return (
       <PublicWebsiteArticle item={doc.item}>
+        {!!doc.recipes.length && (
+          <section className="min-w-0 space-y-3" aria-label="Runnable server integration recipes">
+            <h2>Runnable source recipes</h2>
+            <p>
+              Use a server-side SDK client with your own scoped credential, a stable operation key,
+              a positive budget and explicit approval. These helpers perform no requests until
+              called. Storage recipes are for disposable data only.
+            </p>
+            {doc.recipes.map((recipe) => (
+              <details
+                key={recipe.language}
+                className="min-w-0 rounded-lg border border-border p-3"
+              >
+                <summary className="cursor-pointer font-semibold">{recipe.language}</summary>
+                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                  <code>{recipe.code}</code>
+                </pre>
+              </details>
+            ))}
+          </section>
+        )}
         {doc.endpointContract && (
           <section className="min-w-0 space-y-4" aria-label="Endpoint contracts">
             <h2>Endpoint contracts and request templates</h2>

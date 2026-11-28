@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { KovaGPT } from "../../sdk/javascript/index.mjs";
+import { quickstart } from "../../sdk/javascript/examples.mjs";
 import { expandDeveloperFileContent } from "../../src/lib/pricing/developer-file-policy.mjs";
 const slot = Symbol.for("kova.developer-ingress-test");
 async function fixture(options = {}) {
@@ -75,12 +77,13 @@ async function fixture(options = {}) {
       const filters = [];
       state.queries.push({ table, orders, filters });
       const raw = () =>
-        state.rows[table] ??
-        (table === "developer_credit_accounts"
-          ? { currency: "USD" }
-          : table === "api_pricing_versions"
-            ? state.version
-            : state.registry);
+        Object.hasOwn(state.rows, table)
+          ? state.rows[table]
+          : table === "developer_credit_accounts"
+            ? { currency: "USD" }
+            : table === "api_pricing_versions"
+              ? state.version
+              : state.registry;
       const result = () => {
         let rows = raw();
         if (registryIds && table === "upstream_price_registry") {
@@ -190,6 +193,18 @@ async function fixture(options = {}) {
       );
     if (path === "./developer-file-content.server")
       return 'const loadDeveloperFileContent=async(identity,body,ids,kind)=>globalThis[Symbol.for("kova.developer-ingress-test")].loadFiles(body,ids,kind),readDeveloperFileRecords=async(identity,ids)=>globalThis[Symbol.for("kova.developer-ingress-test")].readFiles(identity,ids);';
+    if (path === "@/lib/bounded-json.server.mjs")
+      return full.replace(
+        JSON.stringify(path),
+        JSON.stringify(new URL("../../src/lib/bounded-json.server.mjs", import.meta.url).href),
+      );
+    if (path === "@/lib/account-identity.server.mjs")
+      return "const readAccountIdentity=async(db,id)=>({id});";
+    if (path === "@/lib/lockdown-policy.mjs") return "const assertLockdownAllows=async()=>{};";
+    if (path === "@/lib/chat-ingress.server.mjs")
+      return 'const resolveAnonymousClientKey=()=>"synthetic-client";';
+    if (path === "@/lib/ai/openai-admission-runtime.server")
+      return 'const consumeOpenAiApplicationAdmission=async()=>({allowed:true,status:"allowed"});';
     if (path === "@supabase/supabase-js")
       return 'const createClient=()=>globalThis[Symbol.for("kova.developer-ingress-test")].db;';
     if (path === "@/lib/api-auth.server")
@@ -1154,4 +1169,72 @@ test("owner trace is scoped before retrieval and projects only public diagnostic
   assert.equal((await read("trace=" + foreign)).status, 404);
   assert.equal((await read("trace=" + id + "&trace=" + foreign)).status, 400);
   assert.equal((await read("trace=" + id, "owner-b")).status, 409);
+});
+
+test("SDK quickstart exercises actual bearer auth, model discovery, signed quote and explicit budget/approval", async () => {
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_API_ENABLED: "true", KOVA_DEVELOPER_BILLING_ENABLED: "true" },
+  });
+  const apiKey = `kova_${f.identity.id}_${"a".repeat(43)}`;
+  Object.assign(f.state.rows, {
+    developer_billing_keys: {
+      ...f.identity,
+      secret_digest: createHmac("sha256", "p".repeat(64)).update(`key\n${apiKey}`).digest("hex"),
+    },
+    developer_account_owners: { owner_id: "owner" },
+    account_deletion_fences: null,
+    banned_users: null,
+  });
+  const requests = [];
+  let disconnect = false;
+  const transport = async (url, init) => {
+    const operation = new URL(url).pathname.slice("/api/v1/".length);
+    requests.push({ operation, key: init.headers["Idempotency-Key"] });
+    const result = await f.module.handleDeveloperApi(new Request(url, init), operation);
+    if (disconnect && operation === "responses") {
+      await result.text();
+      throw new Error("synthetic acknowledgement loss");
+    }
+    return result;
+  };
+  const client = new KovaGPT({ apiKey, fetch: transport });
+  const budget = {
+    currency: "USD",
+    maximumCharge: 1000,
+    idempotencyKey: "documented-logical-request",
+  };
+  const params = { model: f.input.model, input: f.input.input, budget, approve: async () => false };
+  const invalid = new KovaGPT({ apiKey: apiKey.slice(0, -1) + "b", fetch: transport });
+  await assert.rejects(invalid.models(), (e) => e.status === 401);
+  assert.equal((await quickstart(client, params)).status, "declined");
+  await assert.rejects(
+    quickstart(client, { ...params, budget: { ...budget, maximumCharge: 0.00001 } }),
+    /quote_outside_budget/,
+  );
+  assert.equal(f.state.calls.length, 0);
+  let observed;
+  const approved = {
+    ...params,
+    approve: async (q) => {
+      observed = q;
+      return true;
+    },
+  };
+  disconnect = true;
+  await assert.rejects(
+    quickstart(client, approved),
+    (e) => e.requestMayHaveStarted === true && e.code === "transport_failed",
+  );
+  assert.equal(f.state.calls.length, 1); // no automatic retry
+  assert.deepEqual(Object.keys(observed).sort(), ["currency", "expiresAt", "maximumCharge"]);
+  assert.equal(f.state.contexts[0].requestKey, budget.idempotencyKey);
+  // Explicitly controlled retry uses the same operation key. The real atomic
+  // duplicate admission and settlement behavior is exercised in PostgreSQL fixtures.
+  disconnect = false;
+  const result = await quickstart(client, approved);
+  assert.deepEqual(result, { status: "received", result: { ok: true } });
+  assert.deepEqual(
+    requests.filter((r) => r.operation === "responses").map((r) => r.key),
+    [budget.idempotencyKey, budget.idempotencyKey],
+  );
 });

@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for isolated-analysis cleanup recovery on base b5c8726a2a17ab2eec1623e374ff8d11428d93a0, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for verified integration recipes and family lifecycle guides on base 22c6c7d4ee0c26bfc42886d7f2b4d88bc5a390ae, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 55; partial: 38; missing: 7. Total 100.
-- Verification: 39 targeted requirement-level tested; 1 prior CI verified; 50 narrower evidence; 10 unverified. Total 100.
+- Implemented: 58; partial: 35; missing: 7. Total 100.
+- Verification: 42 targeted requirement-level tested; 1 prior CI verified; 47 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Verified quickstart and integration cookbooks: 70 focused Node regression tests, one actual HTTP handler/PostgreSQL storage lifecycle fixture, and 44 Python SDK tests passed. Quickstart runs actual bearer authentication, scoped discovery, signed quote and execution handlers with a synthetic provider, proves decline/budget denial and explicit same-key retry after lost acknowledgement (atomic deduplication is separately tested in real billing SQL). Runnable JS/Python disposable file and conversation workflows; storage fixture exercises actual HTTP handlers and scoped SQL plus lexical retrieval policy. Actual source examples displayed on guide pages without executing or exposing credentials. All 34 registered endpoint families now have distinct lifecycle/constraint guides and checked related routes; unsupported families are explicitly identified as unavailable. R69/R72/R76 source coverage; real provider, browser and publication qualification remain open. No provider calls or spending.
 
 - Durable isolated-analysis cleanup: 55 focused Node checks (including PGlite leased queue and mocked deletion receipts), 21 targeted rerun checks with pre-dispatch gate/backlog denial, 12 canonical-history checks, and database reference inventory passed. Known typed IDs are persisted before synchronous deletion; service-only credential binding rejects mismatches, exact leases fence stale completion, failures back off without dropping obligations, and maintenance independently retries up to three claims. New analysis requires its separate schema gate and bounded backlog health. IDs not observed or lost before durable registration remain unproven; key rotation requires reconciliation. No persistent-container execution, new pricing or live provider calls. R19/R20/R95 remain incomplete. Migration version uses observed UTC clock (CLI unavailable); full isolated replay pending.
 
@@ -141,14 +143,14 @@ Implementation: I = supported source implementation covers the named requirement
 | R66 | P | F | Security and scope enforcement exists; comprehensive configuration and audit history views missing. |
 | R67 | P | F | Workspace settings/limits; full organization policies/preferences view missing. |
 | R68 | I | N | developers.index source and truthful preview entry links; full browser evidence not recorded. |
-| R69 | P | F | Quickstart guide and SDK quote flow exist; live minimal request verification not authorized. |
+| R69 | I | T | Runnable JS/Python server quickstart with actual bearer/discovery/quote/execute handler fixture, explicit quote approval, budget denial, no automatic retry and stable operation key; synthetic provider only, real billing deduplication tested separately. Live verification remains unauthorized. |
 | R70 | I | T | Every registered endpoint method exposes the current source contract and request templates, with authentication, status, response/error schemas, query variants and activation/pricing prerequisites. Nested provider parity remains R42. |
 | R71 | P | F | Pricing route and approved model discovery; complete live matrix and verified pricing examples pending. |
-| R72 | P | F | 25 guides in 43a29aa; full lifecycle guides for missing families not complete. |
+| R72 | I | T | Distinct scoped lifecycle and constraints for every registered endpoint family (34), with related-route integrity tests; unavailable persistent containers, embedded chats and organization access explicitly documented without invented contracts. Missing implementation remains tracked in its own requirements. |
 | R73 | I | F | sdk/javascript README/package/stream and errors documentation; current API support only. |
 | R74 | I | F | sdk/python README/package/async streaming and errors documentation; current API support only. |
 | R75 | I | T | Local example inputs for 13 Playground operations and every action in 12 resource-console families, with actual resource prerequisites, stable upload digest, selected project key and explicit quote/confirmation. Example load performs no network request. |
-| R76 | P | F | Reference guides and SDK examples exist; substantive verified end-to-end cookbook coverage incomplete. |
+| R76 | I | T | Runnable JS/Python private document retrieval/erasure, revision-bound conversation compaction/pagination/erasure and separately approved inference quickstart; actual HTTP handlers, scoped PostgreSQL lifecycle and lexical retrieval tested, Python transport tests and public source displays. Live qualification remains separate. |
 | R77 | I | T | Three original engineering notes on quotes, revision fences and verified payments; separate routes, article index, actual source links and accurately labeled candidate edit dates. Reference tests; no production publication claim. |
 | R78 | M | N | No verified deployed release to attach dated notes; do not invent launch. |
 | R79 | I | T | Dated source-candidate history with compatibility changes, fixes and actual source links; explicitly distinct from deployed releases. Focused history/reference tests. |

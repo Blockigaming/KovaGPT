@@ -1,4 +1,5 @@
 // Public reference for the implemented source contracts. This does not enable execution.
+import { developerFamilyGuides } from "./developer-family-guides.mjs";
 const endpoint = (slug, title, path, methods, request, behavior) => ({
   slug,
   title,
@@ -586,6 +587,37 @@ const engineeringArticles = {
   },
 };
 const expandedGuides = {
+  quickstart: [
+    {
+      title: "Run the verified source quickstart",
+      body: "Use the repository-local JavaScript quickstart function with a server-side client, an eligible alias, a positive maximum in minor units, the account currency and a persisted logical operation key. The callback receives only the displayed maximum and expiry and must return true to dispatch.",
+      points: [
+        "The source fixture exercises the real bearer authentication, model discovery, signed quote and execution handlers with a synthetic provider. No live request or funding is performed by the fixture.",
+        "Persist the logical request key before executing. If acknowledgement is lost, inspect the original usage and reconcile the attempt before explicitly retrying the same key and unchanged input. Never let an automatic retry or a fresh key duplicate work.",
+        "See sdk/javascript/examples.mjs and the SDK README for invocation. The storage recipes create and erase only disposable resources; the example module has no import-time network behavior.",
+      ],
+    },
+  ],
+  tutorials: [
+    {
+      title: "Private-document retrieval cookbook",
+      body: "The runnable privateDocument recipe uploads a disposable UTF-8 document, retrieves its content, searches with the actual returned ID and deletes that file in a finally block. The local test executes the real file HTTP handlers and PostgreSQL functions plus the lexical search policy.",
+      points: [
+        "Persist the upload key and returned resource ID in your own operation record; only use a fresh disposable file for this recipe.",
+        "Inspect snippets and actual Unicode offsets. To generate an answer, separately use the quickstart quote/confirmation boundary with the selected text.",
+        "If the upload acknowledgement is lost, retry the identical upload key and bytes. If deletion fails, recover the known file ID; do not assume it was erased.",
+      ],
+    },
+    {
+      title: "Revision-bound conversation cookbook",
+      body: "The compactConversation recipe creates a fresh disposable conversation, appends two stable item IDs at observed revisions, compacts their exact oldest prefix using caller-supplied summary text, retrieves the matching revision page and deletes the conversation. A local PostgreSQL fixture executes those actual HTTP lifecycle handlers.",
+      points: [
+        "Use new caller-generated IDs for this disposable example; do not compact a shared or existing conversation.",
+        "Compaction has no implicit generation. If a revision conflict occurs, retrieve the current state before any new modification.",
+        "For inference, separately quote Responses with the observed conversation ID and revision. The example deletes its disposable history and does not invoke a model.",
+      ],
+    },
+  ],
   privacy: [
     {
       title: "Stored resources and cleanup boundaries",
@@ -687,6 +719,15 @@ export function developerReferencePage(entry) {
       { title: "Request and integration", body: entry.request, points: [] },
       { title: "Behavior and limits", body: entry.behavior, points: [] },
       ...(expandedGuides[entry.slug] ?? []),
+      ...(developerFamilyGuides[entry.slug]
+        ? [
+            {
+              title: developerFamilyGuides[entry.slug][0],
+              body: "Follow this scoped lifecycle only when discovery and the applicable runtime gates allow it. A documented operation does not establish live availability.",
+              points: developerFamilyGuides[entry.slug][1],
+            },
+          ]
+        : []),
       ...(engineeringArticles[entry.slug] ? [engineeringArticles[entry.slug].section] : []),
       ...(entry.slug === "support"
         ? [
@@ -816,6 +857,12 @@ export function developerReferencePage(entry) {
             },
           ]
         : []),
+      ...(developerFamilyGuides[entry.slug]?.[2] ?? []).map((slug) => ({
+        label:
+          [...DEVELOPER_ENDPOINTS, ...DEVELOPER_GUIDES].find((entry) => entry.slug === slug)
+            ?.title ?? slug,
+        to: `/developers/${slug}`,
+      })),
       ...(entry.slug === "persistent-containers"
         ? [{ label: "Bounded analysis", to: "/developers/analysis" }]
         : []),

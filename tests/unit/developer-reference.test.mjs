@@ -201,3 +201,33 @@ test("expanded guides disclose actual retention, migration boundaries and unpubl
     assert.ok(article.sections.length >= 3);
   }
 });
+
+test("each registered feature has a distinct lifecycle guide and related verified routes", async () => {
+  const { developerFamilyGuides } = await import("../../src/lib/developer-family-guides.mjs");
+  assert.deepEqual(
+    Object.keys(developerFamilyGuides).sort(),
+    DEVELOPER_ENDPOINTS.map((entry) => entry.slug).sort(),
+  );
+  for (const endpoint of DEVELOPER_ENDPOINTS) {
+    const [title, points, related] = developerFamilyGuides[endpoint.slug];
+    const page = developerReferencePage(endpoint);
+    assert.equal(points.length, 3);
+    assert.ok(points.every((point) => point.length > 75));
+    assert.deepEqual(page.sections.find((section) => section.title === title).points, points);
+    for (const slug of related) {
+      assert.ok(DEVELOPER_REFERENCE_BY_SLUG.has(slug), slug);
+      assert.ok(page.related.some((link) => link.to === "/developers/" + slug));
+    }
+  }
+  for (const slug of ["persistent-containers", "embedded-chat", "organization-access"])
+    assert.match(
+      developerReferencePage(DEVELOPER_REFERENCE_BY_SLUG.get(slug)).sections[0].body,
+      /not exposed|no public|not currently exposed/,
+    );
+  const route = await readFile(
+    new URL("../../src/routes/developers.$docSlug.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(route, /examples\.mjs\?raw/);
+  assert.match(route, /examples\.py\?raw/);
+});
