@@ -2660,6 +2660,9 @@ function KovaGPT() {
   }, [nextPrompt, isStreaming, principalReady, editingMessage, send, userKey, updateNextPrompt]);
 
   const stop = useCallback(() => {
+    const id = activeIdRef.current;
+    const target = id === null ? undefined : inFlightTargets.current.get(id);
+    if (!target || id === null) return;
     updateRequestNotice(null);
     updateNextPrompt(
       holdNextPrompt(
@@ -2668,19 +2671,15 @@ function KovaGPT() {
       ),
     );
     clearRetryTimer(retryTimerRef);
-    const id = activeIdRef.current;
-    const target = id === null ? undefined : inFlightTargets.current.get(id);
-    if (!target || id === null) return;
     target.flushPendingContent();
     // Preflight work may not observe AbortSignal immediately. Invalidate the old
     // closure before exposing Retry so its catch/finally cannot clear a replacement.
     retryGenerationRef.current += 1;
-    target?.controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
+    target.controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
     inFlightTargets.current.delete(id);
     refreshStreamingIds();
     if (!composerDraftRef.current.text && !composerDraftRef.current.attachments.length)
       setSelectedTool(null);
-    if (!target) return;
     setConversations((previous) =>
       previous.map((conversation) => {
         if (conversation.id !== target.conversationId) return conversation;
@@ -2690,7 +2689,7 @@ function KovaGPT() {
         };
       }),
     );
-  }, [setConversations, updateNextPrompt, updateRequestNotice, setSelectedTool]);
+  }, [setConversations, updateNextPrompt, updateRequestNotice, setSelectedTool, refreshStreamingIds]);
 
   stopComposerVoiceRequestRef.current = stop;
   const submitComposerVoiceTurn = async (
