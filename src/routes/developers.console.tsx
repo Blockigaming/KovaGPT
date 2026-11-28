@@ -103,6 +103,7 @@ type ConsoleData = {
   enabled: boolean;
   workspaceV2?: boolean;
   organizationSettings?: boolean;
+  archiveEnabled?: boolean;
   serviceAccountsEnabled?: boolean;
   serviceAccounts?: Row[];
   moderationEnabled?: boolean;
@@ -1045,6 +1046,41 @@ function OwnedDeveloperConsole({
                   </form>
                 </article>
               )}
+              {data?.archiveEnabled && account && (
+                <article className="space-y-3 border-b border-border pb-6">
+                  <h2 className="font-semibold">Organization lifecycle</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Archiving retires all API keys and blocks new credentials, projects and
+                    membership changes. Billing history and stored resources are preserved.
+                    Restoration never reactivates retired keys.
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      const archived = Boolean(
+                        data.accounts.find((row) => row.account_id === account)?.archived_at,
+                      );
+                      if (
+                        !archived &&
+                        !window.confirm(
+                          "Archive this organization and permanently revoke its API keys?",
+                        )
+                      )
+                        return;
+                      void mutate({
+                        operation: "archive_workspace",
+                        accountId: account,
+                        archived: !archived,
+                      });
+                    }}
+                  >
+                    {data.accounts.find((row) => row.account_id === account)?.archived_at
+                      ? "Restore organization"
+                      : "Archive organization"}
+                  </Button>
+                </article>
+              )}
               {account && (
                 <DeveloperSecurityPanel
                   key={`${userId}:${account}:${project}`}
@@ -1142,7 +1178,10 @@ function OwnedDeveloperConsole({
                       className="flex flex-wrap items-center justify-between gap-2 py-3"
                     >
                       <div className="min-w-0 flex-1 break-words">
-                        <p className="font-medium">{row.name}</p>
+                        <p className="font-medium">
+                          {row.name}
+                          {row.archived_at ? " (archived)" : ""}
+                        </p>
                         <p className="text-sm text-muted-foreground">
                           {data.accounts.find((item) => item.account_id === row.account_id)?.name}
                         </p>
@@ -1162,6 +1201,29 @@ function OwnedDeveloperConsole({
                         >
                           Select project
                         </Button>
+                        {data.archiveEnabled && (
+                          <Button
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              if (
+                                !row.archived_at &&
+                                !window.confirm(
+                                  "Archive this project and permanently revoke its API keys?",
+                                )
+                              )
+                                return;
+                              void mutate({
+                                operation: "archive_workspace",
+                                accountId: row.account_id,
+                                projectId: row.id,
+                                archived: !row.archived_at,
+                              });
+                            }}
+                          >
+                            {row.archived_at ? "Restore project" : "Archive project"}
+                          </Button>
+                        )}
                         {data.workspaceV2 && (
                           <Button
                             variant="outline"

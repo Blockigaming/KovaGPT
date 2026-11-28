@@ -1353,6 +1353,8 @@ export async function handleDeveloperConsole(request: Request) {
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY") === "true";
   const serviceAccountsEnabled =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_SERVICE_ACCOUNTS_SCHEMA_READY") === "true";
+  const archiveEnabled =
+    workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ARCHIVE_SCHEMA_READY") === "true";
   const securitySettings =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY") === "true";
   const manageSecurity = async (operation: string, input: Record<string, unknown>) => {
@@ -1476,7 +1478,7 @@ export async function handleDeveloperConsole(request: Request) {
         throw new Error("developer_page_invalid");
       const accounts = await db
         .from("developer_account_owners")
-        .select("account_id,name,created_at")
+        .select("account_id,name,created_at" + (archiveEnabled ? ",archived_at" : ""))
         .eq("owner_id", caller.userId)
         .order("created_at")
         .limit(10);
@@ -1532,6 +1534,7 @@ export async function handleDeveloperConsole(request: Request) {
           enabled: developerEnabled(),
           workspaceV2,
           organizationSettings,
+          archiveEnabled,
           serviceAccountsEnabled,
           serviceAccounts: [],
           moderationEnabled: developerModerationEnabled(),
@@ -1668,7 +1671,11 @@ export async function handleDeveloperConsole(request: Request) {
         : { data: [], error: null };
       if (serviceAccounts.error) throw new Error("developer_storage_unavailable");
       const rows = await Promise.all([
-        db.from("developer_projects").select("id,account_id,name").in("account_id", ids).limit(100),
+        db
+          .from("developer_projects")
+          .select("id,account_id,name" + (archiveEnabled ? ",archived_at" : ""))
+          .in("account_id", ids)
+          .limit(100),
         db
           .from("developer_billing_keys")
           .select(
@@ -1701,6 +1708,7 @@ export async function handleDeveloperConsole(request: Request) {
         enabled: developerEnabled(),
         workspaceV2,
         organizationSettings,
+        archiveEnabled,
         serviceAccountsEnabled,
         serviceAccounts: serviceAccounts.data,
         moderationEnabled: developerModerationEnabled(),
@@ -1803,6 +1811,23 @@ export async function handleDeveloperConsole(request: Request) {
       if (action === "rename_member_project")
         Object.assign(input, { projectId: developerUuid(body.projectId), name: body.name });
       return await manageMembers(action, input);
+    }
+    if (operation === "archive_workspace") {
+      if (!archiveEnabled) throw new Error("developer_workspace_upgrade_unavailable");
+      if (typeof body.archived !== "boolean") throw new Error("developer_input_invalid");
+      const result = await db
+        .rpc("manage_developer_archive_v1", {
+          p_owner: caller.userId,
+          p_account: developerUuid(body.accountId),
+          p_project: body.projectId == null ? null : developerUuid(body.projectId),
+          p_archive: body.archived,
+        })
+        .abortSignal(AbortSignal.timeout(10000));
+      if (result.error?.message === "developer_workspace_archived")
+        throw new Error("developer_workspace_archived");
+      if (result.error?.code === "42501") throw new Error("developer_owner_required");
+      if (result.error || !result.data) throw new Error("developer_change_unavailable");
+      return developerJson(result.data);
     }
     if (operation === "set_security_policy") {
       if (

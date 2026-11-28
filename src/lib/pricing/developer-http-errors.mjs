@@ -15,7 +15,7 @@ export function developerHttpError(error) {
       : "developer_unavailable";
   const status = /unauthorized/.test(code)
     ? 401
-    : /scope|owner_required|key_policy_denied/.test(code)
+    : /scope|owner_required|key_policy_denied|workspace_archived/.test(code)
       ? 403
       : /not_found/.test(code)
         ? 404

@@ -1457,3 +1457,41 @@ test("security settings gate, owner binding, and bounded policy inputs", async (
     },
   ]);
 });
+
+test("workspace archive is gated and binds owner and selected project", async () => {
+  const calls = [];
+  const accountId = "33333333-3333-4333-8333-333333333333";
+  const projectId = "22222222-2222-4222-8222-222222222222";
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true" },
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { data: { archived: true, retiredKeys: 1 }, error: null };
+    },
+  });
+  globalThis[slot].owner = "owner-a";
+  const change = (archived) =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console", {
+        method: "POST",
+        headers: { "x-kova-expected-user": "owner-a", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "archive_workspace",
+          accountId,
+          projectId,
+          archived,
+          ownerId: "untrusted",
+        }),
+      }),
+    );
+  assert.notEqual((await change(true)).status, 200);
+  globalThis[slot].env.KOVA_DEVELOPER_ARCHIVE_SCHEMA_READY = "true";
+  assert.notEqual((await change("true")).status, 200);
+  assert.deepEqual(await (await change(true)).json(), { archived: true, retiredKeys: 1 });
+  assert.deepEqual(calls, [
+    {
+      name: "manage_developer_archive_v1",
+      args: { p_owner: "owner-a", p_account: accountId, p_project: projectId, p_archive: true },
+    },
+  ]);
+});

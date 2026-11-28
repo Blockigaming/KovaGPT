@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 251,
-  "latest": "20261128190911_developer_security_settings_v1.sql",
+  "count": 252,
+  "latest": "20261128191230_developer_workspace_archive_v1.sql",
   "migrations": [
     {
       "order": 1,
@@ -5171,6 +5171,24 @@
       "sha256": "e6ebaa9192966e004438598a129bc2e56bea0e0e561bbea21c8166af1dde4c60",
       "tables": [],
       "functions": ["enforce_developer_key_policy_v1", "manage_developer_security_v1"],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 252,
+      "filename": "20261128191230_developer_workspace_archive_v1.sql",
+      "timestamp": "20261128191230",
+      "sha256": "eac7a84056141a79c6910d5504f523598f699eccb5ca367209b733f8add7a409",
+      "tables": [],
+      "functions": [
+        "enforce_developer_archive_v1",
+        "manage_developer_archive_v1",
+        "manage_developer_security_v1"
+      ],
       "destructive": false,
       "dataBackfill": true,
       "reversible": false,

@@ -189,3 +189,7 @@ After the `KOVA_DEVELOPER_SERVICE_ACCOUNTS_SCHEMA_READY` schema gate is qualifie
 ### Credential security policies
 
 After migration qualification, `KOVA_DEVELOPER_SECURITY_SETTINGS_SCHEMA_READY` enables the Settings console policy controls. Owners can set an organization and project maximum credential lifetime (1–90 days) and pause new issuance or rotation. The stricter policy wins. New keys can request 1–89 days; existing keys retain their original expiry and must be revoked separately. Policy enforcement is transactional, including failed rotation rollback. The audit view shows only allowlisted developer event types, dates and outcomes across the signed-in owner’s organizations, never raw request content, secrets or member identifiers. It does not change audit retention.
+
+### Organization and project archive lifecycle
+
+After qualification, `KOVA_DEVELOPER_ARCHIVE_SCHEMA_READY` enables archive and restore controls in Settings and Projects. Archiving permanently retires the affected API keys and blocks new keys, projects, service accounts and membership changes in the archived scope. Members can still leave or be removed; historical metadata, resources and financial records are preserved. In-flight operations may settle; archiving is not a cancellation or refund. Restoration never reactivates retired credentials, and a project cannot be restored until its organization is restored. The owner retains billing responsibility; no consumer-credit preference changes.
