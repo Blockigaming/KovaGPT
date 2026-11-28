@@ -367,6 +367,116 @@ export function resourceConsoleTemplate(section, action, randomId) {
   return JSON.stringify(value, null, 2);
 }
 
+// Local examples deliberately never invent existing resources, model eligibility,
+// signed quotes, remote origins or an approved budget. Use a fresh draft only.
+export function resourceConsoleExample(section, action, randomId) {
+  const config = descriptor(section, action);
+  const draft = JSON.parse(resourceConsoleTemplate(section, action, randomId));
+  const instructions = new Set();
+  const fill = (value) => {
+    if (Array.isArray(value)) return value.map(fill);
+    if (!value || typeof value !== "object") return value;
+    for (const [key, current] of Object.entries(value)) {
+      if (current && typeof current === "object") {
+        value[key] = fill(current);
+        continue;
+      }
+      if (current !== "") continue;
+      switch (key) {
+        case "name":
+          value[key] = "Example resource";
+          break;
+        case "title":
+          value[key] = "Example conversation";
+          break;
+        case "description":
+          value[key] = "Local integration example";
+          break;
+        case "instructions":
+          value[key] = "Summarize the supplied text in one sentence.";
+          break;
+        case "input":
+        case "query":
+        case "prompt":
+        case "content":
+        case "text":
+          value[key] = "Summarize this example: the test passed.";
+          break;
+        case "filename":
+          value[key] = "example.txt";
+          break;
+        case "entry_id":
+          if (["upsert", "upsertBatch"].includes(action)) value[key] = "example-entry";
+          else instructions.add("Retrieve the actual entry identifier first.");
+          break;
+        case "data":
+          value[key] = "aGVsbG8K";
+          break;
+        case "sha256":
+          value[key] = "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03";
+          break;
+        case "model":
+          instructions.add(
+            "Choose an approved model alias and supported parameters from model discovery.",
+          );
+          break;
+        case "quote_token":
+          instructions.add(
+            "Use the quote action and its receipt-bound job draft. Review the actual budget before authorizing.",
+          );
+          break;
+        case "url":
+          instructions.add(
+            "Use your approved HTTPS endpoint; no third-party destination is preselected.",
+          );
+          break;
+        case "run_at":
+          instructions.add("Set the intended schedule time in UTC.");
+          break;
+        case "tool":
+          instructions.add("Discover an active delegated read tool first.");
+          break;
+        default:
+          instructions.add(
+            "Retrieve the real resource and replace empty identifiers with IDs from your selected project.",
+          );
+      }
+    }
+    return value;
+  };
+  fill(draft);
+  if (section === "vector-stores" && action === "upsertBatch")
+    for (const entry of draft.entries) if (entry.file_id === "") delete entry.file_id;
+  if (section === "uploads") {
+    if (action === "create") draft.total_bytes = 6;
+    if (action === "append")
+      instructions.add(
+        "This is the complete 6-byte hello example. Use only at offset zero on the matching example upload; otherwise use the actual remaining bytes.",
+      );
+  }
+  if (section === "vector-stores")
+    instructions.add(
+      "Use the store's actual dimensions and a compatible nonzero vector; the example vector has one dimension.",
+    );
+  if (section === "conversations" && action === "compact")
+    instructions.add(
+      "Retrieve the current revision and exact oldest active message IDs, then supply your own summary.",
+    );
+  if (["update", "append", "remove", "rotate", "retry", "items", "compact"].includes(action))
+    instructions.add(
+      "Replace revision, generation, attempt or offset values with the current receipt values before submitting.",
+    );
+  if (config.method === "DELETE")
+    instructions.add("Deletion is real. Select only a disposable resource and confirm explicitly.");
+  if (resourceConsoleMaySpend(section, action))
+    instructions.add(
+      "No charge is authorized by loading this example; obtain a signed quote and explicitly confirm the paid operation.",
+    );
+  if (section === "mcp-connections" && action === "invoke")
+    instructions.add("Confirm the external read separately; third-party charges may apply.");
+  return { draft: JSON.stringify(draft, null, 2), prerequisites: [...instructions] };
+}
+
 export function resourceConsolePromptDraft(action, result) {
   if (
     result?.object !== "prompt.definition" ||

@@ -24,7 +24,12 @@ export const Route = createFileRoute("/developers/$docSlug")({
     }
     const entry = DEVELOPER_REFERENCE_BY_SLUG.get(params.docSlug);
     if (!entry) throw notFound();
-    return { kind: "website" as const, item: developerReferencePage(entry) };
+    const endpointContract = entry.path
+      ? (await import("@/lib/developer-endpoint-contract.mjs")).developerEndpointContract(
+          entry.path,
+        )
+      : null;
+    return { kind: "website" as const, item: developerReferencePage(entry), endpointContract };
   },
   component: DeveloperDoc,
   head: ({ loaderData: doc }) =>
@@ -137,6 +142,46 @@ function DeveloperDirectory({
 
 function DeveloperDoc() {
   const doc = Route.useLoaderData();
-  if (doc.kind === "website") return <PublicWebsiteArticle item={doc.item} />;
+  if (doc.kind === "website")
+    return (
+      <PublicWebsiteArticle item={doc.item}>
+        {doc.endpointContract && (
+          <section className="min-w-0 space-y-4" aria-label="Endpoint contracts">
+            <h2>Endpoint contracts and request templates</h2>
+            <p>
+              These are source-preview templates, not real requests or live availability claims.
+              Replace sample IDs, models, media, destinations, currency and credentials using your
+              authorized project. Obtain an exact signed quote and review a positive budget before
+              paid execution. Never reuse sample IDs for real mutations.
+            </p>
+            {doc.endpointContract.map(({ method, contract, examples }) => (
+              <details key={method} className="min-w-0 rounded-lg border border-border p-3">
+                <summary className="cursor-pointer font-semibold">
+                  {method} — request and response contract
+                </summary>
+                <div className="min-w-0 space-y-3 pt-3">
+                  <h3>Request templates</h3>
+                  {examples.map((example, i) => (
+                    <pre
+                      key={i}
+                      className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs"
+                    >
+                      <code>{JSON.stringify(example, null, 2)}</code>
+                    </pre>
+                  ))}
+                  <h3>Authentication, fields, content types, responses and errors</h3>
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <code>{JSON.stringify(contract, null, 2)}</code>
+                  </pre>
+                </div>
+              </details>
+            ))}
+            <a href="/api/developer/openapi" className="underline">
+              Download the source OpenAPI contract
+            </a>
+          </section>
+        )}
+      </PublicWebsiteArticle>
+    );
   return <DeveloperDirectory key={doc.slug} title={doc.title} entries={doc.entries} />;
 }

@@ -1,5 +1,6 @@
 import "./public-website.css";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { DeveloperServiceStatus } from "@/components/DeveloperServiceStatus";
 import { PhonePageOutline } from "./PhonePageOutline";
 import { PublicShell } from "./PublicShell";
@@ -33,7 +34,13 @@ export function websitePageHead(item: WebsitePage) {
   };
 }
 
-export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+export function PublicWebsiteArticle({
+  item,
+  children,
+}: {
+  item: WebsitePage;
+  children?: ReactNode;
+}) {
   const category = item.path.split("/")[1];
   return (
     <PublicShell>
@@ -93,6 +100,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
             ))}
           </aside>
         </div>
+        {children}
         {!!item.sources?.length && (
           <section aria-label="Source changes">
             <h2>Source commits</h2>

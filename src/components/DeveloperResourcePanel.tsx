@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   developerResourceSections,
   resourceConsoleJobDraft,
+  resourceConsoleExample,
   resourceConsoleKey,
   resourceConsoleMaySpend,
   resourceConsoleMcpDraft,
@@ -58,6 +59,7 @@ export function DeveloperResourcePanel({
   const [action, setAction] = useState("list");
   const [input, setInput] = useState("{}");
   const [confirmed, setConfirmed] = useState(false);
+  const [exampleNotes, setExampleNotes] = useState<string[]>([]);
   const [result, setResult] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,6 +92,7 @@ export function DeveloperResourcePanel({
     let template = resourceConsoleTemplate(section, next, () => crypto.randomUUID());
     if (id) template = JSON.stringify({ id }, null, 2);
     setAction(next);
+    setExampleNotes([]);
     setInput(template);
     setConfirmed(false);
     setResult(null);
@@ -103,6 +106,7 @@ export function DeveloperResourcePanel({
     try {
       setInput(resourceConsoleMcpDraft(row));
       setAction("invoke");
+      setExampleNotes([]);
       setConfirmed(false);
       setResult(null);
       setError("");
@@ -123,6 +127,7 @@ export function DeveloperResourcePanel({
     try {
       const draft = resourceConsolePromptDraft(next, result);
       setAction(next);
+      setExampleNotes([]);
       setInput(draft);
       setConfirmed(false);
       setResult(null);
@@ -195,6 +200,7 @@ export function DeveloperResourcePanel({
         crypto.randomUUID(),
       );
       setAction("create");
+      setExampleNotes([]);
       setInput(draft);
       setConfirmed(false);
       setResult(null);
@@ -222,6 +228,7 @@ export function DeveloperResourcePanel({
     if (section === "conversations" && next.action === "append")
       draft.item.id = crypto.randomUUID();
     setAction(next.action);
+    setExampleNotes([]);
     setInput(JSON.stringify(draft, null, 2));
     setConfirmed(false);
     setResult(null);
@@ -295,6 +302,28 @@ export function DeveloperResourcePanel({
               ))}
             </select>
           </label>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              const example = resourceConsoleExample(section, action, () => crypto.randomUUID());
+              setInput(example.draft);
+              setExampleNotes(example.prerequisites);
+              setConfirmed(false);
+              setResult(null);
+              setError("");
+              retry.current = null;
+            }}
+          >
+            Load local example
+          </Button>
+          {!!exampleNotes.length && (
+            <div className="space-y-1 text-xs text-muted-foreground" role="status">
+              {exampleNotes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </div>
+          )}
           {section === "prompts" && action !== "list" && (
             <div className="space-y-3">
               <label className="block space-y-1 text-sm">

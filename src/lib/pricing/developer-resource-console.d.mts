@@ -57,3 +57,8 @@ export function resourceConsoleJobDraft(
   randomId: () => string,
   now?: number,
 ): string;
+export function resourceConsoleExample(
+  section: string,
+  action: string,
+  randomId: () => string,
+): { draft: string; prerequisites: string[] };

@@ -1,16 +1,18 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for bounded conversation compaction and pagination on base d4e633c3bb31cfc8a6968c11dd9c026b2f72ecfe, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for endpoint contracts and local resource examples on base 6e866dcf19033104996cd29a96323bca245ed22b, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
 ## Counts
 
-- Implemented: 53; partial: 40; missing: 7. Total 100.
-- Verification: 37 targeted requirement-level tested; 1 prior CI verified; 52 narrower evidence; 10 unverified. Total 100.
+- Implemented: 55; partial: 38; missing: 7. Total 100.
+- Verification: 39 targeted requirement-level tested; 1 prior CI verified; 50 narrower evidence; 10 unverified. Total 100.
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Endpoint contracts and resource examples: 33 focused Node tests and TSX syntax checks passed. All 34 registered endpoint families display method-specific authentication, request fields and response/error contracts directly from the current source OpenAPI, plus 127 explicit request templates with placeholder prerequisites (including quote input variants and pagination). All 12 resource-console families have local example drafts across every action; existing 13 Playground operation examples retained. Actual private-resource validators and the matching six-byte upload digest exercised; paid drafts retain explicit quote/budget confirmation and never dispatch on load. R70/R75 source coverage; exact nested provider schema parity (R42), browser and live qualification remain open.
 
 - Conversation compaction and pagination: 87 focused Node tests, 43 Python SDK tests, one targeted PostgreSQL lifecycle test and 12 migration/canonical-history tests passed; database references checked. Caller-provided summary replaces only the exact oldest active prefix at a matching revision, erases old text and retains bounded retry IDs; 25-item snapshot pages reject changed revisions. The 100-active-item, 200-revision and byte/expiry ceilings remain enforced; existing signed-quote expansion meters authoritative provider tokens for history plus new input. JS and Python sync/async SDKs, console and OpenAPI updated. R07 source coverage; forward migration uses observed UTC timestamp (CLI unavailable), remains separately gated pending exact-head replay. No inference or spending.
 
@@ -138,12 +140,12 @@ Implementation: I = supported source implementation covers the named requirement
 | R67 | P | F | Workspace settings/limits; full organization policies/preferences view missing. |
 | R68 | I | N | developers.index source and truthful preview entry links; full browser evidence not recorded. |
 | R69 | P | F | Quickstart guide and SDK quote flow exist; live minimal request verification not authorized. |
-| R70 | P | F | 27 route reference and OpenAPI checks; complete per-operation examples/schemas/availability pending. |
+| R70 | I | T | Every registered endpoint method exposes the current source contract and request templates, with authentication, status, response/error schemas, query variants and activation/pricing prerequisites. Nested provider parity remains R42. |
 | R71 | P | F | Pricing route and approved model discovery; complete live matrix and verified pricing examples pending. |
 | R72 | P | F | 25 guides in 43a29aa; full lifecycle guides for missing families not complete. |
 | R73 | I | F | sdk/javascript README/package/stream and errors documentation; current API support only. |
 | R74 | I | F | sdk/python README/package/async streaming and errors documentation; current API support only. |
-| R75 | P | F | Local example inputs for all 13 Playground operations with explicit prerequisites, quote and confirmation; full interactive resource example matrix pending. |
+| R75 | I | T | Local example inputs for 13 Playground operations and every action in 12 resource-console families, with actual resource prerequisites, stable upload digest, selected project key and explicit quote/confirmation. Example load performs no network request. |
 | R76 | P | F | Reference guides and SDK examples exist; substantive verified end-to-end cookbook coverage incomplete. |
 | R77 | I | T | Three original engineering notes on quotes, revision fences and verified payments; separate routes, article index, actual source links and accurately labeled candidate edit dates. Reference tests; no production publication claim. |
 | R78 | M | N | No verified deployed release to attach dated notes; do not invent launch. |
