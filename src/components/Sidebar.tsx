@@ -1728,7 +1728,6 @@ export function Sidebar({
               Done
             </Button>
           </div>
-          </>}
         </dialog>
       ) : null}
       {projectChat ? (
