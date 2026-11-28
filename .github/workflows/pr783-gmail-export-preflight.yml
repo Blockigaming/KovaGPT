@@ -1,0 +1,84 @@
+name: PR 783 Gmail and export preflight
+on:
+  push:
+    branches:
+      - diag/pr783-gmail-export-20261128
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 25
+    env:
+      HOME: /root
+      AI_GENERATION_ENABLED: "false"
+      KOVA_GENERATION_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Format candidate and record exact patch
+        run: |
+          npx --no-install prettier --write src/routes/inbox.tsx src/styles/inbox.css src/components/AppShell.tsx src/components/AccountExportPanel.tsx src/lib/account-export-client.ts tests/unit/account-export-settings.test.mjs tests/e2e/core-app-fixture.ts tests/e2e/owner-inbox-review.spec.ts tests/e2e/owner-settings-polish-review.spec.ts
+          git diff --no-ext-diff -- src/ tests/
+          npm run format:check
+      - run: npm run typecheck
+      - run: node --test tests/unit/account-export-settings.test.mjs tests/unit/account-export-focus.test.mjs tests/unit/inbox-sidebar.test.mjs tests/unit/sidebar-primary-rail-runtime.test.mjs
+      - name: Build the actual Azure Node app
+        run: npm run build:azure
+      - name: Verify bundle limits
+        run: npm run release:bundle
+      - name: Install pinned Chromium
+        run: bash scripts/ci/install-playwright-browsers.sh chromium
+      - name: Select only owner review tests
+        run: |
+          mkdir -p test-results/pr783-gmail-review
+          cat > test-results/pr783-gmail.generated.config.ts <<'CONFIG'
+          import path from "node:path";
+          import { defineConfig } from "@playwright/test";
+          import quality from "../playwright.config";
+          import actualApp from "../playwright.rounded.config";
+          const root = process.cwd();
+          export default defineConfig({
+            ...quality,
+            testDir: path.join(root, "tests/e2e"),
+            testMatch: ["owner-inbox-review.spec.ts", "owner-settings-polish-review.spec.ts"],
+            outputDir: path.join(root, "test-results/pr783-gmail-review/results"),
+            reporter: [["list"], ["json", { outputFile: path.join(root, "test-results/pr783-gmail-review/results.json") }]],
+            workers: 2,
+            webServer: { ...actualApp.webServer, cwd: root },
+            use: {
+              ...quality.use,
+              serviceWorkers: "block",
+              launchOptions: {
+                ...quality.use?.launchOptions,
+                args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"],
+              },
+            },
+            projects: quality.projects?.filter((project) =>
+              ["desktop-1440x900", "phone-390x844"].includes(project.name ?? "")),
+          });
+          CONFIG
+      - name: Capture both themes and test interactions
+        run: npx --no-install playwright test --config test-results/pr783-gmail.generated.config.ts
+      - name: Record candidate source
+        if: always()
+        run: |
+          mkdir -p test-results/pr783-gmail-review
+          git rev-parse HEAD > test-results/pr783-gmail-review/commit.txt
+          git diff --no-ext-diff -- src/ tests/ > test-results/pr783-gmail-review/format.patch
+      - name: Preserve actual screenshots and review results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: pr783-gmail-export-review
+          path: test-results/pr783-gmail-review/
+          if-no-files-found: error
+          retention-days: 7
