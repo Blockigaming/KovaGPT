@@ -1,7 +1,9 @@
+import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
-import type { CSSProperties } from "react";
+import type { ComponentType, CSSProperties } from "react";
+import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
 import {
   resolveConsumerModelChoice,
@@ -27,7 +29,7 @@ import { sameReviewedMemoryConversation } from "@/lib/reviewed-memory-conversati
 import { appendFollowupToDraft } from "@/lib/response-followups.mjs";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
 import { splitGenerativeContent } from "@/lib/generative-ui.mjs";
-import type { ComposerVoiceTurn } from "@/lib/composer-voice-turn";
+import type { ComposerVoiceTurn, VoiceTurnEvents } from "@/lib/composer-voice-turn";
 import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
@@ -64,6 +66,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -87,81 +90,65 @@ import { MobileTopBar } from "@/components/MobileTopBar";
 import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 
 import { type Settings, DEFAULT_SETTINGS, settingsTabForSection } from "@/lib/settings-types";
+import { saveStoredSettings } from "@/lib/settings-storage";
 
-const FreeOfferButton = lazy(() =>
-  import("@/components/FreeOfferButton").then((module) => ({ default: module.FreeOfferButton })),
-);
-const ConversationHeaderActions = lazy(() =>
-  import("@/components/ConversationHeaderActions").then((module) => ({
-    default: module.ConversationHeaderActions,
-  })),
-);
-const CommandPalette = lazy(() =>
-  import("@/components/CommandPalette").then((module) => ({ default: module.CommandPalette })),
-);
-const ActiveChatTranscript = lazy(() =>
-  import("@/components/ActiveChatTranscript").then((module) => ({
-    default: module.ActiveChatTranscript,
-  })),
-);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function named<K extends string, M extends Record<K, ComponentType<any>>>(
+  load: () => Promise<M>,
+  key: K,
+) {
+  return lazy(() => load().then((m) => ({ default: m[key] })));
+}
 
-const QuotaRejectedDraftPreview = lazy(() =>
-  import("@/components/QuotaRejectedDraftPreview").then((module) => ({
-    default: module.QuotaRejectedDraftPreview,
-  })),
+const FreeOfferButton = named(() => import("@/components/FreeOfferButton"), "FreeOfferButton");
+const ConversationHeaderActions = named(
+  () => import("@/components/ConversationHeaderActions"),
+  "ConversationHeaderActions",
 );
-const WorkspacePaneDivider = lazy(() =>
-  import("@/components/WorkspacePaneDivider").then((m) => ({ default: m.WorkspacePaneDivider })),
+const CommandPalette = named(() => import("@/components/CommandPalette"), "CommandPalette");
+const QuotaRejectedDraftPreview = named(
+  () => import("@/components/QuotaRejectedDraftPreview"),
+  "QuotaRejectedDraftPreview",
+);
+const WorkspacePaneDivider = named(
+  () => import("@/components/WorkspacePaneDivider"),
+  "WorkspacePaneDivider",
 );
 const DesktopChatToolbar = lazy(() => import("@/components/DesktopChatToolbar"));
 const NextChatPromptPanel = lazy(() => import("@/components/NextChatPromptPanel"));
 const ChatRequestStatus = lazy(() => import("@/components/ChatRequestStatus"));
-const WorkspaceResultContent = lazy(() =>
-  import("@/components/WorkspaceResultContent").then((module) => ({
-    default: module.WorkspaceResultContent,
-  })),
+const WorkspaceResultContent = named(
+  () => import("@/components/WorkspaceResultContent"),
+  "WorkspaceResultContent",
 );
-const SignUpPrompt = lazy(() =>
-  import("@/components/SignUpPrompt").then((module) => ({ default: module.SignUpPrompt })),
-);
-const ReviewedMemoryDialog = lazy(() =>
-  import("@/components/ReviewedMemoryDialog").then((module) => ({
-    default: module.ReviewedMemoryDialog,
-  })),
+const SignUpPrompt = named(() => import("@/components/SignUpPrompt"), "SignUpPrompt");
+const ReviewedMemoryDialog = named(
+  () => import("@/components/ReviewedMemoryDialog"),
+  "ReviewedMemoryDialog",
 );
 
-const ChatWorkspaceControls = lazy(() =>
-  import("@/components/ChatWorkspaceControls").then((module) => ({
-    default: module.ChatWorkspaceControls,
-  })),
+const ChatWorkspaceControls = named(
+  () => import("@/components/ChatWorkspaceControls"),
+  "ChatWorkspaceControls",
 );
-const SettingsDialog = lazy(() =>
-  import("@/components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })),
+const SettingsDialog = named(() => import("@/components/SettingsDialog"), "SettingsDialog");
+const OnboardingDialog = named(() => import("@/components/OnboardingDialog"), "OnboardingDialog");
+const LimitReachedNotice = named(
+  () => import("@/components/LimitReachedNotice"),
+  "LimitReachedNotice",
 );
-const OnboardingDialog = lazy(() =>
-  import("@/components/OnboardingDialog").then((m) => ({ default: m.OnboardingDialog })),
-);
-const LimitReachedNotice = lazy(() =>
-  import("@/components/LimitReachedNotice").then((m) => ({ default: m.LimitReachedNotice })),
-);
-const ShareChatDialog = lazy(() =>
-  import("@/components/ShareChatDialog").then((m) => ({ default: m.ShareChatDialog })),
-);
-const ChatWorkspaceDialog = lazy(() =>
-  import("@/components/ChatWorkspaceDialog").then((m) => ({ default: m.ChatWorkspaceDialog })),
+const ShareChatDialog = named(() => import("@/components/ShareChatDialog"), "ShareChatDialog");
+const ChatWorkspaceDialog = named(
+  () => import("@/components/ChatWorkspaceDialog"),
+  "ChatWorkspaceDialog",
 );
 const loadTemporaryChatControls = () => import("@/components/TemporaryChatStartDialog");
-const TemporaryChatStartDialog = lazy(() =>
-  loadTemporaryChatControls().then((m) => ({
-    default: m.TemporaryChatStartDialog,
-  })),
-);
+const TemporaryChatStartDialog = named(loadTemporaryChatControls, "TemporaryChatStartDialog");
 
-const TemporaryChatBanner = lazy(() =>
-  loadTemporaryChatControls().then((m) => ({
-    default: m.TemporaryChatBanner,
-  })),
-);
+const TemporaryChatBanner = named(loadTemporaryChatControls, "TemporaryChatBanner");
+
+const focusedElement = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 function clearRetryTimer(timer: { current: number | null }) {
   if (timer.current === null) return;
@@ -212,6 +199,8 @@ import { toast } from "sonner";
 import { useTier } from "@/hooks/useTier";
 import {
   consumePrincipalHandoff,
+  contextPackHandoffPrompt,
+  workHandoffPrompt,
   isPrincipalBrowserStorageClearedEvent,
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
   safeBrowserStorage,
@@ -223,12 +212,19 @@ type ChatRequestNotice = {
   kind: "session-expired";
   signedIn: boolean;
 };
-type AppChatContextHandoff = string | { prompt: string; tool: "web_search" };
+type AppChatContextHandoff =
+  | string
+  | { prompt: string; tool: "web_search" }
+  | { prompt: string; connector: { id: string; label: string } };
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { settings?: string } =>
-    typeof search.settings === "string" ? { settings: search.settings } : {},
   component: KovaGPT,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): Record<string, unknown> & { settings?: string } => ({
+    ...search,
+    settings: typeof search.settings === "string" ? search.settings : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "KovaGPT" },
@@ -533,8 +529,7 @@ function KovaGPT() {
   const [settingsTab, setSettingsTab] = useState<string | undefined>(undefined);
   const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
   const openSettings = useCallback((tab?: string) => {
-    settingsReturnFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    settingsReturnFocusRef.current = focusedElement();
     setSettingsTab(tab);
     setSettingsOpen(true);
   }, []);
@@ -574,8 +569,7 @@ function KovaGPT() {
   const workspaceReturnFocusRef = useRef<HTMLElement | null>(null);
   const workspaceReturnUrlRef = useRef<string | undefined>(undefined);
   const openChatWorkspace = (target?: HTMLElement | null) => {
-    workspaceReturnFocusRef.current =
-      target ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    workspaceReturnFocusRef.current = target ?? focusedElement();
     workspaceReturnUrlRef.current = window.location.href;
     setWorkspaceOpen(true);
   };
@@ -769,38 +763,21 @@ function KovaGPT() {
   const resizeAttachmentPane = (next: number) =>
     setAttachmentPaneRatio(Math.max(0.3, Math.min(0.7, next)));
   const wideResult = workspaceWidth >= 1000;
-  const wideResultRef = useRef(wideResult);
-  wideResultRef.current = wideResult;
   const setLayoutRatio = (next: number) => {
     const usableWidth = Math.max(workspaceWidth - 12, 840);
     const minimum = 420 / usableWidth;
     setPaneRatio(Math.max(minimum, Math.min(1 - minimum, next)));
   };
-  useEffect(() => {
+  const needsWorkspaceWidth = Boolean(result);
+  useLayoutEffect(() => {
     const element = workspaceRef.current;
-    if (!element) return;
-    let resizeFrame: number | null = null;
-    let measuredWidth = element.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (resizeFrame !== null || element.clientWidth === measuredWidth) return;
-      // A workspace width update can change descendant layout. Defer the React
-      // update until the next frame, outside ResizeObserver notification delivery.
-      resizeFrame = window.requestAnimationFrame(() => {
-        resizeFrame = null;
-        const width = element.clientWidth;
-        if (width === measuredWidth) return;
-        measuredWidth = width;
-        setWorkspaceWidth(width);
-      });
-    });
-    observer.observe(element);
-    setWorkspaceWidth(measuredWidth);
+    if (!element || !needsWorkspaceWidth) return;
+    setWorkspaceWidth(element.clientWidth);
+    return observeElementWidth(element, setWorkspaceWidth);
+  }, [needsWorkspaceWidth]);
+  useEffect(() => {
     const saved = Number(safeBrowserStorage("localStorage")?.getItem("kova-result-pane-ratio"));
     if (Number.isFinite(saved) && saved >= 0.2 && saved <= 0.8) setPaneRatio(saved);
-    return () => {
-      observer.disconnect();
-      if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
-    };
   }, []);
   useEffect(() => {
     safeBrowserStorage("localStorage")?.setItem("kova-result-pane-ratio", String(paneRatio));
@@ -890,8 +867,7 @@ function KovaGPT() {
     resultScopeRef.current = scope;
     resultDraftsRef.current.set(scope, descriptor);
     const origin = {
-      target:
-        trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+      target: trigger ?? focusedElement(),
       url: window.location.href,
       scope: nextPromptScopeRef.current,
       generation: storageGenerationRef.current,
@@ -1063,21 +1039,24 @@ function KovaGPT() {
     return () => window.removeEventListener("storage", sync);
   }, [settingsReady, userKey]);
 
-  // Persist local edits only. Hydration and cross-tab snapshots must not
-  // schedule a write that can overwrite a newer preference from another tab.
-  useEffect(() => {
-    if (!settingsReady || !settingsState.persist || typeof window === "undefined") return;
-    const storage = safeBrowserStorage("localStorage");
+  // Commit local edits before paint so immediately closing or reloading the
+  // Settings dialog cannot drop the last choice or echo a passive snapshot.
+  useLayoutEffect(() => {
+    if (
+      !settingsReady ||
+      !settingsState.persist ||
+      storagePrincipalRef.current !== storagePrincipal
+    )
+      return;
     try {
-      if (!storage) throw new Error("settings_storage_unavailable");
-      storage.setItem(settingsKey(userKey), JSON.stringify(settings));
+      saveStoredSettings(userKey, settings);
       window.dispatchEvent(
         new CustomEvent("kova:settings-saved", { detail: { ownerId: userKey } }),
       );
     } catch {
       toast.error("Preferences could not be saved on this device.", { id: "settings-storage" });
     }
-  }, [settings, settingsReady, settingsState.persist, userKey]);
+  }, [settings, settingsReady, settingsState.persist, storagePrincipal, userKey]);
 
   useEffect(() => {
     if (!principalReady) return;
@@ -1159,20 +1138,8 @@ function KovaGPT() {
       name: string;
       items: { title: string; content: string }[];
     }>("kova-active-context-pack", (pack) => {
-      if (
-        typeof pack?.name !== "string" ||
-        !Array.isArray(pack.items) ||
-        !pack.items.every(
-          (item) => typeof item?.title === "string" && typeof item?.content === "string",
-        )
-      ) {
-        throw new Error();
-      }
-      const context = pack.items.map((item) => `## ${item.title}\n${item.content}`).join("\n\n");
-      return () =>
-        setInput(
-          `Use this saved context pack, “${pack.name}”, to help with my request:\n\n${context}\n\nMy request: `,
-        );
+      const prompt = contextPackHandoffPrompt(pack);
+      return () => setInput(prompt);
     });
 
     for (const key of ["kova-work-context", "kova-work-draft"]) {
@@ -1182,29 +1149,32 @@ function KovaGPT() {
         steps?: { text: string; done?: boolean; approval?: boolean }[];
         plan?: string[];
       }>(key, (task) => {
-        const steps: { text: string; done?: boolean }[] | undefined =
-          task.steps ?? task.plan?.map((text) => ({ text }));
-        if (
-          typeof task?.objective !== "string" ||
-          typeof task.context !== "string" ||
-          !Array.isArray(steps) ||
-          !steps.every((step) => typeof step?.text === "string")
-        )
-          throw new Error();
-        return () =>
-          setInput(
-            `Continue this task.\n\nObjective: ${task.objective}\nContext: ${task.context || "None provided"}\nPlan:\n${steps.map((step) => `- [${step.done ? "x" : " "}] ${step.text}`).join("\n")}\n\nNext, help me with: `,
-          );
+        const prompt = workHandoffPrompt(task);
+        return () => setInput(prompt);
       });
     }
 
     consume<AppChatContextHandoff>("kova-app-chat-context", (appContext) => {
       if (typeof appContext === "string") return () => setInput(appContext);
-      if (typeof appContext?.prompt !== "string" || appContext.tool !== "web_search")
+      if (typeof appContext?.prompt !== "string") throw new Error();
+      if ("tool" in appContext && appContext.tool === "web_search") {
+        return () => {
+          setInput(appContext.prompt);
+          setSelectedTool("web_search");
+        };
+      }
+      if (
+        !("connector" in appContext) ||
+        typeof appContext.connector?.id !== "string" ||
+        !/^[a-z][a-z0-9-]{0,63}$/.test(appContext.connector.id) ||
+        typeof appContext.connector?.label !== "string"
+      )
         throw new Error();
       return () => {
+        setActiveId(null);
+        setSelectedTool(null);
+        setPluginSelection({ owner: userKey, chat: null, value: [appContext.connector] });
         setInput(appContext.prompt);
-        setSelectedTool("web_search");
       };
     });
 
@@ -1306,7 +1276,10 @@ function KovaGPT() {
     // preview but never another kind of result. Narrow layouts keep the tap-to-open card.
     const fileResult = latestFileResult(latest);
     if (fileResult) {
-      if (wideResultRef.current && (!resultRef.current || resultRef.current.file))
+      if (
+        (workspaceRef.current?.clientWidth ?? 0) >= 1000 &&
+        (!resultRef.current || resultRef.current.file)
+      )
         openResultRef.current(fileResult);
       return;
     }
@@ -1704,8 +1677,7 @@ function KovaGPT() {
   }, [active, conversations, isStreaming, setConversations, userKey]);
 
   const openCommandPalette = useCallback((trigger?: HTMLElement) => {
-    commandReturnFocusRef.current =
-      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    commandReturnFocusRef.current = trigger ?? focusedElement();
     setCommandOpen(true);
   }, []);
   useEffect(() => {
@@ -1818,7 +1790,7 @@ function KovaGPT() {
       voiceRequest?: {
         signal: AbortSignal;
         onAssistant?: (chatId: string, messageId: string) => void;
-      },
+      } & VoiceTurnEvents,
       quickAnswer = false,
       requestWebSearch?: boolean,
       { preserveDraft = false } = {},
@@ -1941,7 +1913,6 @@ function KovaGPT() {
       };
 
       voiceRequest?.onAssistant?.(nextConvId, assistantMsg.id);
-
       // Keep the exact submitted draft in this request's mounted scope. Attachment
       // objects/payloads are retained by reference; they are never re-uploaded here.
       const rejectedDraft: NextPrompt = {
@@ -2242,6 +2213,7 @@ function KovaGPT() {
                 voiceModelReceipt: delta.receipt as string,
               }));
             }
+            voiceRequest?.onStream?.(delta);
             if (delta?.kind === "web_sources") {
               const sources = normalizeResponseSources(delta.sources);
               updateAssistantMessage((message) => ({
@@ -2715,6 +2687,7 @@ function KovaGPT() {
     text: string,
     signal: AbortSignal,
     realtime?: boolean,
+    events?: VoiceTurnEvents,
   ): Promise<ComposerVoiceTurn> => {
     const session = composerVoiceSessionRef.current;
     let requestEpoch: number | null = null;
@@ -2735,6 +2708,7 @@ function KovaGPT() {
       throw new Error("voice_turn_cancelled");
     const pending = send(text, [], null, 0, undefined, undefined, undefined, undefined, {
       signal,
+      ...events,
       onAssistant: (chatId, messageId) => {
         if (session?.ownerId)
           setVoiceReveal({ ownerId: session.ownerId, chatId, messageId, fraction: 0 });
@@ -3170,6 +3144,7 @@ function KovaGPT() {
       value={principalReady ? input : ""}
       onChange={setInput}
       onSubmit={submitComposer}
+      messageCount={isSignedIn ? (active?.messages.length ?? 0) : undefined}
       onAskAttachment={canAskAboutAttachment ? askAboutAttachment : undefined}
       onStop={stop}
 
@@ -3224,6 +3199,7 @@ function KovaGPT() {
       showChooseProject
       showResources={!chatStarted}
       savedConversations={userKey && principalReady ? conversations : []}
+      homeSuggestions={settingsReady && settings.rememberAcross && !tempChat}
       onOpenChatContext={active ? openChatWorkspace : undefined}
       chatRulesActive={chatRulesActive}
       onUploadLimit={() => setLimitDialog({ open: true, kind: "upload" })}
@@ -3255,7 +3231,9 @@ function KovaGPT() {
 
   const desktopToolbar =
     chatStarted || !sidebarOpen || isLoaded || selectedWorkflowSkill ? (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={<div aria-hidden="true" className="kova-desktop-topbar hidden lg:block" />}
+      >
         <DesktopChatToolbar
           sidebarOpen={sidebarOpen}
           isSignedIn={isSignedIn}
@@ -3301,16 +3279,19 @@ function KovaGPT() {
         onSelect={setActiveId}
         onNew={startNewChat}
         onDelete={(id) => historyAction({ kind: "delete", id })}
+        onArchived={(id) => {
+          setConversations((items) => items.filter((item) => item.id !== id));
+          if (id === activeIdRef.current) setActiveId(null);
+        }}
         onRename={(id, title) => historyAction({ kind: "rename", id, title })}
         open={showSidebar}
+        workspaceSearchOpen={commandOpen}
         onToggle={() => {
           readingAnchorControllerRef.current?.capture();
           setSidebarOpen((v) => !v);
         }}
         onOpenSettings={openSettings}
         onOpenHelp={openHelp}
-        onOpenWorkspaceSearch={openCommandPalette}
-        workspaceSearchOpen={commandOpen}
         hideGuestLogin
         mapsReleaseApproved={MAPS_RELEASE_APPROVED}
         onShare={(id) => {

@@ -2,6 +2,7 @@ import { usesCompactSettings } from "./settings-layout-fixture";
 import { test, expect } from "@playwright/test";
 import { fixture, owner, functionNames } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { expectResponseMoreActions } from "./current-ui";
 
 async function setup(page: import("@playwright/test").Page, saved = false) {
   await fixture(page, "dark", true, saved);
@@ -54,12 +55,10 @@ test("short replies fit content, icons are compact, selection is native and menu
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(
     "Hi! How can I help?",
   );
-  await actions.getByRole("button", { name: "More actions", exact: true }).click();
-  const menu = page.locator(".kova-response-menu");
-  await expect(menu.locator("time")).toHaveCount(0);
-  await expect(menu.getByRole("menuitem")).toHaveCount(2);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Try again", "Branch into new chat"]);
+  const more = actions.getByRole("button", { name: "More actions", exact: true });
+  const menu = await expectResponseMoreActions(page, more);
   await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   await expect(actions.getByRole("button", { name: "More actions", exact: true })).toBeFocused();
   await screenshot(page, "response");
 });
@@ -117,12 +116,21 @@ test("profile menu stays inside the sidebar and customization controls fit", asy
   await page.goto("/");
   await waitForKovaHydration(page);
   await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeVisible();
+  // Hydration does not guarantee that the responsive sidebar preference and
+  // authenticated shell are ready. Branch on settled navigation state, not
+  // transient CSS visibility during the initial layout transition.
+  await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
   const sidebar = page.locator("#kova-primary-navigation");
-  if (!(await sidebar.isVisible()))
-    await page
+  await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
+  if ((await sidebar.getAttribute("data-state")) === "closed") {
+    const opener = page
       .getByRole("button", { name: /^(Open menu|Expand sidebar|Open sidebar)$/ })
-      .first()
-      .click();
+      .first();
+    await expect(opener).toBeVisible();
+    await opener.click();
+  }
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  await expect(sidebar).toBeVisible();
   const account = sidebar.getByRole("button", { name: "Account menu" });
   await expect(account).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await account.click();

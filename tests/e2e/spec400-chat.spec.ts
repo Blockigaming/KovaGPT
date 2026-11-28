@@ -196,16 +196,13 @@ test("signed-in homepage initially scrolls to the latest content", async ({ page
   await expect(page.getByRole("button", { name: "Prepare or manage Work" })).toHaveCount(0);
   const home = page.locator(".kova-empty-chat");
   await expect(home.getByRole("heading", { name: "Continue working", exact: true })).toBeVisible();
-  const composerColor = await home
-    .locator(".spec400-composer")
+  const workspaceColor = await page
+    .locator(".kova-chat-main")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await expect(home.locator(".kova-composer-tray")).toHaveCSS(
-    "background-color",
-    "rgb(33, 33, 33)",
-  );
+  await expect(home.locator(".kova-composer-tray")).toHaveCSS("background-color", workspaceColor);
   await expect(home.locator(".kova-desktop-recent-work button").first()).toHaveCSS(
     "background-color",
-    composerColor,
+    workspaceColor,
   );
   await expect
     .poll(() => home.evaluate((node) => node.scrollHeight - node.clientHeight))
@@ -303,7 +300,8 @@ test("landscape topbar keeps navigation and actions inside lateral safe areas", 
   await expect(topbar).toBeVisible();
   await expect(title).toHaveText("KovaGPT");
   await expect(topbar.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
-  await expect(topbar.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
+  // Home has no chat to leave: the temporary-chat hat is the last action.
+  await expect(topbar.getByRole("button", { name: "New chat", exact: true })).toHaveCount(0);
   await expect(
     topbar.getByRole("button", { name: "Start temporary chat", exact: true }),
   ).toBeVisible();
@@ -333,7 +331,7 @@ test("landscape topbar keeps navigation and actions inside lateral safe areas", 
       if (await child.isVisible()) insideSafeArea((await child.boundingBox())!);
     }
     const actions = topbar.getByRole("button").filter({ visible: true });
-    expect(await actions.count()).toBeGreaterThanOrEqual(3);
+    expect(await actions.count()).toBeGreaterThanOrEqual(2);
     for (const action of await actions.all()) {
       const box = (await action.boundingBox())!;
       insideSafeArea(box);

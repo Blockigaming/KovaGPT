@@ -16,6 +16,7 @@ import type { ModeId, Tier } from "@/lib/modes";
 export function MobileTopBar({
   onOpenSidebar,
   onNewChat,
+  title,
   temporaryChat = false,
   chatStarted = false,
   conversationActions,
@@ -78,7 +79,7 @@ export function MobileTopBar({
             data-kova-navigation-heading=""
             className="spec400-mobile-page-title min-w-0 truncate text-sm font-medium"
           >
-            KovaGPT
+            {chatStarted && title ? title : "KovaGPT"}
           </span>
           {skill ? (
             <Button
@@ -159,7 +160,8 @@ export function MobileTopBar({
               </Button>
             ) : null}
 
-            {newChatButton}
+            {/* Home has no chat to leave, so the hat is the last action on the right. */}
+            {chatStarted ? newChatButton : null}
           </div>
         )}
       </div>

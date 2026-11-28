@@ -98,7 +98,6 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toHaveAttribute("placeholder", "Work with KovaGPT");
   const composer = page.locator(".spec400-composer");
-  const box = (await composer.boundingBox())!;
   const inset = await composer.evaluate((surface) => {
     const input = surface.querySelector("textarea")!;
     const text = input.getBoundingClientRect();
@@ -124,9 +123,14 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   }
   expect(inset.y).toBeLessThanOrEqual(20);
   if (!(await usesSidebarDrawer(page))) {
-    const header = (await page.locator(".kova-desktop-topbar").boundingBox())!;
-    expect(header.y).toBeLessThanOrEqual(1);
+    // Hydration can finish before the lazy desktop toolbar resolves. Measure
+    // the actual header, not its Suspense placeholder or a transient absence.
+    const header = page.locator("header.kova-desktop-topbar");
+    await expect(header).toBeVisible();
     await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await header.boundingBox())?.y ?? Infinity)
+      .toBeLessThanOrEqual(1);
   }
   await expect(
     page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
@@ -146,8 +150,14 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   ].entries())
     await expect(buttons.nth(index)).toContainText(name);
   await expect(menu).toHaveCSS("border-top-width", "0px");
+  // Compare the open menu with its live anchor, not the pre-transition composer.
   await expect
-    .poll(async () => Math.abs((await menu.boundingBox())!.width - box.width))
+    .poll(async () => {
+      const menuBox = await menu.boundingBox();
+      const composerBox = await composer.boundingBox();
+      if (!menuBox || !composerBox) return Infinity;
+      return Math.abs(menuBox.width - composerBox.width);
+    })
     .toBeLessThan(3);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });

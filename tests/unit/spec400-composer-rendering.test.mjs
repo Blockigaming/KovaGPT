@@ -1,5 +1,7 @@
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import * as pdfMetadata from "../../src/lib/document-extraction/pdf-metadata.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,6 +34,7 @@ const captureUpgrade = (factory) => (type, props, key) => {
   return factory(type, props, key);
 };
 const closedSurfaces = {
+  "@/lib/observe-element-width": { observeElementWidth() {} },
   "./ChatOutputTemplates": { ChatOutputTemplates: empty },
   "@/lib/chat-output-templates": {},
   "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
@@ -43,11 +46,13 @@ const closedSurfaces = {
   "@/lib/chat-image-actions": {},
   "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
   "@/lib/link-preview.mjs": linkPreview,
+  "@/lib/voice/webaudio-sink.mjs": webAudioSink,
   "@/components/OpenDesktopAppButton": {
     OpenDesktopAppButton: () =>
       React.createElement("button", { "aria-label": "Open desktop app" }, "Open desktop app"),
   },
   "@/components/ComposerVoiceDialog": { ComposerVoiceDialog: empty },
+  "@/components/HomeAutocompleteHost": { default: empty },
   "@/components/ui/ExpandViewIcon": { ExpandViewIcon: empty },
   "@/components/ComposerUploadAllowance": { ComposerUploadAllowance: empty },
   "@/components/ComposerContextPanel": { ComposerContextPanel: empty },
@@ -98,6 +103,7 @@ vm.runInNewContext(output, {
     if (id === "@/components/ComposerPdfPages") return { ComposerPdfPages: empty };
     if (id === "@/lib/composer-local-attachments.mjs") return localAttachments;
     if (id === "@/lib/composer-keyboard-inset.mjs") return keyboardInset;
+    if (id === "@/lib/kova-native") return kovaNative;
     if (["react", "lucide-react"].includes(id)) return nativeRequire(id);
     if (id === "react/jsx-runtime")
       return {
@@ -155,6 +161,8 @@ vm.runInNewContext(output, {
         "@/lib/limits",
         "@/lib/composer-keyboard.mjs",
         "sonner",
+        "@/lib/conversation-limits.mjs",
+        "@/lib/preload-conversation-view",
       ].includes(id)
     )
       return {};
