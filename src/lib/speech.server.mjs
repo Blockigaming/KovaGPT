@@ -337,6 +337,14 @@ export function createSpeechHandler({
         }
         if (turn.voiceId !== settings.voiceId || turn.modelId !== modelId)
           throw fail("speech_invalid_voice", 409);
+        // Preserve the original admission denial on every retry, without
+        // repeating the quota reservation. Only admitted segments consume
+        // the replay and text budgets; check and reserve without an await.
+        const denied = await wait(turn.admission);
+        if (denied) {
+          finish();
+          return denied.clone();
+        }
         if (turn.seen.has(input.segmentIndex)) throw fail("speech_segment_replayed", 409);
         if (turn.chars + text.length > SPEECH_LIMITS.textChars)
           throw fail("speech_text_too_long", 413);
@@ -344,11 +352,6 @@ export function createSpeechHandler({
         turn.chars += text.length;
         turn.texts.set(input.segmentIndex, text);
         previousText = turn.texts.get(input.segmentIndex - 1);
-        const denied = await wait(turn.admission);
-        if (denied) {
-          finish();
-          return denied.clone();
-        }
         await wait(revalidate(auth, deadline.signal));
       } else {
         const denied = await chargeAdmission();

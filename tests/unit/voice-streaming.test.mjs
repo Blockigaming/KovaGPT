@@ -221,15 +221,22 @@ test("tampered text, replayed segments, forged receipts and an exhausted quota n
   assert.equal(replay.status, 409);
   assert.equal(f.calls.provider.length, 1);
 
+  let quotaAttempts = 0;
   const denied = fixture({
-    quota: async () =>
-      Response.json({ error: "message_window_limit" }, { status: 429, headers: {} }),
+    quota: async () => {
+      quotaAttempts++;
+      return Response.json({ error: "message_window_limit" }, { status: 429, headers: {} });
+    },
   });
   const r = await denied.handler(post(segmentBody(0, "Hi there.")));
   assert.equal(r.status, 429);
   assert.equal(denied.calls.provider.length, 0);
   const retry = await denied.handler(post(segmentBody(0, "Hi there.")));
   assert.equal(retry.status, 429);
+  const nextSegment = await denied.handler(post(segmentBody(1, "Still denied.")));
+  assert.equal(nextSegment.status, 429);
+  assert.equal(quotaAttempts, 1);
+  assert.equal(denied.calls.provider.length, 0);
 });
 
 test("segment limits cap index, length and total characters per reply", async () => {
