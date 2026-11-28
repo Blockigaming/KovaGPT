@@ -269,7 +269,12 @@ export async function authenticateDeveloper(request: Request) {
       .eq("user_id", user.id)
       .abortSignal(signal)
       .maybeSingle(),
-    db.from("banned_users").select("user_id").eq("user_id", user.id).abortSignal(signal).maybeSingle(),
+    db
+      .from("banned_users")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .abortSignal(signal)
+      .maybeSingle(),
   ]);
   if (fence.error || banned.error) throw new Error("developer_auth_unavailable");
   if (fence.data || banned.data) throw new Error("developer_unauthorized");

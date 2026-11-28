@@ -235,7 +235,15 @@ test("real HTTP authorization/consent/token flow uses SQL one-use state and reso
     assert.equal(identity.ownerId, owner);
     assert.equal(identity.project_id, f.account.projectId);
     assert.deepEqual(identity.capabilities, ["chat", "files"]);
-    assert.equal(identity.secret_digest, null);
+    assert.deepEqual(Object.keys(identity).sort(), [
+      "account_id",
+      "capabilities",
+      "db",
+      "id",
+      "ownerId",
+      "project_id",
+    ]);
+    assert.equal(identity.secret_digest, undefined);
     const wrapped = mod.mcpOAuthResponseHeaders(request, Response.json({ ok: true }));
     assert.equal(wrapped.headers.get("access-control-allow-origin"), "https://client.example");
     await assert.rejects(

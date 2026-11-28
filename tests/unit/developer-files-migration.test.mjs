@@ -11,6 +11,7 @@ import {
 } from "../../src/lib/pricing/developer-file-search-policy.mjs";
 import { developerHttpError } from "../../src/lib/pricing/developer-http-errors.mjs";
 import { developerOpenApi } from "../../src/lib/developer-openapi.mjs";
+import { readAccountExportRows } from "../../src/lib/account-export-pagination.mjs";
 const spec = developerOpenApi();
 const receiptSchema = (route, method, status = 200) =>
   spec.paths["/api/v1/" + route][method].responses[status].content["application/json"].schema;
@@ -1360,6 +1361,237 @@ test("SDK storage cookbooks reach actual HTTP handlers and PostgreSQL lifecycle 
     await assert.rejects(client.conversations.retrieve(id(80)), (e) => e.status === 404);
   } finally {
     delete globalThis[slot];
+    await f.db.close();
+  }
+});
+
+test("developer resource isolation across independently authenticated tenants, sibling projects and consumer IDs", async () => {
+  const f = await fixture();
+  try {
+    await f.db.exec("reset role");
+    for (const name of [
+      "developer_vector_stores_v1",
+      "developer_conversations_v1",
+      "developer_agents_v1",
+      "developer_skills_v1",
+      "developer_prompts_v1",
+      "developer_uploads_v1",
+      "developer_webhooks_v1",
+      "developer_batches_v1",
+    ])
+      await f.db.exec(await readFile(`supabase/pending/${name}.sql`, "utf8"));
+    const consumerId = id(700);
+    await f.db.exec(`create table projects(id uuid primary key,owner_id uuid,name text);
+      create table library_file_uploads(id uuid primary key,owner_id uuid,filename text);
+      create table chat_history_records(id uuid primary key,owner_id uuid,content text);
+      insert into projects values('${consumerId}','${owner}','consumer-private');
+      insert into library_file_uploads values('${consumerId}','${owner}','consumer-private');
+      insert into chat_history_records values('${consumerId}','${owner}','consumer-private');
+      grant select on projects,library_file_uploads,chat_history_records to service_role;
+      set role service_role`);
+    const scopes = ["chat", "files", "embeddings"];
+    await f.db.query("update developer_billing_keys set capabilities=$1 where id=$2", [
+      scopes,
+      key,
+    ]);
+    const issue = async (actor, name, keyId) => {
+      const workspace = await f.manage("create_account", { name, currency: "USD" }, actor);
+      await f.manage(
+        "issue_key",
+        {
+          accountId: workspace.accountId,
+          projectId: workspace.projectId,
+          keyId,
+          name,
+          digest: "d".repeat(64),
+          suffix: "abcdef",
+          scopes,
+          expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          limits,
+        },
+        actor,
+      );
+      return [actor, keyId, workspace.projectId];
+    };
+    const own = [owner, key, f.account.projectId];
+    const sibling = await issue(owner, "Sibling", id(701));
+    const foreign = await issue(other, "Foreign", id(702));
+    const run = async (rpc, principal, operation, input) =>
+      (await f.db.query(`select ${rpc}($1,$2,$3,$4,$5) result`, [...principal, operation, input]))
+        .rows[0].result;
+    const resourceId = id(703);
+    const cases = [
+      [
+        "manage_developer_agents_v1",
+        {
+          id: resourceId,
+          definition: {
+            name: "Private A",
+            model: "kova-fast",
+            instructions: "private-a",
+            max_output_tokens: 100,
+          },
+        },
+      ],
+      [
+        "manage_developer_skills_v1",
+        {
+          id: resourceId,
+          definition: { name: "Private A", description: "Review", instructions: "private-a" },
+        },
+      ],
+      [
+        "manage_developer_prompts_v1",
+        {
+          id: resourceId,
+          definition: { name: "Private A", description: "Review", prompt: "private-a" },
+        },
+      ],
+      ["manage_developer_conversations_v1", { id: resourceId, title: "private-a" }],
+      [
+        "manage_developer_uploads_v1",
+        {
+          id: resourceId,
+          filename: "private-a.txt",
+          mime_type: "text/plain",
+          total_bytes: 1,
+          sha256: "a".repeat(64),
+        },
+      ],
+      [
+        "manage_developer_webhooks_v1",
+        { id: resourceId, url: "https://hooks.example.com/private-a", events: ["request.settled"] },
+      ],
+    ];
+    for (const [rpc, input] of cases) {
+      const created = await run(rpc, own, "create", input);
+      assert.equal(created.id, resourceId, rpc);
+      for (const principal of [sibling, foreign]) {
+        assert.deepEqual((await run(rpc, principal, "list", {})).data, [], rpc);
+        await assert.rejects(run(rpc, principal, "get", { id: resourceId }), /not_found/, rpc);
+      }
+      await assert.rejects(run(rpc, own, "get", { id: consumerId }), /not_found/, rpc);
+      await assert.rejects(
+        run(rpc, [other, key, f.account.projectId], "get", { id: resourceId }),
+        /scope_required/,
+        rpc,
+      );
+      assert.equal((await run(rpc, own, "get", { id: resourceId })).id, resourceId, rpc);
+      for (const role of ["anon", "authenticated"])
+        assert.equal(
+          (
+            await f.db.query("select has_function_privilege($1,$2,'execute') allowed", [
+              role,
+              `${rpc}(uuid,uuid,uuid,text,jsonb)`,
+            ])
+          ).rows[0].allowed,
+          false,
+          rpc,
+        );
+    }
+    const file = await f.file("create", upload("private-a"));
+    const vectorRpc = "manage_developer_vector_stores_v1";
+    const vector = await run(vectorRpc, own, "create", {
+      name: "private-a",
+      model: "kova-embedding",
+      dimensions: 3,
+      request_digest: "a".repeat(64),
+    });
+    for (const principal of [sibling, foreign]) {
+      assert.deepEqual(
+        (await run("manage_developer_files", principal, "list", { page: 0 })).data,
+        [],
+      );
+      await assert.rejects(
+        run("manage_developer_files", principal, "get", { id: file.id }),
+        /not_found/,
+      );
+      assert.deepEqual((await run(vectorRpc, principal, "list", { page: 0 })).data, []);
+      await assert.rejects(run(vectorRpc, principal, "get", { store_id: vector.id }), /not_found/);
+    }
+    await assert.rejects(f.file("get", { id: consumerId }), /not_found/);
+    await assert.rejects(
+      run(vectorRpc, own, "upsert", {
+        store_id: vector.id,
+        model: "kova-embedding",
+        entry_id: "consumer",
+        vector: [1, 0, 0],
+        text: "consumer-private",
+        file_id: consumerId,
+      }),
+      /not_found/,
+    );
+    const batchRpc = "manage_developer_batches_v1";
+    await run(batchRpc, own, "create", {
+      id: resourceId,
+      currency: "USD",
+      maximum_ticks: 100,
+      request_digest: "a".repeat(64),
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+      items: [
+        {
+          id: id(704),
+          input: { model: "kova-fast", input: "private-a" },
+          authorization: "private-a",
+          maximum_ticks: 100,
+          request_group: "b".repeat(64),
+        },
+      ],
+    });
+    for (const principal of [sibling, foreign]) {
+      assert.deepEqual((await run(batchRpc, principal, "list", {})).data, []);
+      await assert.rejects(run(batchRpc, principal, "get", { id: resourceId }), /not_found/);
+    }
+    // Same resource IDs in different projects and multiple revisions must not make
+    // an owner export unstable at a page boundary, or reveal a foreign owner's rows.
+    for (const [rpc, input] of cases.filter(([rpc]) => /prompts|uploads/.test(rpc))) {
+      await run(rpc, sibling, "create", input);
+      await run(rpc, foreign, "create", input);
+      if (rpc.includes("prompts"))
+        await run(rpc, own, "update", {
+          ...input,
+          expected_version: 1,
+          definition: { ...input.definition, prompt: "revision 2" },
+        });
+    }
+    for (const [table, keys, count] of [
+      ["developer_prompt_export_records_v1", ["project_id", "id", "version"], 3],
+      ["developer_upload_export_records_v1", ["project_id", "id"], 2],
+    ]) {
+      const query = () => {
+        const order = [];
+        return {
+          order(key) {
+            order.push(key);
+            return this;
+          },
+          async range(from, to) {
+            assert.deepEqual(order, keys);
+            return {
+              data: (
+                await f.db.query(
+                  `select * from ${table} where owner_id=$1 order by ${order.join(",")} limit $2 offset $3`,
+                  [owner, to - from + 1, from],
+                )
+              ).rows,
+              error: null,
+            };
+          },
+        };
+      };
+      const rows = await readAccountExportRows(query, table, 1, 10);
+      assert.equal(rows.length, count);
+      assert.ok(rows.every((row) => row.owner_id === owner));
+      assert.equal(new Set(rows.map((row) => keys.map((key) => row[key]).join(":"))).size, count);
+    }
+    // A revoked, previously valid key must not retain access to any of the resource families.
+    await f.db.query(
+      "update developer_billing_keys set enabled=false,revoked_at=now() where id=$1",
+      [key],
+    );
+    for (const rpc of [...cases.map(([rpc]) => rpc), vectorRpc, batchRpc, "manage_developer_files"])
+      await assert.rejects(run(rpc, own, "list", {}), /scope_required/, rpc);
+  } finally {
     await f.db.close();
   }
 });

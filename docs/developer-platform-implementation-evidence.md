@@ -1,6 +1,6 @@
 # Developer platform implementation evidence — PR #779
 
-Updated for authenticated credential isolation on base 48688586a54efa26fcee1a5cfa72f3e752eea26f, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
+Updated for cross-resource privacy regression and export pagination on base 4c42029c5f625966fc0ac99d44a68cab5502c773, 2026-11-28. This is a living evidence record, not a replacement for the [frozen 100 requirements](developer-platform-production-checklist.md). Update affected rows after every implementation batch; preserve prior relevant test evidence and its commit. Never mark a production gate accepted without exact supporting evidence.
 
 Implementation: I = supported source implementation covers the named requirement, P = partial, M = missing core implementation or not performed gate. Verification: T = targeted tests demonstrate the core requirement, F = narrower focused evidence or existing regression fixtures (not a full requirement-level pass), C = prior CI verified, N = verification not established. Counts classify source coverage, not production readiness. Provider and browser qualification remain separate. R44 is the sole formally accepted checklist item; its prior accepted replay is not exact-head qualification. Tests can overlap across rows. N does not mean no test exists.
 
@@ -11,6 +11,8 @@ Implementation: I = supported source implementation covers the named requirement
 - Formally accepted: 1/100. No production activation.
 
 ## Reusable evidence
+
+- Cross-resource privacy: a new actual PostgreSQL regression passed with independently issued keys for two owners and a same-owner sibling project, covering agents, skills, prompts, conversations, uploads, webhooks, files, vectors and batches; foreign reads, lists, consumer ID substitution, mixed principal IDs and revocation reject. Prompt and upload export pagination now orders by the full project/revision key; one-row pages verified against SQL with colliding resource IDs. Ten focused OAuth/ingress tests passed after aligning the OAuth identity test with the credential-free projection. R35/R97 remain partial: owner-approved financial/provider retention and complete qualification of existing and future service surfaces remain outstanding. No change to activation flags.
 
 - Authenticated credential isolation: 41 focused Node tests passed on the recovered exact-head source plus this change (ingress admission, platform ingress, HTTP errors, MCP and MCP connection execution). Explicit principal projection removes secret digests and unexpected row fields; mismatched key/owner identities reject; durable admission requires a consistent allowed verdict; credential and owner fence queries share a bounded abort signal. R35/R97 remain partial; full cross-surface database/privacy qualification and provider/financial retention approval remain outstanding. No activation or spending.
 
