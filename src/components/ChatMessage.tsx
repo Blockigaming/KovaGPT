@@ -407,10 +407,8 @@ function ChatMessageInner({
     (id: string, trigger: HTMLButtonElement) => openSources(trigger, id),
     [openSources],
   );
-  const [externalSource, setExternalSource] = useState<{
-    session: typeof sourcesSession;
-    url: string;
-  } | null>(null);
+  type ExternalSource = { session: typeof sourcesSession; url: string };
+  const [externalSource, setExternalSource] = useState<ExternalSource | null>(null);
   const externalUrl =
     externalSource && externalSource.session === sourcesSession && sourcesOpen
       ? externalSource.url
@@ -1366,10 +1364,14 @@ function ChatMessageInner({
                     <button
                       type="button"
                       className="kova-pages-article"
-                      onClick={() => setExternalSource({ session: sourcesSession, url: source.url })}
+                      onClick={() => {
+                        setExternalSource({ session: sourcesSession, url: source.url });
+                      }}
                     >
                       <span className="kova-pages-title">{source.title}</span>
-                      {source.snippet && <span className="kova-pages-snippet">{source.snippet}</span>}
+                      {source.snippet && (
+                        <span className="kova-pages-snippet">{source.snippet}</span>
+                      )}
                       <span className="kova-pages-domain">
                         <ResponseSourceIcon
                           hostname={source.domain}
@@ -1450,12 +1452,8 @@ function ChatMessageInner({
                     onClick={() => {
                       try {
                         const url = new URL(externalUrl);
-                        if (
-                          !["https:", "http:"].includes(url.protocol) ||
-                          url.username ||
-                          url.password
-                        )
-                          return;
+                        if (url.protocol !== "https:" && url.protocol !== "http:") return;
+                        if (url.username || url.password) return;
                         window.open(url.href, "_blank", "noopener,noreferrer");
                       } finally {
                         setExternalSource(null);
