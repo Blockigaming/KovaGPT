@@ -2296,7 +2296,7 @@ export function SettingsDialog({
                         onChange={(event) => onChange({ ...settings, locationCity: event.target.value })} />
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">Location is stored on this device and shared with regular chats only when enabled. Browser coordinates are not requested. Maps remains subject to separate release approval.</p>
+                  <p className="text-xs text-muted-foreground">Device location is not requested. KovaGPT will not request, save, or send your device coordinates. Your optional city is stored on this device and shared with personalized chats only when enabled. Maps remains subject to separate release approval.</p>
                 </section>
               </TabsContent>
 
