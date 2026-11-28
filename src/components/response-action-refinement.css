@@ -298,3 +298,79 @@ body .kova-response-retry-menu[role="menu"] {
     opacity: 1;
   }
 }
+
+/* Response-level page inventory; do not change the composer or action toolbar. */
+.kova-response-sources-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 5px 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+}
+.kova-response-source-stack { display: inline-flex; align-items: center; padding-left: 3px; }
+.kova-response-source-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-secondary);
+  overflow: hidden;
+}
+.kova-response-source-stack .kova-response-source-icon + .kova-response-source-icon { margin-left: -5px; }
+.kova-response-followups { margin-top: 8px; }
+.kova-response-followups button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kova-response-followups button + button { border-top: 1px solid var(--border); }
+.kova-response-followups svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--muted-foreground); }
+.kova-pages-handle { display: none; }
+.kova-pages-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.kova-pages-row {
+  position: relative;
+  min-width: 0;
+  padding: 16px 40px 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.kova-pages-row:last-child { border-bottom: 0; }
+.kova-pages-article { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 8px; text-align: left; }
+.kova-pages-title, .kova-pages-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.kova-pages-title { font-size: 15px; line-height: 1.4; font-weight: 500; }
+.kova-pages-snippet { font-size: 13px; line-height: 1.4; color: var(--muted-foreground); }
+.kova-pages-domain { display: flex; align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.kova-pages-menu { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; color: var(--muted-foreground); }
+.kova-pages-metadata { margin-top: 8px; }
+.kova-external-source-warning[data-kova-dialog-surface] { border: 0; }
+@media (max-width: 767px) {
+  body .kova-sources-inspector[data-kova-dialog-surface] {
+    inset: auto 0 0;
+    height: calc(100dvh - max(56px, env(safe-area-inset-top)));
+    max-height: calc(100dvh - max(56px, env(safe-area-inset-top)));
+    border: 0;
+    border-radius: 28px 28px 0 0;
+    padding: 6px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    gap: 12px;
+  }
+  .kova-pages-handle { display: block; flex-shrink: 0; width: 54px; height: 4px; border-radius: 99px; background: var(--muted-foreground); opacity: .55; margin: 0 auto; }
+  .kova-pages-heading { padding: 10px 44px 16px; }
+  .kova-pages-metadata { display: none; }
+  .kova-pages-close { display: none; }
+  .kova-response-sources-pill { min-height: 44px; }
+}
