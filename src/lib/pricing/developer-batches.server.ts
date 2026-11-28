@@ -1,4 +1,8 @@
 import { developerRateError } from "./developer-http-errors.mjs";
+import {
+  developerAgentRunView,
+  parseDeveloperAgentRunQuery,
+} from "./developer-agent-run-view.mjs";
 import { createHash } from "node:crypto";
 import { readAccountIdentity } from "@/lib/account-identity.server.mjs";
 import { assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
@@ -52,6 +56,38 @@ async function resource(
   }
   return result.data;
 }
+// Read an existing, explicitly quoted batch agent turn without dispatching work.
+export async function handleDeveloperAgentRun(request: Request) {
+  try {
+    const identity = await authenticateDeveloper(request);
+    if (!identity.capabilities.includes("chat")) throw new Error("developer_scope_required");
+    if (
+      !batchEnabled() ||
+      runtimeEnv("KOVA_DEVELOPER_AGENT_SCHEMA_READY") !== "true" ||
+      runtimeEnv("KOVA_DEVELOPER_AGENTS_ENABLED") !== "true"
+    )
+      throw new Error("developer_agent_run_unavailable");
+    const selector = parseDeveloperAgentRunQuery(new URL(request.url).searchParams);
+    const rate = await consumeApplicationRateLimit({
+      identity: `developer:${identity.id}`,
+      action: "developer_agent_run_read",
+      limit: 30,
+      windowSeconds: 60,
+    });
+    const rateError = developerRateError(rate);
+    if (rateError) throw rateError;
+    const row = await resource(
+      identity,
+      "get_item",
+      { id: selector.batchId, item_id: selector.id, resource_kind: "batch" },
+      request.signal,
+    );
+    return developerJson(developerAgentRunView(row, { ...selector, projectId: identity.project_id }));
+  } catch (error) {
+    return developerFailure(error);
+  }
+}
+
 function automationsEnabled() {
   return batchEnabled() && runtimeEnv("KOVA_DEVELOPER_AUTOMATIONS_ENABLED") === "true";
 }

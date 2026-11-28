@@ -387,6 +387,7 @@ const bodies = {
   ),
 };
 const query = {
+  "agent-turns": { batch_id: uuid, id: uuid },
   "realtime-sessions": { id: uuid },
   "browser-sessions": { id: uuid },
   models: { id: model },
@@ -918,6 +919,23 @@ const mcpResult = obj({
   limited: boolean,
 });
 const resourceOutputs = {
+  "agent-turns": {
+    get: obj({
+      object: { const: "agent.run" },
+      id: uuid,
+      batch_id: uuid,
+      agent_id: uuid,
+      version: integer(1, 20),
+      status: responseJobStatus,
+      artifacts: arr(obj({ type: { const: "output_text" }, text: { type: "string", maxLength: 96128 } }), 1, 0),
+      trace: obj({
+        status: responseJobStatus,
+        settlement_state: choices("reserved", "dispatched", "settled", "uncertain", "reconciliation_required", "rejected", null),
+        request_id: nullableUuid,
+        finished_at: nullableDateTime,
+      }),
+    }),
+  },
   files: {
     get: union(filePage, obj({ ...fileFields, content: str(32768) })),
     post: obj(fileFields),
@@ -1042,8 +1060,9 @@ export function developerOpenApi() {
             in: "query",
             schema,
             required:
-              (method === "DELETE" || ["realtime-sessions", "browser-sessions"].includes(key)) &&
-              name === "id",
+              (method === "GET" && key === "agent-turns") ||
+              ((method === "DELETE" || ["realtime-sessions", "browser-sessions"].includes(key)) &&
+                name === "id"),
           });
       }
       if (method === "POST" && paid[key])

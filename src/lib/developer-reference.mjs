@@ -206,9 +206,9 @@ export const DEVELOPER_ENDPOINTS = [
     "agent-turns",
     "Agent turns",
     "agent-turns",
-    "POST",
-    "Supply agent_id, version, input, optionally one to four distinct versioned skill references, an optional conversation {id, revision}, and optional web_search_calls (1–3). Quote agent-turns.",
-    "The server loads the exact authorized definition and binds the versions to the quote. Returns a bounded native Responses result. Conversation-bound turns reuse private persisted history; append new messages explicitly. Changed revisions or search bounds invalidate authorization. Hosted search requires separately enabled, approved pricing and uses the existing metered search lifecycle. No model-directed delegation or automatic chaining is claimed.",
+    "GET POST",
+    "GET requires batch_id and id for a previously submitted batch agent turn. POST: supply agent_id, version, input, optionally one to four distinct versioned skill references, an optional conversation {id, revision}, and optional web_search_calls (1–3). Quote agent-turns.",
+    "The server loads the exact authorized definition and binds the versions to the quote. Returns a bounded native Responses result. Conversation-bound turns reuse private persisted history; append new messages explicitly. Changed revisions or search bounds invalidate authorization. Hosted search requires separately enabled, approved pricing and uses the existing metered search lifecycle. GET reads the originating key’s durable batch item, exposes only settled assistant text and redacted lifecycle metadata, and does not initiate execution. Existing batch expiry applies. No model-directed delegation or automatic chaining is claimed.",
   ),
   endpoint(
     "uploads",
