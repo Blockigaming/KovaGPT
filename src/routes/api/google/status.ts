@@ -27,7 +27,9 @@ export const Route = createFileRoute("/api/google/status")({
             selected && health.connected
               ? await Promise.all([
                   connectorWriteAllowed(auth.userId, "gmail", selected).catch(() => false),
-                  connectorWriteAllowed(auth.userId, "google-calendar", selected).catch(() => false),
+                  connectorWriteAllowed(auth.userId, "google-calendar", selected).catch(
+                    () => false,
+                  ),
                 ])
               : [false, false];
           return Response.json(
