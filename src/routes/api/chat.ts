@@ -1,3 +1,4 @@
+import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
 import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
@@ -1717,6 +1718,7 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\n--- Conversation goal set by the user ---\n${goal}\n--- End goal ---\nWork toward this goal in each reply. When it looks complete, say so plainly and suggest what is left, if anything.`
                       : "") +
                     voiceStyle +
+                    (ingress.voice ? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS) +
                     memoryBlock +
                     (conversationSummary?.block ?? "") +
                     projectBlock +
