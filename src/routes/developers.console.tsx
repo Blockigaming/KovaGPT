@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { NovaLogo } from "@/components/NovaLogo";
 import "@/styles/developer-console.css";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
+import { DeveloperMembersPanel } from "@/components/DeveloperMembersPanel";
 import { DeveloperFundingPanel } from "@/components/DeveloperFundingPanel";
 import { DeveloperCreditWallet } from "@/components/DeveloperCreditWallet";
 import { DeveloperFilesPanel } from "@/components/DeveloperFilesPanel";
@@ -1096,6 +1097,9 @@ function OwnedDeveloperConsole({
                 </p>
               </article>
             </section>
+          )}
+          {section === "projects" && (
+            <DeveloperMembersPanel key={userId} userId={userId} account={account} />
           )}
           {section === "projects" && (
             <section className="min-w-0 space-y-5 border-b border-border pb-6">

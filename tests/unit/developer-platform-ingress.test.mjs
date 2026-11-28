@@ -1284,3 +1284,58 @@ test("organization settings mutation requires the schema gate and authenticated 
     },
   ]);
 });
+
+test("member console routes enforce the gate and bind mutations to the verified actor", async () => {
+  const calls = [];
+  const accountId = "33333333-3333-4333-8333-333333333333";
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const f = await fixture({
+    env: { KOVA_DEVELOPER_WORKSPACE_V2: "true" },
+    rpc(name, args) {
+      calls.push({ name, args });
+      return { data: { ok: true }, error: null };
+    },
+  });
+  globalThis[slot].owner = "owner-a";
+  const list = () =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console?members=1", {
+        headers: { "x-kova-expected-user": "owner-a" },
+      }),
+    );
+  const invite = (action) =>
+    f.module.handleDeveloperConsole(
+      new Request("https://kovagpt.com/api/developer/console", {
+        method: "POST",
+        headers: { "x-kova-expected-user": "owner-a", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "manage_members",
+          action,
+          accountId,
+          userId,
+          role: "viewer",
+          actor: "untrusted",
+        }),
+      }),
+    );
+  assert.deepEqual(await (await list()).json(), { enabled: false });
+  assert.notEqual((await invite("invite")).status, 200);
+  globalThis[slot].env.KOVA_DEVELOPER_MEMBERS_SCHEMA_READY = "true";
+  assert.notEqual((await invite("issue_key")).status, 200);
+  assert.equal((await list()).status, 200);
+  assert.equal((await invite("invite")).status, 200);
+  assert.deepEqual(calls, [
+    {
+      name: "manage_developer_members_v1",
+      args: { p_actor: "owner-a", p_operation: "list", p_input: {} },
+    },
+    {
+      name: "manage_developer_members_v1",
+      args: {
+        p_actor: "owner-a",
+        p_operation: "invite",
+        p_input: { accountId, userId, role: "viewer" },
+      },
+    },
+  ]);
+});

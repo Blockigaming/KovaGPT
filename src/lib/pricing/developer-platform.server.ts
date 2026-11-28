@@ -1351,9 +1351,33 @@ export async function handleDeveloperConsole(request: Request) {
   const workspaceV2 = runtimeEnv("KOVA_DEVELOPER_WORKSPACE_V2") === "true";
   const organizationSettings =
     workspaceV2 && runtimeEnv("KOVA_DEVELOPER_ORGANIZATION_SETTINGS_SCHEMA_READY") === "true";
+  const membersEnabled =
+    workspaceV2 && runtimeEnv("KOVA_DEVELOPER_MEMBERS_SCHEMA_READY") === "true";
+  const manageMembers = async (operation: string, input: Record<string, unknown>) => {
+    if (!membersEnabled) throw new Error("developer_workspace_upgrade_unavailable");
+    const result = await db
+      .rpc("manage_developer_members_v1", {
+        p_actor: caller.userId,
+        p_operation: operation,
+        p_input: input,
+      })
+      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
+    if (result.error?.code === "42501") throw new Error("developer_owner_required");
+    if (result.error?.message === "developer_quota_exceeded")
+      throw new Error("developer_quota_exceeded");
+    if (result.error?.message === "developer_input_invalid")
+      throw new Error("developer_input_invalid");
+    if (result.error || !result.data) throw new Error("developer_change_unavailable");
+    return developerJson(result.data);
+  };
   try {
     if (request.method === "GET") {
       const params = new URL(request.url).searchParams;
+      if (params.has("members")) {
+        if (params.size !== 1 || params.get("members") !== "1")
+          throw new Error("developer_input_invalid");
+        return membersEnabled ? await manageMembers("list", {}) : developerJson({ enabled: false });
+      }
       if (params.has("trace") && params.size !== 1) throw new Error("developer_input_invalid");
       if (params.has("mcpProject")) {
         const { manageOwnerMcpConnections } = await import("./developer-mcp-connections.server");
@@ -1666,6 +1690,28 @@ export async function handleDeveloperConsole(request: Request) {
         throw new Error("developer_credit_legacy_reconciliation_required");
       if (wallet.error) throw new Error("developer_storage_unavailable");
       return developerJson({ enabled: true, wallet: wallet.data, page: 0 });
+    }
+    if (operation === "manage_members") {
+      const action = String(body.action);
+      if (
+        ![
+          "invite",
+          "set_role",
+          "remove",
+          "accept",
+          "decline",
+          "leave",
+          "rename_member_project",
+        ].includes(action)
+      )
+        throw new Error("developer_input_invalid");
+      const input: Record<string, unknown> = { accountId: developerUuid(body.accountId) };
+      if (["invite", "set_role", "remove"].includes(action))
+        input.userId = developerUuid(body.userId);
+      if (["invite", "set_role"].includes(action)) input.role = body.role;
+      if (action === "rename_member_project")
+        Object.assign(input, { projectId: developerUuid(body.projectId), name: body.name });
+      return await manageMembers(action, input);
     }
     if (operation === "rename_organization") {
       if (!organizationSettings) throw new Error("developer_workspace_upgrade_unavailable");

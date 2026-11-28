@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 248,
+  "migrationCount": 249,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -100,6 +100,7 @@
     "developer_funding_receipts",
     "developer_limit_alerts_v1",
     "developer_mcp_connections_v1",
+    "developer_organization_members_v1",
     "developer_paid_pro_invoices_v2",
     "developer_pricing_administration_events",
     "developer_pricing_drafts",
@@ -856,6 +857,7 @@
     "manage_developer_conversations_v1",
     "manage_developer_files",
     "manage_developer_mcp_connections_v1",
+    "manage_developer_members_v1",
     "manage_developer_prompts_v1",
     "manage_developer_realtime_sessions_v1",
     "manage_developer_skills_v1",
@@ -1246,6 +1248,7 @@
     "developer_limit_alerts_due_v1_idx",
     "developer_mcp_connections_key_idx",
     "developer_mcp_connections_owner_project_idx",
+    "developer_organization_members_user_v1_idx",
     "developer_paid_pro_period_v2_idx",
     "developer_pricing_drafts_updated_idx",
     "developer_prompt_versions_owner_v1_idx",
@@ -1912,6 +1915,7 @@
     "developer_funding_receipts",
     "developer_limit_alerts_v1",
     "developer_mcp_connections_v1",
+    "developer_organization_members_v1",
     "developer_paid_pro_invoices_v2",
     "developer_pricing_administration_events",
     "developer_pricing_drafts",
@@ -2650,6 +2654,7 @@
     "execute on function public.manage_developer_conversations_v1(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_files(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_mcp_connections_v1(uuid,uuid,uuid,text,jsonb) to service_role",
+    "execute on function public.manage_developer_members_v1(uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) to service_role",
     "execute on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) to service_role",
     "execute on function public.manage_developer_skills_v1(uuid,uuid,uuid,text,jsonb) to service_role",
@@ -2892,6 +2897,7 @@
     "select,insert,update,delete on public.developer_conversations_v1 to service_role",
     "select,insert,update,delete on public.developer_credit_sharing_preferences to service_role",
     "select,insert,update,delete on public.developer_limit_alerts_v1 to service_role",
+    "select,insert,update,delete on public.developer_organization_members_v1 to service_role",
     "select,insert,update,delete on public.developer_realtime_sessions_v1 to service_role",
     "select,insert,update,delete on public.developer_uploads_v1 to service_role",
     "select,insert,update,delete on public.developer_vector_entries_v1 to service_role",
@@ -3419,6 +3425,7 @@
     "all on function public.manage_developer_conversations_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_files(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_mcp_connections_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
+    "all on function public.manage_developer_members_v1(uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_prompts_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_realtime_sessions_v1(text,uuid,jsonb) from public,anon,authenticated",
     "all on function public.manage_developer_skills_v1(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated",
@@ -3582,6 +3589,7 @@
     "all on public.developer_files from public,anon,authenticated",
     "all on public.developer_funding_export_records from public,anon,authenticated",
     "all on public.developer_limit_alerts_v1 from public,anon,authenticated",
+    "all on public.developer_organization_members_v1 from public,anon,authenticated",
     "all on public.developer_paid_pro_invoices_v2,public.developer_pro_charge_blocks_v2\n  from public,anon,authenticated",
     "all on public.developer_pricing_draft_export_rows,public.developer_pricing_event_export_rows from public,anon,authenticated",
     "all on public.developer_pricing_drafts,public.developer_pricing_administration_events from public,anon,authenticated",
@@ -3934,6 +3942,18 @@
     { "table": "public.developer_mcp_connections_v1", "role": "authenticated", "granted": false },
     { "table": "public.developer_mcp_connections_v1", "role": "public", "granted": false },
     { "table": "public.developer_mcp_connections_v1", "role": "service_role", "granted": true },
+    { "table": "public.developer_organization_members_v1", "role": "anon", "granted": false },
+    {
+      "table": "public.developer_organization_members_v1",
+      "role": "authenticated",
+      "granted": false
+    },
+    { "table": "public.developer_organization_members_v1", "role": "public", "granted": false },
+    {
+      "table": "public.developer_organization_members_v1",
+      "role": "service_role",
+      "granted": true
+    },
     {
       "table": "public.developer_pricing_administration_events",
       "role": "service_role",
@@ -4395,5 +4415,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "1a1c898cfd546fbdf955637411b364946e6e598662433519253f6c424938493a"
+  "sha256": "9c30127123c90429c52276598f66345e70315efc2cab0a984694f78b6f293130"
 }
