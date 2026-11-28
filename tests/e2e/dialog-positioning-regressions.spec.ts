@@ -10,7 +10,9 @@ import {
 import { waitForKovaHydration } from "./hydration";
 
 const projects = new Set(["phone-320x700", "phone-390x844", "tablet-1024x768", "desktop-1440x900"]);
-test.beforeEach(({ page: _page }, info) => test.skip(!projects.has(info.project.name)));
+test.beforeEach(({ page: _page }, info) => {
+  test.skip(!projects.has(info.project.name) && !info.title.includes("Pages drawer"));
+});
 
 async function contained(page: Page, surface: Locator) {
   await expect(surface).toBeVisible();
@@ -212,7 +214,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/apps$/u);
   });
 
-  test(`${theme}: Sources drawer stays docked inside the viewport and scrolls long local evidence`, async ({
+  test(`${theme}: Pages drawer fits the viewport and scrolls long local evidence`, async ({
     page,
   }, info) => {
     await fixture(page, theme, true);
@@ -250,12 +252,23 @@ for (const theme of ["light", "dark"] as const) {
     });
     await expect(citation).toBeVisible();
     await citation.click();
-    const drawer = page.getByRole("dialog", { name: "Sources", exact: true });
+    const drawer = page.getByRole("dialog", { name: "Pages", exact: true });
     await contained(page, drawer);
     const box = (await drawer.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width, 1);
-    expect(box.y).toBeCloseTo(0, 1);
-    await expect(drawer.getByRole("heading", { name: "Sources", exact: true })).toBeInViewport({
+    const sheet = await page.evaluate(() =>
+      matchMedia(
+        "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
+      ).matches,
+    );
+    if (sheet) {
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.width).toBeCloseTo(page.viewportSize()!.width, 1);
+    } else {
+      expect(box.y).toBeCloseTo(0, 1);
+      expect(box.width).toBeLessThanOrEqual(420);
+    }
+    await expect(drawer.getByRole("heading", { name: "Pages", exact: true })).toBeInViewport({
       ratio: 1,
     });
     const close = drawer.getByRole("button", { name: "Close", exact: true });
@@ -265,14 +278,24 @@ for (const theme of ["light", "dark"] as const) {
     expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
-    const last = drawer.getByRole("heading", {
-      name: "Synthetic source 12",
-      exact: true,
-    });
+    const last = drawer.getByText("Synthetic source 12", { exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
     await usableClose(page, close);
     await focusStaysInside(page, drawer);
+    await last.click();
+    const warning = page.getByRole("dialog", { name: "You\u0027re leaving KovaGPT" });
+    await contained(page, warning);
+    await expect(warning).toHaveCSS("border-top-width", "0px");
+    await expect(warning.getByRole("button", { name: "Continue to site" })).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`external-warning-${theme}.png`),
+      animations: "disabled",
+      caret: "hide",
+    });
+    await warning.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(warning).toBeHidden();
+    await expect(drawer).toBeVisible();
     await page.screenshot({
       path: info.outputPath(`sources-contained-${theme}.png`),
       animations: "disabled",
