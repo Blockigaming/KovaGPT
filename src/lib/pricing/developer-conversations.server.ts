@@ -8,6 +8,7 @@ import {
   developerJson,
 } from "./developer-platform.server";
 import { parseDeveloperConversationRequest } from "./developer-conversation-policy.mjs";
+import { projectDeveloperConversationReceipt } from "./developer-conversation-receipt.mjs";
 
 export async function handleDeveloperConversations(request: Request) {
   try {
@@ -69,7 +70,13 @@ export async function handleDeveloperConversations(request: Request) {
         );
       throw new Error(known ?? "developer_conversation_unavailable");
     }
-    return developerJson(result.data, parsed.operation === "create" ? 201 : 200);
+    return developerJson(
+      projectDeveloperConversationReceipt(parsed.operation, parsed.input, result.data, {
+        projectId: identity.project_id,
+        ownerId: identity.ownerId,
+      }),
+      parsed.operation === "create" ? 201 : 200,
+    );
   } catch (error) {
     return developerFailure(error);
   }
