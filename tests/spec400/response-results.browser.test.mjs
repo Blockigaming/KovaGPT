@@ -86,7 +86,7 @@ async function pageFor(text, width = 1440) {
   return page;
 }
 
-test("200–207,397: desktop box copies the exact deliverable and shows Copied for two seconds", async () => {
+test("200–207,397: desktop copies exact output and shows Copied for two seconds", async () => {
   const page = await pageFor("~~~writing\n" + long + "\n~~~");
   const box = page.locator(".kova-response-output");
   await box.waitFor();
@@ -183,7 +183,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     const page = await pageFor("~~~bash\n" + lines + "\n~~~", width);
     const box = page.locator(".kova-response-output");
     await box.waitFor();
-    assert.equal(await box.evaluate((el) => getComputedStyle(el).borderTopWidth), "0px");
+    const border = await box.evaluate((el) => getComputedStyle(el).borderTopWidth);
+    assert.equal(border, "0px");
     const toggle = box.getByRole("button", { name: "Show more" });
     const collapsed = await box.boundingBox();
     await toggle.click();
@@ -193,7 +194,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     assert.deepEqual(await page.evaluate(() => window.copiedContent), [lines]);
     await box.getByRole("button", { name: "Show less" }).click();
     await toggle.waitFor();
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    assert.equal(fits, true);
     await page.close();
   });
 }
