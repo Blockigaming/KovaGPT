@@ -964,6 +964,7 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   assert.equal(f.acquisitions.length, 1);
   assert.ok(f.acquisitions[0].reservedTokens <= 3168);
   const payload = JSON.stringify(f.providerBody);
+  assert.ok(!payload.includes("kova-followups"));
   for (const instruction of [
     "Intelligent Interface",
     "kova-interactive",
@@ -976,6 +977,14 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   f.finish();
   await response.text();
   assert.equal(f.finalizations[0].status, "completed");
+});
+test("ordinary text turns include contextual suggestions when budget permits", async () => {
+  const f = fixture({ prompt: "Explain the causes and consequences of urbanization." });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  assert.ok(JSON.stringify(f.providerBody).includes("kova-followups"));
+  f.finish();
+  await response.text();
 });
 for (const tokenLimit of [0, 1]) {
   test(`insufficient ${tokenLimit}-token headroom still rejects before provider and accounting`, async () => {

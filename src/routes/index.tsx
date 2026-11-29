@@ -1406,7 +1406,12 @@ function KovaGPT() {
                 updatedAt: Date.now(),
                 messages: conversation.messages.map((message) =>
                   message.id === messageId
-                    ? { ...message, content: nextContent, voiceModelReceipt: undefined }
+                    ? {
+                        ...message,
+                        content: nextContent,
+                        voiceModelReceipt: undefined,
+                        voiceAcknowledgment: undefined,
+                      }
                     : message,
                 ),
               },
@@ -2772,6 +2777,25 @@ function KovaGPT() {
       onAssistant: (chatId, messageId) => {
         if (session?.ownerId)
           setVoiceReveal({ ownerId: session.ownerId, chatId, messageId, fraction: 0 });
+        events?.onAcknowledgmentTarget?.((spoken) => {
+          if (!isCurrent() || !realtime) return;
+          setConversations((previous) =>
+            previous.map((conversation) =>
+              conversation.id === chatId
+                ? {
+                    ...conversation,
+                    messages: conversation.messages.map((message) =>
+                      message.id === messageId &&
+                      message.role === "assistant" &&
+                      !message.voiceAcknowledgment
+                        ? { ...message, voiceAcknowledgment: spoken }
+                        : message,
+                    ),
+                  }
+                : conversation,
+            ),
+          );
+        });
       },
     });
     requestEpoch = retryGenerationRef.current;

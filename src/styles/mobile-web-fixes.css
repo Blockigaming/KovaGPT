@@ -80,23 +80,31 @@
     --composer-action-inset: 8px;
     --chat-composer-corner: var(--phone-app-composer-corner, 21px);
     min-height: 0 !important;
-    padding: 10px 8px 6px;
+    padding: 10px var(--composer-action-inset) var(--composer-action-inset);
     gap: 2px;
     border-radius: var(--chat-composer-corner);
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
     --chat-composer-corner: var(--phone-app-composer-corner, 26px);
-    padding-block: 5px;
+    padding-block: 5px var(--composer-action-inset);
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    min-height: 0 !important;
-    padding-block-start: 10px;
-    /* Matches the app shell's 19px writing inset (8px padding + 1px border + 10px). */
+    min-height: 96px !important;
+    padding-block-start: 8px;
+    /* Keep the compact 96px phone frame while balancing the action insets. */
     --composer-text-inset: 10px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,
   .kova-assistant .spec400-composer .spec400-input-region {
     min-height: 32px !important;
+  }
+  /* A conversation's shorter writing row preserves the 92px frame budget
+     without sacrificing the 44px controls or their bottom clearance. */
+  .kova-assistant:not([data-keyboard-open="true"])
+    .spec400-chat-input[data-composer-surface="conversation"]
+    .spec400-composer
+    .spec400-input-region {
+    min-height: 28px !important;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-toolbar {
     margin-top: 0;
@@ -327,15 +335,18 @@
   }
 }
 
-/* Smallest phones (320px): fit "+", the model name, mic and voice on one row.
-   Touch targets stay 44px. */
+/* Smallest phones (320px): keep compact horizontal spacing without reducing
+   the vertical action inset. Touch targets stay 44px. */
 @media (width < 350px) {
   .kova-assistant .spec400-composer {
-    --composer-action-inset: 4px;
-    padding-inline: 5px;
+    padding-inline: 6px;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
+    padding-block-start: 6px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    --composer-text-inset: 13px;
+    /* The 1px border and 6px frame padding leave 12px to the 19px text axis. */
+    --composer-text-inset: 12px;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
     gap: 8px 0;

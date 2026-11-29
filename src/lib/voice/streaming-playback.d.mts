@@ -11,6 +11,7 @@ export function createStreamingVoicePlayback(options: {
     onError: () => void;
   }) => {
     write(bytes: Uint8Array): Promise<void>;
+    writePcm?(bytes: Uint8Array): Promise<void>;
     segmentEnd?(): Promise<void>;
     end(): Promise<void>;
     dispose(): void;
@@ -23,11 +24,13 @@ export function createStreamingVoicePlayback(options: {
   now?: () => number;
   onState?: (state: "loading" | "playing" | "idle" | "error", code?: string) => void;
   onEnded?: () => void;
+  onAcknowledgment?: (text: string) => void;
   onLevel?: (level: number) => void;
 }): {
   begin(): void;
   delay(kind: "search" | "reasoning"): void;
   segment(segment: VoiceSegmentEvent): void;
+  finishAcknowledgment(): Promise<void>;
   finish(): boolean;
   stop(): void;
   interrupt(): void;

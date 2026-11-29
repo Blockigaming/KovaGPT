@@ -4,6 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 import * as browserActivity from "../../src/lib/browser-activity-contract.mjs";
 import * as messageActivity from "../../src/lib/message-activity-list.mjs";
+import * as voiceTranscript from "../../src/lib/voice/acknowledgment-transcript.mjs";
 
 function load(path, modules = {}) {
   const code = ts.transpileModule(readFileSync(path, "utf8"), {
@@ -29,6 +30,7 @@ const { conversationOutputs } = load("src/lib/conversation-outputs.ts", {
   "./safe-image-url": imageUrls,
 });
 const { exportConversationMarkdown } = load("src/lib/chat-store.ts", {
+  "./voice/acknowledgment-transcript.mjs": voiceTranscript,
   "./response-followups.mjs": {},
   "./task-created-receipt.mjs": {},
   "./memory-sources.mjs": {},

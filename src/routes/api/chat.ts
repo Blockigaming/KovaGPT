@@ -5,6 +5,7 @@ import {
   scheduledTaskRequestText,
 } from "@/lib/chat-scheduled-task.server";
 import type { Activity } from "@/lib/chat-store";
+import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
 import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
@@ -779,7 +780,7 @@ export const Route = createFileRoute("/api/chat")({
             const personalContext = usesExistingContext ? user : undefined;
             const voiceStyle =
               auth && ingress.voice && !temporary
-                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
+                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. Start with a short, substantive complete sentence when possible. Do not start with filler, a restatement of the question, or an unnecessary preamble. Use natural transitions only when they serve the answer. For sourced findings, an opening such as 'According to [actual source], ...' is appropriate only when that source is present in the supplied evidence and supports the statement. Never invent or leave an attribution unfinished. For comparisons, explanations, calculations, or uncertainty, choose a grammatical connective that fits the actual content, rather than appending a stock phrase. Preserve accuracy and all requested details. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
                 : "";
             const personalityBlock =
               usesExistingContext && personality
@@ -1691,6 +1692,25 @@ export const Route = createFileRoute("/api/chat")({
               RICH_RESPONSE_REQUEST.test(lastText);
             const useRichInteractiveCatalog =
               clientTool === "study" || RICH_INTERACTIVE_REQUEST.test(lastText);
+            // A greeting needs no external account access. Avoid loading every
+            // connected tool schema and reserving a second model call for it.
+            // This only skips connector discovery; normal auth, quota and
+            // per-request cost enforcement still run on the standard chat path.
+            const simpleGreeting =
+              /^(?:hi|hello|hey|hey there|hello there|hi there|good morning|good afternoon|good evening)[!?.\s]*$/i.test(
+                lastText.trim(),
+              );
+            // These complete, literal requests need no connected account data.
+            // Keep ambiguous follow-ups and all external-data requests on the
+            // normal planner path, with its existing authorization and budget.
+            const selfContainedTurn =
+              simpleGreeting ||
+              /^(?:reply|respond)(?: with)? exactly\s*:\s*[^\r\n]{1,240}$/i.test(lastText.trim()) ||
+              /^(?:(?:what is|what's|calculate|compute)\s+)?[-+]?\d+(?:\.\d+)?(?:\s*[+*/×÷-]\s*[-+]?\d+(?:\.\d+)?)+\s*[?!.]?$/i.test(
+                lastText.trim(),
+              );
+            const followupInstruction =
+              ingress.voice || selfContainedTurn ? "" : RESPONSE_FOLLOWUP_INSTRUCTIONS;
             const body: Record<string, unknown> = {
               model,
               stream: true,
@@ -1754,12 +1774,14 @@ export const Route = createFileRoute("/api/chat")({
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
-                    browserEvidenceReservation,
+                    browserEvidenceReservation +
+                    followupInstruction,
                 },
                 ...transformed,
               ],
             };
-            const browserEvidenceEnd = String((body.messages as ChatMsg[])[0].content).length;
+            const browserEvidenceEnd =
+              String((body.messages as ChatMsg[])[0].content).length - followupInstruction.length;
             const browserEvidenceStart = browserEvidenceEnd - browserEvidenceReservation.length;
             // Cost control: cap output length per mode from the router config.
             if (routeDecision.maxOutputTokens > 0) {
@@ -1803,23 +1825,6 @@ export const Route = createFileRoute("/api/chat")({
             //
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
-            // A greeting needs no external account access. Avoid loading every
-            // connected tool schema and reserving a second model call for it.
-            // This only skips connector discovery; normal auth, quota and
-            // per-request cost enforcement still run on the standard chat path.
-            const simpleGreeting =
-              /^(?:hi|hello|hey|hey there|hello there|hi there|good morning|good afternoon|good evening)[!?.\s]*$/i.test(
-                lastText.trim(),
-              );
-            // These complete, literal requests need no connected account data.
-            // Keep ambiguous follow-ups and all external-data requests on the
-            // normal planner path, with its existing authorization and budget.
-            const selfContainedTurn =
-              simpleGreeting ||
-              /^(?:reply|respond)(?: with)? exactly\s*:\s*[^\r\n]{1,240}$/i.test(lastText.trim()) ||
-              /^(?:(?:what is|what's|calculate|compute)\s+)?[-+]?\d+(?:\.\d+)?(?:\s*[+*/×÷-]\s*[-+]?\d+(?:\.\d+)?)+\s*[?!.]?$/i.test(
-                lastText.trim(),
-              );
             const selectedHostedTool = explicitHostedTool ? clientTool : null;
             const googleContext =
               !scheduleRequest &&
@@ -2067,6 +2072,24 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
             if (freeHeadroom && !freeConnectorBudget) {
+              // Follow-up suggestions are optional metadata. Never sacrifice the
+              // primary answer or mandatory context to reserve space for them.
+              const withFollowups = estimateProviderInput(
+                prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
+              );
+              if (
+                followupInstruction &&
+                freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128)
+              ) {
+                const initialSystem = (body.messages as ChatMsg[])[0];
+                for (const system of new Set([initialSystem, finalMessages[0]])) {
+                  if (typeof system.content !== "string") continue;
+                  const end = browserEvidenceEnd + followupInstruction.length;
+                  if (system.content.slice(browserEvidenceEnd, end) === followupInstruction)
+                    system.content =
+                      system.content.slice(0, browserEvidenceEnd) + system.content.slice(end);
+                }
+              }
               // The complete input is mandatory; the answer's maximum length is
               // not. A short turn must not require enough headroom for the full
               // mode ceiling. The atomic admission gate still rechecks usage.
