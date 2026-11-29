@@ -1,4 +1,4 @@
-import { createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
+import { classifyVoiceDelay, createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
 import { createBargeInDetector } from "../../src/lib/voice/barge-in.mjs";
 import {
   createStreamingVoicePlayback,
@@ -174,9 +174,9 @@ function fixture(initial = {}, options = {}) {
       content: "A completed reply.",
     },
     onTranscript: (value) => submitted.push(value),
-    onVoiceSubmit: (value, signal) => {
+    onVoiceSubmit: (value, signal, realtime, events) => {
       const pending = deferred();
-      voiceSubmissions.push({ value, signal, ...pending });
+      voiceSubmissions.push({ value, signal, realtime, events, ...pending });
       return pending.promise;
     },
     onOpenChange: (value) => closed.push(value),
@@ -323,10 +323,10 @@ function fixture(initial = {}, options = {}) {
       safeBrowserStorage: (area) => principalStorage.safeBrowserStorage(area, fakeWindow),
     },
     "@/lib/voice/speech-pause.mjs": { createVoiceSilenceGate },
-    "@/lib/voice/acknowledgments.mjs": { createAckCache },
+    "@/lib/voice/acknowledgments.mjs": { classifyVoiceDelay, createAckCache },
     "@/lib/voice/barge-in.mjs": { createBargeInDetector },
     "@/lib/voice/streaming-playback.mjs": {
-      createStreamingVoicePlayback,
+      createStreamingVoicePlayback: options.streamingPlayback ?? createStreamingVoicePlayback,
       parseVoiceSegment,
       predictedDelay,
     },
@@ -334,7 +334,7 @@ function fixture(initial = {}, options = {}) {
     "@/lib/voice/webaudio-sink.mjs": {
       createWebAudioSegmentSink,
       primeVoiceAudio,
-      supportsStreamingMp3,
+      supportsStreamingMp3: options.streamingPlayback ? () => true : supportsStreamingMp3,
     },
     "@/lib/voice-pcm.mjs": voicePcm,
     "@/lib/kova-native": {
@@ -358,6 +358,9 @@ function fixture(initial = {}, options = {}) {
     "@/lib/speech-playback.mjs": {
       createSpeechPlayback,
       stopActiveSpeechPlayback,
+      createBrowserSpeechSink(options) {
+        return modules["@/lib/speech-playback.mjs"].createReadAloudSpeechSink(options);
+      },
       createReadAloudSpeechSink(options) {
         const sink = {
           options,
@@ -423,6 +426,7 @@ function fixture(initial = {}, options = {}) {
     File,
     FormData,
     Error,
+    performance: { now: () => fakeNow },
     Date: class extends Date {
       static now() {
         return fakeNow;
@@ -551,6 +555,14 @@ function fixture(initial = {}, options = {}) {
       fakeNow = now;
       for (const timer of [...timers.values()]) {
         if (timer.interval && timer.delay === 100) timer.callback();
+      }
+      await flush();
+    },
+    async bargeInAt(rms, now) {
+      fakeRms = rms;
+      fakeNow = now;
+      for (const timer of [...timers.values()]) {
+        if (timer.interval && timer.delay === 40) timer.callback();
       }
       await flush();
     },
@@ -2021,4 +2033,122 @@ test("canceling inline dictation rejects late microphone access and stops all ac
   assert.equal(f.requests.length, 1, "cancelled capture cannot upload audio");
   assert.deepEqual(f.closed, [false]);
   f.unmount();
+});
+
+test("a slow greeting can play an acknowledgment and signed reply while its own chat stream is active", async () => {
+  let fireAck;
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn({ onListening }) {
+        onListening();
+        return "Hello?";
+      },
+      streamingPlayback: (opts) =>
+        createStreamingVoicePlayback({
+          ...opts,
+          ackCache: {
+            async get() {
+              return { bytes: new Uint8Array([1, 2, 3]), durationMs: 200 };
+            },
+          },
+          setTimer(fn) {
+            fireAck = fn;
+            return 1;
+          },
+          clearTimer() {},
+        }),
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    assert.equal(f.voiceSubmissions.length, 1);
+    const submission = f.voiceSubmissions[0];
+    assert.equal(submission.realtime, true);
+    assert.equal(submission.value, "Hello?");
+    await f.update({ isStreaming: true });
+    fireAck();
+    await f.flush();
+    const sink = f.playbackSinks[0];
+    assert.equal(sink.writes.length, 1, "slow greetings may receive feedback");
+    assert.equal(submission.signal.aborted, false);
+    submission.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Hi, how can I help you today?",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    assert.equal(speech.url, "/api/speech");
+    assert.equal(JSON.parse(speech.init.body).mode, "live-segment");
+    speech.resolve(
+      new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    assert.equal(sink.writes.length, 2, "substantive speech starts before chat completes");
+    submission.resolve(savedVoiceReply({ content: "Hi, how can I help you today?" }));
+    await f.flush();
+    assert.equal(sink.ended, 1, "speaking does not invalidate the owned chat request");
+    assert.equal(submission.signal.aborted, false);
+    assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
+    await f.update({ isStreaming: false });
+  } finally {
+    f.unmount();
+  }
+});
+
+test("speaking over a live reply cancels its chat and audio, then reuses the microphone", async () => {
+  const listening = [];
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn(options) {
+        listening.push(options);
+        options.onListening();
+        if (listening.length === 1) return "Hello";
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+            once: true,
+          });
+        });
+      },
+      streamingPlayback: createStreamingVoicePlayback,
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    const turn = f.voiceSubmissions[0];
+    await f.update({ isStreaming: true });
+    turn.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is the answer.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    speech.resolve(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    const microphone = await f.acquire();
+    const start = Date.now();
+    await f.bargeInAt(0.4, start + 500);
+    await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, true);
+    assert.equal(speech.init.signal.aborted, true);
+    assert.ok(f.playbackSinks[0].disposed > 0);
+    assert.equal(listening.length, 1, "wait for the cancelled chat state to settle");
+    turn.resolve(savedVoiceReply());
+    await f.update({ isStreaming: false });
+    assert.equal(listening.length, 2);
+    assert.equal(listening[1].stream, microphone);
+    assert.equal(f.microphoneRequests.length, 1, "no second microphone permission request");
+    assert.equal(f.requests.length, 2, "old reply cannot restart synthesis");
+  } finally {
+    f.unmount();
+  }
 });

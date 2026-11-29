@@ -221,15 +221,22 @@ test("tampered text, replayed segments, forged receipts and an exhausted quota n
   assert.equal(replay.status, 409);
   assert.equal(f.calls.provider.length, 1);
 
+  let quotaAttempts = 0;
   const denied = fixture({
-    quota: async () =>
-      Response.json({ error: "message_window_limit" }, { status: 429, headers: {} }),
+    quota: async () => {
+      quotaAttempts++;
+      return Response.json({ error: "message_window_limit" }, { status: 429, headers: {} });
+    },
   });
   const r = await denied.handler(post(segmentBody(0, "Hi there.")));
   assert.equal(r.status, 429);
   assert.equal(denied.calls.provider.length, 0);
   const retry = await denied.handler(post(segmentBody(0, "Hi there.")));
   assert.equal(retry.status, 429);
+  const nextSegment = await denied.handler(post(segmentBody(1, "Still denied.")));
+  assert.equal(nextSegment.status, 429);
+  assert.equal(quotaAttempts, 1);
+  assert.equal(denied.calls.provider.length, 0);
 });
 
 test("segment limits cap index, length and total characters per reply", async () => {
@@ -237,4 +244,53 @@ test("segment limits cap index, length and total characters per reply", async ()
   assert.equal((await f.handler(post(segmentBody(99, "Hi."), {}))).status, 400);
   const long = "a".repeat(1001);
   assert.equal((await f.handler(post(segmentBody(0, long)))).status, 400);
+});
+
+test("short complete opening sentences can reach synthesis before the remaining reply", () => {
+  const s = createSpeechSegmenter();
+  assert.deepEqual(s.push("Of course! "), ["Of course!"]);
+  assert.deepEqual(s.push("Here are the details."), []);
+  assert.deepEqual(s.flush(), ["Here are the details."]);
+});
+
+test("early sentence segmentation does not cut a short opening clause or decimal", () => {
+  const s = createSpeechSegmenter();
+  assert.deepEqual(s.push("Sure, "), []);
+  assert.deepEqual(s.push("the value is 3."), []);
+  assert.deepEqual(s.push("5 volts. "), ["Sure, the value is 3.5 volts."]);
+  assert.deepEqual(s.flush(), []);
+});
+
+test("signed live segments negotiate 24 kHz PCM without changing the selected ElevenLabs voice", async () => {
+  const f = fixture({
+    fetchImpl: async (url, init) => {
+      assert.match(url, /\/mockVoice\/stream\?output_format=pcm_24000$/u);
+      assert.equal(init.headers.Accept, "audio/pcm");
+      assert.equal(JSON.parse(init.body).model_id, "eleven_flash_v2_5");
+      return new Response(new Uint8Array([0, 0, 1, 0]), {
+        headers: { "Content-Type": "audio/pcm" },
+      });
+    },
+  });
+  const request = new Request("https://kova.test/api/speech", {
+    method: "POST",
+    headers: {
+      origin: "https://kova.test",
+      "Content-Type": "application/json",
+      Accept: "audio/pcm",
+    },
+    body: JSON.stringify(segmentBody(0, "Hello there.")),
+  });
+  const response = await f.handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "audio/pcm; rate=24000");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array([0, 0, 1, 0]));
+  assert.equal(f.calls.quota, 1);
+});
+
+test("a short complete greeting starts synthesis without waiting for a longer sentence", () => {
+  const s = createSpeechSegmenter();
+  assert.deepEqual(s.push("Hi! "), ["Hi!"]);
+  assert.deepEqual(s.push("How can I help?"), []);
+  assert.deepEqual(s.flush(), ["How can I help?"]);
 });

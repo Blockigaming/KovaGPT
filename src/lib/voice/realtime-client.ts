@@ -6,8 +6,10 @@ export async function listenForVoiceTurn({
   onListening,
   onMicrophone,
   onLevel,
+  stream: existingStream,
 }: {
   signal: AbortSignal;
+  stream?: MediaStream;
   getToken: () => Promise<string>;
   onListening: () => void;
   onMicrophone?: (stream: MediaStream) => void;
@@ -16,7 +18,7 @@ export async function listenForVoiceTurn({
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined")
     throw new Error("Live Voice needs a browser with microphone and Web Audio support.");
 
-  let stream: MediaStream | undefined;
+  let stream: MediaStream | undefined = existingStream;
   let context: AudioContext | undefined;
   let socket: WebSocket | undefined;
   let capture: AudioWorkletNode | undefined;
@@ -24,7 +26,7 @@ export async function listenForVoiceTurn({
   signal.addEventListener("abort", stopTracks, { once: true });
   try {
     signal.throwIfAborted();
-    stream = await navigator.mediaDevices.getUserMedia({
+    stream ??= await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
     });
     signal.throwIfAborted();
@@ -46,6 +48,9 @@ export async function listenForVoiceTurn({
       model_id: "scribe_v2_realtime",
       audio_format: "pcm_16000",
       commit_strategy: "vad",
+      // Explicit endpointing instead of waiting for the provider's default
+      // silence interval. Retain provider VAD and committed transcripts.
+      vad_silence_threshold_secs: "0.55",
     }).toString();
 
     const connection = new WebSocket(url);
