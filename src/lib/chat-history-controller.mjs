@@ -108,8 +108,14 @@ export function createChatHistoryController({
           legacy.archived,
         );
       }
-      state = await normalizeArchives(state);
-      await commitDevice(null, state, { signal });
+      // Restored rows have already passed owner, hash and schema checks. Use
+      // that validated snapshot as the baseline for the atomic write. Rewriting
+      // every conversation on every launch can exhaust mobile IndexedDB quota.
+      // The metadata transaction still checks the persistent reset epoch.
+      const previous = stored && !stored.cleared ? state : null;
+      const next = await normalizeArchives(state);
+      await commitDevice(previous, next, { signal });
+      state = next;
       if (!alive()) return;
       changed({
         active: visibleChatHistory(state),

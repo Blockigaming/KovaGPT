@@ -323,18 +323,41 @@ export function ChatHistorySyncRuntime() {
         },
       });
       const writer = controller;
-      const initializeWriter = async () => {
-        if (writerSignal.aborted) return;
-        try {
-          await writer.initialize();
-          if (writerSignal.aborted) return;
-          view.writable = true;
-          // Publish readiness only after the local snapshot is available.
-          notifyChatHistoryChanged(ownerId, "cloud");
-          void tick();
-        } catch {
-          if (!writerSignal.aborted) event("device_error");
-        }
+      let initializing: Promise<void> | null = null;
+      let initializationFailures = 0;
+      let initializationRetry: ReturnType<typeof setTimeout> | undefined;
+      writerSignal.addEventListener("abort", () => clearTimeout(initializationRetry), {
+        once: true,
+      });
+      const initializeWriter = (): Promise<void> => {
+        if (writerSignal.aborted || view.writable) return Promise.resolve();
+        if (initializing) return initializing;
+        clearTimeout(initializationRetry);
+        initializing = (async () => {
+          try {
+            await writer.initialize();
+            if (writerSignal.aborted) return;
+            initializationFailures = 0;
+            view.writable = true;
+            // Publish readiness only after the local snapshot is available.
+            notifyChatHistoryChanged(ownerId, "cloud");
+            void tick();
+          } catch (error) {
+            if (writerSignal.aborted) return;
+            event("device_error", error instanceof Error ? error.message : null);
+            // A transient IndexedDB failure after Safari resumes should not
+            // require a reload or clearing the user's saved history.
+            initializationFailures += 1;
+            if (initializationFailures <= 2)
+              initializationRetry = setTimeout(
+                () => void initializeWriter(),
+                initializationFailures * 1500,
+              );
+          } finally {
+            initializing = null;
+          }
+        })();
+        return initializing;
       };
       controls.set(ownerId, {
         migrate: writer.migrate,
@@ -497,7 +520,7 @@ export function ChatHistorySyncStatus() {
   }
   return (
     <div
-      className="mx-auto my-2 max-h-[min(30dvh,16rem)] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2"
+      className="mx-auto my-2 max-h-[min(30dvh,16rem)] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border-0 bg-card px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2"
       aria-label="Chat history synchronization"
       aria-busy={working || undefined}
     >

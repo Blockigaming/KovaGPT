@@ -323,3 +323,39 @@
     border-radius: 20px;
   }
 }
+
+/* Website-only responsive mapping: retain desktop identity and intrinsic menu
+   geometry. Narrow widths change flow, not the set of features. The reference
+   web header/type ratios are 1:1; gutters and available width are constraints. */
+@media (width < 1024px) {
+  :root:not([data-kova-surface="app"]) {
+    --kova-web-header-height: calc(var(--kova-desktop-header-height) * var(--kova-web-header-ratio));
+    --kova-web-home-heading: calc(var(--kova-desktop-home-heading) * var(--kova-web-type-ratio));
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-topbar:not(.kova-desktop-topbar) {
+    min-height: calc(var(--kova-web-header-height) + env(safe-area-inset-top, 0px));
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-topbar-inner {
+    min-height: var(--kova-web-header-height);
+    padding-block-end: 0;
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-greeting h1 {
+    font-size: var(--kova-web-home-heading);
+    line-height: 1.2;
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-home-welcome-logo {
+    display: none;
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-empty-chat-content .kova-greeting {
+    position: static;
+    translate: none;
+    margin-block: auto;
+    pointer-events: auto;
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .kova-home-greeting-text {
+    display: block;
+  }
+  :root:not([data-kova-surface="app"]) .kova-assistant .spec400-composer {
+    border-radius: var(--kova-radius-composer);
+  }
+}

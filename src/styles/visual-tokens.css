@@ -133,6 +133,10 @@
   --kova-sidebar-drawer-width: 260px;
   --kova-reading-width: 768px;
   --kova-composer-width: 768px;
+  --kova-desktop-header-height: 48px;
+  --kova-desktop-home-heading: 32px;
+  --kova-web-header-ratio: 1;
+  --kova-web-type-ratio: 1;
   --composer-background: #ffffff;
   --composer-tray-background: var(--composer-background);
   --composer-border: #0000000f;
