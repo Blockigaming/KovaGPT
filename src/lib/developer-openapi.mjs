@@ -1121,7 +1121,7 @@ export function developerOpenApi() {
       const schema =
         method === "POST" && key === "agent-turns"
           ? union(output[key], resource.get)
-          : resource?.[method.toLowerCase()] ?? output[key];
+          : (resource?.[method.toLowerCase()] ?? output[key]);
       if (!schema) throw new Error("Missing response schema for " + method + " " + key);
       const content = json(schema);
       if (["responses", "chat/completions"].includes(key))
@@ -1177,9 +1177,14 @@ export function developerOpenApi() {
         };
       if (
         method === "POST" &&
-        ["batches", "automations", "research-runs", "response-jobs", "webhooks", "agent-turns"].includes(
-          key,
-        )
+        [
+          "batches",
+          "automations",
+          "research-runs",
+          "response-jobs",
+          "webhooks",
+          "agent-turns",
+        ].includes(key)
       )
         responses["202"] = {
           description: "Accepted for asynchronous work; not proof of completion or settlement.",

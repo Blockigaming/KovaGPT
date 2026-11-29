@@ -354,7 +354,12 @@ test("invalid or oversized JSON and ambiguous quote envelopes fail before provid
 });
 
 test("unexpected foreign usage rows fail closed before response serialization", async () => {
-  const valid = { id: "request-1", account_id: "account", project_id: "project", api_key_id: keyId };
+  const valid = {
+    id: "request-1",
+    account_id: "account",
+    project_id: "project",
+    api_key_id: keyId,
+  };
   for (const foreign of [
     { account_id: "other-account" },
     { project_id: "other-project" },
@@ -373,7 +378,10 @@ test("unexpected foreign usage rows fail closed before response serialization", 
     assert.equal(response.status, 503);
     const body = await response.json();
     assert.equal(body.error.code, "developer_storage_unavailable");
-    assert.doesNotMatch(JSON.stringify(body), /synthetic-secret|other-account|other-project|other-key/);
+    assert.doesNotMatch(
+      JSON.stringify(body),
+      /synthetic-secret|other-account|other-project|other-key/,
+    );
     assert.equal(f.state.providerCalls, 0);
   }
 });

@@ -154,12 +154,7 @@ export async function handleDeveloperBatches(
       true,
     );
     const agentRun = async (id: string, cancel = false) => {
-      const batch = await resource(
-        identity,
-        "get",
-        { id, resource_kind: "batch" },
-        request.signal,
-      );
+      const batch = await resource(identity, "get", { id, resource_kind: "batch" }, request.signal);
       assertDeveloperStandaloneAgentBatch(batch, id, {
         projectId: identity.project_id,
         keyId: identity.id,

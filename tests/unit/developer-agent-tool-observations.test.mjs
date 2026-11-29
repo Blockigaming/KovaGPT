@@ -13,7 +13,11 @@ const search = {
 
 test("observes only approved search calls in stored output order", () => {
   assert.deepEqual(
-    observe({ web_search_calls: 2 }, [search, { type: "reasoning" }, { ...search, status: "failed" }]),
+    observe({ web_search_calls: 2 }, [
+      search,
+      { type: "reasoning" },
+      { ...search, status: "failed" },
+    ]),
     [
       { ordinal: 1, type: "web_search", status: "completed" },
       { ordinal: 2, type: "web_search", status: "failed" },
@@ -38,7 +42,10 @@ test("rejects malformed search limits and oversized stored output", () => {
     assert.throws(() => observe({ web_search_calls: limit }, []), /agent_run_unavailable/);
   }
   assert.throws(() => observe({ web_search_calls: 1 }, null), /agent_run_unavailable/);
-  assert.throws(() => observe({ web_search_calls: 1 }, Array(129).fill(null)), /agent_run_unavailable/);
+  assert.throws(
+    () => observe({ web_search_calls: 1 }, Array(129).fill(null)),
+    /agent_run_unavailable/,
+  );
 });
 test("unknown or missing provider status becomes null, never an invented success", () => {
   for (const status of [undefined, "private-status", { secret: true }]) {

@@ -551,15 +551,23 @@ test("standalone agent run console refreshes only the matching run and cancels q
   });
   const row = { object: "agent.run", id, batch_id: id, status: "queued" };
   const choices = resourceConsoleFollowups("agents", "standaloneRun", draft, row, () => id);
-  assert.deepEqual(choices.map((choice) => choice.action), ["standaloneRun", "cancelRun"]);
+  assert.deepEqual(
+    choices.map((choice) => choice.action),
+    ["standaloneRun", "cancelRun"],
+  );
   const cancel = resourceConsoleRequest("agents", "cancelRun", choices[1].draft);
   assert.equal(cancel.path, "/api/v1/agent-turns?mode=run");
   assert.deepEqual(JSON.parse(cancel.body), { operation: "cancel", id });
   assert.equal(resourceConsoleRequiresConfirmation("agents", "cancelRun"), true);
   assert.equal(resourceConsoleMaySpend("agents", "cancelRun"), false);
   assert.equal(
-    resourceConsoleFollowups("agents", "standaloneRun", draft, { ...row, status: "running" }, () => id)
-      .length,
+    resourceConsoleFollowups(
+      "agents",
+      "standaloneRun",
+      draft,
+      { ...row, status: "running" },
+      () => id,
+    ).length,
     1,
   );
 });

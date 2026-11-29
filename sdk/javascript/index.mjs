@@ -573,10 +573,7 @@ export class KovaGPT {
         );
       },
       getRun: async (id, { signal } = {}) =>
-        smallJson(
-          await this.#request("agent-turns?mode=run&id=" + fileId(id), { signal }),
-          262144,
-        ),
+        smallJson(await this.#request("agent-turns?mode=run&id=" + fileId(id), { signal }), 262144),
       cancelRun: async (id, { signal } = {}) =>
         smallJson(
           await this.#request("agent-turns?mode=run", {

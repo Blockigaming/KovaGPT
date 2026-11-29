@@ -691,7 +691,9 @@ export function DeveloperResourcePanel({
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-muted-foreground">No settled text artifact recorded.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No settled text artifact recorded.
+                  </p>
                 )}
               </div>
               <div className="space-y-2">
@@ -709,12 +711,15 @@ export function DeveloperResourcePanel({
                     ))}
                   </ol>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No settled tool observations recorded.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No settled tool observations recorded.
+                  </p>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Stored job, accounting and settled tool observations only, not a live event timeline.
-                Private tool arguments and unsettled output are not displayed. Runs expire with their batch.
+                Stored job, accounting and settled tool observations only, not a live event
+                timeline. Private tool arguments and unsettled output are not displayed. Runs expire
+                with their batch.
               </p>
             </div>
           )}
@@ -723,9 +728,8 @@ export function DeveloperResourcePanel({
               {JSON.stringify(publicResult, null, 2)}
             </pre>
           ) : (
-            result === null && !busy && (
-              <p className="text-sm text-muted-foreground">Run a resource operation.</p>
-            )
+            result === null &&
+            !busy && <p className="text-sm text-muted-foreground">Run a resource operation.</p>
           )}
         </div>
       </div>

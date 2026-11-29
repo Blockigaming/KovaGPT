@@ -108,7 +108,8 @@ export function projectDeveloperConversationReceipt(operation, input, row, scope
   if (!["append", "compact", "get_item"].includes(operation) || row.object !== "conversation.item")
     fail();
   const projected = item(row.item);
-  const expected = operation === "append" ? input.item : operation === "compact" ? input.summary : null;
+  const expected =
+    operation === "append" ? input.item : operation === "compact" ? input.summary : null;
   if (
     projected.id !== (expected?.id ?? input.item_id) ||
     (expected && projected.content !== expected.content) ||

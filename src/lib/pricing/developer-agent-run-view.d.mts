@@ -1,11 +1,6 @@
 import type { DeveloperAgentToolObservation } from "./developer-agent-tool-observations.mjs";
 
-export type DeveloperAgentRunStatus =
-  | "queued"
-  | "running"
-  | "completed"
-  | "uncertain"
-  | "canceled";
+export type DeveloperAgentRunStatus = "queued" | "running" | "completed" | "uncertain" | "canceled";
 export function parseDeveloperAgentRunQuery(params: URLSearchParams): {
   batchId: string;
   id: string;

@@ -599,7 +599,12 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
     result?.object === "agent.run"
   ) {
     const draft = JSON.parse(raw);
-    if (hasId && draft.id === id && draft.batch_id === result.batch_id && uuid.test(result.batch_id)) {
+    if (
+      hasId &&
+      draft.id === id &&
+      draft.batch_id === result.batch_id &&
+      uuid.test(result.batch_id)
+    ) {
       add("run", { batch_id: result.batch_id, id });
       choices[choices.length - 1].label = "Refresh agent run";
     }

@@ -4,34 +4,64 @@ const fail = () => {
   throw new Error("developer_batch_unavailable");
 };
 const fields = (value, keys) =>
-  Object.fromEntries(keys.filter((key) => Object.hasOwn(value, key)).map((key) => [key, value[key]]));
+  Object.fromEntries(
+    keys.filter((key) => Object.hasOwn(value, key)).map((key) => [key, value[key]]),
+  );
 const batchFields = [
-  "id", "project_id", "api_key_id", "currency", "resource_kind", "paused_at",
-  "maximum_ticks", "created_at", "expires_at", "canceled_at",
+  "id",
+  "project_id",
+  "api_key_id",
+  "currency",
+  "resource_kind",
+  "paused_at",
+  "maximum_ticks",
+  "created_at",
+  "expires_at",
+  "canceled_at",
 ];
 const itemFields = [
-  "id", "project_id", "batch_id", "ordinal", "operation_kind", "state", "maximum_ticks",
-  "run_at", "finished_at", "request_id", "settlement_state", "final_customer_charge",
-  "query", "autonomous", "output", "input", "request_group",
+  "id",
+  "project_id",
+  "batch_id",
+  "ordinal",
+  "operation_kind",
+  "state",
+  "maximum_ticks",
+  "run_at",
+  "finished_at",
+  "request_id",
+  "settlement_state",
+  "final_customer_charge",
+  "query",
+  "autonomous",
+  "output",
+  "input",
+  "request_group",
 ];
 
 export function projectDeveloperBatchReceipt(operation, input, row, scope) {
   const check = (value) => {
     if (
-      !value || typeof value !== "object" || Array.isArray(value) ||
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
       (Object.hasOwn(value, "project_id") && value.project_id !== scope.projectId) ||
       (Object.hasOwn(value, "owner_id") && value.owner_id !== scope.ownerId) ||
       (Object.hasOwn(value, "api_key_id") && value.api_key_id !== scope.keyId) ||
       (Object.hasOwn(value, "resource_kind") && value.resource_kind !== input.resource_kind)
-    ) fail();
+    )
+      fail();
   };
   const batch = (value, expectedId, detail = false) => {
     check(value);
     if (
-      !validId(value.id) || (expectedId !== undefined && value.id !== expectedId) ||
-      value.project_id !== scope.projectId || value.api_key_id !== scope.keyId ||
+      !validId(value.id) ||
+      (expectedId !== undefined && value.id !== expectedId) ||
+      value.project_id !== scope.projectId ||
+      value.api_key_id !== scope.keyId ||
       value.resource_kind !== input.resource_kind
-    ) fail();
+    )
+      fail();
     const result = fields(value, batchFields);
     if (detail) {
       const object = input.resource_kind === "research" ? "research.run" : "batch";
@@ -40,10 +70,17 @@ export function projectDeveloperBatchReceipt(operation, input, row, scope) {
       result.object = object;
       result.items = value.items.map((item) => {
         check(item);
-        if (!validId(item.id) || seen.has(item.id) ||
-          (Object.hasOwn(item, "batch_id") && item.batch_id !== value.id)) fail();
+        if (
+          !validId(item.id) ||
+          seen.has(item.id) ||
+          (Object.hasOwn(item, "batch_id") && item.batch_id !== value.id)
+        )
+          fail();
         seen.add(item.id);
-        return fields(item, itemFields.filter((key) => !["input", "request_group"].includes(key)));
+        return fields(
+          item,
+          itemFields.filter((key) => !["input", "request_group"].includes(key)),
+        );
       });
     }
     return result;
@@ -75,9 +112,15 @@ export function projectDeveloperBatchReceipt(operation, input, row, scope) {
   }
   if (operation === "get") return batch(row, input.id, true);
   if (operation === "get_item") {
-    if (row.object !== "batch.item" || row.batch_id !== input.id ||
-      row.id !== input.item_id || !validId(row.id) || row.project_id !== scope.projectId ||
-      (input.resource_kind === "response" && row.operation_kind !== "responses")) fail();
+    if (
+      row.object !== "batch.item" ||
+      row.batch_id !== input.id ||
+      row.id !== input.item_id ||
+      !validId(row.id) ||
+      row.project_id !== scope.projectId ||
+      (input.resource_kind === "response" && row.operation_kind !== "responses")
+    )
+      fail();
     return { object: "batch.item", ...fields(row, itemFields) };
   }
   if (row.id !== input.id) fail();

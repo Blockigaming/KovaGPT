@@ -22,20 +22,52 @@ const reject = (operation, input, value) =>
 
 test("get returns explicit public fields and strips credentials at both levels", () => {
   assert.deepEqual(
-    project("get", { id }, { ...conversation, owner_id: ownerId, secret: "private", items: [{ ...item, secret: "private" }] }, scope),
+    project(
+      "get",
+      { id },
+      {
+        ...conversation,
+        owner_id: ownerId,
+        secret: "private",
+        items: [{ ...item, secret: "private" }],
+      },
+      scope,
+    ),
     conversation,
   );
 });
 test("get rejects foreign project, owner, substituted IDs and consumer resources", () => {
-  for (const patch of [{ project_id: foreign }, { owner_id: foreign }, { id: foreign }, { object: "chat" }, { id: "consumer-chat" }])
+  for (const patch of [
+    { project_id: foreign },
+    { owner_id: foreign },
+    { id: foreign },
+    { object: "chat" },
+    { id: "consumer-chat" },
+  ])
     reject("get", { id }, { ...conversation, ...patch });
 });
 test("list rejects mixed projects, missing scope and duplicate IDs", () => {
-  for (const data of [[metadata, { ...metadata, id: foreign, project_id: foreign }], [{ ...metadata, project_id: undefined }], [metadata, metadata]])
+  for (const data of [
+    [metadata, { ...metadata, id: foreign, project_id: foreign }],
+    [{ ...metadata, project_id: undefined }],
+    [metadata, metadata],
+  ])
     reject("list", {}, { object: "list", data });
 });
 test("list strips nested content and unexpected credentials", () => {
-  assert.deepEqual(project("list", {}, { object: "list", secret: "private", data: [{ ...metadata, items: [item], token: "private" }] }, scope), { object: "list", data: [metadata] });
+  assert.deepEqual(
+    project(
+      "list",
+      {},
+      {
+        object: "list",
+        secret: "private",
+        data: [{ ...metadata, items: [item], token: "private" }],
+      },
+      scope,
+    ),
+    { object: "list", data: [metadata] },
+  );
 });
 test("list page binds the requested page and validates continuation", () => {
   const row = { object: "list", data: [metadata], page: 0, has_more: false };
@@ -44,10 +76,23 @@ test("list page binds the requested page and validates continuation", () => {
   reject("list_page", { page: 0 }, { ...row, has_more: true });
 });
 test("item page binds conversation, revision, page and unique active items", () => {
-  const row = { object: "conversation.items", conversation_id: id, revision: 2, page: 0, has_more: false, data: [item] };
+  const row = {
+    object: "conversation.items",
+    conversation_id: id,
+    revision: 2,
+    page: 0,
+    has_more: false,
+    data: [item],
+  };
   const input = { id, revision: 2, page: 0 };
   assert.deepEqual(project("get_page", input, row, scope), row);
-  for (const patch of [{ conversation_id: foreign }, { revision: 3 }, { page: 1 }, { data: [item, item] }, { data: [{ ...item, deleted: true }] }])
+  for (const patch of [
+    { conversation_id: foreign },
+    { revision: 3 },
+    { page: 1 },
+    { data: [item, item] },
+    { data: [{ ...item, deleted: true }] },
+  ])
     reject("get_page", input, { ...row, ...patch });
 });
 test("append validates exact content and role while allowing a later idempotent revision", () => {
@@ -70,9 +115,15 @@ test("compact binds summary and assistant role", () => {
   reject("compact", input, { ...result, item: { ...result.item, content: "Other" } });
 });
 test("delete and remove validate exact receipts and redact extra data", () => {
-  assert.deepEqual(project("delete", { id }, { id, deleted: true, token: "private" }, scope), { id, deleted: true });
+  assert.deepEqual(project("delete", { id }, { id, deleted: true, token: "private" }, scope), {
+    id,
+    deleted: true,
+  });
   const removed = { conversation_id: id, revision: 2, id: itemId, deleted: true };
-  assert.deepEqual(project("remove", { id, item_id: itemId }, { ...removed, content: "private" }, scope), removed);
+  assert.deepEqual(
+    project("remove", { id, item_id: itemId }, { ...removed, content: "private" }, scope),
+    removed,
+  );
   reject("delete", { id }, { id: foreign, deleted: true });
   reject("remove", { id, item_id: itemId }, { ...removed, id: foreign });
 });
@@ -81,7 +132,13 @@ test("create validates title but preserves legitimate retry state", () => {
   reject("create", { id, title: "Different" }, conversation);
 });
 test("invalid or deleted history and unknown operations fail closed", () => {
-  for (const patch of [{ content: "é".repeat(4097) }, { role: "tool" }, { deleted: true }, { owner_id: foreign }, { compacted_by: foreign }])
+  for (const patch of [
+    { content: "é".repeat(4097) },
+    { role: "tool" },
+    { deleted: true },
+    { owner_id: foreign },
+    { compacted_by: foreign },
+  ])
     reject("get", { id }, { ...conversation, items: [{ ...item, ...patch }] });
   reject("unknown", { id }, receipt);
 });

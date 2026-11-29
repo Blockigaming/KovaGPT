@@ -97,7 +97,11 @@ function fixture(data, options = {}) {
 test("bearer and owner file detail keep authorized content but redact all private fields", async () => {
   for (const console of [false, true]) {
     const f = fixture(record);
-    const response = await f.send("GET", `id=${file}${console ? `&project=${project}` : ""}`, console);
+    const response = await f.send(
+      "GET",
+      `id=${file}${console ? `&project=${project}` : ""}`,
+      console,
+    );
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.content, "hello");

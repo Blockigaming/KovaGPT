@@ -84,7 +84,10 @@ for (const [label, patch] of [
   ["unrecognized accounting state", { settlement_state: "private-state" }],
 ]) {
   test(`rejects ${label}`, () => {
-    assert.throws(() => developerAgentRunView({ ...row, ...patch }, scope), /agent_run_unavailable/);
+    assert.throws(
+      () => developerAgentRunView({ ...row, ...patch }, scope),
+      /agent_run_unavailable/,
+    );
   });
 }
 
@@ -102,6 +105,9 @@ test("malformed and oversized settled artifacts fail closed", () => {
     output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
   });
   for (const value of [null, {}, output(123), output("é".repeat(48001))]) {
-    assert.throws(() => developerAgentRunView({ ...row, output: value }, scope), /agent_run_unavailable/);
+    assert.throws(
+      () => developerAgentRunView({ ...row, output: value }, scope),
+      /agent_run_unavailable/,
+    );
   }
 });

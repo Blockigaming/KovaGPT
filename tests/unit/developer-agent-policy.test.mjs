@@ -98,7 +98,8 @@ const receipt = {
   definition,
   secret_digest: "synthetic-secret",
 };
-const readReceipt = (row) => projectDeveloperAgentReceipt("get", { id, version: 1 }, row, project, owner);
+const readReceipt = (row) =>
+  projectDeveloperAgentReceipt("get", { id, version: 1 }, row, project, owner);
 
 test("agent receipt is bound to the exact project, ID and revision before use", () => {
   const safe = readReceipt(receipt);
@@ -128,7 +129,8 @@ test("agent list projection excludes raw instructions and fails closed for mixed
     definition,
     authorization: "synthetic-secret",
   };
-  const list = (data) => projectDeveloperAgentReceipt("list", {}, { object: "list", data }, project, owner);
+  const list = (data) =>
+    projectDeveloperAgentReceipt("list", {}, { object: "list", data }, project, owner);
   assert.deepEqual(list([item]), {
     object: "list",
     data: [{ id, version: 1, created_at: created, name: definition.name, model: definition.model }],
@@ -149,7 +151,12 @@ test("agent mutations accept only the requested definition and revision or delet
     /agent_unavailable/,
   );
   assert.throws(
-    () => mutate("create", { id, definition }, { ...receipt, definition: { ...definition, name: "Other" } }),
+    () =>
+      mutate(
+        "create",
+        { id, definition },
+        { ...receipt, definition: { ...definition, name: "Other" } },
+      ),
     /agent_unavailable/,
   );
   assert.deepEqual(mutate("delete", { id }, { id, deleted: true, secret: "synthetic-secret" }), {

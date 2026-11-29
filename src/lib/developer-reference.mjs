@@ -36,7 +36,7 @@ export const DEVELOPER_ENDPOINTS = [
   ),
   endpoint(
     "responses",
-    "Responses",
+    "Responses API",
     "responses",
     "POST",
     "Supply model, input and max_output_tokens; optionally instructions, stream, supported reasoning effort, strict JSON schema, function tools, file_ids or conversation references.",

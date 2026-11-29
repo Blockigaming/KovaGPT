@@ -49,7 +49,9 @@ export function parseDeveloperStandaloneAgentRun(method, params, body) {
             id,
             currency: body.currency,
             maximum_charge: body.maximum_charge,
-            items: [{ id, operation: "agent-turns", input: body.input, quote_token: body.quote_token }],
+            items: [
+              { id, operation: "agent-turns", input: body.input, quote_token: body.quote_token },
+            ],
           },
   };
 }

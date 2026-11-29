@@ -41,10 +41,9 @@ for (const [name, scope, replacement] of [
   ["missing scope metadata", bearer, { project_id: undefined }],
 ]) {
   test(`usage boundary fails closed for ${name}, including mixed pages`, () => {
-    assert.throws(
-      () => assertDeveloperUsageScope([row, { ...row, ...replacement }], scope),
-      { message: "developer_storage_unavailable" },
-    );
+    assert.throws(() => assertDeveloperUsageScope([row, { ...row, ...replacement }], scope), {
+      message: "developer_storage_unavailable",
+    });
   });
 }
 
