@@ -2074,6 +2074,7 @@ export function Sidebar({
                 </button>
               ) : null}
               <div className="kova-sidebar-destinations">
+                {!isOn("/") ? navLink("/", "Chat", MessageSquare) : null}
                 {railShortcuts
                   .filter((id) => !["discovery", "maps"].includes(id))
                   .map((id) => {
