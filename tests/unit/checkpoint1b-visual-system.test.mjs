@@ -188,20 +188,32 @@ test("reading preferences retain bounds while all reading consumers use one toke
     assert.match(read(path), /var\(--kova-reading-width\)/);
 });
 
-test("mobile output actions are inset pills and table cue remains ordinary flow", () => {
-  const sheet = postcss.parse(read("src/components/response-output-blocks.css"));
-  const mobile = sheet.nodes.find(
-    (node) => node.type === "atrule" && node.params === "(max-width: 767px)",
+test("output actions share a borderless header and table cue remains ordinary flow", () => {
+  const path = "src/components/response-output-blocks.css";
+  const frame = rules(path, ".kova-response-output").find(
+    (rule) => rule.selector === ".kova-response-output",
   );
-  const footer = mobile.nodes.find(
-    (node) => node.type === "rule" && node.selector === ".kova-response-copy-panel",
+  assert.equal(declarations(frame, "border")[0].value, "0");
+  assert.equal(
+    declarations(frame, "grid-template-areas")[0].value,
+    '"header actions" "body body" "toggle toggle" "error error"',
   );
-  for (const prop of ["padding", "gap"]) assert.equal(declarations(footer, prop)[0].value, "8px");
-  const button = mobile.nodes.find(
-    (node) => node.type === "rule" && node.selector === ".kova-response-copy-panel button",
+  const actions = rules(path, ".kova-response-copy-panel").find(
+    (rule) => rule.selector === ".kova-response-copy-panel",
+  );
+  assert.equal(declarations(actions, "grid-area")[0].value, "actions");
+  const button = rules(path, ".kova-response-copy-button").find((rule) =>
+    declarations(rule, "min-height").length,
   );
   assert.equal(declarations(button, "border-radius")[0].value, "var(--kova-radius-button)");
   assert.equal(declarations(button, "min-height")[0].value, "44px");
+  assert.equal(declarations(button, "min-width")[0].value, "44px");
+  const toggle = rules(path, ".kova-response-output-toggle").find(
+    (rule) => rule.selector === ".kova-response-output-toggle",
+  );
+  assert.equal(declarations(toggle, "grid-area")[0].value, "toggle");
+  assert.equal(declarations(toggle, "min-height")[0].value, "44px");
+  assert.equal(declarations(toggle, "border")[0].value, "0");
   const cue = rules("src/components/response-output-blocks.css", ".kova-table-overflow-cue")[0];
   assert.equal(declarations(cue, "font-size")[0].value, "13px");
   assert.equal(declarations(cue, "padding")[0].value, "8px");
