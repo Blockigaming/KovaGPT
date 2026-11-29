@@ -89,6 +89,10 @@ function fixture(operation = "request", handler) {
   const client = loadUiModule("src/lib/account-export-client.ts", {
     "@/integrations/supabase/client": { supabase: {} },
     "@/integrations/supabase/config": { SUPABASE_BROWSER_CONFIG: {} },
+    "@/lib/kova-auth-browser": {
+      isKovaSessionActive: () => false,
+      getCapturedKovaPrincipal: () => null,
+    },
     "@/lib/endpoint-reliability.mjs": reliability,
     "@/lib/account-export-policy.mjs": policy,
     "./account-export-ui": ui,

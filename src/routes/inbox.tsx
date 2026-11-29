@@ -522,8 +522,6 @@ function Mailbox({
                   const sender = isMail ? row.message.from : "KovaGPT";
                   const subject = isMail ? row.message.subject : row.notice.title;
                   const preview = isMail ? row.message.preview : row.notice.preview;
-                  const ReadIcon = unread(row) ? Check : Mail;
-                  const trashAction = folder === "trash" ? "restore" : "trash";
                   return (
                     <li key={`${row.kind}:${id}`} data-unread={unread(row)}>
                       <button
@@ -547,7 +545,9 @@ function Mailbox({
                               <span className="kova-mail-desktop-icon">
                                 <Bell />
                               </span>
-                              <span className="kova-mail-avatar" data-tone="0">K</span>
+                              <span className="kova-mail-avatar" data-tone="0">
+                                K
+                              </span>
                             </>
                           )}
                         </span>
@@ -566,13 +566,19 @@ function Mailbox({
                             disabled={busy}
                             onClick={() => mutate(row.message, unread(row) ? "read" : "unread")}
                           >
-                            <ReadIcon aria-hidden="true" />
+                            {unread(row) ? (
+                              <Check aria-hidden="true" />
+                            ) : (
+                              <Mail aria-hidden="true" />
+                            )}
                           </button>
                           <button
                             type="button"
                             aria-label={`${folder === "trash" ? "Restore" : "Trash"} ${subject}`}
                             disabled={busy}
-                            onClick={() => mutate(row.message, trashAction)}
+                            onClick={() =>
+                              mutate(row.message, folder === "trash" ? "restore" : "trash")
+                            }
                           >
                             <Trash2 aria-hidden="true" />
                           </button>
