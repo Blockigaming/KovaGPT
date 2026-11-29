@@ -27,11 +27,13 @@ async function fixture() {
     owner: "owner-a",
     enabled: false,
     history: [],
+    receipts: [],
     queries: [],
   };
   const db = {
     from(table) {
       let range;
+      let receiptIds;
       const orders = [];
       state.queries.push({ table, orders });
       const data = () =>
@@ -41,14 +43,22 @@ async function fixture() {
             ? range
               ? state.history.slice(range[0], range[1] + 1)
               : state.history
-            : [];
+            : table === "developer_funding_receipts"
+              ? state.receipts.filter((receipt) => receiptIds?.includes(receipt.attempt_id))
+              : [];
       const q = {
         maybeSingle: async () => ({ data: data(), error: null }),
         then(resolve) {
           return Promise.resolve({ data: data(), error: null }).then(resolve);
         },
       };
-      for (const method of ["select", "eq", "gt", "limit"]) q[method] = () => q;
+      for (const method of ["select", "eq", "gt", "limit", "abortSignal"]) q[method] = () => q;
+      q.in = (column, values) => {
+        assert.equal(table, "developer_funding_receipts");
+        assert.equal(column, "attempt_id");
+        receiptIds = values;
+        return q;
+      };
       q.order = (column) => {
         orders.push(column);
         return q;
@@ -274,7 +284,18 @@ test("a previously dispatched exact create can recover its cached response after
 
 test("payment history remains readable and paginated after purchases are disabled", async () => {
   const { state, module } = await fixture();
-  state.history = Array.from({ length: 63 }, (_, id) => ({ id, state: "paid" }));
+  state.history = Array.from({ length: 63 }, (_, id) => ({
+    id,
+    state: "paid",
+    created_at: state.attempt.created_at,
+    offer_snapshot: state.attempt.offer_snapshot,
+  }));
+  state.receipts = [25, 50].map((attempt_id) => ({
+    attempt_id,
+    immutable_evidence: { currency: "USD", subtotal: 1000, tax: 100, gross: 1100, fee: 35 },
+    latest_evidence: { currency: "USD", refundedGross: 0, reversedGross: 0 },
+    updated_at: state.attempt.created_at,
+  }));
   for (const [page, length, first, more] of [
     [1, 25, 25, true],
     [2, 13, 50, false],
@@ -290,6 +311,11 @@ test("payment history remains readable and paginated after purchases are disable
     assert.equal(data.enabled, false);
     assert.equal(data.attempts.length, length);
     assert.equal(data.attempts[0].id, first);
+    assert.equal(data.attempts[0].payment.total_paid, 1100);
+    assert.equal(data.attempts[0].payment.credits_granted, 1000);
+    assert.equal(data.attempts[0].payment.fee, undefined);
+    assert.equal(data.attempts[0].offer_snapshot, undefined);
+    assert.equal(data.attempts[1].payment, null);
     assert.equal(data.hasMore, more);
   }
   assert.deepEqual(state.queries.find((q) => q.table === "developer_funding_attempts").orders, [

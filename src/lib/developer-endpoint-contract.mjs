@@ -20,6 +20,7 @@ const queryExamples = {
     "?id=CONVERSATION_ID&page=0&revision=0",
   ],
   agents: ["", "?id=AGENT_ID", "?id=AGENT_ID&version=1"],
+  "agent-turns": ["?batch_id=BATCH_ID&id=RUN_ID", "?mode=run&id=RUN_ID"],
   skills: ["", "?id=SKILL_ID", "?id=SKILL_ID&version=1"],
   prompts: ["", "?id=PROMPT_ID", "?id=PROMPT_ID&version=1"],
   uploads: ["", "?id=UPLOAD_ID"],
@@ -115,10 +116,15 @@ export function developerEndpointContract(path) {
             ? { ...variant, properties: { ...variant.properties, input } }
             : variant;
           const body = exampleValue(selected, "body", nextId);
+          const durableAgent =
+            key === "agent-turns" && ["create", "cancel"].includes(body.operation);
           examples.push({
             method: method.toUpperCase(),
-            path,
-            headers: { ...headers, "Content-Type": "application/json" },
+            path: durableAgent ? path + "?mode=run" : path,
+            headers: {
+              ...(durableAgent ? { Authorization: headers.Authorization } : headers),
+              "Content-Type": "application/json",
+            },
             body,
           });
         }

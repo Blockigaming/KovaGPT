@@ -463,7 +463,9 @@ function KovaGPT() {
     text: string;
     attachments: PendingAttachment[];
   } | null>(null);
-  useEffect(() => {
+  // Restore the destination draft before paint, not after the newly enabled
+  // composer has already accepted a keystroke from the current principal.
+  useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     if (!principalReady || attachmentDraftPrincipalRef.current !== storagePrincipal) {
       attachmentDraftsRef.current.clear();

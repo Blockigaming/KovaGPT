@@ -40,8 +40,28 @@ test("paid operations and quote schemas agree with the JavaScript SDK operation 
     spec.paths["/api/v1/quotes"].post.requestBody.content["application/json"].schema.oneOf;
   assert.deepEqual(quote.map((s) => s.properties.operation.enum[0]).sort(), sdk);
   for (const s of quote) {
-    const endpoint = spec.paths["/api/v1/" + s.properties.operation.enum[0]].post;
-    assert.deepEqual(endpoint.requestBody.content["application/json"].schema, s.properties.input);
+    const operation = s.properties.operation.enum[0];
+    const endpoint = spec.paths["/api/v1/" + operation].post;
+    const schema = endpoint.requestBody.content["application/json"].schema;
+    if (operation === "agent-turns") {
+      const [synchronous, create, cancel] = schema.oneOf;
+      assert.deepEqual(synchronous, s.properties.input);
+      assert.deepEqual(create.properties.input, s.properties.input);
+      assert.equal(create.properties.operation.enum[0], "create");
+      assert.ok(create.required.includes("quote_token"));
+      assert.ok(create.required.includes("maximum_charge"));
+      assert.equal(cancel.properties.operation.enum[0], "cancel");
+      assert.deepEqual(cancel.required, ["operation", "id"]);
+      assert.equal(endpoint.parameters.find((p) => p.name === "mode").schema.const, "run");
+      for (const name of ["Idempotency-Key", "X-Kova-Quote"])
+        assert.equal(endpoint.parameters.find((p) => p.name === name).required, false);
+      assert.equal(
+        endpoint.responses[202].content["application/json"].schema.properties.object.const,
+        "agent.run",
+      );
+      continue;
+    }
+    assert.deepEqual(schema, s.properties.input);
     assert.deepEqual(
       endpoint.parameters
         .filter((p) => p.required)
@@ -196,4 +216,26 @@ test("file, batch, automation and MCP receipts reflect their separate operations
     schema("research-runs", "get").oneOf[1].properties.data.items.properties.resource_kind.const,
     "research",
   );
+});
+
+test("agent-turn documentation examples route durable requests and synchronous quotes correctly", async () => {
+  const { developerEndpointContract } =
+    await import("../../src/lib/developer-endpoint-contract.mjs");
+  const methods = developerEndpointContract("/api/v1/agent-turns");
+  const reads = methods.find(({ method }) => method === "GET").examples;
+  assert.deepEqual(
+    reads.map(({ path }) => path),
+    ["/api/v1/agent-turns?batch_id=BATCH_ID&id=RUN_ID", "/api/v1/agent-turns?mode=run&id=RUN_ID"],
+  );
+  const [sync, create, cancel] = methods.find(({ method }) => method === "POST").examples;
+  assert.equal(sync.path, "/api/v1/agent-turns");
+  assert.ok(sync.headers["X-Kova-Quote"]);
+  assert.ok(sync.headers["Idempotency-Key"]);
+  for (const example of [create, cancel]) {
+    assert.equal(example.path, "/api/v1/agent-turns?mode=run");
+    assert.equal(example.headers["X-Kova-Quote"], undefined);
+    assert.equal(example.headers["Idempotency-Key"], undefined);
+  }
+  assert.equal(create.body.maximum_charge, 0);
+  assert.equal(create.body.quote_token, "SIGNED_QUOTE_FROM_EXACT_INPUT");
 });
