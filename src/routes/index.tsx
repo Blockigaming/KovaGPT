@@ -1741,7 +1741,8 @@ function KovaGPT() {
     return () => window.removeEventListener("kova:conversations-imported", reloadImportedChats);
   }, [setConversations, userKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Register before the hydrated shell can receive or replay keyboard input.
     // Own pending-palette Escape before Sidebar's document listener. Mounted
     // menus/dialogs and IME composition retain their existing key handling.
     const onPendingPaletteEscape = (event: KeyboardEvent) => {
@@ -1759,22 +1760,35 @@ function KovaGPT() {
       event.stopPropagation();
       setCommandOpen(false);
     };
+    const onPaletteShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.altKey ||
+        (!event.metaKey && !event.ctrlKey) ||
+        event.key.toLowerCase() !== "k"
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      if (commandOpen) setCommandOpen(false);
+      else openCommandPalette();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
-      if ((event.metaKey || event.ctrlKey) && key === "k") {
-        event.preventDefault();
-        if (commandOpen) setCommandOpen(false);
-        else openCommandPalette();
-      }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && key === "o") {
         event.preventDefault();
         startNewChat();
       }
     };
     window.addEventListener("keydown", onPendingPaletteEscape, true);
+    window.addEventListener("keydown", onPaletteShortcut, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onPendingPaletteEscape, true);
+      window.removeEventListener("keydown", onPaletteShortcut, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [commandOpen, startNewChat, openCommandPalette]);

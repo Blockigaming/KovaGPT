@@ -98,10 +98,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
       retryCancellation < conversionBoundary,
   );
   const retryInvalidation = page.indexOf("retryActionEpochRef.current.set(", conversionStart);
-  const conversionStateUpdate = page.indexOf(
-    "setConversations((current) =>",
-    conversionStart,
-  );
+  const conversionStateUpdate = page.indexOf("setConversations((current) =>", conversionStart);
   assert.ok(
     retryInvalidation > retryCancellation && retryInvalidation < conversionStateUpdate,
     "temporary-chat conversion must invalidate its stale retry action before state changes",

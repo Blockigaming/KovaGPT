@@ -1070,7 +1070,7 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
   box-shadow: 0 20px 64px rgb(0 0 0 / 28%);
 }
 .kova-chat-search-dialog::backdrop {
-  background: rgb(0 0 0 / 42%);
+  background: var(--modal-scrim, rgb(0 0 0 / 42%));
 }
 .kova-chat-search-field {
   display: flex;
