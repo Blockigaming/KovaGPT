@@ -27,7 +27,11 @@ async function sessionFor(expectedUserId: string, signal: AbortSignal) {
       signal.aborted
     )
       throw new Error("Your account changed. Reload and try again.");
-    return { provider: "supabase" as const, sessionId: null, accessToken: data.session.access_token };
+    return {
+      provider: "supabase" as const,
+      sessionId: null,
+      accessToken: data.session.access_token,
+    };
   } finally {
     signal.removeEventListener("abort", rejectAbort);
   }
