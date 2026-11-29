@@ -2635,7 +2635,16 @@ export function ChatInput({
               title={expanded ? "Collapse input" : "Expand input"}
               aria-expanded={expanded}
               disabled={disabled}
-              onClick={() => setExpanded((current) => !current)}
+              onMouseDown={(event) => {
+                // Do not blur the text field before the click: WebKit may reflow
+                // the keyboard-constrained composer and move this button away.
+                if (isMobileLayout && document.activeElement === ref.current)
+                  event.preventDefault();
+              }}
+              onClick={(event) => {
+                setExpanded((current) => !current);
+                event.currentTarget.focus({ preventScroll: true });
+              }}
             >
               <ExpandViewIcon collapsed={expanded} />
             </button>
