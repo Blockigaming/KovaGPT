@@ -114,12 +114,12 @@ new Function("module", "exports", "require", result.outputFiles[0].text)(
 );
 const { render, receipt } = module.exports;
 const boxes = (html) => (html.match(/data-output-kind=/g) || []).length;
-test("200–202: short answers stay unboxed; complete sections over 800 characters share one box", () => {
+test("200–202: ordinary answers stay unboxed; explicit deliverables are boxed", () => {
   assert.equal(boxes(render("Short answer.")), 0);
   assert.equal(boxes(render("a".repeat(800))), 0);
-  assert.equal(boxes(render("a".repeat(801))), 1);
-  assert.equal(boxes(render("a".repeat(410) + "\n\n" + "b".repeat(410))), 1);
-  assert.equal(boxes(render("a".repeat(801) + "\n\n## Next section\n\nShort answer.")), 1);
+  assert.equal(boxes(render("a".repeat(801))), 0);
+  assert.equal(boxes(render("a".repeat(410) + "\n\n" + "b".repeat(410))), 0);
+  assert.equal(boxes(render("a".repeat(801) + "\n\n## Next section\n\nShort answer.")), 0);
   assert.equal(boxes(render("> First paragraph.\n>\n> Second paragraph.")), 1);
   assert.equal(boxes(render("```email\nSubject: Update\n\nHello, team.\n```")), 1);
 });
@@ -187,10 +187,10 @@ test("257–259: only successful receipt renders a linked green checkmark", () =
 test("203–209,397: responsive copy layout, two-second feedback and selectable failure are explicit", () => {
   const css = readFileSync("src/components/response-output-blocks.css", "utf8"),
     component = readFileSync("src/components/ResponseMarkdown.tsx", "utf8");
-  assert.match(css, /border-radius: 12px/);
+  assert.match(css, /border-radius: var\(--kova-radius-output\)/);
   assert.match(css, /padding: 16px/);
   assert.match(css, /min-height: 44px/);
-  assert.match(css, /grid-template-areas: "header" "body" "actions" "error"/);
+  assert.match(css, /grid-template-areas: "header actions" "body body" "toggle toggle" "error error"/);
   assert.match(css, /overflow-x: auto/);
   assert.match(component, /setTimeout\(\(\) => setCopyState\("idle"\), 2000\)/);
   assert.match(component, /writeClipboard\(text\)/);
@@ -213,4 +213,14 @@ test("216–228: editor retains real persistence, manual edits, preview-before-r
   const versions = readFileSync("src/components/MessageVersionHistoryDialog.tsx", "utf8");
   assert.match(versions, /expanded !== entry.id/);
   assert.match(versions, /saveLocalVersion/);
+});
+
+test("deliverable labels are limited to two words and only long blocks collapse", () => {
+  assert.match(render('~~~writing label="Chemical Formulas"\nNaCl\n~~~'), /Chemical Formulas/);
+  assert.match(render("~~~bash\necho hi\n~~~"), />Bash</);
+  assert.doesNotMatch(render('~~~writing label="One Two Three"\nText\n~~~'), /One Two Three/);
+  const block = (n) => "~~~writing\n" + Array.from({ length: n }, (_, i) => "Line " + i).join("\n") + "\n~~~";
+  assert.doesNotMatch(render(block(20)), /kova-response-output-toggle/);
+  assert.match(render(block(21)), /aria-expanded="false"/);
+  assert.match(render(block(21)), /Show more/);
 });

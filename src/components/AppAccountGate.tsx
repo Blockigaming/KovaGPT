@@ -4,7 +4,7 @@ import { useUser } from "@/components/auth/ClerkSafe";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
 
 const AccountWelcome = lazy(() => import("./AccountWelcome"));
-function SessionLoading() {
+function SessionLoading({ pathname = "/" }: { pathname?: string }) {
   // Protected data remains gated until auth resolves. The page structure is
   // visible immediately instead of hiding everything behind a loading cover.
   return (
@@ -29,10 +29,13 @@ function SessionLoading() {
             className="kova-session-skeleton kova-session-content-line-short"
             aria-hidden="true"
           />
-          <div
-            className="kova-session-skeleton kova-session-composer-placeholder"
-            aria-hidden="true"
-          />
+          {pathname === "/" ? (
+            <div className="kova-session-skeleton kova-session-composer-placeholder" aria-hidden="true" />
+          ) : (
+            <div className="kova-route-placeholder-grid" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, index) => <span key={index} className="kova-loading-bar" />)}
+            </div>
+          )}
         </div>
       </main>
     </div>
@@ -42,9 +45,9 @@ export function AppAccountGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { isLoaded, isSignedIn } = useUser();
   if (!requiresAppAccount(pathname) || (isLoaded && isSignedIn)) return children;
-  if (!isLoaded) return <SessionLoading />;
+  if (!isLoaded) return <SessionLoading pathname={pathname} />;
   return (
-    <Suspense fallback={<SessionLoading />}>
+    <Suspense fallback={<SessionLoading pathname={pathname} />}>
       <AccountWelcome pending={false} />
     </Suspense>
   );

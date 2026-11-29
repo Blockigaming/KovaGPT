@@ -103,6 +103,7 @@ for (const theme of ["dark", "light"] as const) {
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
+          await expect(entryDialog).toHaveCSS("outline-style", "none");
           if (phone) {
             await expect(pending).toBeVisible();
             await expect(entryDialog).toHaveCSS("outline-style", "none");

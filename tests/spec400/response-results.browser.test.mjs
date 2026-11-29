@@ -87,7 +87,7 @@ async function pageFor(text, width = 1440) {
 }
 
 test("200–207,397: desktop box copies the exact deliverable and shows Copied for two seconds", async () => {
-  const page = await pageFor(long);
+  const page = await pageFor("~~~writing\n" + long + "\n~~~");
   const box = page.locator(".kova-response-output");
   await box.waitFor();
   assert.equal(await box.count(), 1);
@@ -111,17 +111,17 @@ test("200–207,397: desktop box copies the exact deliverable and shows Copied f
   );
   await page.close();
 });
-test("201: threshold is strictly over 800 and paragraphs share one section", async () => {
+test("201: long ordinary prose stays unboxed; requested deliverables use explicit fences", async () => {
   let page = await pageFor("a".repeat(800));
   await page.waitForTimeout(100);
   assert.equal(await page.locator(".kova-response-output").count(), 0);
   await page.close();
-  page = await pageFor("a".repeat(801));
+  page = await pageFor("~~~writing\n" + "a".repeat(801) + "\n~~~");
   await page.locator(".kova-response-output").waitFor();
   assert.equal(await page.locator(".kova-response-output").count(), 1);
   await page.close();
 });
-test("205,207,397: mobile full-width footer and clipboard failure keep selectable text", async () => {
+test("205,207,397: mobile header and clipboard failure keep selectable text", async () => {
   const page = await pageFor(`> First paragraph.\n>\n> Second paragraph.`, 390);
   const box = page.locator(".kova-response-output");
   await box.waitFor();
@@ -129,10 +129,10 @@ test("205,207,397: mobile full-width footer and clipboard failure keep selectabl
   const buttonBounds = await copy.boundingBox(),
     contentBounds = await box.locator(".kova-response-output-content").boundingBox(),
     boxBounds = await box.boundingBox();
-  assert.ok(buttonBounds.y >= contentBounds.y + contentBounds.height);
-  assert.ok(Math.abs(buttonBounds.width - (boxBounds.width - 2)) <= 1);
+  assert.ok(buttonBounds.y < contentBounds.y);
+  assert.ok(buttonBounds.x + buttonBounds.width <= boxBounds.x + boxBounds.width + 1);
   assert.equal(buttonBounds.height, 44);
-  assert.equal(await copy.innerText(), "Copy text");
+  assert.equal(await copy.getAttribute("aria-label"), "Copy text");
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => {
       throw new Error("Denied");
@@ -176,3 +176,24 @@ test("199,233: semantic tables and safe markdown never execute embedded HTML", a
   assert.equal(await page.locator(".kova-response-output[data-output-kind=text]").count(), 1);
   await page.close();
 });
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`borderless expandable deliverable at ${width}px`, async () => {
+    const lines = Array.from({ length: 35 }, (_, index) => "Line " + (index + 1)).join("\n");
+    const page = await pageFor("~~~bash\n" + lines + "\n~~~", width);
+    const box = page.locator(".kova-response-output");
+    await box.waitFor();
+    assert.equal(await box.evaluate((el) => getComputedStyle(el).borderTopWidth), "0px");
+    const toggle = box.getByRole("button", { name: "Show more" });
+    const collapsed = await box.boundingBox();
+    await toggle.click();
+    await box.getByRole("button", { name: "Show less" }).waitFor();
+    assert.ok((await box.boundingBox()).height > collapsed.height);
+    await box.getByRole("button", { name: "Copy code" }).click();
+    assert.deepEqual(await page.evaluate(() => window.copiedContent), [lines]);
+    await box.getByRole("button", { name: "Show less" }).click();
+    await toggle.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.close();
+  });
+}

@@ -194,6 +194,8 @@ const TONE_INSTRUCTION = "";
 const ADAPTIVE_INSTRUCTION = "";
 const UNRESTRICTED_INSTRUCTION = "";
 const ACCURACY_INSTRUCTION = "";
+const DELIVERABLE_OUTPUT_INSTRUCTION =
+  '\nFor written replies, keep conversational answers and explanations as ordinary Markdown regardless of length. Put each standalone requested deliverable (email, message, prompt, essay, formulas, requested lines, poem, outline, checklist or other reusable text) in a fenced writing block. Open with three backticks followed by writing label="Chemical Formulas" (choose an accurate broad label of one or two words, e.g. Writing, Email, Checklist, Chemical Formulas). Close with three backticks. Preserve Markdown inside. Use standard language fences for code, such as bash or python; preserve named-file and interactive-widget protocols. Never duplicate the deliverable outside the block.\n';
 const CHART_INSTRUCTION = "";
 // Files appear in chat as a card that opens a side preview, so a file needs its name.
 const FILE_OUTPUT_INSTRUCTION = `
@@ -1743,6 +1745,7 @@ export const Route = createFileRoute("/api/chat")({
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
                     ACCURACY_INSTRUCTION +
+                    DELIVERABLE_OUTPUT_INSTRUCTION +
                     "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
@@ -1916,6 +1919,7 @@ export const Route = createFileRoute("/api/chat")({
                         ADAPTIVE_INSTRUCTION +
                         UNRESTRICTED_INSTRUCTION +
                         ACCURACY_INSTRUCTION +
+                        DELIVERABLE_OUTPUT_INSTRUCTION +
                         CHART_INSTRUCTION +
                         CREATOR_INSTRUCTION +
                         (customKova?.block ?? "") +
