@@ -80,44 +80,45 @@
     --composer-action-inset: 8px;
     --chat-composer-corner: var(--phone-app-composer-corner, 21px);
     min-height: 0 !important;
-    padding: 10px var(--composer-action-inset) var(--composer-action-inset);
-    gap: 2px;
+    padding: 4px var(--composer-action-inset) 2px;
+    gap: 1px;
     border-radius: var(--chat-composer-corner);
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
     --chat-composer-corner: var(--phone-app-composer-corner, 26px);
-    padding-block: 5px var(--composer-action-inset);
+    padding-block: 4px 2px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    min-height: 96px !important;
-    padding-block-start: 8px;
-    /* Keep the compact 96px phone frame while balancing the action insets. */
+    min-height: 0 !important;
+    padding-block-start: 4px;
     --composer-text-inset: 10px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,
   .kova-assistant .spec400-composer .spec400-input-region {
-    min-height: 32px !important;
+    min-height: 26px !important;
   }
-  /* A conversation's shorter writing row preserves the 92px frame budget
-     without sacrificing the 44px controls or their bottom clearance. */
+  .kova-assistant:not([data-keyboard-open="true"]) .spec400-composer .spec400-input-region {
+    flex: 0 1 auto;
+  }
+  /* Preserve 44px controls without inserting empty writing space. */
   .kova-assistant:not([data-keyboard-open="true"])
     .spec400-chat-input[data-composer-surface="conversation"]
     .spec400-composer
     .spec400-input-region {
-    min-height: 28px !important;
+    min-height: 26px !important;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-toolbar {
     margin-top: 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-input {
-    padding: 4px 0 0 !important;
+    padding: 0 !important;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
     display: flex !important;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 8px 4px;
+    gap: 1px 4px;
   }
   .kova-assistant .spec400-composer .spec400-composer-trailing {
     display: contents !important;
@@ -275,26 +276,6 @@
   }
 }
 
-/* Menu rows with a description: icon, label, description stacked in one tidy column */
-@media (width < 768px) {
-  .kova-composer-full-menu .kova-composer-action:has(> small) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
-    align-items: center;
-    text-align: start;
-  }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > :is(svg, span:first-child) {
-    grid-row: span 2;
-  }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > small {
-    grid-column: 2;
-    margin: 0;
-    white-space: normal;
-  }
-}
-
 /* Smallest phones (320px): keep compact horizontal spacing without reducing
    the vertical action inset. Touch targets stay 44px. */
 @media (width < 350px) {
@@ -309,7 +290,7 @@
     --composer-text-inset: 12px;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
-    gap: 8px 0;
+    gap: 1px 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-speech-actions {
     gap: 0;

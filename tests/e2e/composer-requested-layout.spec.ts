@@ -150,6 +150,10 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   ].entries())
     await expect(buttons.nth(index)).toContainText(name);
   await expect(menu).toHaveCSS("border-top-width", "0px");
+  await expect(menu.getByRole("button", { name: "Set a goal for this chat" })).toHaveCount(0);
+  const description = buttons.first().locator("small");
+  if (mobile) await expect(description).toBeHidden();
+  else await expect(description).toBeVisible();
   // Compare the open menu with its live anchor, not the pre-transition composer.
   await expect
     .poll(async () => {

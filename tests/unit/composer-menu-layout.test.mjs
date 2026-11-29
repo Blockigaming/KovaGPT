@@ -60,3 +60,13 @@ test("mobile web preserves Radix popup anchoring rather than forcing centered wr
   const mobileStyles = readFileSync("src/styles/mobile-web-fixes.css", "utf8");
   assert.doesNotMatch(mobileStyles, /\[data-radix-popper-content-wrapper\]/);
 });
+
+test("conversation goals are retired from the composer and chat request path", () => {
+  const route = readFileSync("src/routes/index.tsx", "utf8");
+  const ingress = readFileSync("src/lib/chat-ingress.server.mjs", "utf8");
+  const api = readFileSync("src/routes/api/chat.ts", "utf8");
+  assert.doesNotMatch(composer, /ChatGoalRow|goalContext|Set a goal for this chat/);
+  assert.doesNotMatch(route, /goalForRequest/);
+  assert.doesNotMatch(ingress, /payload\.goal/);
+  assert.doesNotMatch(api, /Conversation goal set by the user/);
+});

@@ -234,7 +234,7 @@
       --composer-text-inset: 6px;
       min-height: 0 !important;
       padding-block-start: 4px;
-      gap: 2px;
+      gap: 1px;
       border-radius: var(--chat-composer-corner);
     }
 
@@ -249,7 +249,7 @@
     .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
       --chat-composer-corner: var(--phone-app-composer-corner);
       --composer-text-inset: 6px;
-      padding-block: 8px;
+      padding-block: 4px 2px;
     }
 
     .kova-assistant[data-compact-chat-home] .kova-empty-composer .kova-composer-tray {
@@ -271,29 +271,6 @@
 
     .kova-phone-resource-actions .kova-composer-action {
       min-height: 44px;
-    }
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
-
-    & > svg {
-      grid-row: span 2;
-    }
-
-    & > small {
-      grid-column: 2;
     }
   }
 
@@ -344,8 +321,8 @@
   }
 
   .kova-assistant .kova-empty-composer .spec400-composer-input {
-    min-height: 32px !important;
-    padding: 6px 0 0 !important;
+    min-height: 26px !important;
+    padding: 0 !important;
   }
 
   /* A keyboard leaves a bounded writing surface. Keep the action row outside
