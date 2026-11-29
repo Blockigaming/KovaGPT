@@ -111,7 +111,7 @@ test("200–207,397: desktop box copies the exact deliverable and shows Copied f
   );
   await page.close();
 });
-test("201: long ordinary prose stays unboxed; requested deliverables use explicit fences", async () => {
+test("201: only explicit deliverables are boxed", async () => {
   let page = await pageFor("a".repeat(800));
   await page.waitForTimeout(100);
   assert.equal(await page.locator(".kova-response-output").count(), 0);

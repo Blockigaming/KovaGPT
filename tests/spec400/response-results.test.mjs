@@ -190,7 +190,8 @@ test("203–209,397: responsive copy layout, two-second feedback and selectable 
   assert.match(css, /border-radius: var\(--kova-radius-output\)/);
   assert.match(css, /padding: 16px/);
   assert.match(css, /min-height: 44px/);
-  assert.match(css, /grid-template-areas: "header actions" "body body" "toggle toggle" "error error"/);
+  const layout = /grid-template-areas: "header actions" "body body" "toggle toggle" "error error"/;
+  assert.match(css, layout);
   assert.match(css, /overflow-x: auto/);
   assert.match(component, /setTimeout\(\(\) => setCopyState\("idle"\), 2000\)/);
   assert.match(component, /writeClipboard\(text\)/);
@@ -219,7 +220,10 @@ test("deliverable labels are limited to two words and only long blocks collapse"
   assert.match(render('~~~writing label="Chemical Formulas"\nNaCl\n~~~'), /Chemical Formulas/);
   assert.match(render("~~~bash\necho hi\n~~~"), />Bash</);
   assert.doesNotMatch(render('~~~writing label="One Two Three"\nText\n~~~'), /One Two Three/);
-  const block = (n) => "~~~writing\n" + Array.from({ length: n }, (_, i) => "Line " + i).join("\n") + "\n~~~";
+  const block = (n) => {
+    const lines = Array.from({ length: n }, (_, i) => "Line " + i).join("\n");
+    return `~~~writing\n${lines}\n~~~`;
+  };
   assert.doesNotMatch(render(block(20)), /kova-response-output-toggle/);
   assert.match(render(block(21)), /aria-expanded="false"/);
   assert.match(render(block(21)), /Show more/);

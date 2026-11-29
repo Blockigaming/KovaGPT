@@ -329,10 +329,11 @@ function outputLabel(language: string, custom?: string) {
     plaintext: "Text",
     text: "Text",
   };
-  if (custom && /^[\p{L}\p{N}+#.-]{1,24}(?: [\p{L}\p{N}+#.-]{1,24})?$/u.test(custom)) return custom;
-  return aliases[key] ?? (/^[a-z0-9+#.-]{1,24}$/i.test(language)
-    ? language[0].toUpperCase() + language.slice(1)
-    : "Code");
+  const validLabel = /^[\p{L}\p{N}+#.-]{1,24}(?: [\p{L}\p{N}+#.-]{1,24})?$/u;
+  if (custom && validLabel.test(custom)) return custom;
+  if (aliases[key]) return aliases[key];
+  if (!/^[a-z0-9+#.-]{1,24}$/i.test(language)) return "Code";
+  return language[0].toUpperCase() + language.slice(1);
 }
 function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) {
   const { onOpenFile, activeFileName, fileInterrupted } = useContext(MarkdownActionsContext);
@@ -429,7 +430,8 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
         if (child.tagName === "pre") {
           const start = child.position?.start.offset;
           const firstLine = start === undefined ? "" : source.slice(start).split("\n")[0];
-          const label = /^ {0,3}(?:`{3,}|~{3,})writing\s+label="([^"\r\n]{1,49})"\s*$/i.exec(firstLine)?.[1];
+          const labelPattern = /^ {0,3}(?:`{3,}|~{3,})writing\s+label="([^"\r\n]{1,49})"\s*$/i;
+          const label = labelPattern.exec(firstLine)?.[1];
           if (label) child.data = { ...child.data, kovaWritingLabel: label };
           const filename = /\b(?:filename|file)=(["'])(.*?)\1|\b(?:filename|file)=([^\s]+)/.exec(
             firstLine,
@@ -459,7 +461,8 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
     visit(tree);
     if (!options.boxLongProse) return;
     for (const node of tree.children) {
-      if (node.type !== "element" || node.tagName !== "blockquote" || isImageOnlyOutput(node)) continue;
+      if (node.type !== "element" || node.tagName !== "blockquote") continue;
+      if (isImageOnlyOutput(node)) continue;
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
       if (start !== undefined && end !== undefined) {

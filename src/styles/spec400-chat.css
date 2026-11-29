@@ -2019,15 +2019,38 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   border-radius: 8px;
   background: color-mix(in oklab, var(--foreground) 9%, var(--background));
 }
-.kova-loading-sidebar .kova-loading-bar { margin-bottom: 18px; width: 75%; }
-.kova-loading-sidebar .kova-loading-bar:nth-child(3n) { width: 55%; }
-.kova-route-loading-content { flex: 1; min-width: 0; padding: clamp(16px, 4vw, 48px); }
-.kova-route-placeholder-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
-.kova-route-placeholder-grid .kova-loading-bar { height: 112px; }
-.kova-route-placeholder-list { display: grid; gap: 20px; max-width: 768px; }
-.kova-route-placeholder-list .kova-loading-bar:nth-child(even) { width: 65%; }
+.kova-loading-sidebar .kova-loading-bar {
+  margin-bottom: 18px;
+  width: 75%;
+}
+.kova-loading-sidebar .kova-loading-bar:nth-child(3n) {
+  width: 55%;
+}
+.kova-route-loading-content {
+  flex: 1;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 48px);
+}
+.kova-route-placeholder-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.kova-route-placeholder-grid .kova-loading-bar {
+  height: 112px;
+}
+.kova-route-placeholder-list {
+  display: grid;
+  gap: 20px;
+  max-width: 768px;
+}
+.kova-route-placeholder-list .kova-loading-bar:nth-child(even) {
+  width: 65%;
+}
 @media (min-width: 768px) {
-  .kova-loading-sidebar { display: block; }
+  .kova-loading-sidebar {
+    display: block;
+  }
 }
 
 /* Keep the loading lines aligned to the transcript reading column. */

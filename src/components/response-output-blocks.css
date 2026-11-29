@@ -551,7 +551,6 @@ body .prose-chat .kova-table-scroll:focus-visible {
   cursor: default;
 }
 
-
 /* One header and one collapse control for all output types and screen sizes. */
 .kova-response-output-inner {
   min-width: 0;
@@ -579,16 +578,44 @@ body .prose-chat .kova-table-scroll:focus-visible {
   font: inherit;
   cursor: pointer;
 }
-.kova-response-output-toggle:hover { color: var(--foreground); }
-.kova-response-output-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
-.kova-response-copy-panel { justify-content: flex-end; flex-wrap: wrap; }
-.kova-response-copy-button { padding: 0; border: 0; background: transparent; }
-.kova-response-copy-panel button:hover { background: transparent; }
-.kova-response-copy-panel button:disabled { background: transparent; }
-.kova-response-output .kova-copy-label-stack { display: none; }
-.kova-response-output .kova-code-tools button { border: 0; }
-.kova-response-copy-error { border-top: 0; }
+.kova-response-output-toggle:hover {
+  color: var(--foreground);
+}
+.kova-response-output-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.kova-response-copy-panel {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.kova-response-copy-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.kova-response-copy-panel button:hover {
+  background: transparent;
+}
+.kova-response-copy-panel button:disabled {
+  background: transparent;
+}
+.kova-response-output .kova-copy-label-stack {
+  display: none;
+}
+.kova-response-output .kova-code-tools button {
+  border: 0;
+}
+.kova-response-copy-error {
+  border-top: 0;
+}
 @media (max-width: 480px) {
-  .kova-response-output-header { padding-inline: 12px; font-size: 12px; }
-  .kova-response-download-button { padding-inline: 4px; font-size: 12px; }
+  .kova-response-output-header {
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+  .kova-response-download-button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
 }

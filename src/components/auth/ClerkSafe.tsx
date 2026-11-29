@@ -160,7 +160,9 @@ function AuthAuthorityGate({
           <section className="kova-entry-desktop-skeleton flex min-w-0 flex-1 flex-col">
             <aside className="kova-loading-sidebar" aria-hidden="true">
               <span className="kova-loading-bar" />
-              {Array.from({ length: 10 }, (_, item) => <span key={item} className="kova-loading-bar" />)}
+              {Array.from({ length: 10 }, (_, item) => (
+                <span key={item} className="kova-loading-bar" />
+              ))}
             </aside>
           </section>
         ) : (

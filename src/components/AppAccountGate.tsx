@@ -30,10 +30,15 @@ function SessionLoading({ pathname = "/" }: { pathname?: string }) {
             aria-hidden="true"
           />
           {pathname === "/" ? (
-            <div className="kova-session-skeleton kova-session-composer-placeholder" aria-hidden="true" />
+            <div
+              className="kova-session-skeleton kova-session-composer-placeholder"
+              aria-hidden="true"
+            />
           ) : (
             <div className="kova-route-placeholder-grid" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, index) => <span key={index} className="kova-loading-bar" />)}
+              {Array.from({ length: 6 }, (_, index) => (
+                <span key={index} className="kova-loading-bar" />
+              ))}
             </div>
           )}
         </div>
