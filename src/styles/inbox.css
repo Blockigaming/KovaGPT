@@ -138,7 +138,7 @@
 .kova-inbox-folders button[aria-pressed="true"] {
   color: var(--mail-selected-text);
   background: var(--mail-selected);
-  font-weight: 700;
+  font-weight: 600;
 }
 .kova-inbox-folders svg,
 .kova-inbox-row-icon svg,
@@ -232,7 +232,7 @@
   padding-block: 4px;
 }
 .kova-inbox-list li[data-unread="true"] :is(.kova-inbox-sender, .kova-inbox-summary > span, time) {
-  font-weight: 700;
+  font-weight: 600;
 }
 .kova-inbox-sender,
 .kova-inbox-summary,
