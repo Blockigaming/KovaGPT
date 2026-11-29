@@ -2577,6 +2577,25 @@ export function ChatInput({
         onKeyDownCapture={(event) => {
           if (event.key === "Tab") setComposerFocusOrigin("keyboard");
         }}
+        onKeyDown={(event) => {
+          // Nested menus and IME composition retain their own Escape behavior.
+          if (
+            !expanded ||
+            event.key !== "Escape" ||
+            event.defaultPrevented ||
+            event.nativeEvent.isComposing ||
+            event.nativeEvent.keyCode === 229 ||
+            composingRef.current ||
+            !(event.target instanceof Element) ||
+            !event.currentTarget.contains(event.target) ||
+            event.target.closest('[role="menu"], [role="dialog"], [role="alertdialog"], dialog')
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+          expandTriggerRef.current?.focus({ preventScroll: true });
+        }}
       >
         <div className="contents spec400-composer-content">
           {mediaOrder.length > 0 && (
