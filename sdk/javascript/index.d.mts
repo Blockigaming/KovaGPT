@@ -324,6 +324,18 @@ export class KovaGPT {
     ): Promise<Record<string, unknown>>;
     delete(id: string, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
     turn(input: AgentTurnInput, options: Budget): Promise<Response>;
+    createRun(
+      input: {
+        id: string;
+        currency: string;
+        maximum_charge: number;
+        input: AgentTurnInput;
+        quote_token: string;
+      },
+      options?: { signal?: AbortSignal },
+    ): Promise<DeveloperAgentRun>;
+    getRun(id: string, options?: { signal?: AbortSignal }): Promise<DeveloperAgentRun>;
+    cancelRun(id: string, options?: { signal?: AbortSignal }): Promise<DeveloperAgentRun>;
     retrieveRun(
       batchId: string,
       id: string,

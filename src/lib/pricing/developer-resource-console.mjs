@@ -105,9 +105,18 @@ const agentRunDraft = {
     id: "",
     currency: "USD",
     maximum_charge: 0,
-    items: [{ ...batchItem, operation: "agent-turns", input: queueQuotes.quoteAgent.fields.input }],
+    input: queueQuotes.quoteAgent.fields.input,
+    quote_token: "",
   }),
-  path: "/api/v1/batches",
+  path: "/api/v1/agent-turns?mode=run",
+};
+const standaloneAgentRun = {
+  ...get("Inspect standalone agent run", { mode: "run", id: "" }),
+  path: "/api/v1/agent-turns",
+};
+const cancelAgentRun = {
+  ...post("Cancel queued agent run", "cancel", { id: "" }),
+  path: "/api/v1/agent-turns?mode=run",
 };
 
 export const developerResourceSections = Object.freeze({
@@ -121,6 +130,8 @@ export const developerResourceSections = Object.freeze({
       version,
       quoteRun: queueQuotes.quoteAgent,
       createRun: agentRunDraft,
+      standaloneRun: standaloneAgentRun,
+      cancelRun: cancelAgentRun,
       run: agentRun,
       create: post("Create agent", "create", { id: "", definition: agent }),
       update: post("Create new version", "update", {
@@ -568,11 +579,18 @@ export function resourceConsoleFollowups(section, action, raw, result, randomId)
     add("delete", { id });
   }
   const hasId = typeof id === "string" && uuid.test(id);
-  if (section === "agents" && action === "createRun" && result?.object === "batch" && hasId) {
+  if (
+    section === "agents" &&
+    ["createRun", "standaloneRun", "cancelRun"].includes(action) &&
+    result?.object === "agent.run" &&
+    hasId &&
+    result.batch_id === id
+  ) {
     const draft = JSON.parse(raw);
-    if (draft.id === id && draft.items?.length === 1 && draft.items[0]?.operation === "agent-turns") {
-      const runId = draft.items[0].id;
-      if (typeof runId === "string" && uuid.test(runId)) add("run", { batch_id: id, id: runId });
+    if (draft.id === id) {
+      add("standaloneRun", { mode: "run", id });
+      choices[choices.length - 1].label = "Refresh standalone agent run";
+      if (result.status === "queued") add("cancelRun", { id });
     }
   }
   if (
@@ -834,21 +852,9 @@ export function resourceConsoleRequest(section, action, raw) {
       "Select a delegated read tool and enter a nonempty query of up to 300 characters.",
     );
   if (section === "agents" && action === "createRun") {
-    const items = input.items;
-    if (
-      typeof input.id !== "string" ||
-      !uuid.test(input.id) ||
-      !Array.isArray(items) ||
-      items.length !== 1 ||
-      !items[0] ||
-      Object.keys(items[0]).length !== 4 ||
-      !["id", "operation", "input", "quote_token"].every((key) => Object.hasOwn(items[0], key)) ||
-      typeof items[0].id !== "string" ||
-      !uuid.test(items[0].id) ||
-      items[0].operation !== "agent-turns"
-    )
+    if (typeof input.id !== "string" || !uuid.test(input.id))
       throw new Error("Authorize exactly one agent turn.");
-    parseDeveloperAgentTurn(items[0].input);
+    parseDeveloperAgentTurn(input.input);
   }
   if (config.method === "POST") {
     const body = JSON.stringify({ operation: config.operation, ...input });
@@ -866,7 +872,8 @@ export function resourceConsoleRequest(section, action, raw) {
           value < 0 ||
           value > (section === "conversations" ? (action === "listPage" ? 1 : 3) : 19))) ||
       (key === "revision" && (!Number.isInteger(value) || value < 0 || value > 200)) ||
-      ((key === "deliveries" || key === "entries") && value !== "true")
+      ((key === "deliveries" || key === "entries") && value !== "true") ||
+      (key === "mode" && value !== "run")
     )
       throw new Error("Invalid resource identifier or query.");
     query.push(encodeURIComponent(key) + "=" + encodeURIComponent(String(value)));
@@ -914,7 +921,7 @@ export function resourceConsoleJobDraft(section, action, raw, result, randomId, 
     resourceConsoleTemplate(section, section === "agents" ? "createRun" : "create", randomId),
   );
   draft.currency = result.currency;
-  if (section === "response-jobs") {
+  if (section === "response-jobs" || section === "agents") {
     draft.input = input;
     draft.quote_token = result.quoteToken;
   } else {

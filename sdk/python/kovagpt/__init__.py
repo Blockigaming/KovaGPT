@@ -521,6 +521,25 @@ class Client:
     def agent_turn(self, data, **budget):
         return self.run("agent-turns", data, **budget)
 
+    def agent_run_create(self, data):
+        snapshot = json.loads(_json_body(data, 16384))
+        _identifier(snapshot.get("id"), _UUID, "agent_run_id_invalid")
+        currency, maximum, token = snapshot.get("currency"), snapshot.get("maximum_charge"), snapshot.get("quote_token")
+        _require(isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency)
+                 and _number(maximum) and maximum <= 1000000
+                 and isinstance(token, str) and len(token) <= 2048 and _QUOTE.fullmatch(token), "budget_required")
+        return self._request("agent-turns?mode=run", method="POST", paid=True,
+                             body=_json_body({**snapshot, "operation": "create"})).json(262144)
+
+    def agent_run_get(self, run_id):
+        run_id = _identifier(run_id, _UUID, "agent_run_id_invalid")
+        return self._request("agent-turns?mode=run&id=" + run_id).json(262144)
+
+    def agent_run_cancel(self, run_id):
+        run_id = _identifier(run_id, _UUID, "agent_run_id_invalid")
+        return self._request("agent-turns?mode=run", method="POST",
+                             body=_json_body({"operation": "cancel", "id": run_id})).json(262144)
+
     def agent_run_retrieve(self, batch_id, run_id):
         batch_id = _identifier(batch_id, _UUID, "batch_id_invalid")
         run_id = _identifier(run_id, _UUID, "agent_id_invalid")

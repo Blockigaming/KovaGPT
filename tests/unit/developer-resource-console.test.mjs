@@ -506,11 +506,14 @@ test("agent run console preserves the exact quote and requires explicit spend ap
   );
   const body = JSON.parse(draft);
   assert.equal(body.maximum_charge, 0);
-  assert.deepEqual(body.items[0].input, JSON.parse(raw).input);
-  assert.equal(resourceConsoleRequest("agents", "createRun", draft).path, "/api/v1/batches");
+  assert.deepEqual(body.input, JSON.parse(raw).input);
+  assert.equal(
+    resourceConsoleRequest("agents", "createRun", draft).path,
+    "/api/v1/agent-turns?mode=run",
+  );
   assert.equal(resourceConsoleMaySpend("agents", "createRun"), true);
   assert.equal(resourceConsoleRequiresConfirmation("agents", "createRun"), true);
-  body.items[0].operation = "responses";
+  body.items = [];
   assert.throws(() => resourceConsoleRequest("agents", "createRun", JSON.stringify(body)));
 });
 
@@ -538,4 +541,25 @@ test("agent run selectors are read-only, fixed-route and strict", () => {
     () => id,
   );
   assert.equal(refreshed[0].label, "Refresh agent run");
+});
+
+test("standalone agent run console refreshes only the matching run and cancels queued work", () => {
+  const draft = JSON.stringify({ mode: "run", id });
+  assert.deepEqual(resourceConsoleRequest("agents", "standaloneRun", draft), {
+    method: "GET",
+    path: "/api/v1/agent-turns?mode=run&id=" + id,
+  });
+  const row = { object: "agent.run", id, batch_id: id, status: "queued" };
+  const choices = resourceConsoleFollowups("agents", "standaloneRun", draft, row, () => id);
+  assert.deepEqual(choices.map((choice) => choice.action), ["standaloneRun", "cancelRun"]);
+  const cancel = resourceConsoleRequest("agents", "cancelRun", choices[1].draft);
+  assert.equal(cancel.path, "/api/v1/agent-turns?mode=run");
+  assert.deepEqual(JSON.parse(cancel.body), { operation: "cancel", id });
+  assert.equal(resourceConsoleRequiresConfirmation("agents", "cancelRun"), true);
+  assert.equal(resourceConsoleMaySpend("agents", "cancelRun"), false);
+  assert.equal(
+    resourceConsoleFollowups("agents", "standaloneRun", draft, { ...row, status: "running" }, () => id)
+      .length,
+    1,
+  );
 });

@@ -235,7 +235,11 @@ export function DeveloperResourcePanel({
     setError("");
     retry.current = null;
   };
-  const runResult = action === "run" && record(result).object === "agent.run" ? record(result) : null;
+  const runResult =
+    ["run", "createRun", "standaloneRun", "cancelRun"].includes(action) &&
+    record(result).object === "agent.run"
+      ? record(result)
+      : null;
   const runTrace = record(runResult?.trace);
   const runToolObservations = Array.isArray(runTrace.tool_observations)
     ? runTrace.tool_observations.map(record)

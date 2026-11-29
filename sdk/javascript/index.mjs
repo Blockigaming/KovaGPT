@@ -550,6 +550,41 @@ export class KovaGPT {
       delete: async (id, { signal } = {}) =>
         smallJson(await this.#request(agentPath(id), { method: "DELETE", signal })),
       turn: (input, options) => this.run("agent-turns", input, options),
+      createRun: async (input, { signal } = {}) => {
+        const snapshot = boundedInput(input, 16384);
+        fileId(snapshot.id);
+        if (
+          !/^[A-Z]{3}$/.test(snapshot.currency ?? "") ||
+          !Number.isFinite(snapshot.maximum_charge) ||
+          snapshot.maximum_charge <= 0 ||
+          snapshot.maximum_charge > 1000000 ||
+          typeof snapshot.quote_token !== "string" ||
+          snapshot.quote_token.length > 2048 ||
+          !/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/.test(snapshot.quote_token)
+        )
+          fail("budget_required");
+        return jobResult(
+          await this.#request("agent-turns?mode=run", {
+            input: { ...snapshot, operation: "create" },
+            generation: true,
+            signal,
+          }),
+          262144,
+        );
+      },
+      getRun: async (id, { signal } = {}) =>
+        smallJson(
+          await this.#request("agent-turns?mode=run&id=" + fileId(id), { signal }),
+          262144,
+        ),
+      cancelRun: async (id, { signal } = {}) =>
+        smallJson(
+          await this.#request("agent-turns?mode=run", {
+            input: { operation: "cancel", id: fileId(id) },
+            signal,
+          }),
+          262144,
+        ),
       retrieveRun: async (batchId, id, { signal } = {}) =>
         smallJson(
           await this.#request(`agent-turns?batch_id=${fileId(batchId)}&id=${fileId(id)}`, {

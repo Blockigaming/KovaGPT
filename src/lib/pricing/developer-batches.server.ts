@@ -1,4 +1,8 @@
 import { developerRateError } from "./developer-http-errors.mjs";
+import {
+  assertDeveloperStandaloneAgentBatch,
+  parseDeveloperStandaloneAgentRun,
+} from "./developer-standalone-agent-run.mjs";
 import { projectDeveloperBatchReceipt } from "./developer-batch-receipt.mjs";
 import { developerAgentRunView, parseDeveloperAgentRunQuery } from "./developer-agent-run-view.mjs";
 import { createHash } from "node:crypto";
@@ -103,7 +107,7 @@ function researchEnabled() {
 }
 export async function handleDeveloperBatches(
   request: Request,
-  resourceKind: "batch" | "automation" | "response" | "research" = "batch",
+  resourceKind: "batch" | "automation" | "response" | "research" | "agent" = "batch",
 ) {
   try {
     const identity = await authenticateDeveloper(request);
@@ -112,7 +116,10 @@ export async function handleDeveloperBatches(
       !batchEnabled() ||
       (resourceKind === "automation" && !automationsEnabled()) ||
       (resourceKind === "response" && !responseJobsEnabled()) ||
-      (resourceKind === "research" && !researchEnabled())
+      (resourceKind === "research" && !researchEnabled()) ||
+      (resourceKind === "agent" &&
+        (runtimeEnv("KOVA_DEVELOPER_AGENT_SCHEMA_READY") !== "true" ||
+          runtimeEnv("KOVA_DEVELOPER_AGENTS_ENABLED") !== "true"))
     )
       throw new Error("developer_batch_unavailable");
     const rate = await consumeApplicationRateLimit({
@@ -133,14 +140,52 @@ export async function handleDeveloperBatches(
       request.method === "POST"
         ? await readBoundedJsonObject(request, 65536, request.signal)
         : undefined;
+    const storageKind = resourceKind === "agent" ? "batch" : resourceKind;
+    const normalized =
+      resourceKind === "agent"
+        ? parseDeveloperStandaloneAgentRun(request.method, params, body)
+        : { params, body };
     const parsed = parseDeveloperBatchRequest(
       request.method,
-      params,
-      body,
-      resourceKind,
+      normalized.params,
+      normalized.body,
+      storageKind,
       Date.now(),
       true,
     );
+    const agentRun = async (id: string, cancel = false) => {
+      const batch = await resource(
+        identity,
+        "get",
+        { id, resource_kind: "batch" },
+        request.signal,
+      );
+      assertDeveloperStandaloneAgentBatch(batch, id, {
+        projectId: identity.project_id,
+        keyId: identity.id,
+      });
+      if (cancel) {
+        // Active batches have an immutable item topology; expired IDs must not
+        // authorize cancellation after the underlying resource can be recycled.
+        const expiry = Date.parse(batch.expires_at);
+        if (!Number.isFinite(expiry) || expiry <= Date.now())
+          throw new Error("developer_agent_run_unavailable");
+        await resource(identity, "cancel", { id, resource_kind: "batch" }, request.signal);
+      }
+      const row = await resource(
+        identity,
+        "get_item",
+        { id, item_id: id, resource_kind: "batch" },
+        request.signal,
+      );
+      return developerAgentRunView(row, { id, batchId: id, projectId: identity.project_id });
+    };
+    if (resourceKind === "agent" && parsed.operation === "get")
+      return developerJson(await agentRun(parsed.input.id));
+    if (resourceKind === "agent" && parsed.operation === "cancel")
+      return developerJson(await agentRun(parsed.input.id, true));
+    if (resourceKind === "agent" && parsed.operation !== "create")
+      throw new Error("developer_agent_invalid");
     const responseJob = async (id: string) =>
       developerResponseJobView(
         await resource(
@@ -162,7 +207,7 @@ export async function handleDeveloperBatches(
       await resource(
         identity,
         "cancel",
-        { ...parsed.input, resource_kind: resourceKind },
+        { ...parsed.input, resource_kind: storageKind },
         request.signal,
       );
       return developerJson(await researchRun(parsed.input.id));
@@ -173,7 +218,7 @@ export async function handleDeveloperBatches(
       await resource(
         identity,
         "cancel",
-        { ...parsed.input, resource_kind: resourceKind },
+        { ...parsed.input, resource_kind: storageKind },
         request.signal,
       );
       return developerJson(await responseJob(parsed.input.id));
@@ -183,7 +228,7 @@ export async function handleDeveloperBatches(
         await resource(
           identity,
           parsed.operation,
-          { ...parsed.input, resource_kind: resourceKind },
+          { ...parsed.input, resource_kind: storageKind },
           request.signal,
         ),
       );
@@ -196,7 +241,7 @@ export async function handleDeveloperBatches(
     const replay = await resource(
       identity,
       "replay",
-      { id, resource_kind: resourceKind, request_digest },
+      { id, resource_kind: storageKind, request_digest },
       request.signal,
     );
     if (replay?.found === true) {
@@ -206,12 +251,14 @@ export async function handleDeveloperBatches(
           ? await responseJob(id)
           : resourceKind === "research"
             ? await researchRun(id)
-            : replay.batch,
+            : resourceKind === "agent"
+              ? await agentRun(id)
+              : replay.batch,
       );
     }
     if (replay?.found !== false) throw new Error("developer_batch_unavailable");
     // Only an absent submission can reach new scheduling and quote validation.
-    parseDeveloperBatchRequest(request.method, params, body, resourceKind);
+    parseDeveloperBatchRequest(request.method, normalized.params, normalized.body, storageKind);
     const expiresAt = Date.now() + 86400000;
     // No provider work here: each quote is verified against the current canonical contract.
     const authorized = await Promise.all(
@@ -226,7 +273,7 @@ export async function handleDeveloperBatches(
       "create",
       {
         id,
-        resource_kind: resourceKind,
+        resource_kind: storageKind,
         currency,
         maximum_ticks,
         request_digest,
@@ -240,7 +287,9 @@ export async function handleDeveloperBatches(
         ? await responseJob(id)
         : resourceKind === "research"
           ? await researchRun(id)
-          : created,
+          : resourceKind === "agent"
+            ? await agentRun(id)
+            : created,
       202,
     );
   } catch (error) {

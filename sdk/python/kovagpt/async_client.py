@@ -209,19 +209,19 @@ _READS = (
     "models", "realtime_session_retrieve", "browser_session_retrieve", "usage_list", "usage_retrieve", "file_search", "file_list", "file_retrieve",
     "conversation_list", "conversation_list_page", "conversation_items", "conversation_retrieve", "conversation_item", "vector_search",
     "vector_list", "vector_retrieve", "vector_entries", "vector_entry", "agent_list",
-    "agent_retrieve", "agent_run_retrieve", "skill_list", "skill_retrieve", "prompt_list", "prompt_retrieve", "upload_list", "upload_retrieve", "webhook_list", "webhook_retrieve",
+    "agent_retrieve", "agent_run_retrieve", "agent_run_get", "skill_list", "skill_retrieve", "prompt_list", "prompt_retrieve", "upload_list", "upload_retrieve", "webhook_list", "webhook_retrieve",
     "webhook_deliveries", "batch_list", "batch_retrieve", "batch_item", "response_job_list",
     "response_job_retrieve", "mcp_connections_list", "research_list", "research_retrieve", "automation_list", "automation_retrieve", "automation_item",
 )
 _MUTATIONS = (
     "realtime_session_create", "realtime_session_close", "browser_session_create", "browser_session_close", "file_delete", "file_upload", "file_upload_multipart", "conversation_create",
     "conversation_append", "conversation_remove", "conversation_compact", "conversation_delete", "vector_create",
-    "vector_upsert", "vector_upsert_batch", "vector_delete", "agent_create", "agent_update", "agent_delete",
+    "vector_upsert", "vector_upsert_batch", "vector_delete", "agent_create", "agent_update", "agent_delete", "agent_run_cancel",
     "skill_create", "skill_update", "skill_delete", "prompt_create", "prompt_update", "prompt_delete", "upload_create", "upload_append", "upload_complete", "upload_cancel", "webhook_create", "webhook_rotate",
     "webhook_test", "webhook_retry", "webhook_delete", "batch_cancel", "response_job_cancel", "research_cancel",
     "automation_cancel", "automation_pause",
 )
-_PAID_MUTATIONS = ("mcp_connection_invoke", "batch_create", "response_job_create", "research_create", "automation_create", "automation_resume")
+_PAID_MUTATIONS = ("agent_run_create", "mcp_connection_invoke", "batch_create", "response_job_create", "research_create", "automation_create", "automation_resume")
 _INFERENCE = {
     "responses": "responses", "chat_completions": "chat/completions", "search": "search",
     "images": "images", "embeddings": "embeddings", "agent_turn": "agent-turns",

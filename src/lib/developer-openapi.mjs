@@ -305,6 +305,11 @@ const batch = (scheduled, research = false) => {
 };
 const bodies = {
   ...paid,
+  "agent-turns": union(
+    paid["agent-turns"],
+    op("create", { ...budget, input: paid["agent-turns"], quote_token: quoteToken }),
+    op("cancel", { id: uuid }),
+  ),
   "browser-sessions": obj({ origin: { ...str(512), format: "uri", pattern: "^https://" } }, []),
   "realtime-sessions": obj({ origin: { ...str(512), format: "uri", pattern: "^https://" } }, []),
   quotes: union(...Object.entries(paid).map(([operation, input]) => op(operation, { input }))),
@@ -387,7 +392,7 @@ const bodies = {
   ),
 };
 const query = {
-  "agent-turns": { batch_id: uuid, id: uuid },
+  "agent-turns": { mode: { const: "run" }, batch_id: uuid, id: uuid },
   "realtime-sessions": { id: uuid },
   "browser-sessions": { id: uuid },
   models: { id: model },
@@ -1081,18 +1086,26 @@ export function developerOpenApi() {
             in: "query",
             schema,
             required:
-              (method === "GET" && key === "agent-turns") ||
+              (method === "GET" && key === "agent-turns" && name === "id") ||
               ((method === "DELETE" || ["realtime-sessions", "browser-sessions"].includes(key)) &&
                 name === "id"),
           });
       }
+      if (method === "POST" && key === "agent-turns")
+        parameters.push({
+          name: "mode",
+          in: "query",
+          schema: { const: "run" },
+          required: false,
+          description: "Select durable create or cancel; omit for a synchronous turn.",
+        });
       if (method === "POST" && paid[key])
         parameters.push(
           header(
             "X-Kova-Quote",
             quoteToken,
-            true,
-            "Unexpired signed quote for exact operation and input.",
+            key !== "agent-turns",
+            "Unexpired signed quote for exact operation and input; durable agent runs carry it in the body.",
           ),
         );
       if (method === "POST" && (paid[key] || key === "files" || key === "vector-stores"))
@@ -1100,12 +1113,15 @@ export function developerOpenApi() {
           header(
             "Idempotency-Key",
             str(128),
-            key !== "vector-stores",
-            "Stable retry key; required for paid execution, uploads and vector store creation.",
+            key !== "vector-stores" && key !== "agent-turns",
+            "Stable retry key; durable agent runs instead use their immutable run ID.",
           ),
         );
       const resource = resourceOutputs[key];
-      const schema = resource?.[method.toLowerCase()] ?? output[key];
+      const schema =
+        method === "POST" && key === "agent-turns"
+          ? union(output[key], resource.get)
+          : resource?.[method.toLowerCase()] ?? output[key];
       if (!schema) throw new Error("Missing response schema for " + method + " " + key);
       const content = json(schema);
       if (["responses", "chat/completions"].includes(key))
@@ -1161,11 +1177,18 @@ export function developerOpenApi() {
         };
       if (
         method === "POST" &&
-        ["batches", "automations", "research-runs", "response-jobs", "webhooks"].includes(key)
+        ["batches", "automations", "research-runs", "response-jobs", "webhooks", "agent-turns"].includes(
+          key,
+        )
       )
         responses["202"] = {
           description: "Accepted for asynchronous work; not proof of completion or settlement.",
-          content: resource?.accepted ? json(resource.accepted) : content,
+          content:
+            key === "agent-turns"
+              ? json(resource.get)
+              : resource?.accepted
+                ? json(resource.accepted)
+                : content,
         };
       if (method === "POST" && ["files", "browser-sessions", "realtime-sessions"].includes(key))
         delete responses[200];
