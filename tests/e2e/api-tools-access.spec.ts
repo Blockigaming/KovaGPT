@@ -25,7 +25,8 @@ test("attachment menu stays focused on attachments and image creation without in
     "Work in a project",
     "Drawing",
   ];
-  if (page.viewportSize()!.width < 1024) expected.push("Camera", "Photos");
+  await expect(menu.getByRole("button", { name: "Camera", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "Photos", exact: true })).toHaveCount(0);
   const rows = menu.locator(".kova-composer-quick-menu > button");
   await expect(rows).toHaveCount(expected.length);
   for (const [index, label] of expected.entries())

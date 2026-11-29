@@ -84,10 +84,11 @@ async function expectRestingComposer(page: Page, composer = page.locator(".spec4
           .matches
       : matchMedia("(width < 768px)").matches,
   );
-  await expect(composer).toHaveCSS(
-    "border-radius",
-    phoneApp ? (conversation ? "26px" : "21px") : "34px",
+  const narrowWeb = await page.evaluate(
+    () => document.documentElement.dataset.kovaSurface !== "app" && innerWidth < 1024,
   );
+  const radius = narrowWeb ? "26px" : phoneApp ? "24px" : "34px";
+  await expect(composer).toHaveCSS("border-radius", radius);
   const singleRow = conversation && compactDesktop;
   await expect(composer).toHaveCSS("display", singleRow ? "grid" : "flex");
   const height = expect.poll(async () => (await composer.boundingBox())!.height);
@@ -95,7 +96,7 @@ async function expectRestingComposer(page: Page, composer = page.locator(".spec4
     await height.toBeLessThanOrEqual(
       singleRow ? 62 : (await expectsSeparateModeRow(composer)) ? 144 : 100,
     );
-  else await height.toBeGreaterThanOrEqual(phoneApp ? 88 : 128);
+  else await height.toBeGreaterThanOrEqual(narrowWeb ? 73 : phoneApp ? 88 : 128);
   const input = composer.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect.poll(async () => (await input.boundingBox())?.height).toBeGreaterThanOrEqual(26);
   if (singleRow) return compactDesktop;

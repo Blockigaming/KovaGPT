@@ -327,7 +327,9 @@
 /* Website-only responsive mapping: narrow widths change flow, not features. */
 @media (width < 1024px) {
   :root:not([data-kova-surface="app"]) {
-    --kova-web-header-height: calc(var(--kova-desktop-header-height) * var(--kova-web-header-ratio));
+    --kova-web-header-height: calc(
+      var(--kova-desktop-header-height) * var(--kova-web-header-ratio)
+    );
     --kova-web-home-heading: calc(var(--kova-desktop-home-heading) * var(--kova-web-type-ratio));
     --kova-web-gutter: clamp(12px, 3.2vw, 24px);
     --kova-web-composer-gap: 1px;
@@ -341,7 +343,8 @@
       .kova-topbar-inner {
         min-height: var(--kova-web-header-height);
         padding-block-end: 0;
-        padding-inline: max(8px, var(--safe-left, 0px)) max(8px, var(--safe-right, 0px));
+        padding-inline: max(0.5rem, var(--safe-left, 0px))
+          max(0.5rem, var(--safe-right, 0px));
       }
 
       .kova-greeting h1 {
@@ -358,6 +361,7 @@
         position: static;
         translate: none;
         margin-block: auto;
+        padding-block-end: 8px;
         pointer-events: auto;
       }
 
@@ -365,8 +369,13 @@
         display: block;
       }
 
-      .spec400-composer {
-        border-radius: var(--kova-radius-composer);
+      .spec400-chat-input[data-composer-surface] .spec400-composer {
+        --chat-composer-corner: var(--kova-radius-composer);
+        border-radius: var(--chat-composer-corner);
+      }
+
+      &[data-keyboard-open="true"] .spec400-chat-input[data-composer-surface] .spec400-composer {
+        --chat-composer-corner: 24px;
       }
 
       .kova-empty-chat,

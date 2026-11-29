@@ -357,8 +357,8 @@ test("mobile greeting and composer actions fit the viewport", async ({ page }) =
   const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toHaveCount(0);
   for (const label of ["Work in a project", "Create an image", "Drawing"])
     await expect(sheet.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
   await expect(sheet.locator("summary")).toHaveCount(0);

@@ -11,11 +11,10 @@ test("navigation and composer retain desktop controls on narrow screens", async 
   await waitForKovaHydration(page);
   const drawer = await revealSidebar(page);
   const featureNames = () =>
-    page.locator(".kova-sidebar-primary").evaluate((nav) =>
-      Array.from(nav.querySelectorAll("button, a, summary")).map(
-        (node) => node.getAttribute("aria-label") || node.textContent?.trim(),
-      ),
-    );
+    page.locator(".kova-sidebar-primary").evaluate((nav) => {
+      const nodes = Array.from(nav.querySelectorAll("button, a, summary"));
+      return nodes.map((node) => node.getAttribute("aria-label") || node.textContent?.trim());
+    });
   const mobileFeatures = await featureNames();
   await expect(drawer.getByRole("navigation", { name: "Quick navigation" })).toHaveCount(0);
   await expect(drawer.locator(".kova-phone-destination")).toHaveCount(0);

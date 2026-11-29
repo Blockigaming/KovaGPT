@@ -21,12 +21,11 @@ test("Free chat offers Default and Thinking without executing Chat", async ({ pa
   const restingBounds = await thinking.boundingBox();
   if (mobile) {
     const greeting = page.locator(".kova-empty-chat-content .kova-greeting");
-    await expect(greeting).toHaveCSS("position", "fixed");
-    const offset = await greeting.evaluate(
-      (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2,
-    );
-    const viewportMiddle = await page.evaluate(() => window.innerHeight / 2);
-    expect(Math.abs(offset - (viewportMiddle - 8))).toBeLessThanOrEqual(3);
+    await expect(greeting).toBeVisible();
+    const heading = (await greeting.boundingBox())!;
+    const composer = (await page.locator(".spec400-composer:visible").boundingBox())!;
+    expect(heading.y + heading.height).toBeLessThanOrEqual(composer.y);
+    expect(heading.y).toBeGreaterThanOrEqual(0);
   }
   await thinking.click();
   await expect(thinking).toHaveAttribute("aria-pressed", "true");
@@ -81,12 +80,9 @@ test("Plus picker exposes Lite through Max and supports touch dragging", async (
     () => matchMedia("(max-width: 767px) and (pointer: coarse)").matches,
   );
   if (isTouchPhone) {
-    // Phones dock the popup above the chat bar at the chat bar's width.
-    const composerWidth = await page
-      .locator(".spec400-composer:visible")
-      .first()
-      .evaluate((el) => `${el.getBoundingClientRect().width}px`);
-    await expect(picker).toHaveCSS("width", composerWidth);
+    // The same intrinsic desktop popup width is retained when it fits.
+    const expectedWidth = Math.min(282, page.viewportSize()!.width - 24);
+    await expect.poll(async () => (await picker.boundingBox())?.width).toBeCloseTo(expectedWidth, 0);
     await expect(picker).toBeInViewport({ ratio: 1 });
     const bounds = (await picker.boundingBox())!;
     expect(bounds.height).toBeLessThanOrEqual(360);

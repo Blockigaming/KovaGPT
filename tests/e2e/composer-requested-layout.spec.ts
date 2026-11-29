@@ -87,7 +87,10 @@ test("bottom composer keeps controls clear of the rounded edges", async ({ page 
             : 0,
       };
     });
-    expect(geometry.clearance).toBeGreaterThanOrEqual(6);
+    // The owner requested a near-zero vertical inset; horizontal containment
+    // and non-overlap remain required, including multiline drafts.
+    const narrow = page.viewportSize()!.width < 1024;
+    expect(geometry.clearance).toBeGreaterThanOrEqual(narrow ? 2 : 6);
     expect(geometry.overlaps).toBe(false);
     expect(geometry.inlineOffset).toBeLessThanOrEqual(1);
   }

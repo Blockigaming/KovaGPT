@@ -124,7 +124,18 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   [data-sonner-toast],
   .kova-profile-menu
 ) {
-  border: 0 !important;
+  border-color: transparent !important;
+}
+
+:is(
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="menu-content"],
+  [data-slot="select-content"],
+  [data-radix-menu-content]
+) {
+  border-width: 0 !important;
 }
 
 :is(
