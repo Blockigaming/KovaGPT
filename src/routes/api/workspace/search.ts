@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/workspace/search")({
         const caller = await requireUser(request);
         if (caller instanceof Response) return caller;
         let query: string;
-        let keywordOnly = false;
+        let keywordOnly: boolean;
         try {
           const body = JSON.parse(await readUtf8BodyBounded(request, 4096));
           if (
