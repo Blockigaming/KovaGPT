@@ -501,6 +501,8 @@ export function ChatInput({
   useEffect(() => cancelSendHold, [cancelSendHold]);
 
   const [longDraft, setLongDraft] = useState(false);
+  const attachMenuSide =
+    isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom";
   const composerAnchorRef = useRef<HTMLDivElement>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissed, setSlashDismissed] = useState(false);
@@ -2706,7 +2708,7 @@ export function ChatInput({
                         : "Attach files and tools"
                   }
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
-                  side={isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom"}
+                  side={attachMenuSide}
                   align="start"
                   sideOffset={5}
                   collisionPadding={8}
@@ -2934,7 +2936,7 @@ export function ChatInput({
           className="kova-composer-menu kova-composer-full-menu"
           aria-label={slashModels ? "Choose Kova model" : "Chat commands"}
           role="group"
-          side={isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom"}
+          side={attachMenuSide}
           align="start"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -3583,7 +3585,7 @@ export function ChatInput({
             navigationBlockedReason="Send or clear this message and its attachments before opening a project. Your current chat will not be moved."
             anchorRef={projectAnchorRef}
             startChat={startProjectChat}
-            side={startProjectChat && (isMobileLayout || surface === "conversation" || longDraft) ? "top" : "bottom"}
+            side={startProjectChat ? attachMenuSide : "bottom"}
             returnFocusTarget={projectTriggerRef.current}
             returnFocusUrl={projectReturnUrlRef.current}
           />

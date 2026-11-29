@@ -169,9 +169,10 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
       const composerBox = await composer.boundingBox();
       const side = await menu.getAttribute("data-side");
       if (!menuBox || !composerBox || !side) return Infinity;
-      const gap = side === "top"
-        ? composerBox.y - (menuBox.y + menuBox.height)
-        : menuBox.y - (composerBox.y + composerBox.height);
+      const gap =
+        side === "top"
+          ? composerBox.y - (menuBox.y + menuBox.height)
+          : menuBox.y - (composerBox.y + composerBox.height);
       return Math.abs(gap - 5);
     })
     .toBeLessThan(3);

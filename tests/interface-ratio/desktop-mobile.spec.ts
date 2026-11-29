@@ -213,7 +213,9 @@ for (const state of states) {
     if (!phone) return;
     if (state.name === "home") {
       const welcomeLogo = page.locator(".kova-greeting .kova-home-welcome-logo");
-      const native = await page.evaluate(() => document.documentElement.dataset.kovaSurface === "app");
+      const native = await page.evaluate(
+        () => document.documentElement.dataset.kovaSurface === "app",
+      );
       if (native) await expect(welcomeLogo).toBeVisible();
       else await expect(welcomeLogo).toBeHidden();
       const greetingText = page.locator(".kova-greeting .kova-home-greeting-text");
@@ -252,10 +254,14 @@ for (const state of states) {
     if (state.name === "conversation") {
       unchanged(".prose-chat", ["font"], 1);
       expect(row(".prose-chat", 1).line).toBe("25px");
-      expect(row(".spec400-composer").radius).toBe(await page.evaluate(() =>
-        document.documentElement.dataset.kovaSurface === "app" ? "24px" :
-          getComputedStyle(document.documentElement).getPropertyValue("--kova-radius-composer").trim()
-      ));
+      const expectedRadius = await page.evaluate(() =>
+        document.documentElement.dataset.kovaSurface === "app"
+          ? "24px"
+          : getComputedStyle(document.documentElement)
+              .getPropertyValue("--kova-radius-composer")
+              .trim(),
+      );
+      expect(row(".spec400-composer").radius).toBe(expectedRadius);
     }
     if (state.name === "library") {
       unchanged(".kova-file-filters", ["padding", "radius"]);

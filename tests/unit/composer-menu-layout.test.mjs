@@ -9,7 +9,11 @@ const chatStyles = readFileSync("src/styles/spec400-chat.css", "utf8");
 test("Attach spans the composer and opens above docked or tall composers", () => {
   assert.match(
     composer,
-    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{isMobileLayout \|\| surface === "conversation" \|\| longDraft \? "top" : "bottom"\}\s+align="start"\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
+    /const attachMenuSide\s*=\s*isMobileLayout \|\| surface === "conversation" \|\| longDraft \? "top" : "bottom"/,
+  );
+  assert.match(
+    composer,
+    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{attachMenuSide\}\s+align="start"\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
   );
 });
 
