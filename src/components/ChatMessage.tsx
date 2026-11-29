@@ -703,7 +703,11 @@ function ChatMessageInner({
     const requestPrincipal = principal;
 
     try {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(
+        message.voiceAcknowledgment
+          ? `${message.voiceAcknowledgment}\n\n${message.content}`
+          : message.content,
+      );
       if (
         generation !== lifecycleGenerationRef.current ||
         requestPrincipal !== principalRef.current
@@ -1017,6 +1021,9 @@ function ChatMessageInner({
               data-waiting-for-response={waitingForFirstToken || undefined}
               data-voice-reveal={voiceRevealing && !waitingForFirstToken ? true : undefined}
             >
+              {!isUser && message.voiceAcknowledgment && (
+                <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
+              )}
               {message.pendingImage && !message.content ? (
                 <ChatLoadingIndicator label="Generating image" />
               ) : waitingForFirstToken && !replySegments ? (

@@ -50,7 +50,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
@@ -77,7 +77,12 @@ jobs:
           npx --no-install playwright install "${{ matrix.browser }}"
           node scripts/ci/assert-playwright-native-runtime.mjs "${{ matrix.browser }}"
       - name: Exercise responsive layouts and real keyboard interactions
-        run: npx --no-install playwright test --config playwright.ui-foundations.config.ts --project "${{ matrix.browser }}"
+        # WebKit's large-page screenshots compete for memory and CPU at four workers.
+        # Keep the per-test timeout, every assertion and the full test matrix unchanged.
+        run: >-
+          npx --no-install playwright test --config playwright.ui-foundations.config.ts
+          --project "${{ matrix.browser }}"
+          --workers="${{ matrix.browser == 'webkit' && '2' || '4' }}"
       - name: Verify SDK icon rendering in the installed browser
         run: >-
           npx --no-install playwright test tests/browser-runtime/reference-product-icons.spec.ts
