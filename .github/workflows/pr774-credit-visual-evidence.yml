@@ -1,0 +1,50 @@
+name: PR 774 credit visual evidence
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "src/components/GiftCardSettings.tsx"
+      - "src/components/Usage*.tsx"
+      - "tests/e2e/credits-gift-visual-evidence.spec.ts"
+      - "tests/e2e/actual-app-fixture.ts"
+      - ".github/workflows/pr774-credit-visual-evidence.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credit-visual-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    if: github.event.pull_request.number == 774
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 20
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: "node"
+      KOVA_BROWSER_SUITE: "core"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/ci/install-playwright-browsers.sh chromium
+      - name: Render the real Settings components
+        run: npm run test:e2e -- tests/e2e/credits-gift-visual-evidence.spec.ts --project=desktop-1440x900 --project=phone-390x844 --workers=2
+      - name: Upload actual browser captures and failure evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: credit-gift-visual-evidence-${{ github.event.pull_request.head.sha }}
+          path: test-results/
+          if-no-files-found: error
+          retention-days: 7
