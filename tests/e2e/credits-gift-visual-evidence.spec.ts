@@ -7,7 +7,11 @@ const date = new Date().toISOString();
 const days = Array.from({ length: 30 }, (_, index) => {
   const day = new Date();
   day.setUTCDate(day.getUTCDate() - 29 + index);
-  return { date: day.toISOString().slice(0, 10), regular: 8 + (index % 6) * 3, thinking: index % 5 };
+  return {
+    date: day.toISOString().slice(0, 10),
+    regular: 8 + (index % 6) * 3,
+    thinking: index % 5,
+  };
 });
 const wallet = {
   environment: "sandbox",
@@ -104,6 +108,13 @@ for (const theme of ["dark", "light"] as const) {
     await waitForKovaHydration(page);
     const pane = page.locator(".kova-settings-content");
     await expect(pane).toBeVisible();
+    const back = pane.getByRole("button", { name: "Back to settings", exact: true });
+    if (info.project.name === "phone-390x844") {
+      await back.focus();
+      await expect(back).toHaveCSS("outline-style", "none");
+      await expect(back).toHaveCSS("box-shadow", "none");
+      expect((await back.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
     const heading = (name: string) => pane.getByRole("heading", { name, exact: true });
     await expect(pane.getByRole("button", { name: "Available 1", exact: true })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Add test credits", exact: true })).toBeVisible();
@@ -123,12 +134,14 @@ for (const theme of ["dark", "light"] as const) {
 
     await pane.getByRole("tab", { name: "Overview", exact: true }).click();
     await pane.getByRole("button", { name: "Gift cards", exact: true }).click();
-    await expect(pane.getByRole("button", { name: "Buy test gift card", exact: true })).toBeVisible();
+    const buyGift = pane.getByRole("button", { name: "Buy test gift card", exact: true });
+    await expect(buyGift).toBeVisible();
     await pane.getByRole("button", { name: "Evergreen", exact: true }).click();
     await pane.getByRole("button", { name: "$100", exact: true }).click();
     await expect(pane.locator("figure")).toContainText("$100");
     await capture(page, info, pane.locator("figure"), "11-gift-card-preview");
-    await capture(page, info, pane.getByText("Amount (USD)", { exact: true }), "12-gift-card-amount");
+    const giftAmount = pane.getByText("Amount (USD)", { exact: true });
+    await capture(page, info, giftAmount, "12-gift-card-amount");
     await capture(page, info, pane.getByText("Gift details", { exact: true }), "13-gift-delivery");
     await capture(page, info, heading("Gift card checkout"), "14-gift-redemption");
     await capture(page, info, heading("Gift history"), "15-gift-history");
