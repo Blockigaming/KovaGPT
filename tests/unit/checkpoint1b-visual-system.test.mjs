@@ -190,27 +190,19 @@ test("reading preferences retain bounds while all reading consumers use one toke
 
 test("output actions share a borderless header and table cue remains ordinary flow", () => {
   const path = "src/components/response-output-blocks.css";
-  const frame = rules(path, ".kova-response-output").find(
-    (rule) => rule.selector === ".kova-response-output",
-  );
+  const exactRule = (selector) => rules(path, selector).find((rule) => rule.selector === selector);
+  const frame = exactRule(".kova-response-output");
   assert.equal(declarations(frame, "border")[0].value, "0");
-  assert.equal(
-    declarations(frame, "grid-template-areas")[0].value,
-    '"header actions" "body body" "toggle toggle" "error error"',
-  );
-  const actions = rules(path, ".kova-response-copy-panel").find(
-    (rule) => rule.selector === ".kova-response-copy-panel",
-  );
+  const layout = '"header actions" "body body" "toggle toggle" "error error"';
+  assert.equal(declarations(frame, "grid-template-areas")[0].value, layout);
+  const actions = exactRule(".kova-response-copy-panel");
   assert.equal(declarations(actions, "grid-area")[0].value, "actions");
-  const button = rules(path, ".kova-response-copy-button").find((rule) =>
-    declarations(rule, "min-height").length,
-  );
+  const buttonRules = rules(path, ".kova-response-copy-button");
+  const button = buttonRules.find((rule) => declarations(rule, "min-height").length);
   assert.equal(declarations(button, "border-radius")[0].value, "var(--kova-radius-button)");
   assert.equal(declarations(button, "min-height")[0].value, "44px");
   assert.equal(declarations(button, "min-width")[0].value, "44px");
-  const toggle = rules(path, ".kova-response-output-toggle").find(
-    (rule) => rule.selector === ".kova-response-output-toggle",
-  );
+  const toggle = exactRule(".kova-response-output-toggle");
   assert.equal(declarations(toggle, "grid-area")[0].value, "toggle");
   assert.equal(declarations(toggle, "min-height")[0].value, "44px");
   assert.equal(declarations(toggle, "border")[0].value, "0");
