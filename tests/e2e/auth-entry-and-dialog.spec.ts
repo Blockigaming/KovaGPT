@@ -48,14 +48,25 @@ test("missing and invalid email deep links return to the canonical auth dialog",
 
     const dialog = page.getByRole("dialog", { name: entry.title });
     await expect(dialog, entry.path).toBeVisible();
-    const viewport = page.viewportSize()!;
+    // Canonical authentication uses the same centered, safe-area-aware dialog
+    // as the approved auth visual baseline, including on compact devices.
     await expect
-      .poll(async () => {
-        const box = await dialog.boundingBox();
-        if (!box) return Infinity;
-        return viewport.width < 768 ? box.y - 16 : box.y + box.height / 2 - viewport.height / 2;
-      })
-      .toBeCloseTo(0, 0);
+      .poll(() =>
+        dialog.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const viewport = window.visualViewport;
+          const top = viewport?.offsetTop ?? 0;
+          const height = viewport?.height ?? innerHeight;
+          return Math.abs(box.top + box.height / 2 - (top + height / 2));
+        }),
+      )
+      .toBeLessThan(2);
+    const box = (await dialog.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
     await expect(page, entry.path).toHaveURL(/\/$/u);
     await expect(dialog.getByLabel("Email address"), entry.path).toBeFocused();
     await expect(page.getByLabel("Password", { exact: true }), entry.path).toHaveCount(0);
