@@ -170,7 +170,9 @@ export async function executeDeveloperMcpConnection(
     typeof input.query !== "string" ||
     !input.query.trim() ||
     input.query.length > 300 ||
-    /[\u0000-\u001f\u007f]/u.test(input.query)
+    Array.from(input.query).some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
   )
     return fail();
   const binding = { id: developerUuid(input.id), tool: input.tool };

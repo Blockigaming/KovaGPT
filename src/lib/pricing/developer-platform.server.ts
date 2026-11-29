@@ -1911,7 +1911,9 @@ export async function handleDeveloperConsole(request: Request) {
         typeof body.name !== "string" ||
         !body.name.trim() ||
         body.name.length > 80 ||
-        /[\x00-\x1f\x7f]/.test(body.name)
+        Array.from(body.name).some(
+          (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+        )
       )
         throw new Error("developer_input_invalid");
       const result = await db
