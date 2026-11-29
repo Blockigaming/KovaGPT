@@ -63,9 +63,7 @@ async function capture(page: Page, info: TestInfo, target: Locator, name: string
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`${theme}: real credits, gift cards, analytics and resets visual evidence`, async ({
-    page,
-  }, info) => {
+  test(`${theme}: credit and gift visual evidence`, async ({ page }, info) => {
     test.skip(!["phone-390x844", "desktop-1440x900"].includes(info.project.name));
     test.setTimeout(90000);
     await coreFixture(page, theme, "plus");
@@ -92,9 +90,7 @@ for (const theme of ["dark", "light"] as const) {
         chats: [],
         tools: [{ day: days[29].date, calls: 8 }],
       },
-      getMyQuotaObservations: [
-        { kind: "weekly", start: date, observedAt: date, percent: 35 },
-      ],
+      getMyQuotaObservations: [{ kind: "weekly", start: date, observedAt: date, percent: 35 }],
     };
     await page.route("**/_serverFn/**", (route) => {
       const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
