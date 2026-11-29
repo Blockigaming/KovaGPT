@@ -1,10 +1,17 @@
 // Browser-side helpers for the Google connection + actions.
 import { authFetch } from "@/lib/auth-fetch";
+import { getCapturedKovaPrincipal, isKovaSessionActive } from "@/lib/kova-auth-browser";
 import { supabase } from "@/integrations/supabase/client";
 import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 async function sessionFor(expectedUserId: string, signal: AbortSignal) {
+  if (isKovaSessionActive()) {
+    const principal = getCapturedKovaPrincipal();
+    if (!principal || principal.accountId !== expectedUserId || signal.aborted)
+      throw new Error("Your account changed. Reload and try again.");
+    return { provider: "kova" as const, sessionId: principal.sessionId, accessToken: null };
+  }
   let rejectAbort: () => void = () => {};
   const canceled = new Promise<never>((_, reject) => {
     rejectAbort = () => reject(new Error("Google request timed out."));
@@ -13,9 +20,14 @@ async function sessionFor(expectedUserId: string, signal: AbortSignal) {
   else signal.addEventListener("abort", rejectAbort, { once: true });
   try {
     const { data } = await Promise.race([supabase.auth.getSession(), canceled]);
-    if (data.session?.user.id !== expectedUserId || !data.session.access_token || signal.aborted)
+    if (
+      isKovaSessionActive() ||
+      data.session?.user.id !== expectedUserId ||
+      !data.session.access_token ||
+      signal.aborted
+    )
       throw new Error("Your account changed. Reload and try again.");
-    return data.session;
+    return { provider: "supabase" as const, sessionId: null, accessToken: data.session.access_token };
   } finally {
     signal.removeEventListener("abort", rejectAbort);
   }
@@ -26,7 +38,8 @@ async function accountRequest(path: string, init: RequestInit, expectedUserId: s
   try {
     const session = await sessionFor(expectedUserId, controller.signal);
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${session.access_token}`);
+    if (session.accessToken) headers.set("Authorization", `Bearer ${session.accessToken}`);
+    else headers.delete("Authorization");
     headers.set("X-Kova-Owner", expectedUserId);
     const response = await fetch(path, {
       ...init,
@@ -50,7 +63,7 @@ async function accountRequest(path: string, init: RequestInit, expectedUserId: s
     } catch {
       throw new Error("Google returned an unavailable or invalid response. Reload and retry.");
     }
-    return { response, body };
+    return { response, body, session };
   } finally {
     clearTimeout(timer);
   }
@@ -155,7 +168,11 @@ export async function startGoogleConnect(
   if (access) params.set("access", access);
   if (id) params.set("connectionId", connectionId(id));
   const suffix = `?${params}`;
-  const { response, body } = await accountRequest(`/api/google/auth${suffix}`, {}, expectedUserId);
+  const { response, body, session } = await accountRequest(
+    `/api/google/auth${suffix}`,
+    {},
+    expectedUserId,
+  );
   if (response.status === 403 && connector === "gmail" && body?.error === "gmail_plan_required")
     throw new Error("Gmail requires Kova Plus or Pro.");
   if (!response.ok || typeof body?.url !== "string")
@@ -174,7 +191,9 @@ export async function startGoogleConnect(
     url.hash
   )
     throw new Error("Invalid Google sign-in destination.");
-  await sessionFor(expectedUserId, AbortSignal.timeout(15_000));
+  const current = await sessionFor(expectedUserId, AbortSignal.timeout(15_000));
+  if (current.provider !== session.provider || current.sessionId !== session.sessionId)
+    throw new Error("Your account changed. Reload and try again.");
   window.location.href = url.href;
 }
 
