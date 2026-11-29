@@ -42,9 +42,14 @@ test("Free has a blue Thinking toggle and Voice switches to Send in a quiet comp
   const files = await composerResourceTrigger(page, "Files");
   await expect(files).toBeVisible();
   await files.click();
-  await expect(page.getByRole("dialog", { name: "Choose files", exact: true })).toBeVisible();
+  const fileDialog = page.getByRole("dialog", { name: "Choose files", exact: true });
+  await expect(fileDialog).toBeVisible();
   await page.keyboard.press("Escape");
+  // Radix restores focus asynchronously after dismissing the portal.
+  await expect(fileDialog).toBeHidden();
+  await expect(files).toBeFocused();
   await input.fill("");
+  await expect(input).toHaveValue("");
   await expect(page.getByTestId("voice-button")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({

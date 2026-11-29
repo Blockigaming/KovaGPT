@@ -1631,7 +1631,8 @@ body {
       .spec400-context-drawer,
       .spec400-library-inspector,
       .kova-sources-inspector,
-      .kova-result-dialog
+      .kova-result-dialog,
+      [data-kova-auth-dialog]
     ) {
     --kova-popup-top-gap: max(16px, env(safe-area-inset-top));
     --kova-popup-bottom-gap: max(16px, env(safe-area-inset-bottom));
@@ -1646,6 +1647,22 @@ body {
     translate: -50% -50%;
     max-height: calc(
       var(--kova-visible-height, 100dvh) - var(--kova-popup-top-gap) - var(--kova-popup-bottom-gap)
+    );
+  }
+}
+
+/* Authentication keeps a stable top edge as provider messages and the keyboard
+   change its height. Other compact dialogs retain their centered positioning. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  body [data-slot="dialog-content"][data-kova-dialog-surface][data-kova-auth-dialog] {
+    left: 50%;
+    right: auto;
+    top: calc(var(--kova-visible-top, 0px) + max(16px, env(safe-area-inset-top)));
+    width: calc(100% - 32px);
+    translate: -50% 0;
+    max-height: calc(
+      var(--kova-visible-height, 100dvh) - max(16px, env(safe-area-inset-top)) -
+        max(16px, env(safe-area-inset-bottom))
     );
   }
 }
