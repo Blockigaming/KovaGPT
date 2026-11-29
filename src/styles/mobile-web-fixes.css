@@ -21,7 +21,7 @@
     /* Slightly above the viewport midpoint, independent of the docked composer. */
     position: fixed;
     inset-inline: 0;
-    inset-block-start: calc(50dvh - 8px);
+    inset-block-start: calc(50dvh - 7px);
     margin-block: 0;
     translate: 0 -50%;
     pointer-events: none;
@@ -97,6 +97,14 @@
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,
   .kova-assistant .spec400-composer .spec400-input-region {
     min-height: 32px !important;
+  }
+  /* A conversation's shorter writing row preserves the 92px frame budget
+     without sacrificing the 44px controls or their bottom clearance. */
+  .kova-assistant:not([data-keyboard-open="true"])
+    .spec400-chat-input[data-composer-surface="conversation"]
+    .spec400-composer
+    .spec400-input-region {
+    min-height: 28px !important;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-toolbar {
     margin-top: 0;
