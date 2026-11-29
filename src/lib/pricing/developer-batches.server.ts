@@ -1,4 +1,5 @@
 import { developerRateError } from "./developer-http-errors.mjs";
+import { projectDeveloperBatchReceipt } from "./developer-batch-receipt.mjs";
 import { developerAgentRunView, parseDeveloperAgentRunQuery } from "./developer-agent-run-view.mjs";
 import { createHash } from "node:crypto";
 import { readAccountIdentity } from "@/lib/account-identity.server.mjs";
@@ -51,7 +52,11 @@ async function resource(
     )?.[0];
     throw new Error(known ?? "developer_batch_unavailable");
   }
-  return result.data;
+  return projectDeveloperBatchReceipt(operation, input, result.data, {
+    ownerId: identity.ownerId,
+    projectId: identity.project_id,
+    keyId: identity.id,
+  }) as typeof result.data;
 }
 // Read an existing, explicitly quoted batch agent turn without dispatching work.
 export async function handleDeveloperAgentRun(request: Request) {
