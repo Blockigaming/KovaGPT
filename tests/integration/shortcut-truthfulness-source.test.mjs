@@ -11,7 +11,7 @@ const settingsSource = await readFile(
   "utf8",
 );
 const shortcutStart = settingsSource.indexOf("function ShortcutsEditor");
-const shortcutEnd = settingsSource.indexOf("// ---------- Location availability ----------");
+const shortcutEnd = settingsSource.length;
 assert.ok(shortcutStart >= 0 && shortcutEnd > shortcutStart, "expected the shortcut editor scope");
 const shortcutPanel = settingsSource.slice(shortcutStart, shortcutEnd);
 

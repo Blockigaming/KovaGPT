@@ -99,7 +99,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
   );
   const retryInvalidation = page.indexOf("retryActionEpochRef.current.set(", conversionStart);
   const conversionStateUpdate = page.indexOf(
-    "setConversations(nextConversations)",
+    "setConversations((current) =>",
     conversionStart,
   );
   assert.ok(

@@ -694,13 +694,13 @@ function composer(f) {
     storagePrincipalRef: ref(ownerId),
     storageGenerationRef: ref(0),
     retryGenerationRef: ref(0),
-    inFlightRef: ref(false),
+    inFlightTargets: ref(new Map()),
+    hasActiveGeneration: () => context.inFlightTargets.current.has(context.activeIdRef.current),
     skipThinkingRef: ref(null),
     retryTimerRef: ref(null),
     guestPromptTurnsRef: ref(0),
     activeIdRef: ref(null),
-    abortRef: ref(null),
-    inFlightTargetRef: ref(null),
+
     retryActionEpochRef: ref(new Map()),
     // Current mounted Home callback also owns the next-message/quota recovery
     // scope. Keep these fixture state bindings in step with its real closure.
@@ -755,8 +755,8 @@ function composer(f) {
     setInput: no,
     setAttachments: no,
     setEditingMessage: no,
-    setIsStreaming: (value) => {
-      streaming = value;
+    refreshStreamingIds: () => {
+      streaming = context.hasActiveGeneration();
     },
     setSelectedTool: no,
     setStreamAnnouncement: (value) => {
@@ -858,7 +858,7 @@ test("actual composer callback → route → adapter → visible completion clea
   assert.equal(ui.items[0].messages[1].content, "Visible completion.");
   assert.equal(ui.announcement, "KovaGPT response complete");
   assert.equal(ui.streaming, false);
-  assert.equal(ui.context.inFlightRef.current, false);
+  assert.equal(ui.context.inFlightTargets.current.size, 0);
   assert.equal(ui.httpCalls, 1);
   assert.equal(JSON.parse(f.applicationBody).hostedModel, undefined);
   assert.equal(ui.retryTimers.length, 0);
@@ -870,7 +870,7 @@ for (const mode of ["provider-error", "headers-timeout"]) {
     await ui.send();
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(ui.streaming, false);
-    assert.equal(ui.context.inFlightRef.current, false);
+    assert.equal(ui.context.inFlightTargets.current.size, 0);
     assert.equal(ui.items[0].messages[1].generationStatus, "failed");
     assert.equal(ui.httpCalls, 1);
     assert.equal(ui.retryTimers.length, 0);
@@ -883,14 +883,16 @@ test("actual composer cancellation clears loading and aborts downstream provider
     ui = composer(f);
   const sending = ui.send();
   await waitForPartialOutput(ui);
-  ui.context.abortRef.current.abort(new DOMException("kova_user_stopped_generation", "AbortError"));
+  ui.context.inFlightTargets.current
+    .get(ui.context.activeIdRef.current)
+    .controller.abort(new DOMException("kova_user_stopped_generation", "AbortError"));
   await sending;
   await waitFor(
     () => f.cancelled && f.providerSignal.aborted,
     "composer Stop must cancel the downstream provider",
   );
   assert.equal(ui.streaming, false);
-  assert.equal(ui.context.inFlightRef.current, false);
+  assert.equal(ui.context.inFlightTargets.current.size, 0);
   assert.equal(f.cancelled, true);
   assert.equal(f.providerSignal.aborted, true);
   assert.equal(ui.retryTimers.length, 0);

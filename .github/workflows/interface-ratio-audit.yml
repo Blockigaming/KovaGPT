@@ -112,12 +112,18 @@ jobs:
     name: Mobile combined states (${{ matrix.engine }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         engine: [webkit, firefox]
     env:
+      HOME: /root
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}
       KOVA_MOBILE_STATE_ENGINE: ${{ matrix.engine }}
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
@@ -134,6 +140,7 @@ jobs:
       - name: Build the isolated application
         run: npm run build:azure
       - name: Install the selected browser
+        shell: bash
         run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
       - name: Verify keyboard, rotation and reading preferences
         run: >-
