@@ -945,6 +945,15 @@ const resourceOutputs = {
         ),
         request_id: nullableUuid,
         finished_at: nullableDateTime,
+        tool_observations: arr(
+          obj({
+            ordinal: integer(1, 3),
+            type: { const: "web_search" },
+            status: choices("in_progress", "searching", "completed", "failed", null),
+          }),
+          3,
+          0,
+        ),
       }),
     }),
   },

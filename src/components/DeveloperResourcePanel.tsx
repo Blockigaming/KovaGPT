@@ -237,6 +237,9 @@ export function DeveloperResourcePanel({
   };
   const runResult = action === "run" && record(result).object === "agent.run" ? record(result) : null;
   const runTrace = record(runResult?.trace);
+  const runToolObservations = Array.isArray(runTrace.tool_observations)
+    ? runTrace.tool_observations.map(record)
+    : [];
   const runArtifacts = Array.isArray(runResult?.artifacts) ? runResult.artifacts.map(record) : [];
   const data = record(result).data;
   const rows = Array.isArray(data) ? data.map(record) : null;
@@ -687,9 +690,27 @@ export function DeveloperResourcePanel({
                   <p className="text-sm text-muted-foreground">No settled text artifact recorded.</p>
                 )}
               </div>
+              <div className="space-y-2">
+                <h3 className="font-medium">Recorded tool observations</h3>
+                {runToolObservations.length ? (
+                  <ol className="space-y-2">
+                    {runToolObservations.map((observation, index) => (
+                      <li
+                        key={index}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 p-3 text-sm"
+                      >
+                        <span>Web search {String(observation.ordinal)}</span>
+                        <span>{String(observation.status ?? "Status not recorded")}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No settled tool observations recorded.</p>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground">
-                Lifecycle snapshot from the stored job and accounting record. Internal tool traces and
-                unsettled output are not displayed. Runs expire with their batch.
+                Stored job, accounting and settled tool observations only, not a live event timeline.
+                Private tool arguments and unsettled output are not displayed. Runs expire with their batch.
               </p>
             </div>
           )}

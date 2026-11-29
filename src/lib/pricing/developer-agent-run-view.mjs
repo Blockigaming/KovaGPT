@@ -1,3 +1,5 @@
+import { developerAgentToolObservations } from "./developer-agent-tool-observations.mjs";
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const states = ["queued", "running", "completed", "uncertain", "canceled"];
 const settlements = [
@@ -54,9 +56,11 @@ export function developerAgentRunView(row, scope) {
   const finishedAt = date(row.finished_at);
   const terminal = ["completed", "uncertain", "canceled"].includes(row.state);
   const artifacts = [];
+  let toolObservations = [];
   if (completed) {
     const output = row.output;
     if (!output || !Array.isArray(output.output) || output.output.length > 128) fail();
+    toolObservations = developerAgentToolObservations(row.input, output.output);
     const texts = [];
     let bytes = 0;
     for (const message of output.output) {
@@ -87,6 +91,7 @@ export function developerAgentRunView(row, scope) {
       settlement_state: settlement,
       request_id: requestId,
       finished_at: terminal ? finishedAt : null,
+      tool_observations: toolObservations,
     },
   };
 }

@@ -66,6 +66,7 @@ test("settled run returns persisted assistant text and a redacted trace", () => 
       settlement_state: "settled",
       request_id: requestId,
       finished_at: row.finished_at,
+      tool_observations: [],
     },
   });
   assert.doesNotMatch(JSON.stringify(result), /private-|project_id|authorization|lease_token/);

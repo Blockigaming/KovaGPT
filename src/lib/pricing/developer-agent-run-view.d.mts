@@ -1,3 +1,5 @@
+import type { DeveloperAgentToolObservation } from "./developer-agent-tool-observations.mjs";
+
 export type DeveloperAgentRunStatus =
   | "queued"
   | "running"
@@ -24,5 +26,6 @@ export function developerAgentRunView(
     settlement_state: string | null;
     request_id: string | null;
     finished_at: string | null;
+    tool_observations: DeveloperAgentToolObservation[];
   };
 };

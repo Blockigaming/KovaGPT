@@ -186,6 +186,27 @@ export interface AgentDefinition {
   instructions: string;
   max_output_tokens: number;
 }
+export interface DeveloperAgentRun extends Record<string, unknown> {
+  object: "agent.run";
+  id: string;
+  batch_id: string;
+  agent_id: string;
+  version: number;
+  status: "queued" | "running" | "completed" | "uncertain" | "canceled";
+  artifacts: { type: "output_text"; text: string }[];
+  trace: {
+    status: DeveloperAgentRun["status"];
+    settlement_state: string | null;
+    request_id: string | null;
+    finished_at: string | null;
+    tool_observations: {
+      ordinal: number;
+      type: "web_search";
+      status: "in_progress" | "searching" | "completed" | "failed" | null;
+    }[];
+  };
+}
+
 export interface AgentTurnInput {
   agent_id: string;
   version: number;
@@ -307,7 +328,7 @@ export class KovaGPT {
       batchId: string,
       id: string,
       options?: { signal?: AbortSignal },
-    ): Promise<Record<string, unknown>>;
+    ): Promise<DeveloperAgentRun>;
   };
   readonly skills: {
     create(
