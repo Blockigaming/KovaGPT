@@ -644,13 +644,12 @@ test("requested polish: empty composer swaps voice and send and has compact atta
   expect(sendTarget!.height).toBe(touchLayout ? 44 : 36);
   await input.clear();
   await page.getByRole("button", { name: "Attach", exact: true }).click();
-  const mobileMenu = page.viewportSize()!.width < 1024;
   const menu = page
     .getByRole("dialog", { name: "Attach", exact: true })
     .or(page.getByRole("dialog", { name: "Attach files and tools", exact: true }))
     .filter({ visible: true });
   await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(mobileMenu ? 8 : 6);
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
   await expect(menu).toHaveCSS("border-top-width", "0px");
   await page.screenshot({
     path: info.outputPath("polish-attachment-menu.png"),

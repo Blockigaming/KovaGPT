@@ -30,7 +30,6 @@ import {
   ImagePlus,
   Globe,
   FileText,
-  Camera,
   BookOpen,
   Boxes,
   ChevronLeft,
@@ -2016,22 +2015,6 @@ export function ChatInput({
           <Pencil aria-hidden="true" />
           <span>Drawing</span>
         </button>
-        {mobile ? (
-          <button
-            type="button"
-            className="kova-composer-action"
-            onClick={() => pickFile(cameraRef)}
-          >
-            <Camera aria-hidden="true" />
-            <span>Camera</span>
-          </button>
-        ) : null}
-        {mobile ? (
-          <button type="button" className="kova-composer-action" onClick={() => pickFile(photoRef)}>
-            <ImageIcon aria-hidden="true" />
-            <span>Photos</span>
-          </button>
-        ) : null}
         {mobile && surface === "empty" && showResources ? (
           <div className="kova-phone-resource-actions" role="group" aria-label="Chat resources">
             {showChooseProject ? (
