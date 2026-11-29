@@ -123,9 +123,14 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   }
   expect(inset.y).toBeLessThanOrEqual(20);
   if (!(await usesSidebarDrawer(page))) {
-    const header = (await page.locator(".kova-desktop-topbar").boundingBox())!;
-    expect(header.y).toBeLessThanOrEqual(1);
+    // Hydration can finish before the lazy desktop toolbar resolves. Measure
+    // the actual header, not its Suspense placeholder or a transient absence.
+    const header = page.locator("header.kova-desktop-topbar");
+    await expect(header).toBeVisible();
     await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await header.boundingBox())?.y ?? Infinity)
+      .toBeLessThanOrEqual(1);
   }
   await expect(
     page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
