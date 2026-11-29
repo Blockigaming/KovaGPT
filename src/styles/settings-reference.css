@@ -891,7 +891,7 @@
   margin-inline-start: 0;
   min-height: 36px;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 999px;
   padding: 8px 14px;
   background: var(--surface-secondary, var(--muted));
   box-shadow: none;

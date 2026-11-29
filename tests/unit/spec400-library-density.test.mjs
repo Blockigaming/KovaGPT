@@ -37,15 +37,15 @@ const hasAncestor = (node, ancestor) => {
   return false;
 };
 
-test("metadata fields live in the closed-by-default Filters popover while active chips remain outside", () => {
+test("metadata fields and reset live in the closed-by-default Filters popover without active chips", () => {
   const popover = elements.find((node) => tag(node) === "Popover");
   const panel = elementWithClass("spec400-library-filter-panel");
   const metadata = elementWithClass("spec400-library-metadata-filters");
   const chips = elementWithClass("spec400-filter-chips");
-  assert.ok(popover && panel && metadata && chips);
+  assert.ok(popover && panel && metadata);
+  assert.equal(chips, undefined);
   assert.ok(hasAncestor(metadata, panel));
   assert.ok(hasAncestor(panel, popover));
-  assert.equal(hasAncestor(chips, popover), false);
   assert.equal(popover.openingElement.attributes.properties.length, 0);
   assert.match(panel.getText(parsed), /Source and date filters apply to loaded items/);
   assert.match(
@@ -54,7 +54,7 @@ test("metadata fields live in the closed-by-default Filters popover while active
   );
   assert.match(metadata.getText(parsed), /value=\{dateFilter\} onValueChange=\{setDateFilter\}/);
   for (const reset of ['setSourceFilter("all")', 'setDateFilter("all")', 'setQuery("")'])
-    assert.ok(chips.getText(parsed).includes(reset));
+    assert.ok(panel.getText(parsed).includes(reset));
 });
 
 test("Library omits secondary panels and keeps Refresh with Upload", () => {

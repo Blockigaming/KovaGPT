@@ -2512,7 +2512,7 @@ function KovaGPT() {
             }
             if (voiceRequest && err.code === "message_window_limit" && isCurrentRetryScope())
               throw err;
-          } else {
+          } else if (!assembledReply.trim()) {
             updateAssistant(`\n\n_${detail}_`);
           }
         }
@@ -2687,7 +2687,13 @@ function KovaGPT() {
   const stop = useCallback(() => {
     const id = activeIdRef.current;
     const target = id === null ? undefined : inFlightTargets.current.get(id);
-    if (!target || id === null) return;
+    if (!target || id === null) {
+      if (retryTimerRef.current !== null) {
+        retryGenerationRef.current += 1;
+        clearRetryTimer(retryTimerRef);
+      }
+      return;
+    }
     updateRequestNotice(null);
     updateNextPrompt(
       holdNextPrompt(

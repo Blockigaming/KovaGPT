@@ -250,7 +250,7 @@ test("late voice cancellation cannot stop a replacement generation", async () =>
   );
   await settle();
   const replacement = new AbortController();
-  f.context.inFlightTargetRef.current = { controller: replacement };
+  f.context.inFlightTargets.current.set(f.context.activeIdRef.current, { controller: replacement });
   audio.abort();
   assert.equal(replacement.signal.aborted, false);
   f.requests[0].reject(new DOMException("cancelled", "AbortError"));
@@ -296,7 +296,8 @@ function bridgeFixture({ active = null } = {}) {
         lifetime: 2,
       },
     },
-    inFlightRef: { current: false },
+    busy: false,
+    hasActiveGeneration: () => context.busy,
     nextPromptRef: { current: null },
     nextPromptMountedRef: { current: true },
     composerDraftRef: {
@@ -383,7 +384,7 @@ for (const boundary of ["ineligible", "busy", "queued", "signed out"]) {
   test(`voice opening is inert when ${boundary}`, () => {
     const f = bridgeFixture();
     if (boundary === "ineligible") f.context.composerVoiceEligible = false;
-    if (boundary === "busy") f.context.inFlightRef.current = true;
+    if (boundary === "busy") f.context.busy = true;
     if (boundary === "queued") f.context.nextPromptRef.current = {};
     if (boundary === "signed out") f.context.isSignedIn = false;
     f.context.change("voice");
@@ -542,7 +543,7 @@ test("stale chat voice cancellation disposes its own request without clearing de
   assert.equal(f.context.selectedTool, "image");
   assert.equal(f.context.nextPromptRef.current, next);
   assert.equal(f.context.requestNotice, "destination notice");
-  assert.equal(f.context.inFlightRef.current, false);
+  assert.equal(f.context.inFlightTargets.current.size, 0);
   f.requests[0].reject(new DOMException("cancelled", "AbortError"));
   assert.equal(await pending, undefined);
 });

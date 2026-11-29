@@ -1932,6 +1932,17 @@ function LibraryPage() {
                     </div>
                   </div>
 
+                  <Button
+                    variant="ghost"
+                    disabled={sourceFilter === "all" && dateFilter === "all" && !query}
+                    onClick={() => {
+                      setSourceFilter("all");
+                      setDateFilter("all");
+                      setQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
                   <p className="spec400-supporting">
                     Source and date filters apply to loaded items. Load more to include older
                     results.
