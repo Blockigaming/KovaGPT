@@ -475,11 +475,14 @@
   outline-offset: 3px;
 }
 /* Keep the back arrow's full touch target without drawing a large focus circle. */
-.kova-settings-reference .kova-settings-back:focus-visible {
-  outline: none;
-  box-shadow: none;
+.kova-settings-reference .kova-settings-content-header .kova-settings-back:focus {
+  outline: none !important;
+  box-shadow: none !important;
 }
-.kova-settings-reference .kova-settings-back:focus-visible svg {
+:root:not([data-kova-input-modality="pointer"])
+  .kova-settings-reference
+  .kova-settings-back:focus-visible
+  svg {
   border-radius: 4px;
   outline: 2px solid var(--ring);
   outline-offset: 2px;
