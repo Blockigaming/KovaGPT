@@ -6,10 +6,10 @@ const composer = readFileSync("src/components/ChatInput.tsx", "utf8");
 const styles = readFileSync("src/styles/composer-core.css", "utf8");
 const chatStyles = readFileSync("src/styles/spec400-chat.css", "utf8");
 
-test("Attach spans the composer and switches sides for a tall draft", () => {
+test("Attach spans the composer and opens above docked or tall composers", () => {
   assert.match(
     composer,
-    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{longDraft \? "top" : "bottom"\}\s+align="start"\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
+    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{isMobileLayout \|\| surface === "conversation" \|\| longDraft \? "top" : "bottom"\}\s+align="start"\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
   );
 });
 
@@ -54,4 +54,9 @@ test("phone composer stays touch-sized and grows for multiline text or attachmen
   assert.match(composer, /Math\.min\(Math\.max\(contentHeight, minimum\), limit\)/);
   assert.match(composer, /el\.style\.overflowY = contentHeight > limit \? "auto" : "hidden"/);
   assert.match(composer, /paddingBottom: `\$\{kbOffset \+ 8\}px`/);
+});
+
+test("mobile web preserves Radix popup anchoring rather than forcing centered wrappers", () => {
+  const mobileStyles = readFileSync("src/styles/mobile-web-fixes.css", "utf8");
+  assert.doesNotMatch(mobileStyles, /\[data-radix-popper-content-wrapper\]/);
 });

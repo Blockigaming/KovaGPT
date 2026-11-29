@@ -2751,7 +2751,7 @@ export function ChatInput({
                         : "Attach files and tools"
                   }
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
-                  side={longDraft ? "top" : "bottom"}
+                  side={isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom"}
                   align="start"
                   sideOffset={5}
                   collisionPadding={8}
@@ -2979,7 +2979,7 @@ export function ChatInput({
           className="kova-composer-menu kova-composer-full-menu"
           aria-label={slashModels ? "Choose Kova model" : "Chat commands"}
           role="group"
-          side={surface === "conversation" || longDraft ? "top" : "bottom"}
+          side={isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom"}
           align="start"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -3628,7 +3628,7 @@ export function ChatInput({
             navigationBlockedReason="Send or clear this message and its attachments before opening a project. Your current chat will not be moved."
             anchorRef={projectAnchorRef}
             startChat={startProjectChat}
-            side={startProjectChat && (surface === "conversation" || longDraft) ? "top" : "bottom"}
+            side={startProjectChat && (isMobileLayout || surface === "conversation" || longDraft) ? "top" : "bottom"}
             returnFocusTarget={projectTriggerRef.current}
             returnFocusUrl={projectReturnUrlRef.current}
           />

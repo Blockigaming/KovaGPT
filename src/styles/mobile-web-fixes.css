@@ -1,7 +1,7 @@
 /* Mobile web: same phone layout the app shell uses.
    - Greeting + logo centered, composer docked at the bottom.
    - Compact action row: add + model chip on the left, mic + voice/send on the right.
-   - Popups open in the middle of the screen instead of anchoring to their trigger.
+   - Popups retain desktop trigger anchoring and viewport collision handling.
    - Header icon buttons keep their highlight inside the button (no offset box). */
 @media (width < 768px) {
   /* ---- Home: logo + greeting centered, composer pinned to the bottom ---- */
@@ -205,46 +205,6 @@
     min-height: 44px;
   }
 
-  /* ---- Popups open centered ---- */
-  [data-radix-popper-content-wrapper]:has(
-    > :is(
-        [data-slot="popover-content"],
-        [data-slot="dropdown-menu-content"],
-        [data-slot="select-content"],
-        [role="menu"],
-        [role="listbox"]
-      ):not(:where(.kova-profile-menu))
-  ) {
-    position: fixed !important;
-    inset: 0 !important;
-    transform: none !important;
-    margin: auto !important;
-    width: max-content !important;
-    height: max-content !important;
-    min-width: 0 !important;
-    max-width: calc(100vw - 2rem) !important;
-    max-height: calc(100dvh - 2rem) !important;
-  }
-  [data-radix-popper-content-wrapper]
-    > :is(
-      [data-slot="popover-content"],
-      [data-slot="dropdown-menu-content"],
-      [data-slot="select-content"],
-      [role="menu"],
-      [role="listbox"]
-    ):not(:where(.kova-profile-menu)) {
-    box-shadow:
-      0 0 0 100vmax rgb(0 0 0 / 0.4),
-      var(--shadow-floating);
-    /* A centered popup opens under the finger that opened it. Ignore pointer
-       input briefly so the release of that tap cannot select an item. */
-    pointer-events: auto;
-    transition: pointer-events 0s 0.35s allow-discrete;
-    @starting-style {
-      pointer-events: none;
-    }
-  }
-
   /* Voice dialog: centered card, not a full-height bottom sheet */
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
@@ -371,26 +331,7 @@
   }
 }
 
-/* Phones: the model + effort popup sits directly above the chat bar at the
-   same width, with the composer's rounded corners. */
 @media (width < 768px) {
-  [data-radix-popper-content-wrapper]:has(> .kova-consumer-model-menu, > .kova-effort-popover) {
-    position: fixed !important;
-    inset: auto var(--kova-composer-right, 16px)
-      calc(100dvh - var(--kova-composer-top, 60dvh) + 8px) var(--kova-composer-left, 16px) !important;
-    margin: 0 !important;
-    transform: none !important;
-    width: auto !important;
-    max-width: none !important;
-    height: auto !important;
-    max-height: none !important;
-  }
-  [data-radix-popper-content-wrapper] > .kova-consumer-model-menu,
-  [data-radix-popper-content-wrapper] > .kova-effort-popover {
-    width: 100% !important;
-    max-width: none !important;
-    border-radius: var(--kova-composer-radius, var(--chat-composer-corner, 21px));
-  }
   /* Settings rows: fully rounded on hover, press and focus. */
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item {
     border-radius: 20px;

@@ -200,10 +200,9 @@ for (const theme of ["light", "dark"] as const) {
       name: /^(Attach files and tools|Attach to your message|Attach)$/,
     });
     await expect(menu).toBeVisible();
-    if (page.viewportSize()!.width < 768) {
-      for (const name of ["Photos", "Camera", "Add photos & files"])
-        await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-    }
+    await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
+    for (const name of ["Photos", "Camera"])
+      await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(0);
     await page.screenshot({
       path: info.outputPath(`add-menu-${theme}.png`),
       fullPage: true,

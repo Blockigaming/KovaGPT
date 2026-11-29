@@ -139,7 +139,7 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
-  await expect(buttons).toHaveCount(mobile ? 8 : 6);
+  await expect(buttons).toHaveCount(6);
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",
@@ -159,6 +159,15 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
       return Math.abs(menuBox.width - composerBox.width);
     })
     .toBeLessThan(3);
+  await expect.poll(async () => {
+    const menuBox = await menu.boundingBox();
+    const composerBox = await composer.boundingBox();
+    if (!menuBox || !composerBox) return Infinity;
+    const gap = mobile
+      ? composerBox.y - (menuBox.y + menuBox.height)
+      : menuBox.y - (composerBox.y + composerBox.height);
+    return Math.abs(gap - 5);
+  }).toBeLessThan(3);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 
