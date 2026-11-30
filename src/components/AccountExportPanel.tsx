@@ -52,6 +52,11 @@ function exportErrorMessage(error: unknown) {
   if (error.status === 401) return "Sign in again to check or manage your account export.";
   if (error.status === 403)
     return "This action requires an authorized session and, when requested, a verified email. Complete sign-in or email verification, then check status again.";
+  if (
+    error.code === "account_export_status_unavailable" ||
+    error.code === "account_export_status_invalid"
+  )
+    return "Export status is temporarily unavailable. Refresh export status to try again.";
   if (error.status === 429)
     return "The export request limit has been reached. Wait until requests are available again.";
   if (error.code === "account_export_processing")
