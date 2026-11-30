@@ -335,7 +335,8 @@ function fixture(initial = {}, options = {}) {
     "@/lib/voice/webaudio-sink.mjs": {
       createWebAudioSegmentSink: options.webAudioOutput
         ? (sinkOptions) => {
-            const sink = modules["@/lib/speech-playback.mjs"].createReadAloudSpeechSink(sinkOptions);
+            const speech = modules["@/lib/speech-playback.mjs"];
+            const sink = speech.createReadAloudSpeechSink(sinkOptions);
             sink.webAudio = true;
             return sink;
           }
