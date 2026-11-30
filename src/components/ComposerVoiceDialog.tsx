@@ -986,9 +986,10 @@ export function ComposerVoiceDialog({
       let ended = false;
       let started = false;
       const wordCount = reply.content.trim().split(/\s+/u).length;
+      // Recorded Voice can be the fallback after realtime STT fails on Safari.
+      // It needs the same gesture-unlocked output as a hands-free reply.
       const useWebAudio =
         !nativeKovaPlatform() &&
-        realtime &&
         !supportsStreamingMp3() &&
         typeof window !== "undefined" &&
         (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window);

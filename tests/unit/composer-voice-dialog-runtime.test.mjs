@@ -124,6 +124,7 @@ function fixture(initial = {}, options = {}) {
   const listeners = new Map();
   const fakeDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const fakeWindow = {
+    ...(options.webAudioOutput ? { AudioContext: function SafariAudioContext() {} } : {}),
     get localStorage() {
       if (options.storageUnavailable) throw new Error("Storage getter denied");
       return {
@@ -332,9 +333,19 @@ function fixture(initial = {}, options = {}) {
     },
     "@/lib/voice/voice-latency.mjs": { createVoiceLatencyTracker },
     "@/lib/voice/webaudio-sink.mjs": {
-      createWebAudioSegmentSink,
+      createWebAudioSegmentSink: options.webAudioOutput
+        ? (sinkOptions) => {
+            const sink = modules["@/lib/speech-playback.mjs"].createReadAloudSpeechSink(sinkOptions);
+            sink.webAudio = true;
+            return sink;
+          }
+        : createWebAudioSegmentSink,
       primeVoiceAudio,
-      supportsStreamingMp3: options.streamingPlayback ? () => true : supportsStreamingMp3,
+      supportsStreamingMp3: options.webAudioOutput
+        ? () => false
+        : options.streamingPlayback
+          ? () => true
+          : supportsStreamingMp3,
     },
     "@/lib/voice-pcm.mjs": voicePcm,
     "@/lib/kova-native": {
@@ -2151,4 +2162,18 @@ test("speaking over a live reply cancels its chat and audio, then reuses the mic
   } finally {
     f.unmount();
   }
+});
+
+test("recorded Safari Voice uses gesture-unlocked Web Audio for the saved reply", async () => {
+  const f = fixture({ mode: "voice" }, { webAudioOutput: true });
+  const { speech, sink, submission } = await voiceReply(f);
+  assert.equal(submission.realtime, false);
+  assert.equal(sink.webAudio, true);
+  assert.equal(sink.writes.length, 1);
+  assert.equal(JSON.parse(speech.init.body).messageId, "new-voice-assistant");
+  assert.equal(f.microphoneRequests.length, 1, "bytes alone cannot resume listening");
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 2, "natural audio end resumes the voice session");
+  f.unmount();
 });
