@@ -66,7 +66,10 @@ const initializer = (name) =>
 const arrow = (name) => initializer(name).arguments[0].getText(ast);
 const effects = [];
 function collect(node) {
-  if (ts.isCallExpression(node) && node.expression.getText(ast) === "useEffect")
+  if (
+    ts.isCallExpression(node) &&
+    ["useEffect", "useLayoutEffect"].includes(node.expression.getText(ast))
+  )
     effects.push(node.arguments[0].getText(ast));
   ts.forEachChild(node, collect);
 }
@@ -78,6 +81,7 @@ const scopeEffect = effects.find((effect) =>
 const unmountEffect = effects.find((effect) =>
   effect.includes("nextPromptMountedRef.current = true"),
 );
+assert.ok(unmountEffect, "Expected the actual route lifetime effect");
 const cancel = find(
   (node) =>
     ts.isJsxAttribute(node) &&
