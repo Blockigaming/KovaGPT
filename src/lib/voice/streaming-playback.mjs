@@ -100,6 +100,8 @@ export function createStreamingVoicePlayback({
   let recoverableFailure = false;
   let firstAudio = Promise.resolve(false);
   let resolveFirstAudio = null;
+  let firstAudioTimer = null;
+  let drainTimer = null;
 
   // The clip's due time depends on the reason, which may be learned after begin().
   const arm = () => {
@@ -188,7 +190,12 @@ export function createStreamingVoicePlayback({
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);
-          if (live) resolveFirstAudio?.(true);
+          if (live && resolveFirstAudio) {
+            clearTimer(firstAudioTimer);
+            firstAudioTimer = null;
+            resolveFirstAudio(true);
+            resolveFirstAudio = null;
+          }
           if (nextWrite === 0) markSubstantive();
         }
         if (!total) throw new Error("speech_unavailable");
@@ -276,6 +283,10 @@ export function createStreamingVoicePlayback({
   const stop = (silent = true) => {
     const was = live;
     live = false;
+    clearTimer(firstAudioTimer);
+    firstAudioTimer = null;
+    clearTimer(drainTimer);
+    drainTimer = null;
     resolveFirstAudio?.(false);
     resolveFirstAudio = null;
     clearTimer(timer);
@@ -373,6 +384,13 @@ export function createStreamingVoicePlayback({
       timer = null;
       await new Promise((resolve) => {
         drainAck = resolve;
+        // A suspended browser audio clock must not hold the generated reply
+        // hostage. Stop a stuck acknowledgment without advancing the turn.
+        drainTimer = setTimer(() => {
+          if (!live) return;
+          stop(false);
+          onState("idle");
+        }, 5000);
         void writeChain
           .then(() => {
             if (live) return sink.end();
@@ -394,7 +412,17 @@ export function createStreamingVoicePlayback({
       void pump();
       return true;
     },
-    waitForFirstAudio: () => firstAudio,
+    waitForFirstAudio() {
+      // The chat request's timeout is cleared once generation completes.
+      // Independently bound the wait for the first segment's audio.
+      if (live && resolveFirstAudio && firstAudioTimer === null) {
+        firstAudioTimer = setTimer(() => {
+          if (live && resolveFirstAudio)
+            fail(realAudioReady ? "speech_playback_failed" : "speech_unavailable");
+        }, 15000);
+      }
+      return firstAudio;
+    },
     get recoverableFailure() {
       return recoverableFailure;
     },

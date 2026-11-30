@@ -696,3 +696,43 @@ test("the exact prerecorded phrase is reported only when playback starts", async
   assert.deepEqual(spoken, ["Hmm, let me see."]);
   playback.stop();
 });
+
+test("a stalled acknowledgment releases the complete reply without ending the voice turn", async () => {
+  const h = harness();
+  h.playback.begin();
+  await h.advance(1500);
+  assert.deepEqual(h.writes, [16000]);
+  const drained = h.playback.finishAcknowledgment();
+  await h.flush();
+  await h.advance(5000);
+  await drained;
+  assert.equal(h.playback.active, false);
+  assert.equal(h.playback.finish(), false);
+  assert.equal(h.ended, 0);
+});
+
+test("a stalled first speech request becomes eligible for signed whole-reply recovery", async () => {
+  const h = harness({ clips: false, fetchImpl: () => new Promise(() => {}) });
+  h.playback.begin();
+  h.playback.segment(seg(0));
+  assert.equal(h.playback.finish(), true);
+  const audio = h.playback.waitForFirstAudio();
+  await h.advance(15000);
+  assert.equal(await audio, false);
+  assert.equal(h.playback.recoverableFailure, true);
+  assert.equal(h.playback.active, false);
+  assert.deepEqual(h.states.at(-1), ["error", "speech_unavailable"]);
+  assert.equal(h.ended, 0);
+});
+
+test("stopping while awaiting speech never starts a whole-reply recovery", async () => {
+  const h = harness({ clips: false, fetchImpl: () => new Promise(() => {}) });
+  h.playback.begin();
+  h.playback.segment(seg(0));
+  const audio = h.playback.waitForFirstAudio();
+  h.playback.interrupt();
+  assert.equal(await audio, false);
+  await h.advance(15000);
+  assert.equal(h.playback.recoverableFailure, false);
+  assert.deepEqual(h.states.at(-1), ["idle", undefined]);
+});
