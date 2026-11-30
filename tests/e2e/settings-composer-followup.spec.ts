@@ -197,21 +197,24 @@ test("a second tab can send while the first tab stays open", async ({ page }, in
   });
   await second.goto("/");
   await waitForKovaHydration(second);
-  const input = second.getByRole("textbox", { name: "Message KovaGPT" });
-  await expect(input).toBeEnabled();
-  const tray = second.locator(".kova-composer-tray");
-  await expect(tray).toBeVisible();
+  const composer = second.getByRole("textbox", { name: "Message KovaGPT" });
+  await expect(composer).toBeEnabled();
+  await expect(second.locator(".kova-composer-tray")).toBeVisible();
+  // Sample both live surfaces together after account readiness. A detached
+  // startup shell can otherwise return an empty computed background color.
   await expect
     .poll(() =>
-      tray.evaluate((node) => {
-        const workspace = node.closest(".kova-chat-main");
-        if (!workspace) return false;
-        const color = getComputedStyle(workspace).backgroundColor;
-        return Boolean(color) && getComputedStyle(node).backgroundColor === color;
+      second.evaluate(() => {
+        const workspace = document.querySelector(".kova-chat-main");
+        const tray = document.querySelector(".kova-composer-tray");
+        if (!workspace?.isConnected || !tray?.isConnected) return false;
+        const workspaceColor = getComputedStyle(workspace).backgroundColor;
+        const trayColor = getComputedStyle(tray).backgroundColor;
+        return workspaceColor !== "" && trayColor !== "" && trayColor === workspaceColor;
       }),
     )
     .toBe(true);
-  await input.fill("Send from the second tab");
+  await composer.fill("Send from the second tab");
   await second.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(second.getByText("Reply from the second tab.", { exact: true })).toBeVisible();
   expect(page.isClosed()).toBe(false);
