@@ -70,6 +70,10 @@ test("a short split window keeps Send visible with a full attachment tray", asyn
   await expect(chat.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
   await expect(chat.getByTestId("model-selector-trigger")).toBeInViewport({ ratio: 1 });
   await expect(chat.getByTestId("dictate-button")).toBeInViewport({ ratio: 1 });
+  await expect(chat.getByRole("button", { name: "Attach", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(chat.locator(".spec400-composer-toolbar")).toBeInViewport({ ratio: 1 });
 });
 
 async function expectRestingComposer(page: Page, composer = page.locator(".spec400-composer")) {

@@ -750,6 +750,47 @@
   }
 }
 
+/* In very small split windows the history row must not consume the space
+   reserved for the wrapped toolbar. Scroll only the attachment/editor region. */
+@media (width <= 360px) and (height <= 420px) {
+  .kova-assistant .spec400-composer-dock {
+    max-block-size: 100%;
+  }
+
+  .kova-assistant .spec400-composer-dock [data-chat-history-migration] {
+    flex: none;
+    flex-wrap: nowrap;
+    max-block-size: 44px;
+    overflow-y: visible;
+  }
+
+  .kova-assistant .spec400-composer-dock [data-chat-history-migration] > p {
+    flex: 1 1 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kova-assistant .spec400-composer-dock > .spec400-chat-input {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer {
+    flex: 0 1 auto;
+    min-block-size: 0;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer-content {
+    flex: 1 1 auto;
+    min-block-size: 26px;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer-toolbar {
+    flex: none;
+  }
+}
+
 @media (768px <= width < 1024px) and (height > 500px) and (pointer: coarse) {
   :where(:root[data-kova-surface="app"]) {
     .kova-assistant[data-compact-chat-home] section.kova-empty-chat > .kova-empty-chat-content {
