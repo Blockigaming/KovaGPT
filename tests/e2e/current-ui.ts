@@ -50,6 +50,11 @@ export async function composerResourceTrigger(
 }
 
 export async function revealSidebar(page: Page) {
+  // The guest opener can be replaced by the signed-in rail during hydration.
+  await expect(page.locator("[data-sidebar-ready]").first()).toHaveAttribute(
+    "data-sidebar-ready",
+    "true",
+  );
   const navigation = page
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));

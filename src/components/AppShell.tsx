@@ -104,7 +104,7 @@ export function AppShell({
   const principalReady = isLoaded && conversationState.principal === storagePrincipal;
   const deleteReady = principalReady && canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : [];
-  const [sidebarOpen, setSidebarOpen, , sidebarIsDrawer] = useSidebarPreference();
+  const [sidebarOpen, setSidebarOpen, sidebarReady, sidebarIsDrawer] = useSidebarPreference();
   const sidebarKeyboardFocusRef = useRef(false);
   useEffect(() => {
     if (!sidebarOpen || !sidebarKeyboardFocusRef.current) return;
@@ -285,6 +285,7 @@ export function AppShell({
     <div
       className="kova-app-shell kova-phone-workspace relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
+      data-sidebar-ready={sidebarReady && isLoaded}
     >
       <Sidebar
         conversations={conversations}
@@ -336,7 +337,7 @@ export function AppShell({
         {!utilitiesInHeader && !hideUtilities ? (
           <div className="kova-workspace-utilities flex shrink-0 justify-end">{utilities}</div>
         ) : null}
-        {!sidebarOpen && !user && (
+        {sidebarReady && isLoaded && !sidebarOpen && !user && (
           <button
             type="button"
             onClick={(event) => {
