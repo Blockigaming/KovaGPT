@@ -32,6 +32,8 @@ export function createStreamingVoicePlayback(options: {
   segment(segment: VoiceSegmentEvent): void;
   finishAcknowledgment(): Promise<void>;
   finish(): boolean;
+  waitForFirstAudio(): Promise<boolean>;
+  readonly recoverableFailure: boolean;
   stop(): void;
   interrupt(): void;
   readonly active: boolean;

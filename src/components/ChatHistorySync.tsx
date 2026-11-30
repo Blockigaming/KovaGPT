@@ -323,17 +323,46 @@ export function ChatHistorySyncRuntime() {
         },
       });
       const writer = controller;
+      let initializing = false;
       const initializeWriter = async () => {
-        if (writerSignal.aborted) return;
+        if (writerSignal.aborted || initializing) return;
+        initializing = true;
         try {
-          await writer.initialize();
-          if (writerSignal.aborted) return;
-          view.writable = true;
-          // Publish readiness only after the local snapshot is available.
-          notifyChatHistoryChanged(ownerId, "cloud");
-          void tick();
-        } catch {
-          if (!writerSignal.aborted) event("device_error");
+          // Safari can transiently reject IndexedDB initialization after navigation
+          // or wake. Keep ownership and retry the same guarded initialization
+          // before requiring the user to intervene. Never bypass the durable save.
+          const retryDelays = [250, 750, 1500];
+          for (let attempt = 0; !writerSignal.aborted; attempt++) {
+            try {
+              await writer.initialize();
+            } catch {
+              if (writerSignal.aborted) return;
+              const delay = retryDelays[attempt];
+              if (delay === undefined) {
+                event("device_error");
+                return;
+              }
+              await new Promise<void>((resolve) => {
+                const finish = () => {
+                  clearTimeout(retryTimer);
+                  writerSignal.removeEventListener("abort", finish);
+                  resolve();
+                };
+                const retryTimer = setTimeout(finish, delay);
+                writerSignal.addEventListener("abort", finish, { once: true });
+                if (writerSignal.aborted) finish();
+              });
+              continue;
+            }
+            if (writerSignal.aborted) return;
+            view.writable = true;
+            // Publish readiness only after the local snapshot is available.
+            notifyChatHistoryChanged(ownerId, "cloud");
+            void tick();
+            return;
+          }
+        } finally {
+          initializing = false;
         }
       };
       controls.set(ownerId, {

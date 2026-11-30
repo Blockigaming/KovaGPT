@@ -870,7 +870,14 @@ export function ComposerVoiceDialog({
           startBargeInMonitor(scope, playback);
         } else if (state === "error") {
           stopBargeInMonitor();
-          failOperation(speechErrorMessage(code));
+          if (playback.recoverableFailure) {
+            // Keep the owned chat alive: its signed completed reply can still
+            // be spoken once, even if the first streaming request failed.
+            current.current.onVoicePlaybackProgress?.(null);
+            updatePhase("chat");
+          } else {
+            failOperation(speechErrorMessage(code));
+          }
         }
       },
       onEnded: () => {
@@ -970,10 +977,15 @@ export function ComposerVoiceDialog({
         if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
       }
       if (streaming?.playback.finish()) {
-        // Speech is already playing from the streamed segments; its callbacks
-        // finish the turn and resume listening. No second synthesis happens.
-        handedOff = true;
-        return;
+        // A segment receipt alone is not audio. Wait for the first actual bytes
+        // or failure so a late transport failure can still use the signed reply.
+        const hasAudio = await streaming.playback.waitForFirstAudio();
+        if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
+        if (hasAudio) {
+          handedOff = true;
+          return;
+        }
+        if (!streaming.playback.recoverableFailure) return;
       }
       // Stop the acknowledgment's monitor before starting the fallback.
       // It must never interrupt or restart listening during the actual reply.
@@ -986,9 +998,10 @@ export function ComposerVoiceDialog({
       let ended = false;
       let started = false;
       const wordCount = reply.content.trim().split(/\s+/u).length;
+      // Recorded Voice can be the fallback after realtime STT fails on Safari.
+      // It needs the same gesture-unlocked output as a hands-free reply.
       const useWebAudio =
         !nativeKovaPlatform() &&
-        realtime &&
         !supportsStreamingMp3() &&
         typeof window !== "undefined" &&
         (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window);
