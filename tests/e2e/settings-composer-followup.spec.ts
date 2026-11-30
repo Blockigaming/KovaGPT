@@ -197,11 +197,21 @@ test("a second tab can send while the first tab stays open", async ({ page }, in
   });
   await second.goto("/");
   await waitForKovaHydration(second);
-  const workspaceColor = await second
-    .locator(".kova-chat-main")
-    .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await expect(second.locator(".kova-composer-tray")).toHaveCSS("background-color", workspaceColor);
-  await second.getByRole("textbox", { name: "Message KovaGPT" }).fill("Send from the second tab");
+  const input = second.getByRole("textbox", { name: "Message KovaGPT" });
+  await expect(input).toBeEnabled();
+  const tray = second.locator(".kova-composer-tray");
+  await expect(tray).toBeVisible();
+  await expect
+    .poll(() =>
+      tray.evaluate((node) => {
+        const workspace = node.closest(".kova-chat-main");
+        if (!workspace) return false;
+        const color = getComputedStyle(workspace).backgroundColor;
+        return Boolean(color) && getComputedStyle(node).backgroundColor === color;
+      }),
+    )
+    .toBe(true);
+  await input.fill("Send from the second tab");
   await second.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(second.getByText("Reply from the second tab.", { exact: true })).toBeVisible();
   expect(page.isClosed()).toBe(false);

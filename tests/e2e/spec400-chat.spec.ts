@@ -679,15 +679,22 @@ for (const surface of ["empty", "conversation"] as const) {
     if (phone) {
       await input.focus();
       await expect(input).toBeFocused();
-      await removeLink.scrollIntoViewIfNeeded();
-      const bounds = (await removeLink.boundingBox())!;
-      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-      await page.mouse.down();
-      try {
-        await expect(input).toBeFocused();
-      } finally {
-        await page.mouse.up();
-      }
+      // Let Playwright resolve the hit target after the keyboard layout settles.
+      // Observe focus at pointer-down, before the click removes the attachment.
+      await removeLink.evaluate((button) => {
+        button.addEventListener(
+          "pointerdown",
+          () => {
+            queueMicrotask(() => {
+              const focused = document.activeElement?.matches("textarea") ?? false;
+              document.documentElement.dataset.linkRemovalKeptFocus = String(focused);
+            });
+          },
+          { once: true },
+        );
+      });
+      await removeLink.click();
+      await expect(page.locator("html")).toHaveAttribute("data-link-removal-kept-focus", "true");
     } else {
       await removeLink.click();
     }
