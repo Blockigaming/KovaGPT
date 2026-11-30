@@ -8,7 +8,9 @@ import { createAcknowledgmentPolicy } from "./acknowledgments.mjs";
 const MAX_IN_FLIGHT = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
 const STATUS_CODES = {
+  400: "speech_invalid_request",
   401: "speech_unauthorized",
+  404: "speech_message_unavailable",
   403: "speech_not_eligible",
   409: "speech_message_not_synced",
   413: "speech_text_too_long",
@@ -95,6 +97,9 @@ export function createStreamingVoicePlayback({
   let writeChain = Promise.resolve();
   let startedAt = 0;
   let drainAck = null;
+  let recoverableFailure = false;
+  let firstAudio = Promise.resolve(false);
+  let resolveFirstAudio = null;
 
   // The clip's due time depends on the reason, which may be learned after begin().
   const arm = () => {
@@ -108,6 +113,11 @@ export function createStreamingVoicePlayback({
 
   const fail = (code) => {
     if (!live) return;
+    // Never retry authorization, plan, or quota denials, or repeat audio
+    // that may already have been played. Only an early transport/sink failure
+    // can be recovered using the independently signed complete reply.
+    recoverableFailure =
+      !realAudioReady && ["speech_unavailable", "speech_playback_failed"].includes(code);
     stop(false);
     onState("error", code);
   };
@@ -178,6 +188,7 @@ export function createStreamingVoicePlayback({
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);
+          if (live) resolveFirstAudio?.(true);
           if (nextWrite === 0) markSubstantive();
         }
         if (!total) throw new Error("speech_unavailable");
@@ -265,6 +276,8 @@ export function createStreamingVoicePlayback({
   const stop = (silent = true) => {
     const was = live;
     live = false;
+    resolveFirstAudio?.(false);
+    resolveFirstAudio = null;
     clearTimer(timer);
     timer = null;
     controller?.abort();
@@ -286,6 +299,10 @@ export function createStreamingVoicePlayback({
       stop();
       controller = new AbortController();
       live = true;
+      recoverableFailure = false;
+      firstAudio = new Promise((resolve) => {
+        resolveFirstAudio = resolve;
+      });
       closed = false;
       ended = false;
       segments = [];
@@ -376,6 +393,10 @@ export function createStreamingVoicePlayback({
       }
       void pump();
       return true;
+    },
+    waitForFirstAudio: () => firstAudio,
+    get recoverableFailure() {
+      return recoverableFailure;
     },
     stop: () => stop(true),
     /** The user spoke over Kova: stop now and record how long silencing took. */

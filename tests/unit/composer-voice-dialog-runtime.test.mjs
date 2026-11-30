@@ -2177,3 +2177,51 @@ test("recorded Safari Voice uses gesture-unlocked Web Audio for the saved reply"
   assert.equal(f.microphoneRequests.length, 2, "natural audio end resumes the voice session");
   f.unmount();
 });
+
+for (const failureAfterReply of [false, true]) {
+  test(`early streaming transport failure falls back to the signed reply (after completion: ${failureAfterReply})`, async () => {
+    const f = fixture(
+      { mode: "voice", autoStartVoice: true },
+      {
+        async listenForVoiceTurn({ onListening }) {
+          onListening();
+          return "What is the answer?";
+        },
+        streamingPlayback: createStreamingVoicePlayback,
+      },
+    );
+    try {
+      await f.ready({ ...configured, realtime: true });
+      const turn = f.voiceSubmissions[0];
+      turn.events.onStream({
+        kind: "voice_segment",
+        chatId: "chat-a",
+        messageId: "new-voice-assistant",
+        index: 0,
+        text: "Here is the answer.",
+        receipt: "a".repeat(20) + "." + "b".repeat(43),
+      });
+      const failed = await waitForRequest(f, 2);
+      if (failureAfterReply) {
+        turn.resolve(savedVoiceReply());
+        await f.flush();
+      }
+      failed.resolve(new Response(null, { status: 502 }));
+      await f.flush();
+      assert.equal(turn.signal.aborted, false, "do not cancel the valid chat");
+      if (!failureAfterReply) turn.resolve(savedVoiceReply());
+      const fallback = await waitForRequest(f, 3);
+      assert.equal(fallback.url, "/api/speech");
+      assert.equal(JSON.parse(fallback.init.body).mode, "live-reply");
+      assert.equal(JSON.parse(fallback.init.body).messageId, "new-voice-assistant");
+      fallback.resolve(
+        new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+      );
+      await f.flush();
+      assert.equal(f.playbackSinks.at(-1).writes.length, 1);
+      assert.equal(f.requests.length, 3, "only one fallback");
+    } finally {
+      f.unmount();
+    }
+  });
+}
