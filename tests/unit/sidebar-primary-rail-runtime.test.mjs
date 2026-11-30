@@ -449,7 +449,15 @@ test("rail geometry has a single shared owner and expands touch controls without
 
 test("collapsed rail explicitly opens rather than toggling a restored sidebar closed", () => {
   let open = true;
-  const f = fixture({ onExpand: () => (open = true), onToggle: () => (open = !open) });
+  let expansions = 0;
+  const f = fixture({
+    onExpand: () => {
+      expansions++;
+      open = true;
+    },
+    onToggle: () => (open = !open),
+  });
   f.find("Expand sidebar").props.onClick({ detail: 1 });
+  assert.equal(expansions, 1);
   assert.equal(open, true);
 });
