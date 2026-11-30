@@ -27,7 +27,7 @@ export function primeVoiceAudio() {
     const AudioContextClass = contextClass();
     if (!AudioContextClass) return;
     if (!sharedContext || sharedContext.state === "closed") sharedContext = new AudioContextClass();
-    void sharedContext.resume?.();
+    void Promise.resolve(sharedContext.resume?.()).catch(() => undefined);
     const unlock = sharedContext.createBufferSource();
     unlock.buffer = sharedContext.createBuffer(1, 1, 22050);
     unlock.connect(sharedContext.destination);
@@ -68,6 +68,8 @@ export function createWebAudioSegmentSink({
   let endRequested = false;
   let disposed = false;
   let started = false;
+  let failed = false;
+  let completed = false;
   let frame;
   const sources = new Set();
 
@@ -85,8 +87,43 @@ export function createWebAudioSegmentSink({
     frame = requestAnimationFrame(sample);
   };
 
+  const fail = () => {
+    if (disposed || failed || completed || signal.aborted) return;
+    failed = true;
+    onError();
+  };
+
   const finishIfDone = () => {
-    if (!disposed && endRequested && pending === 0) onEnded();
+    if (disposed || failed || completed || signal.aborted || !endRequested || pending !== 0) {
+      return;
+    }
+    if (!started) {
+      fail();
+      return;
+    }
+    completed = true;
+    onEnded();
+  };
+
+  const resumeContext = async () => {
+    if (context.state === "running") return;
+    let timer;
+    let abort;
+    try {
+      await Promise.race([
+        Promise.resolve(context.resume?.()),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("speech_audio_context_timeout")), 2500);
+          abort = () => reject(new Error("speech_audio_context_cancelled"));
+          signal.addEventListener("abort", abort, { once: true });
+          if (signal.aborted) abort();
+        }),
+      ]);
+      if (context.state !== "running") throw new Error("speech_audio_context_unavailable");
+    } finally {
+      clearTimeout(timer);
+      if (abort) signal.removeEventListener("abort", abort);
+    }
   };
 
   const decode = (bytes) =>
@@ -97,9 +134,9 @@ export function createWebAudioSegmentSink({
     });
 
   const scheduleAudio = async (audio) => {
-    if (disposed || signal.aborted) return;
-    if (context.state !== "running") await context.resume?.().catch(() => undefined);
-    if (disposed || signal.aborted) return;
+    if (disposed || failed || signal.aborted) return;
+    await resumeContext();
+    if (disposed || failed || signal.aborted) return;
     const source = context.createBufferSource();
     source.buffer = audio;
     source.connect(output);
@@ -124,11 +161,9 @@ export function createWebAudioSegmentSink({
   const enqueue = (makeAudio) => {
     decoding = decoding
       .then(async () => {
-        if (!disposed && !signal.aborted) await scheduleAudio(await makeAudio());
+        if (!disposed && !failed && !signal.aborted) await scheduleAudio(await makeAudio());
       })
-      .catch(() => {
-        if (!disposed && !signal.aborted) onError();
-      });
+      .catch(fail);
   };
   const enqueuePcm = (bytes) => {
     enqueue(() => {
@@ -186,7 +221,7 @@ export function createWebAudioSegmentSink({
       // end() without segmentEnd(). Flush it before closing the sink.
       await this.segmentEnd();
       await decoding;
-      if (disposed || signal.aborted) return;
+      if (disposed || failed || signal.aborted) return;
       // Do not report completion while the last segment is still decoding.
       endRequested = true;
       finishIfDone();

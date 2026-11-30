@@ -323,41 +323,47 @@ export function ChatHistorySyncRuntime() {
         },
       });
       const writer = controller;
-      let initializing: Promise<void> | null = null;
-      let initializationFailures = 0;
-      let initializationRetry: ReturnType<typeof setTimeout> | undefined;
-      writerSignal.addEventListener("abort", () => clearTimeout(initializationRetry), {
-        once: true,
-      });
-      const initializeWriter = (): Promise<void> => {
-        if (writerSignal.aborted || view.writable) return Promise.resolve();
-        if (initializing) return initializing;
-        clearTimeout(initializationRetry);
-        initializing = (async () => {
-          try {
-            await writer.initialize();
+      let initializing = false;
+      const initializeWriter = async () => {
+        if (writerSignal.aborted || initializing) return;
+        initializing = true;
+        try {
+          // Safari can transiently reject IndexedDB initialization after navigation
+          // or wake. Keep ownership and retry the same guarded initialization
+          // before requiring the user to intervene. Never bypass the durable save.
+          const retryDelays = [250, 750, 1500];
+          for (let attempt = 0; !writerSignal.aborted; attempt++) {
+            try {
+              await writer.initialize();
+            } catch {
+              if (writerSignal.aborted) return;
+              const delay = retryDelays[attempt];
+              if (delay === undefined) {
+                event("device_error");
+                return;
+              }
+              await new Promise<void>((resolve) => {
+                const finish = () => {
+                  clearTimeout(retryTimer);
+                  writerSignal.removeEventListener("abort", finish);
+                  resolve();
+                };
+                const retryTimer = setTimeout(finish, delay);
+                writerSignal.addEventListener("abort", finish, { once: true });
+                if (writerSignal.aborted) finish();
+              });
+              continue;
+            }
             if (writerSignal.aborted) return;
-            initializationFailures = 0;
             view.writable = true;
             // Publish readiness only after the local snapshot is available.
             notifyChatHistoryChanged(ownerId, "cloud");
             void tick();
-          } catch (error) {
-            if (writerSignal.aborted) return;
-            event("device_error", error instanceof Error ? error.message : null);
-            // A transient IndexedDB failure after Safari resumes should not
-            // require a reload or clearing the user's saved history.
-            initializationFailures += 1;
-            if (initializationFailures <= 2)
-              initializationRetry = setTimeout(
-                () => void initializeWriter(),
-                initializationFailures * 1500,
-              );
-          } finally {
-            initializing = null;
+            return;
           }
-        })();
-        return initializing;
+        } finally {
+          initializing = false;
+        }
       };
       controls.set(ownerId, {
         migrate: writer.migrate,
