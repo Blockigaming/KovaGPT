@@ -322,7 +322,7 @@
   padding: 8px 14px;
   min-height: 38px;
   border-radius: 999px;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: 13px;
   transition:
     background 0.15s,
@@ -1600,7 +1600,7 @@
 }
 
 @media (min-width: 1024px) {
-  .kova-assistant :is(.kova-empty-composer .kova-composer-tray, .kova-desktop-recent-work button) {
+  .kova-assistant .kova-desktop-recent-work button {
     background: var(--assistant-canvas);
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
