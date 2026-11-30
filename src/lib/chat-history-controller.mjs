@@ -78,12 +78,8 @@ export function createChatHistoryController({
       } catch (error) {
         // Retry actual device I/O, never validation, quota or account failures.
         const delay = delays[attempt];
-        if (
-          !alive() ||
-          delay === undefined ||
-          error?.message !== "chat_history_device_unavailable"
-        )
-          throw error;
+        const transient = error?.message === "chat_history_device_unavailable";
+        if (!alive() || delay === undefined || !transient) throw error;
         await new Promise((resolve) => {
           const finish = () => {
             clearTimeout(timer);

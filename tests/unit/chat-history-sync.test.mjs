@@ -607,14 +607,12 @@ test("large initial history pulls stay below the deployed per-minute read allowa
 
 test("a transient local device write recovers before emitting a device error", async () => {
   let attempts = 0;
-  const h = controllerHarness(
-    async () => page(),
-    async (_previous, next) => {
-      if (next.records.chat && ++attempts === 1) {
-        throw Error("chat_history_device_unavailable");
-      }
-    },
-  );
+  const commitDevice = async (_previous, next) => {
+    if (next.records.chat && ++attempts === 1) {
+      throw Error("chat_history_device_unavailable");
+    }
+  };
+  const h = controllerHarness(async () => page(), commitDevice);
   await h.controller.initialize();
   h.controller.markDirty();
   assert.equal(await h.controller.write([chat()], false, true), true);
@@ -626,15 +624,14 @@ test("a transient local device write recovers before emitting a device error", a
 
 test("a failed autosave is replayed by background sync without losing the draft", async () => {
   let unavailable = false;
-  const h = controllerHarness(
-    async ({ method }) => {
-      if (method === "POST") throw Error("offline");
-      return page();
-    },
-    async (_previous, next) => {
-      if (unavailable && next.records.chat) throw Error("chat_history_device_unavailable");
-    },
-  );
+  const transport = async ({ method }) => {
+    if (method === "POST") throw Error("offline");
+    return page();
+  };
+  const commitDevice = async (_previous, next) => {
+    if (unavailable && next.records.chat) throw Error("chat_history_device_unavailable");
+  };
+  const h = controllerHarness(transport, commitDevice);
   await h.controller.initialize();
   h.controller.markDirty();
   unavailable = true;
@@ -650,12 +647,10 @@ test("a failed autosave is replayed by background sync without losing the draft"
 
 test("a newer edit prevents replay of a stale failed autosave", async () => {
   let unavailable = false;
-  const h = controllerHarness(
-    async () => page(),
-    async (_previous, next) => {
-      if (unavailable && next.records.chat) throw Error("chat_history_device_unavailable");
-    },
-  );
+  const commitDevice = async (_previous, next) => {
+    if (unavailable && next.records.chat) throw Error("chat_history_device_unavailable");
+  };
+  const h = controllerHarness(async () => page(), commitDevice);
   await h.controller.initialize();
   h.controller.markDirty();
   unavailable = true;
