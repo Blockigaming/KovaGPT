@@ -25,8 +25,9 @@ test("response actions use compact desktop and phone geometry", () => {
     const phone = coarse && rule.parent.params.startsWith("(width < 768px)");
     for (const key of ["width", "min-width", "flex-basis"])
       assert.equal(values[key], phone ? "34px" : coarse ? "44px" : "28px");
-    for (const key of ["height", "min-height"])
+    for (const key of ["height", "min-height"]) {
       assert.equal(values[key], coarse ? "44px" : "28px");
+    }
     if (!coarse) assert.equal(values["border-radius"], "8px");
     assert.ok(!rule.nodes.some((node) => node.important));
   }
