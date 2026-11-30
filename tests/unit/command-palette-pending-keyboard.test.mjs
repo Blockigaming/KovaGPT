@@ -30,7 +30,7 @@ function actualEffect(path, marker) {
 }
 const routeEffect = actualEffect(
   "src/routes/index.tsx",
-  'window.addEventListener("keydown", onKeyDown)',
+  'window.addEventListener("keydown", onKeyDown, true)',
 );
 const sidebarEffect = actualEffect("src/components/Sidebar.tsx", "const escape =");
 
@@ -210,6 +210,28 @@ test("public Ctrl+K remains available and both registered phases clean up", () =
   f.cleanup();
   assert.equal(f.windowListeners.length, 0);
   assert.equal(f.documentListeners.length, 0);
+});
+
+test("Ctrl+K is captured before document handlers and ignores key repeat", () => {
+  const f = fixture(false);
+  const event = f.key({ key: "k", ctrlKey: true });
+  assert.equal(f.state.opened, 1);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(event.stopped, true);
+  const repeated = f.key({ key: "k", ctrlKey: true, repeat: true });
+  assert.equal(f.state.opened, 1);
+  assert.equal(repeated.defaultPrevented, true);
+  assert.equal(repeated.stopped, true);
+  assert.equal(f.state.sidebarToggles, 0);
+});
+
+test("Ctrl+K respects composition and previously consumed events", () => {
+  for (const options of [{ isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }]) {
+    const f = fixture(false);
+    const event = f.key({ key: "k", ctrlKey: true, ...options });
+    assert.equal(f.state.opened, 0);
+    assert.equal(event.stopped, false);
+  }
 });
 
 test("New chat keyboard shortcuts invoke the navigation-aware user action once", () => {
