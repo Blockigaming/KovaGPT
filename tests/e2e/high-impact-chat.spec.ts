@@ -441,6 +441,8 @@ test("regenerate resends the prompt with its attachment without duplicating the 
 });
 
 test("archived chats return to history and can be permanently deleted", async ({ page }) => {
+  // Three hydrated navigations and the real Undo expiry share this test budget.
+  test.setTimeout(60_000);
   await page.addInitScript(() => {
     if (localStorage.getItem("archive-cleanup-fixture-seeded")) return;
     localStorage.setItem("archive-cleanup-fixture-seeded", "true");
@@ -459,47 +461,53 @@ test("archived chats return to history and can be permanently deleted", async ({
       ]),
     );
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await waitForKovaHydration(page);
-  await revealSidebar(page);
-  await expect(
-    page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Options for Archived chat", exact: true }).click();
-  const mobile = await usesSidebarDrawer(page);
-  const archive = page.getByRole("menuitem", { name: "Archive", exact: true });
-  await expect(archive).toHaveCount(mobile ? 1 : 0);
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-  if (mobile) {
-    const confirmation = page.getByRole("dialog", { name: "Delete chat?", exact: true });
-    await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await test.step("Recover and permanently delete the archived chat", async () => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await revealSidebar(page);
     await expect(
       page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Options for Archived chat", exact: true }).click();
+    const mobile = await usesSidebarDrawer(page);
+    const archive = page.getByRole("menuitem", { name: "Archive", exact: true });
+    await expect(archive).toHaveCount(mobile ? 1 : 0);
     await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-    await confirmation.getByRole("button", { name: "Delete chat", exact: true }).click();
-  }
-  await expect(page.getByText("Chat deleted", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
-    timeout: 10000,
+    if (mobile) {
+      const confirmation = page.getByRole("dialog", { name: "Delete chat?", exact: true });
+      await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Options for Archived chat", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+      await confirmation.getByRole("button", { name: "Delete chat", exact: true }).click();
+    }
+    await expect(page.getByText("Chat deleted", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
+      timeout: 10000,
+    });
+    await expect(
+      page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+    ).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("archive-cleanup-fixture-seeded"))).toBe(
+      "true",
+    );
   });
-  await expect(
-    page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
-  ).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("archive-cleanup-fixture-seeded"))).toBe(
-    "true",
-  );
-  await page.reload();
-  await waitForKovaHydration(page);
-  await revealSidebar(page);
-  await expect(
-    page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
-  ).toHaveCount(0);
-  await page.goto("/settings/privacy");
-  await waitForKovaHydration(page);
-  await expect(page.getByRole("region", { name: "Archived chats", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Trash", exact: true })).toHaveCount(0);
+  await test.step("Verify deletion persists after reload", async () => {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await revealSidebar(page);
+    await expect(
+      page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+    ).toHaveCount(0);
+  });
+  await test.step("Verify obsolete archive and Trash regions remain absent", async () => {
+    await page.goto("/settings/privacy", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(page.getByRole("region", { name: "Archived chats", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Trash", exact: true })).toHaveCount(0);
+  });
 });
 test("signed-out chat cannot start a generation or create history", async ({ page }) => {
   let requests = 0;

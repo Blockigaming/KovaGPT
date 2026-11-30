@@ -28,7 +28,9 @@ function checkOpeningLayout(
   expect(first.composer.width).toBeCloseTo(width - 2 * gutter, 0);
   expect(height - first.composer.y - first.composer.height).toBeLessThanOrEqual(24);
   const center = first.heading.y + first.heading.height / 2;
-  if (appShell) expect(Math.abs(center - height / 2)).toBeLessThanOrEqual(8);
+  // Normalize browser bounding-box floating-point noise to a thousandth of a CSS pixel.
+  const centerOffset = Math.round(Math.abs(center - height / 2) * 1000) / 1000;
+  if (appShell) expect(centerOffset).toBeLessThanOrEqual(8);
   else {
     // The web greeting is in the available canvas, not fixed over the editor.
     expect(first.heading.y).toBeGreaterThanOrEqual(first.header.y + first.header.height);
