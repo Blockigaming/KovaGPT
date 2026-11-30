@@ -46,8 +46,8 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
       modeChanges.push(value);
       props.voiceMode = value;
     },
-    onVoiceSubmit: async (text, signal) => {
-      voiceSubmissions.push({ text, signal });
+    onVoiceSubmit: async (text, signal, realtime, events) => {
+      voiceSubmissions.push({ text, signal, realtime, events });
       return {
         ownerId: "owner-a",
         chatId: "chat-a",
@@ -523,4 +523,15 @@ test("unloaded owners cannot open either mode, and guests get a truthful Dictate
   assert.deepEqual(guest.changes, []);
   assert.deepEqual(guest.submissions, []);
   assert.deepEqual(guest.voiceSubmissions, []);
+});
+
+test("Voice forwards live segment and acknowledgment callbacks through the composer", async () => {
+  const f = fixture();
+  f.click("voice-button");
+  const controller = new AbortController();
+  const events = { onStream() {}, onAcknowledgmentTarget() {} };
+  await f.dialog().onVoiceSubmit("spoken turn", controller.signal, true, events);
+  assert.equal(f.voiceSubmissions.length, 1);
+  assert.equal(f.voiceSubmissions[0].realtime, true);
+  assert.equal(f.voiceSubmissions[0].events, events);
 });
