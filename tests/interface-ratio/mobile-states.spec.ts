@@ -168,8 +168,9 @@ test("crossing the phone and tablet boundaries preserves the draft and model men
       .toBeCloseTo(Math.min(282, width - 24), 0);
     const anchor = (await trigger.boundingBox())!;
     const popup = (await menu.boundingBox())!;
-    expect(popup.y + popup.height <= anchor.y + 1 || popup.y >= anchor.y + anchor.height - 1)
-      .toBe(true);
+    const above = popup.y + popup.height <= anchor.y + 1;
+    const below = popup.y >= anchor.y + anchor.height - 1;
+    expect(above || below).toBe(true);
     const box = (await menu.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);

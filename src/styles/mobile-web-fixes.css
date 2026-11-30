@@ -327,9 +327,8 @@
 /* Website-only responsive mapping: narrow widths change flow, not features. */
 @media (width < 1024px) {
   :root:not([data-kova-surface="app"]) {
-    --kova-web-header-height: calc(
-      var(--kova-desktop-header-height) * var(--kova-web-header-ratio)
-    );
+    --web-header-ratio: var(--kova-web-header-ratio);
+    --kova-web-header-height: calc(var(--kova-desktop-header-height) * var(--web-header-ratio));
     --kova-web-home-heading: calc(var(--kova-desktop-home-heading) * var(--kova-web-type-ratio));
     --kova-web-gutter: clamp(12px, 3.2vw, 24px);
     --kova-web-composer-gap: 1px;
@@ -343,8 +342,8 @@
       .kova-topbar-inner {
         min-height: var(--kova-web-header-height);
         padding-block-end: 0;
-        padding-inline: max(0.5rem, var(--safe-left, 0px))
-          max(0.5rem, var(--safe-right, 0px));
+        padding-inline-start: max(0.5rem, var(--safe-left, 0px));
+        padding-inline-end: max(0.5rem, var(--safe-right, 0px));
       }
 
       .kova-greeting h1 {
@@ -380,8 +379,8 @@
 
       .kova-empty-chat,
       .spec400-composer-dock {
-        padding-inline: max(var(--kova-web-gutter), var(--safe-left, 0px))
-          max(var(--kova-web-gutter), var(--safe-right, 0px));
+        padding-inline-start: max(var(--kova-web-gutter), var(--safe-left, 0px));
+        padding-inline-end: max(var(--kova-web-gutter), var(--safe-right, 0px));
       }
 
       .kova-chat-main {

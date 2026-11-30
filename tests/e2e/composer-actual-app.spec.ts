@@ -105,7 +105,8 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
     await page.keyboard.press("End");
     await expect(menu.getByRole("button", { name: "Drawing", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowUp");
-    await expect(menu.getByRole("button", { name: "Work in a project", exact: true })).toBeFocused();
+    const projectAction = menu.getByRole("button", { name: "Work in a project", exact: true });
+    await expect(projectAction).toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeFocused();

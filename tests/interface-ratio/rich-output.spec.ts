@@ -118,8 +118,9 @@ for (const theme of ["light", "dark"] as const) {
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
       if (phone) {
         const anchor = (await trigger.boundingBox())!;
-        expect(box.y + box.height <= anchor.y + 1 || box.y >= anchor.y + anchor.height - 1)
-          .toBe(true);
+        const above = box.y + box.height <= anchor.y + 1;
+        const below = box.y >= anchor.y + anchor.height - 1;
+        expect(above || below).toBe(true);
       }
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();

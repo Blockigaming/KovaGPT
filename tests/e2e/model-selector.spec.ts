@@ -82,7 +82,9 @@ test("Plus picker exposes Lite through Max and supports touch dragging", async (
   if (isTouchPhone) {
     // The same intrinsic desktop popup width is retained when it fits.
     const expectedWidth = Math.min(282, page.viewportSize()!.width - 24);
-    await expect.poll(async () => (await picker.boundingBox())?.width).toBeCloseTo(expectedWidth, 0);
+    await expect
+      .poll(async () => (await picker.boundingBox())?.width)
+      .toBeCloseTo(expectedWidth, 0);
     await expect(picker).toBeInViewport({ ratio: 1 });
     const bounds = (await picker.boundingBox())!;
     expect(bounds.height).toBeLessThanOrEqual(360);
