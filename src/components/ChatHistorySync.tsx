@@ -323,19 +323,37 @@ export function ChatHistorySyncRuntime() {
         },
       });
       const writer = controller;
+      let initializationFailures = 0;
+      let initializing = false;
+      let initializationTimer: ReturnType<typeof setTimeout> | undefined;
       const initializeWriter = async () => {
-        if (writerSignal.aborted) return;
+        if (writerSignal.aborted || initializing || view.writable) return;
+        clearTimeout(initializationTimer);
+        initializing = true;
         try {
           await writer.initialize();
           if (writerSignal.aborted) return;
+          initializationFailures = 0;
           view.writable = true;
           // Publish readiness only after the local snapshot is available.
           notifyChatHistoryChanged(ownerId, "cloud");
           void tick();
         } catch {
-          if (!writerSignal.aborted) event("device_error");
+          if (!writerSignal.aborted) {
+            initializationFailures++;
+            event(initializationFailures >= 5 ? "device_error" : "recovering_device");
+            initializationTimer = setTimeout(
+              () => void initializeWriter(),
+              Math.min(15000, 500 * 2 ** Math.min(initializationFailures - 1, 5)),
+            );
+          }
+        } finally {
+          initializing = false;
         }
       };
+      writerSignal.addEventListener("abort", () => clearTimeout(initializationTimer), {
+        once: true,
+      });
       controls.set(ownerId, {
         migrate: writer.migrate,
         resolve: writer.resolve,
