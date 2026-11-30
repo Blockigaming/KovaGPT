@@ -2179,7 +2179,7 @@ test("recorded Safari Voice uses gesture-unlocked Web Audio for the saved reply"
 });
 
 for (const failureAfterReply of [false, true]) {
-  test(`early streaming transport failure falls back to the signed reply (after completion: ${failureAfterReply})`, async () => {
+  test(`signed voice fallback after reply completion: ${failureAfterReply}`, async () => {
     const f = fixture(
       { mode: "voice", autoStartVoice: true },
       {

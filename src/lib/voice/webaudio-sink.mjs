@@ -94,8 +94,9 @@ export function createWebAudioSegmentSink({
   };
 
   const finishIfDone = () => {
-    if (disposed || failed || completed || signal.aborted || !endRequested || pending !== 0)
+    if (disposed || failed || completed || signal.aborted || !endRequested || pending !== 0) {
       return;
+    }
     if (!started) {
       fail();
       return;
