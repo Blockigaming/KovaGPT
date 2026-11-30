@@ -1739,9 +1739,12 @@ function KovaGPT() {
       setCommandOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const key = event.key.toLowerCase();
       if ((event.metaKey || event.ctrlKey) && key === "k") {
         event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
         if (commandOpen) setCommandOpen(false);
         else openCommandPalette();
       }
@@ -1751,10 +1754,10 @@ function KovaGPT() {
       }
     };
     window.addEventListener("keydown", onPendingPaletteEscape, true);
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("keydown", onPendingPaletteEscape, true);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [commandOpen, startNewChat, openCommandPalette]);
 

@@ -51,6 +51,8 @@ test("dark workspace dims behind Search chats and Settings and clears on close",
   await expect(canvas).toHaveCSS("background-color", background);
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", themeColor);
 
+  // Root hydration can finish before the lazy chat route mounts its shortcut.
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search workspace, chats, and actions" });
   await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0.52)");

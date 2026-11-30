@@ -592,10 +592,6 @@ button.kova-sidebar-scrim {
   }
 }
 @media (width < 1024px) {
-  .dark .kova-sidebar[data-kova-core-sidebar],
-  .dark .kova-sidebar[data-kova-core-sidebar][data-kova-signed-in] {
-    --sidebar: var(--background);
-  }
   .kova-sidebar[data-kova-core-sidebar] {
     position: fixed;
     --sidebar-row-height: 44px;
@@ -609,6 +605,10 @@ button.kova-sidebar-scrim {
     min-width: 0;
     max-width: calc(100vw - 24px);
     border-radius: 0 24px 24px 0;
+  }
+  .dark .kova-sidebar[data-kova-core-sidebar],
+  .dark .kova-sidebar[data-kova-core-sidebar][data-kova-signed-in] {
+    --sidebar: var(--background);
   }
   .kova-sidebar[data-kova-core-sidebar][data-state="closed"] {
     --sidebar-motion: 200ms;

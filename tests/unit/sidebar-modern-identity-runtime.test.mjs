@@ -169,13 +169,13 @@ test("mobile navigation uses the KovaGPT brand for every destination", () => {
   }
 });
 
-test("mobile menu and new-chat actions preserve callbacks and expose the controlled drawer", () => {
+test("mobile header opens the controlled drawer without duplicating New chat", () => {
   const calls = [];
   const tree = renderTopbar(
     {
       onOpenSidebar: () => calls.push("menu"),
       onNewChat: () => calls.push("new"),
-      // Home shows the temporary-chat hat instead; New chat appears inside a chat.
+      // New chat is available in the shared sidebar, not duplicated in the header.
       chatStarted: true,
     },
     { isLoaded: true, isSignedIn: true },
@@ -184,10 +184,8 @@ test("mobile menu and new-chat actions preserve callbacks and expose the control
   assert.equal(menu.props["aria-controls"], "kova-primary-navigation");
   assert.equal(menu.props["aria-haspopup"], "dialog");
   menu.props.onClick();
-  all(tree)
-    .find((node) => node.props["aria-label"] === "New chat")
-    .props.onClick();
-  assert.deepEqual(calls, ["menu", "new"]);
+  assert.equal(all(tree).find((node) => node.props["aria-label"] === "New chat"), undefined);
+  assert.deepEqual(calls, ["menu"]);
 });
 
 test("mobile workflow clear control keeps its disabled state and a 44px touch target", () => {

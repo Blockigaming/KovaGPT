@@ -113,7 +113,7 @@ for (const { width, height, textSize } of typographyCases) {
           );
         });
         expect(palette).toEqual(
-          theme === "dark" ? ["#111111", "#171717", "#2a2a2a"] : ["#ffffff", "#f7f7f8", "#efefef"],
+          theme === "dark" ? ["#111111", "#111111", "#2a2a2a"] : ["#ffffff", "#f7f7f8", "#efefef"],
         );
       }
 
