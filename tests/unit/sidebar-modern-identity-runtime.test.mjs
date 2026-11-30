@@ -184,7 +184,8 @@ test("mobile header opens the controlled drawer without duplicating New chat", (
   assert.equal(menu.props["aria-controls"], "kova-primary-navigation");
   assert.equal(menu.props["aria-haspopup"], "dialog");
   menu.props.onClick();
-  assert.equal(all(tree).find((node) => node.props["aria-label"] === "New chat"), undefined);
+  const newChat = all(tree).find((node) => node.props["aria-label"] === "New chat");
+  assert.equal(newChat, undefined);
   assert.deepEqual(calls, ["menu"]);
 });
 
