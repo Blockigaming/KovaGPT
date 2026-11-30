@@ -50,6 +50,8 @@ export async function composerResourceTrigger(
 }
 
 export async function revealSidebar(page: Page) {
+  const chatShell = page.locator(".kova-assistant[data-sidebar-ready]");
+  if (await chatShell.count()) await expect(chatShell).toHaveAttribute("data-sidebar-ready", "true");
   const navigation = page
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));
