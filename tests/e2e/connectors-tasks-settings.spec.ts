@@ -44,6 +44,9 @@ test("dark workspace dims behind Search chats and Settings and clears on close",
   await expect(canvas).toHaveCSS("background-color", "rgb(25, 25, 25)");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#191919");
 
+  // Hydration alone does not establish the authenticated workspace. Its initial
+  // principal load deliberately resets dialogs; exercise the shortcut after that load.
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search workspace, chats, and actions" });
   await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0.52)");
