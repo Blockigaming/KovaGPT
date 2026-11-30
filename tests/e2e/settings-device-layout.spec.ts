@@ -185,6 +185,16 @@ test("every Settings destination loads from its route without clipping", async (
     const box = (await heading.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    if (test.info().project.name === "phone-390x844") {
+      const surface = page.locator(".kova-settings-dialog");
+      const color = await surface.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await expect(page.locator("html")).toHaveCSS("background-color", color);
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", color);
+      await page.screenshot({
+        path: test.info().outputPath(`mobile-approval-dark-${section}.png`),
+        animations: "disabled",
+      });
+    }
   }
 });
 

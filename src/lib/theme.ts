@@ -21,10 +21,10 @@ export function applyThemeMode(mode: ThemeMode) {
   if (typeof document === "undefined") return;
   const isDark = mode === "dark" || (mode === "system" && systemPrefersDark());
   document.documentElement.classList.toggle("dark", isDark);
-  syncThemeColor();
   // Drop the pre-paint CSSOM override in the same task as the class update, so
   // later light/dark changes use the original stylesheet without a bright frame.
   (window as Window & { __kovaRestoreThemeSelectors?: () => void }).__kovaRestoreThemeSelectors?.();
+  syncThemeColor();
   try {
     localStorage.setItem(STORAGE_KEY, mode);
   } catch {
@@ -39,10 +39,8 @@ export function syncThemeColor() {
   const root = document.documentElement;
   if (phone) {
     const surface =
-      document.querySelector<HTMLElement>('.kova-settings-dialog[data-state="open"]') ??
-      document.querySelector<HTMLElement>(
-        '.kova-sidebar[data-state="open"]:not([aria-hidden="true"])',
-      );
+      document.querySelector<HTMLElement>('.kova-settings-dialog[data-settings-open="true"]') ??
+      document.querySelector<HTMLElement>('.kova-sidebar[data-state="open"]');
     if (surface) {
       const background = getComputedStyle(surface).backgroundColor;
       if (background && background !== "transparent" && background !== "rgba(0, 0, 0, 0)") {

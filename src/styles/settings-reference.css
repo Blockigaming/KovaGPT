@@ -991,7 +991,8 @@
   }
   .kova-settings-reference .kova-settings-mobile-intro,
   .kova-settings-reference .kova-settings-content > [role="tabpanel"] {
-    padding-inline: var(--settings-inset);
+    padding-inline: max(var(--settings-inset), var(--safe-left, 0px))
+      max(var(--settings-inset), var(--safe-right, 0px));
   }
   .kova-settings-reference .kova-settings-content :is(button[role="combobox"], select) {
     border: 1px solid var(--border);
