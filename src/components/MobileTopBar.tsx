@@ -145,7 +145,6 @@ export function MobileTopBar({
                 <TemporaryChatIcon className="h-5 w-5" aria-hidden="true" />
               </Button>
             ) : null}
-
           </div>
         )}
       </div>

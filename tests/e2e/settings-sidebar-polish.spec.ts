@@ -3,7 +3,7 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("collapsed sidebar stays square while menus remain clean and usable", async ({ page }, info) => {
+test("square sidebar and usable menus", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
   await fixture(page, "dark", true, true);
   await page.goto("/");

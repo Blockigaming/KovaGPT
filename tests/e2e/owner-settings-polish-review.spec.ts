@@ -59,14 +59,22 @@ for (const theme of ["dark", "light"] as const) {
       const drawer = await revealSidebar(page);
       await expect(drawer).toHaveCSS("border-top-right-radius", "0px");
       const sidebarColor = await drawer.evaluate((node) => getComputedStyle(node).backgroundColor);
-      await expect(drawer.locator(".kova-sidebar-header")).toHaveCSS("background-color", sidebarColor);
-      await expect(drawer.locator(".kova-sidebar-footer")).toHaveCSS("background-color", sidebarColor);
+      await expect(drawer.locator(".kova-sidebar-header")).toHaveCSS(
+        "background-color",
+        sidebarColor,
+      );
+      await expect(drawer.locator(".kova-sidebar-footer")).toHaveCSS(
+        "background-color",
+        sidebarColor,
+      );
       await capture("mobile-approval-sidebar");
       await drawer.getByRole("button", { name: "Close sidebar", exact: true }).click();
 
       const content = await open("general");
       const settings = page.locator(".kova-settings-dialog");
-      const settingsColor = await settings.evaluate((node) => getComputedStyle(node).backgroundColor);
+      const settingsColor = await settings.evaluate(
+        (node) => getComputedStyle(node).backgroundColor,
+      );
       await expect(page.locator("html")).toHaveCSS("background-color", settingsColor);
       const length = content.getByRole("combobox", { name: "Preferred response length" });
       await expect(length).toHaveCSS("border-top-width", "1px");
