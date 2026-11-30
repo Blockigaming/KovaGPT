@@ -232,15 +232,17 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await fixture(page, "dark", true, false, "free");
   await page.goto("/");
   await waitForKovaHydration(page);
-  const composer = page.locator(".spec400-composer");
-  await expect(page.locator(".spec400-chat-input")).toHaveAttribute(
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEnabled();
+  const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
+  const composer = workspace.locator(".spec400-composer");
+  await expect(workspace.locator(".spec400-chat-input")).toHaveAttribute(
     "data-composer-surface",
     "empty",
   );
   await expect(composer.getByTestId("model-selector-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("consumer-model-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("thinking-toggle")).toHaveAttribute("aria-pressed", "false");
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.click();
   await expect(input).toHaveCSS("outline-style", "none");
   await page.screenshot({ path: info.outputPath("home-composer.png") });

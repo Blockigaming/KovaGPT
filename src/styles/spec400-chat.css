@@ -2054,7 +2054,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 
 /* The home startup shell mirrors the public chrome, not a pending response. */
-.kova-startup-desktop {
+.kova-startup-shell {
   display: flex;
   width: 100%;
   height: 100dvh;
@@ -2133,11 +2133,17 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   align-items: center;
   gap: 12px;
 }
-.kova-startup-desktop .kova-empty-chat {
-  justify-content: center;
-  padding: 24px;
+.kova-startup-mobile-header,
+.kova-startup-prompt-bar {
+  display: none;
 }
-.kova-startup-desktop .kova-home-composer-placeholder .spec400-composer-input {
+@media (min-width: 1024px) {
+  .kova-startup-shell .kova-empty-chat {
+    justify-content: center;
+    padding: 24px;
+  }
+}
+.kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
   display: flex;
   align-items: center;
 }

@@ -105,6 +105,8 @@ for (const theme of ["dark", "light"] as const) {
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
+          await expect(pending).toHaveCount(1);
+          await expect(pending.locator(".spec400-composer")).toHaveCount(1);
           await expect(entryDialog).toHaveCSS("outline-style", "none");
           if (phone) {
             await expect(pending).toBeVisible();
@@ -113,8 +115,7 @@ for (const theme of ["dark", "light"] as const) {
             first = await frame(pending);
             checkOpeningLayout(first, viewport, await appShell(page));
           } else {
-            await expect(pending).toBeHidden();
-            const desktop = entryDialog.locator("[data-kova-desktop-startup]");
+            const desktop = pending;
             await expect(desktop).toBeVisible();
             await expect(desktop.locator(".kova-greeting")).toBeVisible();
             await expect(desktop.locator(".spec400-composer")).toBeVisible();

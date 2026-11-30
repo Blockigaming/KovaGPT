@@ -21,9 +21,6 @@
 dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   display: block;
 }
-.kova-startup-phone {
-  display: none;
-}
 
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   :root {
@@ -119,12 +116,14 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
       display: block;
     }
 
-    .kova-startup-desktop {
+    .kova-startup-header,
+    .kova-startup-prompt {
       display: none;
     }
 
-    .kova-startup-phone {
-      display: flex;
+    .kova-startup-mobile-header,
+    .kova-startup-prompt-bar {
+      display: block;
     }
 
     .kova-home-composer-placeholder .spec400-composer-toolbar {

@@ -54,7 +54,8 @@ export async function revealSidebar(page: Page) {
   // responsive preference. Never click a provisional opener during startup.
   await waitForKovaHydration(page);
   if (new URL(page.url()).pathname === "/") {
-    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+    const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
+    await expect(workspace).toHaveAttribute("data-sidebar-ready", "true");
     await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
   }
   const sidebar = page.locator("#kova-primary-navigation");
