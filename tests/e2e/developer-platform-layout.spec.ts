@@ -2,6 +2,42 @@ import { expect, test } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
+// Synthetic metadata and token, scoped to intercepted browser requests only.
+// Keep the fixture consistent with the console's project and key admission rules.
+const playgroundAccountId = "11111111-1111-4111-8111-111111111111";
+const playgroundProjectId = "22222222-2222-4222-8222-222222222222";
+const playgroundKeyId = "33333333-3333-4333-8333-333333333333";
+const playgroundKey = "kova_" + playgroundKeyId + "_" + "a".repeat(43);
+
+function playgroundConsoleFixture() {
+  return {
+    enabled: true,
+    accounts: [{ account_id: playgroundAccountId, name: "Fixture workspace" }],
+    projects: [
+      { id: playgroundProjectId, account_id: playgroundAccountId, name: "Fixture project" },
+    ],
+    keys: [
+      {
+        id: playgroundKeyId,
+        account_id: playgroundAccountId,
+        project_id: playgroundProjectId,
+        name: "Fixture key",
+        enabled: true,
+        revoked_at: null,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        capabilities: ["chat", "streaming"],
+      },
+    ],
+    limits: [],
+    balances: [],
+    usage: [],
+    limitsPage: 0,
+    limitsHasMore: false,
+    usagePage: 0,
+    usageHasMore: false,
+  };
+}
+
 for (const theme of ["dark", "light"] as const) {
   test(`${theme}: developer workspace fits the viewport and navigates its console sections`, async ({
     page,
@@ -83,23 +119,12 @@ test("320px developer playground quotes before a mocked run and keeps controls i
   let executions = 0;
   await page.route("**/api/developer/console?**", async (route) => {
     await route.fulfill({
-      json: {
-        enabled: true,
-        accounts: [],
-        projects: [],
-        keys: [],
-        limits: [],
-        balances: [],
-        usage: [],
-        limitsPage: 0,
-        limitsHasMore: false,
-        usagePage: 0,
-        usageHasMore: false,
-      },
+      json: playgroundConsoleFixture(),
     });
   });
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
+    expect(request.headers().authorization).toBe(`Bearer ${playgroundKey}`);
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/models") {
       return route.fulfill({ json: { data: [{ id: "kova-argon-4.6", capability: "chat" }] } });
@@ -127,7 +152,12 @@ test("320px developer playground quotes before a mocked run and keeps controls i
   await page.goto("/developers/console?section=playground");
   await waitForKovaHydration(page);
   await expect(page.getByRole("heading", { name: "Playground", exact: true })).toBeVisible();
-  await page.getByLabel("API key", { exact: true }).fill("fixture-only-not-a-real-key");
+  const keyInput = page.getByLabel("API key", { exact: true });
+  await expect(keyInput).toBeEnabled();
+  await keyInput.fill("invalid-fixture-key");
+  await expect(page.getByRole("button", { name: "Load available models" })).toBeDisabled();
+  await expect(page.getByText("Use an active API key belonging to this project.")).toBeVisible();
+  await keyInput.fill(playgroundKey);
   await page.getByRole("button", { name: "Load available models" }).click();
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("kova-argon-4.6");
   await page.getByLabel("Input", { exact: true }).fill("Hello");
@@ -220,23 +250,12 @@ test("playground streaming preserves the quote and renders the response", async 
   let executions = 0;
   await page.route("**/api/developer/console?**", (route) =>
     route.fulfill({
-      json: {
-        enabled: true,
-        accounts: [],
-        projects: [],
-        keys: [],
-        limits: [],
-        balances: [],
-        usage: [],
-        limitsPage: 0,
-        limitsHasMore: false,
-        usagePage: 0,
-        usageHasMore: false,
-      },
+      json: playgroundConsoleFixture(),
     }),
   );
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
+    expect(request.headers().authorization).toBe(`Bearer ${playgroundKey}`);
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/models")
       return route.fulfill({ json: { data: [{ id: "stream-model", capability: "streaming" }] } });
@@ -276,7 +295,9 @@ test("playground streaming preserves the quote and renders the response", async 
   });
   await page.goto("/developers/console?section=playground");
   await waitForKovaHydration(page);
-  await page.getByLabel("API key", { exact: true }).fill("fixture-only-not-a-real-key");
+  const keyInput = page.getByLabel("API key", { exact: true });
+  await expect(keyInput).toBeEnabled();
+  await keyInput.fill(playgroundKey);
   await page.getByRole("button", { name: "Load available models" }).click();
   await page.getByLabel("Service", { exact: true }).selectOption("streaming");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("stream-model");
