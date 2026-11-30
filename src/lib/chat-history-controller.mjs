@@ -32,7 +32,11 @@ export function createChatHistoryController({
     running = false,
     retryAt = 0,
     nextPullAt = 0,
-    failures = 0;
+    failures = 0,
+    deviceFailures = 0,
+    deviceRetryAt = 0,
+    pendingDeviceWrite = null,
+    writeSequence = 0;
   let operations = Promise.resolve(),
     cloudCommit = null;
   const inputs = new WeakMap();
@@ -127,6 +131,8 @@ export function createChatHistoryController({
   }
   async function write(items, archived, automatic = false) {
     const generation = dirtyGeneration;
+    const sequence = ++writeSequence;
+    pendingDeviceWrite = null;
     try {
       await queue(async () => {
         if (!state) throw new Error("chat_history_device_unavailable");
@@ -142,16 +148,38 @@ export function createChatHistoryController({
         for (const item of items)
           if (next.records[item.id]) inputs.set(item, next.records[item.id].localHash);
         if (generation === dirtyGeneration) dirty = false;
+        if (sequence === writeSequence) {
+          deviceFailures = 0;
+          deviceRetryAt = 0;
+        }
         summary("pending");
       });
       return true;
     } catch (error) {
-      summary("device_error", error.message);
+      if (automatic && alive() && sequence === writeSequence && generation === dirtyGeneration) {
+        pendingDeviceWrite = { items, archived, generation };
+        deviceFailures++;
+        deviceRetryAt = now() + Math.min(15000, 500 * 2 ** Math.min(deviceFailures - 1, 5));
+        summary(deviceFailures >= 5 ? "device_error" : "recovering_device", error.message);
+      } else if (sequence === writeSequence) {
+        summary("device_error", error.message);
+      }
       return false;
     }
   }
   async function pump() {
-    if (!alive() || !state || running || dirty || now() < Math.max(retryAt, nextPullAt)) return;
+    if (!alive() || !state || running) return;
+    if (pendingDeviceWrite) {
+      if (pendingDeviceWrite.generation !== dirtyGeneration) {
+        pendingDeviceWrite = null;
+      } else {
+        if (now() < deviceRetryAt) return;
+        const { items, archived } = pendingDeviceWrite;
+        await write(items, archived, true);
+        return;
+      }
+    }
+    if (dirty || now() < Math.max(retryAt, nextPullAt)) return;
     running = true;
     try {
       summary("syncing");
@@ -267,6 +295,7 @@ export function createChatHistoryController({
     pump,
     getState: () => state,
     get retryDelay() {
+      if (pendingDeviceWrite) return Math.max(0, deviceRetryAt - now());
       return Math.max(0, retryAt - now(), nextPullAt - now());
     },
     get dirty() {
@@ -284,6 +313,10 @@ export function createChatHistoryController({
       summary("pending");
     },
     async retry() {
+      if (pendingDeviceWrite) {
+        deviceRetryAt = 0;
+        return pump();
+      }
       await queue(() =>
         commit(
           {
