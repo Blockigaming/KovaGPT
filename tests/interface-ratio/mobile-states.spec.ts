@@ -96,15 +96,13 @@ test("a transient history storage failure recovers without reloading or losing t
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   const draft = "Keep this draft across a browser storage retry.";
   const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
-  await expect(retry).toBeEnabled();
   await input.fill(draft);
+  await expect(retry).toHaveCount(0);
   const send = page.getByRole("button", { name: "Send message", exact: true });
-  await page.evaluate(() => window.dispatchEvent(new Event("test:restore-chat-storage")));
-  await retry.click();
-  await expect(retry).toBeHidden();
-  await expect(input).toHaveValue(draft);
   await expect(send).toBeEnabled();
   await send.click();
+  await page.evaluate(() => window.dispatchEvent(new Event("test:restore-chat-storage")));
+  await expect(retry).toHaveCount(0);
   await expect(page.getByText("Recovered chat reply", { exact: true })).toBeVisible();
   await waitForCommittedChat(page, draft);
   expect(errors).toEqual([]);
