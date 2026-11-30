@@ -64,6 +64,6 @@ test("selected account navigation is visible while healthy sync stays visually q
   );
   assert.match(historySync, /const visible =\s*state\.migration > 0 \|\|/);
   assert.match(historySync, /if \(!visible\) return null/);
-  assert.match(historySync, /rounded-2xl border border-border\/70 bg-card/);
+  assert.match(historySync, /rounded-2xl border-0 bg-card/);
   assert.match(historySync, /role="status" aria-live="polite"/);
 });

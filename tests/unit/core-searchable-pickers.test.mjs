@@ -408,6 +408,21 @@ function branchHarness(mobile, messages = []) {
   });
 }
 
+test("initial branch loading does not insert a temporary row above transcript actions", () => {
+  for (const mobile of [false, true]) {
+    const render = branchHarness(mobile);
+    const props = {
+      branches: [],
+      activeBranch: null,
+      onActivate: async () => false,
+    };
+    assert.equal(render({ ...props, loading: true }), null);
+    assert.equal(render({ ...props, loading: false }), null);
+    assert.ok(render({ ...props, error: "Branches could not be loaded." }));
+    assert.ok(render({ ...props, branches: branches(2), loading: true }));
+  }
+});
+
 test("desktop and mobile branches search only above seven choices with original identities and active guards", () => {
   for (const mobile of [false, true]) {
     for (const count of [7, 8]) {

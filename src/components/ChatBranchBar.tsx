@@ -62,7 +62,9 @@ export function ChatBranchBar({
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (!loading && !error && branches.length === 0) return null;
+  // Do not insert a temporary row above messages while the first list loads.
+  // Existing branches and actionable errors remain visible during refresh.
+  if (!error && branches.length === 0) return null;
 
   const label = activeBranch
     ? branchName(

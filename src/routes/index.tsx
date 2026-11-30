@@ -3393,7 +3393,7 @@ function KovaGPT() {
           </Suspense>
         ) : null}
 
-        {Boolean(userKey || active?.messages.length) && (
+        {showEmptyChat && Boolean(userKey || active?.messages.length) && (
           <Suspense fallback={null}>
             <ChatWorkspaceControls
               ownerId={userKey}
@@ -3482,6 +3482,17 @@ function KovaGPT() {
               conversations={isLoaded && isSignedIn ? historyConversations : []}
               onSelect={setActiveId}
             >
+              {/* Late history status must not move the transcript under an in-flight click. */}
+              {!showEmptyChat && Boolean(userKey || active?.messages.length) && (
+                <Suspense fallback={null}>
+                  <ChatWorkspaceControls
+                    ownerId={userKey}
+                    active={active}
+                    temporary={tempChat}
+                    objective={input}
+                  />
+                </Suspense>
+              )}
               {active && editingMessage?.conversationId === active.id && (
                 <div
                   className="mx-auto mb-2 flex w-full max-w-[48rem] items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-sm"
