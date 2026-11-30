@@ -4,7 +4,7 @@ let instance = 0;
 // A fresh module instance per test so the shared AudioContext starts clean.
 const load = () => import(`../../src/lib/voice/webaudio-sink.mjs?case=${++instance}`);
 
-function installAudio({ decodeFails = false } = {}) {
+function installAudio({ decodeFails = false, resumeFails = false } = {}) {
   const log = { started: [], stopped: 0, resumed: 0, decoded: [], contexts: 0 };
   const sources = [];
   class FakeContext {
@@ -16,6 +16,7 @@ function installAudio({ decodeFails = false } = {}) {
     }
     resume() {
       log.resumed++;
+      if (resumeFails) return Promise.reject(new Error("Audio context interrupted"));
       this.state = "running";
       return Promise.resolve();
     }
@@ -190,4 +191,33 @@ test("PCM starts before the segment ends and preserves incomplete samples betwee
   sources[0].onended();
   sources[1].onended();
   assert.equal(e.ended, 1);
+});
+
+test("failed decoding cannot emit a natural completion or schedule subsequent audio", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log } = installAudio({ decodeFails: true });
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.write(new Uint8Array(3));
+  await sink.segmentEnd();
+  await sink.write(new Uint8Array(4));
+  await sink.end();
+  assert.equal(e.errors, 1);
+  assert.equal(e.playing, 0);
+  assert.equal(e.ended, 0);
+  assert.deepEqual(log.decoded, [3]);
+});
+
+test("a rejected audio context resume cannot be reported as playing or finished", async () => {
+  const { createWebAudioSegmentSink, primeVoiceAudio } = await load();
+  const { log } = installAudio({ resumeFails: true });
+  primeVoiceAudio();
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.write(new Uint8Array(3));
+  await sink.end();
+  assert.equal(e.errors, 1);
+  assert.equal(e.playing, 0);
+  assert.equal(e.ended, 0);
+  assert.equal(log.started.length, 1, "only the silent unlock was attempted");
 });

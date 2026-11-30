@@ -124,6 +124,7 @@ function fixture(initial = {}, options = {}) {
   const listeners = new Map();
   const fakeDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const fakeWindow = {
+    ...(options.webAudioOutput ? { AudioContext: function SafariAudioContext() {} } : {}),
     get localStorage() {
       if (options.storageUnavailable) throw new Error("Storage getter denied");
       return {
@@ -332,9 +333,20 @@ function fixture(initial = {}, options = {}) {
     },
     "@/lib/voice/voice-latency.mjs": { createVoiceLatencyTracker },
     "@/lib/voice/webaudio-sink.mjs": {
-      createWebAudioSegmentSink,
+      createWebAudioSegmentSink: options.webAudioOutput
+        ? (sinkOptions) => {
+            const speech = modules["@/lib/speech-playback.mjs"];
+            const sink = speech.createReadAloudSpeechSink(sinkOptions);
+            sink.webAudio = true;
+            return sink;
+          }
+        : createWebAudioSegmentSink,
       primeVoiceAudio,
-      supportsStreamingMp3: options.streamingPlayback ? () => true : supportsStreamingMp3,
+      supportsStreamingMp3: options.webAudioOutput
+        ? () => false
+        : options.streamingPlayback
+          ? () => true
+          : supportsStreamingMp3,
     },
     "@/lib/voice-pcm.mjs": voicePcm,
     "@/lib/kova-native": {
@@ -2152,3 +2164,65 @@ test("speaking over a live reply cancels its chat and audio, then reuses the mic
     f.unmount();
   }
 });
+
+test("recorded Safari Voice uses gesture-unlocked Web Audio for the saved reply", async () => {
+  const f = fixture({ mode: "voice" }, { webAudioOutput: true });
+  const { speech, sink, submission } = await voiceReply(f);
+  assert.equal(submission.realtime, false);
+  assert.equal(sink.webAudio, true);
+  assert.equal(sink.writes.length, 1);
+  assert.equal(JSON.parse(speech.init.body).messageId, "new-voice-assistant");
+  assert.equal(f.microphoneRequests.length, 1, "bytes alone cannot resume listening");
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 2, "natural audio end resumes the voice session");
+  f.unmount();
+});
+
+for (const failureAfterReply of [false, true]) {
+  test(`signed voice fallback after reply completion: ${failureAfterReply}`, async () => {
+    const f = fixture(
+      { mode: "voice", autoStartVoice: true },
+      {
+        async listenForVoiceTurn({ onListening }) {
+          onListening();
+          return "What is the answer?";
+        },
+        streamingPlayback: createStreamingVoicePlayback,
+      },
+    );
+    try {
+      await f.ready({ ...configured, realtime: true });
+      const turn = f.voiceSubmissions[0];
+      turn.events.onStream({
+        kind: "voice_segment",
+        chatId: "chat-a",
+        messageId: "new-voice-assistant",
+        index: 0,
+        text: "Here is the answer.",
+        receipt: "a".repeat(20) + "." + "b".repeat(43),
+      });
+      const failed = await waitForRequest(f, 2);
+      if (failureAfterReply) {
+        turn.resolve(savedVoiceReply());
+        await f.flush();
+      }
+      failed.resolve(new Response(null, { status: 502 }));
+      await f.flush();
+      assert.equal(turn.signal.aborted, false, "do not cancel the valid chat");
+      if (!failureAfterReply) turn.resolve(savedVoiceReply());
+      const fallback = await waitForRequest(f, 3);
+      assert.equal(fallback.url, "/api/speech");
+      assert.equal(JSON.parse(fallback.init.body).mode, "live-reply");
+      assert.equal(JSON.parse(fallback.init.body).messageId, "new-voice-assistant");
+      fallback.resolve(
+        new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+      );
+      await f.flush();
+      assert.equal(f.playbackSinks.at(-1).writes.length, 1);
+      assert.equal(f.requests.length, 3, "only one fallback");
+    } finally {
+      f.unmount();
+    }
+  });
+}

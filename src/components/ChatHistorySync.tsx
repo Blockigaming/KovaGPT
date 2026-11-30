@@ -323,37 +323,48 @@ export function ChatHistorySyncRuntime() {
         },
       });
       const writer = controller;
-      let initializationFailures = 0;
       let initializing = false;
-      let initializationTimer: ReturnType<typeof setTimeout> | undefined;
       const initializeWriter = async () => {
-        if (writerSignal.aborted || initializing || view.writable) return;
-        clearTimeout(initializationTimer);
+        if (writerSignal.aborted || initializing) return;
         initializing = true;
         try {
-          await writer.initialize();
-          if (writerSignal.aborted) return;
-          initializationFailures = 0;
-          view.writable = true;
-          // Publish readiness only after the local snapshot is available.
-          notifyChatHistoryChanged(ownerId, "cloud");
-          void tick();
-        } catch {
-          if (!writerSignal.aborted) {
-            initializationFailures++;
-            event(initializationFailures >= 5 ? "device_error" : "recovering_device");
-            initializationTimer = setTimeout(
-              () => void initializeWriter(),
-              Math.min(15000, 500 * 2 ** Math.min(initializationFailures - 1, 5)),
-            );
+          // Safari can transiently reject IndexedDB initialization after navigation
+          // or wake. Keep ownership and retry the same guarded initialization
+          // before requiring the user to intervene. Never bypass the durable save.
+          const retryDelays = [250, 750, 1500];
+          for (let attempt = 0; !writerSignal.aborted; attempt++) {
+            try {
+              await writer.initialize();
+            } catch {
+              if (writerSignal.aborted) return;
+              const delay = retryDelays[attempt];
+              if (delay === undefined) {
+                event("device_error");
+                return;
+              }
+              await new Promise<void>((resolve) => {
+                const finish = () => {
+                  clearTimeout(retryTimer);
+                  writerSignal.removeEventListener("abort", finish);
+                  resolve();
+                };
+                const retryTimer = setTimeout(finish, delay);
+                writerSignal.addEventListener("abort", finish, { once: true });
+                if (writerSignal.aborted) finish();
+              });
+              continue;
+            }
+            if (writerSignal.aborted) return;
+            view.writable = true;
+            // Publish readiness only after the local snapshot is available.
+            notifyChatHistoryChanged(ownerId, "cloud");
+            void tick();
+            return;
           }
         } finally {
           initializing = false;
         }
       };
-      writerSignal.addEventListener("abort", () => clearTimeout(initializationTimer), {
-        once: true,
-      });
       controls.set(ownerId, {
         migrate: writer.migrate,
         resolve: writer.resolve,
