@@ -35,7 +35,11 @@ import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
 import { latestFileResult, notifyResponseReady } from "@/lib/response-completion";
 import { goalForRequest } from "@/lib/chat-goal";
-import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
+import {
+  restoreDialogFocus,
+  scheduleDialogFocusReturn,
+  scheduleUninterruptedFocusFrame,
+} from "@/lib/dialog-return-focus";
 import {
   beginChatEdit,
   restoreChatEditDraft,
@@ -679,7 +683,7 @@ function KovaGPT() {
     nextPromptRef.current = next;
     if (nextPromptMountedRef.current) setNextPrompt(next);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     nextPromptMountedRef.current = true;
     return () => {
       nextPromptMountedRef.current = false;
@@ -806,7 +810,8 @@ function KovaGPT() {
   useEffect(() => {
     safeBrowserStorage("localStorage")?.setItem("kova-result-pane-ratio", String(paneRatio));
   }, [paneRatio]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Commit the result scope before a visible file card can receive a click.
     // Session-only result drafts never enter browser storage or another account.
     resultFocusCleanupRef.current?.();
     resultReturnRef.current = null;
@@ -827,28 +832,8 @@ function KovaGPT() {
     destination: "result" | "conversation",
     expectedResult: ResultDescriptor | null,
   ) => {
-    resultFocusCleanupRef.current?.();
-    const previousFocus = document.activeElement;
-    let interrupted = false;
-    const onInteraction = () => {
-      interrupted = true;
-    };
-    for (const type of ["pointerdown", "keydown", "focusin"])
-      document.addEventListener(type, onInteraction, true);
-    window.addEventListener("blur", onInteraction);
-    const cleanup = () => {
-      window.cancelAnimationFrame(frame);
-      for (const type of ["pointerdown", "keydown", "focusin"])
-        document.removeEventListener(type, onInteraction, true);
-      window.removeEventListener("blur", onInteraction);
-      if (resultFocusCleanupRef.current === cleanup) resultFocusCleanupRef.current = null;
-    };
-    const frame = window.requestAnimationFrame(() => {
-      const ownsFocus = resultFocusCleanupRef.current === cleanup;
-      cleanup();
+    scheduleUninterruptedFocusFrame(resultFocusCleanupRef, (previousFocus) => {
       if (
-        !ownsFocus ||
-        interrupted ||
         !nextPromptMountedRef.current ||
         resultReturnRef.current !== origin ||
         resultRef.current !== expectedResult ||
@@ -871,7 +856,6 @@ function KovaGPT() {
             : conversation;
       if (available(target)) restoreDialogFocus(target, origin.url);
     });
-    resultFocusCleanupRef.current = cleanup;
   };
   const openResult = (next: WorkspaceResultDescriptor, trigger?: HTMLElement) => {
     if (
