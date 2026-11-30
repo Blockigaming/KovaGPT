@@ -151,8 +151,12 @@ export function LinkPreviewChip({
           type="button"
           className="kova-link-preview-remove"
           onPointerDown={(event) => {
-            // Keep the focused composer and keyboard geometry stable until click.
-            if (event.isPrimary && event.button === 0) event.preventDefault();
+            // Keep the composer focused and retain the press if its layout moves.
+            if (!event.isPrimary || event.button !== 0) return;
+            event.preventDefault();
+            if (event.pointerType === "mouse") {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }
           }}
           onClick={onRemove}
           title="Remove this link"

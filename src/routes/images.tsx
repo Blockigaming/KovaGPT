@@ -381,7 +381,7 @@ function ImagesPage() {
   const { isLoaded, isSignedIn, user } = useUser();
   const userKey = (user as { id?: string } | null)?.id ?? null;
   const [settings, setSettings] = useNovaSettings(userKey, isLoaded);
-  const [sidebarOpen, setSidebarOpen, , sidebarIsDrawer] = useSidebarPreference();
+  const [sidebarOpen, setSidebarOpen, sidebarReady, sidebarIsDrawer] = useSidebarPreference();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<string | undefined>(undefined);
   const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -863,6 +863,7 @@ function ImagesPage() {
     <div
       className="kova-app-shell kova-images-workspace flex h-dvh w-full bg-background text-foreground"
       data-ui="modern"
+      data-sidebar-ready={sidebarReady && isLoaded}
     >
       <Sidebar
         conversations={[]}
@@ -889,7 +890,8 @@ function ImagesPage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setSidebarOpen((v) => !v)}
+              onClick={() => setSidebarOpen(true)}
+              disabled={!sidebarReady || !isLoaded}
               className="mr-1 flex items-center justify-center transition hover:bg-accent"
               aria-label="Toggle sidebar"
             >

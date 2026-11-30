@@ -50,15 +50,16 @@ export async function composerResourceTrigger(
 }
 
 export async function revealSidebar(page: Page) {
+  // Hydration alone does not settle the authenticated workspace shell or its
+  // responsive preference. Never click a provisional opener during startup.
   await waitForKovaHydration(page);
-  // Hydration can finish before authentication and the sidebar preference settle.
-  // Do not click a guest opener that is about to be replaced by the signed-in rail.
   await expect(page.locator("[data-sidebar-ready]")).toHaveAttribute("data-sidebar-ready", "true");
+  await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
   const sidebar = page.locator("#kova-primary-navigation");
+  await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
   const navigation = page
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));
-  await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
   if ((await sidebar.getAttribute("data-state")) === "closed") {
     // Use the test's configured viewport rather than a transient media-query
     // reading during WebKit hydration. At exactly 1024 CSS pixels the desktop
@@ -76,18 +77,19 @@ export async function revealSidebar(page: Page) {
     // Wait for the correct opener or a restored open preference, rather than
     // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
     await expect
-      .poll(
-        async () =>
-          (await sidebar.getAttribute("data-state")) === "open" || (await trigger.isVisible()),
-      )
+      .poll(async () => {
+        const state = await sidebar.getAttribute("data-state");
+        return state === "open" || (await trigger.isVisible());
+      })
       .toBe(true);
     try {
-      if ((await sidebar.getAttribute("data-state")) === "closed")
+      if ((await sidebar.getAttribute("data-state")) === "closed") {
         await trigger.click({ timeout: 5_000 });
+      }
     } catch (error) {
       // A returning profile can open its saved sidebar while the click waits.
       // That transition already satisfies this helper; other failures still fail.
-      if ((await sidebar.getAttribute("data-state")) !== "open") throw error;
+      if (!(await navigation.isVisible())) throw error;
     }
   }
   await expect(sidebar).toHaveAttribute("data-state", "open");

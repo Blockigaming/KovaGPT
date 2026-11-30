@@ -8,7 +8,9 @@ import { createAcknowledgmentPolicy } from "./acknowledgments.mjs";
 const MAX_IN_FLIGHT = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
 const STATUS_CODES = {
+  400: "speech_invalid_request",
   401: "speech_unauthorized",
+  404: "speech_message_unavailable",
   403: "speech_not_eligible",
   409: "speech_message_not_synced",
   413: "speech_text_too_long",
@@ -95,6 +97,11 @@ export function createStreamingVoicePlayback({
   let writeChain = Promise.resolve();
   let startedAt = 0;
   let drainAck = null;
+  let recoverableFailure = false;
+  let firstAudio = Promise.resolve(false);
+  let resolveFirstAudio = null;
+  let firstAudioTimer = null;
+  let drainTimer = null;
 
   // The clip's due time depends on the reason, which may be learned after begin().
   const arm = () => {
@@ -108,6 +115,11 @@ export function createStreamingVoicePlayback({
 
   const fail = (code) => {
     if (!live) return;
+    // Never retry authorization, plan, or quota denials, or repeat audio
+    // that may already have been played. Only an early transport/sink failure
+    // can be recovered using the independently signed complete reply.
+    recoverableFailure =
+      !realAudioReady && ["speech_unavailable", "speech_playback_failed"].includes(code);
     stop(false);
     onState("error", code);
   };
@@ -178,6 +190,12 @@ export function createStreamingVoicePlayback({
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);
+          if (live && resolveFirstAudio) {
+            clearTimer(firstAudioTimer);
+            firstAudioTimer = null;
+            resolveFirstAudio(true);
+            resolveFirstAudio = null;
+          }
           if (nextWrite === 0) markSubstantive();
         }
         if (!total) throw new Error("speech_unavailable");
@@ -265,6 +283,12 @@ export function createStreamingVoicePlayback({
   const stop = (silent = true) => {
     const was = live;
     live = false;
+    clearTimer(firstAudioTimer);
+    firstAudioTimer = null;
+    clearTimer(drainTimer);
+    drainTimer = null;
+    resolveFirstAudio?.(false);
+    resolveFirstAudio = null;
     clearTimer(timer);
     timer = null;
     controller?.abort();
@@ -286,6 +310,10 @@ export function createStreamingVoicePlayback({
       stop();
       controller = new AbortController();
       live = true;
+      recoverableFailure = false;
+      firstAudio = new Promise((resolve) => {
+        resolveFirstAudio = resolve;
+      });
       closed = false;
       ended = false;
       segments = [];
@@ -356,6 +384,13 @@ export function createStreamingVoicePlayback({
       timer = null;
       await new Promise((resolve) => {
         drainAck = resolve;
+        // A suspended browser audio clock must not hold the generated reply
+        // hostage. Stop a stuck acknowledgment without advancing the turn.
+        drainTimer = setTimer(() => {
+          if (!live) return;
+          stop(false);
+          onState("idle");
+        }, 5000);
         void writeChain
           .then(() => {
             if (live) return sink.end();
@@ -376,6 +411,20 @@ export function createStreamingVoicePlayback({
       }
       void pump();
       return true;
+    },
+    waitForFirstAudio() {
+      // The chat request's timeout is cleared once generation completes.
+      // Independently bound the wait for the first segment's audio.
+      if (live && resolveFirstAudio && firstAudioTimer === null) {
+        firstAudioTimer = setTimer(() => {
+          if (live && resolveFirstAudio)
+            fail(realAudioReady ? "speech_playback_failed" : "speech_unavailable");
+        }, 15000);
+      }
+      return firstAudio;
+    },
+    get recoverableFailure() {
+      return recoverableFailure;
     },
     stop: () => stop(true),
     /** The user spoke over Kova: stop now and record how long silencing took. */
