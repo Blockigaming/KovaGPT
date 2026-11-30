@@ -322,7 +322,7 @@
   padding: 8px 14px;
   min-height: 38px;
   border-radius: 999px;
-  color: var(--foreground);
+  color: var(--muted-foreground);
   font-size: 13px;
   transition:
     background 0.15s,
