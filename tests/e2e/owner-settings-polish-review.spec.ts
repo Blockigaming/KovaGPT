@@ -94,8 +94,44 @@ for (const theme of ["dark", "light"] as const) {
       await capture(`subscriptions-${name.toLowerCase()}`);
     }
 
+    // Exercise the connected-only directory with both verified and absent accounts.
+    await page.route("**/api/integrations/accounts", (route) =>
+      route.fulfill({ json: { configuredProviders: [], accounts: [] } }),
+    );
+    let googleConnected = false;
+    await page.route("**/api/google/status", (route) => {
+      const status = {
+        connected: googleConnected,
+        configured: true,
+        state: googleConnected ? "connected" : "disconnected",
+        has: {
+          gmail: googleConnected,
+          gmailWrite: false,
+          calendar: false,
+          calendarWrite: false,
+          drive: false,
+        },
+      };
+      const id = "77777777-7777-4777-8777-777777777777";
+      return route.fulfill({
+        json: {
+          ...status,
+          accounts: googleConnected ? [{ ...status, id, connectionRevision: 1 }] : [],
+          selectionRevision: 1,
+          selectedConnectionId: googleConnected ? id : null,
+          writeAccess: { gmail: false, calendar: false },
+        },
+      });
+    });
+    const empty = await open("connections");
+    await expect(empty.getByText("No verified connected connections.")).toBeVisible();
+    await expect(empty.locator(".spec400-plugin-logo")).toHaveCount(0);
+    googleConnected = true;
     const connections = await open("connections");
     const logos = connections.locator(".spec400-plugin-logo img");
+    await expect(logos).toHaveCount(1);
+    await expect(connections.getByText("Gmail", { exact: true })).toBeVisible();
+    await expect(connections.getByText("Verified & Connected", { exact: true })).toBeVisible();
     await expect(logos.first()).toBeVisible();
     await expect
       .poll(() => logos.first().evaluate((node: HTMLImageElement) => node.naturalWidth))

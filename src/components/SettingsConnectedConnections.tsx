@@ -74,11 +74,9 @@ export function SettingsConnectedConnections({
             key={entry.connector.id}
             className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted/40 p-3"
           >
-            {entry.brandAsset.src ? (
-              <img src={entry.brandAsset.src} alt="" className="h-8 w-8 shrink-0 object-contain" />
-            ) : (
-              <Plug aria-hidden="true" className="h-8 w-8 shrink-0" />
-            )}
+            <span className="spec400-plugin-logo" data-logo={entry.connector.id} aria-hidden="true">
+              {entry.brandAsset.src ? <img src={entry.brandAsset.src} alt="" /> : <Plug />}
+            </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{entry.connector.label}</div>
               <div className="text-xs text-muted-foreground">Verified &amp; Connected</div>
