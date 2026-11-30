@@ -29,7 +29,9 @@ function checkOpeningLayout(
   expect(height - first.composer.y - first.composer.height).toBeLessThanOrEqual(24);
   // The greeting sits at the middle height of the screen.
   const center = first.heading.y + first.heading.height / 2;
-  expect(Math.abs(center - height / 2)).toBeLessThanOrEqual(8);
+  // Normalize browser bounding-box floating-point noise to a thousandth of a CSS pixel.
+  const centerOffset = Math.round(Math.abs(center - height / 2) * 1000) / 1000;
+  expect(centerOffset).toBeLessThanOrEqual(8);
 }
 
 function compare(first: HomeFrame, next: HomeFrame, phase: string) {

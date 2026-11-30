@@ -1,16 +1,15 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { PUBLICATION_BY_KEY, publicationKey } from "@/lib/publications";
 import { PublicDetailPageView, PublicPageView } from "@/components/public/PublicSite";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import { ReviewWorkspace } from "@/components/public/ReviewWorkspace";
-import { findReviewPage } from "@/lib/review-page-content";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH } from "@/lib/public-website-catalog.mjs";
 import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
 export const Route = createFileRoute("/$section/$articleSlug")({
   loader: async ({ params }) => {
-    const key = publicationKey(params.section, params.articleSlug);
+    const key = `${params.section}/${params.articleSlug}`;
     const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(`/${key}`);
     if (websitePage) return { kind: "website" as const, item: websitePage };
+    const { findReviewPage } = await import("@/lib/review-page-content");
     const reviewPage = findReviewPage(key);
     if (reviewPage) return { kind: "review" as const, item: reviewPage };
     const aliases: Record<string, string> = {
@@ -29,6 +28,7 @@ export const Route = createFileRoute("/$section/$articleSlug")({
       "api/changelog": "/changelog",
     };
     if (aliases[key]) throw redirect({ to: aliases[key] as never, replace: true });
+    const { PUBLICATION_BY_KEY } = await import("@/lib/publications");
     const publication = PUBLICATION_BY_KEY.get(key);
     if (publication) return { kind: "publication" as const, item: publication };
     if (params.section === "form") {

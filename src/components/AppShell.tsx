@@ -76,6 +76,7 @@ export function AppShell({
         finances: "Finances",
         settings: "Settings",
         images: "Images",
+        inbox: "Inbox",
         profile: "Profile",
         billing: "Subscriptions",
         help: "Help",
