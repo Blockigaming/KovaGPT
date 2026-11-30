@@ -30,7 +30,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -476,7 +476,7 @@
   overflow: hidden;
   padding: 0 8px 12px;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -604,7 +604,7 @@ button.kova-sidebar-scrim {
     width: var(--kova-sidebar-drawer-width);
     min-width: 0;
     max-width: calc(100vw - 24px);
-    border-radius: 0 24px 24px 0;
+    border-radius: 0;
   }
   .kova-sidebar[data-kova-core-sidebar][data-state="closed"] {
     --sidebar-motion: 200ms;
@@ -1152,4 +1152,10 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
   .kova-sidebar :is(.kova-chat-options, .kova-chat-quick-pin) {
     opacity: 1;
   }
+}
+
+/* The drawer header and footer inherit the actual selected sidebar palette. */
+.kova-sidebar[data-kova-core-sidebar] > .kova-sidebar-inner,
+.kova-sidebar[data-kova-core-sidebar] :is(.kova-sidebar-header, .kova-sidebar-footer) {
+  background-color: var(--sidebar);
 }

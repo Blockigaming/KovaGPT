@@ -31,12 +31,9 @@
   .kova-assistant section.kova-empty-chat > .kova-empty-chat-content > .kova-empty-composer {
     margin-block-start: auto;
   }
-  /* With the keyboard open the greeting centers in the space above the composer. */
-  .kova-assistant[data-keyboard-open="true"] .kova-empty-chat-content .kova-greeting {
-    position: static;
-    translate: none;
-    margin-block: auto;
-    pointer-events: auto;
+  /* Remove the entire welcome group when the keyboard opens. */
+  .kova-assistant[data-keyboard-open="true"] .kova-empty-chat-content > .kova-greeting {
+    display: none;
   }
   .kova-assistant .kova-empty-chat .kova-greeting h1 {
     display: flex;
@@ -216,14 +213,15 @@
       ):not(:where(.kova-profile-menu))
   ) {
     position: fixed !important;
-    inset: 0 !important;
-    transform: none !important;
-    margin: auto !important;
+    inset: 0 0 auto !important;
+    top: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) !important;
+    transform: translateY(-50%) !important;
+    margin: 0 auto !important;
     width: max-content !important;
     height: max-content !important;
     min-width: 0 !important;
     max-width: calc(100vw - 2rem) !important;
-    max-height: calc(100dvh - 2rem) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2rem) !important;
   }
   [data-radix-popper-content-wrapper]
     > :is(
@@ -233,6 +231,8 @@
       [role="menu"],
       [role="listbox"]
     ):not(:where(.kova-profile-menu)) {
+    border: 0;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2rem);
     box-shadow:
       0 0 0 100vmax rgb(0 0 0 / 0.4),
       var(--shadow-floating);
@@ -248,12 +248,12 @@
   /* Voice dialog: centered card, not a full-height bottom sheet */
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
-    top: 50%;
+    top: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2);
     bottom: auto;
     width: calc(100% - 2rem);
     height: auto;
-    max-height: calc(100dvh - 2rem) !important;
-    border-bottom: 1px solid var(--border);
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2rem) !important;
+    border: 0;
   }
 }
 
@@ -263,7 +263,7 @@
 }
 @media (width < 768px) {
   [data-sonner-toaster][data-y-position="top"] {
-    top: 50% !important;
+    top: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) !important;
     bottom: auto !important;
     transform: none !important;
   }

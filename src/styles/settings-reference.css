@@ -971,3 +971,41 @@
   height: 25px;
   object-fit: contain;
 }
+
+/* Shared phone insets, visible-viewport scrolling, and preference controls. */
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+  .kova-settings-reference
+    :is(.kova-settings-sidebar, .kova-settings-content, .kova-settings-content-header) {
+    background-color: var(--settings-surface);
+  }
+  .kova-settings-reference .kova-settings-content.mobile-content {
+    min-height: 0;
+    flex: 1 1 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 76px 20px;
+  }
+  .kova-settings-reference .kova-settings-sidebar {
+    padding-inline: max(var(--settings-inset), var(--safe-left, 0px))
+      max(var(--settings-inset), var(--safe-right, 0px));
+  }
+  .kova-settings-reference .kova-settings-mobile-intro,
+  .kova-settings-reference .kova-settings-content > [role="tabpanel"] {
+    padding-inline: var(--settings-inset);
+  }
+  .kova-settings-reference .kova-settings-content :is(button[role="combobox"], select) {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: none;
+    text-align: start;
+  }
+  .kova-settings-reference .kova-settings-content button[role="combobox"] > svg:last-child {
+    display: block;
+    flex: none;
+    opacity: 0.7;
+  }
+  :root[data-kova-keyboard] .kova-settings-reference .kova-settings-content > [role="tabpanel"],
+  :root[data-kova-keyboard] .kova-settings-reference .kova-settings-sidebar {
+    padding-bottom: 20px;
+  }
+}

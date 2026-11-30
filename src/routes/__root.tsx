@@ -384,7 +384,25 @@ function RootThemeManager() {
     scheme.addEventListener("change", syncSystemTheme);
     const phoneTheme = window.matchMedia(PHONE_THEME_QUERY);
     phoneTheme.addEventListener("change", syncThemeColor);
+    let frame = 0;
+    const scheduleSurfaceColor = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncThemeColor();
+      });
+    };
+    const surfaceObserver = new MutationObserver(scheduleSurfaceColor);
+    surfaceObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-state", "aria-hidden", "style"],
+    });
+    scheduleSurfaceColor();
     return () => {
+      surfaceObserver.disconnect();
+      cancelAnimationFrame(frame);
       scheme.removeEventListener("change", syncSystemTheme);
       phoneTheme.removeEventListener("change", syncThemeColor);
     };

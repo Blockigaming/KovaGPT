@@ -250,27 +250,27 @@ test("a transient device failure recovers without displaying an error or requiri
   await owned;
 });
 
-test("persistent initialization failures surface a warning only after bounded retries", async () => {
+test("initialization retries quietly past the old cutoff until storage returns", async () => {
   const h = harness();
   let attempts = 0;
   h.context.createChatHistoryController = () => ({
     initialize: async () => {
       attempts++;
-      throw new Error("chat_history_device_unavailable");
+      if (attempts <= 6) throw new Error("chat_history_device_unavailable");
     },
   });
   const owned = h.acquire({ name: "kova-chat-history:owner-a" });
   await flush();
-  for (const delay of [250, 750, 1500]) {
+  for (const delay of [250, 750, 1500, 3000, 5000, 5000]) {
     assert.deepEqual(h.events, ["connecting"]);
     const retry = [...h.retryTimers.values()][0];
     assert.equal(retry.delay, delay);
     retry.callback();
     await flush();
   }
-  assert.equal(attempts, 4);
-  assert.equal(h.view.writable, false);
-  assert.deepEqual(h.events, ["connecting", "device_error"]);
+  assert.equal(attempts, 7);
+  assert.equal(h.view.writable, true);
+  assert.deepEqual(h.events, ["connecting"]);
   assert.equal(h.retryTimers.size, 0);
   h.lifetime.abort();
   await owned;

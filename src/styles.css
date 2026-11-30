@@ -1618,8 +1618,8 @@ body {
   }
 }
 
-/* Phone dialogs start below the safe area and follow the visible viewport
-   when the keyboard is open. Docked and full-height workspaces own their bounds. */
+/* Center phone dialogs in the visible viewport. Docked and full-height
+   workspaces own their bounds. */
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   body
     :is(
@@ -1634,8 +1634,9 @@ body {
       .kova-result-dialog
     ) {
     --kova-popup-top-gap: max(16px, env(safe-area-inset-top));
-    top: calc(var(--kova-visible-top, 0px) + var(--kova-popup-top-gap));
-    translate: -50% 0;
+    top: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2);
+    translate: -50% -50%;
+    border: 0;
     max-height: calc(
       var(--kova-visible-height, 100dvh) - var(--kova-popup-top-gap) -
         max(16px, env(safe-area-inset-bottom))
@@ -1676,6 +1677,7 @@ body {
     top: var(--kova-visible-top, 0px);
     bottom: auto;
     height: var(--kova-visible-height);
+    max-height: var(--kova-visible-height);
     translate: none;
   }
 }
@@ -2092,4 +2094,12 @@ body {
   ) !important;
   outline-offset: -2px !important;
   box-shadow: none !important;
+}
+
+/* Browser chrome and overscroll follow the open mobile surface. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  html,
+  body {
+    background-color: var(--kova-chrome-background, var(--background));
+  }
 }
