@@ -88,6 +88,7 @@ function fixture(options = {}) {
     drawerRef: { current: null },
     onNew: () => calls.push(["new"]),
     onToggle: () => calls.push(["toggle"]),
+    onExpand: undefined,
     onOpenWorkspaceSearch: () => calls.push(["search"]),
     setSearchOpen: (value) =>
       calls.push(["local-search", typeof value === "function" ? value(false) : value]),
@@ -444,4 +445,11 @@ test("rail geometry has a single shared owner and expands touch controls without
   assert.equal(property(touch, "min-height"), "44px");
   dialog.walkRules((rule) => assert.ok(!rule.selector.includes(".kova-sidebar-rail")));
   assert.equal(fixture().find("Collapsed navigation").props["aria-label"], "Collapsed navigation");
+});
+
+test("collapsed rail explicitly opens rather than toggling a restored sidebar closed", () => {
+  let open = true;
+  const f = fixture({ onExpand: () => (open = true), onToggle: () => (open = !open) });
+  f.find("Expand sidebar").props.onClick({ detail: 1 });
+  assert.equal(open, true);
 });

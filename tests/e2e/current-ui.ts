@@ -50,6 +50,9 @@ export async function composerResourceTrigger(
 }
 
 export async function revealSidebar(page: Page) {
+  await waitForKovaHydration(page);
+  // The home shell may hydrate before its account and sidebar preference are ready.
+  await expect(page.locator('.kova-assistant[data-sidebar-ready="false"]')).toHaveCount(0);
   const navigation = page
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));

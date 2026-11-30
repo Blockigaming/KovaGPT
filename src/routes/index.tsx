@@ -3310,6 +3310,10 @@ function KovaGPT() {
         onRename={(id, title) => historyAction({ kind: "rename", id, title })}
         open={showSidebar}
         workspaceSearchOpen={commandOpen}
+        onExpand={() => {
+          readingAnchorControllerRef.current?.capture();
+          setSidebarOpen(true);
+        }}
         onToggle={() => {
           readingAnchorControllerRef.current?.capture();
           setSidebarOpen((v) => !v);
