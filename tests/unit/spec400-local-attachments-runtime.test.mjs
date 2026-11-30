@@ -1,5 +1,7 @@
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -97,6 +99,13 @@ function fixture(
   };
   const react = {
     useImperativeHandle() {},
+    useCallback(callback, dependencies) {
+      const index = cursor++;
+      const previous = hooks[index];
+      if (!previous || dependencies.some((value, i) => !Object.is(value, previous.dependencies[i])))
+        hooks[index] = { callback, dependencies };
+      return hooks[index].callback;
+    },
     useRef(value) {
       const index = cursor++;
       hooks[index] ??= { current: value };
@@ -151,6 +160,7 @@ function fixture(
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
     "@/lib/localization": { t: (text) => text },
     "@/lib/link-preview.mjs": linkPreview,
+    "@/lib/voice/webaudio-sink.mjs": webAudioSink,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
@@ -168,6 +178,7 @@ function fixture(
     },
     "@/lib/composer-local-attachments.mjs": localAttachments,
     "@/lib/composer-keyboard-inset.mjs": keyboardInset,
+    "@/lib/kova-native": kovaNative,
     "@/lib/document-extraction/pdf-metadata.mjs": pdfMetadata,
     "@/lib/composer-preferences": { useSharedSendOnEnter: () => true },
     "@/lib/limits": {
@@ -204,6 +215,7 @@ function fixture(
     "ComposerPluginList",
   ])
     modules[`@/components/${name}`] = { [name]: name };
+  modules["@/components/HomeAutocompleteHost"] = { default: () => null };
   modules["@/components/ComposerPluginList"].useComposerPluginConnections = () => ({});
   modules["@/lib/conversation-limits.mjs"] = {};
   modules["@/lib/preload-conversation-view"] = {};

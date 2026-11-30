@@ -325,22 +325,21 @@ function ProjectChatPage() {
     setSending(true);
 
     let assistant = "";
-    let assistantFollowups: string[] = [];
     let responseCompleted = false;
     let browserRejected = false;
     let assistantSources: ResponseSource[] | undefined;
+    let assistantFollowups: string[] = [];
     const responseMessage = (): ProjectChatMessage => ({
       role: "assistant",
       content: assistant,
-      ...(assistantFollowups.length ? { followups: assistantFollowups } : {}),
       ...(assistantSources ? { sources: assistantSources } : {}),
+      ...(assistantFollowups.length ? { followups: assistantFollowups } : {}),
     });
     try {
       const response = await authFetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Kova-Response-Followups": "1",
           "Idempotency-Key": crypto.randomUUID(),
         },
         signal: controller.signal,
@@ -383,7 +382,9 @@ function ProjectChatPage() {
           }
         },
       });
-      ({ content: assistant, followups: assistantFollowups } = extractResponseFollowups(assistant));
+      const reply = extractResponseFollowups(assistant);
+      assistant = reply.content;
+      assistantFollowups = reply.followups;
       responseCompleted = true;
     } catch (error) {
       if (isCurrent() && !isAbortError(error)) {

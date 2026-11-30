@@ -1,3 +1,17 @@
+import { classifyVoiceDelay, createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
+import { createBargeInDetector } from "../../src/lib/voice/barge-in.mjs";
+import {
+  createStreamingVoicePlayback,
+  parseVoiceSegment,
+  predictedDelay,
+} from "../../src/lib/voice/streaming-playback.mjs";
+import { createVoiceLatencyTracker } from "../../src/lib/voice/voice-latency.mjs";
+import {
+  createWebAudioSegmentSink,
+  primeVoiceAudio,
+  supportsStreamingMp3,
+} from "../../src/lib/voice/webaudio-sink.mjs";
+import * as voicePcm from "../../src/lib/voice-pcm.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -108,6 +122,7 @@ function fixture(initial = {}, options = {}) {
   const audioContexts = [];
   const storage = options.storage ?? new Map();
   const listeners = new Map();
+  const fakeDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const fakeWindow = {
     get localStorage() {
       if (options.storageUnavailable) throw new Error("Storage getter denied");
@@ -159,9 +174,9 @@ function fixture(initial = {}, options = {}) {
       content: "A completed reply.",
     },
     onTranscript: (value) => submitted.push(value),
-    onVoiceSubmit: (value, signal) => {
+    onVoiceSubmit: (value, signal, realtime, events) => {
       const pending = deferred();
-      voiceSubmissions.push({ value, signal, ...pending });
+      voiceSubmissions.push({ value, signal, realtime, events, ...pending });
       return pending.promise;
     },
     onOpenChange: (value) => closed.push(value),
@@ -227,6 +242,12 @@ function fixture(initial = {}, options = {}) {
     }
     emit(size = 16) {
       this.ondataavailable?.({ data: new Blob([new Uint8Array(size)], { type: this.mimeType }) });
+    }
+    pause() {
+      this.state = "paused";
+    }
+    resume() {
+      this.state = "recording";
     }
     stop() {
       this.state = "inactive";
@@ -302,6 +323,29 @@ function fixture(initial = {}, options = {}) {
       safeBrowserStorage: (area) => principalStorage.safeBrowserStorage(area, fakeWindow),
     },
     "@/lib/voice/speech-pause.mjs": { createVoiceSilenceGate },
+    "@/lib/voice/acknowledgments.mjs": { classifyVoiceDelay, createAckCache },
+    "@/lib/voice/barge-in.mjs": { createBargeInDetector },
+    "@/lib/voice/streaming-playback.mjs": {
+      createStreamingVoicePlayback: options.streamingPlayback ?? createStreamingVoicePlayback,
+      parseVoiceSegment,
+      predictedDelay,
+    },
+    "@/lib/voice/voice-latency.mjs": { createVoiceLatencyTracker },
+    "@/lib/voice/webaudio-sink.mjs": {
+      createWebAudioSegmentSink,
+      primeVoiceAudio,
+      supportsStreamingMp3: options.streamingPlayback ? () => true : supportsStreamingMp3,
+    },
+    "@/lib/voice-pcm.mjs": voicePcm,
+    "@/lib/kova-native": {
+      KOVA_NATIVE_AUDIO_INTERRUPTION: "kova-native-audio-interruption",
+      nativeDictationHandler: () => undefined,
+      nativeKovaPlatform: () => options.nativePlatform ?? null,
+      sendNativeKovaMessage: (message) => {
+        options.nativeMessages?.push(message);
+        return true;
+      },
+    },
     "@/lib/voice-recording": {
       prepareVoiceRecording(blob, { signal }) {
         const pending = deferred();
@@ -315,6 +359,9 @@ function fixture(initial = {}, options = {}) {
       createSpeechPlayback,
       stopActiveSpeechPlayback,
       createBrowserSpeechSink(options) {
+        return modules["@/lib/speech-playback.mjs"].createReadAloudSpeechSink(options);
+      },
+      createReadAloudSpeechSink(options) {
         const sink = {
           options,
           writes: [],
@@ -379,6 +426,7 @@ function fixture(initial = {}, options = {}) {
     File,
     FormData,
     Error,
+    performance: { now: () => fakeNow },
     Date: class extends Date {
       static now() {
         return fakeNow;
@@ -391,6 +439,7 @@ function fixture(initial = {}, options = {}) {
     TextEncoder,
     console,
     window: fakeWindow,
+    document: fakeDocument,
     CustomEvent: class {
       constructor(type, { detail }) {
         this.type = type;
@@ -458,21 +507,16 @@ function fixture(initial = {}, options = {}) {
     return found.props;
   }
   function trackStream() {
-    const tracks = [
-      {
+    const tracks = [0, 1].map(() =>
+      Object.assign(new EventTarget(), {
+        enabled: true,
         stopped: 0,
         stop() {
           this.stopped++;
         },
-      },
-      {
-        stopped: 0,
-        stop() {
-          this.stopped++;
-        },
-      },
-    ];
-    return { tracks, getTracks: () => tracks };
+      }),
+    );
+    return { tracks, getTracks: () => tracks, getAudioTracks: () => tracks };
   }
   render();
   return {
@@ -494,6 +538,10 @@ function fixture(initial = {}, options = {}) {
     storageReads,
     dispatched,
     dispatch: (event) => fakeWindow.dispatchEvent(event),
+    setVisibility(visibility) {
+      fakeDocument.visibilityState = visibility;
+      fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    },
     // Voice choice lives in Settings only; the composer must never render a picker.
     hasVoicePicker: () =>
       nodes(tree).some((node) => node.type === "Select" || node.type === "SelectTrigger"),
@@ -507,6 +555,14 @@ function fixture(initial = {}, options = {}) {
       fakeNow = now;
       for (const timer of [...timers.values()]) {
         if (timer.interval && timer.delay === 100) timer.callback();
+      }
+      await flush();
+    },
+    async bargeInAt(rms, now) {
+      fakeRms = rms;
+      fakeNow = now;
+      for (const timer of [...timers.values()]) {
+        if (timer.interval && timer.delay === 40) timer.callback();
       }
       await flush();
     },
@@ -1574,6 +1630,110 @@ for (const change of [
   });
 }
 
+test("iOS Voice lets an active reply finish while hidden without reopening the microphone", async () => {
+  const nativeMessages = [];
+  const f = fixture({ mode: "voice" }, { nativePlatform: "ios", nativeMessages });
+  const { speech, sink } = await voiceReply(f);
+  const lease = nativeMessages[0];
+  assert.equal(lease.action, "voice-reply-begin");
+  assert.match(lease.id, /^[a-f0-9-]{36}$/u);
+  f.setVisibility("hidden");
+  assert.equal(speech.init.signal.aborted, false);
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(nativeMessages.at(-1).action, "voice-reply-end");
+  assert.equal(nativeMessages.at(-1).id, lease.id);
+  f.setVisibility("visible");
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  f.unmount();
+});
+
+test("Android background lifecycle keeps a submitted reply and prevents microphone restart", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android" });
+  const { speech, sink } = await voiceReply(f);
+  f.dispatch({ type: "kova-native-background" });
+  assert.equal(speech.init.signal.aborted, false);
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  f.unmount();
+});
+
+test("Android Voice continues while its foreground service runs and stops with its notification", async () => {
+  const nativeMessages = [];
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android", nativeMessages });
+  const { sink } = await voiceReply(f);
+  const service = nativeMessages.find((message) => message.action === "android-voice-start");
+  assert.ok(service);
+  f.dispatch({ type: "kova-android-voice-service", detail: { id: service.id, running: true } });
+  f.dispatch({ type: "kova-native-background" });
+  f.setVisibility("hidden");
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 2);
+  const stream = f.trackStream();
+  f.microphoneRequests[1].resolve(stream);
+  await f.flush();
+  f.dispatch({ type: "kova-android-voice-service", detail: { id: service.id, running: false } });
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.equal(f.voiceSubmissions.length, 1);
+  f.unmount();
+});
+
+test("native Voice stops active microphone capture when hidden", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "ios" });
+  await f.ready();
+  await f.click("Start");
+  const stream = f.trackStream();
+  f.microphoneRequests[0].resolve(stream);
+  await f.flush();
+  f.setVisibility("hidden");
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.equal(f.voiceSubmissions.length, 0);
+  f.unmount();
+});
+
+test("native audio interruption releases the microphone without submitting a turn", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android" });
+  await f.ready();
+  await f.click("Start");
+  const stream = f.trackStream();
+  f.microphoneRequests[0].resolve(stream);
+  await f.flush();
+  f.dispatch({ type: "kova-native-audio-interruption" });
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.match(f.text(), /Audio was interrupted/);
+  assert.equal(f.voiceSubmissions.length, 0);
+});
+
+test("mobile Voice mutes capture, resumes it explicitly, and handles a disconnected input", async () => {
+  const f = fixture({ mode: "voice" });
+  await f.ready();
+  await f.click("Start");
+  const stream = await f.acquire();
+  const recorder = f.recorders.at(-1);
+  await f.click("Mute microphone");
+  assert.equal(recorder.state, "paused");
+  assert.ok(stream.tracks.every((track) => !track.enabled));
+  assert.equal(f.control("Unmute microphone")["aria-pressed"], true);
+  assert.match(f.text(), /Microphone muted/);
+
+  await f.click("Unmute microphone");
+  assert.equal(recorder.state, "recording");
+  assert.ok(stream.tracks.every((track) => track.enabled));
+  stream.tracks[0].dispatchEvent(new Event("ended"));
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped));
+  assert.match(f.text(), /The microphone disconnected/);
+  assert.equal(f.voiceSubmissions.length, 0);
+  assert.equal(f.requests.length, 1, "An interrupted capture never starts transcription");
+  f.unmount();
+});
+
 test("Voice Stop cancels pending microphone and transcription without late submission", async () => {
   const pending = fixture({ mode: "voice" });
   await pending.ready();
@@ -1873,4 +2033,122 @@ test("canceling inline dictation rejects late microphone access and stops all ac
   assert.equal(f.requests.length, 1, "cancelled capture cannot upload audio");
   assert.deepEqual(f.closed, [false]);
   f.unmount();
+});
+
+test("a slow greeting can play an acknowledgment and signed reply while its own chat stream is active", async () => {
+  let fireAck;
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn({ onListening }) {
+        onListening();
+        return "Hello?";
+      },
+      streamingPlayback: (opts) =>
+        createStreamingVoicePlayback({
+          ...opts,
+          ackCache: {
+            async get() {
+              return { bytes: new Uint8Array([1, 2, 3]), durationMs: 200 };
+            },
+          },
+          setTimer(fn) {
+            fireAck = fn;
+            return 1;
+          },
+          clearTimer() {},
+        }),
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    assert.equal(f.voiceSubmissions.length, 1);
+    const submission = f.voiceSubmissions[0];
+    assert.equal(submission.realtime, true);
+    assert.equal(submission.value, "Hello?");
+    await f.update({ isStreaming: true });
+    fireAck();
+    await f.flush();
+    const sink = f.playbackSinks[0];
+    assert.equal(sink.writes.length, 1, "slow greetings may receive feedback");
+    assert.equal(submission.signal.aborted, false);
+    submission.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Hi, how can I help you today?",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    assert.equal(speech.url, "/api/speech");
+    assert.equal(JSON.parse(speech.init.body).mode, "live-segment");
+    speech.resolve(
+      new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    assert.equal(sink.writes.length, 2, "substantive speech starts before chat completes");
+    submission.resolve(savedVoiceReply({ content: "Hi, how can I help you today?" }));
+    await f.flush();
+    assert.equal(sink.ended, 1, "speaking does not invalidate the owned chat request");
+    assert.equal(submission.signal.aborted, false);
+    assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
+    await f.update({ isStreaming: false });
+  } finally {
+    f.unmount();
+  }
+});
+
+test("speaking over a live reply cancels its chat and audio, then reuses the microphone", async () => {
+  const listening = [];
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn(options) {
+        listening.push(options);
+        options.onListening();
+        if (listening.length === 1) return "Hello";
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+            once: true,
+          });
+        });
+      },
+      streamingPlayback: createStreamingVoicePlayback,
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    const turn = f.voiceSubmissions[0];
+    await f.update({ isStreaming: true });
+    turn.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is the answer.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    speech.resolve(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    const microphone = await f.acquire();
+    const start = Date.now();
+    await f.bargeInAt(0.4, start + 500);
+    await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, true);
+    assert.equal(speech.init.signal.aborted, true);
+    assert.ok(f.playbackSinks[0].disposed > 0);
+    assert.equal(listening.length, 1, "wait for the cancelled chat state to settle");
+    turn.resolve(savedVoiceReply());
+    await f.update({ isStreaming: false });
+    assert.equal(listening.length, 2);
+    assert.equal(listening[1].stream, microphone);
+    assert.equal(f.microphoneRequests.length, 1, "no second microphone permission request");
+    assert.equal(f.requests.length, 2, "old reply cannot restart synthesis");
+  } finally {
+    f.unmount();
+  }
 });

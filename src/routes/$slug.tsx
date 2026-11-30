@@ -1,5 +1,4 @@
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
-import { PUBLICATIONS, PUBLICATION_SECTIONS } from "@/lib/publications";
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
@@ -12,7 +11,6 @@ import {
   type SupportedLocale,
 } from "@/lib/locales";
 import { ReviewDirectory, ReviewWorkspace } from "@/components/public/ReviewWorkspace";
-import { findReviewPage } from "@/lib/review-page-content";
 import { PUBLIC_WEBSITE_ROUTE_BY_PATH } from "@/lib/public-website-route-index.mjs";
 import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
 import { ArrowRight } from "lucide-react";
@@ -278,6 +276,7 @@ export const Route = createFileRoute("/$slug")({
       imagine: "/images",
     };
     if (aliases[params.slug]) throw redirect({ to: aliases[params.slug] as never, replace: true });
+    const { findReviewPage } = await import("@/lib/review-page-content");
     const reviewPage = findReviewPage(params.slug);
     if (reviewPage) return { kind: "review" as const, item: reviewPage };
     if (params.slug === "scheduled") throw redirect({ to: "/scheduled-tasks", replace: true });
@@ -298,6 +297,7 @@ export const Route = createFileRoute("/$slug")({
     }
     if (item?.review) throw notFound();
     if (item) return { kind: "page" as const, item, related: RELATED_PAGES.get(item.slug) ?? [] };
+    const { PUBLICATIONS, PUBLICATION_SECTIONS } = await import("@/lib/publications");
     if ((PUBLICATION_SECTIONS as readonly string[]).includes(params.slug))
       return {
         kind: "index" as const,

@@ -10,7 +10,9 @@ import {
 import { waitForKovaHydration } from "./hydration";
 
 const projects = new Set(["phone-320x700", "phone-390x844", "tablet-1024x768", "desktop-1440x900"]);
-test.beforeEach(({ page: _page }, info) => test.skip(!projects.has(info.project.name)));
+test.beforeEach(({ page: _page }, info) => {
+  test.skip(!projects.has(info.project.name) && !info.title.includes("Pages drawer"));
+});
 
 async function contained(page: Page, surface: Locator) {
   await expect(surface).toBeVisible();
@@ -112,6 +114,7 @@ for (const theme of ["light", "dark"] as const) {
       // Phones open the Settings home list; open a section to get its header.
       await chooseSettingsSection(page, "General");
     }
+    await chooseSettingsSection(page, "General");
     await contained(page, modal);
     const heading = modal.locator(".kova-settings-content-header h2");
     await expect(heading).toBeInViewport({ ratio: 1 });
@@ -212,11 +215,18 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/apps$/u);
   });
 
-  test(`${theme}: Sources drawer stays docked inside the viewport and scrolls long local evidence`, async ({
-    page,
-  }, info) => {
+  test(`${theme}: Pages drawer fits all viewports`, async ({ page }, info) => {
     await fixture(page, theme, true);
     let requests = 0;
+    const suggestions = [
+      "Compare the evidence with a second independent account of the same topic",
+      "Explain the most important limitations of the available evidence",
+    ];
+    const reply =
+      "Read [the synthetic source](https://example.invalid/review/1)." +
+      "\n```kova-followups\n" +
+      JSON.stringify(suggestions) +
+      "\n```";
     const sources = Array.from({ length: 12 }, (_, index) => ({
       id: `local-source-${index + 1}`,
       title: `Synthetic source ${index + 1}`,
@@ -233,7 +243,7 @@ for (const theme of ["light", "dark"] as const) {
         contentType: "text/event-stream",
         body: [
           `data: ${JSON.stringify({ choices: [{ delta: { kind: "web_sources", sources } }] })}\n\n`,
-          `data: ${JSON.stringify({ choices: [{ delta: { content: "Read [the synthetic source](https://example.invalid/review/1)." } }] })}\n\n`,
+          `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\n`,
           "data: [DONE]\n\n",
         ].join(""),
       });
@@ -249,13 +259,42 @@ for (const theme of ["light", "dark"] as const) {
       exact: true,
     });
     await expect(citation).toBeVisible();
+    const pill = page.getByRole("button", { name: "12 Sources", exact: true });
+    const followups = page.getByRole("navigation", { name: "Suggested follow-ups" });
+    await pill.scrollIntoViewIfNeeded();
+    await contained(page, pill);
+    await followups.scrollIntoViewIfNeeded();
+    await contained(page, followups);
+    await expect(followups.getByRole("button")).toHaveCount(2);
+    for (const suggestion of suggestions) {
+      const row = followups.getByRole("button", { name: suggestion, exact: true });
+      await row.scrollIntoViewIfNeeded();
+      await contained(page, row);
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({
+      path: info.outputPath(`response-followups-${theme}.png`),
+      animations: "disabled",
+      caret: "hide",
+    });
     await citation.click();
-    const drawer = page.getByRole("dialog", { name: "Sources", exact: true });
+    const drawer = page.getByRole("dialog", { name: "Pages", exact: true });
     await contained(page, drawer);
     const box = (await drawer.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width, 1);
-    expect(box.y).toBeCloseTo(0, 1);
-    await expect(drawer.getByRole("heading", { name: "Sources", exact: true })).toBeInViewport({
+    const sheet = await page.evaluate(() => {
+      const narrow = matchMedia("(max-width: 767px)").matches;
+      const landscape = matchMedia("(max-width: 1023px) and (max-height: 500px)").matches;
+      return narrow || (landscape && matchMedia("(pointer: coarse)").matches);
+    });
+    if (sheet) {
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.width).toBeCloseTo(page.viewportSize()!.width, 1);
+    } else {
+      expect(box.y).toBeCloseTo(0, 1);
+      expect(box.width).toBeLessThanOrEqual(420);
+    }
+    await expect(drawer.getByRole("heading", { name: "Pages", exact: true })).toBeInViewport({
       ratio: 1,
     });
     const close = drawer.getByRole("button", { name: "Close", exact: true });
@@ -265,14 +304,24 @@ for (const theme of ["light", "dark"] as const) {
     expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
-    const last = drawer.getByRole("heading", {
-      name: "Synthetic source 12",
-      exact: true,
-    });
+    const last = drawer.getByText("Synthetic source 12", { exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
     await usableClose(page, close);
     await focusStaysInside(page, drawer);
+    await last.click();
+    const warning = page.getByRole("dialog", { name: "You're leaving KovaGPT" });
+    await contained(page, warning);
+    await expect(warning).toHaveCSS("border-top-width", "0px");
+    await expect(warning.getByRole("button", { name: "Continue to site" })).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`external-warning-${theme}.png`),
+      animations: "disabled",
+      caret: "hide",
+    });
+    await warning.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(warning).toBeHidden();
+    await expect(drawer).toBeVisible();
     await page.screenshot({
       path: info.outputPath(`sources-contained-${theme}.png`),
       animations: "disabled",
@@ -281,6 +330,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(citation).toBeFocused();
+    await pill.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(pill).toBeFocused();
     expect(requests).toBe(1);
     expect(page.context().pages()).toHaveLength(1);
   });

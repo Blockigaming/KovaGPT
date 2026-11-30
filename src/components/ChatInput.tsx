@@ -1,4 +1,5 @@
 import { observeElementWidth } from "@/lib/observe-element-width";
+import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
 import { ChatOutputTemplates } from "./ChatOutputTemplates";
 import { t } from "@/lib/localization";
 import { chatOutputPrompt, type ChatOutputFormat } from "@/lib/chat-output-templates";
@@ -73,12 +74,14 @@ import { ComposerUploadAllowance } from "@/components/ComposerUploadAllowance";
 import { ComposerContextPanel } from "@/components/ComposerContextPanel";
 import { ComposerModelStatus } from "@/components/ComposerModelStatus";
 import { ComposerVoiceDialog } from "@/components/ComposerVoiceDialog";
+import { primeVoiceAudio } from "@/lib/voice/webaudio-sink.mjs";
 import type { ComposerVoiceSubmit, ComposerVoiceTurn } from "@/lib/composer-voice-turn";
 import { useUser, SignInButton } from "@/components/auth/ClerkSafe";
 import { useLibraryAttachmentAutoSave } from "@/hooks/use-library-attachment-auto-save";
 import { useLayout } from "@/hooks/use-mobile";
 import { composerKeyboardInset } from "@/lib/composer-keyboard-inset.mjs";
 import { useSharedSendOnEnter } from "@/lib/composer-preferences";
+import { KOVA_NATIVE_OPEN_VOICE, nativeKovaPlatform } from "@/lib/kova-native";
 
 import {
   lazy,
@@ -95,7 +98,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { conversationLimitMessage, conversationLimitReached } from "@/lib/conversation-limits.mjs";
-import { preloadConversationView } from "@/lib/preload-conversation-view";
+import {
+  preloadActiveChatTranscript,
+  preloadConversationView,
+} from "@/lib/preload-conversation-view";
 import { ResponsiveModelSelector as ModelSelector } from "@/components/ResponsiveModelSelector";
 import { modesForTier, type ModeId, type Tier } from "@/lib/modes";
 import { shouldSubmitComposerOnEnter } from "@/lib/composer-keyboard.mjs";
@@ -296,6 +302,7 @@ export function ChatInput({
   onPluginContextsChange,
   showResources = true,
   savedConversations = [],
+  homeSuggestions = false,
   surface = "conversation",
   viewportManaged = false,
   focusOnHomeStartup,
@@ -363,6 +370,7 @@ export function ChatInput({
   /** The welcome tray disappears once a conversation has messages. */
   showResources?: boolean;
   savedConversations?: readonly Conversation[];
+  homeSuggestions?: boolean;
   /** Controls whether the desktop add menu opens below the centered composer or above a docked one. */
   surface?: "empty" | "conversation";
   viewportManaged?: boolean;
@@ -650,25 +658,49 @@ export function ChatInput({
       voiceCallbacksRef.current.onVoiceModeChange?.(null);
     }
   }, [voiceScope, disabled, online]);
-  const openVoice = (next: "dictate" | "voice", trigger: HTMLElement) => {
-    const latest = voiceCallbacksRef.current;
-    if (
-      !voiceMountedRef.current ||
-      voiceIdentityRef.current !== voiceScope ||
-      !voiceScope.isLoaded ||
-      latest.disabled ||
-      latest.isStreaming ||
-      !latest.online ||
-      (next === "voice" &&
-        (!voiceScope.userId || !latest.onVoiceSubmit || latest.voiceOpeningBlocked))
-    )
-      return;
-    voiceTriggerRef.current = trigger;
-    voiceReturnUrlRef.current = window.location.href;
-    voiceDraftAppliedRef.current = false;
-    setPlusOpen(false);
-    setVoiceOpenMode(next);
-  };
+  const openVoice = useCallback(
+    (next: "dictate" | "voice", trigger: HTMLElement) => {
+      const latest = voiceCallbacksRef.current;
+      if (
+        !voiceMountedRef.current ||
+        voiceIdentityRef.current !== voiceScope ||
+        !voiceScope.isLoaded ||
+        latest.disabled ||
+        latest.isStreaming ||
+        !latest.online ||
+        (next === "voice" &&
+          (!voiceScope.userId || !latest.onVoiceSubmit || latest.voiceOpeningBlocked))
+      )
+        return;
+      // Unlock audio inside this tap so iOS lets the spoken reply play later.
+      if (next === "voice") primeVoiceAudio();
+      voiceTriggerRef.current = trigger;
+      voiceReturnUrlRef.current = window.location.href;
+      voiceDraftAppliedRef.current = false;
+      setPlusOpen(false);
+      voiceModeRef.current = next;
+      setLocalVoiceMode(next);
+      latest.onVoiceModeChange?.(next);
+    },
+    [voiceScope],
+  );
+  const nativeVoiceInvoker = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!nativeKovaPlatform() || !voiceScope.isLoaded) return;
+    const showVoice = () => {
+      const invoker = nativeVoiceInvoker.current;
+      if (invoker && !invoker.disabled && !invoker.hidden && voiceModeRef.current === null)
+        openVoice("voice", invoker);
+    };
+    window.addEventListener(KOVA_NATIVE_OPEN_VOICE, showVoice);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("native_voice") === "1") {
+      url.searchParams.delete("native_voice");
+      window.history.replaceState(window.history.state, "", url);
+      showVoice();
+    }
+    return () => window.removeEventListener(KOVA_NATIVE_OPEN_VOICE, showVoice);
+  }, [openVoice, voiceScope.isLoaded]);
   const acceptVoiceTranscript = (text: string) => {
     const latest = voiceCallbacksRef.current;
     if (
@@ -729,6 +761,12 @@ export function ChatInput({
   useEffect(() => {
     if (signedInChat) preloadConversationView();
   }, [signedInChat]);
+  const hasComposerText = value.trim().length > 0;
+  useEffect(() => {
+    if (signedInChat && hasComposerText) {
+      void preloadActiveChatTranscript().catch(() => undefined);
+    }
+  }, [signedInChat, hasComposerText]);
   const streamingRef = useRef(isStreaming);
   streamingRef.current = isStreaming;
   const composingRef = useRef(false);
@@ -2477,6 +2515,7 @@ export function ChatInput({
         inlineDictation
         autoStartVoice
         mode={activeVoiceMode ?? "dictate"}
+        chatMode={mode}
         onOpenChange={(open) => {
           if (!open && voiceMountedRef.current && voiceIdentityRef.current === voiceScope)
             setVoiceOpenMode(null);
@@ -2509,6 +2548,14 @@ export function ChatInput({
             voiceReturnUrlRef.current,
           );
         }}
+      />
+      <HomeAutocompleteHost
+        anchor={composerAnchorRef}
+        owner={isLoaded ? (user?.id ?? null) : null}
+        draft={value}
+        conversations={user ? savedConversations : []}
+        personalize={homeSuggestions}
+        onPick={onChange}
       />
       <div
         ref={composerAnchorRef}
@@ -2846,6 +2893,7 @@ export function ChatInput({
                       ? "Start a voice conversation"
                       : "Voice conversations require a saved chat"
                 }
+                ref={nativeVoiceInvoker}
                 onClick={(event) => {
                   if (activeVoiceMode === "voice") setVoiceOpenMode(null);
                   else openVoice("voice", event.currentTarget);

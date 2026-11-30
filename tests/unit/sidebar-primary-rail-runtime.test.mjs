@@ -69,6 +69,7 @@ function fixture(options = {}) {
     signedIn: true,
     canSchedule: true,
     mapsReleaseApproved: false,
+    inboxAccounts: { accounts: [] },
     mobileViewport: false,
     railShortcuts: [],
     collapsed: true,
@@ -92,6 +93,7 @@ function fixture(options = {}) {
       calls.push(["local-search", typeof value === "function" ? value(false) : value]),
     searchOpen: false,
     workspaceSearchOpen: false,
+    searchReturnFocusRef: { current: null },
     cancelPendingSelection: () => {},
     closeAfterMobileNavigation: () => {},
     onOpenSettings: (tab) => calls.push(["settings", tab]),
@@ -129,6 +131,7 @@ function fixture(options = {}) {
     SHORTCUT_ICONS: Object.fromEntries(SIDEBAR_ITEMS.map(({ id }) => [id, `icon:${id}`])),
     ...options,
   };
+  deps.navigationCovered = deps.searchOpen || deps.workspaceSearchOpen;
   deps.layout = { ...DEFAULT_SIDEBAR_LAYOUT, shortcuts: deps.railShortcuts, ...options.layout };
   deps.openChatSearch = compile(`return (${variable("openChatSearch")});`, deps);
   deps.searchButton = compile(`return (${variable("searchButton")});`, deps);
@@ -252,6 +255,18 @@ test("all chosen tools are configurable and Maps retains its release gate", () =
   );
 });
 
+test("Inbox is selectable only for an active mail connection", () => {
+  const options = { railShortcuts: ["inbox", "library"] };
+  const disconnected = fixture(options);
+  const connected = fixture({ ...options, inboxAccounts: { accounts: [{ id: "mail" }] } });
+  const links = (f) => controls(f.find("Additional shortcuts")).map(({ props }) => props.to);
+  const hasInbox = (f) => f.deps.availableShortcuts.some((item) => item.id === "inbox");
+  assert.deepEqual(links(disconnected), ["/library"]);
+  assert.deepEqual(links(connected), ["/inbox", "/library"]);
+  assert.equal(hasInbox(connected), true);
+  assert.equal(hasInbox(disconnected), false);
+});
+
 test("guest/auth and scheduling gates are unchanged and hidden expanded rail is inert", () => {
   assert.equal(fixture({ signedIn: false }).tree, null);
 
@@ -295,7 +310,12 @@ test("New chat, Search, customization and Settings invoke their existing callbac
     ({ type, children }) => type === "DropdownMenuItem" && children.includes("Settings"),
   );
   settings.props.onSelect();
-  assert.deepEqual(f.calls, [["new"], ["search"], ["customize", opener], ["settings", undefined]]);
+  assert.deepEqual(f.calls, [
+    ["new"],
+    ["local-search", true],
+    ["customize", opener],
+    ["settings", undefined],
+  ]);
 });
 
 test("Search without a workspace callback opens the existing chat search", () => {

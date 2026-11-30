@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
+import { expectsSeparateModeRow } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: the two-row composer expands and contracts without a resize loop`, async ({
+  test(`${theme}: the composer expands and contracts without a resize loop`, async ({
     page,
   }, info) => {
     const resizeErrors: string[] = [];
@@ -36,7 +37,10 @@ for (const theme of ["light", "dark"] as const) {
         : matchMedia("(width < 768px)").matches,
     );
     expect(compactHeight).toBeGreaterThanOrEqual(phone ? 88 : 128);
-    if (phone) expect(compactHeight).toBeLessThanOrEqual(108);
+    if (phone) {
+      const stacked = await expectsSeparateModeRow(composer);
+      expect(compactHeight).toBe(stacked ? 148 : 96);
+    }
 
     // This text fits the full expanded row but wraps the narrow desktop slot.
     // A height-based toggle would alternate between those two layouts forever.
@@ -123,3 +127,28 @@ test("the primary Voice action restores focus and typing changes only the primar
   await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-microphone-request");
   expect(chatRequests).toBe(0);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: phone composer actions maintain a consistent bottom inset`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 768, "Phone-width composer");
+    await fixture(page, theme, true, true);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const composer = page.locator(".spec400-composer");
+    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await expect(input).toBeEnabled();
+    const checkInset = async (testId: string) => {
+      const action = page.getByTestId(testId);
+      await expect(action).toBeVisible();
+      const bounds = (await composer.boundingBox())!;
+      const button = (await action.boundingBox())!;
+      const bottomInset = bounds.y + bounds.height - button.y - button.height;
+      expect(bottomInset).toBeGreaterThanOrEqual(8);
+      expect(bottomInset).toBeLessThanOrEqual(12);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    };
+    await checkInset("voice-button");
+    await input.fill("A message");
+    await checkInset("send-button");
+  });
+}

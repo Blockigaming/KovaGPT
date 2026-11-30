@@ -1,0 +1,132 @@
+# Voice streaming, acknowledgments and latency
+
+Live (hands-free) Voice speaks while the Kova reply is still being generated. Saved-message Read aloud and
+the existing `live-reply` path are unchanged and remain the fallback.
+
+## Flow
+
+1. The browser sends the chat request exactly as before (same model, reasoning effort, plan limits).
+2. While the eligible model streams, `relayEligibleVoiceChat` cuts the text into speakable segments
+   (`speech-segmenter.mjs`: first cut at the earliest clause, then whole sentences; punctuation stays in
+   the text so the TTS model can pause and intone; markdown and code are not spoken) and emits a
+   `voice_segment` SSE event for each, signed with an HMAC receipt.
+3. The browser (`streaming-playback.mjs`) POSTs each segment to `/api/speech` (`mode: "live-segment"`),
+   up to three in parallel, and appends the returned MP3 bytes, in order, to one gapless audio sink.
+4. When the reply is saved, the existing whole-reply receipt flow completes unchanged. If nothing was
+   spoken (no speakable text, or streaming failed before audio), the old `live-reply` path plays instead.
+
+## What is preserved
+
+| Property                              | How                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication                        | Same `requireVerifiedUser`, origin check and principal revalidation on every segment.                                                                                                                                                                                                                                                                                                                     |
+| Model provenance                      | A segment receipt (`v: 2`, keys `c,h,i,m,n,o,p,v`) binds owner, chat, reply ID, segment index, exact text digest, provider and model. It is signed only by the chat route for an allowlisted model (`KOVA_VOICE_OPENAI_MODELS_JSON`, approved hosted models) and cannot be accepted as a whole-reply receipt, nor the reverse. Tampered text, another reply, another index or an unlisted model gets 403. |
+| Moderation / output authorization     | Only text relayed from the authenticated, already-moderated chat stream is signed. The speech route never accepts unsigned text in this mode.                                                                                                                                                                                                                                                             |
+| Usage accounting                      | Plan daily voice quota (`enforceQuota(..., "voice", ...)`) and the three paid-provider rate buckets are charged **once per reply**, even when segments arrive in parallel (per-turn admission ledger). A different reply is a new charge. A denied reply stays denied.                                                                                                                                    |
+| Abuse limits                          | Max 48 segments, 1000 characters per segment, 4000 per reply; replaying a segment index is 409; ledger is bounded and expires after 10 minutes.                                                                                                                                                                                                                                                           |
+| Model and effort                      | Nothing in this path chooses or lowers the chat model or reasoning effort. Client hints (`search`, `reasoning`) only select which acknowledgment may play.                                                                                                                                                                                                                                                |
+| Plan entitlements and voice selection | Unchanged (Free: Jessica; Plus: three voices; Pro: all; changed only in Settings).                                                                                                                                                                                                                                                                                                                        |
+
+Multi-replica note: the ledger is per instance. A reply whose segments hit two replicas can be charged
+twice (conservative, never free). Sticky sessions or a shared ledger would remove this; not needed for
+correctness.
+
+## Speech models
+
+`/api/speech` live segments use `KOVA_VOICE_STREAM_TTS_MODEL`, allowlisted to `eleven_flash_v2_5`
+(default) or `eleven_v4_turbo` (`STREAM_TTS_MODEL_IDS`). Catalog voices keep their own models; adding
+the streaming allowlist does not change what a catalog entry may select.
+
+Evaluation (from ElevenLabs' published material, September 2026; not measured on our account):
+
+| Model                                   | Median inference                  | Notes                                                                             |
+| --------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
+| Eleven v4 Turbo (`eleven_v4_turbo`)     | ~100 ms (~150 ms to first speech) | Most expressive low-latency option; audio tags; bidirectional streaming.          |
+| Eleven Flash v2.5 (`eleven_flash_v2_5`) | ~75 ms                            | Lowest latency, less expressive. Current default; already used by direct speech.  |
+| Eleven v3 Conversational                | ~280 ms                           | Expressive, slower. Its API model ID was not confirmed, so it is not allowlisted. |
+
+**Eleven v4 Turbo is confirmed working on our existing subscription** (owner-confirmed; no plan change). Set
+`voiceStreamTtsModel=eleven_v4_turbo` in the production parameters (maps to `KOVA_VOICE_STREAM_TTS_MODEL`) to use it;
+leave it empty for Flash v2.5.
+
+Each segment is sent with the previous segment as `previous_text` so intonation continues across cuts.
+
+## Acknowledgments
+
+The catalog contains 259 distinct phrases per configured voice: 86 search, 85 reasoning and 88
+general delay acknowledgments. This includes "Let me look more into that." The additional 200 transitions are complete delay utterances, so an unfinished connective cannot
+be joined to an unrelated answer. Search clips require an actual running search/source activity.
+Source attribution such as “According to [source]” is generated within the signed answer using
+the evidence available to the model, not spliced into it. When a prerecorded clip actually begins
+playing, its exact text is recorded in the Voice session transcript and the corresponding saved
+assistant message's display metadata. The original answer remains unchanged for receipt verification,
+read-aloud authorization and future model context. Missing or unplayed clips are not transcribed. Clips rotate within
+the selected voice, never across voices. The original nine files are retained until the owner
+generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
+loads at most one alternative and its original same-voice fallback, preventing a burst of requests
+when new assets are missing. With the current three voices, the full catalog requires 777 recordings.
+
+Run the generator in an authorized environment with the existing catalog configured. Preview first;
+it makes no provider calls. The printed character count covers all missing or unverified clips.
+
+```sh
+node scripts/generate-voice-acks.mjs
+# Only after reviewing the preview and authorizing the character budget:
+KOVA_ACK_GENERATION_MAX_CHARACTERS=<reviewed-count> node scripts/generate-voice-acks.mjs --generate
+```
+
+Set ELEVENLABS_API_KEY through the existing secure environment, never a committed file. The generator
+uses only ElevenLabs, records model, phrase, voice fingerprint and MP3 SHA-256, and skips matching
+previously generated assets. Commit the resulting files and manifest to the PR. The nine legacy MP3s
+have only length/duration metadata; their origin cannot be independently certified from that manifest.
+Policy (`acknowledgments.mjs`):
+
+- Search/tool or reasoning delay: clip due after 1200 ms from transcript commitment.
+- Unknown reason: 1500 ms. When the first signed segment is already synthesizing, delay feedback
+  until 2200 ms so a normal reply has a chance to arrive first.
+- At most one per turn, including greetings when they are slow. An acknowledgment that has started
+  plays naturally to completion before generated speech, including the whole-reply fallback.
+  Both audio paths retain ordered playback. User-initiated interruption still stops playback.
+  Chat request ownership remains valid while acknowledgment or reply audio plays.
+
+## Experience
+
+Realtime Scribe VAD uses an explicit 0.55-second silence threshold instead of the provider's
+1.5-second documented default. This reduces the configured endpointing wait by 0.95 seconds;
+physical-device testing must check that normal pauses are not cut short. The first complete spoken
+sentence can be emitted at three characters rather than twenty, while the minimum opening-clause
+length remains twenty. Static acknowledgment warmup runs alongside microphone startup, not on the
+reply's critical path. These are configuration/implementation changes, not measured live latency.
+
+- One glow stays visible through connecting, listening, thinking, searching and speaking (breathing while
+  not audio-driven, audio-reactive while listening and speaking).
+- No visible "Starting Voice…", "Kova is speaking…" or "Resume" text. Status is still announced via a
+  polite live region; errors stay visible; a small icon-only "Resume Voice" button appears only when paused.
+- After the reply finishes, listening resumes automatically.
+- Barge-in: while Kova speaks, the microphone (echo-cancelled) is compared with Kova's own output level
+  (`barge-in.mjs`); sustained speech clearly above it stops playback and cancels the owned chat request,
+  then starts listening using the already-authorized microphone stream. Whole-reply playback also
+  supports barge-in. A cancelled turn cannot restart playback or cancel the next turn.
+
+## Latency measurement
+
+`voice-latency.mjs` records, per turn, in memory only (no text, audio or identifiers):
+
+- `firstFeedback`: end of user speech to first audible audio (acknowledgment or reply).
+- `firstSubstantive`: end of user speech to first audible audio of the real reply.
+- `interrupt`: user speech over Kova to playback silenced.
+
+On a real device, after a few turns: `window.__kovaVoiceLatency.summary()` returns count, p50 and p95 for
+each. `node scripts/benchmark-voice-latency.mjs` runs the real playback engine against **simulated**
+model and TTS latencies (labelled synthetic; use it for regressions, not as production numbers).
+
+## Known limits
+
+- iOS Safari has no MP3 `MediaSource`, so it uses a Web Audio segment sink (`webaudio-sink.mjs`): the
+  AudioContext is unlocked inside the mic/voice tap. Signed live segments negotiate raw 24 kHz PCM and
+  schedule an initial 40 ms block followed by 80 ms blocks without waiting for compressed segment completion. Cached acknowledgments
+  and older MP3 responses remain supported in the same ordered queue. The per-instance speech handler
+  is reused so signed segments share reply admission instead of recharging quota. No production
+  latency or provider-format compatibility has been measured on a physical iOS device yet.
+- Barge-in thresholds are conservative and untested on physical speakers/headsets here.
+- `firstSubstantive` after an acknowledgment is estimated from the clip length.
