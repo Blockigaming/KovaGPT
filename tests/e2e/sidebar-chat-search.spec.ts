@@ -95,7 +95,7 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
     .locator(".kova-chat-main")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
   const tray = page.locator(".kova-empty-composer .kova-composer-tray");
-  await expect(tray).not.toHaveCSS("background-color", canvas);
+  await expect(tray).toHaveCSS("background-color", "rgb(33, 33, 33)");
   await expect(tray.getByRole("button", { name: "Files", exact: true })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Continue working" }).getByRole("button").first(),
