@@ -41,16 +41,25 @@ test("Free has a blue Thinking toggle and Voice switches to Send in a quiet comp
   await expect(input).toHaveCSS("outline-style", "none");
   const files = await composerResourceTrigger(page, "Files");
   await expect(files).toBeVisible();
+  // The compact Files action is a child of Attach, not a persistent trigger.
+  // Capture the actual PopoverTrigger before the menu changes or unmounts.
+  const nestedFiles = await files.evaluate((element) =>
+    Boolean(element.closest(".kova-composer-full-menu")),
+  );
+  const returnTrigger = nestedFiles
+    ? page.getByRole("button", { name: "Attach", exact: true })
+    : files;
   await files.click();
   const fileDialog = page.getByRole("dialog", { name: "Choose files", exact: true });
   await expect(fileDialog).toBeVisible();
   await page.keyboard.press("Escape");
-  // Radix restores focus asynchronously after dismissing the portal.
   await expect(fileDialog).toBeHidden();
-  await expect(files).toBeFocused();
+  await expect(returnTrigger).toBeFocused();
+  await expect(input).toHaveValue("A draft ready for review");
   await input.fill("");
   await expect(input).toHaveValue("");
   await expect(page.getByTestId("voice-button")).toBeVisible();
+  await expect(page.getByTestId("send-button")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
     path: `artifacts/ui-finish-${test.info().project.name}-composer.png`,
