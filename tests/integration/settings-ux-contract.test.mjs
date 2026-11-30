@@ -243,7 +243,6 @@ test("settings navigation is centralized and routes every rendered category", ()
       "Family Center",
       "Report an issue",
       "Help center",
-      "About",
       "Log out",
     ],
   );
@@ -299,7 +298,6 @@ test("settings navigation is centralized and routes every rendered category", ()
       ["gift-cards", "Gift cards"],
       ["report", "Report an issue"],
       ["help", "Help center"],
-      ["about", "About"],
       ["logout", "Log out"],
     ],
   );

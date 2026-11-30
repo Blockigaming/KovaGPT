@@ -215,7 +215,8 @@ for (const readingWidth of [680, 760, 900]) {
 
 test("all message roles and action rows share the bound while split minima stay unchanged", () => {
   const component = read("src/components/ChatMessage.tsx");
-  assert.equal((component.match(/className="[^"]*kova-message-reading-column/g) ?? []).length, 3);
+  assert.equal((component.match(/className="[^"]*kova-message-reading-column/g) ?? []).length, 4);
+  assert.match(component, /kova-message-reading-column kova-response-followups/);
   assert.match(component, /className="kova-message group w-full/);
   assert.match(
     read("src/routes/index.tsx"),

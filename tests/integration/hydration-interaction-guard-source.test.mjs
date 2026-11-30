@@ -189,7 +189,10 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
     highImpact,
     /name: "Undo", exact: true[\s\S]{0,100}toHaveCount\(0, \{\s*timeout: 10000,?\s*\}\)/,
   );
-  assert.match(highImpact, /await page\.reload\(\);\s*await waitForKovaHydration\(page\);/);
+  assert.match(
+    highImpact,
+    /await page\.reload\(\{ waitUntil: "domcontentloaded" \}\);\s*await waitForKovaHydration\(page\);/,
+  );
   assert.match(highImpact, /name: "Archived chats"[\s\S]{0,100}toHaveCount\(0\)/);
 
   const uiQuality = specsByPath.get("tests/e2e/ui-quality.spec.ts");

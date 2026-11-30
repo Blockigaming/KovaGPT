@@ -112,6 +112,12 @@ jobs:
     name: Mobile combined states (${{ matrix.engine }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
+      options: --user 1001
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -131,10 +137,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the selected browser
+        run: |
+          set -euo pipefail
+          test "${PLAYWRIGHT_BROWSERS_PATH:-}" = "/ms-playwright"
+          bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
+          node scripts/ci/assert-playwright-native-runtime.mjs "${{ matrix.engine }}"
       - name: Build the isolated application
         run: npm run build:azure
-      - name: Install the selected browser
-        run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
       - name: Verify keyboard, rotation and reading preferences
         run: >-
           npx --no-install playwright test --config=playwright.interface-ratio.config.ts

@@ -330,7 +330,6 @@ test("Settings retains every destination and includes a legacy current section t
       "gift-cards",
       "report",
       "help",
-      "about",
       "logout",
     ],
   );

@@ -1,3 +1,4 @@
+import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import type { PendingAttachment } from "@/components/ChatInput";
 import type { ConsumerModelId } from "./consumer-model-selection.mjs";
 import { normalizeResponseFollowups } from "./response-followups.mjs";
@@ -197,6 +198,8 @@ export type Message = {
   content: string;
   /** Server-signed model provenance for this exact completed reply, verified before speech. */
   voiceModelReceipt?: string;
+  /** Actual spoken delay feedback, separate from the exact signed model answer. */
+  voiceAcknowledgment?: string;
   attachments?: Attachment[];
   pendingImage?: boolean;
   /** Identifiers of context provided for this response; never memory bodies. */
@@ -354,10 +357,13 @@ function sanitizeMessageMemorySources(
       generationStatus,
       requestedTool,
       voiceModelReceipt,
+      voiceAcknowledgment,
       activities: rawActivities,
       researchProgress: retiredResearchProgress,
       ...rest
     } = legacyMessage;
+    const spoken =
+      message.role === "assistant" ? normalizeVoiceAcknowledgment(voiceAcknowledgment) : undefined;
     const memorySources =
       message.role === "assistant"
         ? normalizeMemorySources(rawSources, userKey, temporary)
@@ -391,6 +397,7 @@ function sanitizeMessageMemorySources(
       ...(activities?.length ? { activities } : {}),
       ...(memorySources ? { memorySources } : {}),
       ...(responseSources ? { sources: responseSources } : {}),
+      ...(spoken ? { voiceAcknowledgment: spoken } : {}),
       ...(message.role === "assistant" &&
       (generationStatus === "stopped" || generationStatus === "failed")
         ? { generationStatus }
@@ -440,7 +447,11 @@ export function getConversationStats(conversation: Conversation) {
 export function exportConversationMarkdown(conversation: Conversation): string {
   const stats = getConversationStats(conversation);
   const body = conversation.messages
-    .map((message) => `## ${message.role === "user" ? "You" : "KovaGPT"}\n\n${message.content}`)
+    .map((message) => {
+      const speaker = message.role === "user" ? "You" : "KovaGPT";
+      const prefix = message.voiceAcknowledgment ? `${message.voiceAcknowledgment}\n\n` : "";
+      return `## ${speaker}\n\n${prefix}${message.content}`;
+    })
     .join("\n\n");
   return `# ${conversation.title}\n\n${body}\n\n---\nEstimated reading time: ${stats.estimatedReadingMinutes} minute${stats.estimatedReadingMinutes === 1 ? "" : "s"}.\n`;
 }

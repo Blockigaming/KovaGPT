@@ -4,7 +4,7 @@ let instance = 0;
 // A fresh module instance per test so the shared AudioContext starts clean.
 const load = () => import(`../../src/lib/voice/webaudio-sink.mjs?case=${++instance}`);
 
-function installAudio({ decodeFails = false } = {}) {
+function installAudio({ decodeFails = false, resumeFails = false } = {}) {
   const log = { started: [], stopped: 0, resumed: 0, decoded: [], contexts: 0 };
   const sources = [];
   class FakeContext {
@@ -16,11 +16,13 @@ function installAudio({ decodeFails = false } = {}) {
     }
     resume() {
       log.resumed++;
+      if (resumeFails) return Promise.reject(new Error("Audio context interrupted"));
       this.state = "running";
       return Promise.resolve();
     }
-    createBuffer() {
-      return {};
+    createBuffer(_channels, length, rate) {
+      const samples = new Float32Array(length);
+      return { duration: length / rate, getChannelData: () => samples };
     }
     createAnalyser() {
       return {
@@ -151,4 +153,71 @@ test("a decode failure is reported once as a playback error", async () => {
   await settle();
   assert.equal(e.errors, 1);
   assert.equal(e.playing, 0);
+});
+
+test("whole-reply fallback decodes buffered MP3 at end and waits for actual playback", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log, sources } = installAudio();
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.write(new Uint8Array(3));
+  await sink.write(new Uint8Array(5));
+  await sink.end();
+  assert.deepEqual(log.decoded, [8]);
+  assert.equal(e.playing, 1);
+  assert.equal(e.ended, 0);
+  sources.at(-1).onended();
+  assert.equal(e.ended, 1);
+});
+
+test("PCM starts before the segment ends and preserves incomplete samples between network chunks", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log, sources } = installAudio();
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.writePcm(new Uint8Array(1919));
+  await settle();
+  assert.equal(e.playing, 0);
+  await sink.writePcm(new Uint8Array([0, 0, 128]));
+  await settle();
+  assert.equal(e.playing, 1);
+  assert.equal(log.decoded.length, 0, "PCM never invokes compressed audio decoding");
+  assert.equal(sources.length, 1);
+  await sink.segmentEnd();
+  await sink.end();
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].buffer.getChannelData(0)[0], -1);
+  assert.equal(e.ended, 0);
+  sources[0].onended();
+  sources[1].onended();
+  assert.equal(e.ended, 1);
+});
+
+test("failed decoding cannot emit a natural completion or schedule subsequent audio", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log } = installAudio({ decodeFails: true });
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.write(new Uint8Array(3));
+  await sink.segmentEnd();
+  await sink.write(new Uint8Array(4));
+  await sink.end();
+  assert.equal(e.errors, 1);
+  assert.equal(e.playing, 0);
+  assert.equal(e.ended, 0);
+  assert.deepEqual(log.decoded, [3]);
+});
+
+test("a rejected audio context resume cannot be reported as playing or finished", async () => {
+  const { createWebAudioSegmentSink, primeVoiceAudio } = await load();
+  const { log } = installAudio({ resumeFails: true });
+  primeVoiceAudio();
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await sink.write(new Uint8Array(3));
+  await sink.end();
+  assert.equal(e.errors, 1);
+  assert.equal(e.playing, 0);
+  assert.equal(e.ended, 0);
+  assert.equal(log.started.length, 1, "only the silent unlock was attempted");
 });

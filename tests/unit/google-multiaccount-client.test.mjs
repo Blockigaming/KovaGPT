@@ -7,11 +7,20 @@ import { readResponseBytesBounded } from "../../src/lib/endpoint-reliability.mjs
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const account = "22222222-2222-4222-8222-222222222222";
-function client({ fetcher = async () => Response.json({}), sessionUser = () => owner } = {}) {
+function client({
+  fetcher = async () => Response.json({}),
+  sessionUser = () => owner,
+  kovaActive = () => false,
+  kovaPrincipal = () => null,
+} = {}) {
   const exports = {};
   const location = { href: "" };
   const dependencies = {
     "@/lib/auth-fetch": { authFetch: fetcher },
+    "@/lib/kova-auth-browser": {
+      isKovaSessionActive: kovaActive,
+      getCapturedKovaPrincipal: kovaPrincipal,
+    },
     "@/integrations/supabase/client": {
       supabase: {
         auth: {
@@ -184,4 +193,71 @@ test("each Google Connect action sends only its selected connector", async () =>
   });
   await assert.rejects(api.startGoogleConnect(undefined, owner, "all"), /Invalid/);
   assert.equal(calls, 0);
+});
+
+test("Kova-owned Google management uses same-origin cookies without a hosted bearer", async () => {
+  const calls = [];
+  const { api, location } = client({
+    kovaActive: () => true,
+    kovaPrincipal: () => ({ accountId: owner, sessionId: "owned-session" }),
+    sessionUser: () => {
+      throw new Error("Hosted authentication must not be consulted");
+    },
+    fetcher: async (path, init) => {
+      assert.equal(init.headers.get("Authorization"), null);
+      assert.equal(init.headers.get("X-Kova-Owner"), owner);
+      assert.equal(init.credentials, "same-origin");
+      assert.equal(init.redirect, "error");
+      calls.push(path);
+      if (path.startsWith("/api/google/auth"))
+        return Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth" });
+      if (path === "/api/google/status")
+        return Response.json({ connected: false, state: "disconnected" });
+      return Response.json({ ok: true });
+    },
+  });
+  assert.equal((await api.getGoogleStatus(owner)).state, "disconnected");
+  await api.selectGoogleAccount(account, 7, owner);
+  await api.disconnectGoogleAccount(account, 3, owner);
+  await api.startGoogleConnect(undefined, owner, "google-drive");
+  assert.deepEqual(calls, [
+    "/api/google/status",
+    "/api/google/select",
+    "/api/google/disconnect",
+    "/api/google/auth?connector=google-drive",
+  ]);
+  assert.match(location.href, /^https:\/\/accounts\.google\.com/);
+});
+
+test("Kova authority without the captured owner never falls back to hosted authentication", async () => {
+  for (const principal of [null, { accountId: account, sessionId: "other-session" }]) {
+    let calls = 0;
+    const { api } = client({
+      kovaActive: () => true,
+      kovaPrincipal: () => principal,
+      fetcher: async () => {
+        calls++;
+        return Response.json({});
+      },
+    });
+    await assert.rejects(api.selectGoogleAccount(account, 1, owner), /account changed/);
+    await assert.rejects(api.startGoogleConnect(undefined, owner), /account changed/);
+    assert.equal(calls, 0);
+  }
+});
+
+test("Google OAuth refuses redirect after an owned session or authority switch", async () => {
+  for (const switchAuthority of [false, true]) {
+    let changed = false;
+    const { api, location } = client({
+      kovaActive: () => !switchAuthority || !changed,
+      kovaPrincipal: () => ({ accountId: owner, sessionId: changed ? "new" : "original" }),
+      fetcher: async () => {
+        changed = true;
+        return Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth" });
+      },
+    });
+    await assert.rejects(api.startGoogleConnect(undefined, owner), /account changed/);
+    assert.equal(location.href, "");
+  }
 });
