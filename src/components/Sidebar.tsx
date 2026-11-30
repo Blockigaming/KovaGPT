@@ -2013,7 +2013,7 @@ export function Sidebar({
           <header className="kova-sidebar-header">
             <span className="kova-sidebar-brand flex items-center gap-2">
               <NovaLogo decorative className="h-6 w-6" />
-              KovaGPT
+              <span className="kova-sidebar-brand-text">KovaGPT</span>
             </span>
             <div className="kova-sidebar-header-actions">
               {layout.searchPosition === "header" ? searchButton() : null}

@@ -270,29 +270,6 @@
     }
   }
 
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
-
-    & > svg {
-      grid-row: span 2;
-    }
-
-    & > small {
-      grid-column: 2;
-    }
-  }
-
   .kova-assistant [data-chat-history-migration] {
     flex-wrap: wrap;
     max-block-size: min(30dvh, 16rem);
@@ -502,6 +479,8 @@
   .kova-sidebar[data-kova-core-sidebar] {
     --kova-sidebar-drawer-width: min(86vw, 360px);
     --sidebar-row-height: 44px;
+    --sidebar-icon-slot: 24px;
+    --kova-sidebar-row-padding: 8px;
   }
 
   .kova-sidebar[data-kova-core-sidebar] .kova-sidebar-header {
@@ -516,6 +495,15 @@
 
   .kova-sidebar[data-kova-core-sidebar] .kova-sidebar-primary {
     gap: 2px;
+    padding-inline: 4px;
+  }
+
+  /* 12px header inset + 24px logo + 6px gap = the same 42px text axis
+     as the navigation rows (4px + 8px + 24px + 6px). */
+  .kova-sidebar[data-kova-core-sidebar] .kova-sidebar-primary .kova-nav-row {
+    justify-content: flex-start;
+    gap: 6px;
+    padding-inline: var(--kova-sidebar-row-padding);
   }
 
   .kova-sidebar[data-kova-core-sidebar] .kova-sidebar-history {
@@ -891,7 +879,7 @@
     flex-wrap: wrap;
   }
   .kova-assistant .kova-message-actions button.kova-message-icon-action {
-    min-width: 44px !important;
+    min-width: var(--chat-message-action-inline, var(--chat-message-action)) !important;
     min-height: 44px !important;
   }
 }

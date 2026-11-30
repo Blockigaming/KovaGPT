@@ -56,7 +56,7 @@ export function MobileTopBar({
           aria-haspopup="dialog"
           className="kova-action kova-sidebar-toggle w-11 h-11 text-foreground"
         >
-          <PanelLeft className="w-5 h-5" aria-hidden="true" />
+          <PanelLeft className="w-6 h-6" aria-hidden="true" />
         </Button>
         <div className="flex min-w-0 items-center justify-start gap-1 pl-1">
           <span

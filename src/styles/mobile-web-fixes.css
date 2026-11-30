@@ -210,7 +210,7 @@
         [data-slot="select-content"],
         [role="menu"],
         [role="listbox"]
-      ):not(:where(.kova-profile-menu))
+      ):not(:where(.kova-profile-menu, [data-kova-composer-attach]))
   ) {
     position: fixed !important;
     inset: 0 0 auto !important;
@@ -230,7 +230,7 @@
       [data-slot="select-content"],
       [role="menu"],
       [role="listbox"]
-    ):not(:where(.kova-profile-menu)) {
+    ):not(:where(.kova-profile-menu, [data-kova-composer-attach])) {
     border: 0;
     max-height: calc(var(--kova-visible-height, 100dvh) - 2rem);
     box-shadow:
@@ -315,23 +315,66 @@
   }
 }
 
-/* Menu rows with a description: icon, label, description stacked in one tidy column */
-@media (width < 768px) {
-  .kova-composer-full-menu .kova-composer-action:has(> small) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
+/* Composer descriptions belong to desktop, not the compact attachment menu. */
+@media (width < 1024px) {
+  [data-kova-composer-attach] :is(.kova-composer-action, .kova-composer-plugin) small {
+    display: none;
+  }
+  [data-kova-composer-attach] :is(.kova-composer-action, .kova-composer-plugin) {
+    display: flex;
     align-items: center;
+    gap: 8px;
     text-align: start;
   }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > :is(svg, span:first-child) {
-    grid-row: span 2;
+  [data-slot="popover-content"][data-kova-composer-attach] {
+    width: var(--radix-popover-trigger-width);
+    max-width: calc(100vw - 8px);
+    max-height: min(36rem, var(--radix-popover-content-available-height, 80vh));
+    border: 0;
   }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > small {
-    grid-column: 2;
-    margin: 0;
-    white-space: normal;
+}
+
+/* Match painted chip heights without shrinking the 44px composer touch targets. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  .spec400-composer {
+    --kova-phone-control-pill: 34px;
+  }
+  .spec400-composer .kova-composer-plus {
+    position: relative;
+    isolation: isolate;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .spec400-composer .kova-composer-plus::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    width: var(--kova-phone-control-pill);
+    height: var(--kova-phone-control-pill);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 50%, transparent);
+    z-index: -1;
+    pointer-events: none;
+  }
+  .spec400-composer .kova-composer-plus:is(:active, [aria-expanded="true"])::before {
+    background: var(--accent);
+  }
+  .spec400-composer .kova-composer-plus > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .spec400-composer .kova-consumer-model-pill {
+    min-block-size: var(--kova-phone-control-pill);
+  }
+  .kova-assistant .spec400-composer .kova-thinking-toggle[aria-pressed="true"]::before {
+    inset-block: calc((100% - var(--kova-phone-control-pill)) / 2);
+  }
+  .kova-topbar .kova-sidebar-toggle > svg,
+  .kova-sidebar .kova-sidebar-header .kova-sidebar-toggle > svg {
+    width: 24px;
+    height: 24px;
   }
 }
 
