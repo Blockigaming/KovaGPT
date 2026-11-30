@@ -40,6 +40,7 @@ function harness() {
     AbortController,
     AbortSignal,
     clearTimeout,
+    setTimeout,
     timer: undefined,
     handoffTimer: undefined,
     releaseWriter: undefined,
@@ -206,4 +207,30 @@ test("a live writer yields and rejoins behind the requesting tab", async () => {
   h.lifetime.abort();
   await nextOwner;
   h.requests[0].resolve();
+});
+
+test("a transient device initialization failure retries without user interaction", async () => {
+  const h = harness();
+  let attempts = 0;
+  const scheduled = [];
+  h.context.setTimeout = (callback, delay) => {
+    scheduled.push({ callback, delay });
+    return 1;
+  };
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      if (++attempts === 1) throw new Error("temporary storage error");
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(h.view.writable, false);
+  assert.deepEqual(h.events, ["connecting", "recovering_device"]);
+  assert.equal(scheduled[0].delay, 500);
+  scheduled[0].callback();
+  await flush();
+  assert.equal(attempts, 2);
+  assert.equal(h.view.writable, true);
+  h.lifetime.abort();
+  await owned;
 });
