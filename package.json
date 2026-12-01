@@ -208,6 +208,8 @@
     "js-yaml": "4.3.2",
     "sharp": "0.35.5",
     "picomatch": "$picomatch",
-    "katex": "0.19.1"
+    "katex": "0.19.1",
+    "cross-spawn": "7.1.0",
+    "engine.io": "6.6.12"
   }
 }
