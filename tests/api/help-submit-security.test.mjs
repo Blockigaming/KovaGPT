@@ -30,3 +30,15 @@ test("support delivery uses the Kova-owned queue and fixed-recipient template", 
   assert.match(route, /KOVA_EMAIL_QUEUE_ENABLED/u);
   assert.doesNotMatch(route, /\/lovable|legacyLovable/iu);
 });
+
+test("enterprise requests select their own server-owned fixed recipient", async () => {
+  const registry = await readFile("src/lib/email-templates/registry.ts", "utf8");
+  assert.match(notification, /to:\s*"developer@kovagpt\.com"/);
+  assert.match(registry, /"enterprise-contact-notification": enterpriseTemplate/);
+  assert.match(route, /body\.variant === "enterprise"/);
+  assert.match(route, /templateName:\s*"enterprise-contact-notification"/);
+  assert.match(route, /templateName:\s*"help-contact-notification"/);
+  assert.match(route, /\["name", "company", "teamSize"\]/);
+  assert.doesNotMatch(route, /to:\s*body\./);
+  assert.doesNotMatch(route, /templateName:\s*body\./);
+});

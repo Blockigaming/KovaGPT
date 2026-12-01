@@ -56,3 +56,49 @@ test("Enterprise team-size popup preserves required empty state, clearing and fo
     .toBe(false);
   await expect(dialog.getByRole("status")).toHaveCount(0);
 });
+
+test("Enterprise sends a bounded inquiry, not a mailto draft, and confirms queue acceptance", async ({
+  page,
+}) => {
+  const origin = "https://enterprise-select-fixture.invalid";
+  const requests: unknown[] = [];
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (request.url() === origin + "/") {
+      await route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' });
+    } else if (
+      request.url() === origin + "/api/public/help-submit" &&
+      request.method() === "POST"
+    ) {
+      requests.push(request.postDataJSON());
+      await route.fulfill({ json: { success: true } });
+    } else {
+      await route.abort("blockedbyclient");
+    }
+  });
+  await page.goto(origin + "/");
+  await page.addScriptTag({ content: bundle });
+  const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
+  await dialog.getByLabel("Your name", { exact: true }).fill("Review User");
+  await dialog.getByLabel("Work email", { exact: true }).fill("review@example.invalid");
+  await dialog.getByLabel("Company", { exact: true }).fill("Review workspace");
+  await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Interface review");
+  await dialog.getByRole("combobox", { name: "Team size", exact: true }).click();
+  await page.getByRole("option", { name: "50-249", exact: true }).click();
+  await dialog.getByRole("button", { name: "Contact sales" }).click();
+  await expect(dialog.getByRole("status")).toContainText("accepted for delivery");
+  expect(requests).toEqual([
+    {
+      variant: "enterprise",
+      name: "Review User",
+      email: "review@example.invalid",
+      company: "Review workspace",
+      teamSize: "50-249",
+      topic: "Enterprise subscription",
+      message: "Interface review",
+      website: "",
+    },
+  ]);
+  await expect(dialog.getByRole("button", { name: "Send another inquiry" })).toBeVisible();
+  await expect(page).toHaveURL(origin + "/");
+});
