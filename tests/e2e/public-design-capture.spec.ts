@@ -108,7 +108,12 @@ type EvidenceKind =
   | "controlled-response"
   | "controlled-network-failure"
   | "controlled-external-handoff";
-type Capture = (name: string, target?: Locator, kind?: EvidenceKind) => Promise<void>;
+type Capture = (
+  name: string,
+  target?: Locator,
+  kind?: EvidenceKind,
+  scope?: "element",
+) => Promise<void>;
 
 async function openReviewedPage(page: Page, route: string) {
   await page.goto(route);
@@ -310,21 +315,41 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   const search = main.getByRole("searchbox", { name: "Search help", exact: true });
   const answers = main.locator('[aria-labelledby="answers-heading"]');
   const toggles = answers.locator(".kova-help-faq-toggle");
+  await expect(search).toHaveCSS("border-radius", "9999px");
+  await capture("00-search-idle");
   await search.click();
   await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("border-radius", "9999px");
+  await expect(search).toHaveCSS("border-top-width", "1px");
+  await expect(search).toHaveCSS("box-shadow", "none");
   await capture("01-search-focused");
   await search.fill("cancel subscription");
   await expect(answers.getByRole("heading", { name: "Search results" })).toBeVisible();
   await expect(toggles.first()).toBeVisible();
+  if (width === 390) {
+    const label = main.locator(".kova-help-topic-label");
+    const heading = answers.locator("#answers-heading");
+    await expect(label).toHaveCSS("font-size", "14px");
+    await expect(heading).toHaveCSS("font-size", "14px");
+    const headerBounds = (await answers.locator(".kova-help-answers-header").boundingBox())!;
+    const listBounds = (await answers.locator(".kova-help-answer-list").boundingBox())!;
+    expect(listBounds.y - headerBounds.y - headerBounds.height).toBeCloseTo(6, 0);
+  }
+  await expect(toggles.first()).toHaveCSS("padding-left", width === 390 ? "16px" : "24px");
   await capture("02-search-results");
   await toggles.first().click();
   await expect(toggles.first()).toHaveAttribute("aria-expanded", "true");
   const expanded = answers.locator("article").first();
+  const region = expanded.getByRole("region");
+  await expect(region).toHaveCSS("padding-left", width === 390 ? "16px" : "24px");
+  await expect(region).toHaveCSS("padding-right", width === 390 ? "16px" : "24px");
   await capture("03-answer-expanded", expanded);
   await toggles.first().press("Enter");
   await expect(toggles.first()).toHaveAttribute("aria-expanded", "false");
   await search.fill("no-matching-answer-xyz987");
   await expect(answers.getByRole("heading", { name: "No matching answers" })).toBeVisible();
+  await expect(answers.locator(".kova-help-empty")).toHaveCSS("padding-top", "54px");
+  await expect(answers.locator(".kova-help-empty")).toHaveCSS("padding-bottom", "42px");
   await capture("04-no-results", answers.getByRole("heading", { name: "No matching answers" }));
   await answers.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(search).toHaveValue("");
@@ -357,13 +382,18 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
     answers.getByRole("heading", { level: 2, name: "All answers", exact: true }),
   ).toBeVisible();
   const before = await toggles.count();
-  await answers.getByRole("button", { name: "Show more answers" }).click();
+  const more = answers.getByRole("button", { name: "Show more answers" });
+  await expect(more).toHaveCSS("border-radius", "9999px");
+  await expect(more).toHaveCSS("padding-left", "28px");
+  if (width === 1440) await captureHover(page, "show-more-answers", more, capture);
+  await more.click();
   expect(await toggles.count()).toBeGreaterThan(before);
   await capture("07-more-answers", toggles.nth(before));
   const guide = main.locator(".kova-guided-help");
   await guide.locator("summary").click();
   await expect(guide).toHaveAttribute("open", "");
   await capture("08-guided-help-open", guide.locator("summary"));
+  await capture("08b-guided-help-complete", guide, "actual-browser", "element");
   await guide.getByRole("searchbox", { name: "Search help issues" }).fill("subscription");
   const issue = guide.getByRole("combobox", { name: "Help issue" });
   const choices = await issue.locator("option").count();
@@ -376,6 +406,7 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
     "09-guided-help-result",
     guide.getByRole("list", { name: "Troubleshooting steps" }),
   );
+  await capture("09b-guided-help-result-complete", guide, "actual-browser", "element");
   await guide.locator("summary").click();
   await main
     .getByRole("navigation", { name: "Breadcrumb" })
@@ -742,10 +773,12 @@ for (const route of interactionRoutes) {
           );
           await openReviewedPage(page, route);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-          const capture: Capture = async (name, target, kind = "actual-browser") => {
+          const capture: Capture = async (name, target, kind = "actual-browser", scope) => {
             if (target) await target.scrollIntoViewIfNeeded();
             const file = name + ".png";
-            await page.screenshot({ path: folder + "/" + file, animations: "disabled" });
+            const options = { path: folder + "/" + file, animations: "disabled" as const };
+            if (target && scope === "element") await target.screenshot(options);
+            else await page.screenshot(options);
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
           if (width === 1440) await hoverEvidence(page, route, capture);

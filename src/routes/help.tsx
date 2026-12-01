@@ -113,7 +113,7 @@ function CategoryFilters({
   return (
     <aside className="min-w-0 lg:w-full" aria-label="Help topics">
       <label className="block lg:hidden">
-        <span className="mb-2 block text-sm font-medium">Browse by topic</span>
+        <span className="kova-help-topic-label mb-2 block text-sm font-medium">Browse by topic</span>
         <span className="kova-help-mobile-category relative block">
           <select
             aria-label="Help category"
@@ -314,7 +314,7 @@ function HelpPage() {
               onChange={(event) => changeQuery(event.target.value)}
               placeholder="Search help..."
               aria-label="Search help"
-              className="h-14 rounded-full border-border bg-muted/50 pl-14 pr-14 text-base focus-visible:ring-2 [&::-webkit-search-cancel-button]:hidden sm:h-16"
+              className="kova-help-search h-14 rounded-full border-border bg-muted/50 pl-14 pr-14 text-base [&::-webkit-search-cancel-button]:hidden sm:h-16"
             />
             {query && (
               <Button
@@ -350,7 +350,7 @@ function HelpPage() {
             ))}
           </div>
         </header>
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
+        <div className="kova-help-grid grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
           <CategoryFilters active={activeCategory} onChange={changeCategory} />
           <div className="min-w-0">
             <section aria-labelledby="answers-heading" aria-live="polite">
@@ -363,7 +363,7 @@ function HelpPage() {
                 </span>
               </div>
               {results.length ? (
-                <div className="overflow-hidden rounded-2xl border border-border">
+                <div className="kova-help-answer-list overflow-hidden rounded-2xl border border-border">
                   {results.slice(0, visibleCount).map((faq) => (
                     <FaqRow
                       key={faq.id}
@@ -375,7 +375,7 @@ function HelpPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border px-5 py-12 text-center">
+                <div className="kova-help-empty rounded-2xl border border-border px-5 py-12 text-center">
                   <Search aria-hidden="true" className="mx-auto size-6 text-muted-foreground" />
                   <h3 className="mt-4 text-lg font-semibold [overflow-wrap:anywhere]">
                     No matching answers
@@ -400,14 +400,15 @@ function HelpPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-6 rounded-full"
+                  data-kova-button-shape="preserve"
+                  className="kova-help-more mt-6 rounded-full"
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                 >
                   Show more answers
                 </Button>
               )}
             </section>
-            <div className="mt-10">
+            <div className="kova-help-guide-wrap mt-8">
               <GuidedHelp faqs={VISIBLE_FAQS} />
             </div>
           </div>

@@ -4,7 +4,9 @@
   font-weight: 500;
   font-size: clamp(36px, 4.5vw, 58px);
   line-height: 1.15;
-  letter-spacing: -0.04em;
+  letter-spacing: 0.005em;
+  font-kerning: normal;
+  font-synthesis: none;
 }
 
 [data-public-shell] .kova-help-center article .kova-help-faq-toggle,
@@ -77,7 +79,7 @@
   }
 
   [data-public-shell]:has(.kova-help-center) .kova-public-footer a:hover {
-    color: #fff;
+    color: var(--foreground);
     text-decoration: underline;
     text-underline-offset: 4px;
   }
@@ -85,14 +87,14 @@
   [data-public-shell]:has(.kova-help-center)
     .kova-public-footer
     :is(summary, button:not(:disabled)):hover {
-    background-color: rgb(255 255 255 / 8%);
-    color: #fff;
+    background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+    color: var(--foreground);
   }
 
   [data-public-shell]:has(.kova-help-center)
     .kova-public-footer
     input[type="search"]:hover:not(:focus) {
-    border-color: rgb(255 255 255 / 40%);
+    border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
   }
 }
 
@@ -114,7 +116,7 @@
 @media (max-width: 767px) {
   /* Use the font's own kerning instead of compressing narrow glyphs on phones. */
   [data-public-shell] .kova-help-center > header h1.kova-support-heading {
-    letter-spacing: normal;
+    letter-spacing: 0.005em;
     font-kerning: normal;
     font-synthesis: none;
   }
@@ -135,14 +137,14 @@
   [data-public-shell] .kova-help-center .kova-help-answers-header {
     gap: 12px;
     align-items: baseline;
-    margin-block-end: 14px;
+    margin-block-end: 6px;
   }
 
   [data-public-shell] .kova-help-center .kova-help-answers-header #answers-heading {
-    font-size: 21px;
+    font-size: 14px;
     font-weight: 500;
-    line-height: 1.3;
-    letter-spacing: -0.02em;
+    line-height: 20px;
+    letter-spacing: normal;
     overflow-wrap: anywhere;
   }
 
@@ -179,5 +181,242 @@
     article[data-ui-reference="claude-help-article-row"]
     > [role="region"] {
     padding-inline: 16px;
+  }
+}
+
+/* The page-specific search owns its shape and one-pixel focus treatment. */
+[data-public-shell] .kova-help-center input.kova-help-search {
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+}
+
+[data-public-shell] .kova-help-center input.kova-help-search:focus {
+  border-color: color-mix(in srgb, var(--foreground) 38%, var(--background));
+  outline: none;
+  box-shadow: none;
+}
+
+[data-public-shell] .kova-help-center input.kova-help-search:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+}
+
+[data-public-shell] .kova-help-center .kova-help-answer-list {
+  border-radius: 16px;
+}
+
+[data-public-shell] .kova-help-center article button.kova-help-faq-toggle[aria-controls] {
+  min-height: 76px;
+  padding: 14px 24px;
+  white-space: normal;
+}
+
+[data-public-shell]
+  .kova-help-center
+  article[data-ui-reference="claude-help-article-row"]
+  > [role="region"] {
+  padding: 0 24px 20px;
+  border: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+[data-public-shell] .kova-help-center .kova-help-empty {
+  padding-block: 54px 42px;
+}
+
+[data-public-shell] .kova-help-center button.kova-help-more {
+  min-height: 44px;
+  padding-inline: 28px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--background);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .kova-help-center button.kova-help-more:hover {
+    border-color: color-mix(in srgb, var(--foreground) 30%, var(--background));
+    background: var(--muted);
+  }
+}
+
+[data-public-shell] .kova-help-center .kova-help-guide-wrap > .kova-guided-help {
+  margin-top: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  overflow: hidden;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help > summary {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 16px 22px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.kova-help-center .kova-guided-help-summary-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+
+.kova-help-center .kova-guided-help-summary-text small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.kova-help-center .kova-guided-help-chevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.kova-help-center .kova-guided-help[open] .kova-guided-help-chevron {
+  rotate: 180deg;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-body {
+  display: grid;
+  gap: 20px;
+  padding: 0 22px 22px;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-body > p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-selects {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-selects label {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-selects .kova-guided-help-wide {
+  grid-column: 1 / -1;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-selects :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-selects select {
+  padding-inline-end: 30px;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-results {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--background);
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-results h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-results ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+[data-public-shell] .kova-help-center .kova-guided-help-results li {
+  padding-inline-start: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+html:not(.dark) [data-public-shell] .kova-help-center .kova-help-form-surface {
+  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  border-color: color-mix(in srgb, var(--foreground) 12%, var(--background));
+}
+
+html:not(.dark) [data-public-shell] .kova-help-center .kova-help-form-surface :is(input, textarea) {
+  background: var(--background);
+}
+
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-help-center .kova-help-grid {
+    gap: 16px;
+  }
+
+  [data-public-shell] .kova-help-center .kova-help-topic-label,
+  [data-public-shell] .kova-help-center .kova-help-answers-header #answers-heading {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: normal;
+  }
+
+  [data-public-shell] .kova-help-center .kova-help-answers-header {
+    align-items: baseline;
+    margin-block-end: 6px;
+  }
+
+  [data-public-shell] .kova-help-center article button.kova-help-faq-toggle[aria-controls] {
+    padding: 12px 16px;
+  }
+
+  [data-public-shell]
+    .kova-help-center
+    article[data-ui-reference="claude-help-article-row"]
+    > [role="region"] {
+    padding: 0 16px 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  [data-public-shell] .kova-help-center .kova-guided-help > summary {
+    padding: 14px 16px;
+  }
+
+  [data-public-shell] .kova-help-center .kova-guided-help-body {
+    gap: 16px;
+    padding: 0 16px 16px;
+  }
+
+  [data-public-shell] .kova-help-center .kova-guided-help-selects {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  [data-public-shell] .kova-help-center .kova-guided-help-selects :is(input, select) {
+    font-size: 16px;
+  }
+
+  [data-public-shell] .kova-help-center .kova-guided-help-results {
+    padding: 14px;
   }
 }
