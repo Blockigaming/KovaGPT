@@ -521,9 +521,8 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
     await expect(action).toBeVisible();
     const compact = await page.evaluate(
       () =>
-        matchMedia(
-          "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
-        ).matches,
+        matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+          .matches,
     );
     const targetWidth = compact ? 34 : 44;
     // Keep exact responsive hit targets; only tolerate device-scale rounding.
