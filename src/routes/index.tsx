@@ -261,7 +261,7 @@ const EMPTY_PLUGIN_CONTEXTS: { id: string; label: string }[] = [];
 
 function KovaGPT() {
   const { isSignedIn, isLoaded, user } = useUser();
-  const { tier } = useTier();
+  const { tier, loading: tierLoading } = useTier();
   const navigate = useNavigate();
   const { openSignUp, openSignIn } = useClerkSafe();
   const userKey = user?.id ?? null;
@@ -3176,6 +3176,10 @@ function KovaGPT() {
     }
     return currentComposerSendRef.current(input, attachments, tool);
   };
+  // Resolve the initial account layout before accepting input. A plan arriving
+  // during the first native text insertion can replace the provisional toolbar
+  // and interrupt that edit. useTier keeps its settled snapshot on refresh.
+  const composerReady = principalReady && settingsReady && (!isSignedIn || !tierLoading);
   const composer = (
     <ChatInput
       activityComposerRef={showEmptyChat ? undefined : activityComposerRef}
@@ -3216,7 +3220,7 @@ function KovaGPT() {
           .at(-1)?.content
       }
       latestAssistantReply={latestAssistantReply}
-      disabled={!principalReady}
+      disabled={!composerReady}
       saveAttachmentsToLibrary={principalReady && !tempChat}
       attachments={principalReady ? attachments : []}
       onAttachmentsChange={setAttachments}
@@ -3243,7 +3247,7 @@ function KovaGPT() {
       onUploadLimit={() => setLimitDialog({ open: true, kind: "upload" })}
       placeholder="Work with KovaGPT"
       focusOnHomeStartup={
-        principalReady
+        composerReady
           ? Boolean(isSignedIn && activeId === null && !tempChat && !composerVoiceMode)
           : undefined
       }

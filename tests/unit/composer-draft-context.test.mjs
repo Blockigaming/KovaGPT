@@ -174,3 +174,15 @@ test("home draft restoration runs before the interactive composer is painted", (
   assert.match(restore, /setInput\(text\)/);
   assert.ok(restore.indexOf("useLayoutEffect") < restore.indexOf("text = loadDraft"));
 });
+
+test("first input waits for the initial account layout but not later plan refreshes", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const tier = readFileSync(new URL("../../src/hooks/useTier.ts", import.meta.url), "utf8");
+  assert.match(route, /const \{ tier, loading: tierLoading \} = useTier\(\)/);
+  const readiness = "principalReady && settingsReady && (!isSignedIn || !tierLoading)";
+  assert.ok(route.includes("const composerReady = " + readiness));
+  assert.match(route, /disabled=\{!composerReady\}/);
+  assert.match(route, /focusOnHomeStartup=\{\s*composerReady/);
+  assert.match(tier, /status: "unavailable"/);
+  assert.doesNotMatch(tier, /setSnapshot\([^\n]*status: "loading"/);
+});
