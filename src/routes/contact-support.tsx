@@ -294,14 +294,14 @@ function ContactSupportPage() {
                 {results.length} {results.length === 1 ? "answer" : "answers"}
               </div>
               {results.length ? (
-                <div className="overflow-hidden rounded-2xl border border-border">
+                <div className="kova-support-answers">
                   {results.slice(0, limit).map((faq) => (
                     <details
                       key={faq.id + normalizedQuery}
                       open={normalize(faq.question) === normalizedQuery}
-                      className="group border-b border-border last:border-b-0"
+                      className="group kova-support-answer"
                     >
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                         <span className="min-w-0">
                           <span className="block text-xs text-muted-foreground">
                             {faq.category}
@@ -313,7 +313,7 @@ function ContactSupportPage() {
                           className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
                         />
                       </summary>
-                      <p className="px-5 pb-5 text-muted-foreground">{faq.answer}</p>
+                      <p className="px-5 pb-5 leading-relaxed text-muted-foreground">{faq.answer}</p>
                     </details>
                   ))}
                 </div>

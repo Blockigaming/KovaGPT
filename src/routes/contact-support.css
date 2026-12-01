@@ -105,3 +105,32 @@
     border-radius: 9999px;
   }
 }
+
+/* A question owns its entire expanded surface, rather than sharing a bordered
+   accordion container with unrelated answers. Multiple answers may stay open. */
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answers {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer {
+  min-width: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--muted) 35%, var(--background));
+  overflow-wrap: anywhere;
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer[open] {
+  background: color-mix(in srgb, var(--muted) 85%, var(--background));
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer summary {
+  min-height: 48px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-ui-reference="chatgpt-support-collections"] .kova-support-answer summary:hover {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}

@@ -105,7 +105,11 @@ const interactionRoutes = [
   "/refund",
   "/legal",
 ] as const;
-type EvidenceKind = "actual-browser" | "controlled-response" | "controlled-network-failure";
+type EvidenceKind =
+  | "actual-browser"
+  | "controlled-response"
+  | "controlled-network-failure"
+  | "controlled-external-handoff";
 type Capture = (name: string, target?: Locator, kind?: EvidenceKind) => Promise<void>;
 
 async function openReviewedPage(page: Page, route: string) {
@@ -119,58 +123,159 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search support" });
   const topics = main.locator('[aria-labelledby="support-topics-heading"]');
+  const hover = async (name: string, target: Locator) => {
+    if (width === 1440) await captureHover(page, name, target, capture);
+  };
   await search.click();
   await expect(search).toBeFocused();
-  await capture("01-search-focused");
+  await capture("01-search-focused", search);
   await search.fill("billing");
   await expect(topics.getByRole("heading", { name: "Search results" })).toBeVisible();
-  await expect(topics.locator("details").first()).toBeVisible();
-  await capture("02-search-results");
-  const answer = topics.locator("details").first();
-  if (width === 1440) await captureHover(page, "answer", answer.locator("summary"), capture);
-  await answer.locator("summary").click();
-  await expect(answer).toHaveAttribute("open", "");
-  await capture("03-answer-expanded", answer);
-  await answer.locator("summary").click();
-  await expect(answer).not.toHaveAttribute("open", "");
+  const answers = topics.locator(".kova-support-answer");
+  await expect(answers.first()).toBeVisible();
+  await capture("02-search-results", answers.first());
+  const first = answers.first();
+  const second = answers.nth(1);
+  await hover("answer", first.locator("summary"));
+  await first.locator("summary").click();
+  await expect(first).toHaveAttribute("open", "");
+  await expect(first).toHaveCSS("border-radius", "16px");
+  await capture("03-answer-expanded", first);
+  await second.locator("summary").click();
+  await expect(first).toHaveAttribute("open", "");
+  await expect(second).toHaveAttribute("open", "");
+  await expect(second).toHaveCSS("border-radius", "16px");
+  const separation = await answers.first().evaluate((node) => {
+    const next = node.nextElementSibling!;
+    return next.getBoundingClientRect().top - node.getBoundingClientRect().bottom;
+  });
+  expect(separation).toBeGreaterThanOrEqual(8);
+  await capture("03b-two-independent-expanded-cards", first);
+  await first.locator("summary").click();
+  await expect(first).not.toHaveAttribute("open", "");
+  await expect(second).toHaveAttribute("open", "");
+  await capture("03c-first-collapsed-second-open", first);
+  await second.locator("summary").press("Enter");
+  await expect(second).not.toHaveAttribute("open", "");
+  await capture("03d-both-collapsed", second);
   const more = topics.getByRole("button", { name: "Show more answers" });
-  if (await more.isVisible()) {
-    if (width === 1440) await captureHover(page, "more-answers", more, capture);
-    const before = await topics.locator("details").count();
-    await more.click();
-    expect(await topics.locator("details").count()).toBeGreaterThan(before);
-    await capture("04-more-answers", topics.locator("details").nth(before));
-  }
+  await expect(more).toBeVisible();
+  await hover("more-answers", more);
+  const before = await answers.count();
+  await more.click();
+  expect(await answers.count()).toBeGreaterThan(before);
+  await capture("04-more-answers", answers.nth(before));
   await search.fill("no-matching-answer-xyz987");
-  await expect(topics.getByRole("heading", { name: "No matching answers" })).toBeVisible();
-  await capture("05-no-results", topics.getByRole("heading", { name: "No matching answers" }));
-  await topics.getByRole("button", { name: "Browse all topics" }).click();
+  const empty = topics.getByRole("heading", { name: "No matching answers" });
+  await expect(empty).toBeVisible();
+  await capture("05-no-results", empty);
+  const browse = topics.getByRole("button", { name: "Browse all topics" });
+  await hover("browse-all-topics", browse);
+  await browse.click();
   await expect(search).toHaveValue("");
   await expect(search).toBeFocused();
   await expect(topics.getByRole("heading", { name: "Browse by topic" })).toBeVisible();
-  await capture("06-search-cleared");
-  // Exercise every topic card; one representative capture per distinct layout.
+  await capture("06-browse-all-topics", search);
+  await search.fill("billing");
+  const clear = main.getByRole("button", { name: "Clear search", exact: true });
+  await hover("clear-search", clear);
+  await clear.click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await capture("06b-clear-search-button", search);
+  // Capture every individual named topic, not only the Billing example.
   const cards = topics
     .locator("button")
     .filter({ has: page.locator("span.text-base.font-semibold") });
   const names = await cards.locator("span.text-base.font-semibold").allTextContents();
-  expect(names.length).toBeGreaterThanOrEqual(8);
-  for (const name of names) {
-    await topics
-      .getByRole("button")
-      .filter({ has: page.getByText(name, { exact: true }) })
-      .click();
-    await expect(topics.getByRole("heading", { name, exact: true })).toBeVisible();
-    await expect(topics.locator("details").first()).toBeVisible();
-    if (name === "Billing & plans")
-      await capture("07-topic-selected", topics.getByRole("heading", { name, exact: true }));
-    await topics.getByRole("button", { name: "All topics" }).click();
+  expect(names).toHaveLength(9);
+  for (const [index, name] of names.entries()) {
+    const card = topics.getByRole("button").filter({ has: page.getByText(name, { exact: true }) });
+    const id = String(index + 1).padStart(2, "0");
+    await hover("topic-" + id, card);
+    await card.click();
+    const heading = topics.getByRole("heading", { name, exact: true });
+    await expect(heading).toBeVisible();
+    await expect(answers.first()).toBeVisible();
+    await capture("topic-" + id + "-selected", heading);
+    await answers.first().locator("summary").click();
+    await expect(answers.first()).toHaveAttribute("open", "");
+    await expect(answers.first()).toHaveCSS("border-radius", "16px");
+    await capture("topic-" + id + "-answer-expanded", answers.first());
+    const all = topics.getByRole("button", { name: "All topics" });
+    if (index === 0) await hover("all-topics", all);
+    await all.click();
+    await expect(topics.getByRole("heading", { name: "Browse by topic" })).toBeVisible();
+    if (index === 0) await capture("07-all-topics-return", search);
   }
-  await main.locator('a[href="/help#support-form"]').click();
-  await expect(page).toHaveURL(/\/help#support-form$/);
-  const form = page.locator("#support-form form");
-  await expect(form).toBeVisible();
-  await capture("08-contact-support-destination", form.locator("#support-email"));
+  // Popular shortcuts are intentionally absent on phones per prior approval.
+  const popular = main.locator(".kova-support-popular");
+  if (width === 1440) {
+    const questions = await popular.getByRole("button").allTextContents();
+    expect(questions).toHaveLength(3);
+    for (const [index, question] of questions.entries()) {
+      const shortcut = popular.getByRole("button", { name: question, exact: true });
+      await hover("popular-" + index, shortcut);
+      await shortcut.click();
+      await expect(search).toHaveValue(question);
+      const exact = answers.filter({ has: page.getByText(question, { exact: true }) }).first();
+      await expect(exact).toHaveAttribute("open", "");
+      await capture("popular-" + index + "-selected", exact);
+      await main.getByRole("button", { name: "Clear search", exact: true }).click();
+    }
+  } else {
+    await expect(popular).toBeHidden();
+    await capture("popular-shortcuts-hidden-on-mobile", search);
+  }
+  // Open the same exact-answer interaction through search on every viewport.
+  await search.fill("What is KovaGPT?");
+  await expect(answers.first()).toHaveAttribute("open", "");
+  await capture("08-exact-question-auto-expanded", answers.first());
+  await clear.click();
+
+  // Each page-local navigation control is exercised independently.
+  const destinations = [
+    { id: "support-brand", href: "/contact-support", index: 0 },
+    { id: "header-status", href: "/status", index: 0 },
+    { id: "help-center", href: "/help", index: 0 },
+    { id: "contact-support", href: "/help#support-form", index: 0 },
+    { id: "bottom-status", href: "/status", index: 1 },
+    { id: "privacy", href: "/privacy", index: 0 },
+    { id: "refund", href: "/refund", index: 0 },
+    { id: "back-to-kovagpt", href: "/", index: 0 },
+  ];
+  for (const { id, href, index } of destinations) {
+    await openReviewedPage(page, "/contact-support");
+    const link = main.locator('a[href="' + href + '"]').nth(index);
+    await hover("link-" + id, link);
+    await link.click();
+    await expect.poll(() => {
+      const url = new URL(page.url());
+      return url.pathname + url.hash;
+    }).toBe(href);
+    await waitForKovaHydration(page);
+    const target = href === "/help#support-form" ? page.locator("#support-email") : undefined;
+    if (target) await expect(target).toBeVisible();
+    await capture("link-" + id + "-destination", target);
+  }
+  await openReviewedPage(page, "/contact-support");
+  const email = main.getByRole("link", { name: "Email us", exact: true });
+  await expect(email).toHaveAttribute("href", "mailto:support@kovagpt.com");
+  await hover("email-link", email);
+  // Observe the actual click without launching a native mail client or sending mail.
+  await email.evaluate((element) => {
+    element.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        element.setAttribute("data-review-mailto-clicked", "true");
+      },
+      { once: true },
+    );
+  });
+  await email.click();
+  await expect(email).toHaveAttribute("data-review-mailto-clicked", "true");
+  await capture("email-link-native-handoff", email, "controlled-external-handoff");
 }
 
 async function helpInteractions(page: Page, width: number, capture: Capture) {
@@ -549,7 +654,7 @@ for (const route of interactionRoutes) {
       [390, 844],
     ] as const) {
       test("interaction review " + route + " " + theme + " " + width, async ({ browser }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(route === "/contact-support" ? 480_000 : 180_000);
         const folder =
           "artifacts/public-design/interactions/" + route.slice(1) + "/" + theme + "-" + width;
         await mkdir(folder, { recursive: true });
