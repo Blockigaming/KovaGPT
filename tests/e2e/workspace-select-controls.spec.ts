@@ -83,8 +83,8 @@ for (const theme of ["light", "dark"] as const) {
     const rows = page.locator(".kova-file-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText("Long filename that wraps naturally");
-    await expect(page.getByRole("button", { name: "Source: manual", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Last 90 days", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Source: manual", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Last 90 days", exact: true })).toHaveCount(0);
     await page.reload();
     await waitForKovaHydration(page);
     await expect(sort).toContainText("Name");

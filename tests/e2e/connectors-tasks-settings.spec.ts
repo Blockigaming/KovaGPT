@@ -61,6 +61,19 @@ test("dark workspace dims behind Search chats and Settings and clears on close",
   if (page.viewportSize()!.width < 1024) {
     await page.getByRole("button", { name: "Open menu" }).click();
   }
+  await page
+    .locator("#kova-primary-navigation")
+    .getByRole("button", { name: "Search chats", exact: true })
+    .click();
+  const chatSearch = page.getByRole("dialog", { name: "Search chats", exact: true });
+  await expect(chatSearch).toBeVisible();
+  await expect
+    .poll(() => chatSearch.evaluate((node) => getComputedStyle(node, "::backdrop").backgroundColor))
+    .toBe("rgba(0, 0, 0, 0.52)");
+  await page.keyboard.press("Escape");
+  await expect(chatSearch).toHaveCount(0);
+  await expect(canvas).toHaveCSS("background-color", background);
+
   const settings = await openCurrentSettings(page);
   const overlay = page.locator('[data-slot="dialog-overlay"][data-state="open"]');
   await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0.52)");

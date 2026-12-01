@@ -250,7 +250,7 @@ test("late voice cancellation cannot stop a replacement generation", async () =>
   );
   await settle();
   const replacement = new AbortController();
-  f.context.inFlightTargetRef.current = { controller: replacement };
+  f.context.inFlightTargets.current.set(f.context.activeIdRef.current, { controller: replacement });
   audio.abort();
   assert.equal(replacement.signal.aborted, false);
   f.requests[0].reject(new DOMException("cancelled", "AbortError"));
@@ -298,7 +298,8 @@ function bridgeFixture({ active = null } = {}) {
         lifetime: 2,
       },
     },
-    inFlightRef: { current: false },
+    busy: false,
+    hasActiveGeneration: () => context.busy,
     nextPromptRef: { current: null },
     nextPromptMountedRef: { current: true },
     composerDraftRef: {
@@ -387,7 +388,7 @@ for (const boundary of ["ineligible", "busy", "queued", "signed out"]) {
   test(`voice opening is inert when ${boundary}`, () => {
     const f = bridgeFixture();
     if (boundary === "ineligible") f.context.composerVoiceEligible = false;
-    if (boundary === "busy") f.context.inFlightRef.current = true;
+    if (boundary === "busy") f.context.busy = true;
     if (boundary === "queued") f.context.nextPromptRef.current = {};
     if (boundary === "signed out") f.context.isSignedIn = false;
     f.context.change("voice");
@@ -546,6 +547,28 @@ test("closing Voice while waiting for history prevents a late send", async () =>
   assert.equal(f.state.sends.length, 0);
 });
 
+for (const blocker of ["active generation", "queued message"]) {
+  test(`voice writer handoff cannot send over a new ${blocker}`, async () => {
+    const f = bridgeFixture();
+    f.context.historyReady = false;
+    f.context.change("voice");
+    const writer = deferred();
+    f.context.waitForChatHistoryWriter = () => writer.promise;
+    const pending = f.context.submit("spoken turn", new AbortController().signal);
+    assert.equal(f.state.sends.length, 0);
+    f.context.historyReady = true;
+    f.context.window.requestAnimationFrame = (callback) =>
+      queueMicrotask(() => {
+        if (blocker === "active generation") f.context.busy = true;
+        else f.context.nextPromptRef.current = { status: "queued" };
+        callback();
+      });
+    writer.resolve(true);
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(f.state.sends.length, 0);
+  });
+}
+
 test("stale chat voice cancellation disposes its own request without clearing destination tool, queue or notice", async () => {
   const f = sendFixture();
   const audio = new AbortController();
@@ -574,7 +597,7 @@ test("stale chat voice cancellation disposes its own request without clearing de
   assert.equal(f.context.selectedTool, "image");
   assert.equal(f.context.nextPromptRef.current, next);
   assert.equal(f.context.requestNotice, "destination notice");
-  assert.equal(f.context.inFlightRef.current, false);
+  assert.equal(f.context.inFlightTargets.current.size, 0);
   f.requests[0].reject(new DOMException("cancelled", "AbortError"));
   assert.equal(await pending, undefined);
 });

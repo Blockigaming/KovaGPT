@@ -16,7 +16,7 @@ test("settings wait for an authenticated principal and never render stale accoun
   assert.doesNotMatch(home, /useState\([^\n]*loadSettings\(null/);
   assert.match(
     home,
-    /if \(!isLoaded\) \{[\s\S]{0,100}setConversationState\(\{ principal: null, items: \[\] \}\)/,
+    /if \(!isLoaded\) \{[\s\S]{0,240}setConversationState\(\{ principal: null, items: \[\] \}\)/,
   );
   assert.match(home, /loadSettings\(userKey, \{ migrateLegacyGuest: userKey === null \}\)/);
 
@@ -121,7 +121,8 @@ test("account, memory, and local-device deletion keep their storage scopes disti
     settings,
     /<WorkspaceDefaults userKey=\{userKey\} principalResolved=\{isLoaded\} \/>/,
   );
-  assert.match(settings, /<LocationControlsUnavailable \/>/);
+  assert.match(settings, /checked=\{settings.locationEnabled === true\}/);
+  assert.match(settings, /Device location is not requested/);
   assert.doesNotMatch(settings, /LOCATION_KEY_BASE|navigator\.geolocation|getCurrentPosition/);
   assert.doesNotMatch(
     settings,

@@ -50,14 +50,11 @@ export async function composerResourceTrigger(
 }
 
 export async function revealSidebar(page: Page) {
-  // Hydration alone does not settle the authenticated home shell or its
+  // Hydration alone does not settle the authenticated workspace shell or its
   // responsive preference. Never click a provisional opener during startup.
   await waitForKovaHydration(page);
-  if (new URL(page.url()).pathname === "/") {
-    const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
-    await expect(workspace).toHaveAttribute("data-sidebar-ready", "true");
-    await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
-  }
+  await expect(page.locator("[data-sidebar-ready]")).toHaveAttribute("data-sidebar-ready", "true");
+  await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
   const sidebar = page.locator("#kova-primary-navigation");
   await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
   const navigation = page

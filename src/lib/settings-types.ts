@@ -34,6 +34,9 @@ export type Settings = {
   sendOnEnter: boolean;
   mode: ThemeMode;
   timeFormat: TimeFormatPreference;
+  // Optional city-level context; never request browser coordinates automatically.
+  locationEnabled?: boolean;
+  locationCity?: string;
   // Notifications
   notifyEmail?: boolean;
   notifyProduct?: boolean;
@@ -71,6 +74,8 @@ export const DEFAULT_SETTINGS: Settings = {
   automaticMemory: true,
   webSearch: true,
   sendOnEnter: true,
+  locationEnabled: false,
+  locationCity: "",
   notifyEmail: true,
   notifyProduct: false,
   parentalMode: false,

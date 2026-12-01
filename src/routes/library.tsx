@@ -65,7 +65,6 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -1933,6 +1932,17 @@ function LibraryPage() {
                     </div>
                   </div>
 
+                  <Button
+                    variant="ghost"
+                    disabled={sourceFilter === "all" && dateFilter === "all" && !query}
+                    onClick={() => {
+                      setSourceFilter("all");
+                      setDateFilter("all");
+                      setQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
                   <p className="spec400-supporting">
                     Source and date filters apply to loaded items. Load more to include older
                     results.
@@ -1985,68 +1995,6 @@ function LibraryPage() {
               </div>
             </section>
 
-            {(filter !== "all" || sourceFilter !== "all" || dateFilter !== "all" || query) && (
-              <div className="spec400-filter-chips" aria-label="Active filters">
-                {filter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setFilter("all")}
-                  >
-                    <span className="truncate">Type: {filter}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {sourceFilter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setSourceFilter("all")}
-                  >
-                    <span className="truncate">Source: {sourceFilter}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {dateFilter !== "all" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setDateFilter("all")}
-                  >
-                    <span className="truncate">Last {dateFilter} days</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                {query && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    onClick={() => setQuery("")}
-                  >
-                    <span className="truncate">Search: {query}</span>
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-w-full"
-                  onClick={() => {
-                    setFilter("all");
-                    setSourceFilter("all");
-                    setDateFilter("all");
-                    setQuery("");
-                    setFolderScope("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              </div>
-            )}
             <div className="kova-file-filters" role="group" aria-label="Library filters">
               {filters.map((item) => (
                 <button

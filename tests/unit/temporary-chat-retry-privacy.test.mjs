@@ -44,7 +44,7 @@ function fixture() {
     isCurrentRetryScope: () => generation === issuedGeneration,
     activeIdRef: { current: "chat" },
     nextConvId: "chat",
-    inFlightRef: { current: false },
+    hasActiveGeneration: () => false,
     retryTimerRef: { current: null },
     retryActionEpochRef: { current: new Map([["chat", 0]]) },
     retryActionEpoch: 0,
@@ -104,7 +104,7 @@ test("a current Retry action still executes and conversion advances its generati
   );
   assert.match(
     conversion,
-    /retryGenerationRef\.current \+= 1;[\s\S]*?setConversations\(nextConversations\)/,
+    /retryGenerationRef\.current \+= 1;[\s\S]*?setConversations\(\(current\) =>\s*current.map\(/,
   );
   assert.match(source, /requestRetryGeneration === retryGenerationRef\.current/);
 });

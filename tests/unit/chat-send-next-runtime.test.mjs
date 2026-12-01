@@ -66,7 +66,10 @@ const initializer = (name) =>
 const arrow = (name) => initializer(name).arguments[0].getText(ast);
 const effects = [];
 function collect(node) {
-  if (ts.isCallExpression(node) && node.expression.getText(ast) === "useEffect")
+  if (
+    ts.isCallExpression(node) &&
+    ["useEffect", "useLayoutEffect"].includes(node.expression.getText(ast))
+  )
     effects.push(node.arguments[0].getText(ast));
   ts.forEachChild(node, collect);
 }
@@ -78,6 +81,7 @@ const scopeEffect = effects.find((effect) =>
 const unmountEffect = effects.find((effect) =>
   effect.includes("nextPromptMountedRef.current = true"),
 );
+assert.ok(unmountEffect, "Expected the actual route lifetime effect");
 const cancel = find(
   (node) =>
     ts.isJsxAttribute(node) &&
@@ -192,9 +196,18 @@ function fixture() {
     nextPromptScope: scope(),
     nextPromptScopeRef: { current: scope() },
     skipThinkingRef: { current: null },
-    inFlightRef: { current: false },
-    inFlightTargetRef: { current: null },
-    abortRef: { current: null },
+    inFlightTargets: { current: new Map() },
+    inFlightTargetRef: {
+      get current() {
+        return context.inFlightTargets.current.get(context.activeIdRef.current) ?? null;
+      },
+    },
+    hasActiveGeneration() {
+      return context.inFlightTargets.current.has(context.activeIdRef.current);
+    },
+    refreshStreamingIds() {
+      context.isStreaming = context.hasActiveGeneration();
+    },
     retryTimerRef: { current: null },
     retryActionEpochRef: { current: new Map() },
     guestPromptTurnsRef: { current: 0 },
@@ -247,9 +260,6 @@ function fixture() {
     },
     setSelectedToolState(value) {
       context.selectedTool = value;
-    },
-    setIsStreaming(value) {
-      context.isStreaming = value;
     },
     setStreamAnnouncement() {},
     setLimitDialog(value) {
@@ -694,7 +704,7 @@ test("old explicit Retry and session actions cannot operate on a new request or 
   oldRetry();
   assert.equal(f.timers.length, 0);
   assert.equal(f.requests.length, 2);
-  assert.equal(f.context.inFlightRef.current, true);
+  assert.equal(f.context.hasActiveGeneration(), true);
   await f.fail(Object.assign(new Error("Unauthorized"), { status: 401, retryable: false }));
   f.renderNotice();
   const sessionPanel = f.context.renderNotice();

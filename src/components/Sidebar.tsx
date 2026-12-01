@@ -79,6 +79,7 @@ import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { toast } from "sonner";
 import { searchConversations } from "@/lib/conversation-search";
+import { DesktopChatSearch } from "@/components/DesktopChatSearch";
 import {
   isPrincipalBrowserStorageClearedEvent,
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
@@ -158,6 +159,7 @@ function RailTooltip({ label, children }: { label: string; children: React.React
 export function Sidebar({
   conversations,
   trackBackgroundReplies = false,
+  streamingChatIds,
   activeId,
   onSelect,
   onNew,
@@ -179,6 +181,7 @@ export function Sidebar({
 }: {
   conversations: Conversation[];
   trackBackgroundReplies?: boolean;
+  streamingChatIds?: ReadonlySet<string>;
   activeId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -305,6 +308,22 @@ export function Sidebar({
   const [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [openedChats, setOpenedChats] = useState<{ owner: string | undefined; ids: string[] }>({
+    owner: undefined,
+    ids: [],
+  });
+  useEffect(() => {
+    setOpenedChats((previous) => {
+      const ids = previous.owner === user?.id ? previous.ids : [];
+      return {
+        owner: user?.id,
+        ids:
+          user?.id && activeId
+            ? [activeId, ...ids.filter((id) => id !== activeId)].slice(0, 20)
+            : ids,
+      };
+    });
+  }, [user?.id, activeId]);
   const searchDialogRef = useRef<HTMLDialogElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -1101,6 +1120,7 @@ export function Sidebar({
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
+      data-generating={streamingChatIds?.has(conversation.id) || undefined}
       className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
@@ -1180,9 +1200,11 @@ export function Sidebar({
         aria-label={`Open chat ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
-          unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
-            ? "Unread reply"
-            : undefined
+          streamingChatIds?.has(conversation.id)
+            ? "Generating response"
+            : unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
+              ? "Unread reply"
+              : undefined
         }
       >
         <span className="truncate">{conversation.title}</span>
@@ -1190,6 +1212,13 @@ export function Sidebar({
           <span className="kova-chat-unread-dot" data-testid="chat-unread-dot" aria-hidden="true" />
         )}
       </button>
+      {streamingChatIds?.has(conversation.id) && (
+        <span
+          className="kova-chat-generating-spinner"
+          role="status"
+          aria-label="Generating response"
+        />
+      )}
       {onTogglePin ? (
         <button
           type="button"
@@ -2371,7 +2400,7 @@ export function Sidebar({
           ref={searchDialogRef}
           aria-label="Search chats"
           aria-modal="true"
-          className="kova-chat-search-dialog"
+          className={`kova-chat-search-dialog${mobileViewport ? "" : " kova-desktop-chat-search-dialog"}`}
           onKeyDownCapture={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
@@ -2395,81 +2424,105 @@ export function Sidebar({
               closeChatSearch();
           }}
         >
-          <div className="kova-chat-search-field">
-            {mobileViewport && searchClose}
-            <SearchGlyph aria-hidden="true" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              aria-label="Search chats"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search chats"
+          {!mobileViewport ? (
+            <DesktopChatSearch
+              key={user?.id ?? "guest"}
+              owner={signedIn ? (user?.id ?? null) : null}
+              loaded={isLoaded}
+              online={online}
+              query={searchQuery}
+              setQuery={setSearchQuery}
+              inputRef={searchInputRef}
+              conversations={savedConversations}
+              lastOpened={openedChats.owner === user?.id ? openedChats.ids : []}
+              onSelect={(id) => {
+                searchReturnFocusRef.current = null;
+                closeChatSearch();
+                cancelPendingSelection();
+                closeAfterMobileNavigation("/");
+                onSelect(id);
+              }}
+              onClose={closeChatSearch}
             />
-            {mobileViewport && searchQuery && (
-              <button
-                type="button"
-                className="kova-chat-search-clear"
-                aria-label="Clear chat search"
-                onClick={() => {
-                  setSearchQuery("");
-                  searchInputRef.current?.focus({ preventScroll: true });
-                }}
-              >
-                <X aria-hidden="true" />
-              </button>
-            )}
-            {!mobileViewport && searchClose}
-          </div>
-          {isLoaded && signedIn && searchResults && (
-            <span className="sr-only" role="status">
-              {searchResults.length} matching {searchResults.length === 1 ? "chat" : "chats"}
-            </span>
+          ) : (
+            <>
+              <div className="kova-chat-search-field">
+                {mobileViewport && searchClose}
+                <SearchGlyph aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  aria-label="Search chats"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search chats"
+                />
+                {mobileViewport && searchQuery && (
+                  <button
+                    type="button"
+                    className="kova-chat-search-clear"
+                    aria-label="Clear chat search"
+                    onClick={() => {
+                      setSearchQuery("");
+                      searchInputRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+                {!mobileViewport && searchClose}
+              </div>
+              {isLoaded && signedIn && searchResults && (
+                <span className="sr-only" role="status">
+                  {searchResults.length} matching {searchResults.length === 1 ? "chat" : "chats"}
+                </span>
+              )}
+              <div className="kova-chat-search-results">
+                {mobileViewport && !online && signedIn && (
+                  <p role="status">Offline. Searching chats available on this device.</p>
+                )}
+                {!isLoaded ? (
+                  <p role="status">Loading chat history…</p>
+                ) : !signedIn ? (
+                  <p role="status">Log in to search saved chats.</p>
+                ) : (searchResults ?? savedConversations).length === 0 ? (
+                  <p role="status">{query ? "No chats found." : "No saved chats yet."}</p>
+                ) : (
+                  <>
+                    <h2>{query ? "Results" : "Recent chats"}</h2>
+                    <ul aria-label="Chat search results">
+                      {(
+                        searchResults ??
+                        [...savedConversations]
+                          .sort((a, b) => b.updatedAt - a.updatedAt)
+                          .map((conversation) => ({ conversation, snippet: "" }))
+                      ).map(({ conversation, snippet }) => (
+                        <li key={conversation.id}>
+                          <button
+                            type="button"
+                            aria-label={`Open chat ${conversation.title}`}
+                            onClick={() => {
+                              searchReturnFocusRef.current = null;
+                              closeChatSearch();
+                              cancelPendingSelection();
+                              closeAfterMobileNavigation("/");
+                              onSelect(conversation.id);
+                            }}
+                          >
+                            <MessageSquare aria-hidden="true" />
+                            <span>
+                              <strong>{conversation.title}</strong>
+                              {snippet ? <small>{snippet}</small> : null}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </>
           )}
-          <div className="kova-chat-search-results">
-            {mobileViewport && !online && signedIn && (
-              <p role="status">Offline. Searching chats available on this device.</p>
-            )}
-            {!isLoaded ? (
-              <p role="status">Loading chat history…</p>
-            ) : !signedIn ? (
-              <p role="status">Log in to search saved chats.</p>
-            ) : (searchResults ?? savedConversations).length === 0 ? (
-              <p role="status">{query ? "No chats found." : "No saved chats yet."}</p>
-            ) : (
-              <>
-                <h2>{query ? "Results" : "Recent chats"}</h2>
-                <ul aria-label="Chat search results">
-                  {(
-                    searchResults ??
-                    [...savedConversations]
-                      .sort((a, b) => b.updatedAt - a.updatedAt)
-                      .map((conversation) => ({ conversation, snippet: "" }))
-                  ).map(({ conversation, snippet }) => (
-                    <li key={conversation.id}>
-                      <button
-                        type="button"
-                        aria-label={`Open chat ${conversation.title}`}
-                        onClick={() => {
-                          searchReturnFocusRef.current = null;
-                          closeChatSearch();
-                          cancelPendingSelection();
-                          closeAfterMobileNavigation("/");
-                          onSelect(conversation.id);
-                        }}
-                      >
-                        <MessageSquare aria-hidden="true" />
-                        <span>
-                          <strong>{conversation.title}</strong>
-                          {snippet ? <small>{snippet}</small> : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
         </dialog>
       ) : null}
     </>

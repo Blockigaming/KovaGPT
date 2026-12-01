@@ -34,7 +34,10 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     env:
       HOME: /root
-    timeout-minutes: 35
+    # Cold-run verification includes the full three-engine browser suite after
+    # build, unit, integration and visual checks. A 35-minute cap interrupted
+    # passing browser tests; keep a bounded budget with realistic headroom.
+    timeout-minutes: 50
     outputs:
       run_ci: ${{ steps.scope.outputs.run_ci }}
       run_database: ${{ steps.scope.outputs.run_database }}

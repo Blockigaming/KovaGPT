@@ -2294,3 +2294,59 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
     white-space: nowrap;
   }
 }
+
+/* Expanded composer uses the existing draft, attachments and resource actions. */
+.kova-empty-chat-content:has(.spec400-chat-input[data-expanded]) {
+  max-width: min(960px, 100%);
+}
+.kova-empty-chat-content:has(.spec400-chat-input[data-expanded]) .spec400-recent-work {
+  display: none;
+}
+.spec400-chat-input[data-expanded] {
+  max-width: min(960px, 100%);
+}
+.spec400-chat-input[data-expanded] .spec400-composer {
+  display: flex;
+  flex-direction: column;
+}
+.spec400-chat-input[data-expanded] .spec400-input-region {
+  align-items: stretch;
+}
+.spec400-chat-input[data-expanded] .spec400-composer-input {
+  height: clamp(160px, 36dvh, 360px) !important;
+  max-height: none;
+  overflow-y: auto;
+  padding-inline-end: 36px;
+}
+.spec400-chat-input[data-expanded] .spec400-expand-input,
+.spec400-composer:hover .spec400-expand-input,
+.spec400-composer:focus-within .spec400-expand-input {
+  opacity: 1;
+  pointer-events: auto;
+}
+.spec400-chat-input[data-expanded] .kova-composer-tray {
+  width: 100%;
+  max-width: none;
+}
+@media (hover: none) {
+  .spec400-expand-input {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 767px) {
+  .spec400-chat-input[data-expanded] .spec400-composer-input {
+    height: clamp(120px, 28dvh, 240px) !important;
+  }
+}
+
+/* Keep the inline expanded editor reachable above a software keyboard. */
+.kova-assistant[data-keyboard-open="true"] {
+  .spec400-chat-input[data-expanded] .spec400-composer-input {
+    height: clamp(32px, calc(var(--kova-visible-height, 100dvh) - 176px), 240px) !important;
+    min-height: 32px !important;
+  }
+  .spec400-chat-input[data-expanded] .spec400-input-region {
+    min-height: 32px !important;
+  }
+}

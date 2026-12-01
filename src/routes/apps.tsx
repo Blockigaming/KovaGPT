@@ -2283,12 +2283,10 @@ function AppsPage() {
                           {selectedProfile.publisher}
                           {configuredOf(visibleSelectedApp.id) && (
                             <span className="kova-connection-verified">
-                              <CircleCheck aria-hidden="true" /> Verified
-                            </span>
-                          )}
-                          {stateOf(visibleSelectedApp.id) === "connected" && (
-                            <span className="kova-connection-connected">
-                              <Check aria-hidden="true" /> Connected
+                              <CircleCheck aria-hidden="true" />{" "}
+                              {stateOf(visibleSelectedApp.id) === "connected"
+                                ? "Verified & Connected"
+                                : "Verified"}
                             </span>
                           )}
                         </dd>
