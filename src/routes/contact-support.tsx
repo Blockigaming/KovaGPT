@@ -17,7 +17,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
@@ -41,7 +41,12 @@ export const Route = createFileRoute("/contact-support")({
   component: ContactSupportPage,
 });
 
-const topics = [
+const topics: {
+  title: string;
+  description: string;
+  categories: HelpCategory[];
+  icon: typeof BookOpen;
+}[] = [
   {
     title: "Getting started",
     description: "Learn the basics and start your first conversation.",
@@ -96,12 +101,7 @@ const topics = [
     categories: ["Troubleshooting", "Contact & support"],
     icon: Wrench,
   },
-] satisfies {
-  title: string;
-  description: string;
-  categories: HelpCategory[];
-  icon: typeof BookOpen;
-}[];
+];
 
 const supportFaqs = HELP_FAQS.filter((faq) => faq.category !== "Local places");
 const popularQuestions = [
@@ -127,14 +127,21 @@ function searchScore(faq: HelpFaq, query: string) {
   );
   const terms = query.split(" ").filter(Boolean);
   if (!terms.every((term) => haystack.includes(term))) return 0;
-  return (title === query ? 500 : title.includes(query) ? 100 : 0) +
-    terms.reduce((score, term) => score + (title.includes(term) ? 10 : 1), 0);
+  return (
+    (title === query ? 500 : title.includes(query) ? 100 : 0) +
+    terms.reduce((score, term) => score + (title.includes(term) ? 10 : 1), 0)
+  );
 }
 
 function ContactSupportPage() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<number | null>(null);
   const [limit, setLimit] = useState(12);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (topic !== null) headingRef.current?.focus();
+  }, [topic]);
   const normalizedQuery = normalize(query);
   const selected = topic === null ? null : topics[topic];
   const browsing = Boolean(normalizedQuery || selected);
@@ -156,7 +163,10 @@ function ContactSupportPage() {
     setTopic(null);
     setLimit(12);
   };
-  const reset = () => updateQuery("");
+  const reset = () => {
+    updateQuery("");
+    searchRef.current?.focus();
+  };
 
   return (
     <PublicShell>
@@ -186,6 +196,7 @@ function ContactSupportPage() {
               className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
             />
             <input
+              ref={searchRef}
               type="search"
               aria-label="Search support"
               autoComplete="off"
@@ -212,7 +223,10 @@ function ContactSupportPage() {
                 <button
                   key={question}
                   type="button"
-                  onClick={() => updateQuery(question)}
+                  onClick={() => {
+                    updateQuery(question);
+                    searchRef.current?.focus();
+                  }}
                   className="inline-flex items-center rounded-full px-2 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
                   {question}
@@ -224,7 +238,7 @@ function ContactSupportPage() {
 
         <section aria-labelledby="support-topics-heading" className="mt-12 sm:mt-16">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="support-topics-heading">
+            <h2 id="support-topics-heading" ref={headingRef} tabIndex={-1}>
               {selected ? selected.title : browsing ? "Search results" : "Browse by topic"}
             </h2>
             {browsing ? (
