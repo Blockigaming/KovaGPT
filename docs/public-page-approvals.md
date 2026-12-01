@@ -8,8 +8,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                 | Pending    |
 | 003 — KovaGPT Service Status | /status          | Approved                         | Approved                 | Pending    |
 | 004 — Privacy Policy         | /privacy         | Approved                         | Approved                 | Pending    |
-| 005 — Terms of Service       | /terms           | Approved                         | Pending — current        | Pending    |
-| 006 — Refund Policy          | /refund          | Approved                         | Pending                  | Pending    |
+| 005 — Terms of Service       | /terms           | Approved                         | Approved                 | Pending    |
+| 006 — Refund Policy          | /refund          | Approved                         | Pending — current        | Pending    |
 | 007 — Legal and policies     | /legal           | Approved                         | Pending                  | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
@@ -119,3 +119,7 @@ The owner approved Page 003's Service Status visual design. Record that approval
 ## Page 004 approval and Page 005 review
 
 The owner approved Page 004's Privacy Policy visual and navigation review. Integrated and production checks remain independent. Page 005 Terms of Service is now the active review; preserve its wording and date and review the eleven-section contents navigation, section selection, keyboard and pointer feedback, endnote links, and complete footer. Do not advance to Page 006 without explicit owner approval.
+
+## Page 005 approval and Page 006 review
+
+The owner approved Page 005's Terms of Service visual review. The observed desktop active-section highlight mismatch in the shared legal contents navigation remains a functional correction and verification gate before release; visual approval does not waive it. Page 006 Refund Policy is now the active review. Preserve the three sections, policy wording, and existing support email destination. Review contents navigation, section selection, back-to-top, support email and endnote links, applicable hover/focus states, and the complete footer. Do not advance to Page 007 without explicit owner approval.
