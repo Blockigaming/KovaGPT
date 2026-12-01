@@ -4,7 +4,8 @@ import { waitForKovaHydration } from "./hydration";
 
 // Element-only evidence must not have the sticky header covering its middle.
 // The full viewport captures preserve the real sticky behavior.
-const sectionCaptureStyle = "[data-public-shell] .kova-public-header { position: static !important; }";
+const sectionCaptureStyle =
+  "[data-public-shell] .kova-public-header { position: static !important; }";
 
 test("reviewed public pages render in both themes with original branding", async ({ browser }) => {
   test.setTimeout(240_000);
@@ -801,9 +802,7 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   await main.locator('a[href="/contact-support"]').click();
   await expect(page).toHaveURL(/\/contact-support$/);
   await waitForKovaHydration(page);
-  await expect(
-    page.getByRole("heading", { name: "How can we help?", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How can we help?", exact: true })).toBeVisible();
   await expect(page.locator("[data-kova-support-route-loading]")).toHaveCount(0);
   await assertPublicFooter(page);
   await capture("07-support-opened");
@@ -818,7 +817,7 @@ async function captureHover(page: Page, name: string, target: Locator, capture: 
   // actual browser pointer hover, not a forced CSS class or a mockup.
   await page.mouse.move(0, 0);
   await capture("hover-" + name + "-before", target);
-  await target.hover();
+  await target.hover({ timeout: 20_000 });
   await expect.poll(() => target.evaluate((element) => element.matches(":hover"))).toBe(true);
   await capture("hover-" + name + "-after");
   await page.mouse.move(0, 0);
@@ -1152,7 +1151,10 @@ for (const theme of ["light", "dark"] as const) {
             await expect(toggle).toHaveAttribute("aria-expanded", "false");
             await expect(links).toBeHidden();
           }
-          await footer.screenshot({ path: folder + "/08-collapsed.png", style: sectionCaptureStyle });
+          await footer.screenshot({
+            path: folder + "/08-collapsed.png",
+            style: sectionCaptureStyle,
+          });
         }
         // Assert the direct canonical links for all seven approved pages.
         const destinations = [
@@ -1327,7 +1329,10 @@ for (const theme of ["light", "dark"] as const) {
         expect(guidancePaths).toHaveLength(6);
         for (const path of guidancePaths) {
           await openReviewedPage(page, path);
-          await assertLegalCardInsets(page, "main[data-legal-guidance] .public-article-body section");
+          await assertLegalCardInsets(
+            page,
+            "main[data-legal-guidance] .public-article-body section",
+          );
           await assertPublicFooter(page);
         }
       } finally {
@@ -1434,9 +1439,7 @@ for (const theme of ["light", "dark"] as const) {
 
       await main.locator('a[href="/legal/billing"]').click();
       await expect(page).toHaveURL(/\/legal\/billing$/);
-      await expect(
-        main.getByRole("heading", { name: "Billing terms", level: 1 }),
-      ).toBeVisible();
+      await expect(main.getByRole("heading", { name: "Billing terms", level: 1 })).toBeVisible();
       await waitForKovaHydration(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture("07-billing");

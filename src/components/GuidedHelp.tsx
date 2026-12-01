@@ -66,8 +66,8 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
       </summary>
       <div className="kova-guided-help-body">
         <p>
-          Choose your issue and setup for tailored next steps. These paths combine our help
-          articles with setup checks; they are not separate reports of every possible problem.
+          Choose your issue and setup for tailored next steps. These paths combine our help articles
+          with setup checks; they are not separate reports of every possible problem.
         </p>
         <div className="kova-guided-help-selects">
           <label className="kova-guided-help-wide">
@@ -80,13 +80,7 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
               onChange={(e) => setIssueQuery(e.target.value)}
             />
           </label>
-          <GuideSelect
-            label="Your issue"
-            ariaLabel="Help issue"
-            value={faq.id}
-            onChange={setIssue}
-            wide
-          >
+          <GuideSelect label="Your issue" ariaLabel="Help issue" value={faq.id} onChange={setIssue} wide>
             {options.map((faq) => (
               <option key={faq.id} value={faq.id}>
                 {faq.question}

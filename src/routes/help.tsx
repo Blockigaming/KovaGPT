@@ -128,10 +128,7 @@ function CategoryFilters({
               </option>
             ))}
           </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="kova-help-select-chevron"
-          />
+          <ChevronDown aria-hidden="true" className="kova-help-select-chevron" />
         </span>
       </label>
       <nav aria-label="Help categories" className="hidden lg:block">
@@ -197,10 +194,7 @@ function FaqRow({
               <Highlight text={faq.question} query={query} />
             </span>
           </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="kova-help-faq-chevron"
-          />
+          <ChevronDown aria-hidden="true" className="kova-help-faq-chevron" />
         </button>
       </h3>
       <div

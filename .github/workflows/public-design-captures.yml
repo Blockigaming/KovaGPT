@@ -22,7 +22,7 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -35,8 +35,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Report exact formatting corrections if needed
+        run: |
+          node_modules/.bin/prettier --write src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
+          git diff -- src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
+          git restore -- src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
       - run: npx playwright install chromium
       - name: Capture Page 007 phone review first
+        env:
+          KOVA_PUBLIC_DESIGN_DEV_MODULES: "1"
         run: npx playwright test --config playwright.public-design.config.ts --grep "Page 007 mobile review"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
@@ -45,9 +52,17 @@ jobs:
           path: artifacts/public-design/mobile-legal-review
           if-no-files-found: error
           retention-days: 14
+      - name: Verify destination-specific loading against delayed real modules
+        if: ${{ !cancelled() }}
+        env:
+          KOVA_PUBLIC_DESIGN_DEV_MODULES: "1"
+        run: npx playwright test --config playwright.public-design.config.ts --grep "held Open app startup|held Contact support navigation"
+      - name: Build candidate for settled interaction evidence
+        if: ${{ !cancelled() }}
+        run: npm run build
       - name: Capture remaining public interactions
         if: ${{ !cancelled() }}
-        run: npx playwright test --config playwright.public-design.config.ts --grep-invert "Page 007 mobile review"
+        run: npx playwright test --config playwright.public-design.config.ts --grep-invert "Page 007 mobile review|held Open app startup|held Contact support navigation"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:

@@ -143,8 +143,8 @@ export function EnterpriseContactDialog({
             Build your Kova Enterprise workspace
           </DialogTitle>
           <DialogDescription>
-            Send your organization’s requirements directly to KovaGPT. We’ll use your work email
-            to respond. This does not start a subscription or charge you.
+            Send your organization’s requirements directly to KovaGPT. We’ll use your work email to
+            respond. This does not start a subscription or charge you.
           </DialogDescription>
         </DialogHeader>
 
@@ -194,9 +194,7 @@ export function EnterpriseContactDialog({
               <Select
                 required
                 value={teamSize}
-                onValueChange={(value) =>
-                  setTeamSize(value === "__choose_team_size__" ? "" : value)
-                }
+                onValueChange={(value) => setTeamSize(value === "__choose_team_size__" ? "" : value)}
               >
                 <SelectTrigger id="enterprise-team-size" className="min-h-11 w-full">
                   <SelectValue placeholder="Select a range" />

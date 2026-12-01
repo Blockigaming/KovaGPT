@@ -24,7 +24,9 @@ function directoryEntries(item: WebsitePage) {
     title: entry.label,
     to: publishedDocuments[entry.to] ?? entry.to,
     description:
-      directoryDescriptions[entry.to] ?? PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
+      directoryDescriptions[entry.to] ??
+      PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ??
+      "",
     published: Boolean(publishedDocuments[entry.to]),
   }));
 }

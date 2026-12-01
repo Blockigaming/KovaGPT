@@ -232,6 +232,11 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await fixture(page, "dark", true, false, "free");
   await page.goto("/");
   await waitForKovaHydration(page);
+  // Hydration alone does not resolve the account or lazy destination. Require
+  // the real writable composer and the complete removal of inert startup UI.
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEditable();
+  await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
   const composer = page.locator(".spec400-composer");
   await expect(page.locator(".spec400-chat-input")).toHaveAttribute(
     "data-composer-surface",
@@ -240,7 +245,6 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await expect(composer.getByTestId("model-selector-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("consumer-model-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("thinking-toggle")).toHaveAttribute("aria-pressed", "false");
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.click();
   await expect(input).toHaveCSS("outline-style", "none");
   await page.screenshot({ path: info.outputPath("home-composer.png") });
