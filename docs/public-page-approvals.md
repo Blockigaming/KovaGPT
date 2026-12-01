@@ -9,8 +9,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | 003 — KovaGPT Service Status | /status          | Approved                         | Approved                 | Pending    |
 | 004 — Privacy Policy         | /privacy         | Approved                         | Approved                 | Pending    |
 | 005 — Terms of Service       | /terms           | Approved                         | Approved                 | Pending    |
-| 006 — Refund Policy          | /refund          | Approved                         | Pending — current        | Pending    |
-| 007 — Legal and policies     | /legal           | Approved                         | Pending                  | Pending    |
+| 006 — Refund Policy          | /refund          | Approved                         | Approved                 | Pending    |
+| 007 — Legal and policies     | /legal           | Approved                         | Pending — current        | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -123,3 +123,7 @@ The owner approved Page 004's Privacy Policy visual and navigation review. Integ
 ## Page 005 approval and Page 006 review
 
 The owner approved Page 005's Terms of Service visual review. The observed desktop active-section highlight mismatch in the shared legal contents navigation remains a functional correction and verification gate before release; visual approval does not waive it. Page 006 Refund Policy is now the active review. Preserve the three sections, policy wording, and existing support email destination. Review contents navigation, section selection, back-to-top, support email and endnote links, applicable hover/focus states, and the complete footer. Do not advance to Page 007 without explicit owner approval.
+
+## Page 006 approval and shared footer wordmark correction
+
+The owner approved Page 006 and requested only the KovaGPT wordmark in the shared footer use the existing Kova DM Sans font instead of the serif reference typography. Apply the correction at PublicFooter's shared stylesheet so all six accepted pages, Page 007, and future pages using this component receive it in light and dark themes at desktop and mobile widths. Leave the logo, wordmark size and weight, footer structure, links, other typography, policy copy and all other approved styling unchanged. Check the actual loaded font family on every reviewed route. Page 007 Legal and policies is now in active review; Pages 001–006 retain their visual approvals, subject to this requested brand correction and independent functional/release gates.

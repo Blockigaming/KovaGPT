@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Kova DM Sans";
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
 .public-website {
   color-scheme: dark;
   --public-bg: #191919; /* same as the signed-in app background */
@@ -538,6 +546,7 @@
 }
 .kova-footer-brand .public-website-brand {
   min-height: 45px;
+  font-family: "Kova DM Sans", Arial, sans-serif;
 }
 .kova-footer-nav {
   display: grid;

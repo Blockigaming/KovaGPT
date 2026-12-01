@@ -326,6 +326,18 @@ async function assertPublicFooter(page: Page) {
   const footer = page.locator("[data-public-shell] > .kova-public-footer");
   await expect(footer).toHaveCount(1);
   await expect(footer).toBeVisible();
+  const brand = footer.getByRole("link", { name: "KovaGPT home", exact: true });
+  await expect(brand).toBeVisible();
+  const typography = await brand.evaluate(async (node) => {
+    const style = getComputedStyle(node);
+    const faces = await document.fonts.load(
+      style.fontWeight + " " + style.fontSize + ' "Kova DM Sans"',
+      "KovaGPT",
+    );
+    return { family: style.fontFamily, loaded: faces.some((face) => face.status === "loaded") };
+  });
+  expect(typography.family).toContain("Kova DM Sans");
+  expect(typography.loaded).toBe(true);
   await expect(footer.getByRole("navigation", { name: "Footer navigation" })).toBeVisible();
   const main = page.getByRole("main");
   const mainBounds = (await main.boundingBox())!;
