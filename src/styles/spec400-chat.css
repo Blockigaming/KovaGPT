@@ -774,6 +774,10 @@
   margin-block-start: calc(-1 * var(--file-header-offset, 0px));
   z-index: 3;
 }
+.spec400-chat-workspace[data-full-height-file]
+  > .spec400-result-pane:has(.kova-file-pane[data-fullscreen]) {
+  z-index: auto;
+}
 .spec400-chat-workspace[data-full-height-file] > .spec400-result-pane {
   background: var(--assistant-canvas, var(--background));
 }

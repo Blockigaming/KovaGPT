@@ -1,5 +1,7 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { BarChart3, Copy, Download, Pin, PinOff, Table2 } from "lucide-react";
+import { serializeChartSvg } from "@/lib/chart-svg-export";
+import { safeResponseFilename } from "@/lib/response-files.mjs";
 import { useLayout } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import {
@@ -199,6 +201,29 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     spec.type === "scatter" && !numericX ? "line" : spec.type,
   );
   const [table, setTable] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [rangeStart, setRangeStart] = useState(0);
+  const [rangeEnd, setRangeEnd] = useState<number>();
+  const figure = useRef<HTMLElement>(null);
+  const financial = ["candlestick", "ohlc", "volume"].includes(type);
+  const end = Math.min(rangeEnd ?? spec.data.length - 1, spec.data.length - 1);
+  const start = Math.min(rangeStart, end);
+  const plotSpec = financial ? { ...spec, data: spec.data.slice(start, end + 1) } : spec;
+  const toggleable =
+    [
+      "bar",
+      "line",
+      "step",
+      "area",
+      "stacked-area",
+      "horizontal-bar",
+      "stacked-bar",
+      "percent-stacked-bar",
+      "radar",
+    ].includes(type) && keys.length > 1;
+  const selected = keys.filter((key) => !hidden.includes(key));
+  const activeKeys = toggleable && selected.length ? selected : keys;
+  const seriesColor = (key: string) => colors[keys.indexOf(key) % colors.length];
   // Picture-in-picture: the chart floats in a corner while the chat scrolls, then returns.
   const [pinned, setPinned] = useState(false);
   const chartTypeId = useId();
@@ -223,7 +248,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       url = URL.createObjectURL(new Blob([content], { type: mime }));
       anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${spec.title ?? "chart"}.${extension}`;
+      anchor.download = safeResponseFilename(`${spec.title ?? "chart"}.${extension}`);
       document.body.appendChild(anchor);
       anchor.click();
       const completedUrl = url;
@@ -236,7 +261,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       anchor?.remove();
     }
   };
-  const candles = type === "candlestick" ? candlestickRows(spec) : null;
+  const candles = type === "candlestick" ? candlestickRows(plotSpec) : null;
   const flow = sankeyData(spec);
   const waterfall = rangeChartRows(
     { ...spec, type: "waterfall" },
@@ -350,6 +375,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         </div>
       )}
       <figure
+        ref={figure}
         className="kova-chart my-4 min-w-0"
         data-pinned={pinned || undefined}
         aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
@@ -429,9 +455,80 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
           >
             <Download className="h-4 w-4" /> CSV
           </button>
+          {type !== "heatmap" && (extra || !noCompatibleSeries) && (
+            <button
+              type="button"
+              onClick={() => {
+                const svg = figure.current?.querySelector<SVGSVGElement>(
+                  ".kova-chart-layout svg.recharts-surface, .kova-chart-extra svg, :scope > svg, :scope > [role='img'] svg",
+                );
+                if (!svg) {
+                  toast.error("The chart image is unavailable. The CSV still contains its data.");
+                  return;
+                }
+                save(serializeChartSvg(svg), "image/svg+xml;charset=utf-8", "svg");
+              }}
+              className="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-2 hover:bg-accent"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Image
+            </button>
+          )}
         </div>
+        {financial && spec.data.length > 1 && (
+          <fieldset className="mb-3 flex min-w-0 flex-wrap items-end gap-3">
+            <legend className="text-sm font-medium">Visible time range</legend>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              From
+              <input
+                type="range"
+                min={0}
+                max={spec.data.length - 1}
+                value={start}
+                aria-valuetext={String(spec.data[start][xKey] ?? start + 1)}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setRangeStart(value);
+                  if (value > end) setRangeEnd(value);
+                }}
+              />
+              <span>{String(spec.data[start][xKey] ?? start + 1)}</span>
+            </label>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              To
+              <input
+                type="range"
+                min={0}
+                max={spec.data.length - 1}
+                value={end}
+                aria-valuetext={String(spec.data[end][xKey] ?? end + 1)}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setRangeEnd(value);
+                  if (value < start) setRangeStart(value);
+                }}
+              />
+              <span>{String(spec.data[end][xKey] ?? end + 1)}</span>
+            </label>
+            <button
+              type="button"
+              className="min-h-10 rounded-md px-2 text-sm hover:bg-accent"
+              onClick={() => {
+                setRangeStart(0);
+                setRangeEnd(undefined);
+              }}
+            >
+              Reset range
+            </button>
+          </fieldset>
+        )}
         {extra ? (
-          <ChatChartExtra spec={spec} type={extra} colors={colors} xKey={xKey} keys={extraKeys} />
+          <ChatChartExtra
+            spec={plotSpec}
+            type={extra}
+            colors={colors}
+            xKey={xKey}
+            keys={extraKeys}
+          />
         ) : type === "sankey" && flow ? (
           <div className="h-64 w-full sm:h-80" role="img" aria-label="Sankey flow diagram">
             <ResponsiveContainer width="100%" height="100%">
@@ -536,13 +633,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     />
                     <PolarRadiusAxis tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
                     {tooltip}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Radar
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
-                        fill={colors[index % colors.length]}
-                        stroke={colors[index % colors.length]}
+                        fill={seriesColor(key)}
+                        stroke={seriesColor(key)}
                         fillOpacity={0.18}
                       />
                     ))}
@@ -571,12 +668,12 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     stackOffset={percent ? "expand" : undefined}
                   >
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Bar
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
-                        fill={colors[index % colors.length]}
+                        fill={seriesColor(key)}
                         stackId={type === "stacked-bar" || percent ? "series" : undefined}
                         radius={type === "bar" ? [4, 4, 0, 0] : undefined}
                       />
@@ -585,14 +682,14 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 ) : type === "area" || type === "stacked-area" ? (
                   <AreaChart data={spec.data}>
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Area
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
                         stackId={type === "stacked-area" ? "series" : undefined}
-                        stroke={colors[index % colors.length]}
-                        fill={colors[index % colors.length]}
+                        stroke={seriesColor(key)}
+                        fill={seriesColor(key)}
                         fillOpacity={0.28}
                       />
                     ))}
@@ -619,13 +716,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 ) : (
                   <LineChart data={spec.data}>
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Line
                         isAnimationActive={false}
                         key={key}
                         type={type === "step" ? "stepAfter" : "monotone"}
                         dataKey={key}
-                        stroke={colors[index % colors.length]}
+                        stroke={seriesColor(key)}
                         strokeWidth={2}
                         activeDot={{ r: 5 }}
                       />
@@ -641,7 +738,24 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     aria-hidden="true"
                     style={{ backgroundColor: colors[index % colors.length] }}
                   />
-                  {label}
+                  {toggleable ? (
+                    <button
+                      type="button"
+                      aria-pressed={activeKeys.includes(label)}
+                      disabled={activeKeys.length === 1 && activeKeys.includes(label)}
+                      onClick={() =>
+                        setHidden((previous) =>
+                          previous.includes(label)
+                            ? previous.filter((item) => item !== label)
+                            : [...previous, label],
+                        )
+                      }
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    label
+                  )}
                 </li>
               ))}
             </ul>

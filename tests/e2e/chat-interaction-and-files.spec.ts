@@ -18,10 +18,10 @@ for (const theme of ["light", "dark"] as const) {
         type: "bar",
         title: "Cost comparison",
         xKey: "group",
-        keys: ["cost"],
+        keys: ["cost", "estimate"],
         data: [
-          { group: "First", cost: 24 },
-          { group: "Second", cost: 36 },
+          { group: "First", cost: 24, estimate: 28 },
+          { group: "Second", cost: 36, estimate: 34 },
         ],
       }),
       "Adjust the amount to check the calculation.",
@@ -41,13 +41,26 @@ for (const theme of ["light", "dark"] as const) {
           { front: "What is 6 × 4?", kind: "number", answer: 24, back: "Six groups of four." },
         ],
       }),
+      fence("kova-interactive", {
+        version: 1,
+        type: "quiz",
+        id: "deferred",
+        title: "Deferred feedback",
+        feedback: "end",
+        cards: [
+          { front: "3 + 4", kind: "number", answer: 7, back: "The sum is seven." },
+          { front: "2 + 2", kind: "number", answer: 4, back: "The sum is four." },
+        ],
+      }),
       "```javascript\nconst value = 24;\nconsole.log(value);\n```",
       '```elixir filename="output.exs"\nIO.puts("Hello from Elixir")\n```',
     ].join("\n\n");
     let sent = 0;
+    let requestedTimeZone;
     await fixture(page, theme, true, false, "plus");
     await page.route("**/api/chat", async (route) => {
       sent += 1;
+      requestedTimeZone = route.request().postDataJSON().timezone;
       await route.fulfill({
         contentType: "text/event-stream",
         body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
@@ -56,6 +69,14 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     await revealSidebar(page);
+    await page.evaluate(() => {
+      const key = "kova:localization:v1";
+      const newValue = JSON.stringify({ timeZone: "Asia/Tokyo" });
+      localStorage.setItem(key, newValue);
+      window.dispatchEvent(
+        new StorageEvent("storage", { key, newValue, storageArea: localStorage }),
+      );
+    });
     const sidebar = page.locator("[data-kova-core-sidebar][data-state=open]");
     await expect(sidebar).toBeVisible();
     await expect(sidebar).toHaveCSS("border-top-right-radius", "0px");
@@ -99,6 +120,14 @@ for (const theme of ["light", "dark"] as const) {
     const chart = page.locator(".kova-chart");
     await expect(chart.getByText("Cost comparison", { exact: true })).toBeVisible();
     await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const legend = chart.getByRole("list", { name: "Chart legend" });
+    const estimate = legend.getByRole("button", { name: "estimate", exact: true });
+    await estimate.click();
+    await expect(estimate).toHaveAttribute("aria-pressed", "false");
+    const chartDownload = page.waitForEvent("download");
+    await chart.getByRole("button", { name: "Image", exact: true }).click();
+    expect((await chartDownload).suggestedFilename()).toBe("Cost comparison.svg");
+
     const calculator = page.getByRole("region", { name: "Calculate tax" });
     await expect(calculator).toHaveText(/8 USD/);
     await calculator.getByRole("spinbutton").fill("120");
@@ -110,7 +139,20 @@ for (const theme of ["light", "dark"] as const) {
     await quiz.getByRole("spinbutton").fill("24");
     await quiz.getByRole("button", { name: "Check answer" }).click();
     await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
+    const deferred = page.getByRole("region", { name: "Deferred feedback" });
+    await deferred.getByRole("spinbutton").fill("7");
+    await deferred.getByRole("button", { name: "Next question", exact: true }).click();
+    await deferred.getByRole("button", { name: "Previous question", exact: true }).click();
+    await expect(deferred.getByText("The sum is seven.")).toBeHidden();
+    await deferred.getByRole("button", { name: "Back to current question" }).click();
+    await deferred.getByRole("spinbutton").fill("3");
+    await deferred.getByRole("button", { name: "See score" }).click();
+    await expect(deferred.getByText("1 of 2 correct")).toBeVisible();
+    await deferred.getByRole("button", { name: "Review answers" }).click();
+    await deferred.getByRole("button", { name: "Next question", exact: true }).click();
+    await expect(deferred.getByText("Incorrect", { exact: true })).toBeVisible();
     expect(sent).toBe(1);
+    expect(requestedTimeZone).toBe("Asia/Tokyo");
 
     const box = page.locator('.kova-response-output[data-output-kind="code"]');
     const actions = box.locator(".kova-response-copy-panel > button");

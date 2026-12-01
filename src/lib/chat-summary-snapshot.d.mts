@@ -90,7 +90,12 @@ export function chatRequestUser(
   owner: string | null | undefined,
   tier: import("@/hooks/useTier").Tier,
   voice: boolean,
-): Promise<{ voice?: true; user?: Record<string, unknown>; personality?: string }>;
+): Promise<{
+  voice?: true;
+  user?: Record<string, unknown>;
+  personality?: string;
+  timezone?: string;
+}>;
 
 export { completedChatReply } from "./response-followups.mjs";
 

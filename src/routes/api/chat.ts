@@ -25,6 +25,7 @@ import {
 import { GENERATIVE_UI_INSTRUCTIONS } from "@/lib/generative-ui.mjs";
 import {
   COMPACT_INTERACTIVE_UI_INSTRUCTIONS,
+  CUSTOM_GRAPHIC_INSTRUCTION,
   INTERACTIVE_UI_INSTRUCTIONS,
 } from "@/lib/interactive-ui.mjs";
 import {
@@ -221,7 +222,7 @@ When the user requests a chart, graph or plot, render it by emitting a complete 
 const FILE_OUTPUT_REQUEST =
   /\b(?:files?|web ?pages?|websites?|web ?sites?|landing page|games?|apps?|scripts?|html|css|javascript|typescript|python|components?|config|program|source|module|repository|worksheet|code|svg|pdf|readme)\b/i;
 const RICH_RESPONSE_REQUEST =
-  /\b(?:charts?|plots?|graphs?|heatmaps?|radar|candlesticks?|sankey|waterfalls?|treemaps?|histograms?|diagrams?|flowcharts?|maps?|quizz(?:es)?|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|latex|equations?)\b/i;
+  /\b(?:charts?|plots?|graphs?|visualizations?|heatmaps?|radar|candlesticks?|sankey|waterfalls?|treemaps?|histograms?|diagrams?|flowcharts?|maps?|quizz(?:es)?|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|latex|equations?)\b/i;
 const RICH_INTERACTIVE_REQUEST =
   /\b(?:quizzes|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|diagrams?|flowcharts?|maps?|custom chart|custom plot|custom visualization|calculator|converter|what-if|estimator|checklist|accordion|tabs|poll|timer|stopwatch|kpi|progress indicator|worksheet)\b/i;
 const CREATOR_INSTRUCTION = "";
@@ -256,8 +257,13 @@ function buildUserContextBlock(user: ChatUserContext): string {
   if (!entries.length) return "";
   return `\n\n--- User context ---\n${entries.map(([key, value]) => `${key}: ${String(value)}`).join("\n")}\n--- End user context ---`;
 }
-function buildCurrentDateInstruction(timezone?: string, locale?: string): string {
+const CLOCK_REQUEST =
+  /\b(?:what(?:'s| is|) (?:the )?time|time (?:is it|right now|now)|current (?:local )?time)\b|^time[?!.\s]*$/iu;
+
+function buildCurrentDateInstruction(timezone?: string, locale?: string, prompt?: string): string {
   const now = new Date();
+  if (!prompt || !CLOCK_REQUEST.test(prompt))
+    return `\nCurrent date: ${now.toISOString().slice(0, 10)}${timezone ? `; timezone: ${timezone}` : ""}${locale ? `; locale: ${locale}` : ""}.`;
   const zone = timezone ?? "UTC";
   const localTime = new Intl.DateTimeFormat("en", {
     timeZone: zone,
@@ -1758,7 +1764,7 @@ export const Route = createFileRoute("/api/chat")({
                     TONE_INSTRUCTION +
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
-                    ACCURACY_INSTRUCTION +
+                    (callerTier === "free" ? "" : ACCURACY_INSTRUCTION) +
                     (callerTier !== "free"
                       ? DELIVERABLE_OUTPUT_INSTRUCTION
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
@@ -1773,6 +1779,9 @@ export const Route = createFileRoute("/api/chat")({
                     (useRichInteractiveCatalog
                       ? INTERACTIVE_UI_INSTRUCTIONS
                       : COMPACT_INTERACTIVE_UI_INSTRUCTIONS) +
+                    (useRichResponseCatalog && !useRichInteractiveCatalog
+                      ? `\n\n${CUSTOM_GRAPHIC_INSTRUCTION}`
+                      : "") +
                     "\n\n" +
                     CREATOR_INSTRUCTION +
                     buildUserContextBlock(personalContext ?? {}) +
@@ -1793,7 +1802,7 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
-                    buildCurrentDateInstruction(timezone, locale) +
+                    buildCurrentDateInstruction(timezone, locale, lastText) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +
                     followupInstruction,

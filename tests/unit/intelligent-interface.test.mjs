@@ -40,6 +40,8 @@ function fixture(onSubmit, block = nextSteps) {
         "./ResponseSpeech": { ResponseSpeech: () => null },
         "./ResponseMemoryGame": { ResponseMemoryGame: () => null },
         "./ResponseSimulation": { ResponseSimulation: () => null },
+        "./ResponseGraphic": { ResponseGraphic: () => null },
+        "./ResponseWidget": { ResponseWidget: () => null },
         "lucide-react": { Check: "check-icon" },
         "@/components/ui/checkbox": { Checkbox: "checkbox" },
         "@/components/ui/radio-group": { RadioGroup: "radiogroup", RadioGroupItem: "radio" },

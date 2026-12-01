@@ -75,3 +75,16 @@
 .kova-chart[data-pinned] .kova-chart-extra svg {
   max-height: 200px;
 }
+
+.kova-chart-legend button {
+  text-align: start;
+  cursor: pointer;
+}
+.kova-chart-legend button[aria-pressed="false"] {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.kova-chart-legend button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

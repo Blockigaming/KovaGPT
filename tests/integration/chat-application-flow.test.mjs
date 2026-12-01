@@ -95,6 +95,7 @@ function fixture({
   disabled = false,
   acceptance = null,
   prompt = "Say hello.",
+  timezone,
   now = Date.now,
   tokenLimit = 10_000,
   connectedModel = null,
@@ -409,6 +410,7 @@ function fixture({
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
       chatId,
+      ...(timezone ? { timezone } : {}),
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -976,6 +978,23 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   await response.text();
   assert.equal(f.finalizations[0].status, "completed");
 });
+test("an unspecified clock question supplies the user's local time and zone", async () => {
+  const f = fixture({
+    prompt: "What time is it?",
+    timezone: "Asia/Tokyo",
+    now: () => Date.parse("2026-12-01T16:30:00Z"),
+  });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  const payload = JSON.stringify(f.providerBody);
+  assert.match(
+    payload,
+    /Current local date and time: Wednesday, December 2, 2026 at 1:30:00 AM GMT\+9 \(Asia\/Tokyo\)/,
+  );
+  f.finish();
+  await response.text();
+});
+
 test("ordinary text turns include contextual suggestions when budget permits", async () => {
   const f = fixture({ prompt: "Explain the causes and consequences of urbanization." });
   const response = await f.post();

@@ -1,4 +1,3 @@
-import { getLocalization } from "@/lib/localization";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
@@ -2189,6 +2188,7 @@ function KovaGPT() {
             chatId: nextConvId,
             temporary: tempChat,
             temporaryContext: tempChat ? tempChatContext : undefined,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             ...(await chatRequestUser(
               settings,
               tempChat && tempChatContext === "clean",
@@ -2197,10 +2197,6 @@ function KovaGPT() {
               tier,
               Boolean(voiceRequest),
             )),
-            timezone: new Intl.DateTimeFormat(undefined, {
-              timeZone:
-                getLocalization().timeZone === "auto" ? undefined : getLocalization().timeZone,
-            }).resolvedOptions().timeZone,
             locale: safeLocale(),
           }),
           signal: controller.signal,

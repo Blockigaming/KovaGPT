@@ -634,7 +634,7 @@ test("mobile browser handoff fits its response and opens a contained workspace",
           previewPath: `/api/browser/preview/${sessionId}`,
         },
       }) +
-      frame({ content: "The website needs your input." }) +
+      frame({ content: "The website requires you to sign in." }) +
       "data: [DONE]\n\n";
     return route.fulfill({ status: 200, contentType: "text/event-stream", body });
   });
@@ -650,6 +650,9 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   const card = page.locator(".kova-response-browser-card");
   await expect(card).toBeVisible();
   await expect(card).toHaveAccessibleName("Open cloud browser");
+  await expect(
+    page.getByText("Click Open cloud browser to take control of the tab."),
+  ).toBeVisible();
   const geometry = await card.evaluate((element) => {
     const root = element.getBoundingClientRect();
     return {

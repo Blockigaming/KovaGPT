@@ -67,6 +67,7 @@ export type StudyBlock =
       type: "quiz";
       cards: QuizCard[];
       adaptive?: boolean;
+      feedback?: "immediate" | "end";
       secondsPerQuestion?: number;
     });
 export type SimulationRange = { min: number; max: number; step: number; value: number };
@@ -183,5 +184,6 @@ export function formatSubmission(
 ): string;
 export function splitInteractiveContent(value: string): InteractivePart[];
 export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS: string;
+export const CUSTOM_GRAPHIC_INSTRUCTION: string;
 export const INTERACTIVE_UI_INSTRUCTIONS: string;
 export const INTELLIGENT_INTERFACE_NAME: "Intelligent Interface";

@@ -1,10 +1,13 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { serializeChartSvg } from "@/lib/chart-svg-export";
+import { safeResponseFilename } from "@/lib/response-files.mjs";
 import type { GraphicBlock } from "@/lib/interactive-ui.mjs";
 
 const COLORS = ["#4285d4", "#32866d", "#c06d1e", "#935bd0", "#b74e7d"];
 
 export function ResponseGraphic({ block }: { block: GraphicBlock }) {
   const id = useId();
+  const svg = useRef<SVGSVGElement>(null);
   const [hidden, setHidden] = useState<number[]>([]);
   const [detail, setDetail] = useState<string>();
   return (
@@ -36,6 +39,7 @@ export function ResponseGraphic({ block }: { block: GraphicBlock }) {
         </div>
       )}
       <svg
+        ref={svg}
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${block.width} ${block.height}`}
         className="block h-auto w-full"
@@ -79,6 +83,23 @@ export function ResponseGraphic({ block }: { block: GraphicBlock }) {
           {detail}
         </p>
       )}
+      <button
+        type="button"
+        className="min-h-10 rounded-md px-2 text-sm hover:bg-accent"
+        onClick={() => {
+          if (!svg.current) return;
+          const url = URL.createObjectURL(
+            new Blob([serializeChartSvg(svg.current)], { type: "image/svg+xml" }),
+          );
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = safeResponseFilename(`${block.title}.svg`);
+          anchor.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
+      >
+        Download image
+      </button>
       <details className="mt-2 text-sm">
         <summary className="min-h-9 cursor-pointer py-2">Inspect data</summary>
         <ul>

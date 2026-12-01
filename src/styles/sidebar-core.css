@@ -486,12 +486,12 @@
     visibility 0ms;
 }
 .kova-sidebar-rail[data-kova-core-rail][data-state="closed"] {
-  border-inline-end-width: 0;
   width: 0;
   min-width: 0;
   padding-inline: 0;
   visibility: hidden;
   pointer-events: none;
+  border-inline-end-width: 0;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),

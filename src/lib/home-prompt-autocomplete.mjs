@@ -81,11 +81,12 @@ export function homePromptSuggestions(draft, conversations = [], memories = [], 
   }
   for (const prompt of DEFAULTS) add(prompt, 1);
   if (candidates.size === 0 && /[\p{L}\p{N}]$/u.test(prefix)) {
+    const intent = prefix.replace(/^(?:(?:can|could|would) you|please)\s+/iu, "");
     const continuations = /^(?:how|why|what|when|where|explain|tell|help|compare)\s+.+/iu.test(
-      prefix,
+      intent,
     )
       ? ["with an example", "in simple terms", "step by step"]
-      : /^(?:create|make|build|write|draft|design|generate|plan)\s+.+/iu.test(prefix)
+      : /^(?:create|make|build|write|draft|design|generate|plan)\s+.+/iu.test(intent)
         ? ["with clear examples", "that I can customize", "with a simple layout"]
         : [];
     for (const ending of continuations) add(`${prefix} ${ending}`, 0);
