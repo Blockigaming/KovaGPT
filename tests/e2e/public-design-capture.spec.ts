@@ -604,6 +604,22 @@ async function statusInteractions(page: Page, capture: Capture) {
   await main.getByRole("link", { name: "Open health endpoint" }).click();
   await expect(page).toHaveURL(/\/api\/health$/);
   await capture("06-health-endpoint-destination");
+  const destinations = [
+    { id: "top-help", href: "/help", index: 0 },
+    { id: "top-support", href: "/contact-support", index: 0 },
+    { id: "bottom-help", href: "/help", index: 1 },
+    { id: "bottom-support", href: "/contact-support", index: 1 },
+  ];
+  for (const { id, href, index } of destinations) {
+    await openReviewedPage(page, "/status");
+    const link = main.locator('a[href="' + href + '"]').nth(index);
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+    await waitForKovaHydration(page);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await capture("link-" + id + "-destination");
+  }
 }
 
 async function legalDocumentInteractions(
@@ -731,6 +747,10 @@ async function hoverEvidence(page: Page, route: string, capture: Capture) {
     targets.push(
       ["refresh", main.getByRole("button", { name: "Check again" })],
       ["endpoint-link", main.getByRole("link", { name: "Open health endpoint" })],
+      ["top-help", main.locator('a[href="/help"]').first()],
+      ["top-support", main.locator('a[href="/contact-support"]').first()],
+      ["bottom-help", main.locator('a[href="/help"]').last()],
+      ["bottom-support", main.locator('a[href="/contact-support"]').last()],
     );
   } else if (route === "/legal") {
     targets.push(
