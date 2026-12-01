@@ -35,12 +35,12 @@ test("reviewed public pages render in both themes with original branding", async
           if (route === "/refund" && width === 390) {
             const launch = page.locator(".kova-public-header .kova-public-launch");
             await expect(launch).toBeVisible();
-            await expect(launch).toHaveCSS("height", "38px");
-            await expect(launch).toHaveCSS("min-width", "104px");
+            await expect(launch).toHaveCSS("height", "34px");
+            await expect(launch).toHaveCSS("min-width", "112px");
             const bounds = await launch.boundingBox();
             expect(bounds).not.toBeNull();
-            expect(bounds!.width).toBeGreaterThanOrEqual(104);
-            expect(bounds!.height).toBeLessThan(44);
+            expect(bounds!.width).toBeGreaterThanOrEqual(112);
+            expect(bounds!.height).toBeCloseTo(34, 0);
           }
           const logo = page.locator(".kova-public-header img[src='/kova-logo.png']").first();
           await expect(logo).toBeVisible();
