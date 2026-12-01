@@ -2651,4 +2651,1151 @@ export const HELP_EXPANSION = [
       "Identify the question, specific outdated instruction, and what the relevant control actually shows. Supply the browser or account context if it affects availability.",
     keywords: [],
   },
+  {
+    id: "help-guide-how-can-i-use-kovagpt-to-make-flashcards-from-my-own-notes",
+    category: "Getting started",
+    question: "How can I use KovaGPT to make flashcards from my own notes?",
+    answer:
+      "Provide the notes and request question-answer pairs with one concept per card. Check the answers against the notes and export the text into your chosen study tool if needed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-a-practice-quiz-with-explanations-after-each-answer",
+    category: "Getting started",
+    question: "How do I request a practice quiz with explanations after each answer?",
+    answer:
+      "Specify the topic, difficulty and number of questions. Ask the assistant to present one question at a time and explain the answer only after your attempt.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-a-vocabulary-list-from-an-article",
+    category: "Getting started",
+    question: "How can I prepare a vocabulary list from an article?",
+    answer:
+      "Supply the authorized article and target reading level. Request terms with contextual definitions and example sentences, then verify unfamiliar expressions with a dictionary.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-kovagpt-to-organize-a-household-maintenance-checklist",
+    category: "Getting started",
+    question: "How can I use KovaGPT to organize a household maintenance checklist?",
+    answer:
+      "List the equipment, manufacturer instructions and maintenance intervals you know. Ask for routine tasks and due dates, and leave specialist work to qualified professionals.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-draft-a-customer-service-reply",
+    category: "Getting started",
+    question: "How do I draft a customer-service reply?",
+    answer:
+      "Describe the customer's issue, the confirmed policy and the resolution you can offer. Ask for a courteous draft that makes no promises beyond your authority.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-create-a-product-requirements-outline",
+    category: "Getting started",
+    question: "How can I create a product requirements outline?",
+    answer:
+      "Describe the intended users, problem, constraints and success conditions. Request requirements, exclusions, dependencies and open questions instead of unsupported technical commitments.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-a-lesson-plan",
+    category: "Getting started",
+    question: "How can I prepare a lesson plan?",
+    answer:
+      "Provide the subject, learner level, duration and learning objective. Ask for examples, activities and an assessment; verify the material against your curriculum.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-use-kovagpt-to-outline-a-fictional-story",
+    category: "Getting started",
+    question: "How do I use KovaGPT to outline a fictional story?",
+    answer:
+      "Describe the genre, setting, characters and central conflict. Request a sequence of plot beats and choose which ideas to develop in your own draft.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-pros-and-cons-list-for-a-nonurgent-decision",
+    category: "Getting started",
+    question: "How can I ask for a pros and cons list for a nonurgent decision?",
+    answer:
+      "Name the alternatives and your evaluation criteria. Request advantages, drawbacks and unknowns rather than a recommendation based on invented personal preferences.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-write-a-thank-you-note-without-sounding-generic",
+    category: "Getting started",
+    question: "How can I write a thank-you note without sounding generic?",
+    answer:
+      "Provide the occasion and a specific detail you genuinely appreciated. Request a short draft and adjust its wording to reflect your own relationship and voice.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-create-instructions-for-someone-learning-a-new-workflow",
+    category: "Getting started",
+    question: "How can I create instructions for someone learning a new workflow?",
+    answer:
+      "Describe the task, audience's skill level and available tools. Ask for a short procedure with expected results and common mistakes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-convert-a-transcript-into-a-readable-outline",
+    category: "Getting started",
+    question: "How do I convert a transcript into a readable outline?",
+    answer:
+      "Supply an authorized transcript, request headings and grouped ideas, and retain timestamps for important statements if available. Check that speakers' meanings are preserved.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-questions-for-a-professional-appointment",
+    category: "Getting started",
+    question: "How can I prepare questions for a professional appointment?",
+    answer:
+      "List your concerns and the information already available. Ask for concise questions to discuss with the qualified professional, not a substitute for their advice.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-kovagpt-to-make-a-reading-guide",
+    category: "Getting started",
+    question: "How can I ask KovaGPT to make a reading guide?",
+    answer:
+      "Provide a text you have permission to share and ask for themes, discussion questions, and passages to revisit. Keep interpretations separate from explicit statements.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-kovagpt-to-design-a-simple-survey",
+    category: "Getting started",
+    question: "How can I use KovaGPT to design a simple survey?",
+    answer:
+      "State the research objective and intended respondents. Ask for neutral questions, clear response options and a pilot checklist; avoid collecting unnecessary personal data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-an-event-schedule-with-setup-and-cleanup-time",
+    category: "Getting started",
+    question: "How can I prepare an event schedule with setup and cleanup time?",
+    answer:
+      "Provide the venue constraints, activities, duration and staff availability. Ask for a run-of-show including transitions and contingency time, then confirm it with organizers.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-does-it-mean-when-the-sign-in-page-asks-me-to-select-an-account",
+    category: "Account & sign-in",
+    question: "What does it mean when the sign-in page asks me to select an account?",
+    answer:
+      "The provider may have multiple active identities. Select the one associated with your intended KovaGPT workspace and verify the displayed email after signing in.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-my-browser-offer-to-save-a-password-after-an-external-sign-in",
+    category: "Account & sign-in",
+    question: "Why does my browser offer to save a password after an external sign-in?",
+    answer:
+      "The browser controls its own credential prompts. KovaGPT does not need your external provider password directly; manage credential storage through the trusted browser or provider.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-i-cannot-read-an-authentication-challenge",
+    category: "Account & sign-in",
+    question: "What should I do if I cannot read an authentication challenge?",
+    answer:
+      "Use the accessible alternative offered by the official authentication flow, if available. Contact Support about barriers rather than sharing or bypassing the challenge.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-tell-whether-i-am-using-a-signed-out-public-page",
+    category: "Account & sign-in",
+    question: "How can I tell whether I am using a signed-out public page?",
+    answer:
+      "Check whether your account menu and signed-in workspace are available. Public pages such as Help and Pricing can remain accessible without a session.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-signing-in-after-a-network-interruption-fail",
+    category: "Account & sign-in",
+    question: "Why might signing in after a network interruption fail?",
+    answer:
+      "The authorization request may have expired before the redirect returned. Start a fresh request from the official login page after connectivity is restored.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-my-provider-account-is-managed-by-an-organization",
+    category: "Account & sign-in",
+    question: "What should I do if my provider account is managed by an organization?",
+    answer:
+      "Check the organization's sign-in and app authorization policies. Ask its administrator about restrictions rather than attempting to bypass them.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-failed-sign-in-without-sharing-credentials",
+    category: "Account & sign-in",
+    question: "How do I report a failed sign-in without sharing credentials?",
+    answer:
+      "Include the sign-in method, browser, time and exact nonsecret error text. Never include your password, authentication cookie, access token or verification code.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-check-whether-an-email-confirmation-was-for-registration-or-recovery",
+    category: "Account & sign-in",
+    question: "How can I check whether an email confirmation was for registration or recovery?",
+    answer:
+      "Read the purpose described in the email and compare it with the action you initiated. Ignore unexpected requests and navigate to the official sign-in page directly.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-a-factual-timeline-from-supplied-notes",
+    category: "Chat & modes",
+    question: "How do I ask for a factual timeline from supplied notes?",
+    answer:
+      "Provide the notes and ask for events in chronological order with dates and supporting excerpts. Place events with uncertain dates in a separate section.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-summary-that-distinguishes-decisions-from-discussion",
+    category: "Chat & modes",
+    question: "How can I request a summary that distinguishes decisions from discussion?",
+    answer:
+      "Ask for confirmed decisions, proposals, objections and open questions as separate sections. Check the original transcript before treating a suggestion as an agreed decision.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-constructive-criticism-of-a-draft",
+    category: "Chat & modes",
+    question: "How can I ask for constructive criticism of a draft?",
+    answer:
+      "Specify the intended audience and success criteria. Request actionable feedback on argument, clarity and structure with examples from the draft, rather than generic praise.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-kovagpt-to-expand-a-paragraph-without-inventing-facts",
+    category: "Chat & modes",
+    question: "How do I ask KovaGPT to expand a paragraph without inventing facts?",
+    answer:
+      "Provide the facts that must remain and request elaboration through explanation or examples. Have any new factual claims explicitly flagged for verification.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-neutral-rewrite-of-an-opinionated-passage",
+    category: "Chat & modes",
+    question: "How can I request a neutral rewrite of an opinionated passage?",
+    answer:
+      "Identify the statements that need neutral framing. Ask to preserve attributable viewpoints while removing loaded language, and check that the rewrite does not distort them.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-a-list-of-assumptions-in-an-estimate",
+    category: "Chat & modes",
+    question: "How do I ask for a list of assumptions in an estimate?",
+    answer:
+      "Provide the estimate and available inputs. Request assumptions, their units, sources and likely effects, then check the most influential assumptions independently.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-sensitivity-analysis-without-a-spreadsheet",
+    category: "Chat & modes",
+    question: "How can I request a sensitivity analysis without a spreadsheet?",
+    answer:
+      "Supply the formula and reasonable input ranges. Ask for calculated scenarios and intermediate arithmetic; verify the values before using them to make decisions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-an-explanation-of-a-formula",
+    category: "Chat & modes",
+    question: "How do I ask for an explanation of a formula?",
+    answer:
+      "Provide the formula, variable definitions and units. Ask for a worked example and an explanation of the conditions under which it applies.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-decision-tree-in-text",
+    category: "Chat & modes",
+    question: "How can I request a decision tree in text?",
+    answer:
+      "Define the decision, available options and conditions. Ask for ordered branches with clearly stated outcomes and identify any conditions that cannot be verified.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-kovagpt-to-make-a-rubric",
+    category: "Chat & modes",
+    question: "How can I ask KovaGPT to make a rubric?",
+    answer:
+      "Describe the assignment or deliverable and what success looks like. Request criteria, performance levels and weighting, then check that the criteria are fair and observable.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-a-set-of-scenarios-rather-than-one-prediction",
+    category: "Chat & modes",
+    question: "How do I ask for a set of scenarios rather than one prediction?",
+    answer:
+      "Provide the uncertain factors and timeframe. Request several plausible scenarios with assumptions and indicators, without treating their outcomes as guaranteed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-kovagpt-to-generate-example-data-for-a-demonstration",
+    category: "Chat & modes",
+    question: "How can I ask KovaGPT to generate example data for a demonstration?",
+    answer:
+      "Specify the schema, number of records and realistic constraints. Require clearly fictional values and validate the generated records before using them in a test system.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-a-code-comment-explaining-why-a-decision-was-made",
+    category: "Chat & modes",
+    question: "How do I request a code comment explaining why a decision was made?",
+    answer:
+      "Provide the code and actual design rationale. Ask for comments explaining the reason and trade-offs rather than merely restating the syntax.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-refactor-while-preserving-external-behavior",
+    category: "Chat & modes",
+    question: "How can I ask for a refactor while preserving external behavior?",
+    answer:
+      "Provide the current code, expected contract and existing tests. Ask for minimal structural changes and new regression cases, then verify behavior in your environment.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-help-designing-a-rest-api-contract",
+    category: "Chat & modes",
+    question: "How can I ask for help designing a REST API contract?",
+    answer:
+      "List resources, required operations, authentication requirements and error behavior. Request example requests and responses, then validate against your actual framework and clients.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-kovagpt-to-explain-a-regular-expression",
+    category: "Chat & modes",
+    question: "How do I ask KovaGPT to explain a regular expression?",
+    answer:
+      "Paste the expression and describe its intended matches. Ask for a token-by-token explanation and matching and nonmatching examples, then test them with the actual engine.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-sql-query-for-a-known-schema",
+    category: "Chat & modes",
+    question: "How can I request a SQL query for a known schema?",
+    answer:
+      "Provide table names, columns, key relationships and the intended result. Request a read-only query first and verify its aggregation and join behavior on safe data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-database-index-recommendation",
+    category: "Chat & modes",
+    question: "How can I ask for a database index recommendation?",
+    answer:
+      "Provide the relevant schema and query pattern, and describe observed performance. Ask for candidate indexes and trade-offs; test against real query plans before applying changes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-help-writing-a-unit-test-assertion",
+    category: "Chat & modes",
+    question: "How do I request help writing a unit-test assertion?",
+    answer:
+      "Provide the function's expected contract and a minimal test fixture. Ask for assertions on observable behavior instead of implementation details.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-dependency-upgrade-checklist",
+    category: "Chat & modes",
+    question: "How can I ask for a dependency-upgrade checklist?",
+    answer:
+      "Identify current and target versions and the consuming components. Ask for compatibility checks, migration notes, tests and rollback steps based on verified release documentation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-kovagpt-to-compare-algorithm-complexity",
+    category: "Chat & modes",
+    question: "How do I ask KovaGPT to compare algorithm complexity?",
+    answer:
+      "Supply the algorithms and input assumptions. Ask for time and space complexity with reasoning and distinguish worst-case, average-case and practical costs.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-command-explanation-before-using-a-terminal",
+    category: "Chat & modes",
+    question: "How can I request a command explanation before using a terminal?",
+    answer:
+      "Paste the proposed command with secrets removed. Ask what each option does, what data it changes, and whether it requires network access or elevated permissions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-an-error-handling-design-for-an-application",
+    category: "Chat & modes",
+    question: "How do I ask for an error-handling design for an application?",
+    answer:
+      "Describe the operations, expected failure cases and recovery requirements. Request user-visible messages, logging boundaries and safe retries without exposing sensitive internal data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-responsive-layout-plan-without-generated-images",
+    category: "Chat & modes",
+    question: "How can I ask for a responsive layout plan without generated images?",
+    answer:
+      "Describe the components, content hierarchy and screen sizes. Ask for layout rules, breakpoints and interaction behavior rather than treating a mockup as an implementation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-keyboard-interaction-rules-for-a-menu",
+    category: "Chat & modes",
+    question: "How do I request keyboard interaction rules for a menu?",
+    answer:
+      "Describe the menu's semantics and controls. Ask for focus entry, movement, dismissal and focus restoration, then compare against established accessibility patterns.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-test-matrix-for-supported-browsers",
+    category: "Chat & modes",
+    question: "How can I ask for a test matrix for supported browsers?",
+    answer:
+      "List the browsers, devices and critical workflows you support. Ask for prioritized checks and expected results; verify with real browser runs.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-kovagpt-to-identify-edge-cases-in-a-form",
+    category: "Chat & modes",
+    question: "How do I ask KovaGPT to identify edge cases in a form?",
+    answer:
+      "Describe field types, validation rules and submission behavior. Request empty, invalid, boundary and interrupted cases and check that server validation remains authoritative.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-help-drafting-a-changelog-entry",
+    category: "Chat & modes",
+    question: "How can I request help drafting a changelog entry?",
+    answer:
+      "Provide confirmed changes and user-facing effects. Ask for concise categories such as Added, Changed and Fixed without claiming work that has not shipped.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-a-release-rollback-checklist",
+    category: "Chat & modes",
+    question: "How do I ask for a release rollback checklist?",
+    answer:
+      "Describe the deployment system, current and previous verified releases, and dependencies. Request preconditions, rollback verification and recovery steps before making changes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-comparison-of-two-code-snippets",
+    category: "Chat & modes",
+    question: "How can I request a comparison of two code snippets?",
+    answer:
+      "Provide both versions and their intended behavior. Ask for differences in semantics, error handling and maintainability; execute relevant tests rather than assuming equivalence.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-an-explanation-of-a-technical-term-in-context",
+    category: "Chat & modes",
+    question: "How do I ask for an explanation of a technical term in context?",
+    answer:
+      "Provide the sentence or documentation where the term appears. Ask for its meaning in that domain and a contrasting example of a different usage.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-staged-learning-exercise-instead-of-a-final-solution",
+    category: "Chat & modes",
+    question: "How can I ask for a staged learning exercise instead of a final solution?",
+    answer:
+      "Tell KovaGPT to give hints, ask questions and wait for your attempt. Request the full explanation only when you are ready to compare approaches.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-check-whether-a-company-announcement-describes-a-launch-or-a-future-plan",
+    category: "Search & research",
+    question: "How can I check whether a company announcement describes a launch or a future plan?",
+    answer:
+      "Read the announcement date and stated availability. Distinguish released features from previews, planned launches and rollout conditions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-research-a-public-organization-s-official-contact-information",
+    category: "Search & research",
+    question: "How do I research a public organization's official contact information?",
+    answer:
+      "Ask for the organization's own contact page and verify the domain. Avoid relying on third-party directories for sensitive account or payment matters.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-find-a-software-library-s-license",
+    category: "Search & research",
+    question: "How do I find a software library's license?",
+    answer:
+      "Ask Search for the license file or official repository at the relevant version. Read the exact terms and seek qualified advice when obligations are uncertain.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-verify-a-software-feature-s-compatibility-with-my-version",
+    category: "Search & research",
+    question: "How can I verify a software feature's compatibility with my version?",
+    answer:
+      "Provide the installed version and platform. Ask for version-specific official documentation or release notes and test the feature in your own environment.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-look-up-a-public-event-s-date-without-confusing-announcement-and-occurrence",
+    category: "Search & research",
+    question:
+      "How do I look up a public event's date without confusing announcement and occurrence?",
+    answer:
+      "Ask for the organizer's schedule and check the event date, local time zone and any changes. Distinguish the event from the date of its announcement.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-research-the-meaning-of-an-unfamiliar-abbreviation",
+    category: "Search & research",
+    question: "How can I research the meaning of an unfamiliar abbreviation?",
+    answer:
+      "Provide its surrounding context and field. Ask for likely expansions with evidence and avoid choosing one merely because it is the most common elsewhere.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-research-a-public-dataset-s-coverage",
+    category: "Search & research",
+    question: "How do I research a public dataset's coverage?",
+    answer:
+      "Find the publisher's metadata, collection period, population and exclusion criteria. Check those limitations before comparing or combining the data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-verify-a-quote-attributed-to-a-public-source",
+    category: "Search & research",
+    question: "How can I verify a quote attributed to a public source?",
+    answer:
+      "Ask for the original interview, speech or written document and inspect the surrounding context. Do not reuse the quote as verified if only secondary citations exist.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-research-a-product-s-warranty-terms",
+    category: "Search & research",
+    question: "How can I research a product's warranty terms?",
+    answer:
+      "Specify the exact product, purchase region and seller. Review the manufacturer's or seller's current warranty text and distinguish coverage from return policies.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-compare-information-from-a-press-release-with-independent-reporting",
+    category: "Search & research",
+    question: "How do I compare information from a press release with independent reporting?",
+    answer:
+      "Identify claims made by the organization and what independent sources actually confirm. Note differences in dates, scope and incentives.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-search-to-prioritize-public-records-over-commentary",
+    category: "Search & research",
+    question: "How can I ask Search to prioritize public records over commentary?",
+    answer:
+      "Specify the relevant government, institutional or primary source type. Open original records and use commentary only to understand interpretation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-investigate-whether-a-web-page-has-been-superseded",
+    category: "Search & research",
+    question: "How do I investigate whether a web page has been superseded?",
+    answer:
+      "Check its update date, links to newer versions and any archived or deprecated notice. Use the current authoritative version for present-day guidance.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-research-a-technical-standard-without-confusing-versions",
+    category: "Search & research",
+    question: "How can I research a technical standard without confusing versions?",
+    answer:
+      "Specify the standard number and edition. Check official publication metadata and note amendments or superseding editions before applying requirements.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-identify-a-source-s-geographic-scope",
+    category: "Search & research",
+    question: "How do I identify a source's geographic scope?",
+    answer:
+      "Read the publication's jurisdiction, study area, or stated market. Do not extrapolate region-specific figures or requirements to places the source does not cover.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-kovagpt-to-summarize-a-plain-text-log-file",
+    category: "Files & images",
+    question: "How can I ask KovaGPT to summarize a plain-text log file?",
+    answer:
+      "Remove secrets and unrelated user data first, identify the time range and ask for error patterns and sequence of events. Verify timestamps against the original log.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-analyze-a-code-attachment-with-multiple-modules",
+    category: "Files & images",
+    question: "How do I analyze a code attachment with multiple modules?",
+    answer:
+      "Describe the entry point and relevant files. Ask for relationships and a specific review objective, and provide any dependencies not included in the upload.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-list-of-discrepancies-between-two-csv-exports",
+    category: "Files & images",
+    question: "How can I ask for a list of discrepancies between two CSV exports?",
+    answer:
+      "Identify the matching key and fields to compare. Ask for added, removed and changed records, and independently validate counts and ambiguous matches.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-a-document-s-section-hierarchy",
+    category: "Files & images",
+    question: "How do I request a document's section hierarchy?",
+    answer:
+      "Provide readable text and ask for titles, headings, subheadings and page references where identifiable. Verify the outline against the original layout.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-an-extracted-table-with-merged-header-cells",
+    category: "Files & images",
+    question: "How can I prepare an extracted table with merged header cells?",
+    answer:
+      "Flatten the headers into unique descriptive names in a separate copy. Explain any grouped columns and verify that values remain under the correct headings.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-provide-a-file-that-uses-a-nonstandard-date-format",
+    category: "Files & images",
+    question: "How do I provide a file that uses a nonstandard date format?",
+    answer:
+      "State the date convention and locale, including whether ambiguous dates use day or month first. Have invalid or ambiguous dates flagged rather than silently converted.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-help-cleaning-text-copied-from-a-pdf",
+    category: "Files & images",
+    question: "How can I ask for help cleaning text copied from a PDF?",
+    answer:
+      "Paste the extracted text and specify whether line breaks, hyphenation or footnotes should be preserved. Compare meaningful wording with the source after cleanup.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-an-accessibility-description-of-an-uploaded-image",
+    category: "Files & images",
+    question: "How can I request an accessibility description of an uploaded image?",
+    answer:
+      "Ask for a concise description of the relevant visible content and purpose. Check the description against the image and avoid speculation about unseen details.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-visual-diagram-with-labels-i-will-add-later",
+    category: "Files & images",
+    question: "How can I ask for a visual diagram with labels I will add later?",
+    answer:
+      "Describe the relationships, layout and blank label positions. Use an appropriate diagram or text editor for final accurate labels and connections.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-generate-an-image-intended-for-a-square-thumbnail",
+    category: "Files & images",
+    question: "How do I generate an image intended for a square thumbnail?",
+    answer:
+      "Select a supported square aspect ratio if offered, describe the focal subject and keep key details away from the edges. Check the result at the actual display size.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-an-uploaded-image-to-discuss-a-web-layout",
+    category: "Files & images",
+    question: "How can I use an uploaded image to discuss a web layout?",
+    answer:
+      "Provide a screenshot with private details removed and identify the elements to evaluate. Request observations about alignment, hierarchy and spacing based on the visible design.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-request-multiple-design-ideas-without-assuming-all-images-will-be-generated",
+    category: "Files & images",
+    question:
+      "How do I request multiple design ideas without assuming all images will be generated?",
+    answer:
+      "Ask for a written list of distinct concepts first. Select one to generate or edit according to available image settings and allowance.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-a-source-image-for-an-edit-with-a-transparent-mask",
+    category: "Files & images",
+    question: "How can I prepare a source image for an edit with a transparent mask?",
+    answer:
+      "Use an eligible source image and a supported transparent PNG mask if the configured model accepts one. Check that the selected area matches the intended edit.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-diagram-explanation-when-arrows-are-unclear",
+    category: "Files & images",
+    question: "How can I ask for a diagram explanation when arrows are unclear?",
+    answer:
+      "Provide a higher-resolution image or describe the connections in text. Ask the assistant to identify only visible relationships and mark uncertain arrow directions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-check-whether-generated-image-output-is-suitable-for-printing",
+    category: "Files & images",
+    question: "How do I check whether generated image output is suitable for printing?",
+    answer:
+      "Inspect its actual pixel dimensions, aspect ratio and fine details. Confirm resolution and color requirements with the printer rather than assuming a generated image is print-ready.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-request-a-text-based-alternative-to-a-generated-chart",
+    category: "Files & images",
+    question: "How can I request a text-based alternative to a generated chart?",
+    answer:
+      "Ask for the underlying values, series descriptions and key comparisons in text or a table. Verify the values against the original data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-a-project-to-track-software-bugs",
+    category: "Projects",
+    question: "How can I use a project to track software bugs?",
+    answer:
+      "Keep a separate chat or note for each issue, including reproduction steps, affected versions and verification results. Link common constraints in project instructions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-should-i-store-project-reference-terminology",
+    category: "Projects",
+    question: "How should I store project reference terminology?",
+    answer:
+      "Create a concise glossary of approved terms and meanings in a supported note or file. Identify it as the authoritative reference and revise it when terminology changes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-keep-project-requirements-separate-from-assistant-suggestions",
+    category: "Projects",
+    question: "How can I keep project requirements separate from assistant suggestions?",
+    answer:
+      "Label confirmed requirements and proposed ideas in distinct sections. Update the requirements only when the responsible person approves a change.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-track-pending-reviews-in-a-project",
+    category: "Projects",
+    question: "How can I track pending reviews in a project?",
+    answer:
+      "Maintain a list of deliverables, reviewers and observable review states. Do not label an item approved merely because a draft exists.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-prepare-a-project-summary-for-a-handoff",
+    category: "Projects",
+    question: "How do I prepare a project summary for a handoff?",
+    answer:
+      "Summarize the objective, current decisions, key files, remaining issues and next steps. Remove unnecessary confidential details and verify the recipient's access.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-a-project-to-organize-a-multiweek-course",
+    category: "Projects",
+    question: "How can I use a project to organize a multiweek course?",
+    answer:
+      "Create topic-specific chats and keep the syllabus or authorized reading material together. Track practice questions and progress separately from official course requirements.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-prevent-outdated-project-instructions-from-guiding-new-work",
+    category: "Projects",
+    question: "How do I prevent outdated project instructions from guiding new work?",
+    answer:
+      "Review existing instructions before beginning a new phase and replace superseded constraints. Explicitly identify current approved references in the updated text.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-project-context-for-a-recurring-report-template",
+    category: "Projects",
+    question: "How can I use project context for a recurring report template?",
+    answer:
+      "Maintain the required sections, data definitions and review criteria as project instructions or a reference note. Provide current data for each report instead of reusing old figures.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-should-i-preserve-a-file-before-trying-an-experimental-edit",
+    category: "Library & sharing",
+    question: "How should I preserve a file before trying an experimental edit?",
+    answer:
+      "Keep an untouched original and work from a separate copy. Verify the original remains accessible in its intended location before applying or saving changes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-a-file-s-extension-does-not-match-its-contents",
+    category: "Library & sharing",
+    question: "What should I do if a file's extension does not match its contents?",
+    answer:
+      "Do not simply rename it to a different format. Open it in a trusted compatible application or export it correctly and confirm the resulting file type.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-identify-which-saved-image-came-from-a-particular-request",
+    category: "Library & sharing",
+    question: "How can I identify which saved image came from a particular request?",
+    answer:
+      "Compare the image content, saved item details and source conversation where available. Label important versions while their origins are still clear.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-check-a-downloaded-file-before-forwarding-it",
+    category: "Library & sharing",
+    question: "How do I check a downloaded file before forwarding it?",
+    answer:
+      "Open the exact download, confirm the intended content and inspect metadata or private information. Send only the verified version through an authorized channel.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-should-i-avoid-using-a-public-link-as-permanent-documentation",
+    category: "Library & sharing",
+    question: "Why should I avoid using a public link as permanent documentation?",
+    answer:
+      "Shared chat snapshots can expire or be revoked. Keep authorized long-term documentation in a suitable durable location instead of relying on the share URL.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-if-i-accidentally-save-the-wrong-draft-to-library",
+    category: "Library & sharing",
+    question: "What if I accidentally save the wrong draft to Library?",
+    answer:
+      "Confirm the intended draft is preserved, then remove the incorrect item using the available controls. Review any links already shared to the wrong version.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-check-whether-a-connected-file-is-a-shortcut-rather-than-the-original",
+    category: "Apps & integrations",
+    question: "How can I check whether a connected file is a shortcut rather than the original?",
+    answer:
+      "Inspect the provider's item details and destination. Verify permissions and the underlying document before requesting a modification.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-ask-for-email-messages-from-a-particular-sender-but-not-a-forwarded-copy",
+    category: "Apps & integrations",
+    question: "How do I ask for email messages from a particular sender but not a forwarded copy?",
+    answer:
+      "Specify the sender field and whether forwarded messages should be excluded. Inspect the actual message headers and thread before relying on the results.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-check-an-email-s-attachment-list-without-opening-files",
+    category: "Apps & integrations",
+    question: "How can I check an email's attachment list without opening files?",
+    answer:
+      "Ask the connected service for message metadata and attachment names if available. Confirm sender and file types before opening unexpected attachments.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-request-a-calendar-summary-without-exposing-private-meeting-details",
+    category: "Apps & integrations",
+    question: "How do I request a calendar summary without exposing private meeting details?",
+    answer:
+      "Specify the time range and request only necessary information, such as availability or meeting durations. Avoid sharing titles or attendees unless required and authorized.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-list-of-conflicting-calendar-events",
+    category: "Apps & integrations",
+    question: "How can I ask for a list of conflicting calendar events?",
+    answer:
+      "Specify the calendars, date range and time zone. Verify event start and end times and distinguish tentative or canceled events from confirmed commitments.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-identify-the-correct-github-commit-when-several-messages-are-similar",
+    category: "Apps & integrations",
+    question: "How do I identify the correct GitHub commit when several messages are similar?",
+    answer:
+      "Use the repository, branch, full commit SHA and author or date clues. Inspect the commit diff rather than relying solely on its message.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-a-connected-github-service-to-summarize-a-diff",
+    category: "Apps & integrations",
+    question: "How can I ask a connected GitHub service to summarize a diff?",
+    answer:
+      "Identify the exact base and head or PR number. Request changed behavior, affected files and risks, and independently review the actual diff and checks.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-avoid-modifying-the-wrong-repository-through-a-connected-service",
+    category: "Apps & integrations",
+    question: "How do I avoid modifying the wrong repository through a connected service?",
+    answer:
+      "Provide the exact owner, repository and branch. Verify the target before authorizing changes and inspect the resulting commit or pull request.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-keep-language-preferences-separate-from-translation-requests",
+    category: "Settings & memory",
+    question: "How can I keep language preferences separate from translation requests?",
+    answer:
+      "Set a persistent language preference only if you want future conversations to use it. State a one-time target language explicitly for an individual translation task.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-troubleshoot-a-theme-that-changes-with-system-appearance",
+    category: "Settings & memory",
+    question: "How do I troubleshoot a theme that changes with system appearance?",
+    answer:
+      "Check whether the selected theme follows your device's appearance. Choose an explicit available theme if desired and verify its behavior after reopening the page.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-make-a-custom-response-preference-testable",
+    category: "Settings & memory",
+    question: "How can I make a custom response preference testable?",
+    answer:
+      "Describe observable behavior, such as specific sections or maximum length, rather than vague adjectives. Test it with a simple request and refine as needed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-should-i-handle-preferences-when-sharing-a-device",
+    category: "Settings & memory",
+    question: "How should I handle preferences when sharing a device?",
+    answer:
+      "Verify the signed-in account and avoid changing another person's settings. Sign out after use and do not assume browser-local choices are private to one session.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-is-the-difference-between-a-feature-entitlement-and-a-provider-outage",
+    category: "Billing & plans",
+    question: "What is the difference between a feature entitlement and a provider outage?",
+    answer:
+      "Entitlement determines whether your account may use a feature; provider readiness determines whether it can operate. Check both the plan and any status message.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-estimate-whether-my-remaining-allowance-is-enough-for-a-task",
+    category: "Billing & plans",
+    question: "How can I estimate whether my remaining allowance is enough for a task?",
+    answer:
+      "Review the usage information shown for the relevant feature. Avoid exact predictions if consumption varies by request, and divide large work into manageable steps.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-an-allowance-appears-exhausted-after-a-plan-change",
+    category: "Billing & plans",
+    question: "What should I do if an allowance appears exhausted after a plan change?",
+    answer:
+      "Confirm that Billing shows the new entitlement, then check the relevant Usage information. Report the discrepancy rather than repeatedly purchasing or retrying.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-verify-the-billing-currency-before-confirming-checkout",
+    category: "Billing & plans",
+    question: "How do I verify the billing currency before confirming checkout?",
+    answer:
+      "Inspect the currency label, total and applicable tax in the actual checkout flow. Your bank may separately apply exchange rates or fees.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-missing-invoice-for-a-completed-transaction",
+    category: "Billing & plans",
+    question: "How can I report a missing invoice for a completed transaction?",
+    answer:
+      "Provide the account email, transaction date, amount and receipt reference if available. Ask Support to locate the invoice without sending payment credentials.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-should-i-keep-track-of-subscription-receipts",
+    category: "Billing & plans",
+    question: "How should I keep track of subscription receipts?",
+    answer:
+      "Save authorized copies of receipts in a secure location and label them by billing period. Check the account's billing information for the authoritative status.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-handle-a-source-document-with-confidential-third-party-information",
+    category: "Privacy & security",
+    question: "How can I handle a source document with confidential third-party information?",
+    answer:
+      "Use only material you are authorized to process and remove irrelevant identifying information. Consider whether a redacted excerpt is sufficient before uploading the entire document.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-recognize-an-unsafe-request-for-account-verification-codes",
+    category: "Privacy & security",
+    question: "How can I recognize an unsafe request for account verification codes?",
+    answer:
+      "Treat requests to send codes through chat, email or unsolicited forms as suspicious. Enter codes only into the official authentication flow you initiated.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-i-receive-an-unexpected-password-reset-email",
+    category: "Privacy & security",
+    question: "What should I do if I receive an unexpected password-reset email?",
+    answer:
+      "Do not follow the link unless you requested it. Review account security through the official provider and secure your account if there are signs of unauthorized activity.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-share-a-bug-reproduction-without-leaking-an-internal-url",
+    category: "Privacy & security",
+    question: "How can I share a bug reproduction without leaking an internal URL?",
+    answer:
+      "Replace private hostnames, identifiers and sample data with fictional equivalents while preserving the relevant behavior. Label any replaced fields clearly.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-avoid-accidentally-revealing-a-secret-in-a-generated-screenshot",
+    category: "Privacy & security",
+    question: "How can I avoid accidentally revealing a secret in a generated screenshot?",
+    answer:
+      "Review visible browser bars, notifications, account menus and background windows. Crop or redact them before sending the screenshot.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-should-i-respond-to-a-request-to-grant-an-integration-broader-access-than-expected",
+    category: "Privacy & security",
+    question:
+      "How should I respond to a request to grant an integration broader access than expected?",
+    answer:
+      "Review the exact scopes and decline permissions you do not understand or need. Ask the provider or Support to explain the required access before proceeding.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-define-a-completion-condition-for-a-recurring-workflow",
+    category: "Scheduled tasks",
+    question: "How do I define a completion condition for a recurring workflow?",
+    answer:
+      "State the expected result and how to recognize success or failure. Verify that the available execution service exposes the necessary status or record before relying on it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-plan-a-scheduled-report-without-relying-on-an-unavailable-scheduler",
+    category: "Scheduled tasks",
+    question: "How can I plan a scheduled report without relying on an unavailable scheduler?",
+    answer:
+      "Write the report instructions and source checklist in advance, then run the workflow manually when needed. Do not treat saved task records as evidence of automatic execution.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-button-that-works-with-a-mouse-but-not-a-keyboard",
+    category: "Troubleshooting",
+    question: "How do I report a button that works with a mouse but not a keyboard?",
+    answer:
+      "Identify the control, focus position, pressed key and actual behavior. Include whether focus is visible and whether an alternative keyboard route works.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-a-dropdown-closes-before-i-can-select-an-item",
+    category: "Troubleshooting",
+    question: "What should I do if a dropdown closes before I can select an item?",
+    answer:
+      "Try the keyboard interaction if accessible, then reproduce in a clean current browser. Report the menu, device, and whether the failure follows pointer movement or scrolling.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-troubleshoot-a-search-input-that-loses-typed-text",
+    category: "Troubleshooting",
+    question: "How do I troubleshoot a search input that loses typed text?",
+    answer:
+      "Preserve the query externally, note whether text disappears on a keypress, navigation or result update, and report the minimal reproduction steps.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-inconsistent-spacing-between-desktop-and-mobile",
+    category: "Troubleshooting",
+    question: "How can I report inconsistent spacing between desktop and mobile?",
+    answer:
+      "Record the same page at representative viewport widths, identify the specific elements and describe the intended alignment. Remove private information from screenshots.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-an-unexpected-scrolling-jump-when-opening-a-section",
+    category: "Troubleshooting",
+    question: "How do I report an unexpected scrolling jump when opening a section?",
+    answer:
+      "Identify the starting location and action, then record where the page moves. Include device, browser and whether a URL fragment or keyboard focus changed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-when-a-dialog-extends-beyond-the-visible-viewport",
+    category: "Troubleshooting",
+    question: "What should I do when a dialog extends beyond the visible viewport?",
+    answer:
+      "Try available scrolling or keyboard navigation without committing changes. Report the dialog, screen dimensions, and which controls cannot be reached.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-troubleshoot-a-page-that-reloads-unexpectedly-while-editing",
+    category: "Troubleshooting",
+    question: "How can I troubleshoot a page that reloads unexpectedly while editing?",
+    answer:
+      "Preserve the draft, note what preceded the reload and check whether the browser or application reported an error. Verify saved state before resuming.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-problem-with-a-file-extension-filter",
+    category: "Troubleshooting",
+    question: "How can I report a problem with a file extension filter?",
+    answer:
+      "Record the selected file type, picker behavior and exact error. Use a harmless sample file to reproduce rather than uploading confidential content.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-troubleshoot-text-that-is-cut-off-inside-a-button",
+    category: "Troubleshooting",
+    question: "How do I troubleshoot text that is cut off inside a button?",
+    answer:
+      "Check the normal browser zoom and selected language, then report the label, viewport and screenshot. Include whether the control remains accessible by keyboard.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-a-confirmation-dialog-is-hidden-behind-another-overlay",
+    category: "Troubleshooting",
+    question: "What should I do if a confirmation dialog is hidden behind another overlay?",
+    answer:
+      "Avoid clicking uncertain actions. Dismiss the active overlay safely if possible and report the sequence, screen size and affected confirmation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-keyboard-shortcut-that-triggers-the-wrong-action",
+    category: "Contact & support",
+    question: "How can I report a keyboard shortcut that triggers the wrong action?",
+    answer:
+      "Provide the intended shortcut, current focus and resulting behavior, including browser and operating system. Avoid screenshots containing private input.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-include-when-reporting-a-failed-image-edit",
+    category: "Contact & support",
+    question: "What should I include when reporting a failed image edit?",
+    answer:
+      "Provide the supported model or options if shown, source type, intended change and nonsecret error. Use a nonsensitive source example if possible.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-incorrect-information-in-a-generated-answer",
+    category: "Contact & support",
+    question: "How can I report incorrect information in a generated answer?",
+    answer:
+      "Include the specific claim, question context and authoritative evidence contradicting it. Remove private material and distinguish an answer-quality issue from a service error.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-should-i-report-an-accessibility-issue-involving-a-screen-reader",
+    category: "Contact & support",
+    question: "How should I report an accessibility issue involving a screen reader?",
+    answer:
+      "Identify the page, screen reader and browser, the announced control or content and expected behavior. Provide steps that reproduce the barrier.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-failed-invitation-to-a-project",
+    category: "Contact & support",
+    question: "How can I report a failed invitation to a project?",
+    answer:
+      "State whether the invitation was sent, received or accepted, and the error shown. Include relevant timestamps and masked account details, not credentials.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-report-a-feature-appearing-enabled-when-the-underlying-service-is-unavailable",
+    category: "Contact & support",
+    question:
+      "How do I report a feature appearing enabled when the underlying service is unavailable?",
+    answer:
+      "Provide the public or in-app label, the action attempted and the actual readiness or error message. This helps Support distinguish interface and service-configuration issues.",
+    keywords: [],
+  },
 ];
