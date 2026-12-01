@@ -133,7 +133,9 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
     <header
       ref={headerRef}
       data-ui-reference="grok-public-navigation"
-      data-compact-launch={compactLaunchRoutes.has(pathname) ? "true" : undefined}
+      data-compact-launch={
+        compactLaunchRoutes.has(pathname) || pathname.startsWith("/legal/") ? "true" : undefined
+      }
       className="kova-public-header sticky top-0 z-40 flex max-h-screen min-w-0 flex-col border-b border-border bg-background pt-[env(safe-area-inset-top)] [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh"
     >
       <nav

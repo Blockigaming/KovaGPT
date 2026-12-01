@@ -1336,3 +1336,144 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+async function assertPhoneLegalTypography(page: Page) {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "32px");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("line-height", "38px");
+  const font = await main.getByRole("heading", { level: 1 }).evaluate(async (node) => {
+    const style = getComputedStyle(node);
+    const faces = await document.fonts.load('500 32px "Kova DM Sans"', node.textContent ?? "");
+    return { family: style.fontFamily, loaded: faces.some((face) => face.status === "loaded") };
+  });
+  expect(font.family).toContain("Kova DM Sans");
+  expect(font.loaded).toBe(true);
+  await expect(page.locator(".kova-public-launch")).toHaveCSS("height", "34px");
+
+  const directory = main.locator(".kova-legal-directory-link");
+  if (await directory.count()) {
+    await assertLegalCardInsets(page, ".kova-legal-directory-link");
+    await expect(directory.first()).toHaveCSS("border-radius", "24px");
+    await expect(directory.first().locator("strong")).toHaveCSS("font-size", "16px");
+    await expect(directory.first().locator("strong")).toHaveCSS("line-height", "22px");
+    await expect(directory.first().locator(".kova-legal-entry-description")).toHaveCSS(
+      "font-size",
+      "14px",
+    );
+    await expect(directory.first().locator(".kova-legal-entry-description")).toHaveCSS(
+      "line-height",
+      "21px",
+    );
+    await expect(main.getByRole("searchbox")).toHaveCSS("border-radius", "9999px");
+    for (const card of await directory.all()) {
+      await assertCenteredChevron(card, card.locator("svg"));
+    }
+  } else if (await page.locator("main[data-legal-guidance]").count()) {
+    const card = main.locator(".public-article-body section").first();
+    await assertLegalCardInsets(page, "main[data-legal-guidance] .public-article-body section");
+    await expect(card).toHaveCSS("border-radius", "24px");
+    await expect(card.locator("h2")).toHaveCSS("font-size", "20px");
+    await expect(card.locator("p").first()).toHaveCSS("font-size", "15px");
+    await expect(card.locator("p").first()).toHaveCSS("line-height", "24px");
+    const outline = main.locator(".public-phone-outline");
+    await expect(outline).toHaveCSS("border-radius", "24px");
+    await assertCenteredChevron(outline.locator("summary"), outline.locator("summary svg"));
+  }
+}
+
+// A separate first-pass review captures the actual phone app before unrelated
+// long-running interaction cases. Every image keeps the complete viewport width.
+for (const theme of ["light", "dark"] as const) {
+  test("Page 007 mobile review " + theme, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const folder = "artifacts/public-design/mobile-legal-review/" + theme;
+    await mkdir(folder, { recursive: true });
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:4189",
+      viewport: { width: 390, height: 844 },
+      colorScheme: theme,
+      reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+      const capture = async (name: string, fullPage = false) => {
+        await page.screenshot({
+          path: folder + "/" + name + ".png",
+          fullPage,
+          animations: "disabled",
+        });
+      };
+      await openReviewedPage(page, "/legal");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture("01-directory");
+      await capture("02-directory-full", true);
+      await assertPhoneLegalTypography(page);
+      await assertPublicFooter(page);
+      const main = page.getByRole("main");
+      const search = main.getByRole("searchbox", { name: "Search policies" });
+      const guidancePaths = await main
+        .locator('.kova-legal-directory-link[href^="/legal/"]')
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+      await main
+        .getByRole("heading", { name: "Policy guidance", exact: true })
+        .scrollIntoViewIfNeeded();
+      await capture("03-guidance-cards");
+      await search.click();
+      await capture("04-search-focused");
+      await search.fill("refund");
+      await expect(main.getByRole("status")).toHaveText("1 result");
+      await capture("05-search-results");
+      await search.fill("no-matching-policy-xyz987");
+      await expect(main.getByRole("heading", { name: "No matching policies" })).toBeVisible();
+      await capture("06-no-results");
+      await main.getByRole("button", { name: "Clear search", exact: true }).click();
+      await expect(main.getByRole("status")).toHaveText("9 results");
+
+      await main.locator('a[href="/legal/billing"]').click();
+      await expect(page).toHaveURL(/\/legal\/billing$/);
+      await expect(
+        main.getByRole("heading", { name: "Billing terms", level: 1 }),
+      ).toBeVisible();
+      await waitForKovaHydration(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture("07-billing");
+      await capture("08-billing-full", true);
+      await assertPhoneLegalTypography(page);
+      const outline = main.locator(".public-phone-outline");
+      await outline.locator("summary").click();
+      await expect(outline).toHaveAttribute("open", "");
+      await capture("09-billing-outline");
+      await outline.getByRole("link", { name: "Questions about this information" }).click();
+      await expect(page).toHaveURL(/#section-2$/);
+      await capture("10-billing-section-selected");
+
+      // Inspect the same guidance template at every linked destination and
+      // preserve all original copy; no artificial test markup is substituted.
+      expect(guidancePaths).toHaveLength(6);
+      for (const path of guidancePaths.filter((value) => value !== "/legal/billing")) {
+        await openReviewedPage(page, path);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await capture(path.split("/").pop()! + "-full", true);
+        await assertPhoneLegalTypography(page);
+        await assertPublicFooter(page);
+      }
+
+      await openReviewedPage(page, "/legal");
+      for (const width of [320, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await capture("directory-" + width);
+        await assertPhoneLegalTypography(page);
+        await openReviewedPage(page, "/legal/billing");
+        await assertPhoneLegalTypography(page);
+        await capture("billing-" + width);
+        await openReviewedPage(page, "/legal");
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}

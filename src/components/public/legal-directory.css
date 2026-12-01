@@ -246,24 +246,104 @@
   }
 
   [data-public-shell] .kova-legal-directory .kova-legal-directory-hero {
-    padding-block: 42px 32px;
+    padding-block: 40px 32px;
   }
 
   [data-public-shell] main.kova-legal-directory > header h1 {
-    font-size: clamp(32px, 8.5vw, 38px);
-    letter-spacing: normal;
+    font-size: 32px;
+    line-height: 38px;
+    letter-spacing: -0.025em;
     font-kerning: normal;
+    font-synthesis: none;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-hero > p {
+    margin-block-start: 14px;
+    font-size: 15px;
+    line-height: 23px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-search {
+    margin-block-start: 24px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-search input {
+    height: 52px;
+    border-radius: 9999px;
+    padding-inline: 48px;
+    font-size: 16px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-search-icon {
+    left: 16px;
+    width: 18px;
+    height: 18px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-count {
+    margin-block-end: 16px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-group {
+    margin-block-end: 32px;
+  }
+
+  [data-public-shell]
+    .kova-legal-directory
+    :is(.kova-legal-directory-group, .kova-legal-directory-support, .kova-legal-directory-empty)
+    h2 {
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 500;
+  }
+
+  [data-public-shell]
+    .kova-legal-directory
+    :is(
+      .kova-legal-directory-description,
+      .kova-legal-directory-support p,
+      .kova-legal-directory-empty p
+    ) {
+    font-size: 14px;
+    line-height: 22px;
+    margin-block: 8px 16px;
   }
 
   [data-public-shell] .kova-legal-directory .kova-legal-directory-group ul {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 10px;
   }
 
   [data-public-shell] .kova-legal-directory .kova-legal-directory-link {
-    min-height: 116px;
+    min-height: 112px;
     padding: 18px;
-    gap: 14px;
+    gap: 12px;
+    border-radius: 24px;
+    background: var(--muted);
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-link strong {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-entry-description {
+    margin-block-start: 5px;
+    max-inline-size: 100%;
+    min-block-size: 42px;
+    font-size: 14px;
+    line-height: 21px;
+    letter-spacing: normal;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-link > svg {
+    align-self: center;
+    transform: none;
+    translate: none;
   }
 
   [data-public-shell] .kova-legal-directory .kova-legal-directory-support {
@@ -271,6 +351,20 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 16px;
+    padding-block-start: 24px;
+  }
+
+  [data-public-shell] .kova-legal-directory .kova-legal-directory-support p {
+    margin-block-end: 0;
+  }
+
+  [data-public-shell]
+    .kova-legal-directory
+    :is(.kova-legal-directory-support > a, .kova-legal-directory-empty button) {
+    min-height: 44px;
+    font-size: 14px;
+    line-height: 20px;
+    border-radius: 9999px;
   }
 }
 

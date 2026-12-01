@@ -1116,17 +1116,140 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   overflow-wrap: anywhere;
 }
 
+/* Legal guidance is a phone reading surface, not a reduced desktop grid.
+   Scope typography and geometry to this route family and phone widths only. */
 @media (max-width: 767px) {
   [data-public-shell] .public-website-article[data-legal-guidance] {
+    font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+    padding-block: 24px 48px;
     padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
   }
 
+  [data-public-shell] [data-legal-guidance] .public-article-label {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-public-shell] main[data-legal-guidance] > h1 {
+    margin: 0;
+    font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 38px;
+    letter-spacing: -0.025em;
+    font-synthesis: none;
+    text-wrap: pretty;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-lede {
+    margin: 14px 0 0;
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-availability {
+    max-width: 100%;
+    margin: 16px 0 0;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 13px;
+    line-height: 20px;
+  }
+
   [data-public-shell] [data-legal-guidance] .public-phone-outline {
-    margin-inline: 0;
+    display: block;
+    width: 100%;
+    margin: 16px 0 0;
+    border-radius: 24px;
+    padding: 4px;
+    background: var(--background);
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline nav {
+    padding: 0 8px 6px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline a {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body aside {
+    display: none;
   }
 
   [data-public-shell] [data-legal-guidance] .public-article-body section {
+    margin: 0 0 12px;
     padding: 20px;
-    margin-block-end: 16px;
+    border-radius: 24px;
+    background: var(--muted);
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section > h2 {
+    margin: 0 0 10px;
+    font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 26px;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section :is(p, li) {
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section p:last-child {
+    margin-block-end: 0;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links > a {
+    min-height: 64px;
+    padding: 14px 0;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links strong {
+    font-size: 15px;
+    line-height: 21px;
+    font-weight: 500;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links span {
+    font-size: 13px;
+    line-height: 20px;
   }
 }
