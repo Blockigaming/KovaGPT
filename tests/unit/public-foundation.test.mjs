@@ -109,3 +109,16 @@ test("Privacy Policy has scroll-aware accessible contents navigation and Kova he
   assert.match(css, /font-family: "Kova DM Sans", Arial, sans-serif/);
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
 });
+
+
+test("Terms of Service shares the approved legal layout and scroll navigation", () => {
+  const route = read("src/routes/terms.tsx");
+  const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
+  const toc = [...route.matchAll(/\{ id: "([^"]+)", label: "/g)].map((row) => row[1]);
+  assert.equal(ids.length, 11);
+  assert.deepEqual(toc, ids);
+  assert.match(route, /import "\.\/privacy\.css"/);
+  assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
+  assert.match(route, /trackSectionOnScroll=\{true\}/);
+  assert.match(route, /kova-privacy-page/);
+});

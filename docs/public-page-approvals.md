@@ -8,6 +8,7 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | 002 — Help Center | /help | Approved; 1,000 in-scope answers | Pending |
 | 003 — KovaGPT Service Status | /status | Approved | Pending |
 | 004 — Privacy Policy | /privacy | Approved | Pending |
+| 005 — Terms of Service | /terms | Awaiting approval | Pending |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
