@@ -225,7 +225,7 @@
 }
 
 [data-public-shell] .kova-help-center .kova-help-faq-answer {
-  padding: 6px var(--help-answer-inset) 20px;
+  padding: 18px var(--help-answer-inset) 20px;
   border: 0;
   min-width: 0;
 }

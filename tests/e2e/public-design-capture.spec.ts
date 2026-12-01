@@ -381,12 +381,15 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   const region = expanded.getByRole("region");
   await expect(region).toHaveCSS("padding-left", width === 390 ? "16px" : "24px");
   await expect(region).toHaveCSS("padding-right", width === 390 ? "16px" : "24px");
+  await expect(region).toHaveCSS("padding-top", "18px");
   const paragraph = region.locator("p");
   await expect(paragraph).toHaveCSS("text-align", "start");
   await expect(paragraph).toHaveCSS("font-size", "15px");
   const questionBounds = (await expanded.locator(".kova-help-faq-label").boundingBox())!;
   const answerBounds = (await paragraph.boundingBox())!;
   expect(Math.abs(questionBounds.x - answerBounds.x)).toBeLessThanOrEqual(1);
+  const questionBottom = questionBounds.y + questionBounds.height;
+  expect(answerBounds.y - questionBottom).toBeGreaterThanOrEqual(18);
   const arrow = expanded.locator(".kova-help-faq-chevron");
   await assertCenteredChevron(toggles.first(), arrow);
   await expect(arrow).toHaveCSS("rotate", "180deg");
