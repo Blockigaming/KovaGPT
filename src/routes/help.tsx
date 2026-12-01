@@ -223,7 +223,9 @@ function HelpPage() {
       if (!faq) return;
       setQuery("");
       setActiveCategory(faq.category);
-      setVisibleCount(Math.max(PAGE_SIZE, VISIBLE_FAQS.length));
+      const categoryFaqs = VISIBLE_FAQS.filter((item) => item.category === faq.category);
+      const position = categoryFaqs.findIndex((item) => item.id === faq.id);
+      setVisibleCount(Math.ceil((position + 1) / PAGE_SIZE) * PAGE_SIZE);
       setOpenIds((current) => new Set([...current, faq.id]));
       setPendingAnchor(`faq-${faq.id}`);
     };

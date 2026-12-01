@@ -14,8 +14,13 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
     [connection, setConnection] = useState("online"),
     [plan, setPlan] = useState("free"),
     [stage, setStage] = useState("first");
+  const [issueQuery, setIssueQuery] = useState("");
   const faq = faqs.find((item) => item.id === issue) ?? faqs[0];
   if (!faq) return null;
+  const matching = faqs
+    .filter((item) => item.question.toLowerCase().includes(issueQuery.trim().toLowerCase()))
+    .slice(0, 60);
+  const options = matching.some((item) => item.id === faq.id) ? matching : [faq, ...matching];
   return (
     <details className="kova-guided-help">
       <summary>
@@ -29,9 +34,17 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
       </p>
       <div className="kova-guided-help-selects">
         <label>
+          Search for an issue
+          <input
+            type="search"
+            aria-label="Search help issues"
+            placeholder="Find a question..."
+            value={issueQuery}
+            onChange={(e) => setIssueQuery(e.target.value)}
+          />
           Your issue
           <select aria-label="Help issue" value={faq.id} onChange={(e) => setIssue(e.target.value)}>
-            {faqs.map((faq) => (
+            {options.map((faq) => (
               <option key={faq.id} value={faq.id}>
                 {faq.question}
               </option>
