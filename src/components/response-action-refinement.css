@@ -195,8 +195,9 @@
   }
 }
 
-/* On phones keep the toolbar dense horizontally, with a full 44px vertical
-   touch target and the same 16px icon size as desktop. */
+/* Phone response actions deliberately use adjacent 34 by 44px targets.
+   Keep their hit areas separate and the 16px icons aligned; other touch
+   controls retain the shared 44px square target. */
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   :is(.kova-assistant, .kova-project-chat)
     .kova-message-actions.kova-response-action-bar

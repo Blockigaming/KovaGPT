@@ -337,7 +337,7 @@
 /* Match painted chip heights without shrinking the 44px composer touch targets. */
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   .spec400-composer {
-    --kova-phone-control-pill: 34px;
+    --kova-phone-control-pill: 36px;
   }
   .spec400-composer .kova-composer-plus {
     position: relative;
