@@ -30,7 +30,6 @@ import {
   ImagePlus,
   Globe,
   FileText,
-  Camera,
   BookOpen,
   Boxes,
   ChevronLeft,
@@ -42,7 +41,6 @@ import {
   Folder,
   AlertCircle,
   Loader2,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 import { ExpandViewIcon } from "@/components/ui/ExpandViewIcon";
@@ -59,7 +57,6 @@ import {
   utf8TextBytes,
 } from "@/lib/composer-local-attachments.mjs";
 import { PastedTextCard } from "@/components/PastedTextCard";
-import { ChatGoalRow } from "@/components/ChatGoalRow";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import type { Settings } from "@/components/SettingsDialog";
 import { ComposerPdfPages } from "@/components/ComposerPdfPages";
@@ -144,21 +141,6 @@ const ComposerProjectPicker = lazy(() =>
     default: module.ComposerProjectPicker,
   })),
 );
-
-/** [principal, chatId] for the goal row, only when the composer is not editing a message. */
-function chatGoalContext(attachmentContext: string | undefined) {
-  try {
-    const parsed: unknown = JSON.parse(attachmentContext ?? "null");
-    return Array.isArray(parsed) && parsed[2] == null
-      ? {
-          principal: typeof parsed[0] === "string" ? parsed[0] : null,
-          chatId: typeof parsed[1] === "string" ? parsed[1] : null,
-        }
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 // Pasted cards are message text: they never take one of the two file slots.
 function fileSlotsUsed(items: PendingAttachment[]) {
@@ -523,6 +505,8 @@ export function ChatInput({
   useEffect(() => cancelSendHold, [cancelSendHold]);
 
   const [longDraft, setLongDraft] = useState(false);
+  const attachMenuSide =
+    isMobileLayout || surface === "conversation" || longDraft ? "top" : "bottom";
   const composerAnchorRef = useRef<HTMLDivElement>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissed, setSlashDismissed] = useState(false);
@@ -545,9 +529,6 @@ export function ChatInput({
     "keyboard",
   );
   const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
-  const [goalEditing, setGoalEditing] = useState(false);
-  // The goal belongs to this chat: [principal, chatId] from the composer's chat context.
-  const goalContext = chatGoalContext(attachmentContext);
   const [resourceSection, setResourceSection] = useState<"files" | "plugins" | null>(null);
   const phoneResourceSection = isMobileLayout ? resourceSection : null;
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -2021,22 +2002,6 @@ export function ChatInput({
           <Pencil aria-hidden="true" />
           <span>Drawing</span>
         </button>
-        {mobile ? (
-          <button
-            type="button"
-            className="kova-composer-action"
-            onClick={() => pickFile(cameraRef)}
-          >
-            <Camera aria-hidden="true" />
-            <span>Camera</span>
-          </button>
-        ) : null}
-        {mobile ? (
-          <button type="button" className="kova-composer-action" onClick={() => pickFile(photoRef)}>
-            <ImageIcon aria-hidden="true" />
-            <span>Photos</span>
-          </button>
-        ) : null}
         {mobile && surface === "empty" && showResources ? (
           <div className="kova-phone-resource-actions" role="group" aria-label="Chat resources">
             {showChooseProject ? (
@@ -2073,23 +2038,6 @@ export function ChatInput({
             ))}
           </div>
         ) : null}
-        {goalContext && (
-          <div className="kova-composer-menu-section">
-            <button
-              type="button"
-              aria-label="Set a goal for this chat"
-              className="kova-composer-action"
-              onClick={() => {
-                closeActions();
-                setGoalEditing(true);
-              }}
-            >
-              <Target aria-hidden="true" />
-              <span>{t("Set a goal")}</span>
-              <small>{t("Keep this chat working toward one outcome")}</small>
-            </button>
-          </div>
-        )}
         {user ? (
           <ComposerPluginList
             connections={pluginConnections}
@@ -2507,14 +2455,6 @@ export function ChatInput({
           }}
         />
       )}
-      {goalContext && (
-        <ChatGoalRow
-          principal={goalContext.principal}
-          chatId={goalContext.chatId}
-          editing={goalEditing}
-          onEditingChange={setGoalEditing}
-        />
-      )}
       <ComposerVoiceDialog
         open={activeVoiceMode !== null}
         inlineDictation
@@ -2773,7 +2713,7 @@ export function ChatInput({
                         : "Attach files and tools"
                   }
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
-                  side={longDraft ? "top" : "bottom"}
+                  side={attachMenuSide}
                   align="start"
                   sideOffset={5}
                   collisionPadding={8}
@@ -3001,7 +2941,7 @@ export function ChatInput({
           className="kova-composer-menu kova-composer-full-menu"
           aria-label={slashModels ? "Choose Kova model" : "Chat commands"}
           role="group"
-          side={surface === "conversation" || longDraft ? "top" : "bottom"}
+          side={attachMenuSide}
           align="start"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -3650,7 +3590,7 @@ export function ChatInput({
             navigationBlockedReason="Send or clear this message and its attachments before opening a project. Your current chat will not be moved."
             anchorRef={projectAnchorRef}
             startChat={startProjectChat}
-            side={startProjectChat && (surface === "conversation" || longDraft) ? "top" : "bottom"}
+            side={startProjectChat ? attachMenuSide : "bottom"}
             returnFocusTarget={projectTriggerRef.current}
             returnFocusUrl={projectReturnUrlRef.current}
           />

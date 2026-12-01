@@ -34,7 +34,6 @@ import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
 import { latestFileResult, notifyResponseReady } from "@/lib/response-completion";
-import { goalForRequest } from "@/lib/chat-goal";
 import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
 import {
   beginChatEdit,
@@ -1740,9 +1739,12 @@ function KovaGPT() {
       setCommandOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const key = event.key.toLowerCase();
       if ((event.metaKey || event.ctrlKey) && key === "k") {
         event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
         if (commandOpen) setCommandOpen(false);
         else openCommandPalette();
       }
@@ -1752,10 +1754,10 @@ function KovaGPT() {
       }
     };
     window.addEventListener("keydown", onPendingPaletteEscape, true);
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("keydown", onPendingPaletteEscape, true);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [commandOpen, startNewChat, openCommandPalette]);
 
@@ -2160,7 +2162,6 @@ function KovaGPT() {
             hostedModel: requestHostedModel,
             clientTool: activeTool,
             projectId: tempChat ? undefined : projectContext?.id,
-            goal: goalForRequest(storagePrincipal, activeId, nextConvId),
             connectorIds: tempChat ? undefined : activePluginContexts.map((plugin) => plugin.id),
             chatId: nextConvId,
             temporary: tempChat,
@@ -3406,7 +3407,7 @@ function KovaGPT() {
           </Suspense>
         ) : null}
 
-        {Boolean(userKey || active?.messages.length) && (
+        {showEmptyChat && Boolean(userKey || active?.messages.length) && (
           <Suspense fallback={null}>
             <ChatWorkspaceControls
               ownerId={userKey}
@@ -3495,6 +3496,17 @@ function KovaGPT() {
               conversations={isLoaded && isSignedIn ? historyConversations : []}
               onSelect={setActiveId}
             >
+              {/* Late history status must not move the transcript under an in-flight click. */}
+              {!showEmptyChat && Boolean(userKey || active?.messages.length) && (
+                <Suspense fallback={null}>
+                  <ChatWorkspaceControls
+                    ownerId={userKey}
+                    active={active}
+                    temporary={tempChat}
+                    objective={input}
+                  />
+                </Suspense>
+              )}
               {active && editingMessage?.conversationId === active.id && (
                 <div
                   className="mx-auto mb-2 flex w-full max-w-[48rem] items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-sm"

@@ -356,7 +356,7 @@ test("composer focus, menu placement, and truthful guest controls cannot regress
     const popover = positionedPopovers.find((props) => props.includes(`className="${className}"`));
     assert.ok(popover, `${className} retains its positioned popover`);
     assert.match(popover, /aria-label=\{[\s\S]*?"Attach files and tools"\s*\}/);
-    assert.match(popover, /side=\{longDraft \? "top" : "bottom"\}/);
+    assert.match(popover, /side=\{attachMenuSide\}/);
     assert.match(popover, /sideOffset=\{5\}/);
     assert.match(popover, /collisionPadding=\{8\}/);
   }

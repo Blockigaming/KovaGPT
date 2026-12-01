@@ -105,6 +105,9 @@ test("empty workspace remains contained and composer focus is deliberate", async
           getComputedStyle(element).getPropertyValue("--kova-composer-width"),
         ),
         input: bounds(".spec400-composer-input"),
+        editor: bounds(".spec400-input-region"),
+        toolbar: bounds(".spec400-composer-toolbar"),
+        narrowWeb: document.documentElement.dataset.kovaSurface !== "app" && innerWidth < 1024,
         modeOnOwnRow:
           getComputedStyle(element.querySelector(".spec400-composer-toolbar")!).display === "grid",
         coarse: matchMedia("(width < 1024px) and (any-pointer: coarse)").matches,
@@ -122,8 +125,14 @@ test("empty workspace remains contained and composer focus is deliberate", async
     expect(metrics.width).toBeCloseTo(metrics.axisWidth, 1);
     expect(metrics.width).toBeLessThanOrEqual(metrics.composerWidth);
     if (page.viewportSize()!.width >= 1024) expect(metrics.width).toBeGreaterThanOrEqual(640);
-    if (metrics.phone) {
-      // A short prompt fits in the compact phone frame with 44 px actions.
+    if (metrics.narrowWeb) {
+      // Enforce the compact web composer without reintroducing an empty 96px frame.
+      expect(metrics.height).toBeGreaterThanOrEqual(73);
+      expect(metrics.height).toBeLessThanOrEqual(metrics.modeOnOwnRow ? 148 : 96);
+      const rowGap = metrics.toolbar!.y - metrics.editor!.bottom;
+      expect(rowGap).toBeGreaterThanOrEqual(0);
+      expect(rowGap).toBeLessThanOrEqual(3);
+    } else if (metrics.phone) {
       expect(metrics.height).toBeCloseTo(metrics.modeOnOwnRow ? 148 : 96, 0);
       expect(metrics.input!.height).toBeCloseTo(32, 0);
     } else expect(metrics.height).toBeGreaterThanOrEqual(coarseComposer ? 136 : 148);
@@ -357,8 +366,8 @@ test("mobile greeting and composer actions fit the viewport", async ({ page }) =
   const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toHaveCount(0);
   for (const label of ["Work in a project", "Create an image", "Drawing"])
     await expect(sheet.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
   await expect(sheet.locator("summary")).toHaveCount(0);

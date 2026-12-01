@@ -422,3 +422,15 @@
   padding-top: 4px;
   border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
 }
+
+/* Phone and tablet action menus show the same labels without desktop subtitles. */
+@media (width < 1024px) {
+  .kova-composer-menu .kova-composer-action {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+  .kova-composer-menu .kova-composer-action > small {
+    display: none;
+  }
+}

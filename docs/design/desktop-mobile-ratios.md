@@ -245,3 +245,7 @@ npx playwright test --config=playwright.interface-ratio.config.ts
 ```
 
 Artifacts: `test-results/interface-ratio/**/geometry.json`, `layout.png`, and exact source `commit.txt`. The baseline JSON is frozen from run 44191472210, not regenerated from the new CSS. Passing results must include the unchanged desktop contract and mobile assertions; overflow-only success is insufficient.
+
+## PR #791 website-only refinement
+
+The existing reference measurements are the starting point, not a claim of a fresh physical-phone comparison. Share desktop geometry tokens for the header and greeting; their sampled reference ratios are 1.0. Retain desktop controls, with responsive relocation, touch-sized hit targets, and collision-aware menus. The owner-approved compact composer keeps a 1 px row gap and 2 px bottom inset. Hide decorative popup borders, not focus outlines or form-field boundaries. The native app is not the reference for website-only rules. Physical iOS Safari validation remains required.

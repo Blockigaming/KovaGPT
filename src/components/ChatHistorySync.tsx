@@ -506,7 +506,12 @@ export function ChatHistorySyncStatus() {
         aria-label="Chat history synchronization"
         aria-busy={working || undefined}
       >
-        <p role="status" aria-live="polite" className="min-w-0 flex-1 truncate text-foreground/80">
+        <p
+          role="status"
+          aria-live="polite"
+          title={labels.local}
+          className="min-w-0 flex-1 truncate text-foreground/80"
+        >
           {labels.local}
         </p>
         <span className="hidden shrink-0 text-xs sm:inline" aria-hidden="true">
@@ -531,7 +536,7 @@ export function ChatHistorySyncStatus() {
   }
   return (
     <div
-      className="mx-auto my-2 max-h-[min(30dvh,16rem)] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2"
+      className="mx-auto my-2 max-h-[min(30dvh,16rem)] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border-0 bg-card px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2"
       aria-label="Chat history synchronization"
       aria-busy={working || undefined}
     >

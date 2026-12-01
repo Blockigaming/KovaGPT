@@ -1200,7 +1200,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   margin: 0;
   padding: 0;
   font-family: var(--font-reading, Georgia, serif);
-  font-size: 32px;
+  font-size: var(--kova-desktop-home-heading, 32px);
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.02em;

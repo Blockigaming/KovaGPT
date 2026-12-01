@@ -87,7 +87,10 @@ test("bottom composer keeps controls clear of the rounded edges", async ({ page 
             : 0,
       };
     });
-    expect(geometry.clearance).toBeGreaterThanOrEqual(6);
+    // The owner requested a near-zero vertical inset; horizontal containment
+    // and non-overlap remain required, including multiline drafts.
+    const narrow = page.viewportSize()!.width < 1024;
+    expect(geometry.clearance).toBeGreaterThanOrEqual(narrow ? 2 : 6);
     expect(geometry.overlaps).toBe(false);
     expect(geometry.inlineOffset).toBeLessThanOrEqual(1);
   }
@@ -139,7 +142,7 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
-  await expect(buttons).toHaveCount(mobile ? 8 : 6);
+  await expect(buttons).toHaveCount(6);
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",
@@ -150,6 +153,10 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   ].entries())
     await expect(buttons.nth(index)).toContainText(name);
   await expect(menu).toHaveCSS("border-top-width", "0px");
+  await expect(menu.getByRole("button", { name: "Set a goal for this chat" })).toHaveCount(0);
+  const description = buttons.first().locator("small");
+  if (mobile) await expect(description).toBeHidden();
+  else await expect(description).toBeVisible();
   // Compare the open menu with its live anchor, not the pre-transition composer.
   await expect
     .poll(async () => {
@@ -159,6 +166,20 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
       return Math.abs(menuBox.width - composerBox.width);
     })
     .toBeLessThan(3);
+  await expect
+    .poll(async () => {
+      const menuBox = await menu.boundingBox();
+      const composerBox = await composer.boundingBox();
+      const side = await menu.getAttribute("data-side");
+      if (!menuBox || !composerBox || !side) return Infinity;
+      const gap =
+        side === "top"
+          ? composerBox.y - (menuBox.y + menuBox.height)
+          : menuBox.y - (composerBox.y + composerBox.height);
+      return Math.abs(gap - 5);
+    })
+    .toBeLessThan(3);
+  await expect(menu).toBeInViewport({ ratio: 0.99 });
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 

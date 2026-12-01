@@ -43,17 +43,16 @@ async function geometry(page: Page) {
           .matches
       : matchMedia("(width < 768px)").matches,
   );
-  await expect(composer).toHaveCSS(
-    "border-radius",
-    phone ? (appShell ? "24px" : conversation ? "26px" : "21px") : "34px",
-  );
+  const narrowWeb = !appShell && page.viewportSize()!.width < 1024;
+  const radius = narrowWeb ? "26px" : phone ? "24px" : "34px";
+  await expect(composer).toHaveCSS("border-radius", radius);
   const singleRow =
     conversation && (await page.evaluate(() => matchMedia("(min-width: 1024px)").matches));
   await expect(composer).toHaveCSS("display", singleRow ? "grid" : "flex");
   const height = expect.poll(async () => (await composer.boundingBox())!.height);
   const modeOnOwnRow = await expectsSeparateModeRow(composer);
   if (conversation) await height.toBeLessThanOrEqual(singleRow ? 62 : modeOnOwnRow ? 144 : 100);
-  else await height.toBeGreaterThanOrEqual(phone ? 88 : 128);
+  else await height.toBeGreaterThanOrEqual(narrowWeb ? 73 : phone ? 88 : 128);
   await expect
     .poll(() =>
       composer.evaluate((node, oneRow) => {
@@ -104,12 +103,10 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
     await page.keyboard.press("Home");
     await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeFocused();
     await page.keyboard.press("End");
-    // The chat goal lives in its own section after the attachment actions.
-    await expect(
-      menu.getByRole("button", { name: "Set a goal for this chat", exact: true }),
-    ).toBeFocused();
-    await page.keyboard.press("ArrowUp");
     await expect(menu.getByRole("button", { name: "Drawing", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    const projectAction = menu.getByRole("button", { name: "Work in a project", exact: true });
+    await expect(projectAction).toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeFocused();
@@ -200,10 +197,9 @@ for (const theme of ["light", "dark"] as const) {
       name: /^(Attach files and tools|Attach to your message|Attach)$/,
     });
     await expect(menu).toBeVisible();
-    if (page.viewportSize()!.width < 768) {
-      for (const name of ["Photos", "Camera", "Add photos & files"])
-        await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-    }
+    await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
+    for (const name of ["Photos", "Camera"])
+      await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(0);
     await page.screenshot({
       path: info.outputPath(`add-menu-${theme}.png`),
       fullPage: true,
@@ -644,13 +640,12 @@ test("requested polish: empty composer swaps voice and send and has compact atta
   expect(sendTarget!.height).toBe(touchLayout ? 44 : 36);
   await input.clear();
   await page.getByRole("button", { name: "Attach", exact: true }).click();
-  const mobileMenu = page.viewportSize()!.width < 1024;
   const menu = page
     .getByRole("dialog", { name: "Attach", exact: true })
     .or(page.getByRole("dialog", { name: "Attach files and tools", exact: true }))
     .filter({ visible: true });
   await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(mobileMenu ? 8 : 6);
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
   await expect(menu).toHaveCSS("border-top-width", "0px");
   await page.screenshot({
     path: info.outputPath("polish-attachment-menu.png"),

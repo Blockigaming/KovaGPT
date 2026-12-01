@@ -70,6 +70,10 @@ test("a short split window keeps Send visible with a full attachment tray", asyn
   await expect(chat.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
   await expect(chat.getByTestId("model-selector-trigger")).toBeInViewport({ ratio: 1 });
   await expect(chat.getByTestId("dictate-button")).toBeInViewport({ ratio: 1 });
+  await expect(chat.getByRole("button", { name: "Attach", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(chat.locator(".spec400-composer-toolbar")).toBeInViewport({ ratio: 1 });
 });
 
 async function expectRestingComposer(page: Page, composer = page.locator(".spec400-composer")) {
@@ -84,10 +88,11 @@ async function expectRestingComposer(page: Page, composer = page.locator(".spec4
           .matches
       : matchMedia("(width < 768px)").matches,
   );
-  await expect(composer).toHaveCSS(
-    "border-radius",
-    phoneApp ? (conversation ? "26px" : "21px") : "34px",
+  const narrowWeb = await page.evaluate(
+    () => document.documentElement.dataset.kovaSurface !== "app" && innerWidth < 1024,
   );
+  const radius = narrowWeb ? "26px" : phoneApp ? "24px" : "34px";
+  await expect(composer).toHaveCSS("border-radius", radius);
   const singleRow = conversation && compactDesktop;
   await expect(composer).toHaveCSS("display", singleRow ? "grid" : "flex");
   const height = expect.poll(async () => (await composer.boundingBox())!.height);
@@ -95,7 +100,7 @@ async function expectRestingComposer(page: Page, composer = page.locator(".spec4
     await height.toBeLessThanOrEqual(
       singleRow ? 62 : (await expectsSeparateModeRow(composer)) ? 144 : 100,
     );
-  else await height.toBeGreaterThanOrEqual(phoneApp ? 88 : 128);
+  else await height.toBeGreaterThanOrEqual(narrowWeb ? 73 : phoneApp ? 88 : 128);
   const input = composer.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect.poll(async () => (await input.boundingBox())?.height).toBeGreaterThanOrEqual(26);
   if (singleRow) return compactDesktop;

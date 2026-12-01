@@ -163,13 +163,14 @@ test("crossing the phone and tablet boundaries preserves the draft and model men
     await trigger.click();
     const menu = page.getByRole("dialog", { name: "Select model", exact: true });
     await expect(menu).toBeVisible();
-    if (width < 768) {
-      // Phones anchor the popup directly above the chat bar at the bar's width.
-      const bar = (await page.locator(".spec400-composer:visible").first().boundingBox())!;
-      await expect.poll(async () => (await menu.boundingBox())?.width).toBeCloseTo(bar.width, 0);
-      const above = (await menu.boundingBox())!;
-      expect(above.y + above.height).toBeLessThanOrEqual(bar.y);
-    } else await expect.poll(async () => (await menu.boundingBox())?.width).toBeCloseTo(282, 0);
+    await expect
+      .poll(async () => (await menu.boundingBox())?.width)
+      .toBeCloseTo(Math.min(282, width - 24), 0);
+    const anchor = (await trigger.boundingBox())!;
+    const popup = (await menu.boundingBox())!;
+    const above = popup.y + popup.height <= anchor.y + 1;
+    const below = popup.y >= anchor.y + anchor.height - 1;
+    expect(above || below).toBe(true);
     const box = (await menu.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);

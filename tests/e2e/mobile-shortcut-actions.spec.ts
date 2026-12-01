@@ -1,61 +1,35 @@
 import { expect, test } from "@playwright/test";
-import { fixture, owner } from "./actual-app-fixture";
-import { revealSidebar } from "./current-ui";
+import { fixture } from "./actual-app-fixture";
+import { revealSidebar, openComposerAddMenu, dismissMobileSidebar } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
-test("mobile shortcuts keep two independent pins and show explicit replacement", async ({
-  page,
-  hasTouch,
-}) => {
-  test.skip(!hasTouch || page.viewportSize()!.width >= 768);
+test("navigation and composer retain desktop controls on narrow screens", async ({ page }) => {
+  const viewport = page.viewportSize();
+  test.skip(!viewport || viewport.width >= 1024);
   await fixture(page, "dark", true, false, "plus", { preserveStorageOnReload: true });
   await page.goto("/");
   await waitForKovaHydration(page);
   const drawer = await revealSidebar(page);
-  const links = drawer.getByRole("navigation", { name: "Quick navigation" });
-  const mobilePins = links.getByRole("link", { name: /^Pinned shortcut:/ });
-  await expect(mobilePins).toHaveCount(2);
-  const openExplore = () => links.getByRole("button", { name: "Explore", exact: true }).click();
-  const desktopSetting = await page.evaluate(
-    (key) => localStorage.getItem(key),
-    `kova-sidebar-layout-v2:v2:user:${owner}`,
-  );
-  await openExplore();
-  const explore = page.getByRole("dialog", { name: "Explore", exact: true });
-  await expect(explore).toHaveAttribute("data-sheet-size", "compact");
-  await explore.getByRole("button", { name: "Expand", exact: true }).click();
-  await expect(explore).toHaveAttribute("data-sheet-size", "expanded");
-  await explore.getByRole("button", { name: "Pin Scheduled tasks", exact: true }).click();
-  await expect(
-    explore.getByRole("heading", { name: "Replace a shortcut with Scheduled tasks" }),
-  ).toBeVisible();
-  await explore.getByRole("button", { name: "Replace Library", exact: true }).click();
-  await expect(
-    explore.getByRole("button", { name: "Unpin Scheduled tasks", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await explore.getByRole("button", { name: "Close sheet", exact: true }).click();
-  const taskPin = links.getByRole("link", {
-    name: "Pinned shortcut: Scheduled tasks",
-    exact: true,
-  });
-  await expect(taskPin).toBeVisible();
-  await expect(
-    links.getByRole("link", { name: "Pinned shortcut: Library", exact: true }),
-  ).toHaveCount(0);
-  await expect(mobilePins).toHaveCount(2);
-  expect(
-    await page.evaluate(
-      (key) => localStorage.getItem(key),
-      `kova-sidebar-layout-v2:v2:user:${owner}`,
-    ),
-  ).toBe(desktopSetting);
-
+  const featureNames = () =>
+    page.locator(".kova-sidebar-primary").evaluate((nav) => {
+      const nodes = Array.from(nav.querySelectorAll("button, a, summary"));
+      return nodes.map((node) => node.getAttribute("aria-label") || node.textContent?.trim());
+    });
+  const mobileFeatures = await featureNames();
+  await expect(drawer.getByRole("navigation", { name: "Quick navigation" })).toHaveCount(0);
+  await expect(drawer.locator(".kova-phone-destination")).toHaveCount(0);
+  const background = await page
+    .locator(".kova-chat-main")
+    .evaluate((node) => getComputedStyle(node).backgroundColor);
+  await expect(drawer).toHaveCSS("background-color", background);
+  await dismissMobileSidebar(page);
+  const menu = await openComposerAddMenu(page);
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
+  await expect(menu.getByRole("button", { name: "Camera", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "Photos", exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
   await waitForKovaHydration(page);
   await revealSidebar(page);
-  await expect(taskPin).toBeVisible();
-  await taskPin.dispatchEvent("contextmenu", { clientX: 110, clientY: 500 });
-  await page.getByRole("menuitem", { name: "Unpin Scheduled tasks", exact: true }).click();
-  await expect(taskPin).toHaveCount(0);
-  await expect(mobilePins).toHaveCount(1);
+  expect(await featureNames()).toEqual(mobileFeatures);
 });

@@ -604,3 +604,20 @@ test("large initial history pulls stay below the deployed per-minute read allowa
   assert.equal(h.controller.getState().complete, true);
   assert.equal(h.statuses.at(-1).phase, "saved");
 });
+
+test("restoring valid device history does not rewrite unchanged conversation bodies", async () => {
+  const stored = await seedChatHistory(createChatHistoryState(OWNER), [chat()], []);
+  const writes = [];
+  const controller = createChatHistoryController({
+    ownerId: OWNER,
+    signal: new AbortController().signal,
+    loadDevice: async () => stored,
+    commitDevice: async (previous, next) => writes.push({ previous, next }),
+    getLegacy: () => ({ active: [], archived: [] }),
+    transport: async () => page(),
+  });
+  await controller.initialize();
+  assert.equal(writes.length, 1);
+  assert.ok(writes[0].previous);
+  assert.equal(writes[0].previous.records.chat, writes[0].next.records.chat);
+});

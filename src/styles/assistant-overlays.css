@@ -111,6 +111,8 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   [data-slot="popover-content"],
   [data-slot="tooltip-content"],
   [data-slot="menu-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"],
@@ -123,6 +125,17 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   .kova-profile-menu
 ) {
   border-color: transparent !important;
+}
+
+:is(
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="menu-content"],
+  [data-slot="select-content"],
+  [data-radix-menu-content]
+) {
+  border-width: 0 !important;
 }
 
 :is(

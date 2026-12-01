@@ -56,10 +56,8 @@ test("media titles carry https captions and sorted chapters only", () => {
   assert.equal(formatMediaTime(65), "1:05");
 });
 
-test("a conversation goal is trimmed, bounded and optional", () => {
+test("retired conversation goals cannot enter normalized chat requests", () => {
   const base = { messages: [{ role: "user", content: "Hi" }] };
-  assert.equal(normalizeChatPayload({ ...base, goal: "  Ship the PR  " }).goal, "Ship the PR");
-  assert.equal(normalizeChatPayload(base).goal, undefined);
-  assert.throws(() => normalizeChatPayload({ ...base, goal: "x".repeat(501) }));
-  assert.throws(() => normalizeChatPayload({ ...base, goal: 5 }));
+  for (const goal of ["  Ship the PR  ", "x".repeat(501), 5, undefined])
+    assert.equal(normalizeChatPayload({ ...base, goal }).goal, undefined);
 });

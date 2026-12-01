@@ -180,24 +180,26 @@ test("expanded navigation preserves saved shortcut order without displaying Work
     controls(f.tree)
       .filter(({ type }) => type === "Link")
       .map(({ props }) => props.to),
-    ["/library", "/projects"],
+    ["/", "/library", "/projects"],
   );
   assert.equal(controls(f.tree).filter(({ props }) => props.to === "/work").length, 0);
   assert.deepEqual(f.calls, [], "opening a direct Work URL must not change sidebar choices");
 });
 
-test("phone navigation keeps a direct Chat link and access to hidden workspace shortcuts", () => {
-  const f = expandedFeatures({
-    mobileViewport: true,
-    railShortcuts: ["library", "projects"],
-    path: "/library",
-  });
-  assert.deepEqual(
-    controls(f.tree)
-      .filter(({ type }) => type === "Link")
-      .map(({ props }) => props.to),
-    ["/", "/library", "/projects", "/apps"],
-  );
+test("expanded navigation keeps the same selected workspace shortcuts on both layouts", () => {
+  for (const mobileViewport of [false, true]) {
+    const f = expandedFeatures({
+      mobileViewport,
+      railShortcuts: ["library", "projects"],
+      path: "/library",
+    });
+    assert.deepEqual(
+      controls(f.tree)
+        .filter(({ type }) => type === "Link")
+        .map(({ props }) => props.to),
+      ["/", "/library", "/projects"],
+    );
+  }
 });
 
 test("More never displays Work, including on the direct Work route", () => {

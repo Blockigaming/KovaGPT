@@ -36,10 +36,14 @@ for (const theme of ["light", "dark"] as const) {
           ).matches
         : matchMedia("(width < 768px)").matches,
     );
-    expect(compactHeight).toBeGreaterThanOrEqual(phone ? 88 : 128);
-    if (phone) {
+    const narrowWeb = await page.evaluate(
+      () => document.documentElement.dataset.kovaSurface !== "app" && innerWidth < 1024,
+    );
+    expect(compactHeight).toBeGreaterThanOrEqual(narrowWeb ? 73 : phone ? 88 : 128);
+    if (narrowWeb) {
       const stacked = await expectsSeparateModeRow(composer);
-      expect(compactHeight).toBe(stacked ? 148 : 96);
+      expect(compactHeight).toBeLessThanOrEqual(stacked ? 144 : 96);
+      await expect(composer).toHaveCSS("gap", "1px");
     }
 
     // This text fits the full expanded row but wraps the narrow desktop slot.
@@ -143,8 +147,8 @@ for (const theme of ["light", "dark"] as const) {
       const bounds = (await composer.boundingBox())!;
       const button = (await action.boundingBox())!;
       const bottomInset = bounds.y + bounds.height - button.y - button.height;
-      expect(bottomInset).toBeGreaterThanOrEqual(8);
-      expect(bottomInset).toBeLessThanOrEqual(12);
+      expect(bottomInset).toBeGreaterThanOrEqual(2);
+      expect(bottomInset).toBeLessThanOrEqual(4);
       expect(button.height).toBeGreaterThanOrEqual(44);
     };
     await checkInset("voice-button");

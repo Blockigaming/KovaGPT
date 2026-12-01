@@ -70,7 +70,7 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     --background: #111111;
     --foreground: #ffffff;
     --secondary: #171717;
-    --sidebar: #171717;
+    --sidebar: var(--background);
     --card: #212121;
     --popover: #212121;
     --composer-background: #2a2a2a;
@@ -95,6 +95,10 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
   :root.dark {
     --kova-phone-sidebar-active: #353535;
+  }
+
+  :root.dark :is(.kova-sidebar, .kova-sidebar-rail)[data-kova-signed-in] {
+    --sidebar: var(--background);
   }
 
   /* Use separate ink for warning labels on raised and pressed surfaces. */
@@ -240,7 +244,7 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
       --composer-text-inset: 6px;
       min-height: 0 !important;
       padding-block-start: 4px;
-      gap: 2px;
+      gap: 1px;
       border-radius: var(--chat-composer-corner);
     }
 
@@ -255,7 +259,7 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
       --chat-composer-corner: var(--phone-app-composer-corner);
       --composer-text-inset: 6px;
-      padding-block: 8px;
+      padding-block: 4px 2px;
     }
 
     .kova-assistant[data-compact-chat-home] .kova-empty-composer .kova-composer-tray {
@@ -277,29 +281,6 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
     .kova-phone-resource-actions .kova-composer-action {
       min-height: 44px;
-    }
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
-
-    & > svg {
-      grid-row: span 2;
-    }
-
-    & > small {
-      grid-column: 2;
     }
   }
 
@@ -350,8 +331,8 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   }
 
   .kova-assistant .kova-empty-composer .spec400-composer-input {
-    min-height: 32px !important;
-    padding: 6px 0 0 !important;
+    min-height: 26px !important;
+    padding: 0 !important;
   }
 
   /* A keyboard leaves a bounded writing surface. Keep the action row outside
@@ -776,6 +757,47 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
   .kova-assistant .spec400-composer-dock .spec400-composer-disclaimer {
     display: none;
+  }
+}
+
+/* In very small split windows the history row must not consume the space
+   reserved for the wrapped toolbar. Scroll only the attachment/editor region. */
+@media (width <= 360px) and (height <= 420px) {
+  .kova-assistant .spec400-composer-dock {
+    max-block-size: 100%;
+  }
+
+  .kova-assistant .spec400-composer-dock [data-chat-history-migration] {
+    flex: none;
+    flex-wrap: nowrap;
+    max-block-size: 44px;
+    overflow-y: visible;
+  }
+
+  .kova-assistant .spec400-composer-dock [data-chat-history-migration] > p {
+    flex: 1 1 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kova-assistant .spec400-composer-dock > .spec400-chat-input {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer {
+    flex: 0 1 auto;
+    min-block-size: 0;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer-content {
+    flex: 1 1 auto;
+    min-block-size: 26px;
+  }
+
+  .kova-assistant .spec400-composer-dock .spec400-composer-toolbar {
+    flex: none;
   }
 }
 

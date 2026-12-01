@@ -31,13 +31,33 @@ async function controlRows(page: Page) {
 }
 
 for (const tier of ["free", "plus"] as const) {
-  for (const width of [320, 360, 375, 390]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 844, 1023]) {
     test(`${tier} composer keeps one control row at ${width}px`, async ({ page }) => {
       await fixture(page, "dark", true, false, tier);
       await page.setViewportSize({ width, height: 740 });
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
       await expect(page.getByRole("button", { name: /^(Thinking|Choose model)/ })).toBeVisible();
+
+      const geometry = await page.locator(".spec400-composer").evaluate((frame) => {
+        const outer = frame.getBoundingClientRect();
+        const editor = frame.querySelector(".spec400-input-region")!.getBoundingClientRect();
+        const tools = frame.querySelector(".spec400-composer-toolbar")!.getBoundingClientRect();
+        return {
+          rowGap: tools.top - editor.bottom,
+          bottomInset: outer.bottom - tools.bottom,
+          left: outer.left,
+          right: outer.right,
+          width: innerWidth,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(geometry.rowGap).toBeGreaterThanOrEqual(-1);
+      expect(geometry.rowGap).toBeLessThanOrEqual(3);
+      expect(geometry.bottomInset).toBeLessThanOrEqual(4);
+      expect(geometry.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.right).toBeLessThanOrEqual(geometry.width + 1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
 
       const controls = await controlRows(page);
       expect(controls).not.toBeNull();

@@ -1,7 +1,7 @@
 /* Mobile web: same phone layout the app shell uses.
    - Greeting + logo centered, composer docked at the bottom.
    - Compact action row: add + model chip on the left, mic + voice/send on the right.
-   - Popups open in the middle of the screen instead of anchoring to their trigger.
+   - Popups retain desktop trigger anchoring and viewport collision handling.
    - Header icon buttons keep their highlight inside the button (no offset box). */
 @media (width < 768px) {
   /* ---- Home: logo + greeting centered, composer pinned to the bottom ---- */
@@ -80,44 +80,45 @@
     --composer-action-inset: 8px;
     --chat-composer-corner: var(--phone-app-composer-corner, 21px);
     min-height: 0 !important;
-    padding: 10px var(--composer-action-inset) var(--composer-action-inset);
-    gap: 2px;
+    padding: 4px var(--composer-action-inset) 2px;
+    gap: 1px;
     border-radius: var(--chat-composer-corner);
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
     --chat-composer-corner: var(--phone-app-composer-corner, 26px);
-    padding-block: 5px var(--composer-action-inset);
+    padding-block: 4px 2px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
-    min-height: 96px !important;
-    padding-block-start: 8px;
-    /* Keep the compact 96px phone frame while balancing the action insets. */
+    min-height: 0 !important;
+    padding-block-start: 4px;
     --composer-text-inset: 10px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,
   .kova-assistant .spec400-composer .spec400-input-region {
-    min-height: 32px !important;
+    min-height: 26px !important;
   }
-  /* A conversation's shorter writing row preserves the 92px frame budget
-     without sacrificing the 44px controls or their bottom clearance. */
+  .kova-assistant:not([data-keyboard-open="true"]) .spec400-composer .spec400-input-region {
+    flex: 0 1 auto;
+  }
+  /* Preserve 44px controls without inserting empty writing space. */
   .kova-assistant:not([data-keyboard-open="true"])
     .spec400-chat-input[data-composer-surface="conversation"]
     .spec400-composer
     .spec400-input-region {
-    min-height: 28px !important;
+    min-height: 26px !important;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-toolbar {
     margin-top: 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-input {
-    padding: 4px 0 0 !important;
+    padding: 0 !important;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
     display: flex !important;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 8px 4px;
+    gap: 1px 4px;
   }
   .kova-assistant .spec400-composer .spec400-composer-trailing {
     display: contents !important;
@@ -205,46 +206,6 @@
     min-height: 44px;
   }
 
-  /* ---- Popups open centered ---- */
-  [data-radix-popper-content-wrapper]:has(
-    > :is(
-        [data-slot="popover-content"],
-        [data-slot="dropdown-menu-content"],
-        [data-slot="select-content"],
-        [role="menu"],
-        [role="listbox"]
-      ):not(:where(.kova-profile-menu))
-  ) {
-    position: fixed !important;
-    inset: 0 !important;
-    transform: none !important;
-    margin: auto !important;
-    width: max-content !important;
-    height: max-content !important;
-    min-width: 0 !important;
-    max-width: calc(100vw - 2rem) !important;
-    max-height: calc(100dvh - 2rem) !important;
-  }
-  [data-radix-popper-content-wrapper]
-    > :is(
-      [data-slot="popover-content"],
-      [data-slot="dropdown-menu-content"],
-      [data-slot="select-content"],
-      [role="menu"],
-      [role="listbox"]
-    ):not(:where(.kova-profile-menu)) {
-    box-shadow:
-      0 0 0 100vmax rgb(0 0 0 / 0.4),
-      var(--shadow-floating);
-    /* A centered popup opens under the finger that opened it. Ignore pointer
-       input briefly so the release of that tap cannot select an item. */
-    pointer-events: auto;
-    transition: pointer-events 0s 0.35s allow-discrete;
-    @starting-style {
-      pointer-events: none;
-    }
-  }
-
   /* Voice dialog: centered card, not a full-height bottom sheet */
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
@@ -315,26 +276,6 @@
   }
 }
 
-/* Menu rows with a description: icon, label, description stacked in one tidy column */
-@media (width < 768px) {
-  .kova-composer-full-menu .kova-composer-action:has(> small) {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 1px;
-    align-items: center;
-    text-align: start;
-  }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > :is(svg, span:first-child) {
-    grid-row: span 2;
-  }
-  .kova-composer-full-menu .kova-composer-action:has(> small) > small {
-    grid-column: 2;
-    margin: 0;
-    white-space: normal;
-  }
-}
-
 /* Smallest phones (320px): keep compact horizontal spacing without reducing
    the vertical action inset. Touch targets stay 44px. */
 @media (width < 350px) {
@@ -349,7 +290,7 @@
     --composer-text-inset: 12px;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
-    gap: 8px 0;
+    gap: 1px 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-speech-actions {
     gap: 0;
@@ -371,26 +312,7 @@
   }
 }
 
-/* Phones: the model + effort popup sits directly above the chat bar at the
-   same width, with the composer's rounded corners. */
 @media (width < 768px) {
-  [data-radix-popper-content-wrapper]:has(> .kova-consumer-model-menu, > .kova-effort-popover) {
-    position: fixed !important;
-    inset: auto var(--kova-composer-right, 16px)
-      calc(100dvh - var(--kova-composer-top, 60dvh) + 8px) var(--kova-composer-left, 16px) !important;
-    margin: 0 !important;
-    transform: none !important;
-    width: auto !important;
-    max-width: none !important;
-    height: auto !important;
-    max-height: none !important;
-  }
-  [data-radix-popper-content-wrapper] > .kova-consumer-model-menu,
-  [data-radix-popper-content-wrapper] > .kova-effort-popover {
-    width: 100% !important;
-    max-width: none !important;
-    border-radius: var(--kova-composer-radius, var(--chat-composer-corner, 21px));
-  }
   /* Settings rows: fully rounded on hover, press and focus. */
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item {
     border-radius: 20px;
@@ -399,5 +321,98 @@
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:active,
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:focus-visible {
     border-radius: 20px;
+  }
+}
+
+/* Website-only responsive mapping: narrow widths change flow, not features. */
+@media (width < 1024px) {
+  :root:not([data-kova-surface="app"]) {
+    --web-header-ratio: var(--kova-web-header-ratio);
+    --kova-web-header-height: calc(var(--kova-desktop-header-height) * var(--web-header-ratio));
+    --kova-web-home-heading: calc(var(--kova-desktop-home-heading) * var(--kova-web-type-ratio));
+    --kova-web-gutter: clamp(12px, 3.2vw, 24px);
+    --kova-web-composer-gap: 1px;
+    --kova-web-composer-bottom-inset: 2px;
+
+    .kova-assistant {
+      .kova-topbar:not(.kova-desktop-topbar) {
+        min-height: calc(var(--kova-web-header-height) + env(safe-area-inset-top, 0px));
+      }
+
+      .kova-topbar-inner {
+        min-height: var(--kova-web-header-height);
+        padding-block-end: 0;
+        padding-inline-start: max(0.5rem, var(--safe-left, 0px));
+        padding-inline-end: max(0.5rem, var(--safe-right, 0px));
+      }
+
+      .kova-greeting h1 {
+        font-size: clamp(1.5rem, 7.5vw, var(--kova-web-home-heading));
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+      }
+
+      .kova-home-welcome-logo {
+        display: none;
+      }
+
+      .kova-empty-chat-content .kova-greeting {
+        position: static;
+        translate: none;
+        margin-block: auto;
+        padding-block-end: 8px;
+        pointer-events: auto;
+      }
+
+      .kova-home-greeting-text {
+        display: block;
+      }
+
+      .spec400-chat-input[data-composer-surface] .spec400-composer {
+        --chat-composer-corner: var(--kova-radius-composer);
+        border-radius: var(--chat-composer-corner);
+      }
+
+      &[data-keyboard-open="true"] .spec400-chat-input[data-composer-surface] .spec400-composer {
+        --chat-composer-corner: 24px;
+      }
+
+      .kova-empty-chat,
+      .spec400-composer-dock {
+        padding-inline-start: max(var(--kova-web-gutter), var(--safe-left, 0px));
+        padding-inline-end: max(var(--kova-web-gutter), var(--safe-right, 0px));
+      }
+
+      .kova-chat-main {
+        min-inline-size: 0;
+      }
+
+      .spec400-chat-input[data-composer-surface] .spec400-composer {
+        min-height: 0 !important;
+        min-inline-size: 0;
+        gap: var(--kova-web-composer-gap);
+        padding-block: 4px var(--kova-web-composer-bottom-inset);
+      }
+
+      &:not([data-keyboard-open="true"]) .spec400-composer .spec400-input-region {
+        min-height: 26px !important;
+        flex: 0 1 auto;
+      }
+
+      .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input {
+        min-height: 26px !important;
+        padding-block: 0 !important;
+      }
+
+      .spec400-chat-input[data-composer-surface] .spec400-composer-toolbar {
+        margin-block-start: 0;
+        row-gap: var(--kova-web-composer-gap);
+        min-inline-size: 0;
+      }
+
+      .spec400-composer .kova-consumer-model-trigger {
+        max-inline-size: 100%;
+      }
+    }
   }
 }

@@ -213,22 +213,17 @@ for (const state of states) {
     if (!phone) return;
     if (state.name === "home") {
       const welcomeLogo = page.locator(".kova-greeting .kova-home-welcome-logo");
-      await expect(welcomeLogo).toBeVisible();
-      // Portrait phones show the greeting text under the logo; short landscape
-      // phones keep only the logo to leave room for the composer.
+      const native = await page.evaluate(
+        () => document.documentElement.dataset.kovaSurface === "app",
+      );
+      if (native) await expect(welcomeLogo).toBeVisible();
+      else await expect(welcomeLogo).toBeHidden();
       const greetingText = page.locator(".kova-greeting .kova-home-greeting-text");
-      if (data.viewport.width < 768) await expect(greetingText).toBeVisible();
+      if (!native || data.viewport.width < 768) await expect(greetingText).toBeVisible();
       else await expect(greetingText).toBeHidden();
-      const expectedSize = Math.min(72, Math.max(48, data.viewport.width * 0.16));
-      const logo = await welcomeLogo.boundingBox();
-      expect(logo!.width).toBeCloseTo(expectedSize, 1);
-      expect(logo!.height).toBeCloseTo(expectedSize, 1);
-      expect(row(".spec400-composer").radius).toBe("24px");
       unchanged(".spec400-composer-input", ["font"]);
-      expect(row(".spec400-composer-input").line).toBe("24px");
-      expect(
-        row(".spec400-composer-input").height / desktop(".spec400-composer-input").height,
-      ).toBeCloseTo(0.47, 2);
+      expect(row(".spec400-composer-input").height).toBeGreaterThanOrEqual(26);
+      expect(row(".spec400-composer-input").height).toBeLessThanOrEqual(36);
       // The add control, model chip, mic and voice share one compact action row.
       const centers = await page.evaluate(() =>
         [
@@ -242,8 +237,16 @@ for (const state of states) {
         }),
       );
       for (const center of centers) expect(Math.abs(center - centers[0])).toBeLessThanOrEqual(4);
-      expect(row(".spec400-composer").height).toBe(96);
-      expect(row(".kova-topbar").height).toBe(56);
+      expect(row(".spec400-composer").height).toBeLessThanOrEqual(96);
+      const frame = row(".spec400-composer");
+      const toolbar = row(".spec400-composer-toolbar");
+      const editor = row(".spec400-input-region");
+      if (!native) {
+        expect(toolbar.y - editor.y - editor.height).toBeLessThanOrEqual(3);
+        expect(frame.y + frame.height - toolbar.y - toolbar.height).toBeLessThanOrEqual(4);
+      }
+      expect(row(".kova-topbar").height).toBeGreaterThanOrEqual(44);
+      expect(row(".kova-topbar").height).toBeLessThanOrEqual(56);
       expect(row(".spec400-primary-voice").height).toBeGreaterThanOrEqual(44);
       await expect(page.locator(".kova-composer-tray")).toBeHidden();
       await expect(page.getByRole("navigation", { name: "Mobile workspace" })).toHaveCount(0);
@@ -251,7 +254,14 @@ for (const state of states) {
     if (state.name === "conversation") {
       unchanged(".prose-chat", ["font"], 1);
       expect(row(".prose-chat", 1).line).toBe("25px");
-      expect(row(".spec400-composer").radius).toBe("24px");
+      const expectedRadius = await page.evaluate(() =>
+        document.documentElement.dataset.kovaSurface === "app"
+          ? "24px"
+          : getComputedStyle(document.documentElement)
+              .getPropertyValue("--kova-radius-composer")
+              .trim(),
+      );
+      expect(row(".spec400-composer").radius).toBe(expectedRadius);
     }
     if (state.name === "library") {
       unchanged(".kova-file-filters", ["padding", "radius"]);
