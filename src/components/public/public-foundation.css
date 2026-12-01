@@ -1269,3 +1269,56 @@
     transition: none;
   }
 }
+
+/* Reviewed public pages use static content and color-only interaction feedback. */
+html:has([data-public-motion="none"]) {
+  scroll-behavior: auto;
+}
+
+[data-public-shell][data-public-motion="none"]::before,
+[data-public-shell][data-public-motion="none"]
+  :is(.public-hero, main > section:first-of-type)::after,
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  )::before {
+  display: none;
+}
+
+[data-public-shell][data-public-motion="none"] [data-kova-revealed="true"] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ),
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ):hover {
+  transform: none;
+  transition-property: background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell][data-public-motion="none"] * {
+    transition-duration: 0ms;
+  }
+}

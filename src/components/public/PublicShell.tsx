@@ -206,9 +206,11 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
 export function PublicShell({
   children,
   fullWidthHeader = false,
+  decorativeMotion = true,
 }: {
   children: ReactNode;
   fullWidthHeader?: boolean;
+  decorativeMotion?: boolean;
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   // Public pages load the language settings on demand so the first page stays small.
@@ -219,7 +221,12 @@ export function PublicShell({
 
   useEffect(() => {
     const root = shellRef.current;
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      !root ||
+      !decorativeMotion ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     let frame = 0;
     const renderProgress = () => {
       frame = 0;
@@ -275,7 +282,7 @@ export function PublicShell({
       root.removeEventListener("pointermove", onPointerMove);
       root.style.removeProperty("--kova-page-progress");
     };
-  }, [pathname]);
+  }, [pathname, decorativeMotion]);
   useEffect(() => {
     const shell = shellRef.current;
     const header = shell?.querySelector("header");
@@ -299,6 +306,7 @@ export function PublicShell({
     <div
       ref={shellRef}
       data-public-shell
+      data-public-motion={decorativeMotion ? undefined : "none"}
       data-ui-reference="grok-public-shell"
       data-ui="modern"
       className="flex min-h-[100dvh] min-w-0 flex-col bg-background text-foreground"

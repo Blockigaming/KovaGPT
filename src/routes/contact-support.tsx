@@ -170,7 +170,7 @@ function ContactSupportPage() {
   };
 
   return (
-    <PublicShell fullWidthHeader>
+    <PublicShell fullWidthHeader decorativeMotion={false}>
       <main
         id="main-content"
         tabIndex={-1}

@@ -66,7 +66,7 @@ function ServiceStatusPage() {
   const Icon = checking ? Activity : responding ? CheckCircle2 : CircleAlert;
 
   return (
-    <PublicShell fullWidthHeader>
+    <PublicShell fullWidthHeader decorativeMotion={false}>
       <main
         id="main-content"
         tabIndex={-1}

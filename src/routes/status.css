@@ -6,8 +6,9 @@
   font-display: swap;
 }
 
-[data-public-shell] .kova-status-heading {
-  font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+[data-public-shell] main.kova-service-status > header h1.kova-status-heading {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+  font-synthesis: none;
   font-size: clamp(34px, 4vw, 52px);
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -176,6 +177,12 @@
   .kova-service-status .kova-status-primary:not(:disabled):hover {
     background: color-mix(in srgb, var(--foreground) 82%, var(--background));
     color: var(--background);
+  }
+
+  [data-public-shell]:has(.kova-service-status)
+    .kova-public-footer
+    input[type="search"]:hover:not(:focus) {
+    border-color: rgb(255 255 255 / 40%);
   }
 
   .kova-service-status .kova-status-link:hover,

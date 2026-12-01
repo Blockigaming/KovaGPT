@@ -70,3 +70,23 @@ test("mobile navigation keeps its scroll container out of the sequential link or
   assert.match(shell, /id="public-mobile-navigation"\s+tabIndex=\{-1\}/);
   assert.match(shell, /aria-label="Mobile public navigation"/);
 });
+
+test("reviewed public pages disable decorative scrolling but preserve control hover feedback", () => {
+  const shell = read("src/components/public/PublicShell.tsx");
+  const css = read("src/components/public/public-foundation.css");
+  const status = read("src/routes/status.css");
+  for (const path of [
+    "src/routes/contact-support.tsx",
+    "src/routes/help.tsx",
+    "src/routes/status.tsx",
+  ]) {
+    assert.match(read(path), /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
+  }
+  assert.match(shell, /!decorativeMotion/);
+  assert.match(shell, /data-public-motion=\{decorativeMotion \? undefined : "none"\}/);
+  assert.match(css, /html:has\(\[data-public-motion="none"\]\)\s*\{\s*scroll-behavior: auto/);
+  assert.match(status, /main\.kova-service-status > header h1\.kova-status-heading/);
+  assert.match(status, /font-family: "Kova DM Sans", Arial, sans-serif/);
+  assert.match(status, /@media \(hover: hover\) and \(pointer: fine\)/);
+  assert.match(status, /\.kova-status-primary:not\(:disabled\):hover/);
+});

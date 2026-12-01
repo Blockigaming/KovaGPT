@@ -269,7 +269,7 @@ function HelpPage() {
     });
 
   return (
-    <PublicShell fullWidthHeader>
+    <PublicShell fullWidthHeader decorativeMotion={false}>
       <main
         data-ui-reference="claude-help-center"
         id="main-content"
