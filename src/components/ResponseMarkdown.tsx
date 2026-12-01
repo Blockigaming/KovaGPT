@@ -365,9 +365,9 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
     return (
       <Suspense
         fallback={
-          <pre tabIndex={0} aria-label="Diagram source">
-            <code>{text}</code>
-          </pre>
+          <p role="status" className="text-sm text-muted-foreground">
+            Drawing diagram…
+          </p>
         }
       >
         <ResponseEnhanced kind="diagram" source={text} />

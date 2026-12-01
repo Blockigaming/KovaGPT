@@ -246,9 +246,7 @@
 /* ---------- Diagrams ---------- */
 .kova-diagram {
   margin: 12px 0;
-  padding: 10px;
-  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
-  border-radius: 12px;
+  min-width: 0;
 }
 .kova-diagram-tools {
   display: flex;
