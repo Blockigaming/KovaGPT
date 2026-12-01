@@ -119,7 +119,10 @@ test("Temporary Chat enforces clean or personalized context without new memory",
     /retryActionEpochRef\.current\.set\(nextConvId, retryActionEpoch \+ 1\)/,
   );
   assert.match(page, /isStreaming=\{isStreaming\}/);
-  assert.match(page, /const composerReady = principalReady && settingsReady && \(!isSignedIn \|\| !tierLoading\);/);
+  assert.match(
+    page,
+    /const composerReady = principalReady && settingsReady && \(!isSignedIn \|\| !tierLoading\);/,
+  );
   assert.match(
     page,
     /const composer = \(\s*<ChatInput\b(?:(?!\/>)[\s\S])*?disabled=\{!composerReady\}/,
