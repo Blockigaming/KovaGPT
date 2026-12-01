@@ -164,10 +164,11 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   } else {
     await main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^Billing & plans/ }).click();
   }
-  await expect(answers.getByRole("heading", { name: "Billing & plans" })).toBeVisible();
-  await capture("06-category-selected", answers.getByRole("heading", { name: "Billing & plans" }));
+  await expect(answers.getByRole("heading", { level: 2, name: "Billing & plans", exact: true })).toBeVisible();
+  await capture("06-category-selected", answers.getByRole("heading", { level: 2, name: "Billing & plans", exact: true }));
   if (width === 390) await main.getByRole("combobox", { name: "Help category" }).selectOption("");
   else await main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^All topics/ }).click();
+  await expect(answers.getByRole("heading", { level: 2, name: "All answers", exact: true })).toBeVisible();
   const before = await toggles.count();
   await answers.getByRole("button", { name: "Show more answers" }).click();
   expect(await toggles.count()).toBeGreaterThan(before);
