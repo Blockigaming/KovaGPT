@@ -342,6 +342,12 @@ if (scope === "public") {
       await coreFixture(page, theme, "plus");
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
+      await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+      await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+      await expect(page.locator("#kova-primary-navigation")).toHaveAttribute(
+        "data-state",
+        /^(open|closed)$/,
+      );
       await page.keyboard.press("Control+K");
       const popup = page.getByRole("dialog", {
         name: "Search workspace, chats, and actions",
