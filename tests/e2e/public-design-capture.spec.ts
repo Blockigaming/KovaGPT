@@ -247,7 +247,7 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
     await email.fill("review@example.invalid");
     await message.fill("Synthetic failure scenario. No real support request.");
     await form.getByRole("button", { name: "Send message" }).click();
-    await expect(form.getByRole("alert")).toContainText(/couldn.t confirm|could not confirm/u);
+    await expect(form.getByRole("alert")).toContainText(/confirm whether support accepted this request/i);
     await expect(form.getByRole("button", { name: "Send message" })).toBeDisabled();
     await capture("18-fixture-uncertain", form.getByRole("alert"), "controlled-network-failure");
     expect(requestCount).toBe(3);
