@@ -1284,7 +1284,7 @@ const INTERACTIVE_TABLE_EXAMPLE = `table: {"version":1,"type":"table","id":"plan
 
 export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: Act on clear requests. Infer routine details. Ask only when blocked or approval is required. Offer up to four useful choices. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz, practice or topic-question requests, default to one question in an action-only form with four answer choices. Other is automatic. Grade the next reply, then ask the next question. List questions only on request. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}
-field kinds: text, textarea, number, radio, checkbox, select, multi-select, segmented, slider, range, date, toggle. Choice fields require options (max 24); slider and range require min/max. Range defaults are ordered numeric pairs. Optional: required, help, placeholder, default, min, max, step. Forms may contain only actions (max 6).
+field kinds: text, textarea, number, radio, checkbox, select, slider, date, toggle. radio/checkbox/select require options (max 24); slider requires min/max. Optional: required, help, placeholder, default, min, max, step. Forms may contain only actions (max 6).
 ${INTERACTIVE_TABLE_EXAMPLE}
 IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Clicks send the next user message; they do not execute external actions, grant access, or prove success.`;
 

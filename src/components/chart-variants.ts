@@ -12,7 +12,6 @@ export const CHART_VARIANTS = {
   cohort: ["heatmap", "Cohort chart"],
   correlogram: ["heatmap", "Correlogram"],
   spectrogram: ["heatmap", "Spectrogram"],
-  "conversion-funnel": ["funnel", "Conversion funnel"],
   "retention-curve": ["line", "Retention curve"],
   burnup: ["line", "Burnup chart"],
   burndown: ["line", "Burndown chart"],

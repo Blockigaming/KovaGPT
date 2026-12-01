@@ -59,6 +59,7 @@ const chartNames = {
   "stacked-bar": "Stacked bar",
   "stacked-area": "Stacked area",
   "percent-stacked-bar": "100% stacked bar",
+  "conversion-funnel": "Conversion funnel",
 } as const;
 
 const DEFAULT_COLORS = ["#3b82f6", "#14b8a6", "#a78bfa", "#f59e0b", "#22c55e", "#ef4444"];
@@ -207,10 +208,23 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
   const [rangeStart, setRangeStart] = useState(0);
   const [rangeEnd, setRangeEnd] = useState<number>();
   const figure = useRef<HTMLElement>(null);
+  const temporal =
+    [
+      "line",
+      "step",
+      "area",
+      "stacked-area",
+      "spline",
+      "moving-average",
+      "seasonal",
+      "control",
+    ].includes(type) &&
+    spec.data.every((row) => /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(String(row[xKey] ?? "")));
   const financial = ["candlestick", "ohlc", "volume", ...FINANCIAL_SPECIALTIES].includes(type);
   const end = Math.min(rangeEnd ?? spec.data.length - 1, spec.data.length - 1);
   const start = Math.min(rangeStart, end);
-  const plotSpec = financial ? { ...spec, data: spec.data.slice(start, end + 1) } : spec;
+  const canSetRange = (financial || temporal) && spec.data.length > 1;
+  const plotSpec = canSetRange ? { ...spec, data: spec.data.slice(start, end + 1) } : spec;
   const toggleable =
     [
       "bar",
@@ -296,7 +310,8 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     : [];
   const noCompatibleSeries =
     !keys.length ||
-    (["percent-stacked-bar", "funnel", "treemap"].includes(type) && !nonNegative) ||
+    (["percent-stacked-bar", "funnel", "conversion-funnel", "treemap"].includes(type) &&
+      !nonNegative) ||
     (type === "treemap" && !tree.length) ||
     (type === "bubble" && !hasBubble);
   // Extended families keep their own shape; the picker offers only that type.
@@ -325,6 +340,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     ? [spec.type]
     : CHART_TYPES.filter(
         (candidate) =>
+          (candidate !== "conversion-funnel" || spec.type === "conversion-funnel") &&
           (candidate !== "scatter" || numericX) &&
           (candidate !== "bubble" || hasBubble) &&
           (candidate !== "treemap" || tree.length > 0) &&
@@ -476,7 +492,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
             </button>
           )}
         </div>
-        {financial && spec.data.length > 1 && (
+        {canSetRange && (
           <fieldset className="mb-3 flex min-w-0 flex-wrap items-end gap-3">
             <legend className="text-sm font-medium">Visible time range</legend>
             <label className="grid min-w-0 flex-1 gap-1 text-sm">
@@ -511,6 +527,32 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               />
               <span>{String(spec.data[end][xKey] ?? end + 1)}</span>
             </label>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                aria-label="Pan range earlier"
+                disabled={start === 0}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  setRangeStart(start - 1);
+                  setRangeEnd(end - 1);
+                }}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                aria-label="Pan range later"
+                disabled={end === spec.data.length - 1}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  setRangeStart(start + 1);
+                  setRangeEnd(end + 1);
+                }}
+              >
+                →
+              </button>
+            </div>
             <button
               type="button"
               className="min-h-10 rounded-md px-2 text-sm hover:bg-accent"
@@ -615,7 +657,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     />
                     <Bar isAnimationActive={false} dataKey="count" name="Count" fill={colors[0]} />
                   </BarChart>
-                ) : type === "funnel" ? (
+                ) : type === "funnel" || type === "conversion-funnel" ? (
                   <FunnelChart>
                     {tooltip}
                     <Funnel
@@ -682,7 +724,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     ))}
                   </BarChart>
                 ) : type === "area" || type === "stacked-area" ? (
-                  <AreaChart data={spec.data}>
+                  <AreaChart data={plotSpec.data}>
                     {axes}
                     {activeKeys.map((key) => (
                       <Area
@@ -716,7 +758,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     )}
                   </ScatterChart>
                 ) : (
-                  <LineChart data={spec.data}>
+                  <LineChart data={plotSpec.data}>
                     {axes}
                     {activeKeys.map((key) => (
                       <Line
@@ -762,6 +804,28 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               ))}
             </ul>
           </div>
+        )}
+        {type === "conversion-funnel" && keys[0] && (
+          <ol className="mt-3 grid gap-2 text-sm" aria-label="Stage conversion and abandonment">
+            {spec.data.map((row, index) => {
+              const previous = Number(spec.data[index - 1]?.[keys[0]]);
+              const rate = previous > 0 ? Number(row[keys[0]]) / previous : null;
+              const percent = new Intl.NumberFormat(undefined, {
+                style: "percent",
+                maximumFractionDigits: 1,
+              });
+              return (
+                <li key={index} className="flex flex-wrap justify-between gap-x-3">
+                  <span className="break-words">{row[xKey] ?? index + 1}</span>
+                  <span className="text-muted-foreground">
+                    {rate === null
+                      ? String(row[keys[0]])
+                      : `${percent.format(rate)} converted · ${percent.format(1 - rate)} left`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
         )}
         {(table || (!extra && noCompatibleSeries) || type === "sankey") && (
           <div className="mt-3 overflow-x-auto">

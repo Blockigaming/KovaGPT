@@ -198,3 +198,14 @@ test("population pyramids normalize sides and matrix variants preserve labels", 
     ["A", "C", "B"],
   );
 });
+
+test("conversion funnels accept ordered cohorts and reject increasing stage counts", () => {
+  const data = [
+    { name: "Visit", count: 100 },
+    { name: "Start", count: 60 },
+    { name: "Finish", count: 48 },
+  ];
+  const spec = parseCatalogChart("conversion-funnel", data);
+  assert.deepEqual(spec?.keys, ["count"]);
+  assert.equal(parseCatalogChart("conversion-funnel", [...data].reverse()), null);
+});

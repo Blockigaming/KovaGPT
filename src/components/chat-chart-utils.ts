@@ -30,6 +30,7 @@ export const CHART_TYPES = [
   "histogram",
   "percent-stacked-bar",
   "funnel",
+  "conversion-funnel",
   "bubble",
   "treemap",
   "sankey",
@@ -394,6 +395,21 @@ export function parseChartSpec(raw: string): ChartSpec | null {
     if (!spec) return null;
     if (isSpecialtyType(spec.type))
       return specialtyChartFits({ ...spec, type: spec.type }) ? spec : null;
+    if (spec.type === "conversion-funnel") {
+      const xKey = spec.xKey ?? "name";
+      const key =
+        spec.keys?.[0] ??
+        Object.keys(spec.data[0]).find((field) => field !== xKey && num(spec.data[0][field]));
+      if (
+        !key ||
+        !spec.data.every((row, i) => {
+          const value = row[key];
+          return num(value) && value >= 0 && (i === 0 || Number(spec.data[i - 1][key]) >= value);
+        })
+      )
+        return null;
+      return { ...spec, keys: [key] };
+    }
     if (spec.type === "candlestick" && !candlestickRows(spec)) return null;
     if (spec.type === "sankey" && !sankeyData(spec)) return null;
     // Data that doesn't match its requested family still draws: it falls back to the
