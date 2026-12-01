@@ -7,8 +7,8 @@ The owner has requested 1,000 total searchable Help Center topics across the in-
 - 156 source FAQ entries.
 - 5 Local places entries excluded from the approved scope.
 - 151 in-scope existing FAQ entries.
-- 607 additional authored FAQ entries across expansion batches.
-- 758 total in-scope entries in the PR; 242 still required.
+- 725 additional authored FAQ entries across expansion batches.
+- 876 total in-scope entries in the PR; 124 still required.
 - Content is pending owner review and full application verification.
 
 The existing plan for dedicated article pages is tracked separately: 445 new article pages unless the owner changes that requirement. A topic can be covered by an article without requiring a separate URL for every question.
