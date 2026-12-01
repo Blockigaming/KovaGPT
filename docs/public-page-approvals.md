@@ -7,8 +7,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                 | Pending    |
 | 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                 | Pending    |
 | 003 — KovaGPT Service Status | /status          | Approved                         | Approved                 | Pending    |
-| 004 — Privacy Policy         | /privacy         | Approved                         | Pending — current        | Pending    |
-| 005 — Terms of Service       | /terms           | Approved                         | Pending                  | Pending    |
+| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                 | Pending    |
+| 005 — Terms of Service       | /terms           | Approved                         | Pending — current        | Pending    |
 | 006 — Refund Policy          | /refund          | Approved                         | Pending                  | Pending    |
 | 007 — Legal and policies     | /legal           | Approved                         | Pending                  | Pending    |
 
@@ -115,3 +115,7 @@ The owner approved Page 002 after reviewing the 18px expanded-answer top padding
 ## Page 003 approval and Page 004 review
 
 The owner approved Page 003's Service Status visual design. Record that approval independently of the pending integrated navigation and release checks. Page 004 Privacy Policy is the active review. Preserve all policy language and dates; review only presentation, contents navigation, scroll tracking, links, footer and keyboard interactions. Previously approved common controls remain accepted. Do not advance to Page 005 without explicit approval.
+
+## Page 004 approval and Page 005 review
+
+The owner approved Page 004's Privacy Policy visual and navigation review. Integrated and production checks remain independent. Page 005 Terms of Service is now the active review; preserve its wording and date and review the eleven-section contents navigation, section selection, keyboard and pointer feedback, endnote links, and complete footer. Do not advance to Page 006 without explicit owner approval.
