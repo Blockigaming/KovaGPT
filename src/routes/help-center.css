@@ -1,5 +1,7 @@
 /* Keep the Help Center consistent with the approved Support landing page. */
 [data-public-shell] .kova-help-center > header h1.kova-support-heading {
+  font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+  font-weight: 500;
   font-size: clamp(36px, 4.5vw, 58px);
   line-height: 1.15;
   letter-spacing: -0.04em;
