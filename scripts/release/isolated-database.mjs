@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
+const excludedServices = "studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit";
 const artifactDirectory = "artifacts/release";
 const isolatedSchemaPath = `${artifactDirectory}/isolated-schema.sql`;
 
@@ -38,7 +39,7 @@ if (process.argv.includes("--dry-run")) {
   let failure = null;
 
   try {
-    started = run(["start", "-x", "studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit"]);
+    started = run(["start", "-x", excludedServices]);
     run(["db", "reset", "--local"]);
     run(["migration", "list", "--local"]);
     run(["db", "dump", "--local", "--schema", "public", "-f", isolatedSchemaPath]);
