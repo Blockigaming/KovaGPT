@@ -114,19 +114,25 @@ function CategoryFilters({
     <aside className="min-w-0 lg:w-full" aria-label="Help topics">
       <label className="block lg:hidden">
         <span className="mb-2 block text-sm font-medium">Browse by topic</span>
-        <select
-          aria-label="Help category"
-          className="min-h-11 w-full rounded-xl border border-border bg-background px-4 text-sm"
-          value={active ?? ""}
-          onChange={(event) => onChange(event.target.value || null)}
-        >
-          <option value="">All topics ({VISIBLE_FAQS.length})</option>
-          {VISIBLE_CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category} ({VISIBLE_FAQS.filter((faq) => faq.category === category).length})
-            </option>
-          ))}
-        </select>
+        <span className="kova-help-mobile-category relative block">
+          <select
+            aria-label="Help category"
+            className="min-h-11 w-full rounded-xl border border-border bg-background px-4 text-sm"
+            value={active ?? ""}
+            onChange={(event) => onChange(event.target.value || null)}
+          >
+            <option value="">All topics ({VISIBLE_FAQS.length.toLocaleString("en-US")})</option>
+            {VISIBLE_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category} ({VISIBLE_FAQS.filter((faq) => faq.category === category).length})
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+        </span>
       </label>
       <nav aria-label="Help categories" className="hidden lg:block">
         <h2 className="mb-4 px-3 text-sm font-semibold">Browse by topic</h2>
@@ -323,7 +329,7 @@ function HelpPage() {
               </Button>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <div className="kova-help-popular mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>Popular:</span>
             {["cancel subscription", "sign in", "upload files"].map((term) => (
               <button
@@ -345,7 +351,7 @@ function HelpPage() {
           <CategoryFilters active={activeCategory} onChange={changeCategory} />
           <div className="min-w-0">
             <section aria-labelledby="answers-heading" aria-live="polite">
-              <div className="mb-4 flex items-center justify-between gap-4">
+              <div className="kova-help-answers-header mb-4 flex items-center justify-between gap-4">
                 <h2 id="answers-heading" className="min-w-0 text-xl font-semibold">
                   {query.trim() ? "Search results" : (activeCategory ?? "All answers")}
                 </h2>

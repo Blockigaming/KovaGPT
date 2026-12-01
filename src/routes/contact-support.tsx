@@ -221,7 +221,7 @@ function ContactSupportPage() {
             )}
           </div>
           {!browsing && (
-            <div className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <div className="kova-support-popular mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <span className="text-xs text-muted-foreground">Popular:</span>
               {popularQuestions.map((question) => (
                 <button
