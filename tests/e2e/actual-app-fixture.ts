@@ -115,6 +115,16 @@ export async function fixture(
   await page.route("**/_serverFn/**", (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
     const name = resolveFixtureFunctionName(id) ?? "";
+    // New credit endpoints have nullable object/boolean contracts, not list contracts.
+    // Ordinary fixtures represent an account without a configured credit checkout.
+    if (name.startsWith("getMyUsageWallet_") || name.startsWith("listStaleCreditHolds_"))
+      return route.fulfill({ json: { result: null, context: {} } });
+    if (name.startsWith("canGrantUsageResets_"))
+      return route.fulfill({ json: { result: false, context: {} } });
+    if (name.startsWith("getMyChatUsageBreakdown_"))
+      return route.fulfill({
+        json: { result: { models: [], chats: [], tools: [] }, context: {} },
+      });
     const result = name.startsWith("getMyPlanTier_")
       ? { ownerId: owner, tier }
       : name.startsWith("listProjects_")

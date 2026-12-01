@@ -22,7 +22,7 @@ export function useSidebarPreference() {
           // Keep the viewport default when storage is unavailable.
         }
       }
-      setPreference({ pinned, open });
+      setPreference((current) => (current?.pinned === pinned ? current : { pinned, open }));
     };
     restore();
     mobile.addEventListener("change", restore);
