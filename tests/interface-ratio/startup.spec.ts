@@ -105,6 +105,9 @@ for (const theme of ["dark", "light"] as const) {
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
+          await expect(pending).toHaveCount(1);
+          await expect(pending.locator(".spec400-composer")).toHaveCount(1);
+          await expect(entryDialog).toHaveCSS("outline-style", "none");
           if (phone) {
             await expect(pending).toBeVisible();
             await expect(entryDialog).toHaveCSS("outline-style", "none");
@@ -112,8 +115,27 @@ for (const theme of ["dark", "light"] as const) {
             first = await frame(pending);
             checkOpeningLayout(first, viewport, await appShell(page));
           } else {
-            await expect(pending).toBeHidden();
-            await expect(entryDialog.locator("[data-kova-entry-fallback]")).toBeVisible();
+            const desktop = pending;
+            await expect(desktop).toBeVisible();
+            await expect(desktop.locator(".kova-greeting")).toBeVisible();
+            await expect(desktop.locator(".spec400-composer")).toBeVisible();
+            await expect(desktop.locator("[data-chat-transcript-loading]")).toHaveCount(0);
+            await expect(desktop).toHaveAttribute("inert", "");
+            const sidebar = desktop.locator(".kova-startup-sidebar");
+            if (viewport.width >= 1024) {
+              await expect(sidebar).toBeVisible();
+              await expect(sidebar.getByText("New chat", { exact: true })).toBeVisible();
+              await expect(sidebar.getByText("Connections", { exact: true })).toBeVisible();
+              await expect(sidebar.locator(".kova-loading-bar")).toHaveCount(5);
+              const side = (await sidebar.boundingBox())!;
+              const main = (await desktop.locator(".kova-startup-workspace").boundingBox())!;
+              expect(side.width).toBeCloseTo(280, 0);
+              expect(main.x).toBeGreaterThanOrEqual(side.x + side.width - 1);
+              expect(main.width).toBeGreaterThan(side.width);
+              expect(main.x + main.width).toBeLessThanOrEqual(viewport.width + 1);
+            } else {
+              await expect(sidebar).toBeHidden();
+            }
           }
           if (capture && visit === "first interactive load")
             await page.screenshot({ path: info.outputPath("before-interactive.png") });

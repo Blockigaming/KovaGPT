@@ -195,6 +195,14 @@ const TONE_INSTRUCTION = "";
 const ADAPTIVE_INSTRUCTION = "";
 const UNRESTRICTED_INSTRUCTION = "";
 const ACCURACY_INSTRUCTION = "";
+const DELIVERABLE_OUTPUT_INSTRUCTION =
+  '\nFor written replies, keep conversational answers and explanations as ordinary Markdown regardless of length. Put each standalone requested deliverable (email, message, prompt, essay, formulas, requested lines, poem, outline, checklist or other reusable text) in a fenced writing block. Open with three backticks followed by writing label="Chemical Formulas" (choose an accurate broad label of one or two words, e.g. Writing, Email, Checklist, Chemical Formulas). Close with three backticks. Preserve Markdown inside. Use standard language fences for code, such as bash or python; preserve named-file and interactive-widget protocols. Never duplicate the deliverable outside the block.\n';
+// Free requests have a strict shared input/output allowance. Send the compact
+// formatting hint only for likely deliverables; ordinary reads keep their budget.
+const DELIVERABLE_OUTPUT_REQUEST =
+  /\b(?:draft|compose|rewrite|rephrase|write|generate|prepare|create|make|produce|formulas?|poems?|checklists?|outlines?|scripts?|code|commands?|templates?)\b/i;
+const COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION =
+  '\nBox requested deliverables only: fenced writing label="Two Words" (accurate label); language fences for code. Keep ordinary replies outside.\n';
 const CHART_INSTRUCTION = "";
 // Files appear in chat as a card that opens a side preview, so a file needs its name.
 const FILE_OUTPUT_INSTRUCTION = `
@@ -1757,6 +1765,11 @@ export const Route = createFileRoute("/api/chat")({
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
                     ACCURACY_INSTRUCTION +
+                    (callerTier !== "free"
+                      ? DELIVERABLE_OUTPUT_INSTRUCTION
+                      : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
+                        ? COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION
+                        : "") +
                     "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +

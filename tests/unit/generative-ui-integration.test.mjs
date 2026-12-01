@@ -337,6 +337,9 @@ test("the schema instruction stays in final API content across isolated workflow
     ).length,
     0,
   );
+  assert.match(systemContent.getText(source), /DELIVERABLE_OUTPUT_REQUEST\.test\(lastText\)/);
+  assert.match(systemContent.getText(source), /COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION/);
+  assert.doesNotMatch(planning.getText(source), /DELIVERABLE_OUTPUT_INSTRUCTION/);
   // Bind the reviewed workflow and bounded Free planner structure. Whitespace
   // and comments do not matter; provenance isolation and planning text do.
   const normalized = ts

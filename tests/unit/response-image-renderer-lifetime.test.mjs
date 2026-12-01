@@ -345,14 +345,13 @@ test("short prose plus a long inline image or link destination does not trigger 
   }
 });
 
-test("true long visible prose keeps its exact Copy source without absorbing standalone images", () => {
+test("ordinary long prose stays conversational without absorbing standalone images", () => {
   const prose = "A visible paragraph about the landscape. ".repeat(25).trim();
   for (const media of [imageMarkdown(), `[${imageMarkdown()}](https://example.test/image)`]) {
     const view = fixture({ children: `${prose}\n\n${media}\n\nA short caption.` });
     const boxes = proseBoxes(view);
-    assert.equal(boxes.length, 1);
-    assert.equal(boxes[0].props.node.data.kovaTextOutput, prose);
-    assert.equal(elements(boxes[0], (node) => node.type === view.components.img).length, 0);
+    assert.equal(boxes.length, 0);
+    assert.equal(elements(view.parsed, (node) => node.type === view.components.img).length, 1);
   }
   assert.equal(proseBoxes(fixture({ children: prose, boxLongProse: false })).length, 0);
 });
