@@ -1,6 +1,6 @@
 # Help Center content inventory and expansion target
 
-The owner has requested 10,000 total searchable Help Center topics across the in-scope help categories.
+The owner has requested 1,000 total searchable Help Center topics across the in-scope help categories.
 
 ## Current inventory
 
