@@ -206,7 +206,8 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
 export function PublicShell({
   children,
   fullWidthHeader = false,
-  decorativeMotion = true,
+  // Advertising pages may explicitly opt in after their design review.
+  decorativeMotion = false,
 }: {
   children: ReactNode;
   fullWidthHeader?: boolean;

@@ -1,0 +1,292 @@
+@font-face {
+  font-family: "Kova DM Sans";
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+[data-public-shell] .kova-privacy-page {
+  --privacy-width: 1120px;
+  --privacy-toc: 248px;
+  --privacy-gap: 64px;
+  --privacy-gutter: 32px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero,
+[data-public-shell] .kova-privacy-page .legal-doc,
+[data-public-shell] .kova-privacy-page .legal-endnote {
+  width: 100%;
+  max-width: var(--privacy-width);
+  margin-inline: auto;
+  padding-inline: var(--privacy-gutter);
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero {
+  padding-block-start: 72px;
+  padding-block-end: 40px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero .legal-eyebrow {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-public-shell] main.kova-privacy-page > header.legal-hero h1 {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+  font-size: clamp(36px, 4.5vw, 58px);
+  font-weight: 500;
+  font-synthesis: none;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero .legal-hero-meta {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero .legal-hero-lede {
+  max-width: 64ch;
+  margin: 20px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+[data-public-shell] .kova-privacy-page .legal-doc {
+  margin-block-start: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-layout {
+  gap: 28px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-body {
+  max-width: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-public-shell] .kova-privacy-page .legal-body :is(p, li) {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-privacy-page .legal-body p {
+  margin-block: 0 16px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-body p:last-child {
+  margin-block-end: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-body ul {
+  margin-block: 16px 0;
+  padding-inline-start: 22px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-body li {
+  margin-block-end: 12px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-section {
+  padding-block: 32px;
+  scroll-margin-block-start: calc(var(--kova-public-header-height) + 24px);
+}
+
+[data-public-shell] .kova-privacy-page .legal-section:first-child {
+  padding-block-start: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-section > h2 {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+  margin: 0 0 16px;
+  letter-spacing: -0.025em;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-title {
+  margin: 0 0 12px 12px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: 3px;
+  list-style: none;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-list li {
+  margin: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-list a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-list a[data-active] {
+  color: var(--foreground);
+  background: var(--muted);
+  font-weight: 500;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-index {
+  font-size: 12px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-mobile {
+  background: var(--background);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-mobile summary {
+  border-radius: 8px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-endnote {
+  margin-block: 16px 64px;
+  padding-block-start: 24px;
+}
+
+[data-public-shell] .kova-privacy-page .legal-endnote a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+[data-public-shell] .kova-privacy-page :is(a, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  [data-public-shell] .kova-privacy-page .legal-hero {
+    padding-inline-start: calc(var(--privacy-gutter) + var(--privacy-toc) + var(--privacy-gap));
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-layout {
+    grid-template-columns: var(--privacy-toc) minmax(0, 1fr);
+    gap: var(--privacy-gap);
+    align-items: start;
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-toc-aside {
+    top: calc(var(--kova-public-header-height) + 24px);
+    max-height: calc(100vh - var(--kova-public-header-height) - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 2px 4px;
+  }
+}
+
+@media (max-width: 639px) {
+  [data-public-shell] .kova-privacy-page {
+    --privacy-gutter: 20px;
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-hero {
+    padding-block: 40px 28px;
+  }
+
+  [data-public-shell] main.kova-privacy-page > header.legal-hero h1 {
+    font-size: 38px;
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-section > h2 {
+    font-size: 22px;
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-endnote {
+    margin-block-end: 40px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]:has(.kova-privacy-page)
+    :is(a[href], button:not(:disabled), summary, input[type="search"]) {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms,
+      text-decoration-color 150ms;
+  }
+
+  [data-public-shell]:has(.kova-privacy-page) :is(a[href], button:not(:disabled), summary) {
+    cursor: pointer;
+  }
+
+  [data-public-shell]:has(.kova-privacy-page)
+    .kova-public-header
+    :is(a:not(.kova-public-launch), button:not(:disabled)):hover,
+  [data-public-shell] .kova-privacy-page .legal-toc-list a:hover,
+  [data-public-shell] .kova-privacy-page .legal-toc-mobile summary:hover,
+  [data-public-shell] .kova-privacy-page .legal-endnote a:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-toc-list a[data-active]:hover {
+    background: var(--accent);
+  }
+
+  [data-public-shell]:has(.kova-privacy-page) .kova-public-launch:hover {
+    background: color-mix(in srgb, var(--foreground) 82%, var(--background));
+    color: var(--background);
+  }
+
+  [data-public-shell] .kova-privacy-page .legal-body a:hover {
+    color: var(--muted-foreground);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has(.kova-privacy-page) .kova-public-footer a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has(.kova-privacy-page)
+    .kova-public-footer
+    :is(button:not(:disabled), summary):hover {
+    background: rgb(255 255 255 / 8%);
+    color: #fff;
+  }
+
+  [data-public-shell]:has(.kova-privacy-page)
+    .kova-public-footer
+    input[type="search"]:hover:not(:focus) {
+    border-color: rgb(255 255 255 / 40%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell]:has(.kova-privacy-page) :is(a, button, summary, input) {
+    transition: none;
+  }
+}

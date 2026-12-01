@@ -82,6 +82,7 @@ test("reviewed public pages disable decorative scrolling but preserve control ho
   ]) {
     assert.match(read(path), /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
   }
+  assert.match(shell, /decorativeMotion = false/);
   assert.match(shell, /!decorativeMotion/);
   assert.match(shell, /data-public-motion=\{decorativeMotion \? undefined : "none"\}/);
   assert.match(css, /html:has\(\[data-public-motion="none"\]\)\s*\{\s*scroll-behavior: auto/);
@@ -89,4 +90,22 @@ test("reviewed public pages disable decorative scrolling but preserve control ho
   assert.match(status, /font-family: "Kova DM Sans", Arial, sans-serif/);
   assert.match(status, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(status, /\.kova-status-primary:not\(:disabled\):hover/);
+});
+
+test("Privacy Policy has a static accessible contents navigation and Kova heading", () => {
+  const route = read("src/routes/privacy.tsx");
+  const legal = read("src/components/public/LegalDoc.tsx");
+  const css = read("src/routes/privacy.css");
+  const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
+  const toc = [...route.matchAll(/\{ id: "([^"]+)", label: "/g)].map((row) => row[1]);
+  assert.equal(ids.length, 15);
+  assert.deepEqual(toc, ids);
+  assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
+  assert.match(route, /trackSectionOnScroll=\{false\}/);
+  assert.match(route, /\/fonts\/dm-sans-variable\.woff2/);
+  assert.match(legal, /if \(!trackSectionOnScroll\)/);
+  assert.match(legal, /window\.addEventListener\("hashchange", update\)/);
+  assert.match(legal, /aria-current=\{activeId === section\.id \? "location" : undefined\}/);
+  assert.match(css, /font-family: "Kova DM Sans", Arial, sans-serif/);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
 });
