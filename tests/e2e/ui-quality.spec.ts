@@ -538,17 +538,16 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
       expect(box.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
     }
     const overlap = await toolbar.evaluate((element) => {
-      const targets = Array.from(
-        element.querySelectorAll("button.kova-message-icon-action"),
-        (button) => button.getBoundingClientRect(),
-      );
-      return targets.some((a, index) =>
-        targets.slice(index + 1).some(
-          (b) =>
-            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.01 &&
-            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.01,
-        ),
-      );
+      const targets = [...element.querySelectorAll("button.kova-message-icon-action")];
+      const bounds = targets.map((button) => button.getBoundingClientRect());
+      for (const [index, a] of bounds.entries()) {
+        for (const b of bounds.slice(index + 1)) {
+          const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (width > 0.01 && height > 0.01) return true;
+        }
+      }
+      return false;
     });
     expect(overlap).toBe(false);
   }
