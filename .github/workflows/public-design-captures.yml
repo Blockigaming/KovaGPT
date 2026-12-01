@@ -37,9 +37,9 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Report exact formatting corrections if needed
         run: |
-          node_modules/.bin/prettier --write src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
-          git diff -- src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
-          git restore -- src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts
+          node_modules/.bin/prettier --write src/components/AppAccountGate.tsx src/components/EnterpriseContactDialog.tsx src/components/GuidedHelp.tsx src/components/public/LegalDirectory.tsx src/routes/help.tsx tests/e2e/public-design-capture.spec.ts tests/e2e/core-app-review.spec.ts tests/e2e/composer-preferences-refresh.spec.ts tests/unit/auth-loading-sidebar-settings.test.mjs playwright.public-design.config.ts
+          git diff
+          git restore --worktree .
       - run: npx playwright install chromium
       - name: Capture Page 007 phone review first
         env:

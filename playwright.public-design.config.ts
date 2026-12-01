@@ -19,7 +19,7 @@ export default defineConfig({
     // overlay. Only the dedicated module-delay tests require the dev server.
     command: devModuleDelay
       ? "npm run dev -- --host 127.0.0.1 --port 4189 --strictPort"
-      : "npm run preview -- --host 127.0.0.1 --port 4189",
+      : "node scripts/azure/local-preview.mjs --duration-ms=1800000",
     url: "http://127.0.0.1:4189/terms",
     reuseExistingServer: false,
     timeout: 120_000,

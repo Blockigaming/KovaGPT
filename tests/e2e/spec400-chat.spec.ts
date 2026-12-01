@@ -199,7 +199,10 @@ test("signed-in homepage initially scrolls to the latest content", async ({ page
   const workspaceColor = await page
     .locator(".kova-chat-main")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await expect(home.locator(".kova-composer-tray")).toHaveCSS("background-color", workspaceColor);
+  await expect(home.locator(".kova-composer-tray")).toHaveCSS(
+    "background-color",
+    "rgb(33, 33, 33)",
+  );
   await expect(home.locator(".kova-desktop-recent-work button").first()).toHaveCSS(
     "background-color",
     workspaceColor,

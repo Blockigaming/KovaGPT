@@ -1600,7 +1600,7 @@
 }
 
 @media (min-width: 1024px) {
-  .kova-assistant :is(.kova-empty-composer .kova-composer-tray, .kova-desktop-recent-work button) {
+  .kova-assistant .kova-desktop-recent-work button {
     background: var(--assistant-canvas);
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
