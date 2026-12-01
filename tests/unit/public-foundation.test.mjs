@@ -92,7 +92,7 @@ test("reviewed public pages disable decorative scrolling but preserve control ho
   assert.match(status, /\.kova-status-primary:not\(:disabled\):hover/);
 });
 
-test("Privacy Policy has a static accessible contents navigation and Kova heading", () => {
+test("Privacy Policy has scroll-aware accessible contents navigation and Kova heading", () => {
   const route = read("src/routes/privacy.tsx");
   const legal = read("src/components/public/LegalDoc.tsx");
   const css = read("src/routes/privacy.css");
@@ -101,7 +101,7 @@ test("Privacy Policy has a static accessible contents navigation and Kova headin
   assert.equal(ids.length, 15);
   assert.deepEqual(toc, ids);
   assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
-  assert.match(route, /trackSectionOnScroll=\{false\}/);
+  assert.match(route, /trackSectionOnScroll=\{true\}/);
   assert.match(route, /\/fonts\/dm-sans-variable\.woff2/);
   assert.match(legal, /if \(!trackSectionOnScroll\)/);
   assert.match(legal, /window\.addEventListener\("hashchange", update\)/);

@@ -16,3 +16,5 @@ The status dashboard measures application liveness only. Provider availability a
 Use the existing Kova DM Sans font asset for primary page headings. Retain subtle desktop hover feedback and visible keyboard focus, without scroll-linked progress bars, scroll-triggered entrance animations, parallax, pointer-tracking gradients, or movement-based hover effects. Decorative scroll motion is disabled by default in the shared public shell. Only main advertising pages may explicitly opt in after their individual design reviews. Do not add scroll animations to support, legal, documentation, or utility pages. Do not modify the main application or separately owned routes.
 
 The Privacy Policy review changes presentation and navigation only. Preserve the existing policy text and last-updated date; legal and product-policy accuracy require separate review.
+
+Functional scroll-aware section highlighting and sticky contents navigation are retained on the Privacy Policy. These are navigation features, not decorative scroll animations.

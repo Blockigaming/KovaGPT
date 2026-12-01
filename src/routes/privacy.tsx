@@ -60,7 +60,7 @@ function PrivacyPage() {
           meta="Last updated: November 5, 2026"
           description={DESCRIPTION}
         />
-        <LegalDoc sections={SECTIONS} trackSectionOnScroll={false}>
+        <LegalDoc sections={SECTIONS} trackSectionOnScroll={true}>
           <section id="data" data-legal-section className="legal-section">
             <h2>Information KovaGPT Processes</h2>
             <p>
