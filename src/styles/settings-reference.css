@@ -996,7 +996,7 @@
   }
   .kova-settings-reference .kova-settings-content :is(button[role="combobox"], select) {
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 999px;
     box-shadow: none;
     text-align: start;
   }
