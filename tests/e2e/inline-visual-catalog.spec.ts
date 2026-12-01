@@ -12,6 +12,7 @@ const inline = (type: string, id: string, title: string, options: object) =>
 for (const theme of ["light", "dark"] as const) {
   test(`specialty visuals and local controls work in ${theme} mode`, async ({ page }, info) => {
     test.skip(!["desktop-1440x900", "phone-390x844"].includes(info.project.name));
+    test.setTimeout(60_000);
     const response = [
       "Compare the two estimates.",
       chart("dumbbell", "Estimates", [{ name: "First", low: 5, high: 8 }]),
@@ -54,6 +55,53 @@ for (const theme of ["light", "dark"] as const) {
             title: "Retention",
             keys: ["value"],
             data: [{ name: "Q1", value: 7, segment: "Free" }],
+          },
+        ],
+      }),
+      inline("personality", "work-style", "Planning style", {
+        profiles: [
+          { id: "plan", title: "Planner", description: "You prefer a sequence." },
+          { id: "explore", title: "Explorer", description: "You prefer trying options." },
+        ],
+        questions: [
+          {
+            prompt: "How do you start?",
+            options: [
+              { label: "Outline the steps", profile: "plan" },
+              { label: "Try a few approaches", profile: "explore" },
+            ],
+          },
+        ],
+      }),
+      inline("form", "filters", "Select preferences", {
+        fields: [
+          {
+            id: "interests",
+            kind: "multi-select",
+            label: "Interests",
+            options: [
+              { value: "a", label: "Art" },
+              { value: "s", label: "Science" },
+            ],
+            default: ["a"],
+          },
+          {
+            id: "bounds",
+            kind: "range",
+            label: "Price range",
+            min: 0,
+            max: 100,
+            default: [20, 75],
+          },
+          {
+            id: "display",
+            kind: "segmented",
+            label: "Display",
+            options: [
+              { value: "day", label: "Day" },
+              { value: "week", label: "Week" },
+            ],
+            default: "day",
           },
         ],
       }),
@@ -112,6 +160,67 @@ for (const theme of ["light", "dark"] as const) {
     await expect(
       dashboard.getByRole("figure", { name: "Interactive chart: Revenue" }),
     ).toBeVisible();
+    const quiz = page.getByRole("region", { name: "Planning style" });
+    await expect(quiz.getByRole("button", { name: "See results" })).toBeDisabled();
+    await quiz.getByText("Outline the steps", { exact: true }).click();
+    await quiz.getByRole("button", { name: "See results" }).click();
+    await expect(quiz.getByRole("heading", { name: "Planner" })).toBeVisible();
+    await quiz.getByRole("button", { name: "Restart" }).click();
+    await expect(quiz.getByRole("button", { name: "See results" })).toBeDisabled();
+
+    const form = page.getByText("Select preferences", { exact: true });
+    await expect(form).toBeVisible();
+    await expect(page.getByRole("slider", { name: "Price range minimum" })).toHaveAttribute(
+      "aria-valuenow",
+      "20",
+    );
+    await expect(page.getByRole("slider", { name: "Price range maximum" })).toHaveAttribute(
+      "aria-valuenow",
+      "75",
+    );
+
+    const canvasSource = { ...JSON.parse(source), renderer: "canvas" };
+    await editor.fill(JSON.stringify(canvasSource));
+    await page.getByRole("button", { name: "Apply program" }).click();
+    const canvas = simulator.locator("canvas[data-renderer=canvas]");
+    await expect(canvas).toBeVisible();
+    await expect
+      .poll(() =>
+        canvas.evaluate(
+          (node: HTMLCanvasElement) => node.getContext("2d")!.getImageData(20, 100, 1, 1).data[3],
+        ),
+      )
+      .toBe(255);
+    await simulator.getByRole("button", { name: "Advance" }).click();
+    await expect
+      .poll(() =>
+        canvas.evaluate(
+          (node: HTMLCanvasElement) => node.getContext("2d")!.getImageData(26, 100, 1, 1).data[3],
+        ),
+      )
+      .toBe(255);
+    const webglSource = { ...canvasSource, renderer: "webgl" };
+    await editor.fill(JSON.stringify(webglSource));
+    await page.getByRole("button", { name: "Apply program" }).click();
+    const gpu = simulator.locator("canvas[data-renderer=webgl]");
+    const gpuAvailable = await page.evaluate(
+      () => !!document.createElement("canvas").getContext("webgl"),
+    );
+    if (gpuAvailable) {
+      await expect(gpu).toBeVisible();
+      await expect
+        .poll(() =>
+          gpu.evaluate((node: HTMLCanvasElement) => {
+            const context = node.getContext("webgl")!;
+            const color = new Uint8Array(4);
+            context.readPixels(20, 99, 1, 1, context.RGBA, context.UNSIGNED_BYTE, color);
+            return color[3];
+          }),
+        )
+        .toBe(255);
+    } else {
+      await expect(circle).toHaveAttribute("cx", "20");
+    }
     expect(sends).toBe(1);
   });
 }

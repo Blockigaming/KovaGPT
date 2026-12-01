@@ -371,6 +371,9 @@ test("bounded visual programs can update declared state and reject unsupported o
   };
   const validated = validateInteractiveBlock(program);
   assert.equal(validated?.type, "program");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "webgl" })?.renderer, "webgl");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "canvas" })?.renderer, "canvas");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "script" }), null);
   assert.equal(
     evaluateInteractiveCalculation(validated.actions[0].updates.position, {
       position: 20,

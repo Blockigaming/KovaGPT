@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   evaluateInteractiveCalculation as evaluate,
@@ -6,16 +6,51 @@ import {
   type VisualProgramBlock,
 } from "@/lib/interactive-ui.mjs";
 
+import { canvasRenderer, drawCommands, webglRenderer } from "./program-drawing";
+
 type Values = Record<string, number>;
 type Updates = VisualProgramBlock["actions"][number]["updates"];
 const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
 
 function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: Values }) {
-  const coordinate = (expression: (string | number)[], vars = values) => {
-    const result = evaluate(expression, vars);
-    return result !== null && Math.abs(result) <= 100_000 ? result : null;
-  };
+  const commands = useMemo(() => drawCommands(block, values), [block, values]);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<ReturnType<typeof canvasRenderer>>(null);
+  const [fallback, setFallback] = useState(false);
+  const renderer = block.renderer ?? "svg";
 
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element || renderer === "svg" || fallback) return;
+    engine.current = (renderer === "canvas" ? canvasRenderer : webglRenderer)(element);
+    if (!engine.current) {
+      setFallback(true);
+      return;
+    }
+    const lost = () => setFallback(true);
+    element.addEventListener("webglcontextlost", lost);
+    return () => {
+      engine.current?.clear();
+      engine.current = null;
+      element.removeEventListener("webglcontextlost", lost);
+    };
+  }, [renderer, fallback]);
+
+  useEffect(() => engine.current?.draw(commands), [commands]);
+
+  if (renderer !== "svg" && !fallback) {
+    return (
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={block.title}
+        width={block.width}
+        height={block.height}
+        data-renderer={renderer}
+        className="block h-auto max-h-[480px] w-full object-contain"
+      />
+    );
+  }
   return (
     <svg
       role="img"
@@ -23,56 +58,38 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
       viewBox={`0 0 ${block.width} ${block.height}`}
       className="block h-auto max-h-[480px] w-full"
     >
-      {block.marks.map((mark, index) => {
-        const color = mark.color ?? "var(--primary)";
-        const title = <title>{mark.label}</title>;
-        if (mark.kind === "plot") {
-          let move = true;
-          const path = Array.from({ length: 81 }, (_, step) => {
-            const sample = { ...values, sample: step / 80 };
-            const x = coordinate(mark.x, sample);
-            const y = coordinate(mark.y, sample);
-            if (x === null || y === null) {
-              move = true;
-              return "";
-            }
-            const prefix = move ? "M" : "L";
-            move = false;
-            return `${prefix}${x} ${y}`;
-          }).join("");
+      {commands.map((command, index) => {
+        const color = command.color ?? "var(--primary)";
+        const title = <title>{command.label}</title>;
+        if (command.kind === "circle") {
           return (
-            <path key={index} d={path} stroke={color} strokeWidth={2} fill="none">
-              {title}
-            </path>
-          );
-        }
-        const x = coordinate(mark.x);
-        const y = coordinate(mark.y);
-        if (x === null || y === null) return null;
-        if (mark.kind === "circle") {
-          const r = coordinate(mark.r);
-          return r !== null && r > 0 ? (
-            <circle key={index} cx={x} cy={y} r={r} fill={color}>
+            <circle key={index} cx={command.x} cy={command.y} r={command.r} fill={color}>
               {title}
             </circle>
-          ) : null;
+          );
         }
-        if (mark.kind === "line") {
-          const endX = coordinate(mark.endX);
-          const endY = coordinate(mark.endY);
-          return endX !== null && endY !== null ? (
-            <line key={index} x1={x} y1={y} x2={endX} y2={endY} stroke={color} strokeWidth={2}>
+        if (command.kind === "rectangle") {
+          return (
+            <rect
+              key={index}
+              x={command.x}
+              y={command.y}
+              width={command.width}
+              height={command.height}
+              fill={color}
+            >
               {title}
-            </line>
-          ) : null;
+            </rect>
+          );
         }
-        const width = coordinate(mark.width);
-        const height = coordinate(mark.height);
-        return width !== null && width > 0 && height !== null && height > 0 ? (
-          <rect key={index} x={x} y={y} width={width} height={height} fill={color}>
+        const path = command.paths
+          .map((points) => points.map(([x, y], index) => `${index ? "L" : "M"}${x} ${y}`).join(""))
+          .join("");
+        return (
+          <path key={index} d={path} stroke={color} strokeWidth={2} fill="none">
             {title}
-          </rect>
-        ) : null;
+          </path>
+        );
       })}
     </svg>
   );

@@ -175,6 +175,7 @@ export type VisualProgramBlock = StudyDeck & {
   results: { label: string; tokens: ProgramExpression; unit?: string }[];
   tick?: { ms: number; updates: Record<string, ProgramExpression> };
   editable?: boolean;
+  renderer?: "svg" | "canvas" | "webgl";
 };
 export type PersonalityBlock = StudyDeck & {
   type: "personality";

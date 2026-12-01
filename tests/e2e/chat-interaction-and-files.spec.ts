@@ -150,8 +150,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(file).toBeVisible();
     if (desktop) {
       await expect(pane).toBeVisible();
-      const bounds = (await pane.boundingBox())!;
-      expect(Math.abs(bounds.y - (await main.boundingBox())!.y)).toBeLessThanOrEqual(1);
+      await expect
+        .poll(async () => {
+          const bounds = (await pane.boundingBox())!;
+          return Math.abs(bounds.y - (await main.boundingBox())!.y);
+        })
+        .toBeLessThanOrEqual(1);
       await expect(page.getByRole("button", { name: "Share chat" })).toBeHidden();
     } else {
       await file.click();

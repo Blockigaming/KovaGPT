@@ -68,7 +68,14 @@ function PackedBubbles({ spec, colors }: Props) {
           <>
             <circle cx={cx} cy={cy} r={r * factor} fill={pick(colors, index)} opacity={0.8} />
             {r * factor >= 25 && (
-              <text x={cx} y={cy + 5} textAnchor="middle" fill="currentColor" fontSize={13}>
+              <text
+                x={cx}
+                y={cy + 5}
+                textAnchor="middle"
+                fill="currentColor"
+                fontSize={13}
+                pointerEvents="none"
+              >
                 {labels[index].slice(0, Math.floor((r * factor) / 4))}
               </text>
             )}

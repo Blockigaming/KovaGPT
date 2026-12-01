@@ -773,24 +773,6 @@ function KovaGPT() {
   const needsWorkspaceWidth = Boolean(result);
   const fullHeightFile = Boolean(result?.file && wideResult);
   useLayoutEffect(() => {
-    if (!fullHeightFile) return;
-    const workspace = workspaceRef.current;
-    const main = workspace?.parentElement;
-    if (!workspace || !main) return;
-    const measure = () => {
-      const top = workspace.getBoundingClientRect().top - main.getBoundingClientRect().top;
-      workspace.style.setProperty("--file-header-offset", `${Math.max(0, top)}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(workspace);
-    observer.observe(main);
-    return () => {
-      observer.disconnect();
-      workspace.style.removeProperty("--file-header-offset");
-    };
-  }, [fullHeightFile]);
-  useLayoutEffect(() => {
     const element = workspaceRef.current;
     if (!element || !needsWorkspaceWidth) return;
     setWorkspaceWidth(element.clientWidth);
