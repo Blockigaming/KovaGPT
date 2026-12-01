@@ -4,6 +4,8 @@ on:
     paths:
       - "src/routes/**"
       - "src/components/public/**"
+      - "src/components/PublicFooter.tsx"
+      - "src/lib/public-website-catalog.mjs"
       - "src/components/ui/product-icons/**"
       - "src/styles/**"
       - "src/lib/help-center*"

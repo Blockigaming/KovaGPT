@@ -42,8 +42,8 @@
   [data-public-shell]:has(.kova-help-center)
     :is(a[href], button:not(:disabled), summary, select:not(:disabled)) {
     cursor: pointer;
-    transition-property: background-color, border-color, color, opacity, box-shadow,
-      text-decoration-color;
+    transition-property:
+      background-color, border-color, color, opacity, box-shadow, text-decoration-color;
     transition-duration: 150ms;
   }
 
@@ -174,7 +174,10 @@
     flex: 0 0 16px;
   }
 
-  [data-public-shell] .kova-help-center article[data-ui-reference="claude-help-article-row"] > [role="region"] {
+  [data-public-shell]
+    .kova-help-center
+    article[data-ui-reference="claude-help-article-row"]
+    > [role="region"] {
     padding-inline: 16px;
   }
 }

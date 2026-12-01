@@ -19,8 +19,8 @@
   [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
     :is(a[href], button:not(:disabled), summary) {
     cursor: pointer;
-    transition-property: background-color, border-color, color, opacity, box-shadow,
-      text-decoration-color;
+    transition-property:
+      background-color, border-color, color, opacity, box-shadow, text-decoration-color;
     transition-duration: 150ms;
   }
 
@@ -40,8 +40,7 @@
     opacity: 1;
   }
 
-  [data-ui-reference="chatgpt-support-collections"]
-    :is(button:not(:disabled), summary):hover {
+  [data-ui-reference="chatgpt-support-collections"] :is(button:not(:disabled), summary):hover {
     background-color: var(--muted);
     color: var(--foreground);
   }
@@ -52,8 +51,7 @@
     box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 5%, transparent);
   }
 
-  [data-ui-reference="chatgpt-support-collections"]
-    a:not([href="/help#support-form"]):hover {
+  [data-ui-reference="chatgpt-support-collections"] a:not([href="/help#support-form"]):hover {
     color: var(--foreground);
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -70,7 +68,8 @@
   }
 
   [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
-    .kova-public-footer a:hover {
+    .kova-public-footer
+    a:hover {
     color: #fff;
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -84,7 +83,8 @@
   }
 
   [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
-    .kova-public-footer input[type="search"]:hover:not(:focus) {
+    .kova-public-footer
+    input[type="search"]:hover:not(:focus) {
     border-color: rgb(255 255 255 / 40%);
   }
 }

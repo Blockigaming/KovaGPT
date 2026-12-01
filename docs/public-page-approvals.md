@@ -2,15 +2,15 @@
 
 Single pull request: #798. Approval here records the owner's design decision only; production release still requires passing checks and verification.
 
-| Page | Route | Design review | Production |
-| --- | --- | --- | --- |
-| 001 — KovaGPT Support | /contact-support | Approved | Pending |
-| 002 — Help Center | /help | Approved; 1,000 in-scope answers | Pending |
-| 003 — KovaGPT Service Status | /status | Approved | Pending |
-| 004 — Privacy Policy | /privacy | Approved | Pending |
-| 005 — Terms of Service | /terms | Approved | Pending |
-| 006 — Refund Policy | /refund | Approved | Pending |
-| 007 — Legal and policies | /legal | Approved | Pending |
+| Page                         | Route            | Design review                    | Production |
+| ---------------------------- | ---------------- | -------------------------------- | ---------- |
+| 001 — KovaGPT Support        | /contact-support | Approved                         | Pending    |
+| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Pending    |
+| 003 — KovaGPT Service Status | /status          | Approved                         | Pending    |
+| 004 — Privacy Policy         | /privacy         | Approved                         | Pending    |
+| 005 — Terms of Service       | /terms           | Approved                         | Pending    |
+| 006 — Refund Policy          | /refund          | Approved                         | Pending    |
+| 007 — Legal and policies     | /legal           | Approved                         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -28,7 +28,6 @@ Design captures are independent of release validation: the Public design capture
 
 Owner mobile review: hide popular searches on Support and Help Center phones; round Support search and shorten/widen its launch control; inset Help Center FAQ text and chevrons and refine topic selection; widen and round the shared Privacy and Terms mobile contents control. Service Status accepted unchanged. The owner approved these revisions, requesting only the mobile Help Center heading kerning correction. That correction retains Kova DM Sans and restores normal letter spacing and font kerning on phones.
 
-
 ## New pages and feature readiness
 
 The public-site backlog includes both existing and missing pages. KovaGPT gift cards are a proposed feature, not an existing verified purchase or redemption service. No gift-card checkout, code generation, balance credit, or redemption behavior may be advertised as working until its product requirements, backend, payment and entitlement handling, access controls, and test evidence are approved. Keep proposed features out of public navigation and launch claims until they are ready. Changes to independently owned application, settings, connector, or billing functionality need explicit scope agreement.
@@ -38,7 +37,6 @@ The public-site backlog includes both existing and missing pages. KovaGPT gift c
 Design captures are necessary but not sufficient. Each interactive page needs a feature inventory and source-backed behavior, test coverage of every supported control and relevant state, and browser evidence in both themes and viewport classes. Verify loading, empty, success, error, retry, keyboard, permissions, and persistence states where applicable. For transactional or account-bound features, verify authorization, validation, idempotency, provider sandbox integration, and failure recovery without real charges or customer data. Use actual application and backend paths, not mock-only success evidence. Document untested dependencies and block production approval for incomplete required flows. Keep source tests, browser tests, and production smoke checks distinct from design captures.
 
 Refund Policy is a presentation-only update of the existing policy, with no changes to refund eligibility, checkout, subscription cancellation, or billing processing.
-
 
 ## Complete master scope
 
@@ -56,9 +54,12 @@ Refund Policy mobile review: use a noticeably shorter and wider Open app pill (3
 
 Page 007 is the existing `/legal` directory. Preserve its noindex policy and all nine catalog entries; use canonical document links for Terms, Privacy and Refunds, with other entries clearly labeled as guidance. Add local search, keyboard and clear controls, no-results feedback, 34px × 112px mobile launch pill, four actual browser captures, and navigation/search verification in light and dark desktop/mobile. Do not create or publish new legal obligations on this page.
 
-
 ## Owner interaction-review requirement
 
 Beginning with Page 007, provide the owner with actual browser captures of meaningful click-driven states in addition to the four default page views. Backfill Pages 001–007 before advancing. Show search focus, populated and empty results, cleared searches, topic and filter selection, expanded FAQ answers and guided help, form validation and relevant response states, status refresh and failure recovery, legal contents opening and anchor navigation, policy destination pages, and shared mobile navigation wherever applicable. Demonstrate each distinct interaction pattern in desktop light/dark and mobile light/dark. Repeated entries with identical behavior (for example, 1,000 FAQ answers) may share a representative visual example; test additional entries where necessary to establish coverage. Native operating-system menus may not appear in Playwright screenshots: show their selected state instead.
 
 Interaction evidence is generated by Playwright against the actual PR source. Every interaction capture has a state name, viewport, theme, URL, and evidence classification in its manifest. Deliberate network failure and support-form response fixtures are explicitly labeled as controlled browser scenarios, not proof of production outages or support delivery. Never send real support requests, charge customers, or use real personal data in design captures. Preserve existing approved layouts. Owner approval of page appearance is recorded separately from functional, integration, and production acceptance. Do not advance to Page 008 until the requested interaction-review evidence has been presented.
+
+## Shared footer review
+
+Remove the global Explore all pages directory from the footer on every route. Keep the six existing desktop link groups and mobile accordion controls. Capture the footer collapsed and each expanded group in both themes on the actual Support page. The shared footer must link directly to approved canonical routes (including `/contact-support` and `/legal`), and every subsequent page review must check relevant navigation and footer destinations. Maintain the underlying master inventory; removing the footer directory does not remove any planned page. Do not add links to unfinished or unavailable experiences as though they are live.

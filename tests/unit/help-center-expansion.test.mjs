@@ -5,7 +5,10 @@ import { HELP_EXPANSION } from "../../src/lib/help-center-expansion.mjs";
 
 const legacy = readFileSync(new URL("../../src/lib/help-center-data.ts", import.meta.url), "utf8");
 const normalize = (value) =>
-  value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+  value
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[^\p{L}\p{N}]/gu, "");
 const legacyRows = legacy.split("const rows: Row[] = [")[1].split("export const HELP_FAQS")[0];
 const existing = [...legacyRows.matchAll(/\[\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"/g)];
 

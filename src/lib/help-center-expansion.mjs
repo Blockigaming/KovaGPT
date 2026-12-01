@@ -1233,8 +1233,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-respond-if-a-website-asks-for-my-kovagpt-password-outside-the-sign-in-flow",
+    id: "help-guide-how-do-i-respond-if-a-website-asks-for-my-kovagpt-password-outside-the-sign-in-flow",
     category: "Privacy & security",
     question:
       "How do I respond if a website asks for my KovaGPT password outside the sign-in flow?",
@@ -2339,8 +2338,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-identify-whether-remembered-context-came-from-the-current-conversation",
+    id: "help-guide-how-do-i-identify-whether-remembered-context-came-from-the-current-conversation",
     category: "Settings & memory",
     question: "How do I identify whether remembered context came from the current conversation?",
     answer:
@@ -3100,8 +3098,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-check-whether-a-company-announcement-describes-a-launch-or-a-future-plan",
+    id: "help-guide-how-can-i-check-whether-a-company-announcement-describes-a-launch-or-a-future-plan",
     category: "Search & research",
     question: "How can I check whether a company announcement describes a launch or a future plan?",
     answer:
@@ -3133,8 +3130,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-look-up-a-public-event-s-date-without-confusing-announcement-and-occurrence",
+    id: "help-guide-how-do-i-look-up-a-public-event-s-date-without-confusing-announcement-and-occurrence",
     category: "Search & research",
     question:
       "How do I look up a public event's date without confusing announcement and occurrence?",
@@ -3303,8 +3299,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-request-multiple-design-ideas-without-assuming-all-images-will-be-generated",
+    id: "help-guide-how-do-i-request-multiple-design-ideas-without-assuming-all-images-will-be-generated",
     category: "Files & images",
     question:
       "How do I request multiple design ideas without assuming all images will be generated?",
@@ -3457,8 +3452,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-check-whether-a-connected-file-is-a-shortcut-rather-than-the-original",
+    id: "help-guide-how-can-i-check-whether-a-connected-file-is-a-shortcut-rather-than-the-original",
     category: "Apps & integrations",
     question: "How can I check whether a connected file is a shortcut rather than the original?",
     answer:
@@ -3466,8 +3460,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-ask-for-email-messages-from-a-particular-sender-but-not-a-forwarded-copy",
+    id: "help-guide-how-do-i-ask-for-email-messages-from-a-particular-sender-but-not-a-forwarded-copy",
     category: "Apps & integrations",
     question: "How do I ask for email messages from a particular sender but not a forwarded copy?",
     answer:
@@ -3643,8 +3636,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-should-i-respond-to-a-request-to-grant-an-integration-broader-access-than-expected",
+    id: "help-guide-how-should-i-respond-to-a-request-to-grant-an-integration-broader-access-than-expected",
     category: "Privacy & security",
     question:
       "How should I respond to a request to grant an integration broader access than expected?",
@@ -3789,8 +3781,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-report-a-feature-appearing-enabled-when-the-underlying-service-is-unavailable",
+    id: "help-guide-how-do-i-report-a-feature-appearing-enabled-when-the-underlying-service-is-unavailable",
     category: "Contact & support",
     question:
       "How do I report a feature appearing enabled when the underlying service is unavailable?",
@@ -4455,8 +4446,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-for-text-extraction-from-a-screenshot-without-assuming-perfect-accuracy",
+    id: "help-guide-how-can-i-ask-for-text-extraction-from-a-screenshot-without-assuming-perfect-accuracy",
     category: "Files & images",
     question:
       "How can I ask for text extraction from a screenshot without assuming perfect accuracy?",
@@ -4609,8 +4599,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-a-connected-email-service-for-messages-containing-a-specific-phrase",
+    id: "help-guide-how-can-i-ask-a-connected-email-service-for-messages-containing-a-specific-phrase",
     category: "Apps & integrations",
     question: "How can I ask a connected email service for messages containing a specific phrase?",
     answer:
@@ -4650,8 +4639,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-ask-a-connected-service-to-list-matching-records-without-making-changes",
+    id: "help-guide-how-do-i-ask-a-connected-service-to-list-matching-records-without-making-changes",
     category: "Apps & integrations",
     question: "How do I ask a connected service to list matching records without making changes?",
     answer:
@@ -4667,8 +4655,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-distinguish-a-persistent-instruction-from-an-instruction-in-a-project",
+    id: "help-guide-how-can-i-distinguish-a-persistent-instruction-from-an-instruction-in-a-project",
     category: "Settings & memory",
     question: "How can I distinguish a persistent instruction from an instruction in a project?",
     answer:
@@ -4676,8 +4663,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-ask-for-a-different-answer-format-without-changing-my-normal-preference",
+    id: "help-guide-how-do-i-ask-for-a-different-answer-format-without-changing-my-normal-preference",
     category: "Settings & memory",
     question: "How do I ask for a different answer format without changing my normal preference?",
     answer:
@@ -4813,8 +4799,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-troubleshoot-a-website-that-opens-but-displays-stale-account-information",
+    id: "help-guide-how-do-i-troubleshoot-a-website-that-opens-but-displays-stale-account-information",
     category: "Troubleshooting",
     question: "How do I troubleshoot a website that opens but displays stale account information?",
     answer:
@@ -4974,8 +4959,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-tell-whether-a-sign-in-error-came-from-kovagpt-or-the-identity-provider",
+    id: "help-guide-how-can-i-tell-whether-a-sign-in-error-came-from-kovagpt-or-the-identity-provider",
     category: "Account & sign-in",
     question: "How can I tell whether a sign-in error came from KovaGPT or the identity provider?",
     answer:
@@ -5007,8 +4991,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-kovagpt-to-turn-an-approved-outline-into-a-draft-section-by-section",
+    id: "help-guide-how-can-i-ask-kovagpt-to-turn-an-approved-outline-into-a-draft-section-by-section",
     category: "Chat & modes",
     question: "How can I ask KovaGPT to turn an approved outline into a draft section by section?",
     answer:
@@ -5112,8 +5095,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-kovagpt-to-explain-the-difference-between-two-similar-user-interface-controls",
+    id: "help-guide-how-can-i-ask-kovagpt-to-explain-the-difference-between-two-similar-user-interface-controls",
     category: "Chat & modes",
     question:
       "How can I ask KovaGPT to explain the difference between two similar user-interface controls?",
@@ -5314,8 +5296,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-search-to-locate-public-instructional-material-for-a-school-subject",
+    id: "help-guide-how-can-i-ask-search-to-locate-public-instructional-material-for-a-school-subject",
     category: "Search & research",
     question: "How can I ask Search to locate public instructional material for a school subject?",
     answer:
@@ -5539,8 +5520,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-keep-a-collection-of-generated-drafts-without-confusing-them-with-originals",
+    id: "help-guide-how-can-i-keep-a-collection-of-generated-drafts-without-confusing-them-with-originals",
     category: "Library & sharing",
     question:
       "How can I keep a collection of generated drafts without confusing them with originals?",
@@ -5557,8 +5537,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-ask-a-connected-calendar-for-the-details-of-a-specific-occurrence-in-a-recurring-event",
+    id: "help-guide-how-do-i-ask-a-connected-calendar-for-the-details-of-a-specific-occurrence-in-a-recurring-event",
     category: "Apps & integrations",
     question:
       "How do I ask a connected calendar for the details of a specific occurrence in a recurring event?",
@@ -5631,8 +5610,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-verify-which-account-received-a-subscription-before-contacting-support",
+    id: "help-guide-how-can-i-verify-which-account-received-a-subscription-before-contacting-support",
     category: "Billing & plans",
     question: "How can I verify which account received a subscription before contacting Support?",
     answer:
@@ -5744,8 +5722,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-troubleshoot-a-help-search-that-displays-stale-results-after-clearing-the-query",
+    id: "help-guide-how-do-i-troubleshoot-a-help-search-that-displays-stale-results-after-clearing-the-query",
     category: "Troubleshooting",
     question:
       "How do I troubleshoot a help search that displays stale results after clearing the query?",
@@ -5762,8 +5739,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-what-should-i-do-if-selecting-a-help-category-jumps-to-the-top-of-the-page-unexpectedly",
+    id: "help-guide-what-should-i-do-if-selecting-a-help-category-jumps-to-the-top-of-the-page-unexpectedly",
     category: "Troubleshooting",
     question:
       "What should I do if selecting a help category jumps to the top of the page unexpectedly?",
@@ -5780,8 +5756,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-troubleshoot-a-chat-that-appears-in-history-but-opens-the-wrong-conversation",
+    id: "help-guide-how-can-i-troubleshoot-a-chat-that-appears-in-history-but-opens-the-wrong-conversation",
     category: "Troubleshooting",
     question:
       "How can I troubleshoot a chat that appears in history but opens the wrong conversation?",
@@ -5798,8 +5773,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-report-a-help-center-search-result-that-leads-to-unrelated-information",
+    id: "help-guide-how-can-i-report-a-help-center-search-result-that-leads-to-unrelated-information",
     category: "Contact & support",
     question: "How can I report a Help Center search result that leads to unrelated information?",
     answer:
@@ -6239,8 +6213,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-what-should-i-do-if-a-shared-chat-contains-a-correction-added-after-i-created-its-link",
+    id: "help-guide-what-should-i-do-if-a-shared-chat-contains-a-correction-added-after-i-created-its-link",
     category: "Library & sharing",
     question:
       "What should I do if a shared chat contains a correction added after I created its link?",
@@ -6265,8 +6238,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-should-i-verify-that-a-shared-conversation-contains-no-original-attachments",
+    id: "help-guide-how-should-i-verify-that-a-shared-conversation-contains-no-original-attachments",
     category: "Library & sharing",
     question: "How should I verify that a shared conversation contains no original attachments?",
     answer:
@@ -6354,8 +6326,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-check-whether-a-memory-summary-is-quoting-the-assistant-as-a-fact-about-me",
+    id: "help-guide-how-can-i-check-whether-a-memory-summary-is-quoting-the-assistant-as-a-fact-about-me",
     category: "Settings & memory",
     question:
       "How can I check whether a memory summary is quoting the assistant as a fact about me?",
@@ -6380,8 +6351,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-ask-for-an-explanation-of-a-configuration-file-with-secret-values-removed",
+    id: "help-guide-how-can-i-ask-for-an-explanation-of-a-configuration-file-with-secret-values-removed",
     category: "Files & images",
     question:
       "How can I ask for an explanation of a configuration file with secret values removed?",
@@ -6422,8 +6392,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-request-a-visual-asset-with-a-solid-background-instead-of-transparency",
+    id: "help-guide-how-do-i-request-a-visual-asset-with-a-solid-background-instead-of-transparency",
     category: "Files & images",
     question: "How do I request a visual asset with a solid background instead of transparency?",
     answer:
@@ -6447,8 +6416,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-request-a-source-grounded-summary-of-a-document-with-conflicting-chapters",
+    id: "help-guide-how-do-i-request-a-source-grounded-summary-of-a-document-with-conflicting-chapters",
     category: "Files & images",
     question: "How do I request a source-grounded summary of a document with conflicting chapters?",
     answer:
@@ -6616,8 +6584,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-do-i-troubleshoot-a-direct-help-center-anchor-that-opens-a-collapsed-article",
+    id: "help-guide-how-do-i-troubleshoot-a-direct-help-center-anchor-that-opens-a-collapsed-article",
     category: "Troubleshooting",
     question: "How do I troubleshoot a direct Help Center anchor that opens a collapsed article?",
     answer:
@@ -6641,8 +6608,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-use-search-to-check-whether-an-advertised-ai-feature-is-actually-released",
+    id: "help-guide-how-can-i-use-search-to-check-whether-an-advertised-ai-feature-is-actually-released",
     category: "Search & research",
     question:
       "How can I use Search to check whether an advertised AI feature is actually released?",
@@ -6659,8 +6625,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-research-the-difference-between-two-similarly-named-software-products",
+    id: "help-guide-how-can-i-research-the-difference-between-two-similarly-named-software-products",
     category: "Search & research",
     question: "How can I research the difference between two similarly named software products?",
     answer:
@@ -6700,8 +6665,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-does-selecting-a-connected-app-in-a-kova-give-other-users-my-account-credentials",
+    id: "help-guide-does-selecting-a-connected-app-in-a-kova-give-other-users-my-account-credentials",
     category: "Privacy & security",
     question: "Does selecting a connected app in a Kova give other users my account credentials?",
     answer:
@@ -6709,8 +6673,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-avoid-including-private-information-in-a-kova-s-conversation-starters",
+    id: "help-guide-how-can-i-avoid-including-private-information-in-a-kova-s-conversation-starters",
     category: "Privacy & security",
     question: "How can I avoid including private information in a Kova's conversation starters?",
     answer:
@@ -6806,8 +6769,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-how-can-i-verify-that-a-linked-source-supports-an-entire-paragraph-rather-than-only-one-sentence",
+    id: "help-guide-how-can-i-verify-that-a-linked-source-supports-an-entire-paragraph-rather-than-only-one-sentence",
     category: "Search & research",
     question:
       "How can I verify that a linked source supports an entire paragraph rather than only one sentence?",
@@ -6816,8 +6778,7 @@ export const HELP_EXPANSION = [
     keywords: [],
   },
   {
-    id:
-      "help-guide-can-a-connected-service-s-read-permission-be-used-to-prove-that-a-write-action-succeeded",
+    id: "help-guide-can-a-connected-service-s-read-permission-be-used-to-prove-that-a-write-action-succeeded",
     category: "Apps & integrations",
     question:
       "Can a connected service's read permission be used to prove that a write action succeeded?",

@@ -104,7 +104,10 @@
   margin-block-end: 44px;
 }
 
-[data-public-shell] .kova-legal-directory :is(.kova-legal-directory-group, .kova-legal-directory-support, .kova-legal-directory-empty) h2 {
+[data-public-shell]
+  .kova-legal-directory
+  :is(.kova-legal-directory-group, .kova-legal-directory-support, .kova-legal-directory-empty)
+  h2 {
   font-size: 24px;
   line-height: 1.25;
   font-weight: 500;
@@ -112,7 +115,13 @@
   margin: 0;
 }
 
-[data-public-shell] .kova-legal-directory :is(.kova-legal-directory-description, .kova-legal-directory-support p, .kova-legal-directory-empty p) {
+[data-public-shell]
+  .kova-legal-directory
+  :is(
+    .kova-legal-directory-description,
+    .kova-legal-directory-support p,
+    .kova-legal-directory-empty p
+  ) {
   font-size: 14px;
   line-height: 1.65;
   color: var(--muted-foreground);
@@ -181,7 +190,9 @@
   margin-block-end: 0;
 }
 
-[data-public-shell] .kova-legal-directory :is(.kova-legal-directory-support > a, .kova-legal-directory-empty button) {
+[data-public-shell]
+  .kova-legal-directory
+  :is(.kova-legal-directory-support > a, .kova-legal-directory-empty button) {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -247,7 +258,9 @@
     white-space: nowrap;
   }
 
-  [data-public-shell]:has(main.kova-legal-directory) .kova-public-header .kova-public-launch::after {
+  [data-public-shell]:has(main.kova-legal-directory)
+    .kova-public-header
+    .kova-public-launch::after {
     content: "";
     position: absolute;
     inset: -5px 0;
@@ -256,7 +269,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   [data-public-shell]:has(main.kova-legal-directory) :is(a, button, input) {
-    transition: color 150ms, background-color 150ms, border-color 150ms, opacity 150ms;
+    transition:
+      color 150ms,
+      background-color 150ms,
+      border-color 150ms,
+      opacity 150ms;
   }
 
   [data-public-shell] .kova-legal-directory .kova-legal-directory-link:hover,
@@ -265,7 +282,9 @@
     color: var(--foreground);
   }
 
-  [data-public-shell] .kova-legal-directory :is(.kova-legal-directory-support > a, .kova-legal-directory-empty button):hover,
+  [data-public-shell]
+    .kova-legal-directory
+    :is(.kova-legal-directory-support > a, .kova-legal-directory-empty button):hover,
   [data-public-shell]:has(main.kova-legal-directory) .kova-public-header .kova-public-launch:hover {
     opacity: 0.85;
   }

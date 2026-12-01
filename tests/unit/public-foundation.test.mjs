@@ -110,7 +110,6 @@ test("Privacy Policy has scroll-aware accessible contents navigation and Kova he
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
 });
 
-
 test("Terms of Service shares the approved legal layout and scroll navigation", () => {
   const route = read("src/routes/terms.tsx");
   const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
@@ -123,7 +122,6 @@ test("Terms of Service shares the approved legal layout and scroll navigation", 
   assert.match(route, /kova-privacy-page/);
 });
 
-
 test("Refund Policy reuses legal layout and exposes its three section anchors", () => {
   const route = read("src/routes/refund.tsx");
   const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
@@ -134,7 +132,6 @@ test("Refund Policy reuses legal layout and exposes its three section anchors", 
   assert.match(route, /trackSectionOnScroll=\{true\}/);
   assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
 });
-
 
 test("legal directory preserves catalog coverage and uses canonical published policies", async () => {
   const { PUBLIC_WEBSITE_PAGE_BY_PATH } = await import("../../src/lib/public-website-catalog.mjs");
@@ -147,5 +144,8 @@ test("legal directory preserves catalog coverage and uses canonical published po
   assert.match(source, /"\/legal\/refunds": "\/refund"/);
   assert.match(source, /item\.related\.map/);
   assert.match(source, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
-  assert.match(read("src/components/public/PublicWebsiteArticle.tsx"), /if \(item\.path === "\/legal"\) return <LegalDirectory/);
+  assert.match(
+    read("src/components/public/PublicWebsiteArticle.tsx"),
+    /if \(item\.path === "\/legal"\) return <LegalDirectory/,
+  );
 });

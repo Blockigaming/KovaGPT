@@ -19,8 +19,7 @@ export const Route = createFileRoute("/status")({
       { title: "KovaGPT Service Status" },
       {
         name: "description",
-        content:
-          "Check KovaGPT's current application health and find support for service issues.",
+        content: "Check KovaGPT's current application health and find support for service issues.",
       },
       { property: "og:title", content: "KovaGPT Service Status" },
       { property: "og:url", content: "https://kovagpt.com/status" },
@@ -62,7 +61,7 @@ function ServiceStatusPage() {
     ? "Waiting for a response from the KovaGPT health endpoint."
     : responding
       ? "The application server returned a valid health response."
-      : health?.detail ?? "Try checking again or contact support.";
+      : (health?.detail ?? "Try checking again or contact support.");
   const Icon = checking ? Activity : responding ? CheckCircle2 : CircleAlert;
 
   return (
@@ -167,7 +166,8 @@ function ServiceStatusPage() {
               Still experiencing an issue?
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Include the affected page, time and action you were attempting when contacting support.
+              Include the affected page, time and action you were attempting when contacting
+              support.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">

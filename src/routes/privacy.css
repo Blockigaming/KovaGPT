@@ -291,7 +291,6 @@
   }
 }
 
-
 /* Legal text must remain readable at narrow widths and enlarged text sizes. */
 [data-public-shell] .kova-privacy-page :is(.legal-hero, .legal-doc, .legal-body, .legal-section) {
   min-width: 0;
@@ -319,7 +318,10 @@
   color: var(--foreground);
 }
 
-[data-public-shell] .kova-privacy-page .legal-hero :is(.legal-eyebrow, .legal-hero-meta, .legal-hero-lede) {
+[data-public-shell]
+  .kova-privacy-page
+  .legal-hero
+  :is(.legal-eyebrow, .legal-hero-meta, .legal-hero-lede) {
   color: var(--muted-foreground);
 }
 

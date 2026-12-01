@@ -42,7 +42,11 @@ export const Route = createFileRoute("/refund")({
 function RefundPage() {
   return (
     <PublicShell fullWidthHeader decorativeMotion={false}>
-      <main id="main-content" tabIndex={-1} className="kova-privacy-page kova-refund-page min-w-0 flex-1">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="kova-privacy-page kova-refund-page min-w-0 flex-1"
+      >
         <LegalDocHero
           eyebrow="KovaGPT legal"
           title="Refund Policy"
@@ -56,24 +60,24 @@ function RefundPage() {
               file uploads, and other premium features.
             </p>
             <p>
-              Subscriptions can be canceled from your account settings. Canceling a subscription stops
-              future renewals but does not automatically refund past payments.
+              Subscriptions can be canceled from your account settings. Canceling a subscription
+              stops future renewals but does not automatically refund past payments.
             </p>
             <p>
               Refunds may be reviewed on a case-by-case basis. If you believe you were charged by
               mistake, had a billing issue, or could not access paid features after payment, contact{" "}
-              <a href="mailto:support@kovagpt.com">support@kovagpt.com</a> with your account email and a
-              description of the issue.
+              <a href="mailto:support@kovagpt.com">support@kovagpt.com</a> with your account email
+              and a description of the issue.
             </p>
             <p>
-              KovaGPT reserves the right to deny refund requests if the paid features were used, if the
-              request appears abusive, or if the request does not meet our refund standards.
+              KovaGPT reserves the right to deny refund requests if the paid features were used, if
+              the request appears abusive, or if the request does not meet our refund standards.
             </p>
 
             <p>
-              Nothing in this policy limits a refund or other consumer right that applies under law. Do
-              not send a full payment-card number, password or security code when requesting billing
-              support.
+              Nothing in this policy limits a refund or other consumer right that applies under law.
+              Do not send a full payment-card number, password or security code when requesting
+              billing support.
             </p>
           </section>
           <section id="payments" data-legal-section className="legal-section">

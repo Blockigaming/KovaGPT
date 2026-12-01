@@ -54,7 +54,11 @@ export const Route = createFileRoute("/terms")({
 function TermsPage() {
   return (
     <PublicShell fullWidthHeader decorativeMotion={false}>
-      <main id="main-content" tabIndex={-1} className="kova-privacy-page min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="kova-privacy-page min-w-0 flex-1 [overflow-wrap:anywhere]"
+      >
         <LegalDocHero
           eyebrow="KovaGPT legal"
           title="Terms of Service"

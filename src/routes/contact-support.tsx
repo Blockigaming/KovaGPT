@@ -123,9 +123,7 @@ function normalize(value: string) {
 
 function searchScore(faq: HelpFaq, query: string) {
   const title = normalize(faq.question);
-  const haystack = normalize(
-    [faq.question, faq.category, faq.answer, ...faq.keywords].join(" "),
-  );
+  const haystack = normalize([faq.question, faq.category, faq.answer, ...faq.keywords].join(" "));
   const terms = query.split(" ").filter(Boolean);
   if (!terms.every((term) => haystack.includes(term))) return 0;
   return (
@@ -191,9 +189,7 @@ function ContactSupportPage() {
             </Link>
           </div>
           <h1 className="kova-support-heading mb-4">How can we help?</h1>
-          <p className="text-muted-foreground">
-            Search for answers or explore help with KovaGPT.
-          </p>
+          <p className="text-muted-foreground">Search for answers or explore help with KovaGPT.</p>
           <div className="relative mx-auto mt-8 max-w-2xl">
             <Search
               aria-hidden="true"
@@ -307,7 +303,9 @@ function ContactSupportPage() {
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
                         <span className="min-w-0">
-                          <span className="block text-xs text-muted-foreground">{faq.category}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {faq.category}
+                          </span>
                           <span className="mt-1 block text-sm font-medium">{faq.question}</span>
                         </span>
                         <ChevronDown
@@ -374,10 +372,18 @@ function ContactSupportPage() {
           </div>
         </section>
         <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
-          <Link to="/status" className="hover:underline">System status</Link>
-          <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
-          <Link to="/refund" className="hover:underline">Refund policy</Link>
-          <Link to="/" className="hover:underline">Back to KovaGPT</Link>
+          <Link to="/status" className="hover:underline">
+            System status
+          </Link>
+          <Link to="/privacy" className="hover:underline">
+            Privacy Policy
+          </Link>
+          <Link to="/refund" className="hover:underline">
+            Refund policy
+          </Link>
+          <Link to="/" className="hover:underline">
+            Back to KovaGPT
+          </Link>
         </div>
       </main>
     </PublicShell>

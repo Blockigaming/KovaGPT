@@ -244,8 +244,9 @@ test("collect exact guest visual baselines for review", async ({ browser }, test
   }
 });
 
-
-test("refund policy preserves working section navigation and billing support links", async ({ browser }) => {
+test("refund policy preserves working section navigation and billing support links", async ({
+  browser,
+}) => {
   for (const width of [390, 1440]) {
     for (const theme of ["light", "dark"] as const) {
       const context = await browser.newContext({
@@ -268,8 +269,14 @@ test("refund policy preserves working section navigation and billing support lin
         await expect(main.locator("#cancel-subscription")).toBeInViewport();
         if (width === 390) await expect(contents).not.toHaveAttribute("open", "");
         await expect(main.locator('a[href="mailto:support@kovagpt.com"]')).toHaveCount(2);
-        await expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
-        await expect(main.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+        await expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+          "href",
+          "/privacy",
+        );
+        await expect(main.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+          "href",
+          "/terms",
+        );
         await main.getByRole("link", { name: "Back to top" }).click();
         await expect(page).toHaveURL(/#main-content$/);
         await expect(main.getByRole("heading", { level: 1 })).toBeInViewport();
@@ -280,8 +287,9 @@ test("refund policy preserves working section navigation and billing support lin
   }
 });
 
-
-test("legal directory searches real policy entries and navigates to their documents", async ({ browser }) => {
+test("legal directory searches real policy entries and navigates to their documents", async ({
+  browser,
+}) => {
   test.setTimeout(120_000);
   for (const width of [390, 1440]) {
     for (const theme of ["light", "dark"] as const) {
@@ -293,21 +301,23 @@ test("legal directory searches real policy entries and navigates to their docume
       try {
         const page = await context.newPage();
         const errors: string[] = [];
-        page.on("pageerror", error => errors.push(error.message));
-        await page.addInitScript(value => localStorage.setItem("kova-theme-mode", value), theme);
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         await page.goto("/legal");
         await waitForKovaHydration(page);
         const main = page.getByRole("main");
-        await expect(main.getByRole("heading", { level: 1, name: "Legal and policies" })).toBeVisible();
+        await expect(
+          main.getByRole("heading", { level: 1, name: "Legal and policies" }),
+        ).toBeVisible();
         await expect(main.getByRole("status")).toHaveText("9 results");
         await expect(main.locator(".kova-legal-directory-link")).toHaveCount(9);
         const published = main.locator('[aria-labelledby="published-policies"]');
         for (const path of ["/terms", "/privacy", "/refund"]) {
           await expect(published.locator('a[href="' + path + '"]')).toHaveCount(1);
         }
-        const hrefs = await main.locator(".kova-legal-directory-link").evaluateAll(links =>
-          links.map(link => link.getAttribute("href") ?? ""),
-        );
+        const hrefs = await main
+          .locator(".kova-legal-directory-link")
+          .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
         for (const href of hrefs) {
           const response = await context.request.get(href);
           expect(response.ok(), href).toBe(true);
@@ -328,7 +338,9 @@ test("legal directory searches real policy entries and navigates to their docume
         await search.fill("privacy");
         await main.getByRole("button", { name: "Clear policy search" }).click();
         await expect(search).toHaveValue("");
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        ).toBe(true);
         await published.locator('a[href="/refund"]').click();
         await expect(page).toHaveURL(/\/refund$/);
         await expect(page.getByRole("heading", { level: 1, name: "Refund Policy" })).toBeVisible();

@@ -1,26 +1,14 @@
 **KovaGPT Pages**
 
-
-
 \# \*\*KovaGPT — Complete website sitemap and UI requirements\*\*
-
-
 
 This is strictly a \*\*written planning specification\*\*. No pages, code, mockups, files or GitHub PRs are being created.
 
-
-
 The objective is to give KovaGPT the same breadth of website coverage as ChatGPT and OpenAI, with its own branding and accurate product information.
-
-
 
 \*\*Excluded:\*\* Deep Research and Maps, including their dedicated marketing pages and support articles. Kovas should be described as specialized chats.
 
-
-
 \# \*\*1. Design reference hierarchy\*\*
-
-
 
 \| Priority | Reference                                                                                                                | What KovaGPT should adopt                                                                                                           |
 
@@ -32,31 +20,15 @@ The objective is to give KovaGPT the same breadth of website coverage as ChatGPT
 
 \| #3       | [Grok]\(https\://grok.com/?utm_source=chatgpt.com)                                                                         | Minimalist presentation, monochromatic styling, compact controls and modern technical interfaces.                                   |
 
-
-
 OpenAI's current website separates research, products, business, developers and company information. ChatGPT's product website has separate feature, learning, business and pricing categories. These should be the primary structural references.\&#x20;
-
-
 
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://openai.com\\&sz=32)
 
-
-
 Research & Deployment+3
-
-
-
-
-
-
 
 When the references conflict, OpenAI takes priority.
 
-
-
 \## \*\*Universal appearance requirements\*\*
-
-
 
 \- No unnecessary borders around cards, sections or containers.
 
@@ -98,15 +70,9 @@ When the references conflict, OpenAI takes priority.
 
 \- No copying competitors' logos, illustrations or proprietary branding.
 
-
-
 \# \*\*2. Main website\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI-inspired editorial layout with large headlines, clean navigation, product imagery, alternating full-width sections and straightforward calls to action.
-
-
 
 \| Page                | What it should contain                                                          |
 
@@ -142,15 +108,9 @@ When the references conflict, OpenAI takes priority.
 
 \| Website directory   | Searchable directory of public pages.                                           |
 
-
-
 \# \*\*3. Product feature pages\*\*
 
-
-
 \*\*Appearance:\*\* Primarily ChatGPT's feature-page design. Each page should have a large headline, concise description, primary action, actual product demonstration, alternating feature explanations, applicable plan information and FAQ.
-
-
 
 \| Page                       | Main visual content                                       |
 
@@ -274,31 +234,15 @@ When the references conflict, OpenAI takes priority.
 
 \| Accessibility              | Accessible product controls and settings.                 |
 
-
-
 \# \*\*4. Pricing and plans\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI's pricing structure, with Claude's clean comparison tables and simple plan-selection controls as the secondary reference.\&#x20;
 
-
-
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://claude.com\\&sz=32)
-
-
 
 Claude by Anthropic
 
-
-
-
-
-
-
 Pages:
-
-
 
 \- Pricing overview
 
@@ -336,19 +280,11 @@ Pages:
 
 \- Subscription FAQ
 
-
-
 Each plan page should display its price, billing interval, included features, actual limits, upgrade button and cancellation information. No invented unlimited allowances.
-
-
 
 \# \*\*5. Company\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI corporate pages. Large editorial headings, restrained photography, wide content sections and simple navigation. Avoid making corporate pages look like application settings.
-
-
 
 \| Page                     | Content                                      |
 
@@ -404,19 +340,11 @@ Each plan page should display its price, billing interval, included features, ac
 
 \| Contact                  | Company contact directory.                   |
 
-
-
 \# \*\*6. Blogs, news and publications\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI's news and publication layouts. Large featured story at the top, smaller article previews underneath, category filters, publication dates and borderless article grids.
 
-
-
 Pages:
-
-
 
 \- Corporate blog
 
@@ -470,23 +398,13 @@ Pages:
 
 \- Individual article pages
 
-
-
 Every article should have a title, publication date, author where appropriate, relevant cover image, readable central text column, sharing controls, sources and related articles.
-
-
 
 \# \*\*7. Research\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI Research as the primary reference. Professional academic presentation, large publication titles, clean charts, readable mathematical content and searchable research listings.
 
-
-
 Pages:
-
-
 
 \- Research homepage
 
@@ -540,27 +458,15 @@ Pages:
 
 \- Individual research publication pages
 
-
-
 Research articles should include abstracts, methodologies, results, limitations, references and downloadable papers where applicable.
-
-
 
 KovaGPT should not claim ownership of underlying foundation models or invent original research results.
 
-
-
 \# \*\*8. Business and enterprise\*\*
-
-
 
 \*\*Appearance:\*\* ChatGPT Business and OpenAI enterprise pages, with Claude as a secondary reference. Use large product demonstrations, clear organizational benefits and rounded contact-sales controls.
 
-
-
 Pages:
-
-
 
 \- Business overview
 
@@ -610,23 +516,13 @@ Pages:
 
 \- Business verification
 
-
-
 Sales forms should be straightforward and avoid unnecessary fields.
-
-
 
 \# \*\*9. Industries\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI's industry-specific landing pages. Each should feature relevant imagery, actual workflows, industry-specific limitations, applicable product features and business contact options.
 
-
-
 Pages:
-
-
 
 \- Industries overview
 
@@ -662,19 +558,11 @@ Pages:
 
 \- Nonprofit organizations
 
-
-
 \# \*\*10. Solutions and use cases\*\*
-
-
 
 \*\*Appearance:\*\* ChatGPT's learning and inspiration pages. Realistic prompts, example conversations, demonstrations and simple explanatory text. Focus on what people can accomplish rather than generic feature descriptions.
 
-
-
 Pages:
-
-
 
 \- Solutions overview
 
@@ -756,35 +644,17 @@ Pages:
 
 \- Career development
 
-
-
 \# \*\*11. KovaGPT Academy\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI Academy. Clean course directory, large educational thumbnails, search, topic filters, learning paths and readable lesson pages.
 
-
-
 OpenAI Academy currently separates structured courses from self-service guides and educational resources. KovaGPT should follow a similar organizational structure.\&#x20;
-
-
 
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://openai.com\\&sz=32)
 
-
-
 OpenAI
 
-
-
-
-
-
-
 Pages:
-
-
 
 \- Academy homepage
 
@@ -886,35 +756,17 @@ Pages:
 
 \- Individual lesson pages
 
-
-
 \# \*\*12. Developer platform\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI's developer documentation first, Claude's documentation second and Grok's developer documentation third.
 
-
-
 The documentation should use a collapsible left sidebar, prominent search, central reading column, right-side table of contents, syntax-highlighted code blocks, copy buttons and language selectors.
-
-
 
 OpenAI's API reference separates endpoints, request schemas, streaming, authentication and administrative operations. This is a suitable organizational reference for KovaGPT.\&#x20;
 
-
-
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://developers.openai.com\\&sz=32)
 
-
-
 OpenAI API Reference
-
-
-
-
-
-
 
 \| Category            | Individual pages                                                                                                                 |
 
@@ -962,23 +814,13 @@ OpenAI API Reference
 
 \| Resources           | Supported countries, crawler documentation, developer community, forum, support, API status                                      |
 
-
-
 Only implemented endpoints should have documentation claiming they are usable. Planned endpoints should be clearly identified.
-
-
 
 \# \*\*13. Developer console\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI Platform. Compact sidebar, clean dashboard, rounded controls, restrained tables and charts. Grok's console is the third reference for technical simplicity.
 
-
-
 Pages:
-
-
 
 \- Developer login
 
@@ -1034,15 +876,9 @@ Pages:
 
 \- Organization verification
 
-
-
 \# \*\*14. Connections and plugins\*\*
 
-
-
 \*\*Appearance:\*\* ChatGPT's plugin directory, with Claude's connector organization as the secondary reference. Searchable integration directory with service logos, simple descriptions, availability and connect buttons.
-
-
 
 \| Category             | Pages                                                                       |
 
@@ -1070,23 +906,13 @@ Pages:
 
 \| Additional           | Individual pages for other supported integrations                           |
 
-
-
 Each integration page should explain what the connection does, requested permissions, account requirements, connection instructions and availability.
-
-
 
 \# \*\*15. Trust, safety and security\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI's safety and trust pages. Professional, restrained editorial layouts with minimal decorative elements. Use charts or statistics only when supported by real evidence.
 
-
-
 Pages:
-
-
 
 \- Trust Center
 
@@ -1184,39 +1010,19 @@ Pages:
 
 \- Safety reports
 
-
-
 \# \*\*16. Legal and policies\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI's policy pages, with Claude's readability as a secondary reference.
 
-
-
 Each document should have a clear title, effective date, revision history, readable paragraphs, numbered sections and a table of contents. No decorative cards around legal text.
-
-
 
 OpenAI maintains a central policy directory covering legal agreements, service terms and product-specific requirements.\&#x20;
 
-
-
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://openai.com\\&sz=32)
-
-
 
 OpenAI
 
-
-
-
-
-
-
 Pages:
-
-
 
 \- Legal center
 
@@ -1326,47 +1132,23 @@ Pages:
 
 \- Historical policy archive
 
-
-
 Legal content must reflect KovaGPT's actual operations rather than copying OpenAI's legal agreements.
-
-
 
 \# \*\*17. Complete Help Center\*\*
 
-
-
 This should be one of the largest parts of the KovaGPT website.
-
-
 
 \*\*Primary reference:\*\* [OpenAI Help Center]\(https\://help.openai.com/?utm_source=chatgpt.com).
 
-
-
 \*\*Secondary reference:\*\* [Claude Help Center]\(https\://support.claude.com/?utm_source=chatgpt.com).
-
-
 
 OpenAI provides categorized support collections and prominent article search, while Claude additionally exposes topic navigation, popular questions and detailed article collections. Both are appropriate references for KovaGPT.\&#x20;
 
-
-
 [image]\(https\://www\.google.com/s2/favicons?domain=https\://help.openai.com\\&sz=32)
-
-
 
 help.openai.com+1
 
-
-
-
-
-
-
 \## \*\*Help Center appearance\*\*
-
-
 
 \- Large search bar at the top.
 
@@ -1398,131 +1180,67 @@ help.openai.com+1
 
 \- Mobile-friendly article navigation.
 
-
-
 \## \*\*Complete help article inventory\*\*
-
-
 
 \# \*\*445 help articles\*\*
 
-
-
 24 support categories — complete proposed inventory
-
-
 
 Expand allCollapse all
 
-
-
 Getting started13
-
-
 
 Accounts and authentication29
 
-
-
 Chat and conversations29
-
-
 
 Models and Thinking13
 
-
-
 Search and research12
-
-
 
 Images15
 
-
-
 Files and deliverables24
-
-
 
 Voice and audio19
 
-
-
 Projects14
-
-
 
 Library and sharing15
 
-
-
 Memory and personalization19
-
-
 
 Work and agents20
 
-
-
 Scheduled Tasks14
-
-
 
 Connections and plugins25
 
-
-
 Skills and Sites14
-
-
 
 Study and education10
 
-
-
 Billing and subscriptions28
-
-
 
 Privacy and security21
 
-
-
 Families and safety11
-
-
 
 Business and enterprise26
 
-
-
 Mobile and desktop17
-
-
 
 Developer support20
 
-
-
 Advertising and merchants15
-
-
 
 General troubleshooting22
 
-
-
 \# \*\*18. Comparison and discovery pages\*\*
-
-
 
 \*\*Appearance:\*\* OpenAI-style product editorial pages with restrained feature comparison tables. No aggressive competitor-focused marketing.
 
-
-
 Pages:
-
-
 
 \- AI assistant comparison directory
 
@@ -1558,23 +1276,13 @@ Pages:
 
 \- Free AI tools
 
-
-
 All comparisons should be factual, dated and independently verifiable.
-
-
 
 \# \*\*19. Advertiser platform\*\*
 
-
-
 \*\*Appearance:\*\* OpenAI-inspired business dashboard. Simple left navigation, performance charts, compact tables and rounded controls.
 
-
-
 Pages:
-
-
 
 \- Advertising overview
 
@@ -1614,15 +1322,9 @@ Pages:
 
 \- Contact advertising support
 
-
-
 \# \*\*20. Authenticated KovaGPT application\*\*
 
-
-
 \*\*Appearance:\*\* ChatGPT's actual application interface should be the primary reference, rather than OpenAI's corporate website. Claude should guide reading layouts and editing experiences. Grok should guide compact controls and minimalist presentation.
-
-
 
 \| Area               | Pages and views                                                                                      |
 
@@ -1668,19 +1370,11 @@ Pages:
 
 \| Organizations      | Organization settings, workspace management, member management, permissions, audit logs              |
 
-
-
 \# \*\*21. Authentication and payment\*\*
-
-
 
 \*\*Appearance:\*\* ChatGPT-style centered authentication screens with minimal distractions. Rounded input fields, simple text, clear errors and consistent button sizing.
 
-
-
 Pages and flows:
-
-
 
 \- Log in
 
@@ -1724,19 +1418,11 @@ Pages and flows:
 
 \- Email unsubscribe
 
-
-
 \# \*\*22. System and utility pages\*\*
-
-
 
 \*\*Appearance:\*\* Minimal centered headings, short explanations and one or two relevant recovery actions. No excessive illustrations or unnecessary controls.
 
-
-
 Pages:
-
-
 
 \- 400 — Invalid request
 
@@ -1778,19 +1464,11 @@ Pages:
 
 \- RSS feed
 
-
-
 Technical files should return their proper machine-readable formats rather than styled webpages.
-
-
 
 \# \*\*23. Navigation structure\*\*
 
-
-
 The main public navigation should follow OpenAI's organizational approach.
-
-
 
 \| Navigation category | Dropdown content                                                                                        |
 
@@ -1812,23 +1490,13 @@ The main public navigation should follow OpenAI's organizational approach.
 
 \| Download            | Mobile, desktop and web application                                                                     |
 
-
-
 The right side should have \*\*Log in\*\* and \*\*Try KovaGPT\*\*.
-
-
 
 On mobile, use a simple navigation menu with expandable categories, properly sized controls and no cramped desktop navigation.
 
-
-
 \# \*\*24. Footer structure\*\*
 
-
-
 The footer should primarily use OpenAI's information hierarchy and Claude's organization.
-
-
 
 \| Column     | Links                                                                        |
 
@@ -1850,19 +1518,11 @@ The footer should primarily use OpenAI's information hierarchy and Claude's orga
 
 \| Legal      | Terms, Privacy Policy, Acceptable Use, Cookies, Refunds                      |
 
-
-
 Include the KovaGPT logo, copyright notice, language selector, theme selector, verified social links and cookie preferences.
-
-
 
 \# \*\*25. Recommended design measurements\*\*
 
-
-
 These are proposed KovaGPT design standards, not measurements claimed to have been extracted from the reference websites.
-
-
 
 \| Element                 | Recommended specification |
 
@@ -1908,15 +1568,9 @@ These are proposed KovaGPT design standards, not measurements claimed to have be
 
 \| Animation duration      | 120–220 ms                |
 
-
-
 \# \*\*Final requirements\*\*
 
-
-
 KovaGPT should have:
-
-
 
 \- The comprehensive product and corporate coverage of OpenAI.
 
@@ -1936,10 +1590,6 @@ KovaGPT should have:
 
 \- Kovas documented accurately as specialized chats.
 
-
-
 This is a comprehensive target inventory, not a literal copy of every historical OpenAI URL or a statement that KovaGPT already supports every listed capability. Future products, research programs and business offerings must be identified accurately until they actually exist.
-
-
 
 \*\*No implementation or repository modifications have been performed.\*\* 

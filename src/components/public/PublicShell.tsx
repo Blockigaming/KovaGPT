@@ -222,11 +222,7 @@ export function PublicShell({
 
   useEffect(() => {
     const root = shellRef.current;
-    if (
-      !root ||
-      !decorativeMotion ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
+    if (!root || !decorativeMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
     let frame = 0;
     const renderProgress = () => {

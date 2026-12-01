@@ -68,10 +68,21 @@ export function LegalDirectory({ item }: { item: WebsitePage }) {
           <p className="kova-legal-directory-count" role="status" aria-live="polite">
             {results.length} {results.length === 1 ? "result" : "results"}
           </p>
-          {([
-            { published: true, title: "Published policies", description: "Read the current governing documents." },
-            { published: false, title: "Policy guidance", description: "Additional information and links to the relevant published policies. These guides do not change the terms." },
-          ] as const).map((group) => {
+          {(
+            [
+              {
+                published: true,
+                title: "Published policies",
+                description: "Read the current governing documents.",
+              },
+              {
+                published: false,
+                title: "Policy guidance",
+                description:
+                  "Additional information and links to the relevant published policies. These guides do not change the terms.",
+              },
+            ] as const
+          ).map((group) => {
             const matching = results.filter((entry) => entry.published === group.published);
             if (!matching.length) return null;
             const id = group.published ? "published-policies" : "policy-guidance";
@@ -87,7 +98,10 @@ export function LegalDirectory({ item }: { item: WebsitePage }) {
                           <strong>{entry.title}</strong>
                           <span className="kova-legal-entry-description">{entry.description}</span>
                         </span>
-                        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground"
+                        />
                       </Link>
                     </li>
                   ))}
@@ -99,15 +113,21 @@ export function LegalDirectory({ item }: { item: WebsitePage }) {
             <section className="kova-legal-directory-empty">
               <h2>No matching policies</h2>
               <p>Try another search or browse all policies.</p>
-              <button type="button" onClick={clear}>Clear search</button>
+              <button type="button" onClick={clear}>
+                Clear search
+              </button>
             </section>
           )}
           <section className="kova-legal-directory-support" aria-labelledby="legal-support-heading">
             <div>
               <h2 id="legal-support-heading">Have a question?</h2>
-              <p>Contact KovaGPT Support for help locating or understanding the current policies.</p>
+              <p>
+                Contact KovaGPT Support for help locating or understanding the current policies.
+              </p>
             </div>
-            <Link to="/contact-support">Contact support <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
+            <Link to="/contact-support">
+              Contact support <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </Link>
           </section>
         </div>
       </main>

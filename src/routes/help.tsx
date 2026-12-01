@@ -289,7 +289,10 @@ function HelpPage() {
           >
             <ArrowLeft aria-hidden="true" className="size-4" /> Support
           </Link>
-          <a href="#support-form" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2">
+          <a
+            href="#support-form"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2"
+          >
             Contact support <ArrowRight aria-hidden="true" className="size-4" />
           </a>
         </nav>
