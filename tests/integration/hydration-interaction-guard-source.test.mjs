@@ -163,9 +163,10 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
   assert.match(guardSpec, /name: "Attach", exact: true \}\)\)\.toHaveCount\(0\)/);
   assert.match(guardSpec, /toBeEnabled\(\)/);
   assert.match(guardSpec, /toEqual\(\["k", "o"\]\)/);
+  assert.match(home, /const composerReady = principalReady && settingsReady && \(!isSignedIn \|\| !tierLoading\);/);
   assert.match(
     home,
-    /const composer = \(\s*<ChatInput\b(?:(?!\/>)[\s\S])*?disabled=\{!principalReady\}/,
+    /const composer = \(\s*<ChatInput\b(?:(?!\/>)[\s\S])*?disabled=\{!composerReady\}/,
   );
   const specsByPath = new Map();
   for (let index = 0; index < specs.length; index += 1) {
