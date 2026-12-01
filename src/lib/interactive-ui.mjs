@@ -611,11 +611,215 @@ function validateResponseMap(value) {
   };
 }
 
+const LOCAL_ITEM_MODES = ["checklist", "tabs", "accordion", "metrics", "progress", "poll"];
+const MATH_OPERATIONS = new Map([
+  ["+", { arity: 2, run: (a, b) => a + b }],
+  ["-", { arity: 2, run: (a, b) => a - b }],
+  ["*", { arity: 2, run: (a, b) => a * b }],
+  ["/", { arity: 2, run: (a, b) => a / b }],
+  ["^", { arity: 2, run: (a, b) => a ** b }],
+  ["min", { arity: 2, run: Math.min }],
+  ["max", { arity: 2, run: Math.max }],
+  ["abs", { arity: 1, run: Math.abs }],
+  ["sqrt", { arity: 1, run: Math.sqrt }],
+  ["log", { arity: 1, run: Math.log }],
+  ["sin", { arity: 1, run: Math.sin }],
+  ["cos", { arity: 1, run: Math.cos }],
+  ["tan", { arity: 1, run: Math.tan }],
+]);
+
+export function evaluateInteractiveCalculation(tokens, values) {
+  const stack = [];
+  for (const token of tokens) {
+    if (num(token)) stack.push(token);
+    else if (Object.hasOwn(values, token) && num(values[token])) stack.push(values[token]);
+    else {
+      const operation = MATH_OPERATIONS.get(token);
+      if (!operation || stack.length < operation.arity) return null;
+      const answer = operation.run(...stack.splice(-operation.arity));
+      if (!num(answer)) return null;
+      stack.push(answer);
+    }
+  }
+  return stack.length === 1 ? stack[0] : null;
+}
+
+function validateLocalWidget(value) {
+  const base = ["version", "type", "id", "title", "mode"];
+  const common = {
+    version: 1,
+    type: "widget",
+    id: value.id,
+    title: value.title.trim(),
+    mode: value.mode,
+  };
+  if (LOCAL_ITEM_MODES.includes(value.mode)) {
+    if (
+      !onlyKeys(value, [...base, "items"]) ||
+      !Array.isArray(value.items) ||
+      value.items.length < 1 ||
+      value.items.length > 24
+    )
+      return null;
+    for (const item of value.items) {
+      if (
+        !isPlain(item) ||
+        !onlyKeys(item, ["label", "detail", "value"]) ||
+        !str(item.label, 160) ||
+        ("detail" in item && !str(item.detail, 1000)) ||
+        ("value" in item && !num(item.value))
+      )
+        return null;
+      if (value.mode === "progress" && (!num(item.value) || item.value < 0 || item.value > 100))
+        return null;
+      if (value.mode === "metrics" && !num(item.value)) return null;
+    }
+    return { ...common, items: value.items.map((item) => ({ ...item })) };
+  }
+  if (value.mode === "stopwatch") return onlyKeys(value, base) ? common : null;
+  if (value.mode === "timer") {
+    return onlyKeys(value, [...base, "seconds"]) &&
+      Number.isInteger(value.seconds) &&
+      value.seconds > 0 &&
+      value.seconds <= 86400
+      ? { ...common, seconds: value.seconds }
+      : null;
+  }
+  if (
+    value.mode !== "calculator" ||
+    !onlyKeys(value, [...base, "inputs", "results"]) ||
+    !Array.isArray(value.inputs) ||
+    value.inputs.length > 12 ||
+    !Array.isArray(value.results) ||
+    value.results.length < 1 ||
+    value.results.length > 8
+  )
+    return null;
+  const inputs = value.inputs.map(validateField);
+  if (
+    inputs.some(
+      (input) =>
+        !input ||
+        !["number", "slider"].includes(input.kind) ||
+        !num(input.default) ||
+        MATH_OPERATIONS.has(input.id),
+    ) ||
+    !uniq(inputs.map((input) => input.id))
+  )
+    return null;
+  const inputIds = new Set(inputs.map((input) => input.id));
+  for (const result of value.results) {
+    if (
+      !isPlain(result) ||
+      !onlyKeys(result, ["label", "tokens", "unit"]) ||
+      !str(result.label, 160) ||
+      ("unit" in result && !str(result.unit, 24)) ||
+      !Array.isArray(result.tokens) ||
+      result.tokens.length < 1 ||
+      result.tokens.length > 96
+    )
+      return null;
+    let depth = 0;
+    for (const token of result.tokens) {
+      if (num(token) || inputIds.has(token)) depth += 1;
+      else {
+        const operation = MATH_OPERATIONS.get(token);
+        if (!operation || depth < operation.arity) return null;
+        depth += 1 - operation.arity;
+      }
+    }
+    if (depth !== 1) return null;
+  }
+  return {
+    ...common,
+    inputs,
+    results: value.results.map((result) => ({ ...result, tokens: [...result.tokens] })),
+  };
+}
+
+function validateGraphic(value) {
+  if (
+    !onlyKeys(value, [
+      "version",
+      "type",
+      "id",
+      "title",
+      "description",
+      "width",
+      "height",
+      "layers",
+    ]) ||
+    ("description" in value && !str(value.description, 500)) ||
+    ![value.width, value.height].every((n) => Number.isInteger(n) && n >= 100 && n <= 1200) ||
+    !Array.isArray(value.layers) ||
+    value.layers.length < 1 ||
+    value.layers.length > 12
+  )
+    return null;
+  let size = 0;
+  const coordinate = (n) => num(n) && Math.abs(n) <= 2400;
+  const shared = ["kind", "label"];
+  for (const layer of value.layers) {
+    if (
+      !isPlain(layer) ||
+      !onlyKeys(layer, ["label", "color", "marks"]) ||
+      !str(layer.label, 120) ||
+      ("color" in layer && !isColor(layer.color)) ||
+      !Array.isArray(layer.marks) ||
+      !layer.marks.length
+    )
+      return null;
+    size += layer.marks.length;
+    if (size > 240) return null;
+    for (const mark of layer.marks) {
+      if (!isPlain(mark) || ("label" in mark && !str(mark.label, 240))) return null;
+      switch (mark.kind) {
+        case "path":
+          if (
+            !onlyKeys(mark, [...shared, "d", "fill"]) ||
+            !str(mark.d, 1200) ||
+            !/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9,+. \-]*$/u.test(mark.d) ||
+            ("fill" in mark && typeof mark.fill !== "boolean")
+          )
+            return null;
+          break;
+        case "circle":
+          if (
+            !onlyKeys(mark, [...shared, "x", "y", "r"]) ||
+            ![mark.x, mark.y, mark.r].every(coordinate) ||
+            mark.r <= 0
+          )
+            return null;
+          break;
+        case "text":
+          if (
+            !onlyKeys(mark, [...shared, "x", "y", "text"]) ||
+            ![mark.x, mark.y].every(coordinate) ||
+            !str(mark.text, 100)
+          )
+            return null;
+          break;
+        default:
+          return null;
+      }
+    }
+  }
+  return {
+    ...value,
+    layers: value.layers.map((layer) => ({
+      ...layer,
+      marks: layer.marks.map((mark) => ({ ...mark })),
+    })),
+  };
+}
+
 /** Returns a normalized copy, or null when anything is outside the schema. */
 export function validateInteractiveBlock(value) {
   try {
     if (!isPlain(value) || value.version !== 1) return null;
     if (typeof value.id !== "string" || !ID.test(value.id) || !str(value.title, 160)) return null;
+    if (value.type === "graphic") return validateGraphic(value);
+    if (value.type === "widget") return validateLocalWidget(value);
     if (value.type === "form") return validateForm(value);
     if (value.type === "table") return validateTable(value);
     if (value.type === "simulation") return validateSimulation(value);
@@ -748,7 +952,7 @@ field kinds: text, textarea, number, radio, checkbox, select, slider, date, togg
 ${INTERACTIVE_TABLE_EXAMPLE}
 IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Clicks send the next user message; they do not execute external actions, grant access, or prove success.`;
 
-export const INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: Answer first. Offer up to four relevant choices; prefer four for clarification. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz, practice or topic-question requests, default to one question in an action-only form with four answer choices. Other is automatic. Grade the next reply, then ask the next question. List questions only on request. Use quiz for requested self-scoring decks and flashcards for recall. Use a form for open-ended answers that need a follow-up from Kova. For quiz cards, optional kind is choice (default, one option ID), multiple (option IDs array), number (numeric answer, optional numeric tolerance), or short (array of accepted strings). For ordering cards, include options in scrambled order and answer as an array of all option IDs in correct order. For matching or classification, include items and options (each an array of value/label pairs), and answer as an array containing the correct option ID for each item in order. Set deck-level adaptive to true to offer targeted review of missed items. Quizzes can include secondsPerQuestion (5–600) for timed practice that the learner starts explicitly. Use exactly two options for true/false or yes/no. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
+export const INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: Answer first. Offer up to four relevant choices; prefer four for clarification. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz and practice requests, default to a local self-scoring quiz that does not send chat messages. Use flashcards for recall. Use a conversational one-question form only when the user asks to work through the quiz with Kova. Use a form for open-ended answers that need a follow-up from Kova. For quiz cards, optional kind is choice (default, one option ID), multiple (option IDs array), number (numeric answer, optional numeric tolerance), or short (array of accepted strings). For ordering cards, include options in scrambled order and answer as an array of all option IDs in correct order. For matching or classification, include items and options (each an array of value/label pairs), and answer as an array containing the correct option ID for each item in order. Set deck-level adaptive to true to offer targeted review of missed items. Quizzes can include secondsPerQuestion (5–600) for timed practice that the learner starts explicitly. Use exactly two options for true/false or yes/no. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}
 field kinds: text, search, textarea, number, radio, checkbox, select, slider, date, time, color, toggle. Use HH:MM for time and #RRGGBB for color. radio/checkbox/select require options (max 24); slider requires min/max. Optional: required, help, placeholder, default, min, max, step. Forms may contain only actions (max 6).
 ${INTERACTIVE_TABLE_EXAMPLE}
@@ -761,4 +965,7 @@ pattern: {"version":1,"type":"pattern","id":"palette","title":"Pattern preview",
 files: {"version":1,"type":"files","id":"notes","title":"Research notes","files":[{"name":"notes.md","content":"# Notes"}]}. Use for actual text, Markdown, CSV, TSV, JSON, YAML, TOML or notebook output; no paths or external URLs. A user can preview or download individual files or a ZIP. Do not claim files have already been downloaded.
 memory-game: {"version":1,"type":"memory-game","id":"pairs","title":"Find the pairs","pairs":[{"first":"2 + 2","second":"4"},{"first":"3 + 3","second":"6"}]}. Use 2–12 distinct pairs of short labels. Labels may match within one pair, and cannot be reused across different pairs.
 speech: {"version":1,"type":"speech","id":"narration","title":"Narration","script":"Welcome to the lesson."}. Use for spoken output when requested. Audio is generated only when the user clicks Generate audio, and depends on their account allowance. Do not claim an audio file already exists.
-IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Form and selectable-table submissions send the next user message; quizzes, flashcards, simulations, diagrams and pattern previews work locally; they do not execute external actions, grant access, or prove success.`;
+widget: {"version":1,"type":"widget","id":"steps","title":"Preparation","mode":"checklist","items":[{"label":"Gather the ingredients","detail":"Optional short detail"}]}. Use checklist, tabs, accordion, poll, metrics or progress (1–24 items; metrics requires numeric value and optional unit in detail; progress requires value 0–100; polls record a local choice only, never invent votes). timer requires integer seconds 1–86400 and no items. stopwatch has no extra keys.
+calculator: {"version":1,"type":"widget","id":"cost","title":"Cost calculator","mode":"calculator","inputs":[{"id":"amount","label":"Amount","kind":"number","default":80},{"id":"rate","label":"Tax rate (%)","kind":"slider","min":0,"max":25,"step":0.5,"default":10}],"results":[{"label":"Tax","tokens":["amount","rate","*",100,"/"],"unit":"USD"}]}. Results are recalculated locally using postfix tokens: numeric literals, input IDs, and +, -, *, /, ^, min, max, abs, sqrt, log, sin, cos, tan. Use for converters, estimators, comparisons and what-if models when these operations suffice. Include actual formulas and label estimates and units. Never invent live exchange rates.
+graphic: {"version":1,"type":"graphic","id":"diagram","title":"Custom visualization","description":"Explain the axes and units","width":600,"height":360,"layers":[{"label":"Measurements","marks":[{"kind":"path","d":"M30 270 L150 210 L300 120","label":"Trend"},{"kind":"circle","x":300,"y":120,"r":5,"label":"300 units at t=2"},{"kind":"text","x":340,"y":115,"text":"300 units"}]}]}. Use an accurate data-to-coordinate transform for specialty two-dimensional visualizations with no native chart type. Layers can have a #RRGGBB color; paths can have fill=true. Coordinates are SVG units, marks may have an inspection label. Include axes, labels and units. This protocol accepts geometry only, with no arbitrary SVG markup, scripts or handlers.
+Place multiple complete blocks between their related paragraphs when useful. IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Form and selectable-table submissions send the next user message; quizzes, flashcards, simulations, diagrams and pattern previews work locally; they do not execute external actions, grant access, or prove success.`;

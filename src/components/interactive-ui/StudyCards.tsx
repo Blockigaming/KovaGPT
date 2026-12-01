@@ -108,7 +108,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
     <section
       aria-labelledby={id}
       data-interactive-type={block.type}
-      className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="my-3 min-w-0 [overflow-wrap:anywhere]"
     >
       <h3 id={id} className="text-base font-semibold">
         {block.title}

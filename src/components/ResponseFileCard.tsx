@@ -21,6 +21,7 @@ export function ResponseFileCard({
   const Icon = fileIcon(file);
   const incomplete = !file.complete;
   const writing = incomplete && !interrupted;
+  const empty = !file.content.trim() && file.language !== "pdf";
   return (
     <div
       className="kova-file-card"
@@ -51,9 +52,11 @@ export function ResponseFileCard({
               ? `Writing ${file.name}… ${file.lines.toLocaleString()} ${file.lines === 1 ? "line" : "lines"}`
               : incomplete
                 ? "Generation interrupted. Retry the response."
-                : downloadError
-                  ? "Download failed. Try again."
-                  : `${file.category} · ${file.languageLabel}`}
+                : empty
+                  ? "Empty file"
+                  : downloadError
+                    ? "Download failed. Try again."
+                    : `${file.category} · ${file.languageLabel}`}
           </span>
         </span>
       </button>

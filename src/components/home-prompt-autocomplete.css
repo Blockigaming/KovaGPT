@@ -1,25 +1,46 @@
+.kova-empty-chat-content:has(> .kova-home-autocomplete) {
+  position: relative;
+}
 .kova-home-autocomplete {
+  --row-height: 42px;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 10px);
+  inset-inline: 0;
   width: 100%;
   max-width: 48rem;
   list-style: none;
-  margin: 14px 0 0;
+  margin: 0 auto;
   padding: 0 12px;
 }
 .kova-home-autocomplete button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  min-height: 42px;
-  padding: 10px 16px;
+  height: var(--row-height);
+  padding: 0 16px;
   border: 0;
   border-radius: 8px;
   color: var(--foreground);
   text-align: start;
   background: transparent;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.kova-home-autocomplete button span {
+.kova-home-autocomplete-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kova-home-autocomplete-label span,
+.kova-home-autocomplete svg {
   color: var(--muted-foreground);
+}
+.kova-home-autocomplete svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 .kova-home-autocomplete button:hover {
   background: var(--accent);
@@ -33,7 +54,8 @@
     display: none;
   }
 }
-
-.kova-empty-chat-content:has(> .kova-home-autocomplete) > .kova-desktop-recent-work {
-  display: none;
+@media (width >= 1024px) and (pointer: fine) and (hover: hover) {
+  .kova-empty-chat-content:has(> .kova-home-autocomplete) > .kova-desktop-recent-work {
+    display: none;
+  }
 }

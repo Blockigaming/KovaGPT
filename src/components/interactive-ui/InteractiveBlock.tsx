@@ -6,6 +6,8 @@ import { ResponseFiles } from "./ResponseFiles";
 import { ResponsePattern } from "./ResponsePattern";
 import { ResponseMap } from "./ResponseMap";
 import { ResponseDiagram } from "./ResponseDiagram";
+import { ResponseGraphic } from "./ResponseGraphic";
+import { ResponseWidget } from "./ResponseWidget";
 import { ResponseSimulation } from "./ResponseSimulation";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -128,6 +130,9 @@ export function InteractiveBlock({
   if (block.type === "quiz" || block.type === "flashcards")
     return <StudyCards key={JSON.stringify(block)} block={block} />;
 
+  if (block.type === "graphic")
+    return <ResponseGraphic key={JSON.stringify(block)} block={block} />;
+  if (block.type === "widget") return <ResponseWidget key={JSON.stringify(block)} block={block} />;
   if (block.type === "simulation")
     return <ResponseSimulation key={JSON.stringify(block)} block={block} />;
   if (block.type === "memory-game")
@@ -144,7 +149,7 @@ export function InteractiveBlock({
 
   return (
     <section
-      className="kova-interactive my-3 min-w-0 max-w-full rounded-2xl bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="kova-interactive my-3 min-w-0 max-w-full [overflow-wrap:anywhere]"
       aria-labelledby={headingId}
       data-interactive-type={block.type}
       data-interactive-state={submitted ? "submitted" : locked ? "readonly" : "open"}

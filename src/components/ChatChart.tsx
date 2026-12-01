@@ -350,7 +350,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         </div>
       )}
       <figure
-        className="kova-chart my-4 overflow-hidden rounded-2xl bg-card p-3 sm:p-4"
+        className="kova-chart my-4 min-w-0"
         data-pinned={pinned || undefined}
         aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
       >

@@ -33,8 +33,10 @@ export function fenceFilename(infoLine) {
 }
 
 /** Every named file in a Markdown response, in order. Unclosed fences are still streaming. */
-export function extractResponseFiles(markdown) {
+export function extractResponseFiles(markdown, request = "") {
   const files = [];
+  const describe = (file, complete) =>
+    describeFile(file.name, file.language, file.lines.join("\n"), complete, request);
   let open = null;
   const lines = String(markdown ?? "")
     .replace(/\r\n?/g, "\n")
@@ -56,12 +58,11 @@ export function extractResponseFiles(markdown) {
       marker[1].length >= open.fence.length &&
       !marker[2].trim()
     ) {
-      if (open.name)
-        files.push(describeFile(open.name, open.language, open.lines.join("\n"), true));
+      if (open.name) files.push(describe(open, true));
       open = null;
     } else if (open) open.lines.push(line);
   }
-  if (open?.name) files.push(describeFile(open.name, open.language, open.lines.join("\n"), false));
+  if (open?.name) files.push(describe(open, false));
   return files;
 }
 
@@ -150,17 +151,42 @@ const MIME = {
 };
 
 /** Language, labels and preview support for a named file. */
-export function describeFile(name, fenceLanguage, content, complete = true) {
+export function describeFile(name, fenceLanguage, content, complete = true, request = "") {
+  const generic =
+    /^(?:untitled|artifact|output|file|generated[-_ ]?file|snippet)(\.[a-z0-9]+)$/iu.exec(name);
+  if (generic) {
+    const explicitName = request.match(
+      /\b(?:named|called|filename\s*[:=])\s*["'`]?(\b[\w.-]+\.[a-z0-9]+)\b/iu,
+    )?.[1];
+    const heading =
+      /<title[^>]*>([^<]+)<\/title>/iu.exec(content)?.[1] ??
+      /^#{1,3}\s+([^\n]+)/mu.exec(content)?.[1];
+    const subject = (heading ?? request.slice(0, 240))
+      .replace(
+        /^(?:(?:please|can|could|you|make|me|write|build|create|generate|a|an|the)\s+)+/iu,
+        "",
+      )
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.slice(0, 7)
+      .join("-")
+      .toLowerCase();
+    if (explicitName) name = safeResponseFilename(explicitName);
+    else if (subject) name = safeResponseFilename(subject.slice(0, 90) + generic[1]);
+  }
   const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? "";
   const language =
-    EXTENSION_LANGUAGE[extension] ??
-    EXTENSION_LANGUAGE[fenceLanguage] ??
+    (Object.hasOwn(EXTENSION_LANGUAGE, extension) ? EXTENSION_LANGUAGE[extension] : undefined) ??
+    (Object.hasOwn(EXTENSION_LANGUAGE, fenceLanguage)
+      ? EXTENSION_LANGUAGE[fenceLanguage]
+      : undefined) ??
     (fenceLanguage && /^[a-z0-9+#-]{1,20}$/u.test(fenceLanguage) ? fenceLanguage : "text");
   const languageLabel =
-    LANGUAGE_LABEL[language] ?? (extension ? extension.toUpperCase() : language.toUpperCase());
+    (Object.hasOwn(LANGUAGE_LABEL, language) ? LANGUAGE_LABEL[language] : undefined) ??
+    (fenceLanguage ? language.toUpperCase() : extension.toUpperCase() || "Text");
   const writing = language === "markdown" || language === "text" || language === "pdf";
   const preview =
-    language === "html" || language === "svg" || language === "markdown" || language === "pdf";
+    language === "pdf" ||
+    (Boolean(content.trim()) && ["html", "svg", "markdown"].includes(language));
   const stem =
     name
       .replace(/\.[^.]+$/u, "")
@@ -174,7 +200,9 @@ export function describeFile(name, fenceLanguage, content, complete = true) {
     category: writing ? "Document" : "Code",
     preview,
     mime:
-      language === "pdf" ? "application/pdf" : (MIME[language] ?? "text/plain") + ";charset=utf-8",
+      language === "pdf"
+        ? "application/pdf"
+        : (Object.hasOwn(MIME, language) ? MIME[language] : "text/plain") + ";charset=utf-8",
     content,
     complete,
     lines: content ? content.split("\n").length : 0,
@@ -183,7 +211,13 @@ export function describeFile(name, fenceLanguage, content, complete = true) {
 
 /** One-line summary for the activity row above a response that created files. */
 export function summarizeCreatedFiles(files) {
-  const names = [...new Set(files.filter((file) => file.complete).map((file) => file.name))];
+  const names = [
+    ...new Set(
+      files
+        .filter((file) => file.complete && (file.content.trim() || file.language === "pdf"))
+        .map((file) => file.name),
+    ),
+  ];
   if (!names.length) return null;
   return names.length === 1 ? "Created a file" : `Created ${names.length} files`;
 }

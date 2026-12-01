@@ -603,8 +603,32 @@ body .prose-chat .kova-table-scroll:focus-visible {
 .kova-response-output .kova-copy-label-stack {
   display: none;
 }
-.kova-response-output .kova-code-tools button {
-  border: 0;
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
+  flex-wrap: nowrap;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.kova-response-output[data-output-kind="code"]
+  .kova-response-copy-panel
+  > button:is(:hover, [aria-pressed="true"]) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+@media (pointer: coarse) {
+  .kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button {
+    width: 44px;
+    height: 44px;
+  }
 }
 .kova-response-copy-error {
   border-top: 0;

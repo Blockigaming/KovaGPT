@@ -8,14 +8,13 @@
   --sidebar-motion: 260ms;
   --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--sidebar-foreground, var(--foreground));
-  background: var(--sidebar);
+  background: var(--kova-sidebar-custom-background, var(--assistant-canvas, var(--background)));
   font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
   font-size: 14px;
   line-height: 20px;
   box-shadow: none;
 }
 .dark :is(.kova-sidebar, .kova-sidebar-rail)[data-kova-signed-in] {
-  --sidebar: #292929;
   --sidebar-active: var(--kova-signed-in-sidebar-active);
 }
 .kova-sidebar[data-kova-core-sidebar] {
@@ -30,7 +29,8 @@
   flex-direction: column;
   overflow: hidden;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
+  border-inline-end: 1px solid color-mix(in oklab, currentColor 15%, transparent);
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -39,6 +39,7 @@
 }
 .kova-sidebar[data-kova-core-sidebar][data-state="closed"] {
   margin-left: 0;
+  border-inline-end-width: 0;
   width: 0;
   min-width: 0;
   visibility: hidden;
@@ -476,7 +477,8 @@
   overflow: hidden;
   padding: 0 8px 12px;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
+  border-inline-end: 1px solid color-mix(in oklab, currentColor 15%, transparent);
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -484,6 +486,7 @@
     visibility 0ms;
 }
 .kova-sidebar-rail[data-kova-core-rail][data-state="closed"] {
+  border-inline-end-width: 0;
   width: 0;
   min-width: 0;
   padding-inline: 0;
@@ -604,7 +607,7 @@ button.kova-sidebar-scrim {
     width: var(--kova-sidebar-drawer-width);
     min-width: 0;
     max-width: calc(100vw - 24px);
-    border-radius: 0 24px 24px 0;
+    border-radius: 0;
   }
   .kova-sidebar[data-kova-core-sidebar][data-state="closed"] {
     --sidebar-motion: 200ms;
@@ -802,9 +805,6 @@ button.kova-auth-sign-up:hover {
     --sidebar-row-height: 48px;
     --sidebar-icon-slot: 22px;
     font-size: 16px;
-  }
-  .dark .kova-sidebar[data-kova-core-sidebar]:not([data-kova-signed-in]) {
-    --sidebar: #090909;
   }
   .kova-sidebar-header {
     padding-inline: 20px 12px;

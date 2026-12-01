@@ -770,6 +770,13 @@
   overflow: hidden;
   border-left: 1px solid var(--border);
 }
+.spec400-chat-workspace[data-full-height-file] > :is(.spec400-result-pane, .spec400-pane-divider) {
+  margin-block-start: calc(-1 * var(--file-header-offset, 0px));
+  z-index: 3;
+}
+.spec400-chat-workspace[data-full-height-file] > .spec400-result-pane {
+  background: var(--assistant-canvas, var(--background));
+}
 .spec400-layout-controls {
   display: flex;
   align-items: center;

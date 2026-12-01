@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   validateInteractiveBlock,
+  evaluateInteractiveCalculation,
   validateFormValues,
   initialFormValues,
   formatSubmission,
@@ -263,4 +264,49 @@ test("response maps normalize named coordinates and reject network and out-of-ra
     validateInteractiveBlock({ ...block, places: [...block.places, ...block.places] }),
     null,
   );
+});
+
+test("inline calculators use bounded numeric operations and reject unsupported tokens", () => {
+  const block = {
+    version: 1,
+    type: "widget",
+    id: "tax",
+    title: "Tax estimator",
+    mode: "calculator",
+    inputs: [{ id: "amount", kind: "number", label: "Amount", default: 80 }],
+    results: [{ label: "Tax", tokens: ["amount", 0.1, "*"], unit: "USD" }],
+  };
+  const normalized = validateInteractiveBlock(block);
+  assert.equal(normalized?.type, "widget");
+  assert.equal(evaluateInteractiveCalculation(normalized.results[0].tokens, { amount: 120 }), 12);
+  assert.equal(evaluateInteractiveCalculation(["amount", 0, "/"], { amount: 120 }), null);
+  for (const tokens of [["amount", "fetch"], ["+"], ["amount", 10], [{ op: "*" }]]) {
+    assert.equal(
+      validateInteractiveBlock({ ...block, results: [{ label: "Example", tokens }] }),
+      null,
+    );
+  }
+});
+
+test("custom graphics accept only bounded geometry and textual data", () => {
+  const graphic = {
+    version: 1,
+    type: "graphic",
+    id: "plot",
+    title: "Contour",
+    width: 600,
+    height: 360,
+    layers: [{ label: "Elevation", marks: [{ kind: "path", d: "M20 30 L60 90", label: "200 m" }] }],
+  };
+  assert.deepEqual(validateInteractiveBlock(graphic), graphic);
+  for (const mark of [
+    { kind: "path", d: "M0,0 <svg>" },
+    { kind: "circle", x: 200_000, y: 0, r: 10 },
+    { kind: "text", x: 1, y: 2, text: "Label", onClick: "fetch()" },
+  ]) {
+    assert.equal(
+      validateInteractiveBlock({ ...graphic, layers: [{ label: "Plot", marks: [mark] }] }),
+      null,
+    );
+  }
 });

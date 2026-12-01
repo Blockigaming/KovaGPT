@@ -177,3 +177,18 @@ test("named PDF fences are document outputs, including an empty blank page", () 
   assert.equal(file.complete, true);
   assert.equal(extractResponseFiles('~~~pdf filename="unfinished.pdf"\ntext')[0].complete, false);
 });
+
+test("generic named code files use the requested topic and retain their source and extension", () => {
+  const [file] = extractResponseFiles(
+    '```elixir filename="output.exs"\nIO.puts("Tax estimate")\n```',
+    "Create a tax estimator in Elixir",
+  );
+  assert.equal(file.name, "tax-estimator-in-elixir.exs");
+  assert.equal(file.language, "elixir");
+  assert.equal(file.content, 'IO.puts("Tax estimate")');
+  assert.equal(
+    describeFile("lib.exs", "elixir", file.content, true, "Create a tax estimator").name,
+    "lib.exs",
+  );
+  assert.equal(describeFile("example.html", "html", "").preview, false);
+});

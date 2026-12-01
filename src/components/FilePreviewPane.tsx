@@ -204,7 +204,11 @@ export function FilePreviewPane({
         {copyState === "copied" ? `${file.name} copied.` : ""}
       </span>
       <div className="kova-file-pane-body" data-view={view}>
-        {view === "preview" && file.language === "html" ? (
+        {!file.content.trim() && file.language !== "pdf" ? (
+          <p role="status" className="p-4 text-sm text-muted-foreground">
+            This file has no content.
+          </p>
+        ) : view === "preview" && file.language === "html" ? (
           <iframe
             key={run}
             title={`Preview of ${file.name}`}

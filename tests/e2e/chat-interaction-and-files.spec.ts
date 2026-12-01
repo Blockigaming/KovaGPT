@@ -1,0 +1,136 @@
+import { expect, test } from "@playwright/test";
+import { fixture } from "./actual-app-fixture";
+import { waitForKovaHydration } from "./hydration";
+import { revealSidebar } from "./current-ui";
+
+const fence = (kind: string, value: object) =>
+  ["```" + kind, JSON.stringify(value), "```"].join("\n");
+const widget = (id: string, title: string, mode: string, options: object) =>
+  fence("kova-interactive", { version: 1, type: "widget", id, title, mode, ...options });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`inline tools and generated files work in ${theme} mode`, async ({ page }, info) => {
+    test.skip(!["desktop-1440x900", "phone-390x844"].includes(info.project.name));
+    const desktop = info.project.name.startsWith("desktop");
+    const response = [
+      "Use these values to compare the sample costs.",
+      fence("kova-chart", {
+        type: "bar",
+        title: "Cost comparison",
+        xKey: "group",
+        keys: ["cost"],
+        data: [
+          { group: "First", cost: 24 },
+          { group: "Second", cost: 36 },
+        ],
+      }),
+      "Adjust the amount to check the calculation.",
+      widget("tax", "Calculate tax", "calculator", {
+        inputs: [{ id: "amount", label: "Order amount", kind: "number", default: 80 }],
+        results: [{ label: "Tax", tokens: ["amount", 0.1, "*"], unit: "USD" }],
+      }),
+      widget("steps", "Review steps", "checklist", {
+        items: [{ label: "Check the totals" }],
+      }),
+      fence("kova-interactive", {
+        version: 1,
+        type: "quiz",
+        id: "quiz",
+        title: "Practice",
+        cards: [
+          { front: "What is 6 × 4?", kind: "number", answer: 24, back: "Six groups of four." },
+        ],
+      }),
+      "```javascript\nconst value = 24;\nconsole.log(value);\n```",
+      '```elixir filename="output.exs"\nIO.puts("Hello from Elixir")\n```',
+    ].join("\n\n");
+    let sent = 0;
+    await fixture(page, theme, true, false, "plus");
+    await page.route("**/api/chat", async (route) => {
+      sent += 1;
+      await route.fulfill({
+        contentType: "text/event-stream",
+        body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
+      });
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await revealSidebar(page);
+    const sidebar = page.locator("[data-kova-core-sidebar][data-state=open]");
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toHaveCSS("border-top-right-radius", "0px");
+    const main = page.getByRole("main");
+    const mainBackground = await main.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    await expect(sidebar).toHaveCSS("background-color", mainBackground);
+    if (!desktop) await sidebar.getByRole("button", { name: /close sidebar/i }).click();
+
+    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    if (desktop) {
+      const tray = page.getByRole("group", { name: "Chat resources" });
+      for (const name of ["Choose project", "Files", "Plugins", "Open desktop app"])
+        await expect(tray.getByRole("button", { name, exact: true })).toBeVisible();
+      await input.fill("Create a practice qu");
+      const suggestions = page.getByRole("list", { name: "Prompt suggestions" });
+      const suggestion = suggestions.getByRole("button", { name: "Create a practice quiz" });
+      await expect(suggestion).toBeVisible();
+      await expect(suggestion.locator("svg")).toBeVisible();
+      await suggestion.click();
+      await expect(input).toHaveValue("Create a practice quiz");
+      await expect(input).toBeFocused();
+    }
+    await input.fill("Create a tax estimator in Elixir");
+    await page.getByRole("button", { name: "Send message", exact: true }).click();
+    const pane = page.locator("#result-pane");
+    const file = page.getByRole("button", { name: /Open tax-estimator-in-elixir\.exs in preview/ });
+    await expect(file).toBeVisible();
+    if (desktop) {
+      await expect(pane).toBeVisible();
+      const bounds = (await pane.boundingBox())!;
+      expect(Math.abs(bounds.y - (await main.boundingBox())!.y)).toBeLessThanOrEqual(1);
+      await expect(page.getByRole("button", { name: "Share chat" })).toBeHidden();
+    } else {
+      await file.click();
+    }
+    await expect(pane.getByText('IO.puts("Hello from Elixir")')).toBeVisible();
+    await pane.getByRole("button", { name: "Close preview" }).click();
+
+    const chart = page.locator(".kova-chart");
+    await expect(chart.getByText("Cost comparison", { exact: true })).toBeVisible();
+    await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const calculator = page.getByRole("region", { name: "Calculate tax" });
+    await expect(calculator).toHaveText(/8 USD/);
+    await calculator.getByRole("spinbutton").fill("120");
+    await expect(calculator).toHaveText(/12 USD/);
+    const checklist = page.getByRole("region", { name: "Review steps" });
+    await checklist.getByRole("checkbox").check();
+    await expect(checklist).toHaveText(/1 of 1 completed/);
+    const quiz = page.getByRole("region", { name: "Practice", exact: true });
+    await quiz.getByRole("spinbutton").fill("24");
+    await quiz.getByRole("button", { name: "Check answer" }).click();
+    await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
+    expect(sent).toBe(1);
+
+    const box = page.locator('.kova-response-output[data-output-kind="code"]');
+    const actions = box.locator(".kova-response-copy-panel > button");
+    await expect(actions).toHaveCount(4);
+    await box.getByRole("button", { name: "Wrap lines", exact: true }).click();
+    await expect(box.locator(".kova-code")).toHaveAttribute("data-wrap", "true");
+    const sizes = await actions.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, height, y } = button.getBoundingClientRect();
+        return { width, height, y };
+      }),
+    );
+    expect(
+      sizes.every(
+        (size) => size.width === size.height && JSON.stringify(size) === JSON.stringify(sizes[0]),
+      ),
+    ).toBe(true);
+    const downloadEvent = page.waitForEvent("download");
+    await box.getByRole("button", { name: "Download", exact: true }).click();
+    expect((await downloadEvent).suggestedFilename()).toBe("snippet.js");
+    await expect(page.getByText("Original", { exact: true })).toBeHidden();
+  });
+}

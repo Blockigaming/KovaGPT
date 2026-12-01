@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { t, useLocalization } from "@/lib/localization";
 import { intlLocale, searchMatches } from "@/lib/localization-format";
 import { ArrowDown, ArrowUp, Check, Copy, Download, Search, X } from "lucide-react";
@@ -118,7 +119,17 @@ function WrapGlyph() {
   );
 }
 
-function CodeView({ language, text }: { language: string; text: string }) {
+function CodeView({
+  language,
+  text,
+  actions,
+  filename,
+}: {
+  language: string;
+  text: string;
+  actions: HTMLDivElement | null;
+  filename?: string;
+}) {
   useLocalization();
   const [wrap, setWrap] = useState(false);
   const [numbers, setNumbers] = useState(() => text.split("\n").length > 3);
@@ -126,36 +137,43 @@ function CodeView({ language, text }: { language: string; text: string }) {
   const plain = useMemo(() => text.split("\n"), [text]);
   return (
     <div className="kova-code" data-wrap={wrap || undefined} data-numbers={numbers || undefined}>
-      <div className="kova-code-tools" role="toolbar" aria-label={`${language} code options`}>
-        <button
-          type="button"
-          aria-pressed={numbers}
-          aria-label={t("Line numbers")}
-          title={t("Line numbers")}
-          onClick={() => setNumbers((v) => !v)}
-        >
-          <LineNumbersGlyph />
-        </button>
-        <button
-          type="button"
-          aria-pressed={wrap}
-          aria-label={t("Wrap lines")}
-          title={t("Wrap lines")}
-          onClick={() => setWrap((v) => !v)}
-        >
-          <WrapGlyph />
-        </button>
-        <button
-          type="button"
-          aria-label={t("Download")}
-          title={t("Download")}
-          onClick={() =>
-            downloadText(`snippet.${EXTENSIONS[language.toLowerCase()] ?? "txt"}`, text)
-          }
-        >
-          <Download aria-hidden="true" />
-        </button>
-      </div>
+      {actions &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              aria-pressed={numbers}
+              aria-label={t("Line numbers")}
+              title={t("Line numbers")}
+              onClick={() => setNumbers((v) => !v)}
+            >
+              <LineNumbersGlyph />
+            </button>
+            <button
+              type="button"
+              aria-pressed={wrap}
+              aria-label={t("Wrap lines")}
+              title={t("Wrap lines")}
+              onClick={() => setWrap((v) => !v)}
+            >
+              <WrapGlyph />
+            </button>
+            <button
+              type="button"
+              aria-label={t("Download")}
+              title={t("Download")}
+              onClick={() =>
+                downloadText(
+                  filename ?? `snippet.${EXTENSIONS[language.toLowerCase()] ?? "txt"}`,
+                  text,
+                )
+              }
+            >
+              <Download aria-hidden="true" />
+            </button>
+          </>,
+          actions,
+        )}
       <pre tabIndex={0} dir="ltr" aria-label={`${language} code block`}>
         <code className={`language-${language}`}>
           {(lines ?? plain).map((line, index) =>
@@ -520,7 +538,13 @@ function MediaView({
 /* ------------------------------------------------------------------ */
 
 export type ResponseEnhancedProps =
-  | { kind: "code"; language: string; text: string }
+  | {
+      kind: "code";
+      language: string;
+      text: string;
+      actions: HTMLDivElement | null;
+      filename?: string;
+    }
   | { kind: "table"; model: TableModel; children: ReactNode }
   | { kind: "diagram"; source: string }
   | { kind: "media"; src: string; media: "audio" | "video"; label: string; title?: string };
@@ -529,7 +553,7 @@ export type ResponseEnhancedProps =
 export default function ResponseEnhanced(props: ResponseEnhancedProps) {
   switch (props.kind) {
     case "code":
-      return <CodeView language={props.language} text={props.text} />;
+      return <CodeView {...props} />;
     case "table":
       return <TableView model={props.model}>{props.children}</TableView>;
     case "diagram":

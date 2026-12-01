@@ -25,7 +25,12 @@ import type { ResponseSource } from "@/lib/response-sources";
 import "katex/dist/katex.min.css";
 import "./response-output-blocks.css";
 import { observeTableOverflow } from "@/lib/table-overflow";
-import { describeFile, type ResponseFile } from "@/lib/response-files.mjs";
+import {
+  describeFile,
+  fenceFilename,
+  safeResponseFilename,
+  type ResponseFile,
+} from "@/lib/response-files.mjs";
 import { ResponseFileCard } from "./ResponseFileCard";
 import { tableModelFromHast } from "@/lib/response-table.mjs";
 
@@ -89,9 +94,10 @@ export function ResponseContentBox({
   kind?: "text" | "code";
   label?: string;
   filename?: string;
-  children: ReactNode;
+  children: ReactNode | ((actions: HTMLDivElement | null) => ReactNode);
   writeClipboard?: (value: string) => Promise<void>;
 }) {
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const errorId = useId();
   const contentId = useId();
@@ -157,7 +163,7 @@ export function ResponseContentBox({
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = safeOutputFilename(filename);
+    link.download = safeResponseFilename(filename);
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
@@ -180,7 +186,7 @@ export function ResponseContentBox({
         tabIndex={copyState === "error" ? 0 : undefined}
       >
         <div ref={inner} className="kova-response-output-inner">
-          {children}
+          {typeof children === "function" ? children(actions) : children}
         </div>
       </div>
       {expandable && (
@@ -203,7 +209,7 @@ export function ResponseContentBox({
           </svg>
         </button>
       )}
-      <div className="kova-response-copy-panel">
+      <div className="kova-response-copy-panel" ref={setActions}>
         <button
           type="button"
           onClick={() => void copy()}
@@ -245,7 +251,7 @@ export function ResponseContentBox({
             </span>
           </span>
         </button>
-        {filename && (
+        {filename && kind === "text" && (
           <button type="button" className="kova-response-download-button" onClick={download}>
             <Download aria-hidden="true" /> Download file
           </button>
@@ -263,23 +269,6 @@ export function ResponseContentBox({
         </div>
       )}
     </section>
-  );
-}
-
-function safeOutputFilename(value: string) {
-  const name = value.split(/[\\/]/).pop() || "";
-  return (
-    Array.from(name)
-      .filter(
-        (character) =>
-          character.charCodeAt(0) >= 32 &&
-          character.charCodeAt(0) !== 127 &&
-          !'<>:"|?*'.includes(character),
-      )
-      .join("")
-      .replace(/^\.+/, "")
-      .trim()
-      .slice(0, 160) || "output.txt"
   );
 }
 
@@ -336,7 +325,8 @@ function outputLabel(language: string, custom?: string) {
   return language[0].toUpperCase() + language.slice(1);
 }
 function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) {
-  const { onOpenFile, activeFileName, fileInterrupted } = useContext(MarkdownActionsContext);
+  const { onOpenFile, activeFileName, fileInterrupted, fileRequest } =
+    useContext(MarkdownActionsContext);
   const code = node?.children.length === 1 ? node.children[0] : undefined;
   if (
     code?.type !== "element" ||
@@ -357,6 +347,13 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
     .map((child) => (child.type === "text" ? child.value : ""))
     .join("")
     .replace(/\n$/, "");
+  if (["kova-chart", "kova-ui", "kova-interactive"].includes(language)) {
+    return fileInterrupted ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        This interactive output could not be displayed.
+      </p>
+    ) : null;
+  }
   const officeLabel = {
     "kova-docx": "Document",
     "kova-pptx": "Presentation",
@@ -377,7 +374,13 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
       </Suspense>
     );
   if (filename && !officeLabel && onOpenFile) {
-    const file = describeFile(filename, language.toLowerCase(), text, node?.data?.kovaCodeComplete);
+    const file = describeFile(
+      filename,
+      language.toLowerCase(),
+      text,
+      node?.data?.kovaCodeComplete,
+      fileRequest,
+    );
     return (
       <ResponseFileCard
         file={file}
@@ -399,15 +402,23 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
       {writing ? (
         <ResponseMarkdown boxLongProse={false}>{text}</ResponseMarkdown>
       ) : (
-        <Suspense
-          fallback={
-            <pre tabIndex={0} aria-label={`${language} code block`}>
-              <code className={className}>{text}</code>
-            </pre>
-          }
-        >
-          <ResponseEnhanced kind="code" language={language} text={text} />
-        </Suspense>
+        (actions) => (
+          <Suspense
+            fallback={
+              <pre tabIndex={0} aria-label={`${language} code block`}>
+                <code className={className}>{text}</code>
+              </pre>
+            }
+          >
+            <ResponseEnhanced
+              kind="code"
+              language={language}
+              text={text}
+              actions={actions}
+              filename={filename}
+            />
+          </Suspense>
+        )
       )}
     </ResponseContentBox>
   );
@@ -433,9 +444,7 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
           const labelPattern = /^ {0,3}(?:`{3,}|~{3,})writing\s+label="([^"\r\n]{1,49})"\s*$/i;
           const label = labelPattern.exec(firstLine)?.[1];
           if (label) child.data = { ...child.data, kovaWritingLabel: label };
-          const filename = /\b(?:filename|file)=(["'])(.*?)\1|\b(?:filename|file)=([^\s]+)/.exec(
-            firstLine,
-          );
+          const filename = fenceFilename(firstLine);
           if (filename) {
             const end = child.position?.end.offset;
             const raw = start === undefined || end === undefined ? "" : source.slice(start, end);
@@ -443,7 +452,7 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
             const lastLine = raw.trimEnd().split("\n").pop() ?? "";
             child.data = {
               ...child.data,
-              kovaCodeFilename: safeOutputFilename(filename[2] || filename[3]),
+              kovaCodeFilename: filename,
               // An unclosed fence is a file still being written by a streaming reply.
               kovaCodeComplete: Boolean(
                 fence &&
@@ -481,6 +490,7 @@ type MarkdownActions = {
   onOpenFile?: (file: ResponseFile, trigger: HTMLButtonElement) => void;
   activeFileName?: string;
   fileInterrupted?: boolean;
+  fileRequest?: string;
   sources?: ResponseSource[];
   onSourceClick?: (sourceId: string, trigger: HTMLButtonElement) => void;
   onSaveImage?: (src: string, title: string) => Promise<void>;
@@ -620,6 +630,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
   onOpenFile,
   activeFileName,
   fileInterrupted,
+  fileRequest,
 }: MarkdownActions & {
   children: string;
   boxLongProse?: boolean;
@@ -633,6 +644,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
       onOpenFile,
       activeFileName,
       fileInterrupted,
+      fileRequest,
     }),
     [
       sources,
@@ -642,6 +654,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
       onOpenFile,
       activeFileName,
       fileInterrupted,
+      fileRequest,
     ],
   );
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -1149,6 +1149,15 @@ function VectorField({ spec, colors }: Props) {
 function ThreeD({ spec, type, colors }: Props) {
   const [yaw, setYaw] = useState(0.7);
   const [pitch, setPitch] = useState(0.45);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [inspection, setInspection] = useState<string>();
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const zoomId = useId();
+  const bufferZoom = (factor: number) =>
+    setZoom((previous) => Math.min(3, Math.max(0.5, previous * factor)));
+  const rotate = (amount: number) =>
+    setYaw((previous) => Math.atan2(Math.sin(previous + amount), Math.cos(previous + amount)));
   const yawId = useId();
   const pitchId = useId();
   const rows = spec.data.filter((row) =>
@@ -1156,7 +1165,9 @@ function ThreeD({ spec, type, colors }: Props) {
   );
   const nx = normaliser(rows.map((row) => Number(row.x)));
   const ny = normaliser(rows.map((row) => Number(row.y)));
-  const nz = normaliser(rows.map((row) => Number(row.z)));
+  const nz = normaliser(
+    rows.flatMap((row) => (type === "bar-3d" ? [0, Number(row.z)] : [Number(row.z)])),
+  );
   const zs = rows.map((row) => Number(row.z));
   const zmin = Math.min(...zs);
   const zmax = Math.max(...zs);
@@ -1164,7 +1175,8 @@ function ThreeD({ spec, type, colors }: Props) {
     const p = project3d([nx(x), ny(y), nz(z)], yaw, pitch);
     return { x: 310 + p.x * 360, y: 170 + p.y * 300, depth: p.depth };
   };
-  const grid = type === "scatter-3d" ? null : gridFromRows(spec.data);
+  const mesh = type === "mesh" || type === "wireframe";
+  const grid = type === "surface" || mesh ? gridFromRows(spec.data) : null;
   const cube = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].map((b) => [a, b] as const));
   const axisEdges: [[number, number, number], [number, number, number]][] = [
     ...cube.map(
@@ -1220,10 +1232,69 @@ function ThreeD({ spec, type, colors }: Props) {
       <path
         key={quad.key}
         d={`M${quad.corners.map((c) => `${c.x} ${c.y}`).join("L")}Z`}
-        fill={type === "mesh" ? "none" : shade(quad.zAvg)}
-        stroke={type === "mesh" ? colors[0] : "var(--card)"}
+        fill={mesh ? "none" : shade(quad.zAvg)}
+        stroke={mesh ? colors[0] : "var(--background)"}
         strokeWidth={0.6}
-      />
+        onClick={() => setInspection(`Average z: ${quad.zAvg}`)}
+      >
+        <title>{`Average z: ${quad.zAvg}`}</title>
+      </path>
+    ));
+  } else if (type === "bar-3d") {
+    const halfWidth = Math.min(0.045, 0.35 / Math.sqrt(rows.length));
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const;
+    const faces = [
+      [4, 5, 6, 7],
+      [0, 1, 5, 4],
+      [1, 2, 6, 5],
+      [2, 3, 7, 6],
+      [3, 0, 4, 7],
+    ];
+    const polygons = rows
+      .flatMap((row, index) => {
+        const z = Number(row.z);
+        const points = [nz(0), nz(z)].flatMap((height) =>
+          corners.map(([dx, dy]) => {
+            const projected = project3d(
+              [nx(Number(row.x)) + dx * halfWidth, ny(Number(row.y)) + dy * halfWidth, height],
+              yaw,
+              pitch,
+            );
+            return {
+              x: 310 + projected.x * 360,
+              y: 170 + projected.y * 300,
+              depth: projected.depth,
+            };
+          }),
+        );
+        return faces.map((face, side) => {
+          const vertices = face.map((vertex) => points[vertex]);
+          return {
+            key: `${index}-${side}`,
+            points: vertices.map(({ x, y }) => `${x},${y}`).join(" "),
+            depth: vertices.reduce((sum, vertex) => sum + vertex.depth, 0) / 4,
+            value: z,
+            detail: `x ${row.x}, y ${row.y}, z ${row.z}`,
+          };
+        });
+      })
+      .sort((a, b) => a.depth - b.depth);
+    marks = polygons.map((face) => (
+      <polygon
+        key={face.key}
+        points={face.points}
+        fill={shade(face.value)}
+        stroke={colors[0]}
+        strokeWidth={0.65}
+        onClick={() => setInspection(face.detail)}
+      >
+        <title>{face.detail}</title>
+      </polygon>
     ));
   } else {
     marks = rows
@@ -1241,6 +1312,7 @@ function ThreeD({ spec, type, colors }: Props) {
           r={4}
           fill={shade(Number(point.row.z))}
           stroke={colors[0]}
+          onClick={() => setInspection(`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}`)}
         >
           <title>{`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}`}</title>
         </circle>
@@ -1250,41 +1322,121 @@ function ThreeD({ spec, type, colors }: Props) {
     <div dir="ltr" className="kova-chart-extra">
       <svg
         viewBox="0 0 620 340"
-        className="block h-auto w-full"
+        className="block h-auto w-full touch-none"
         role="img"
-        aria-label={`${type === "scatter-3d" ? "3-D scatter" : type === "mesh" ? "3-D mesh" : "3-D surface"} plot`}
+        aria-label={`Interactive 3-D plot: ${type}`}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        }}
+        onPointerMove={(event) => {
+          const previous = pointers.current.get(event.pointerId);
+          if (!previous) return;
+          const dx = event.clientX - previous.x;
+          const dy = event.clientY - previous.y;
+          if (!dx && !dy) return;
+          if (event.pointerType === "mouse" && event.buttons === 0) {
+            pointers.current.delete(event.pointerId);
+            return;
+          }
+          event.currentTarget.setPointerCapture(event.pointerId);
+          const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (other || event.shiftKey) {
+            const scale = 620 / Math.max(1, event.currentTarget.clientWidth);
+            const distance = other ? Math.hypot(previous.x - other.x, previous.y - other.y) : 0;
+            if (other && distance > 8)
+              bufferZoom(Math.hypot(event.clientX - other.x, event.clientY - other.y) / distance);
+            const panScale = other ? scale / 2 : scale;
+            setPan((offset) => ({
+              x: Math.max(-270, Math.min(270, offset.x + dx * panScale)),
+              y: Math.max(-140, Math.min(140, offset.y + dy * panScale)),
+            }));
+          } else {
+            rotate(dx * 0.012);
+            setPitch((angle) => Math.max(0, Math.min(1.4, angle + dy * 0.01)));
+          }
+        }}
+        onPointerUp={(event) => pointers.current.delete(event.pointerId)}
+        onPointerCancel={(event) => pointers.current.delete(event.pointerId)}
+        onLostPointerCapture={(event) => pointers.current.delete(event.pointerId)}
       >
-        {axisEdges.map(([a, b], index) => {
-          const p = raw(a);
-          const q = raw(b);
-          return (
-            <line
-              key={index}
-              x1={p.x}
-              y1={p.y}
-              x2={q.x}
-              y2={q.y}
-              stroke="var(--border)"
-              strokeDasharray="2 4"
+        <g
+          transform={`translate(${310 + pan.x} ${170 + pan.y}) scale(${zoom}) translate(-310 -170)`}
+        >
+          {axisEdges.map(([a, b], index) => {
+            const p = raw(a);
+            const q = raw(b);
+            return (
+              <line
+                key={index}
+                x1={p.x}
+                y1={p.y}
+                x2={q.x}
+                y2={q.y}
+                stroke="var(--border)"
+                strokeDasharray="2 4"
+              />
+            );
+          })}
+          {type === "line-3d" && (
+            <polyline
+              fill="none"
+              stroke={colors[0]}
+              strokeWidth={2}
+              points={rows
+                .map((row) => {
+                  const { x, y } = toScreen(Number(row.x), Number(row.y), Number(row.z));
+                  return `${x},${y}`;
+                })
+                .join(" ")}
             />
-          );
-        })}
-        {marks}
-        {(["x", "y", "z"] as const).map((axis, index) => {
-          const end: [number, number, number] = [
-            index === 0 ? 0.6 : -0.5,
-            index === 1 ? 0.6 : -0.5,
-            index === 2 ? 0.6 : -0.5,
-          ];
-          const p = raw(end);
-          return (
-            <text key={axis} x={p.x} y={p.y} fontSize="12" fill="var(--muted-foreground)">
-              {axis}
-            </text>
-          );
-        })}
+          )}
+          {marks}
+          {(["x", "y", "z"] as const).map((axis, index) => {
+            const end: [number, number, number] = [
+              index === 0 ? 0.6 : -0.5,
+              index === 1 ? 0.6 : -0.5,
+              index === 2 ? 0.6 : -0.5,
+            ];
+            const p = raw(end);
+            return (
+              <text key={axis} x={p.x} y={p.y} fontSize="12" fill="var(--muted-foreground)">
+                {axis}
+              </text>
+            );
+          })}
+        </g>
       </svg>
+      <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
+        {inspection}
+      </p>
       <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <label htmlFor={zoomId} className="flex items-center gap-2">
+          Zoom
+          <input
+            id={zoomId}
+            type="range"
+            min={0.5}
+            max={3}
+            step={0.05}
+            value={zoom}
+            onChange={(event) => setZoom(Number(event.target.value))}
+          />
+        </label>
+        <button
+          type="button"
+          className="rounded-md px-2 py-1 hover:bg-accent"
+          onClick={() => {
+            setYaw(0.7);
+            setPitch(0.45);
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+            setInspection(undefined);
+          }}
+        >
+          Reset view
+        </button>
         <label htmlFor={yawId} className="flex items-center gap-2">
           Rotate
           <input
@@ -1565,6 +1717,9 @@ export function ChatChartExtra(props: Props) {
       case "surface":
       case "mesh":
       case "scatter-3d":
+      case "line-3d":
+      case "bar-3d":
+      case "wireframe":
         return <ThreeD {...props} />;
       case "choropleth":
       case "point-map":

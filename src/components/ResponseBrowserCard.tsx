@@ -70,11 +70,13 @@ export function ResponseBrowserCard({
   ownerId,
   chatId,
   messageId,
+  handoff,
 }: {
   activities?: Activity[];
   ownerId: string;
   chatId?: string | null;
   messageId: string;
+  handoff?: boolean;
 }) {
   const live = useSyncExternalStore(
     subscribeToLiveBrowserActivity,
@@ -120,6 +122,11 @@ export function ResponseBrowserCard({
 
   return (
     <div className="my-3">
+      {handoff && (
+        <p className="mb-2 text-sm">
+          Click <strong>Open cloud browser</strong> to take control of the tab.
+        </p>
+      )}
       <button
         ref={trigger}
         type="button"

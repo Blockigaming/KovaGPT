@@ -113,6 +113,40 @@ export type MemoryGameBlock = StudyDeck & {
   pairs: { first: string; second: string }[];
 };
 export type SpeechBlock = StudyDeck & { type: "speech"; script: string };
+type WidgetItem = { label: string; detail?: string; value?: number };
+export type LocalWidgetBlock = StudyDeck & { type: "widget" } & (
+    | {
+        mode: "checklist" | "tabs" | "accordion" | "metrics" | "progress" | "poll";
+        items: WidgetItem[];
+      }
+    | { mode: "timer"; seconds: number }
+    | { mode: "stopwatch" }
+    | {
+        mode: "calculator";
+        inputs: Array<InteractiveField & { default: number }>;
+        results: Array<{ label: string; tokens: (string | number)[]; unit?: string }>;
+      }
+  );
+export function evaluateInteractiveCalculation(
+  tokens: (string | number)[],
+  values: Record<string, number>,
+): number | null;
+export type GraphicBlock = StudyDeck & {
+  type: "graphic";
+  width: number;
+  height: number;
+  layers: Array<{
+    label: string;
+    color?: string;
+    marks: Array<
+      { label?: string } & (
+        | { kind: "path"; d: string; fill?: boolean }
+        | { kind: "circle"; x: number; y: number; r: number }
+        | { kind: "text"; x: number; y: number; text: string }
+      )
+    >;
+  }>;
+};
 export type InteractiveBlock =
   | InteractiveForm
   | InteractiveTable
@@ -123,7 +157,9 @@ export type InteractiveBlock =
   | PatternBlock
   | FileBundleBlock
   | MemoryGameBlock
-  | SpeechBlock;
+  | SpeechBlock
+  | LocalWidgetBlock
+  | GraphicBlock;
 export type FormValue = string | number | boolean | string[];
 export type FormValues = Record<string, FormValue>;
 export type InteractiveSubmission = {

@@ -322,7 +322,7 @@
   padding: 8px 14px;
   min-height: 38px;
   border-radius: 999px;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: 13px;
   transition:
     background 0.15s,
@@ -338,7 +338,7 @@
   background: var(--accent);
 }
 .kova-composer-tray-action:disabled {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 .kova-composer-tray-preferences {
   margin-left: auto;
@@ -1602,6 +1602,9 @@
 @media (min-width: 1024px) {
   .kova-assistant .kova-desktop-recent-work button {
     background: var(--assistant-canvas);
+  }
+  .kova-assistant .kova-empty-composer .kova-composer-tray {
+    background: color-mix(in oklab, var(--foreground) 7%, var(--assistant-canvas));
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
     background: var(--accent);

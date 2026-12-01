@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CornerDownRight } from "@/components/ui/product-icons";
 import type { Conversation } from "@/lib/chat-store";
 import { homePromptSuggestions } from "@/lib/home-prompt-autocomplete.mjs";
 import { useComposerPluginConnections } from "./ComposerPluginList";
@@ -19,6 +20,8 @@ export default function HomePromptAutocomplete({
   onPick: (draft: string) => void;
 }) {
   const [desktop, setDesktop] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState(0);
   type MemoryTitles = { owner: string; titles: { title: string }[] };
   const [memory, setMemory] = useState<MemoryTitles | null>(null);
   useEffect(() => {
@@ -84,10 +87,33 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  if (!desktop || !suggestions.length) return null;
+  const visible = desktop && suggestions.length > 0;
+  useEffect(() => {
+    const list = listRef.current;
+    const home = list?.closest(".kova-empty-chat");
+    const column = list?.parentElement;
+    if (!visible || !list || !home || !column) return;
+    const measure = () => {
+      const bottom = Math.min(home.getBoundingClientRect().bottom, window.innerHeight);
+      const rowHeight = Number.parseFloat(getComputedStyle(list).getPropertyValue("--row-height"));
+      setFit(Math.max(0, Math.floor((bottom - list.getBoundingClientRect().top - 8) / rowHeight)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(home);
+    observer.observe(column);
+    window.addEventListener("resize", measure);
+    home.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      home.removeEventListener("scroll", measure);
+    };
+  }, [visible]);
+  if (!visible) return null;
   return (
-    <ul className="kova-home-autocomplete" aria-label="Prompt suggestions">
-      {suggestions.map((suggestion) => (
+    <ul ref={listRef} className="kova-home-autocomplete" aria-label="Prompt suggestions">
+      {suggestions.slice(0, fit).map((suggestion) => (
         <li key={suggestion}>
           <button
             type="button"
@@ -102,8 +128,11 @@ export default function HomePromptAutocomplete({
               });
             }}
           >
-            <span>{suggestion.slice(0, draft.trimEnd().length)}</span>
-            {suggestion.slice(draft.trimEnd().length)}
+            <span className="kova-home-autocomplete-label">
+              <span>{suggestion.slice(0, draft.trimEnd().length)}</span>
+              {suggestion.slice(draft.trimEnd().length)}
+            </span>
+            <CornerDownRight aria-hidden="true" />
           </button>
         </li>
       ))}

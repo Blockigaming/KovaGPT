@@ -12,6 +12,15 @@ const DEFAULTS = [
   "Summarize the main points",
   "Write a clear project outline",
   "Create a practice quiz",
+  "Create a chart from my data",
+  "Create a weekly schedule",
+  "Write a professional email",
+  "Write a Python script",
+  "Build a simple website",
+  "Make a study guide",
+  "Explain how this works",
+  "What time is it right now?",
+  "Can you help me review this?",
   "Compare the options",
 ];
 const PLUGIN_PROMPTS = {
@@ -71,6 +80,16 @@ export function homePromptSuggestions(draft, conversations = [], memories = [], 
     for (const prompt of PLUGIN_PROMPTS[id]) add(prompt, 45);
   }
   for (const prompt of DEFAULTS) add(prompt, 1);
+  if (candidates.size === 0 && /[\p{L}\p{N}]$/u.test(prefix)) {
+    const continuations = /^(?:how|why|what|when|where|explain|tell|help|compare)\s+.+/iu.test(
+      prefix,
+    )
+      ? ["with an example", "in simple terms", "step by step"]
+      : /^(?:create|make|build|write|draft|design|generate|plan)\s+.+/iu.test(prefix)
+        ? ["with clear examples", "that I can customize", "with a simple layout"]
+        : [];
+    for (const ending of continuations) add(`${prefix} ${ending}`, 0);
+  }
   return [...candidates.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, 5)

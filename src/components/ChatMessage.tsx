@@ -150,6 +150,7 @@ function cleanAssistantText(text: string): string {
 
 function ChatMessageInner({
   message: originalMessage,
+  fileRequest,
   streaming: generating,
   voiceReveal,
   onFollowUp,
@@ -174,6 +175,7 @@ function ChatMessageInner({
   showAdvertisement = false,
 }: {
   message: Message;
+  fileRequest?: string;
   showAdvertisement?: boolean;
   streaming?: boolean;
   voiceReveal?: { ownerId: string; chatId: string; messageId: string; fraction: number } | null;
@@ -565,8 +567,8 @@ function ChatMessageInner({
   // (including malformed or still-streaming blocks) stays ordinary markdown.
   const submitInteractive = onFollowUp ?? undefined;
   const responseFiles = useMemo(
-    () => (isUser ? [] : extractResponseFiles(message.content)),
-    [isUser, message.content],
+    () => (isUser ? [] : extractResponseFiles(message.content, fileRequest)),
+    [isUser, message.content, fileRequest],
   );
   const openFile = useCallback(
     (file: ResponseFile, trigger?: HTMLElement) => {
@@ -596,6 +598,7 @@ function ChatMessageInner({
         key={k}
         onOpenFile={onOpenResult ? openFile : undefined}
         fileInterrupted={!streaming}
+        fileRequest={fileRequest}
         sources={message.sources}
         onSourceClick={openSource}
         onSaveImage={saveResponseImage}
@@ -1120,6 +1123,12 @@ function ChatMessageInner({
                   ownerId={userKey}
                   chatId={chatId}
                   messageId={message.id}
+                  handoff={
+                    !streaming &&
+                    /\b(?:sign[ -]?in|log[ -]?in|take (?:over|control)|manual approval)\b/i.test(
+                      cleanedResponse,
+                    )
+                  }
                 />
               </Suspense>
             )}

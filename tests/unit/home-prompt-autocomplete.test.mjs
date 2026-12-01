@@ -40,3 +40,12 @@ test("empty and sensitive drafts stay quiet and unconnected apps are not suggest
   assert.deepEqual(homePromptSuggestions("Find my documents in OneDrive"), []);
   assert.deepEqual(homePromptSuggestions("unrelated text", history), []);
 });
+
+test("longer drafts can keep a literal completion or extend a new topic", () => {
+  assert.ok(homePromptSuggestions("Create a practice qu").includes("Create a practice quiz"));
+  const custom = "explain thermal inertia";
+  const suggestions = homePromptSuggestions(custom);
+  assert.ok(suggestions.length > 0);
+  assert.ok(suggestions.every((suggestion) => suggestion.startsWith(custom + " ")));
+  assert.deepEqual(homePromptSuggestions("explain my password"), []);
+});

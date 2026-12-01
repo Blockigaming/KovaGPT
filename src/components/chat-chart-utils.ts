@@ -65,6 +65,9 @@ export const EXTRA_CHART_TYPES = [
   "surface",
   "mesh",
   "scatter-3d",
+  "line-3d",
+  "bar-3d",
+  "wireframe",
   "vector-field",
   "choropleth",
   "point-map",
@@ -137,8 +140,11 @@ export function extraChartFits(spec: ChartSpec): boolean {
     case "contour":
     case "surface":
     case "mesh":
+    case "wireframe":
       return !!gridFromRows(rows);
     case "scatter-3d":
+    case "line-3d":
+    case "bar-3d":
       return all(["x", "y", "z"]);
     case "vector-field":
       return all(["x", "y", "dx", "dy"]);

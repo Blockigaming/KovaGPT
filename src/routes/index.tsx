@@ -1,3 +1,4 @@
+import { getLocalization } from "@/lib/localization";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
@@ -771,6 +772,25 @@ function KovaGPT() {
     setPaneRatio(Math.max(minimum, Math.min(1 - minimum, next)));
   };
   const needsWorkspaceWidth = Boolean(result);
+  const fullHeightFile = Boolean(result?.file && wideResult);
+  useLayoutEffect(() => {
+    if (!fullHeightFile) return;
+    const workspace = workspaceRef.current;
+    const main = workspace?.parentElement;
+    if (!workspace || !main) return;
+    const measure = () => {
+      const top = workspace.getBoundingClientRect().top - main.getBoundingClientRect().top;
+      workspace.style.setProperty("--file-header-offset", `${Math.max(0, top)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    observer.observe(main);
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty("--file-header-offset");
+    };
+  }, [fullHeightFile]);
   useLayoutEffect(() => {
     const element = workspaceRef.current;
     if (!element || !needsWorkspaceWidth) return;
@@ -1276,7 +1296,11 @@ function KovaGPT() {
       return;
     // A file the reply just made opens in the side preview, replacing an earlier file
     // preview but never another kind of result. Narrow layouts keep the tap-to-open card.
-    const fileResult = latestFileResult(latest);
+    const previous = active?.messages.at(-2);
+    const fileResult = latestFileResult(
+      latest,
+      previous?.role === "user" ? previous.content : undefined,
+    );
     if (fileResult) {
       if (
         (workspaceRef.current?.clientWidth ?? 0) >= 1000 &&
@@ -2173,7 +2197,10 @@ function KovaGPT() {
               tier,
               Boolean(voiceRequest),
             )),
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            timezone: new Intl.DateTimeFormat(undefined, {
+              timeZone:
+                getLocalization().timeZone === "auto" ? undefined : getLocalization().timeZone,
+            }).resolvedOptions().timeZone,
             locale: safeLocale(),
           }),
           signal: controller.signal,
@@ -2924,6 +2951,7 @@ function KovaGPT() {
       <ChatMessage
         key={m.id}
         message={m}
+        fileRequest={priorUser?.content}
         voiceReveal={composerVoiceMode === "voice" ? voiceReveal : null}
         showAdvertisement={isLastAssistant}
         chatId={active.id}
@@ -3282,7 +3310,7 @@ function KovaGPT() {
           isStreaming={isStreaming}
           clearWorkflowSkill={clearWorkflowSkill}
           freeOfferButton={freeOfferButton}
-          actions={conversationActions()}
+          actions={fullHeightFile ? null : conversationActions()}
           tempChat={tempChat}
           tempChatConfirmed={tempChatConfirmed}
           onOpenSidebar={(event) => {
@@ -3424,6 +3452,7 @@ function KovaGPT() {
           ref={workspaceRef}
           className={`spec400-chat-workspace${result ? " has-result" : ""}`}
           data-split={Boolean(result && wideResult)}
+          data-full-height-file={fullHeightFile || undefined}
           style={
             {
               "--attachment-chat-width": `${attachmentPaneRatio}fr`,
