@@ -13,3 +13,8 @@ runs the existing browser matrix without an OpenAI credential.
   A passing comparison is not a substitute for passing the functional assertions.
 
 The reporter suggests where to look. It does not generate patches or merge or deploy changes.
+
+The offline WebKit 390 proof uses the real Settings Appearance page, a deliberate test-only
+spacing fault, and a deterministic proposal instead of a hosted model. Its three PNGs
+(`repair-before.png`, `repair-diff.png`, and `repair-after.png`) are a demonstration of the
+evidence flow, not a detected production bug or an approved visual baseline.

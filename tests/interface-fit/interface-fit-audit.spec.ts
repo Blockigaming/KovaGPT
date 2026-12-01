@@ -1,5 +1,8 @@
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import sharp from "sharp";
+import { proposeUiRepair } from "../../scripts/ci/ui-repair-proposal.mjs";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { fixture } from "../e2e/actual-app-fixture";
@@ -61,6 +64,29 @@ async function captureVisualEvidence(page: Page, info: TestInfo, name: string, s
     path,
     contentType: "image/png",
   });
+}
+
+async function screenshotDifference(reference: Buffer, current: Buffer) {
+  const load = (image: Buffer) =>
+    sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const [before, after] = await Promise.all([load(reference), load(current)]);
+  const { width, height } = before.info;
+  expect([after.info.width, after.info.height]).toEqual([width, height]);
+  const diff = Buffer.from(after.data);
+  let changed = 0;
+  for (let index = 0; index < diff.length; index += 4) {
+    const delta = Math.max(
+      Math.abs(before.data[index] - after.data[index]),
+      Math.abs(before.data[index + 1] - after.data[index + 1]),
+      Math.abs(before.data[index + 2] - after.data[index + 2]),
+    );
+    if (delta > 16) {
+      changed++;
+      diff.set([255, 40, 80, 255], index);
+    }
+  }
+  const image = await sharp(diff, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  return { changed, image };
 }
 
 function watchErrors(page: Page) {
@@ -381,6 +407,75 @@ if (scope === "public") {
       });
     }
   }
+
+  test("offline Settings repair captures before, diff, and after", async ({ page }, info) => {
+    test.skip(info.project.name !== "webkit-390");
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/?settings=appearance", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+
+    const panel = page.locator(".kova-settings-content");
+    const control = panel.getByRole("combobox", { name: "Interface font", exact: true });
+    await control.scrollIntoViewIfNeeded();
+    await control.click({ trial: true });
+    const row = panel.locator(".kova-preference-row").filter({ has: control });
+    await expect(row).toHaveCount(1);
+    const original = await row.evaluate((element) => element.getBoundingClientRect().height);
+    const shot = (path?: string) =>
+      panel.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+    const applyCss = async (css: string) => {
+      await row.evaluate((element, declarations) => {
+        (element as HTMLElement).style.cssText = declarations;
+      }, css);
+    };
+
+    const reference = await shot();
+    const normal = await row.evaluate((element) => (element as HTMLElement).style.cssText);
+    const broken = "padding-block: 64px !important;";
+    await applyCss(broken);
+    await expect
+      .poll(() => row.evaluate((element) => element.getBoundingClientRect().height))
+      .toBeGreaterThan(original + 40);
+    const beforePath = info.outputPath("repair-before.png");
+    const before = await shot(beforePath);
+    const difference = await screenshotDifference(reference, before);
+    expect(difference.changed).toBeGreaterThan(200);
+    const diffPath = info.outputPath("repair-diff.png");
+    await writeFile(diffPath, difference.image);
+    await info.attach("repair-before", { path: beforePath, contentType: "image/png" });
+    await info.attach("repair-diff", { path: diffPath, contentType: "image/png" });
+
+    const sourceSha = process.env.KOVA_REPAIR_SOURCE_SHA;
+    expect(sourceSha).toMatch(/^[0-9a-f]{40}$/);
+    const proposal = await proposeUiRepair({
+      enabled: true,
+      evidence: {
+        sourceSha,
+        test: info.title,
+        project: info.project.name,
+        path: "src/styles/settings-reference.css",
+        source: broken,
+        screenshot: before,
+      },
+      authorize: async () => true,
+      requestModel: async () => ({
+        reason: "Restore the row's normal spacing.",
+        before: broken,
+        after: normal,
+      }),
+    });
+    expect(proposal.status).toBe("proposed");
+    await applyCss(broken.replace(proposal.before, proposal.after));
+    await expect
+      .poll(() => row.evaluate((element) => element.getBoundingClientRect().height))
+      .toBeCloseTo(original, 1);
+    await control.click({ trial: true });
+    const afterPath = info.outputPath("repair-after.png");
+    const after = await shot(afterPath);
+    await info.attach("repair-after", { path: afterPath, contentType: "image/png" });
+    const restored = await screenshotDifference(reference, after);
+    expect(restored.changed).toBeLessThanOrEqual(difference.changed / 10);
+  });
 
   test("appearance controls reach both endpoints without clipped controls at enlarged UI size", async ({
     page,
