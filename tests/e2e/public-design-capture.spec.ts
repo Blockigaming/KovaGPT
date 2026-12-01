@@ -664,6 +664,7 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
     const drawer = page.getByRole("navigation", { name: "Mobile public navigation" });
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS("border-radius", "22px");
+    await expect(drawer).toHaveCSS("padding-bottom", "12px");
     await expect(drawer).toHaveCSS("border-top-width", "0px");
     await expect(drawer).toHaveCSS("border-bottom-width", "0px");
     await expect(drawer).toHaveCSS("border-left-width", "0px");
@@ -676,6 +677,10 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
     const bottomLaunch = drawer.getByRole("link", { name: "Open KovaGPT", exact: true });
     const bottomBounds = (await bottomLaunch.boundingBox())!;
     expect(bottomBounds.width).toBeGreaterThanOrEqual(drawerBounds.width - 12);
+    expect(drawerBounds.y + drawerBounds.height - bottomBounds.y - bottomBounds.height).toBeCloseTo(
+      12,
+      0,
+    );
     for (const name of ["About", "Features", "Learn", "Business", "Pricing", "Download", "Review"]) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
     }
