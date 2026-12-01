@@ -18,6 +18,10 @@
   display: none;
 }
 
+dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
+  display: block;
+}
+
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   :root {
     --background: #ffffff;
@@ -112,8 +116,14 @@
       display: block;
     }
 
-    [data-kova-entry-fallback] > :is(aside, section) {
+    .kova-startup-header,
+    .kova-startup-prompt {
       display: none;
+    }
+
+    .kova-startup-mobile-header,
+    .kova-startup-prompt-bar {
+      display: block;
     }
 
     .kova-home-composer-placeholder .spec400-composer-toolbar {

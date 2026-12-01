@@ -1,4 +1,3 @@
-import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 import { Button } from "@/components/ui/button";
 // Auth shim backed by Supabase auth.
 //
@@ -148,7 +147,7 @@ function AuthAuthorityGate({
       ref={dialog}
       aria-label="Checking account"
       data-kova-entry-pending={showPhonePending ? "" : undefined}
-      className="fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none border-0 bg-background p-0 text-foreground backdrop:bg-background"
+      className="kova-auth-authority-loading fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none border-0 bg-background p-0 text-foreground backdrop:bg-background"
       onCancel={(event) => event.preventDefault()}
     >
       <div
@@ -158,9 +157,7 @@ function AuthAuthorityGate({
         aria-hidden="true"
       >
         {showPhonePending ? (
-          <section className="flex min-w-0 flex-1 flex-col">
-            <ChatLoadingIndicator transcript />
-          </section>
+          <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
         ) : (
           <>
             <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 md:block">
@@ -169,14 +166,12 @@ function AuthAuthorityGate({
                 <div key={item} className="mb-4 h-9 animate-pulse rounded-xl bg-muted" />
               ))}
             </aside>
-            <section className="flex min-w-0 flex-1 flex-col justify-end p-6">
-              <div className="mx-auto mb-6 h-32 w-full max-w-3xl animate-pulse rounded-3xl border border-border bg-muted/30" />
+            <section className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+              <span className="kova-loading-bar w-40" />
+              <span className="kova-loading-bar w-64 max-w-full" />
             </section>
           </>
         )}
-        {showPhonePending ? (
-          <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
-        ) : null}
       </div>
     </dialog>
   );

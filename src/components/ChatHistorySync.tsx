@@ -197,7 +197,12 @@ export function ChatHistorySyncRuntime() {
         view.ready = true;
         notifyChatHistoryChanged(ownerId, "cloud");
       } catch {
-        // The read-only tab has no unsaved writes. Retry on its next refresh.
+        // This tab is only reading a cache, not saving drafts. A transient
+        // read failure must not overwrite the active writer's recovery state.
+        if (!lifetime.signal.aborted && !controller && !view.writable) {
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => void readOnlyRefresh(), 1000);
+        }
       }
     };
     const requestWriter = () => {
@@ -253,7 +258,7 @@ export function ChatHistorySyncRuntime() {
           () => void tick(),
           Math.max(
             writer.retryDelay,
-            current.pending || !writer.getState()?.complete ? 1200 : 15000,
+            writer.dirty || current.pending || !writer.getState()?.complete ? 1200 : 15000,
           ),
         );
     };

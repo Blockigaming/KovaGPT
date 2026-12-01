@@ -602,8 +602,13 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  await page.getByRole("textbox", { name: "Message KovaGPT", exact: true }).fill("Open browser");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill("Open browser");
+  await expect(input).toHaveValue("Open browser");
+  const send = page.getByRole("button", { name: "Send message", exact: true });
+  await expect(send).toBeEnabled();
+  await send.click();
   const card = page.locator(".kova-response-browser-card");
   await expect(card).toBeVisible();
   await expect(card).toHaveAccessibleName("Open cloud browser");
