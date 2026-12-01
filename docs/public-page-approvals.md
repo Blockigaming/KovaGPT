@@ -6,8 +6,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | ---------------------------- | ---------------- | -------------------------------- | ------------------------ | ---------- |
 | 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                 | Pending    |
 | 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                 | Pending    |
-| 003 — KovaGPT Service Status | /status          | Approved                         | Pending — current        | Pending    |
-| 004 — Privacy Policy         | /privacy         | Approved                         | Pending                  | Pending    |
+| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                 | Pending    |
+| 004 — Privacy Policy         | /privacy         | Approved                         | Pending — current        | Pending    |
 | 005 — Terms of Service       | /terms           | Approved                         | Pending                  | Pending    |
 | 006 — Refund Policy          | /refund          | Approved                         | Pending                  | Pending    |
 | 007 — Legal and policies     | /legal           | Approved                         | Pending                  | Pending    |
@@ -111,3 +111,7 @@ Page 002 expanded-answer spacing: increase the top padding of the answer region 
 ## Page 002 approval and Page 003 review
 
 The owner approved Page 002 after reviewing the 18px expanded-answer top padding and requested advancing. Record final visual approval, not production approval. Page 003 Service Status is now the active interaction review. Preserve the existing status design and truthful liveness-only scope; show real health responses, pending/retry states and controlled network failure, the health endpoint destination, both Help Center and Contact support links, and applicable desktop hover states. Reuse previously approved common navigation and footer. Do not move to Page 004 without explicit approval.
+
+## Page 003 approval and Page 004 review
+
+The owner approved Page 003's Service Status visual design. Record that approval independently of the pending integrated navigation and release checks. Page 004 Privacy Policy is the active review. Preserve all policy language and dates; review only presentation, contents navigation, scroll tracking, links, footer and keyboard interactions. Previously approved common controls remain accepted. Do not advance to Page 005 without explicit approval.
