@@ -38,10 +38,13 @@ test("reports failures outside Settings and keeps real screenshot references", (
         test: "Library controls stay visible",
         project: "webkit-390",
         source: "library.spec.ts:12",
+        suggestedFix:
+          "Inspect the first failing assertion and trace before changing the affected control.",
         screenshots: ["test-results/before.png"],
       },
     ],
     needsTriage: 0,
+    pendingBaselines: 0,
   });
 });
 
@@ -56,5 +59,32 @@ test("separates infrastructure errors and ignores known, flaky, and skipped case
       outcome(failed, "expected", "failed"),
     ),
   );
-  assert.deepEqual(result, { candidates: [], needsTriage: 2 });
+  assert.deepEqual(result, { candidates: [], needsTriage: 2, pendingBaselines: 0 });
+});
+
+test("counts unapproved screenshots without claiming a regression", () => {
+  const pending = {
+    ...outcome({ status: "passed" }, "expected"),
+    annotations: [{ type: "visual-baseline-missing" }],
+  };
+  assert.deepEqual(collectRepairCandidates(report(pending)), {
+    candidates: [],
+    needsTriage: 0,
+    pendingBaselines: 1,
+  });
+});
+
+test("suggests a visual fix and retains comparison evidence", () => {
+  const visual = {
+    ...failed,
+    errors: [{ message: "Error: expect(page).toHaveScreenshot() failed" }],
+    attachments: ["expected", "actual", "diff"].map((name) => ({
+      contentType: "image/png",
+      path: `${name}.png`,
+    })),
+  };
+  const { candidates } = collectRepairCandidates(report(outcome(visual)));
+  assert.equal(candidates.length, 1);
+  assert.match(candidates[0].suggestedFix, /Compare the diff/);
+  assert.deepEqual(candidates[0].screenshots, ["expected.png", "actual.png", "diff.png"]);
 });

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { fixture } from "../e2e/actual-app-fixture";
@@ -37,6 +38,30 @@ const workspaceRoutes = [
     "family",
   ].map((section) => `/settings/${section}`),
 ];
+
+async function captureVisualEvidence(page: Page, info: TestInfo, name: string, seed: boolean) {
+  const baseline = info.snapshotPath(name, { kind: "screenshot" });
+  const hasBaseline = existsSync(baseline);
+  if (!hasBaseline && (!seed || !/-(390|1440)$/.test(info.project.name))) return;
+
+  if (hasBaseline) {
+    await expect(page).toHaveScreenshot(name, {
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+      maxDiffPixelRatio: 0.001,
+    });
+  } else {
+    info.annotations.push({ type: "visual-baseline-missing", description: name });
+  }
+
+  const path = info.outputPath(name);
+  await page.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+  await info.attach(hasBaseline ? "candidate-after" : "baseline-candidate", {
+    path,
+    contentType: "image/png",
+  });
+}
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -313,7 +338,7 @@ if (scope === "public") {
   });
 
   for (const theme of ["dark", "light"] as const) {
-    test(`${theme} repair probe: Workspace search popup stays reachable`, async ({ page }) => {
+    test(`${theme} repair probe: Workspace search popup stays usable`, async ({ page }, info) => {
       await coreFixture(page, theme, "plus");
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
@@ -325,6 +350,7 @@ if (scope === "public") {
       await expect(popup).toBeVisible();
       await expect(popup).toBeInViewport({ ratio: 0.99 });
       await expect(popup.getByRole("combobox")).toBeFocused();
+      await captureVisualEvidence(page, info, `${theme}-workspace-search.png`, true);
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
     });
@@ -343,11 +369,9 @@ if (scope === "public") {
         }
         await expectContained(page, route);
         expect(errors, `${route}: client exceptions`).toEqual([]);
-        if (["/", "/library", "/settings/appearance"].includes(route)) {
-          await page.screenshot({
-            path: info.outputPath(`${theme}-${route.replaceAll("/", "-") || "home"}.png`),
-          });
-        }
+        const name = route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
+        const seed = ["/", "/library", "/settings/appearance"].includes(route);
+        await captureVisualEvidence(page, info, `${theme}-${name}.png`, seed);
       });
     }
   }

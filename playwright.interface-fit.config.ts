@@ -25,6 +25,8 @@ export default defineConfig({
   globalTimeout: 1_500_000,
   workers: 3,
   retries: 0,
+  updateSnapshots: "none",
+  snapshotPathTemplate: "{testDir}/visual-baselines/{projectName}/{platform}/{arg}{ext}",
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [
     ["list"],
