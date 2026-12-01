@@ -32,6 +32,16 @@ test("reviewed public pages render in both themes with original branding", async
             await expect(heading).toHaveCSS("font-kerning", "normal");
             expect(await heading.evaluate((node) => getComputedStyle(node).fontFamily)).toContain("Kova DM Sans");
           }
+          if (route === "/refund" && width === 390) {
+            const launch = page.locator(".kova-public-header .kova-public-launch");
+            await expect(launch).toBeVisible();
+            await expect(launch).toHaveCSS("height", "38px");
+            await expect(launch).toHaveCSS("min-width", "104px");
+            const bounds = await launch.boundingBox();
+            expect(bounds).not.toBeNull();
+            expect(bounds!.width).toBeGreaterThanOrEqual(104);
+            expect(bounds!.height).toBeLessThan(44);
+          }
           const logo = page.locator(".kova-public-header img[src='/kova-logo.png']").first();
           await expect(logo).toBeVisible();
           await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

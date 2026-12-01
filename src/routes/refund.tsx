@@ -42,7 +42,7 @@ export const Route = createFileRoute("/refund")({
 function RefundPage() {
   return (
     <PublicShell fullWidthHeader decorativeMotion={false}>
-      <main id="main-content" tabIndex={-1} className="kova-privacy-page min-w-0 flex-1">
+      <main id="main-content" tabIndex={-1} className="kova-privacy-page kova-refund-page min-w-0 flex-1">
         <LegalDocHero
           eyebrow="KovaGPT legal"
           title="Refund Policy"
