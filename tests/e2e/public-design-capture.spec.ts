@@ -2,6 +2,10 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { waitForKovaHydration } from "./hydration";
 
+// Element-only evidence must not have the sticky header covering its middle.
+// The full viewport captures preserve the real sticky behavior.
+const sectionCaptureStyle = "[data-public-shell] .kova-public-header { position: static !important; }";
+
 test("reviewed public pages render in both themes with original branding", async ({ browser }) => {
   test.setTimeout(240_000);
   const evidence = "artifacts/public-design";
@@ -37,7 +41,11 @@ test("reviewed public pages render in both themes with original branding", async
           await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
           if (route === "/help" && width === 390) {
             const heading = main.getByRole("heading", { level: 1 });
-            await expect(heading).toHaveCSS("letter-spacing", "normal");
+            const kerning = await heading.evaluate((node) => {
+              const style = getComputedStyle(node);
+              return (Number.parseFloat(style.letterSpacing) || 0) / Number.parseFloat(style.fontSize);
+            });
+            expect(kerning).toBeCloseTo(0.005, 3);
             await expect(heading).toHaveCSS("font-kerning", "normal");
             expect(await heading.evaluate((node) => getComputedStyle(node).fontFamily)).toContain(
               "Kova DM Sans",
@@ -79,9 +87,13 @@ test("reviewed public pages render in both themes with original branding", async
             return failures;
           });
           const name = `${evidence}/review-${route.slice(1)}-${theme}-${width}`;
+          await page.evaluate(() => window.scrollTo(0, 0));
           await page.screenshot({ path: name + ".png", fullPage: true });
           await expect(page.getByText("Explore all pages", { exact: true })).toHaveCount(0);
-          await page.locator(".kova-public-footer").screenshot({ path: name + "-footer.png" });
+          await page.locator(".kova-public-footer").screenshot({
+            path: name + "-footer.png",
+            style: sectionCaptureStyle,
+          });
           if (problems.length) console.warn(route, theme, width, problems);
         }
       } finally {
@@ -835,8 +847,12 @@ for (const route of interactionRoutes) {
             if (target) await target.scrollIntoViewIfNeeded();
             const file = name + ".png";
             const options = { path: folder + "/" + file, animations: "disabled" as const };
-            if (target && scope === "element") await target.screenshot(options);
-            else await page.screenshot({ ...options, fullPage: scope === "full-page" });
+            if (target && scope === "element") {
+              await target.screenshot({ ...options, style: sectionCaptureStyle });
+            } else {
+              if (scope === "full-page") await page.evaluate(() => window.scrollTo(0, 0));
+              await page.screenshot({ ...options, fullPage: scope === "full-page" });
+            }
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
           const footer = await assertPublicFooter(page);
@@ -969,7 +985,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(footer.getByText("Explore all pages", { exact: true })).toHaveCount(0);
         await expect(nav).toBeVisible();
         await expect(footer).toHaveCSS("color-scheme", theme);
-        await footer.screenshot({ path: folder + "/01-default.png" });
+        await footer.screenshot({ path: folder + "/01-default.png", style: sectionCaptureStyle });
         const groups = [
           "Products",
           "Developers",
@@ -992,12 +1008,15 @@ for (const theme of ["light", "dark"] as const) {
             await expect(nav.locator('button[aria-expanded="true"]')).toHaveCount(1);
             const file =
               String(index + 2).padStart(2, "0") + "-" + name.toLowerCase().replaceAll(" ", "-");
-            await footer.screenshot({ path: folder + "/" + file + "-expanded.png" });
+            await footer.screenshot({
+              path: folder + "/" + file + "-expanded.png",
+              style: sectionCaptureStyle,
+            });
             await toggle.press("Enter");
             await expect(toggle).toHaveAttribute("aria-expanded", "false");
             await expect(links).toBeHidden();
           }
-          await footer.screenshot({ path: folder + "/08-collapsed.png" });
+          await footer.screenshot({ path: folder + "/08-collapsed.png", style: sectionCaptureStyle });
         }
         // Assert the direct canonical links for all seven approved pages.
         const destinations = [
