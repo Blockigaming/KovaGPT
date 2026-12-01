@@ -27,6 +27,9 @@ test("help expansion uses unique stable IDs, questions, and substantive answers"
     questions.add(normalize(faq.question));
     answers.add(normalize(faq.answer));
   }
-  assert.ok(HELP_EXPANSION.length >= 193);
+  assert.equal(
+    existing.filter((row) => row[1] !== "Local places").length + HELP_EXPANSION.length,
+    1000,
+  );
   assert.match(legacy, /\.\.\.HELP_EXPANSION/);
 });

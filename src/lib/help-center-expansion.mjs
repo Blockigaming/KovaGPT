@@ -6757,4 +6757,96 @@ export const HELP_EXPANSION = [
       "Identify the answer, feature, actual account eligibility and any service-readiness message. Ask Support to distinguish an incorrect article from a limited rollout or unavailable provider.",
     keywords: [],
   },
+  {
+    id: "help-guide-can-a-kova-use-pasted-text-when-its-files-tool-is-disabled",
+    category: "Chat & modes",
+    question: "Can a Kova use pasted text when its files tool is disabled?",
+    answer:
+      "The current attachment policy distinguishes pasted text from file attachments. Paste an authorized excerpt as message text if appropriate, while respecting the Kova's instructions and ordinary message limits.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-a-kova-s-saved-version-as-a-comparison-baseline",
+    category: "Chat & modes",
+    question: "How can I use a Kova's saved version as a comparison baseline?",
+    answer:
+      "Inspect the available version history and test the same representative prompts against the relevant versions. Compare the actual outputs and tool availability before deciding which configuration to retain.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-is-the-current-character-limit-for-a-stored-memory-note",
+    category: "Settings & memory",
+    question: "What is the current character limit for a stored memory note?",
+    answer:
+      "The current memory tier policy defines note character limits of 500 for Free, 1,000 for Plus and 1,500 for Pro. Review the actual note before saving and preserve longer reference material separately.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-project-knowledge-use-a-toml-configuration-file",
+    category: "Projects",
+    question: "Can project knowledge use a TOML configuration file?",
+    answer:
+      "The project file policy recognizes TOML as readable text. Remove secrets, provide the relevant application context, and ask for an explanation of the configuration rather than execution.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-upload-an-svg-as-a-project-image-by-renaming-it-to-png",
+    category: "Projects",
+    question: "Can I upload an SVG as a project image by renaming it to PNG?",
+    answer:
+      "No. Changing a file extension does not change its underlying format, and image validation checks actual file signatures. Export an authorized image in a genuinely supported format.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-kovagpt-analyze-the-formatting-of-a-spreadsheet-from-extracted-text-alone",
+    category: "Files & images",
+    question: "Can KovaGPT analyze the formatting of a spreadsheet from extracted text alone?",
+    answer:
+      "Text extraction can omit visual styling, conditional formatting and layout. Supply a relevant screenshot or describe the formatting, and verify details in the original workbook.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-verify-that-a-linked-source-supports-an-entire-paragraph-rather-than-only-one-sentence",
+    category: "Search & research",
+    question:
+      "How can I verify that a linked source supports an entire paragraph rather than only one sentence?",
+    answer:
+      "Break the paragraph into individual factual claims and inspect the source for each one. Add separate verified references or qualify claims that the original citation does not establish.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-can-a-connected-service-s-read-permission-be-used-to-prove-that-a-write-action-succeeded",
+    category: "Apps & integrations",
+    question:
+      "Can a connected service's read permission be used to prove that a write action succeeded?",
+    answer:
+      "No. Reading an item only establishes the accessible state returned by that service. Inspect the specific changed record and any confirmed action result before treating a write as complete.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-a-share-preview-prove-that-a-previously-distributed-link-is-still-valid",
+    category: "Library & sharing",
+    question: "Can a share preview prove that a previously distributed link is still valid?",
+    answer:
+      "A preview shows the selected content but is not proof that an earlier link remains active. Check the specific link and its status through the available sharing controls.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-a-kova-displays-a-version-conflict-during-editing",
+    category: "Troubleshooting",
+    question: "What should I do if a Kova displays a version conflict during editing?",
+    answer:
+      "Keep a copy of the intended configuration, reopen the current saved version, and compare changes before saving again. Avoid overwriting another edit without reviewing the difference.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-failed-memory-save-after-reviewing-and-confirming-a-note",
+    category: "Contact & support",
+    question: "How do I report a failed memory save after reviewing and confirming a note?",
+    answer:
+      "Include the exact error, whether the chat was temporary, and whether its current version was synchronized. Do not send the contents of a private memory note unless necessary and authorized.",
+    keywords: [],
+  },
 ];
