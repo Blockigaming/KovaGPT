@@ -1,0 +1,203 @@
+@font-face {
+  font-family: "Kova DM Sans";
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+[data-public-shell] .kova-status-heading {
+  font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.14;
+}
+
+.kova-status-panel {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+}
+
+.kova-status-summary,
+.kova-status-service {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.kova-status-summary {
+  border-bottom: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+}
+
+.kova-status-service + .kova-status-service {
+  border-top: 1px solid var(--border);
+}
+
+.kova-status-service {
+  justify-content: space-between;
+}
+
+.kova-status-indicator {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.kova-status-summary[data-state="responding"] .kova-status-indicator {
+  background: color-mix(in srgb, var(--status-success) 14%, var(--background));
+  color: var(--text-success);
+}
+
+.kova-status-summary[data-state="unverified"] .kova-status-indicator {
+  background: color-mix(in srgb, var(--status-warning) 16%, var(--background));
+  color: var(--text-warning);
+}
+
+.kova-status-service-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.kova-status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.kova-status-service-label[data-state="responding"] {
+  color: var(--text-success);
+}
+
+.kova-status-service-label[data-state="unverified"] {
+  color: var(--text-warning);
+}
+
+.kova-status-link,
+.kova-status-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.kova-status-link {
+  color: var(--muted-foreground);
+}
+
+.kova-status-action {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding-inline: 16px;
+  background: var(--background);
+}
+
+.kova-status-primary {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+.kova-status-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.kova-status-action:focus-visible,
+.kova-status-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+@media (max-width: 639px) {
+  .kova-status-summary,
+  .kova-status-service {
+    padding: 20px;
+  }
+
+  .kova-status-summary {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .kova-status-summary .kova-status-action {
+    width: 100%;
+  }
+
+  .kova-status-service {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]:has(.kova-service-status) :is(a[href], button:not(:disabled), summary) {
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      color 150ms,
+      border-color 150ms,
+      text-decoration-color 150ms,
+      box-shadow 150ms;
+  }
+
+  [data-public-shell]:has(.kova-service-status)
+    .kova-public-header
+    :is(a:not(.kova-public-launch), button:not(:disabled)):hover,
+  .kova-service-status .kova-status-link:hover,
+  .kova-service-status .kova-status-action:not(.kova-status-primary):hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  [data-public-shell]:has(.kova-service-status) .kova-public-launch:hover,
+  .kova-service-status .kova-status-primary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--foreground) 82%, var(--background));
+    color: var(--background);
+  }
+
+  .kova-service-status .kova-status-link:hover,
+  [data-public-shell]:has(.kova-service-status) .kova-public-footer a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has(.kova-service-status) .kova-public-footer a:hover {
+    color: #fff;
+  }
+
+  [data-public-shell]:has(.kova-service-status)
+    .kova-public-footer
+    :is(button:not(:disabled), summary):hover {
+    background: rgb(255 255 255 / 8%);
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell]:has(.kova-service-status) :is(a, button, summary) {
+    transition: none;
+  }
+}
