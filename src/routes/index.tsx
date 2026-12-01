@@ -449,7 +449,9 @@ function KovaGPT() {
     text: string;
     attachments: PendingAttachment[];
   } | null>(null);
-  useEffect(() => {
+  // Restore the destination draft before the enabled composer can receive input.
+  // A passive effect can overwrite a user's first keystrokes during startup.
+  useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     if (!principalReady || attachmentDraftPrincipalRef.current !== storagePrincipal) {
       attachmentDraftsRef.current.clear();

@@ -162,3 +162,15 @@ test("GitHub read requests count once even when saved branches repeat their acti
     [{ id: "github", count: 1 }],
   );
 });
+
+test("home draft restoration runs before the interactive composer is painted", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const start = route.indexOf("const temporaryDraftTransitionRef =");
+  const end = route.indexOf("const pending = pendingDraftLoadRef.current;", start);
+  assert.ok(start >= 0 && end > start);
+  const restore = route.slice(start, end);
+  assert.match(restore, /useLayoutEffect\(\(\) => \{/);
+  assert.match(restore, /text = loadDraft\(userKey, activeId\)/);
+  assert.match(restore, /setInput\(text\)/);
+  assert.ok(restore.indexOf("useLayoutEffect") < restore.indexOf("text = loadDraft"));
+});

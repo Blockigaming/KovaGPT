@@ -199,6 +199,7 @@ test("a second tab can send while the first tab stays open", async ({ page }, in
   await waitForKovaHydration(second);
   const composer = second.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(composer).toBeEnabled();
+  await expect(second.locator(".kova-composer-tray")).toBeVisible();
   // Sample both live surfaces together after account readiness. A detached
   // startup shell can otherwise return an empty computed background color.
   await expect
