@@ -4,6 +4,7 @@ import { waitForCommittedChat } from "../e2e/chat-history-commit";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { revealSidebar, usesSidebarDrawer } from "../e2e/current-ui";
 import { waitForKovaHydration } from "../e2e/hydration";
+import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 
 async function expectReachable(control: Locator, top: number, bottom: number) {
   await expect(control).toBeVisible();
@@ -574,6 +575,13 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   const viewport = page.viewportSize()!;
   test.skip(viewport.width >= 1024, "mobile and tablet browser handoff");
   await fixture(page, "dark", true, false, "plus");
+  let releasePlan!: () => void;
+  const plan = new Promise<void>((resolve) => (releasePlan = resolve));
+  await page.route("**/_serverFn/**", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    if (resolveFixtureFunctionName(id)?.startsWith("getMyPlanTier_")) await plan;
+    await route.fallback();
+  });
   await page.route("**/api/chat", (route) => {
     const observedAt = Date.now();
     const sessionId = "99999999-9999-4999-8999-999999999999";
@@ -598,10 +606,20 @@ test("mobile browser handoff fits its response and opens a contained workspace",
       "data: [DONE]\n\n";
     return route.fulfill({ status: 200, contentType: "text/event-stream", body });
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
+    await expect(workspace).toHaveAttribute("data-sidebar-ready", "true");
+    await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+    await expect(input).toBeVisible();
+    await expect(input).toBeDisabled();
+  } finally {
+    releasePlan();
+  }
   await expect(input).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Choose model and effort,/ })).toBeVisible();
   await input.fill("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
