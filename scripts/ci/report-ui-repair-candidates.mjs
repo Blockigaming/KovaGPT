@@ -8,7 +8,7 @@ const stalledInfrastructure =
 
 function suggestedFix(title, errors) {
   if (errors.some((message) => message.includes("toHaveScreenshot"))) {
-    return "Compare the diff. Restore the affected component's spacing, color, or geometry if unintended.";
+    return "Compare the diff. Restore unintended changes to spacing, color, or geometry.";
   }
   if (title.includes("Workspace search popup")) {
     return "Check popup placement, stacking, and focus transfer on the affected viewport.";
@@ -64,13 +64,13 @@ export function collectRepairCandidates(report) {
 }
 
 function summarize(reportPath, summaryPath) {
-  if (!reportPath || !summaryPath) throw new Error("Playwright report and job summary are required");
+  if (!reportPath || !summaryPath) {
+    throw new Error("Playwright report and job summary are required");
+  }
   const heading = "## UI repair candidates\n\n";
   if (!existsSync(reportPath)) {
-    appendFileSync(
-      summaryPath,
-      heading + "The browser suite produced no report. Inspect the CI log.\n",
-    );
+    const note = "The browser suite produced no report. Inspect the CI log.\n";
+    appendFileSync(summaryPath, heading + note);
     return;
   }
 
