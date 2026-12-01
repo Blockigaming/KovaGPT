@@ -329,14 +329,11 @@ async function assertCenteredChevron(control: Locator, icon: Locator) {
   const controlBounds = (await control.boundingBox())!;
   const iconBounds = (await icon.boundingBox())!;
   expect(iconBounds.x).toBeGreaterThan(controlBounds.x + controlBounds.width / 2);
-  expect(controlBounds.x + controlBounds.width - iconBounds.x - iconBounds.width).toBeGreaterThanOrEqual(
-    8,
-  );
-  expect(
-    Math.abs(
-      controlBounds.y + controlBounds.height / 2 - iconBounds.y - iconBounds.height / 2,
-    ),
-  ).toBeLessThanOrEqual(2);
+  const rightInset = controlBounds.x + controlBounds.width - iconBounds.x - iconBounds.width;
+  expect(rightInset).toBeGreaterThanOrEqual(8);
+  const controlCenter = controlBounds.y + controlBounds.height / 2;
+  const iconCenter = iconBounds.y + iconBounds.height / 2;
+  expect(Math.abs(controlCenter - iconCenter)).toBeLessThanOrEqual(2);
 }
 
 async function helpInteractions(page: Page, width: number, capture: Capture) {

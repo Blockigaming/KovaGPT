@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { HELP_FAQS, type HelpFaq } from "@/lib/help-center-data";
 import {
@@ -9,6 +9,39 @@ import {
   contextualHelp,
   diagnosticCoverage,
 } from "@/lib/help-diagnostics.mjs";
+
+function GuideSelect({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  children,
+  wide = false,
+}: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <label className={wide ? "kova-guided-help-wide" : undefined}>
+      {label}
+      <span className="kova-guided-select-wrap">
+        <select
+          aria-label={ariaLabel}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {children}
+        </select>
+        <ChevronDown className="kova-help-select-chevron" aria-hidden="true" />
+      </span>
+    </label>
+  );
+}
+
 export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } = {}) {
   const [issue, setIssue] = useState(faqs[0]?.id ?? ""),
     [environment, setEnvironment] = useState(HELP_ENVIRONMENTS[0].id),
@@ -47,81 +80,62 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
               onChange={(e) => setIssueQuery(e.target.value)}
             />
           </label>
-          <label className="kova-guided-help-wide">
-            Your issue
-            <span className="kova-guided-select-wrap relative block min-w-0">
-              <select className="appearance-none pr-10" aria-label="Help issue" value={faq.id} onChange={(e) => setIssue(e.target.value)}>
-                {options.map((faq) => (
-                  <option key={faq.id} value={faq.id}>
-                    {faq.question}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="kova-help-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            </span>
-          </label>
-          <label>
-            Browser &amp; device
-            <span className="kova-guided-select-wrap relative block min-w-0">
-              <select
-                className="appearance-none pr-10"
-                aria-label="Help browser"
-                value={environment}
-                onChange={(e) => setEnvironment(e.target.value)}
-              >
-                {HELP_ENVIRONMENTS.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="kova-help-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            </span>
-          </label>
-          <label>
-            Connection
-            <span className="kova-guided-select-wrap relative block min-w-0">
-              <select
-                className="appearance-none pr-10"
-                aria-label="Help connection"
-                value={connection}
-                onChange={(e) => setConnection(e.target.value)}
-              >
-                {HELP_CONNECTIONS.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="kova-help-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            </span>
-          </label>
-          <label>
-            Kova plan
-            <span className="kova-guided-select-wrap relative block min-w-0">
-              <select className="appearance-none pr-10" aria-label="Help plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
-                {HELP_PLANS.map((tier) => (
-                  <option key={tier} value={tier}>
-                    {tier[0].toUpperCase() + tier.slice(1)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="kova-help-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            </span>
-          </label>
-          <label>
-            When it started
-            <span className="kova-guided-select-wrap relative block min-w-0">
-              <select aria-label="Help stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-                {HELP_STAGES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="kova-help-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            </span>
-          </label>
+          <GuideSelect
+            label="Your issue"
+            ariaLabel="Help issue"
+            value={faq.id}
+            onChange={setIssue}
+            wide
+          >
+            {options.map((faq) => (
+              <option key={faq.id} value={faq.id}>
+                {faq.question}
+              </option>
+            ))}
+          </GuideSelect>
+          <GuideSelect
+            label="Browser & device"
+            ariaLabel="Help browser"
+            value={environment}
+            onChange={setEnvironment}
+          >
+            {HELP_ENVIRONMENTS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </GuideSelect>
+          <GuideSelect
+            label="Connection"
+            ariaLabel="Help connection"
+            value={connection}
+            onChange={setConnection}
+          >
+            {HELP_CONNECTIONS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </GuideSelect>
+          <GuideSelect label="Kova plan" ariaLabel="Help plan" value={plan} onChange={setPlan}>
+            {HELP_PLANS.map((tier) => (
+              <option key={tier} value={tier}>
+                {tier[0].toUpperCase() + tier.slice(1)}
+              </option>
+            ))}
+          </GuideSelect>
+          <GuideSelect
+            label="When it started"
+            ariaLabel="Help stage"
+            value={stage}
+            onChange={setStage}
+          >
+            {HELP_STAGES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </GuideSelect>
         </div>
         <section className="kova-guided-help-results" aria-labelledby="guided-help-results-heading">
           <h3 id="guided-help-results-heading">Recommended steps</h3>
