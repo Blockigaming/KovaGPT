@@ -68,7 +68,10 @@ export async function revealSidebar(page: Page) {
     // opener is the contract, even if the mobile header briefly appears.
     const viewport = page.viewportSize();
     const drawer = viewport ? viewport.width < 1024 : await usesSidebarDrawer(page);
-    const trigger = page
+    const rail = page
+      .getByRole("navigation", { name: "Collapsed navigation", exact: true })
+      .getByRole("button", { name: "Expand sidebar", exact: true });
+    const fallback = page
       .getByRole("button", {
         name: drawer
           ? /^(Open menu|Open sidebar|Expand sidebar|Toggle sidebar)$/
@@ -76,17 +79,21 @@ export async function revealSidebar(page: Page) {
       })
       .filter({ visible: true })
       .first();
+    const opener = async () => (!drawer && (await rail.isVisible()) ? rail : fallback);
     // Wait for the correct opener or a restored open preference, rather than
     // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
     await expect
       .poll(async () => {
         const state = await sidebar.getAttribute("data-state");
-        return state === "open" || (await trigger.isVisible());
+        if (state === "open") return true;
+        const button = await opener();
+        return button.isVisible();
       })
       .toBe(true);
     try {
       if ((await sidebar.getAttribute("data-state")) === "closed") {
-        await trigger.click({ timeout: 5_000 });
+        const button = await opener();
+        await button.click({ timeout: 5_000 });
       }
     } catch (error) {
       // A returning profile can open its saved sidebar while the click waits.
