@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqualText } from "@/lib/http-security.server";
+import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
 import { runtimeEnv } from "@/lib/runtime-env.server";
 import { runAccountDeletionBatch } from "@/lib/account-deletion-worker.server";
 
@@ -20,15 +21,18 @@ export const Route = createFileRoute("/api/internal/account-deletions")({
             { error: "unauthorized" },
             { status: 401, headers: { "Cache-Control": "no-store" } },
           );
-        // No caller-supplied account, deadline, batch size or attempt identity.
-        if (
-          request.body !== null ||
-          (request.headers.get("content-length") && request.headers.get("content-length") !== "0")
-        )
+        // The Node/HTTP adapter can expose even a bodyless POST as an empty
+        // stream. Verify zero actual bytes with a deadline instead of treating
+        // the presence of a stream as a payload. Never trust Content-Length
+        // alone, and never accept caller-selected accounts or batch options.
+        try {
+          await readResponseBytesBounded(request, 0, { signal: request.signal });
+        } catch {
           return Response.json(
             { error: "worker_body_not_allowed" },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
+        }
         try {
           return Response.json(
             { ok: true, ...(await runAccountDeletionBatch()) },
