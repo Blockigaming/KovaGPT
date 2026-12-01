@@ -1,6 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LegalArticle } from "@/components/LegalArticle";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  ChevronDown,
+  CreditCard,
+  FolderOpen,
+  Image,
+  Mail,
+  MessageCircle,
+  Plug,
+  Search,
+  ShieldCheck,
+  UserRound,
+  Wrench,
+  X,
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
+import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
 export const Route = createFileRoute("/contact-support")({
   head: () => ({
@@ -8,12 +27,12 @@ export const Route = createFileRoute("/contact-support")({
       { title: "KovaGPT Support" },
       {
         name: "description",
-        content: "Find answers and contact KovaGPT Support for account, billing, and technical issues.",
+        content: "Search for answers, browse support topics, and contact KovaGPT Support.",
       },
       { property: "og:title", content: "KovaGPT Support" },
       {
         property: "og:description",
-        content: "Find answers and contact KovaGPT Support for account, billing, and technical issues.",
+        content: "Search for answers, browse support topics, and contact KovaGPT Support.",
       },
       { property: "og:url", content: "https://kovagpt.com/contact-support" },
     ],
@@ -22,87 +41,327 @@ export const Route = createFileRoute("/contact-support")({
   component: ContactSupportPage,
 });
 
+const topics = [
+  {
+    title: "Getting started",
+    description: "Learn the basics and start your first conversation.",
+    categories: ["Getting started"],
+    icon: BookOpen,
+  },
+  {
+    title: "Account & sign-in",
+    description: "Manage your account, login, and account access.",
+    categories: ["Account & sign-in"],
+    icon: UserRound,
+  },
+  {
+    title: "Billing & plans",
+    description: "Subscriptions, payments, limits, and cancellations.",
+    categories: ["Billing & plans"],
+    icon: CreditCard,
+  },
+  {
+    title: "Chat & research",
+    description: "Conversations, models, reasoning, and web search.",
+    categories: ["Chat & modes", "Search & research"],
+    icon: MessageCircle,
+  },
+  {
+    title: "Files & images",
+    description: "Upload files, analyze content, and create images.",
+    categories: ["Files & images"],
+    icon: Image,
+  },
+  {
+    title: "Projects & Library",
+    description: "Organize, save, and share your work and tasks.",
+    categories: ["Projects", "Library & sharing", "Scheduled tasks"],
+    icon: FolderOpen,
+  },
+  {
+    title: "Apps & integrations",
+    description: "Find help connecting and using supported apps.",
+    categories: ["Apps & integrations"],
+    icon: Plug,
+  },
+  {
+    title: "Privacy & security",
+    description: "Data controls, personalization, and account safety.",
+    categories: ["Privacy & security", "Settings & memory"],
+    icon: ShieldCheck,
+  },
+  {
+    title: "Troubleshooting",
+    description: "Resolve common errors or get additional help.",
+    categories: ["Troubleshooting", "Contact & support"],
+    icon: Wrench,
+  },
+] satisfies {
+  title: string;
+  description: string;
+  categories: HelpCategory[];
+  icon: typeof BookOpen;
+}[];
+
+const supportFaqs = HELP_FAQS.filter((faq) => faq.category !== "Local places");
+const popularQuestions = [
+  "What is KovaGPT?",
+  "How do I start a new chat?",
+  "How do I contact support?",
+];
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/\b(cant|cannot)\b/g, "can not")
+    .replace(/\b(login|log-in)\b/g, "sign in")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function searchScore(faq: HelpFaq, query: string) {
+  const title = normalize(faq.question);
+  const haystack = normalize(
+    [faq.question, faq.category, faq.answer, ...faq.keywords].join(" "),
+  );
+  const terms = query.split(" ").filter(Boolean);
+  if (!terms.every((term) => haystack.includes(term))) return 0;
+  return (title === query ? 500 : title.includes(query) ? 100 : 0) +
+    terms.reduce((score, term) => score + (title.includes(term) ? 10 : 1), 0);
+}
+
 function ContactSupportPage() {
+  const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState<number | null>(null);
+  const [limit, setLimit] = useState(12);
+  const normalizedQuery = normalize(query);
+  const selected = topic === null ? null : topics[topic];
+  const browsing = Boolean(normalizedQuery || selected);
+
+  const results = useMemo(() => {
+    const candidates = selected
+      ? supportFaqs.filter((faq) => selected.categories.includes(faq.category))
+      : supportFaqs;
+    if (!normalizedQuery) return candidates;
+    return candidates
+      .map((faq) => ({ faq, score: searchScore(faq, normalizedQuery) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(({ faq }) => faq);
+  }, [normalizedQuery, selected]);
+
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    setTopic(null);
+    setLimit(12);
+  };
+  const reset = () => updateQuery("");
+
   return (
     <PublicShell>
-      <LegalArticle>
-        <header className="mb-10">
-          <h1>KovaGPT Support</h1>
-          <p>Find answers to your questions or get in touch with our support team.</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link
-              to="/help"
-              className="inline-flex min-h-11 items-center rounded-full bg-foreground px-5 py-2 text-sm font-medium text-background no-underline hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-            >
-              Browse the Help Center
+      <main
+        id="main-content"
+        tabIndex={-1}
+        data-ui-reference="chatgpt-support-collections"
+        className="mx-auto w-full max-w-5xl flex-1 px-5 pb-20 pt-10 sm:px-8 sm:pt-16"
+      >
+        <header className="mx-auto max-w-3xl text-center">
+          <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
+            <Link to="/contact-support" className="font-medium text-foreground">
+              KovaGPT Support
             </Link>
-            <a
-              href="mailto:support@kovagpt.com"
-              className="inline-flex min-h-11 items-center rounded-full bg-muted px-5 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-            >
-              Email support
-            </a>
+            <span aria-hidden="true">·</span>
+            <Link to="/status" className="hover:underline">
+              System status <ArrowUpRight aria-hidden="true" className="inline size-3" />
+            </Link>
           </div>
+          <h1 className="mb-4">How can we help?</h1>
+          <p className="text-muted-foreground">
+            Search for answers or explore help with KovaGPT.
+          </p>
+          <div className="relative mx-auto mt-8 max-w-2xl">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              aria-label="Search support"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => updateQuery(event.target.value)}
+              placeholder="Search for answers..."
+              className="h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden sm:h-16"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={reset}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            )}
+          </div>
+          {!browsing && (
+            <div className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <span className="text-xs text-muted-foreground">Popular:</span>
+              {popularQuestions.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => updateQuery(question)}
+                  className="inline-flex items-center rounded-full px-2 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
+          )}
         </header>
 
-        <h2>How can we help?</h2>
-        <div className="grid gap-x-8 sm:grid-cols-2">
-          <section>
-            <h3>Account and sign-in</h3>
-            <p>Get help accessing your account, signing in, or recovering access.</p>
-            <p><a href="/help/account">Account help</a></p>
-          </section>
-          <section>
-            <h3>Billing and subscriptions</h3>
-            <p>Find help with charges, subscriptions, cancellations, and refund questions.</p>
-            <p><a href="/help/billing">Billing help</a> · <Link to="/refund">Refund policy</Link></p>
-          </section>
-          <section>
-            <h3>Technical issues</h3>
-            <p>Find troubleshooting guidance for errors, uploads, or features that are not working.</p>
-            <p><a href="/help/troubleshooting">Troubleshooting</a></p>
-          </section>
-          <section>
-            <h3>Feedback and feature requests</h3>
-            <p>Tell us what you would like to improve or report an issue you have encountered.</p>
-            <p><a href="#contact-support">Contact support</a></p>
-          </section>
+        <section aria-labelledby="support-topics-heading" className="mt-12 sm:mt-16">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="support-topics-heading">
+              {selected ? selected.title : browsing ? "Search results" : "Browse by topic"}
+            </h2>
+            {browsing ? (
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-full px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                All topics
+              </button>
+            ) : (
+              <Link to="/help" className="inline-flex items-center gap-2 text-sm hover:underline">
+                Help Center <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            )}
+          </div>
+
+          {!browsing ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {topics.map(({ title, description, categories, icon: Icon }, index) => {
+                const count = supportFaqs.filter((faq) => categories.includes(faq.category)).length;
+                return (
+                  <button
+                    key={title}
+                    type="button"
+                    onClick={() => {
+                      setTopic(index);
+                      setLimit(12);
+                    }}
+                    className="group flex min-w-0 flex-col rounded-2xl border border-border bg-background p-5 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+                  >
+                    <div className="mb-4 flex w-full items-center justify-between">
+                      <Icon aria-hidden="true" strokeWidth={1.7} className="size-6" />
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none"
+                      />
+                    </div>
+                    <span className="text-base font-semibold">{title}</span>
+                    <span className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">
+                      {description}
+                    </span>
+                    <span className="mt-4 text-xs text-muted-foreground">
+                      {count} {count === 1 ? "answer" : "answers"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <div role="status" className="mb-3 text-sm text-muted-foreground">
+                {results.length} {results.length === 1 ? "answer" : "answers"}
+              </div>
+              {results.length ? (
+                <div className="overflow-hidden rounded-2xl border border-border">
+                  {results.slice(0, limit).map((faq) => (
+                    <details
+                      key={faq.id + normalizedQuery}
+                      open={normalize(faq.question) === normalizedQuery}
+                      className="group border-b border-border last:border-b-0"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0">
+                          <span className="block text-xs text-muted-foreground">{faq.category}</span>
+                          <span className="mt-1 block text-sm font-medium">{faq.question}</span>
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                        />
+                      </summary>
+                      <p className="px-5 pb-5 text-muted-foreground">{faq.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-border px-6 py-10 text-center">
+                  <h3>No matching answers</h3>
+                  <p className="mt-2 text-muted-foreground">
+                    Try a different search or contact support below.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={reset}
+                    className="mt-4 rounded-full border border-border px-5 text-sm hover:bg-muted"
+                  >
+                    Browse all topics
+                  </button>
+                </div>
+              )}
+              {results.length > limit && (
+                <button
+                  type="button"
+                  onClick={() => setLimit((value) => value + 12)}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full border border-border px-5 text-sm hover:bg-muted"
+                >
+                  Show more answers <ArrowDown aria-hidden="true" className="size-4" />
+                </button>
+              )}
+            </>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="contact-heading"
+          className="mt-12 flex flex-col items-start gap-6 rounded-2xl border border-border bg-muted/30 p-6 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+        >
+          <div className="max-w-lg">
+            <Mail aria-hidden="true" strokeWidth={1.7} className="mb-3 size-6" />
+            <h2 id="contact-heading">Still need help?</h2>
+            <p className="mt-2 text-muted-foreground">
+              Send a message to KovaGPT Support if you cannot find the answer you need.
+            </p>
+          </div>
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
+            <a
+              href="/help#support-form"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background hover:opacity-90"
+            >
+              Contact support <ArrowRight aria-hidden="true" className="ml-2 size-4" />
+            </a>
+            <a
+              href="mailto:support@kovagpt.com"
+              className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Email us
+            </a>
+          </div>
+        </section>
+        <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
+          <Link to="/status" className="hover:underline">System status</Link>
+          <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
+          <Link to="/refund" className="hover:underline">Refund policy</Link>
+          <Link to="/" className="hover:underline">Back to KovaGPT</Link>
         </div>
-
-        <h2 id="contact-support">Contact Support</h2>
-        <p>
-          If you cannot find an answer in the Help Center, email{" "}
-          <a href="mailto:support@kovagpt.com">support@kovagpt.com</a>.
-        </p>
-        <p>To help us understand your request, include:</p>
-        <ul>
-          <li>The email address associated with your KovaGPT account, if applicable.</li>
-          <li>A brief description of the issue and when it started.</li>
-          <li>The affected page, device, and browser, if relevant.</li>
-          <li>Any error message and the steps needed to reproduce the issue.</li>
-        </ul>
-        <p>
-          Screenshots can be useful, but remove private information before sending them. Never
-          include passwords, verification codes, API keys, or full payment card numbers.
-        </p>
-
-        <h2>Account and Data Deletion</h2>
-        <p>
-          Use the account and item deletion controls in KovaGPT Settings when available. If your
-          request is not covered by those controls, contact{" "}
-          <a href="mailto:support@kovagpt.com?subject=Account%20Deletion%20Request">support@kovagpt.com</a>{" "}
-          from the email associated with your account. We may ask you to verify account ownership.
-          Some records may be retained as described in our <Link to="/privacy">Privacy Policy</Link>.
-        </p>
-
-        <h2>Additional resources</h2>
-        <ul>
-          <li><Link to="/help">Help Center</Link></li>
-          <li><Link to="/getting-started">Getting started with KovaGPT</Link></li>
-          <li><Link to="/status">KovaGPT system status</Link></li>
-          <li><Link to="/privacy">Privacy Policy</Link></li>
-        </ul>
-      </LegalArticle>
+      </main>
     </PublicShell>
   );
 }
