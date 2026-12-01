@@ -28,7 +28,14 @@ export default defineConfig({
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [
     ["list"],
-    ["json", { outputFile: `test-results/interface-fit/${scope}-${engine ?? "all"}/results.json` }],
+    [
+      "json",
+      {
+        outputFile:
+          process.env.KOVA_INTERFACE_REPORT_PATH ??
+          `test-results/interface-fit/${scope}-${engine ?? "all"}/results.json`,
+      },
+    ],
   ],
   use: {
     baseURL: "http://127.0.0.1:4189",

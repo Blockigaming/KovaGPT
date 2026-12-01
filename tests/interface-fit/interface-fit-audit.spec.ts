@@ -313,6 +313,22 @@ if (scope === "public") {
   });
 
   for (const theme of ["dark", "light"] as const) {
+    test(`${theme} repair probe: Workspace search popup stays reachable`, async ({ page }) => {
+      await coreFixture(page, theme, "plus");
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      await page.keyboard.press("Control+K");
+      const popup = page.getByRole("dialog", {
+        name: "Search workspace, chats, and actions",
+        exact: true,
+      });
+      await expect(popup).toBeVisible();
+      await expect(popup).toBeInViewport({ ratio: 0.99 });
+      await expect(popup.getByRole("combobox")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
+    });
+
     for (const route of workspaceRoutes) {
       test(`${theme} workspace fits: ${route}`, async ({ page }, info) => {
         const errors = watchErrors(page);

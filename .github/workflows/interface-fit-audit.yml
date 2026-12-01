@@ -7,6 +7,7 @@ on:
       - .github/workflows/interface-fit-audit.yml
       - playwright.interface-fit.config.ts
       - tests/interface-fit/**
+      - scripts/ci/report-ui-repair-candidates.mjs
       - tests/e2e/core-app-fixture.ts
       - tests/e2e/sidebar-touch-selection.spec.ts
       - tests/e2e/mobile-spec-matrix.spec.ts
@@ -144,6 +145,9 @@ jobs:
           --project="${{ matrix.browser }}-2560" --grep="dark workspace fits: /$"
           --repeat-each=10
       - name: Check every workspace and settings section in both themes
+        id: ui_fit
+        env:
+          KOVA_INTERFACE_REPORT_PATH: test-results/interface-fit/repair-${{ matrix.browser }}.json
         shell: bash
         run: |
           set -euo pipefail
@@ -152,6 +156,9 @@ jobs:
             projects+=(--project="${{ matrix.browser }}-${size}")
           done
           npx --no-install playwright test --config=playwright.interface-fit.config.ts "${projects[@]}"
+      - name: Summarize Settings and popup regressions for repair review
+        if: ${{ !cancelled() && (steps.ui_fit.outcome == 'failure' || steps.ui_fit.outcome == 'success') }}
+        run: node scripts/ci/report-ui-repair-candidates.mjs "test-results/interface-fit/repair-${{ matrix.browser }}.json"
       - name: Record source provenance
         if: always()
         env:
