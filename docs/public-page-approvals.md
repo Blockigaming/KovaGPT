@@ -81,3 +81,7 @@ Align desktop search results with the pill-shaped search field (42rem maximum re
 ## Startup capture reliability
 
 The first corrected browser run passed 32 of 37 tests. Five failures occurred in the temporary startup capture when the startup element unmounted before scrolling could finish; the ordinary page state had already rendered. Keep settled destination checks on every reviewed route. Capture the transient home surface separately in four fresh browser contexts by holding the real lazy-loaded guest landing module, verifying the inert startup surface before and after the image, and releasing the module before asserting the actual signed-out landing page. Label this controlled module delay explicitly; it is not production timing or authenticated-session evidence. All existing required checks remain enabled.
+
+## Page 001 mobile-menu-only refinement
+
+The owner accepted the direction of the other Page 001 corrections and requested a change only to example 5. Replace the 12px inset, outlined panel with a borderless surface inset 4px, directly below the existing header line. Keep all four corners rounded (22px), widen the bottom Open KovaGPT action, and preserve the existing header controls and navigation behavior. Show only the updated menu in both mobile themes for explicit approval; do not reopen unchanged page states or advance to Page 002 before the owner approves this revision. Existing CI and startup verification remain required.

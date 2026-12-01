@@ -1366,18 +1366,17 @@ html:has([data-public-motion="none"]) {
   }
 }
 
-/* The mobile menu is an inset, fully rounded panel instead of an edge-to-edge
-   continuation of the header. Preserve its existing dismissal and focus rules. */
+/* A single wide, rounded mobile navigation surface, directly below the
+   header. Keep the logo, launch control and close button outside the panel. */
 @media (max-width: 1023px) {
   [data-public-shell] .kova-public-header[data-compact-launch="true"] #public-mobile-navigation {
     position: absolute;
-    inset: calc(100% + 6px) max(12px, env(safe-area-inset-right)) auto
-      max(12px, env(safe-area-inset-left));
-    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 18px);
-    padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 20px;
+    inset: 100% max(4px, env(safe-area-inset-right)) auto max(4px, env(safe-area-inset-left));
+    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 8px);
+    padding: 6px;
+    border: 0;
+    border-radius: 22px;
     background: var(--background);
-    box-shadow: 0 10px 30px color-mix(in srgb, black 12%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 9%, transparent);
   }
 }
