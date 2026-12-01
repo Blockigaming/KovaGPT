@@ -1365,7 +1365,9 @@ function ThreeD({ spec, type, colors }: Props) {
         }}
         onPointerUp={(event) => pointers.current.delete(event.pointerId)}
         onPointerCancel={(event) => pointers.current.delete(event.pointerId)}
-        onLostPointerCapture={(event) => pointers.current.delete(event.pointerId)}
+        onLostPointerCapture={(event) => {
+          if (event.target === event.currentTarget) pointers.current.delete(event.pointerId);
+        }}
       >
         <g
           transform={`translate(${310 + pan.x} ${170 + pan.y}) scale(${zoom}) translate(-310 -170)`}

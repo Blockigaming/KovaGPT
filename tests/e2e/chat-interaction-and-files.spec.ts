@@ -68,8 +68,14 @@ for (const theme of ["light", "dark"] as const) {
         title: "Deferred feedback",
         feedback: "end",
         cards: [
-          { front: "3 + 4", kind: "number", answer: 7, back: "The sum is seven." },
-          { front: "2 + 2", kind: "number", answer: 4, back: "The sum is four." },
+          {
+            front: "3 + 4",
+            kind: "number",
+            answer: 7,
+            back: "The sum is seven.",
+            image: { src: "data:image/png;base64,AAAA", alt: "Broken sample" },
+          },
+          { front: "2 + 2", kind: "number", answer: 4, back: "The sum is four.", image: images[1] },
         ],
       }),
       fence("kova-interactive", {
@@ -174,6 +180,32 @@ for (const theme of ["light", "dark"] as const) {
     await expect(rotate).not.toHaveValue("0.7");
     await volume.getByRole("button", { name: "Reset view" }).click();
     await expect(rotate).toHaveValue("0.7");
+    const plot = volume.getByRole("img", { name: "Interactive 3-D plot: volume-3d" });
+    await plot.scrollIntoViewIfNeeded();
+    const bounds = (await plot.boundingBox())!;
+    const x = Math.round(bounds.x + bounds.width * 0.42);
+    const y = Math.round(bounds.y + bounds.height * 0.5);
+    if (desktop) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 64, y + 20, { steps: 4 });
+      await page.mouse.up();
+    } else {
+      const device = await page.context().newCDPSession(page);
+      await device.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (const distance of [16, 32, 48, 64]) {
+        await device.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + distance, y: y + distance / 4 }],
+        });
+      }
+      await device.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await device.detach();
+    }
+    await expect.poll(async () => Number(await rotate.inputValue())).toBeGreaterThan(1.1);
 
     const calculator = page.getByRole("region", { name: "Calculate tax" });
     await expect(calculator).toHaveText(/8 USD/);
@@ -188,8 +220,10 @@ for (const theme of ["light", "dark"] as const) {
     await quiz.getByRole("button", { name: "Check answer" }).click();
     await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
     const deferred = page.getByRole("region", { name: "Deferred feedback" });
+    await expect(deferred.getByText("Broken sample · Image unavailable")).toBeVisible();
     await deferred.getByRole("spinbutton").fill("7");
     await deferred.getByRole("button", { name: "Next question", exact: true }).click();
+    await expect(deferred.getByRole("img", { name: "Second sample" })).toBeVisible();
     await deferred.getByRole("button", { name: "Previous question", exact: true }).click();
     await expect(deferred.getByText("The sum is seven.")).toBeHidden();
     await deferred.getByRole("button", { name: "Back to current question" }).click();

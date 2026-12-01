@@ -9,8 +9,8 @@ export function Picture({
   image: ResponsePicture;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? (
+  const [failedSource, setFailedSource] = useState<string>();
+  return failedSource === image.src ? (
     <span className="block text-sm text-muted-foreground">{image.alt} · Image unavailable</span>
   ) : (
     <img
@@ -20,7 +20,7 @@ export function Picture({
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSource(image.src)}
     />
   );
 }
