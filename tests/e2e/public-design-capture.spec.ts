@@ -755,7 +755,9 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   await main.locator('a[href="/contact-support"]').click();
   await expect(page).toHaveURL(/\/contact-support$/);
   await waitForKovaHydration(page);
-  await expect(page.getByRole("heading", { name: "How can we help?", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "How can we help?", exact: true }),
+  ).toBeVisible();
   await expect(page.locator("[data-kova-support-route-loading]")).toHaveCount(0);
   await assertPublicFooter(page);
   await capture("07-support-opened");

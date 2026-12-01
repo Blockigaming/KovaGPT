@@ -22,11 +22,12 @@ export function ContactSupportLoading() {
                 <span className="kova-support-loading-line h-3 w-28" />
                 <span className="kova-support-loading-line h-3 w-20" />
               </div>
-              <div className="mb-4 flex justify-center">
+              <div className="kova-support-loading-title-frame mb-4 flex justify-center">
                 <span className="kova-support-loading-title kova-support-loading-line" />
               </div>
-              <div className="flex h-6 justify-center">
+              <div className="kova-support-loading-description flex flex-col items-center justify-center gap-2">
                 <span className="kova-support-loading-line h-4 w-full max-w-96" />
+                <span className="kova-support-loading-line kova-support-loading-description-second h-4 w-24" />
               </div>
               <div className="mx-auto mt-8 max-w-2xl">
                 <div className="kova-support-loading-search h-14 rounded-full border border-border sm:h-16">
@@ -34,7 +35,7 @@ export function ContactSupportLoading() {
                   <span className="kova-support-loading-line h-4 w-40 max-w-[65%]" />
                 </div>
               </div>
-              <div className="kova-support-popular mx-auto mt-4 hidden h-5 items-center justify-center gap-3 md:flex">
+              <div className="kova-support-popular mx-auto mt-4 hidden h-11 items-center justify-center gap-3 md:flex">
                 <span className="kova-support-loading-line h-3 w-12" />
                 <span className="kova-support-loading-line h-3 w-28" />
                 <span className="kova-support-loading-line h-3 w-40" />
