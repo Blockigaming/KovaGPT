@@ -6,6 +6,7 @@ import { ResponseFiles } from "./ResponseFiles";
 import { ResponsePattern } from "./ResponsePattern";
 import { ResponseMap } from "./ResponseMap";
 import { ResponseDiagram } from "./ResponseDiagram";
+import { ResponseGallery } from "./ResponseGallery";
 import { ResponseGraphic } from "./ResponseGraphic";
 import { ResponseWidget } from "./ResponseWidget";
 import { ResponseSimulation } from "./ResponseSimulation";
@@ -130,6 +131,8 @@ export function InteractiveBlock({
   if (block.type === "quiz" || block.type === "flashcards")
     return <StudyCards key={JSON.stringify(block)} block={block} />;
 
+  if (block.type === "gallery")
+    return <ResponseGallery key={JSON.stringify(block)} block={block} />;
   if (block.type === "graphic")
     return <ResponseGraphic key={JSON.stringify(block)} block={block} />;
   if (block.type === "widget") return <ResponseWidget key={JSON.stringify(block)} block={block} />;

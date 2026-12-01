@@ -12,6 +12,12 @@ for (const theme of ["light", "dark"] as const) {
   test(`inline tools and generated files work in ${theme} mode`, async ({ page }, info) => {
     test.skip(!["desktop-1440x900", "phone-390x844"].includes(info.project.name));
     const desktop = info.project.name.startsWith("desktop");
+    const imageSrc =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nP8AAAAASUVORK5CYII=";
+    const images = [
+      { src: imageSrc, alt: "First sample" },
+      { src: imageSrc, alt: "Second sample" },
+    ];
     const response = [
       "Use these values to compare the sample costs.",
       fence("kova-chart", {
@@ -22,6 +28,14 @@ for (const theme of ["light", "dark"] as const) {
         data: [
           { group: "First", cost: 24, estimate: 28 },
           { group: "Second", cost: 36, estimate: 34 },
+        ],
+      }),
+      fence("kova-chart", {
+        type: "volume-3d",
+        title: "Sample field",
+        data: [
+          { x: 0, y: 0, z: 0, value: 2 },
+          { x: 1, y: 2, z: 3, value: 8 },
         ],
       }),
       "Adjust the amount to check the calculation.",
@@ -38,7 +52,13 @@ for (const theme of ["light", "dark"] as const) {
         id: "quiz",
         title: "Practice",
         cards: [
-          { front: "What is 6 × 4?", kind: "number", answer: 24, back: "Six groups of four." },
+          {
+            front: "What is 6 × 4?",
+            kind: "number",
+            answer: 24,
+            back: "Six groups of four.",
+            image: images[0],
+          },
         ],
       }),
       fence("kova-interactive", {
@@ -51,6 +71,22 @@ for (const theme of ["light", "dark"] as const) {
           { front: "3 + 4", kind: "number", answer: 7, back: "The sum is seven." },
           { front: "2 + 2", kind: "number", answer: 4, back: "The sum is four." },
         ],
+      }),
+      fence("kova-interactive", {
+        version: 1,
+        type: "gallery",
+        id: "photos",
+        title: "Sample gallery",
+        mode: "carousel",
+        images,
+      }),
+      fence("kova-interactive", {
+        version: 1,
+        type: "gallery",
+        id: "compare",
+        title: "Sample comparison",
+        mode: "comparison",
+        images,
       }),
       "```javascript\nconst value = 24;\nconsole.log(value);\n```",
       '```elixir filename="output.exs"\nIO.puts("Hello from Elixir")\n```',
@@ -117,7 +153,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(pane.getByText('IO.puts("Hello from Elixir")')).toBeVisible();
     await pane.getByRole("button", { name: "Close preview" }).click();
 
-    const chart = page.locator(".kova-chart");
+    const chart = page.getByRole("figure", { name: "Interactive chart: Cost comparison" });
     await expect(chart.getByText("Cost comparison", { exact: true })).toBeVisible();
     await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const legend = chart.getByRole("list", { name: "Chart legend" });
@@ -128,6 +164,17 @@ for (const theme of ["light", "dark"] as const) {
     await chart.getByRole("button", { name: "Image", exact: true }).click();
     expect((await chartDownload).suggestedFilename()).toBe("Cost comparison.svg");
 
+    const volume = page.getByRole("figure", { name: "Interactive chart: Sample field" });
+    await expect(
+      volume.getByRole("img", { name: "Interactive 3-D plot: volume-3d" }),
+    ).toBeVisible();
+    const rotate = volume.getByRole("slider", { name: "Rotate" });
+    await rotate.focus();
+    await rotate.press("ArrowRight");
+    await expect(rotate).not.toHaveValue("0.7");
+    await volume.getByRole("button", { name: "Reset view" }).click();
+    await expect(rotate).toHaveValue("0.7");
+
     const calculator = page.getByRole("region", { name: "Calculate tax" });
     await expect(calculator).toHaveText(/8 USD/);
     await calculator.getByRole("spinbutton").fill("120");
@@ -136,6 +183,7 @@ for (const theme of ["light", "dark"] as const) {
     await checklist.getByRole("checkbox").check();
     await expect(checklist).toHaveText(/1 of 1 completed/);
     const quiz = page.getByRole("region", { name: "Practice", exact: true });
+    await expect(quiz.getByRole("img", { name: "First sample" })).toBeVisible();
     await quiz.getByRole("spinbutton").fill("24");
     await quiz.getByRole("button", { name: "Check answer" }).click();
     await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
@@ -151,6 +199,16 @@ for (const theme of ["light", "dark"] as const) {
     await deferred.getByRole("button", { name: "Review answers" }).click();
     await deferred.getByRole("button", { name: "Next question", exact: true }).click();
     await expect(deferred.getByText("Incorrect", { exact: true })).toBeVisible();
+    const gallery = page.getByRole("region", { name: "Sample gallery" });
+    await expect(gallery.getByRole("img", { name: "First sample" })).toBeVisible();
+    await gallery.getByRole("button", { name: "Next image" }).click();
+    await expect(gallery.getByRole("img", { name: "Second sample" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Next image" })).toBeDisabled();
+    const comparison = page.getByRole("region", { name: "Sample comparison" });
+    const slider = comparison.getByRole("slider");
+    await slider.focus();
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "51% First sample, 49% Second sample");
     expect(sent).toBe(1);
     expect(requestedTimeZone).toBe("Asia/Tokyo");
 

@@ -310,3 +310,46 @@ test("custom graphics accept only bounded geometry and textual data", () => {
     );
   }
 });
+
+test("image-based quizzes and galleries validate image-only sources", () => {
+  const image = { src: "https://images.kovagpt.com/sample.png", alt: "A blue square" };
+  const gallery = {
+    version: 1,
+    type: "gallery",
+    id: "images",
+    title: "Compare samples",
+    mode: "comparison",
+    images: [image, image],
+  };
+  assert.deepEqual(validateInteractiveBlock(gallery), gallery);
+  for (const src of [
+    "https://localhost/item.png",
+    "javascript:alert(1)",
+    "data:image/svg+xml;base64,AAAA",
+    "https://name:password@images.kovagpt.com/sample.png",
+  ]) {
+    assert.equal(
+      validateInteractiveBlock({ ...gallery, images: [image, { ...image, src }] }),
+      null,
+    );
+  }
+  const quiz = {
+    version: 1,
+    type: "quiz",
+    id: "identify",
+    title: "What is shown?",
+    cards: [
+      {
+        front: "Which shows a square?",
+        back: "A has four equal sides.",
+        image,
+        options: [
+          { value: "a", label: "Image A", image },
+          { value: "b", label: "Image B" },
+        ],
+        answer: "a",
+      },
+    ],
+  };
+  assert.deepEqual(validateInteractiveBlock(quiz).cards[0].options[0].image, image);
+});

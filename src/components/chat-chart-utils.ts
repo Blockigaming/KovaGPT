@@ -67,6 +67,7 @@ export const EXTRA_CHART_TYPES = [
   "scatter-3d",
   "line-3d",
   "bar-3d",
+  "volume-3d",
   "wireframe",
   "vector-field",
   "choropleth",
@@ -146,6 +147,8 @@ export function extraChartFits(spec: ChartSpec): boolean {
     case "line-3d":
     case "bar-3d":
       return all(["x", "y", "z"]);
+    case "volume-3d":
+      return all(["x", "y", "z", "value"]);
     case "vector-field":
       return all(["x", "y", "dx", "dy"]);
     case "choropleth":

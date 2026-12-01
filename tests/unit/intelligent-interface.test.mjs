@@ -3,6 +3,8 @@ import test from "node:test";
 import { reactFixture, nodes } from "../helpers/kova-react-fixture.mjs";
 import * as interactive from "../../src/lib/interactive-ui.mjs";
 
+const pictureModules = { "./ResponseGallery": { Picture: () => null } };
+
 const nextSteps = interactive.validateInteractiveBlock({
   version: 1,
   type: "form",
@@ -40,6 +42,7 @@ function fixture(onSubmit, block = nextSteps) {
         "./ResponseSpeech": { ResponseSpeech: () => null },
         "./ResponseMemoryGame": { ResponseMemoryGame: () => null },
         "./ResponseSimulation": { ResponseSimulation: () => null },
+        "./ResponseGallery": { ResponseGallery: () => null },
         "./ResponseGraphic": { ResponseGraphic: () => null },
         "./ResponseWidget": { ResponseWidget: () => null },
         "lucide-react": { Check: "check-icon" },
@@ -235,6 +238,7 @@ test("multiple-select and numerical quiz items reveal feedback and score locally
   const f = reactFixture(
     "src/components/interactive-ui/StudyCards.tsx",
     (module) => () => module.StudyCards({ block }),
+    { modules: pictureModules },
   );
   await f.flush();
   f.find("input", (n) => n.props.value === "two").props.onChange({
@@ -278,6 +282,7 @@ test("an adaptive quiz can review only missed questions and grade a corrected or
   const f = reactFixture(
     "src/components/interactive-ui/StudyCards.tsx",
     (module) => () => module.StudyCards({ block }),
+    { modules: pictureModules },
   );
   await f.flush();
   await f.click("Three");
@@ -324,7 +329,7 @@ test("timed practice starts on request, expires correctly, and still has an unti
     reactFixture(
       "src/components/interactive-ui/StudyCards.tsx",
       (module) => () => module.StudyCards({ block }),
-      { globals },
+      { globals, modules: pictureModules },
     );
   const timed = run();
   await timed.flush();

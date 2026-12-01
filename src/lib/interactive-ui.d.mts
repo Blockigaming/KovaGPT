@@ -1,4 +1,5 @@
-export type InteractiveOption = { value: string; label: string };
+export type ResponsePicture = { src: string; alt: string; caption?: string };
+export type InteractiveOption = { value: string; label: string; image?: ResponsePicture };
 export type InteractiveFieldKind =
   | "text"
   | "search"
@@ -47,7 +48,7 @@ export type InteractiveTable = {
   selection: "none" | "single" | "multiple";
   submitLabel?: string;
 };
-export type Flashcard = { front: string; back: string };
+export type Flashcard = { front: string; back: string; image?: ResponsePicture };
 export type QuizCard = Flashcard & { hint?: string } & (
     | { kind: "choice"; options: InteractiveOption[]; answer: string }
     | { kind: "multiple" | "ordering"; options: InteractiveOption[]; answer: string[] }
@@ -148,6 +149,11 @@ export type GraphicBlock = StudyDeck & {
     >;
   }>;
 };
+export type GalleryBlock = StudyDeck & {
+  type: "gallery";
+  mode: "grid" | "carousel" | "comparison";
+  images: ResponsePicture[];
+};
 export type InteractiveBlock =
   | InteractiveForm
   | InteractiveTable
@@ -160,7 +166,8 @@ export type InteractiveBlock =
   | MemoryGameBlock
   | SpeechBlock
   | LocalWidgetBlock
-  | GraphicBlock;
+  | GraphicBlock
+  | GalleryBlock;
 export type FormValue = string | number | boolean | string[];
 export type FormValues = Record<string, FormValue>;
 export type InteractiveSubmission = {

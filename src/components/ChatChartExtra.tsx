@@ -1171,6 +1171,7 @@ function ThreeD({ spec, type, colors }: Props) {
   const zs = rows.map((row) => Number(row.z));
   const zmin = Math.min(...zs);
   const zmax = Math.max(...zs);
+  const volume = type === "volume-3d" ? normaliser(rows.map((row) => Number(row.value))) : null;
   const toScreen = (x: number, y: number, z: number) => {
     const p = project3d([nx(x), ny(y), nz(z)], yaw, pitch);
     return { x: 310 + p.x * 360, y: 170 + p.y * 300, depth: p.depth };
@@ -1309,12 +1310,17 @@ function ThreeD({ spec, type, colors }: Props) {
           key={point.index}
           cx={point.x}
           cy={point.y}
-          r={4}
-          fill={shade(Number(point.row.z))}
-          stroke={colors[0]}
-          onClick={() => setInspection(`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}`)}
+          r={volume ? 7 : 4}
+          fill={volume ? colors[0] : shade(Number(point.row.z))}
+          fillOpacity={volume ? 0.12 + 0.78 * (volume(Number(point.row.value)) + 0.5) : 1}
+          stroke={volume ? "none" : colors[0]}
+          onClick={() =>
+            setInspection(
+              `x ${point.row.x}, y ${point.row.y}, z ${point.row.z}${volume ? `, value ${point.row.value}` : ""}`,
+            )
+          }
         >
-          <title>{`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}`}</title>
+          <title>{`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}${volume ? `, value ${point.row.value}` : ""}`}</title>
         </circle>
       ));
   }
@@ -1719,6 +1725,7 @@ export function ChatChartExtra(props: Props) {
       case "scatter-3d":
       case "line-3d":
       case "bar-3d":
+      case "volume-3d":
       case "wireframe":
         return <ThreeD {...props} />;
       case "choropleth":

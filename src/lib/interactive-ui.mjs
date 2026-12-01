@@ -1,4 +1,5 @@
 import { responseFences } from "./response-fences.mjs";
+import { cloudBrowserOrigin } from "./cloud-browser-rules.mjs";
 
 // Model-generated interactive response components ("kova-interactive" fences).
 // A closed, strictly validated data schema: React renders every string as text,
@@ -42,13 +43,41 @@ const isTime = (value) => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]
 const isColor = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 const uniq = (ids) => new Set(ids).size === ids.length;
 
-function validateOptions(options) {
+function validatePicture(value) {
+  if (
+    !isPlain(value) ||
+    !onlyKeys(value, ["src", "alt", "caption"]) ||
+    !str(value.src, 12_000) ||
+    !str(value.alt, 250) ||
+    ("caption" in value && !str(value.caption, 400))
+  )
+    return null;
+  if (/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+={0,2}$/iu.test(value.src))
+    return { ...value };
+  try {
+    if (!value.src.startsWith("https://") || value.src.length > 2000) return null;
+    const source = new URL(value.src);
+    if (source.username || source.password || source.port || source.hash) return null;
+    cloudBrowserOrigin(source.origin);
+    return { ...value, src: source.href };
+  } catch {
+    return null;
+  }
+}
+
+function validateOptions(options, allowPicture = false) {
   if (!Array.isArray(options) || options.length < 1 || options.length > 24) return null;
   const out = [];
   for (const o of options) {
-    if (!isPlain(o) || !onlyKeys(o, ["value", "label"])) return null;
+    if (
+      !isPlain(o) ||
+      !onlyKeys(o, allowPicture ? ["value", "label", "image"] : ["value", "label"])
+    )
+      return null;
     if (!str(o.value, 120) || !str(o.label, 200)) return null;
-    out.push({ value: o.value, label: o.label.trim() });
+    const image = "image" in o ? validatePicture(o.image) : undefined;
+    if (image === null) return null;
+    out.push({ value: o.value, label: o.label.trim(), ...(image ? { image } : {}) });
   }
   return uniq(out.map((o) => o.value)) ? out : null;
 }
@@ -283,17 +312,30 @@ function validateStudyBlock(value) {
   const cards = [];
   for (const card of value.cards) {
     if (!isPlain(card) || !str(card.front, 600) || !str(card.back, 1200)) return null;
+    const image = "image" in card ? validatePicture(card.image) : undefined;
+    if (image === null) return null;
+    const text = { front: card.front, back: card.back, ...(image ? { image } : {}) };
     if (!quiz) {
-      if (!onlyKeys(card, ["front", "back"])) return null;
-      cards.push({ front: card.front, back: card.back });
+      if (!onlyKeys(card, ["front", "back", "image"])) return null;
+      cards.push(text);
       continue;
     }
     if (
-      !onlyKeys(card, ["front", "back", "kind", "options", "answer", "hint", "tolerance", "items"])
+      !onlyKeys(card, [
+        "front",
+        "back",
+        "kind",
+        "options",
+        "answer",
+        "hint",
+        "tolerance",
+        "items",
+        "image",
+      ])
     )
       return null;
     if ("hint" in card && !str(card.hint, 400)) return null;
-    const shared = { front: card.front, back: card.back, hint: card.hint };
+    const shared = { ...text, hint: card.hint };
     const kind = card.kind ?? "choice";
     if (kind !== "matching" && "items" in card) return null;
     if (kind === "matching") {
@@ -313,7 +355,7 @@ function validateStudyBlock(value) {
       cards.push({ ...shared, kind, options, items, answer: [...card.answer] });
     } else if (kind === "choice" || kind === "multiple" || kind === "ordering") {
       if ("tolerance" in card) return null;
-      const options = validateOptions(card.options);
+      const options = validateOptions(card.options, kind !== "ordering");
       const answers = kind === "choice" ? [card.answer] : card.answer;
       if (
         !options ||
@@ -821,6 +863,20 @@ export function validateInteractiveBlock(value) {
   try {
     if (!isPlain(value) || value.version !== 1) return null;
     if (typeof value.id !== "string" || !ID.test(value.id) || !str(value.title, 160)) return null;
+    if (value.type === "gallery") {
+      const { mode, images } = value;
+      if (
+        !onlyKeys(value, ["version", "type", "id", "title", "mode", "images"]) ||
+        !["grid", "carousel", "comparison"].includes(mode) ||
+        !Array.isArray(images) ||
+        images.length < 2 ||
+        images.length > 12 ||
+        (mode === "comparison" && images.length !== 2)
+      )
+        return null;
+      const pictures = images.map(validatePicture);
+      return pictures.every(Boolean) ? { ...value, images: pictures } : null;
+    }
     if (value.type === "graphic") return validateGraphic(value);
     if (value.type === "widget") return validateLocalWidget(value);
     if (value.type === "form") return validateForm(value);
@@ -957,7 +1013,7 @@ IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Clicks
 
 export const CUSTOM_GRAPHIC_INSTRUCTION = `For specialty two-dimensional plots without a native chart type, emit a complete kova-interactive fence with this graphic shape. graphic: {"version":1,"type":"graphic","id":"diagram","title":"Custom visualization","description":"Explain the axes and units","width":600,"height":360,"layers":[{"label":"Measurements","marks":[{"kind":"path","d":"M30 270 L150 210 L300 120","label":"Trend"},{"kind":"circle","x":300,"y":120,"r":5,"label":"300 units at t=2"},{"kind":"text","x":340,"y":115,"text":"300 units"}]}]}. Use an accurate data-to-coordinate transform for specialty two-dimensional visualizations with no native chart type. Layers can have a #RRGGBB color; paths can have fill=true. Coordinates are SVG units, marks may have an inspection label. Include axes, labels and units. This protocol accepts geometry only, with no arbitrary SVG markup, scripts or handlers.`;
 
-export const INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: Act on clear requests. Infer routine details. Ask only when blocked or approval is required. Offer up to four useful choices. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz and practice requests, default to a local self-scoring quiz that does not send chat messages. Use flashcards for recall. Use a conversational one-question form only when the user asks to work through the quiz with Kova. Use a form for open-ended answers that need a follow-up from Kova. For quiz cards, optional kind is choice (default, one option ID), multiple (option IDs array), number (numeric answer, optional numeric tolerance), or short (array of accepted strings). For ordering cards, include options in scrambled order and answer as an array of all option IDs in correct order. For matching or classification, include items and options (each an array of value/label pairs), and answer as an array containing the correct option ID for each item in order. Set deck-level feedback to "end" when the user asks to defer grading until the quiz ends. Set adaptive to true to suggest targeted practice on missed items. Quizzes can include secondsPerQuestion (5–600) for timed practice that the learner starts explicitly. Use exactly two options for true/false or yes/no. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
+export const INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: Act on clear requests. Infer routine details. Ask only when blocked or approval is required. Offer up to four useful choices. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz and practice requests, default to a local self-scoring quiz that does not send chat messages. Use flashcards for recall. Use a conversational one-question form only when the user asks to work through the quiz with Kova. Use a form for open-ended answers that need a follow-up from Kova. For quiz cards, optional kind is choice (default, one option ID), multiple (option IDs array), number (numeric answer, optional numeric tolerance), or short (array of accepted strings). For ordering cards, include options in scrambled order and answer as an array of all option IDs in correct order. For matching or classification, include items and options (each an array of value/label pairs), and answer as an array containing the correct option ID for each item in order. Set deck-level feedback to "end" when the user asks to defer grading until the quiz ends. Set adaptive to true to suggest targeted practice on missed items. Quizzes can include secondsPerQuestion (5–600) for timed practice that the learner starts explicitly. Use exactly two options for true/false or yes/no. A quiz card and a choice or multiple-choice option may each include an image object with src and alt for picture-based questions and answers. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}
 field kinds: text, search, textarea, number, radio, checkbox, select, slider, date, time, color, toggle. Use HH:MM for time and #RRGGBB for color. radio/checkbox/select require options (max 24); slider requires min/max. Optional: required, help, placeholder, default, min, max, step. Forms may contain only actions (max 6).
 ${INTERACTIVE_TABLE_EXAMPLE}
@@ -972,5 +1028,6 @@ memory-game: {"version":1,"type":"memory-game","id":"pairs","title":"Find the pa
 speech: {"version":1,"type":"speech","id":"narration","title":"Narration","script":"Welcome to the lesson."}. Use for spoken output when requested. Audio is generated only when the user clicks Generate audio, and depends on their account allowance. Do not claim an audio file already exists.
 widget: {"version":1,"type":"widget","id":"steps","title":"Preparation","mode":"checklist","items":[{"label":"Gather the ingredients","detail":"Optional short detail"}]}. Use checklist, tabs, accordion, poll, metrics or progress (1–24 items; metrics requires numeric value and optional unit in detail; progress requires value 0–100; polls record a local choice only, never invent votes). timer requires integer seconds 1–86400 and no items. stopwatch has no extra keys.
 calculator: {"version":1,"type":"widget","id":"cost","title":"Cost calculator","mode":"calculator","inputs":[{"id":"amount","label":"Amount","kind":"number","default":80},{"id":"rate","label":"Tax rate (%)","kind":"slider","min":0,"max":25,"step":0.5,"default":10}],"results":[{"label":"Tax","tokens":["amount","rate","*",100,"/"],"unit":"USD"}]}. Results are recalculated locally using postfix tokens: numeric literals, input IDs, and +, -, *, /, ^, min, max, abs, sqrt, log, sin, cos, tan. Use for converters, estimators, comparisons and what-if models when these operations suffice. Include actual formulas and label estimates and units. Never invent live exchange rates.
+gallery: {"version":1,"type":"gallery","id":"photos","title":"Reference images","mode":"carousel","images":[{"src":"https://example.org/photo-1.jpg","alt":"First photograph","caption":"Optional caption"},{"src":"https://example.org/photo-2.jpg","alt":"Second photograph"}]}. Modes are grid, carousel, and comparison. Comparison requires two pictures of the same subject and compatible framing. Use only real image URLs supplied by the user or returned by a tool, with meaningful alt text. Never invent asset URLs or include private information in an image URL.
 ${CUSTOM_GRAPHIC_INSTRUCTION}
-Place multiple complete blocks between their related paragraphs when useful. IDs: letters/digits/hyphens/underscores. No HTML, markdown, URLs or code. Form and selectable-table submissions send the next user message; quizzes, flashcards, simulations, diagrams and pattern previews work locally; they do not execute external actions, grant access, or prove success.`;
+Place multiple complete blocks between their related paragraphs when useful. IDs: letters/digits/hyphens/underscores. Only the src field of an image may contain an image URL. No HTML, markdown, navigation URLs or code. Form and selectable-table submissions send the next user message; quizzes, flashcards, simulations, diagrams and pattern previews work locally; they do not execute external actions, grant access, or prove success.`;

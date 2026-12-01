@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Picture } from "./ResponseGallery";
 import { Button } from "@/components/ui/button";
 import type { QuizCard, StudyBlock } from "@/lib/interactive-ui.mjs";
 
@@ -156,6 +157,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
             {flashcards ? "Card" : "Question"} {review + 1} of {order.length}
           </p>
           <p className="font-medium">{previous.front}</p>
+          {previous.image && <Picture image={previous.image} />}
           {(!deferred || done) && (
             <>
               {!flashcards && <p>{missed.includes(order[review]) ? "Incorrect" : "Correct"}</p>}
@@ -233,6 +235,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           {question ? (
             <fieldset disabled={showAnswer} className="grid min-w-0 gap-1">
               <legend className="mb-2 font-medium">{question.front}</legend>
+              {question.image && <Picture image={question.image} />}
               {question.kind === "ordering" ? (
                 <div className="grid gap-2">
                   <ol className="list-decimal pl-6" aria-label="Your order">
@@ -322,7 +325,15 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                         }
                       }}
                     />
-                    {option.label}
+                    <span>
+                      {option.label}
+                      {option.image && (
+                        <Picture
+                          image={option.image}
+                          className="mt-1 max-h-32 w-auto rounded-md object-contain"
+                        />
+                      )}
+                    </span>
                   </label>
                 ))
               ) : (
@@ -338,7 +349,10 @@ export function StudyCards({ block }: { block: StudyBlock }) {
               )}
             </fieldset>
           ) : (
-            <p className="py-3 text-lg font-medium">{card.front}</p>
+            <>
+              <p className="py-3 text-lg font-medium">{card.front}</p>
+              {card.image && <Picture image={card.image} />}
+            </>
           )}
           {showHint && question?.hint && <p role="status">{question.hint}</p>}
           {deferred && timedOut && <p role="status">Time is up.</p>}
