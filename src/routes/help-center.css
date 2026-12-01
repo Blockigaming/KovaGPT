@@ -1,0 +1,101 @@
+/* Keep the Help Center consistent with the approved Support landing page. */
+[data-public-shell] .kova-help-center > header h1.kova-support-heading {
+  font-size: clamp(36px, 4.5vw, 58px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+[data-public-shell] .kova-help-center article .kova-help-faq-toggle,
+[data-public-shell] .kova-help-center article > [role="region"] {
+  padding-inline: 20px;
+}
+
+[data-public-shell] .kova-help-center article {
+  border-radius: 0;
+}
+
+[data-public-shell] .kova-help-center nav[aria-label="Help categories"] h2 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+[data-public-shell] .kova-help-center .kova-help-category[aria-pressed="true"] {
+  font-weight: 500;
+}
+
+[data-public-shell] .kova-help-center input[type="search"] {
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  [data-public-shell] .kova-help-center article .kova-help-faq-toggle,
+  [data-public-shell] .kova-help-center article > [role="region"] {
+    padding-inline: 24px;
+  }
+}
+
+/* All enabled controls receive pointer feedback without layout shifts. */
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]:has(.kova-help-center)
+    :is(a[href], button:not(:disabled), summary, select:not(:disabled)) {
+    cursor: pointer;
+    transition-property: background-color, border-color, color, opacity, box-shadow,
+      text-decoration-color;
+    transition-duration: 150ms;
+  }
+
+  [data-public-shell]:has(.kova-help-center)
+    .kova-public-header
+    :is(a:not(.kova-public-launch), button:not(:disabled)):hover,
+  .kova-help-center :is(button:not(:disabled), summary):hover,
+  .kova-help-center nav[aria-label="Breadcrumb"] a:hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+
+  [data-public-shell]:has(.kova-help-center) .kova-public-header .kova-public-launch:hover,
+  .kova-help-center button[data-variant="default"]:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--foreground) 84%, var(--background));
+    color: var(--background);
+  }
+
+  .kova-help-center
+    :is(input:not([type="hidden"]), textarea, select):hover:not(:focus):not(:disabled) {
+    border-color: color-mix(in srgb, var(--foreground) 25%, var(--background));
+  }
+
+  .kova-help-center input[type="search"]:hover:not(:focus) {
+    background-color: var(--muted);
+  }
+
+  .kova-help-center a[href]:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has(.kova-help-center) .kova-public-footer a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has(.kova-help-center)
+    .kova-public-footer
+    :is(summary, button:not(:disabled)):hover {
+    background-color: rgb(255 255 255 / 8%);
+    color: #fff;
+  }
+
+  [data-public-shell]:has(.kova-help-center)
+    .kova-public-footer
+    input[type="search"]:hover:not(:focus) {
+    border-color: rgb(255 255 255 / 40%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell]:has(.kova-help-center) :is(a, button, input, select, summary, textarea, svg) {
+    transition: none;
+  }
+}
