@@ -998,15 +998,14 @@ function KovaGPT() {
         inFlightRef.current
       )
         return;
-      setConversationState((previous) => ({
-        principal: storagePrincipal,
-        items: [
-          ...items,
-          ...(previous.principal === storagePrincipal
-            ? previous.items.filter((chat) => chat.temporary)
-            : []),
-        ],
-      }));
+      setConversationState((previous) => {
+        // A history event must not enable the composer before the local draft is restored.
+        if (previous.principal !== storagePrincipal) return previous;
+        return {
+          principal: previous.principal,
+          items: [...items, ...previous.items.filter((chat) => chat.temporary)],
+        };
+      });
     });
   }, [isLoaded, storagePrincipal, userKey]);
 
