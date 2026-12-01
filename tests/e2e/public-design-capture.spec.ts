@@ -115,7 +115,7 @@ async function openReviewedPage(page: Page, route: string) {
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-async function supportInteractions(page: Page, capture: Capture) {
+async function supportInteractions(page: Page, width: number, capture: Capture) {
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search support" });
   const topics = main.locator('[aria-labelledby="support-topics-heading"]');
@@ -127,6 +127,7 @@ async function supportInteractions(page: Page, capture: Capture) {
   await expect(topics.locator("details").first()).toBeVisible();
   await capture("02-search-results");
   const answer = topics.locator("details").first();
+  if (width === 1440) await captureHover(page, "answer", answer.locator("summary"), capture);
   await answer.locator("summary").click();
   await expect(answer).toHaveAttribute("open", "");
   await capture("03-answer-expanded", answer);
@@ -134,6 +135,7 @@ async function supportInteractions(page: Page, capture: Capture) {
   await expect(answer).not.toHaveAttribute("open", "");
   const more = topics.getByRole("button", { name: "Show more answers" });
   if (await more.isVisible()) {
+    if (width === 1440) await captureHover(page, "more-answers", more, capture);
     const before = await topics.locator("details").count();
     await more.click();
     expect(await topics.locator("details").count()).toBeGreaterThan(before);
@@ -401,7 +403,7 @@ async function legalDocumentInteractions(
   await capture("03-back-to-top");
 }
 
-async function legalDirectoryInteractions(page: Page, width: number, capture: Capture) {
+async function legalDirectoryInteractions(page: Page, capture: Capture) {
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search policies" });
   await search.click();
@@ -441,14 +443,32 @@ async function legalDirectoryInteractions(page: Page, width: number, capture: Ca
   await expect(page).toHaveURL(/\/contact-support$/);
   await capture("07-support-opened");
   await openReviewedPage(page, "/legal");
+}
 
+async function captureHover(page: Page, name: string, target: Locator, capture: Capture) {
+  await expect(target).toBeVisible();
+  await expect(target).toBeEnabled();
+  await target.scrollIntoViewIfNeeded();
+  // Move away before recording the neutral state. The second image is the
+  // actual browser pointer hover, not a forced CSS class or a mockup.
+  await page.mouse.move(0, 0);
+  await capture("hover-" + name + "-before", target);
+  await target.hover();
+  await expect.poll(() => target.evaluate((element) => element.matches(":hover"))).toBe(true);
+  await capture("hover-" + name + "-after");
+  await page.mouse.move(0, 0);
 }
 
 async function hoverEvidence(page: Page, route: string, capture: Capture) {
   const main = page.getByRole("main");
   const targets: [string, Locator][] = [
     ["header-open-app", page.locator(".kova-public-header .kova-public-launch")],
-    ["header-navigation", page.getByRole("navigation", { name: "Public navigation" }).getByRole("link", { name: "About", exact: true })],
+    [
+      "header-navigation",
+      page
+        .getByRole("navigation", { name: "Public navigation" })
+        .getByRole("link", { name: "About", exact: true }),
+    ],
   ];
   if (route === "/contact-support") {
     targets.push(
@@ -460,7 +480,12 @@ async function hoverEvidence(page: Page, route: string, capture: Capture) {
   } else if (route === "/help") {
     targets.push(
       ["search", main.getByRole("searchbox", { name: "Search help", exact: true })],
-      ["category", main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^Billing & plans/ })],
+      [
+        "category",
+        main
+          .getByRole("navigation", { name: "Help categories" })
+          .getByRole("button", { name: /^Billing & plans/ }),
+      ],
       ["faq", main.locator(".kova-help-faq-toggle").first()],
       ["guided-help", main.locator(".kova-guided-help summary")],
       ["support-topic", main.locator("#support-topic")],
@@ -484,18 +509,14 @@ async function hoverEvidence(page: Page, route: string, capture: Capture) {
       ["back-to-top", main.getByRole("link", { name: "Back to top", exact: true })],
     );
   }
-  targets.push(["footer-link", page.locator(".kova-public-footer").getByRole("link", { name: "Contact support", exact: true })]);
+  targets.push([
+    "footer-link",
+    page.locator(".kova-public-footer").getByRole("link", { name: "Contact support", exact: true }),
+  ]);
   for (const [name, target] of targets) {
-    if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
-    await target.scrollIntoViewIfNeeded();
-    // Move away before recording the neutral state. The second image is the
-    // actual browser pointer hover, not a forced CSS class or a mockup.
-    await page.mouse.move(0, 0);
-    await capture("hover-" + name + "-before", target);
-    await target.hover();
-    await expect.poll(() => target.evaluate((element) => element.matches(":hover"))).toBe(true);
-    await capture("hover-" + name + "-after");
-    await page.mouse.move(0, 0);
+    // Some policy documents have no inline body links.
+    if (name === "document-link" && (await target.count()) === 0) continue;
+    await captureHover(page, name, target, capture);
   }
 }
 
@@ -565,10 +586,10 @@ for (const route of interactionRoutes) {
           };
           if (width === 1440) await hoverEvidence(page, route, capture);
           await openReviewedPage(page, route);
-          if (route === "/contact-support") await supportInteractions(page, capture);
+          if (route === "/contact-support") await supportInteractions(page, width, capture);
           else if (route === "/help") await helpInteractions(page, width, capture);
           else if (route === "/status") await statusInteractions(page, capture);
-          else if (route === "/legal") await legalDirectoryInteractions(page, width, capture);
+          else if (route === "/legal") await legalDirectoryInteractions(page, capture);
           else
             await legalDocumentInteractions(
               page,
@@ -590,7 +611,6 @@ for (const route of interactionRoutes) {
     }
   }
 }
-
 
 // The same footer is rendered across the reviewed public pages. Capture all six
 // accordion groups from the real Support route, including the complete link lists.
@@ -717,10 +737,18 @@ for (const width of [320, 430, 768, 1023]) {
             topHit: hit(bounds.top - 4),
             bottomHit: hit(bounds.bottom + 4),
             menuVisible: menuBounds.right <= innerWidth && menuBounds.width > 0,
-            sameRow: Math.abs((menuBounds.top + menuBounds.bottom) / 2 - (bounds.top + bounds.bottom) / 2) < 2,
+            sameRow:
+              Math.abs((menuBounds.top + menuBounds.bottom) / 2 - (bounds.top + bounds.bottom) / 2) <
+              2,
           };
         });
-        expect(geometry).toMatchObject({ inViewport: true, topHit: true, bottomHit: true, menuVisible: true, sameRow: true });
+        expect(geometry).toMatchObject({
+          inViewport: true,
+          topHit: true,
+          bottomHit: true,
+          menuVisible: true,
+          sameRow: true,
+        });
         expect(geometry.width).toBeGreaterThanOrEqual(112);
         expect(geometry.height).toBeCloseTo(34, 0);
       }
