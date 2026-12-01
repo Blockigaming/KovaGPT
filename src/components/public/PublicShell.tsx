@@ -62,7 +62,7 @@ function PublicNavigationLink({
   );
 }
 
-export function PublicHeader() {
+export function PublicHeader({ brandMarkOnly = false }: { brandMarkOnly?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -132,8 +132,11 @@ export function PublicHeader() {
           to="/"
           className="flex min-h-11 min-w-0 max-w-full shrink-0 items-center gap-2 rounded-lg pr-2 font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <NovaLogo decorative className="h-6 w-6" />
-          <span className="min-w-0">KovaGPT</span>
+          <NovaLogo
+            decorative={!brandMarkOnly}
+            className={brandMarkOnly ? "h-8 w-8" : "h-6 w-6"}
+          />
+          {!brandMarkOnly && <span className="min-w-0">KovaGPT</span>}
         </Link>
 
         <div className="ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
@@ -203,7 +206,13 @@ export function PublicHeader() {
   );
 }
 
-export function PublicShell({ children }: { children: ReactNode }) {
+export function PublicShell({
+  children,
+  brandMarkOnly = false,
+}: {
+  children: ReactNode;
+  brandMarkOnly?: boolean;
+}) {
   const shellRef = useRef<HTMLDivElement>(null);
   // Public pages load the language settings on demand so the first page stays small.
   useEffect(() => {
@@ -297,7 +306,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       data-ui="modern"
       className="flex min-h-[100dvh] min-w-0 flex-col bg-background text-foreground"
     >
-      <PublicHeader />
+      <PublicHeader brandMarkOnly={brandMarkOnly} />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       <PublicFooter />
     </div>
