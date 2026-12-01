@@ -1,3 +1,4 @@
+import "./contact-support.css";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowDown,
@@ -170,7 +171,7 @@ function ContactSupportPage() {
   };
 
   return (
-    <PublicShell brandMarkOnly>
+    <PublicShell fullWidthHeader>
       <main
         id="main-content"
         tabIndex={-1}
@@ -191,12 +192,7 @@ function ContactSupportPage() {
               System status <ArrowUpRight aria-hidden="true" className="inline size-3" />
             </Link>
           </div>
-          <h1
-            className="mb-4"
-            style={{ fontFamily: "var(--chat-greeting-font)", fontWeight: 400 }}
-          >
-            How can we help?
-          </h1>
+          <h1 className="kova-support-heading mb-4">How can we help?</h1>
           <p className="text-muted-foreground">
             Search for answers or explore help with KovaGPT.
           </p>
