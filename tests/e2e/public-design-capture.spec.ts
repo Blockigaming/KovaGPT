@@ -669,6 +669,35 @@ async function legalDocumentInteractions(
 
 async function legalDirectoryInteractions(page: Page, capture: Capture) {
   const main = page.getByRole("main");
+  const cards = main.locator(".kova-legal-directory-link");
+  await expect(cards).toHaveCount(9);
+  const geometry = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const description = node.querySelector(".kova-legal-entry-description")!;
+      const style = getComputedStyle(description);
+      const bounds = description.getBoundingClientRect();
+      return {
+        descriptionHeight: bounds.height,
+        twoLines: Number.parseFloat(style.lineHeight) * 2,
+        clipped: description.scrollHeight > description.clientHeight + 1,
+        cardHeight: node.getBoundingClientRect().height,
+      };
+    }),
+  );
+  for (const entry of geometry) {
+    expect(entry.descriptionHeight).toBeGreaterThanOrEqual(entry.twoLines - 1);
+    expect(entry.clipped).toBe(false);
+  }
+  for (const group of [geometry.slice(0, 3), geometry.slice(3)]) {
+    const heights = group.map((entry) => entry.cardHeight);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+  }
+  await capture(
+    "00-equal-policy-cards",
+    main.locator(".kova-legal-directory-content"),
+    "actual-browser",
+    "element",
+  );
   const search = main.getByRole("searchbox", { name: "Search policies" });
   await search.click();
   await expect(search).toBeFocused();
@@ -701,10 +730,34 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Billing terms", level: 1 }),
   ).toBeVisible();
+  const article = page.locator("main[data-legal-guidance]");
+  await expect(article).toBeVisible();
+  await expect(article.getByRole("heading", { name: "Review before payment" })).toBeVisible();
+  await expect(
+    article.getByRole("heading", { name: "Questions about this information" }),
+  ).toBeVisible();
+  const colors = await article.evaluate((node) => {
+    const shell = node.closest("[data-public-shell]")!;
+    const body = node.querySelector(".public-article-body section")!;
+    const heading = body.querySelector("h2")!;
+    return {
+      articleBg: getComputedStyle(node).backgroundColor,
+      shellBg: getComputedStyle(shell).backgroundColor,
+      headingColor: getComputedStyle(heading).color,
+      articleColor: getComputedStyle(node).color,
+    };
+  });
+  expect(colors.articleBg).toBe(colors.shellBg);
+  expect(colors.headingColor).toBe(colors.articleColor);
   await capture("06-guidance-opened");
+  await capture("06b-guidance-complete", undefined, "actual-browser", "full-page");
   await openReviewedPage(page, "/legal");
   await main.locator('a[href="/contact-support"]').click();
   await expect(page).toHaveURL(/\/contact-support$/);
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("heading", { name: "How can we help?", exact: true })).toBeVisible();
+  await expect(page.locator("[data-kova-support-route-loading]")).toHaveCount(0);
+  await assertPublicFooter(page);
   await capture("07-support-opened");
   await openReviewedPage(page, "/legal");
 }
@@ -1140,4 +1193,63 @@ for (const width of [320, 430, 768, 1023]) {
       await context.close();
     }
   });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("held Contact support navigation " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(90_000);
+      const folder = "artifacts/public-design/support-startup/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/legal");
+        let requested = false;
+        await page.route(
+          /\/(?:routes\/contact-support\.tsx\?.*tsr-split|lib\/help-center-data\.ts(?:\?|$))/,
+          async (route) => {
+            requested = true;
+            await gate;
+            await route.continue();
+          },
+        );
+        await page.getByRole("main").locator('a[href="/contact-support"]').click();
+        await expect.poll(() => requested, { timeout: 30_000 }).toBe(true);
+        const startup = page.locator("[data-kova-support-route-loading]");
+        await expect(startup).toBeVisible();
+        await expect(startup.locator("[inert]")).toHaveCount(1);
+        await expect(startup.locator("[data-support-loading-topic]")).toHaveCount(9);
+        await expect(startup.locator(".kova-public-footer")).toBeVisible();
+        await expect(page.locator(".kova-route-loading")).toHaveCount(0);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: folder + "/01-loading.png", animations: "disabled" });
+        release();
+        await expect(
+          page.getByRole("heading", { name: "How can we help?", exact: true }),
+        ).toBeVisible();
+        await expect(startup).toHaveCount(0);
+        await expect(page.getByRole("searchbox", { name: "Search support" })).toBeEnabled();
+        await assertPublicFooter(page);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: folder + "/02-loaded.png", animations: "disabled" });
+      } finally {
+        release();
+        await context.close();
+      }
+    });
+  }
 }

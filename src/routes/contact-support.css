@@ -177,3 +177,35 @@
     background: var(--support-open-surface);
   }
 }
+
+/* Destination-specific pending geometry. The settled support page is unchanged. */
+[data-kova-support-route-loading] .kova-support-loading-line {
+  display: block;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
+}
+
+[data-kova-support-route-loading] .kova-support-loading-title {
+  width: min(100%, 460px);
+  height: 1.15em;
+  font-size: clamp(36px, 4.5vw, 58px);
+  border-radius: 10px;
+}
+
+[data-kova-support-route-loading] .kova-support-loading-search {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 20px;
+  background: var(--support-surface);
+}
+
+[data-kova-support-route-loading] [data-support-loading-topic] {
+  min-height: 184px;
+}
+
+@media (max-width: 767px) {
+  [data-kova-support-route-loading] .kova-support-loading-title {
+    width: min(100%, 300px);
+  }
+}

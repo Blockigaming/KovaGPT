@@ -11,11 +11,20 @@ const publishedDocuments: Readonly<Record<string, string>> = {
   "/legal/refunds": "/refund",
 };
 
+// Keep short directory descriptions useful and visually balanced. The source
+// policy documents and their metadata are not changed by these summaries.
+const directoryDescriptions: Readonly<Record<string, string>> = {
+  "/legal/terms": "Read the current KovaGPT terms, including rules for using the service.",
+  "/legal/refunds": "Review the published refund policy for billing issues and refund requests.",
+  "/legal/acceptable-use": "Review acceptable-use guidance and the current rules for using KovaGPT.",
+};
+
 function directoryEntries(item: WebsitePage) {
   return item.related.map((entry) => ({
     title: entry.label,
     to: publishedDocuments[entry.to] ?? entry.to,
-    description: PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
+    description:
+      directoryDescriptions[entry.to] ?? PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
     published: Boolean(publishedDocuments[entry.to]),
   }));
 }

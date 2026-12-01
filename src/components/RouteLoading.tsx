@@ -1,5 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { HomeChatStartup } from "@/components/HomeChatStartup";
+import { ContactSupportLoading } from "@/components/public/ContactSupportLoading";
 
 export function RouteLoading({ pathname: requestedPath }: { pathname?: string }) {
   const routerPath = useRouterState({ select: (state) => state.location.pathname });
@@ -14,6 +15,7 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
       </main>
     );
   }
+  if (pathname === "/contact-support") return <ContactSupportLoading />;
   const section = pathname.split("/")[1];
   const cards = ["library", "projects", "images", "apps", "connect", "discovery"].includes(section);
   const chat = /^\/(?:projects\/[^/]+\/chat|share)\/[^/]+$/.test(pathname);

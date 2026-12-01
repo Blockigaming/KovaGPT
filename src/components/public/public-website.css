@@ -1046,3 +1046,51 @@
   width: 100%;
   min-width: 0;
 }
+
+/* Catalog legal guidance belongs to the public shell's active theme, not the
+   older dark-only landing page. Preserve all other article and policy layouts. */
+[data-public-shell] .public-website-article[data-legal-guidance] {
+  color-scheme: inherit;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+[data-public-shell] [data-legal-guidance] :is(h1, h2, a, summary) {
+  color: var(--foreground);
+}
+
+[data-public-shell]
+  [data-legal-guidance]
+  :is(
+    .public-website-breadcrumb,
+    .public-article-label,
+    .public-article-lede,
+    .public-article-body p,
+    .public-article-body li,
+    .public-article-body aside h2,
+    .public-directory-links span
+  ) {
+  color: var(--muted-foreground);
+}
+
+[data-public-shell] [data-legal-guidance] .public-article-body > div {
+  min-width: 0;
+}
+
+[data-public-shell] [data-legal-guidance] .public-article-body section {
+  color: var(--foreground);
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 56px) + 24px);
+}
+
+[data-public-shell] [data-legal-guidance] .public-directory-links a {
+  border-color: var(--border);
+}
+
+html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
+  border-color: var(--border);
+  color: var(--foreground);
+}

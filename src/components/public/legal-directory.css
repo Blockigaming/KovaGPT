@@ -134,6 +134,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 8px 20px;
 }
 
@@ -148,6 +149,7 @@
   justify-content: space-between;
   gap: 18px;
   width: 100%;
+  height: 100%;
   min-height: 88px;
   padding: 18px 20px;
   border-radius: 18px;
@@ -169,6 +171,7 @@
   color: var(--muted-foreground);
   font-size: 14px;
   line-height: 1.55;
+  min-block-size: 3.1em;
   margin-top: 5px;
 }
 
