@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { test, expect, type Page, type Locator } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
 import { waitForKovaHydration } from "./hydration";
 
 test("reviewed public pages render in both themes with original branding", async ({ browser }) => {
@@ -67,3 +67,348 @@ test("reviewed public pages render in both themes with original branding", async
     }
   }
 });
+
+// Owner review of real click-driven UI, separate from the default full-page views.
+// Controlled responses exercise error and accepted-request presentation without
+// sending real support requests or making claims about production service health.
+const interactionRoutes = ["/contact-support", "/help", "/status", "/privacy", "/terms", "/refund", "/legal"] as const;
+type EvidenceKind = "actual-browser" | "controlled-response" | "controlled-network-failure";
+type Capture = (name: string, target?: Locator, kind?: EvidenceKind) => Promise<void>;
+
+async function openReviewedPage(page: Page, route: string) {
+  await page.goto(route);
+  await waitForKovaHydration(page);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+async function supportInteractions(page: Page, capture: Capture) {
+  const main = page.getByRole("main");
+  const search = main.getByRole("searchbox", { name: "Search support" });
+  const topics = main.locator('[aria-labelledby="support-topics-heading"]');
+  await search.click();
+  await expect(search).toBeFocused();
+  await capture("01-search-focused");
+  await search.fill("billing");
+  await expect(topics.getByRole("heading", { name: "Search results" })).toBeVisible();
+  await expect(topics.locator("details").first()).toBeVisible();
+  await capture("02-search-results");
+  const answer = topics.locator("details").first();
+  await answer.locator("summary").click();
+  await expect(answer).toHaveAttribute("open", "");
+  await capture("03-answer-expanded", answer);
+  await answer.locator("summary").click();
+  await expect(answer).not.toHaveAttribute("open", "");
+  const more = topics.getByRole("button", { name: "Show more answers" });
+  if (await more.isVisible()) {
+    const before = await topics.locator("details").count();
+    await more.click();
+    expect(await topics.locator("details").count()).toBeGreaterThan(before);
+    await capture("04-more-answers", topics.locator("details").nth(before));
+  }
+  await search.fill("no-matching-answer-xyz987");
+  await expect(topics.getByRole("heading", { name: "No matching answers" })).toBeVisible();
+  await capture("05-no-results", topics.getByRole("heading", { name: "No matching answers" }));
+  await topics.getByRole("button", { name: "Browse all topics" }).click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(topics.getByRole("heading", { name: "Browse by topic" })).toBeVisible();
+  await capture("06-search-cleared");
+  // Exercise every topic card; one representative capture per distinct layout.
+  const cards = topics.locator("button").filter({ has: page.locator("span.text-base.font-semibold") });
+  const names = await cards.locator("span.text-base.font-semibold").allTextContents();
+  expect(names.length).toBeGreaterThanOrEqual(8);
+  for (const name of names) {
+    await topics.getByRole("button").filter({ has: page.getByText(name, { exact: true }) }).click();
+    await expect(topics.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(topics.locator("details").first()).toBeVisible();
+    if (name === "Billing & plans") await capture("07-topic-selected", topics.getByRole("heading", { name, exact: true }));
+    await topics.getByRole("button", { name: "All topics" }).click();
+  }
+  await main.locator('a[href="/help#support-form"]').click();
+  await expect(page).toHaveURL(/\/help#support-form$/);
+  const form = page.locator("#support-form form");
+  await expect(form).toBeVisible();
+  await capture("08-contact-support-destination", form.locator("#support-email"));
+}
+
+async function helpInteractions(page: Page, width: number, capture: Capture) {
+  const main = page.getByRole("main");
+  const search = main.getByRole("searchbox", { name: "Search help", exact: true });
+  const answers = main.locator('[aria-labelledby="answers-heading"]');
+  const toggles = answers.locator(".kova-help-faq-toggle");
+  await search.click();
+  await expect(search).toBeFocused();
+  await capture("01-search-focused");
+  await search.fill("cancel subscription");
+  await expect(answers.getByRole("heading", { name: "Search results" })).toBeVisible();
+  await expect(toggles.first()).toBeVisible();
+  await capture("02-search-results");
+  await toggles.first().click();
+  await expect(toggles.first()).toHaveAttribute("aria-expanded", "true");
+  const expanded = answers.locator('article').first();
+  await capture("03-answer-expanded", expanded);
+  await toggles.first().press("Enter");
+  await expect(toggles.first()).toHaveAttribute("aria-expanded", "false");
+  await search.fill("no-matching-answer-xyz987");
+  await expect(answers.getByRole("heading", { name: "No matching answers" })).toBeVisible();
+  await capture("04-no-results", answers.getByRole("heading", { name: "No matching answers" }));
+  await answers.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(answers.getByRole("heading", { name: "All answers" })).toBeVisible();
+  await capture("05-search-cleared");
+  if (width === 390) {
+    const category = main.getByRole("combobox", { name: "Help category" });
+    await category.selectOption("Billing & plans");
+    await expect(category).toHaveValue("Billing & plans");
+  } else {
+    await main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^Billing & plans/ }).click();
+  }
+  await expect(answers.getByRole("heading", { name: "Billing & plans" })).toBeVisible();
+  await capture("06-category-selected", answers.getByRole("heading", { name: "Billing & plans" }));
+  if (width === 390) await main.getByRole("combobox", { name: "Help category" }).selectOption("");
+  else await main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^All topics/ }).click();
+  const before = await toggles.count();
+  await answers.getByRole("button", { name: "Show more answers" }).click();
+  expect(await toggles.count()).toBeGreaterThan(before);
+  await capture("07-more-answers", toggles.nth(before));
+  const guide = main.locator(".kova-guided-help");
+  await guide.locator("summary").click();
+  await expect(guide).toHaveAttribute("open", "");
+  await capture("08-guided-help-open", guide.locator("summary"));
+  await guide.getByRole("searchbox", { name: "Search help issues" }).fill("subscription");
+  const issue = guide.getByRole("combobox", { name: "Help issue" });
+  const choices = await issue.locator("option").count();
+  if (choices > 1) await issue.selectOption({ index: 1 });
+  for (const label of ["Help browser", "Help connection", "Help plan", "Help stage"]) {
+    await guide.getByRole("combobox", { name: label, exact: true }).selectOption({ index: 1 });
+  }
+  await expect(guide.getByRole("list", { name: "Troubleshooting steps" })).toBeVisible();
+  await capture("09-guided-help-result", guide.getByRole("list", { name: "Troubleshooting steps" }));
+  await guide.locator("summary").click();
+  await main.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Contact support" }).click();
+  await expect(page).toHaveURL(/#support-form$/);
+  const form = main.locator("#support-form form");
+  await expect(form).toBeVisible();
+  const email = form.locator("#support-email");
+  const message = form.locator("#support-message");
+  await capture("10-support-form", email);
+  await form.locator("#support-topic").click();
+  const topicSearch = page.getByRole("combobox", { name: "Search support topics" });
+  await expect(topicSearch).toBeVisible();
+  await capture("11-topic-picker-open");
+  await topicSearch.fill("billing");
+  await expect(page.getByRole("option", { name: "Billing & subscription" })).toBeVisible();
+  await capture("12-topic-picker-filtered");
+  await page.getByRole("option", { name: "Billing & subscription" }).click();
+  await expect(form.locator("#support-topic")).toContainText("Billing & subscription");
+  let requestCount = 0;
+  let responseMode: "reject" | "accept" | "uncertain" = "reject";
+  let releaseRequest: (() => void) | undefined;
+  await page.route("**/api/public/help-submit", async (route) => {
+    requestCount += 1;
+    const mode = responseMode;
+    // Deliberately hold a local response so the real pending UI is visible.
+    if (mode === "reject") await new Promise<void>((resolve) => { releaseRequest = resolve; });
+    if (mode === "uncertain") await route.abort("failed");
+    else await route.fulfill({
+      status: mode === "accept" ? 200 : 429,
+      contentType: "application/json",
+      body: JSON.stringify({ success: mode === "accept" }),
+    });
+  });
+  try {
+    await email.fill("invalid-email");
+    await form.getByRole("button", { name: "Send message" }).click();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(form.locator("#support-email-error")).toBeVisible();
+    await expect(form.locator("#support-message-error")).toBeVisible();
+    expect(requestCount).toBe(0);
+    await capture("13-form-validation", email);
+    await email.fill("review@example.invalid");
+    await message.fill("Synthetic design review only. No real support request.");
+    await form.getByRole("button", { name: "Send message" }).click();
+    await expect(form.getByRole("button", { name: /Sending/ })).toBeDisabled();
+    await expect.poll(() => Boolean(releaseRequest)).toBe(true);
+    await capture("14-fixture-sending", form.getByRole("status", { name: "Support request status" }), "controlled-response");
+    releaseRequest?.();
+    await expect(form.getByRole("alert")).toContainText("Too many support requests");
+    await expect(message).toHaveValue("Synthetic design review only. No real support request.");
+    await capture("15-fixture-rejected", form.getByRole("alert"), "controlled-response");
+    responseMode = "accept";
+    await form.getByRole("button", { name: "Send message" }).click();
+    const accepted = main.locator("#support-form").getByRole("heading", { name: "Request accepted" });
+    await expect(accepted).toBeVisible();
+    await capture("16-fixture-accepted", accepted, "controlled-response");
+    await main.getByRole("button", { name: "Send another message" }).click();
+    await expect(message).toHaveValue("");
+    await capture("17-fixture-new-message", message, "controlled-response");
+    responseMode = "uncertain";
+    await email.fill("review@example.invalid");
+    await message.fill("Synthetic failure scenario. No real support request.");
+    await form.getByRole("button", { name: "Send message" }).click();
+    await expect(form.getByRole("alert")).toContainText(/couldn.t confirm|could not confirm/u);
+    await expect(form.getByRole("button", { name: "Send message" })).toBeDisabled();
+    await capture("18-fixture-uncertain", form.getByRole("alert"), "controlled-network-failure");
+    expect(requestCount).toBe(3);
+  } finally {
+    releaseRequest?.();
+    await page.unroute("**/api/public/help-submit");
+  }
+}
+
+async function statusInteractions(page: Page, capture: Capture) {
+  const main = page.getByRole("main");
+  const summary = main.locator(".kova-status-summary");
+  const retry = main.getByRole("button", { name: "Check again" });
+  await expect(summary).toHaveAttribute("data-state", /^(responding|unverified)$/);
+  await capture("01-real-endpoint-result", summary);
+  // Hold, then forward, the real health request rather than fabricate its result.
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/health", async (route) => { await gate; await route.continue(); });
+  try {
+    await retry.click();
+    await expect(summary).toHaveAttribute("data-state", "checking");
+    await expect(retry).toBeDisabled();
+    await capture("02-refresh-checking", summary, "controlled-response");
+  } finally {
+    release?.();
+  }
+  await expect(summary).toHaveAttribute("data-state", /^(responding|unverified)$/);
+  await capture("03-refresh-real-result", summary);
+  await page.unroute("**/api/health");
+  await page.route("**/api/health", (route) => route.abort("failed"));
+  await retry.click();
+  await expect(summary).toHaveAttribute("data-state", "unverified");
+  await capture("04-fixture-network-failure", summary, "controlled-network-failure");
+  await page.unroute("**/api/health");
+  await retry.click();
+  await expect(summary).toHaveAttribute("data-state", /^(responding|unverified)$/);
+  await capture("05-retry-real-result", summary);
+  await main.getByRole("link", { name: "Open health endpoint" }).click();
+  await expect(page).toHaveURL(/\/api\/health$/);
+  await capture("06-health-endpoint-destination");
+}
+
+async function legalDocumentInteractions(page: Page, width: number, capture: Capture, target: string) {
+  const main = page.getByRole("main");
+  const contents = main.locator(width === 390 ? ".legal-toc-mobile" : ".legal-toc-aside");
+  if (width === 390) {
+    await contents.locator("summary").click();
+    await expect(contents).toHaveAttribute("open", "");
+    await capture("01-contents-open", contents.locator("summary"));
+  } else {
+    await expect(contents).toBeVisible();
+    await capture("01-contents-visible", contents);
+  }
+  const links = await contents.locator("a[href^='#']").evaluateAll((nodes) => nodes.map(node => node.getAttribute("href") ?? ""));
+  expect(links.length).toBeGreaterThan(0);
+  for (const href of links) await expect(main.locator(href)).toHaveCount(1);
+  await contents.locator('a[href="#' + target + '"]').click();
+  await expect.poll(() => new URL(page.url()).hash).toBe("#" + target);
+  await expect(main.locator("#" + target)).toBeInViewport();
+  if (width === 390) await expect(contents).not.toHaveAttribute("open", "");
+  await capture("02-section-selected");
+  const back = main.getByRole("link", { name: "Back to top", exact: true });
+  await back.click();
+  await expect(page).toHaveURL(/#main-content$/);
+  await expect(main.getByRole("heading", { level: 1 })).toBeInViewport();
+  await capture("03-back-to-top");
+}
+
+async function legalDirectoryInteractions(page: Page, width: number, capture: Capture) {
+  const main = page.getByRole("main");
+  const search = main.getByRole("searchbox", { name: "Search policies" });
+  await search.click();
+  await expect(search).toBeFocused();
+  await capture("01-search-focused");
+  await search.fill("refund");
+  await expect(main.getByRole("status")).toHaveText("1 result");
+  await capture("02-refund-search-results");
+  await main.locator('.kova-legal-directory-link[href="/refund"]').click();
+  await expect(page).toHaveURL(/\/refund$/);
+  await expect(page.getByRole("main").getByRole("heading", { name: "Refund Policy", level: 1 })).toBeVisible();
+  await capture("03-policy-opened");
+  await openReviewedPage(page, "/legal");
+  await search.fill("no-matching-policy-xyz987");
+  await expect(main.getByRole("heading", { name: "No matching policies" })).toBeVisible();
+  await capture("04-no-results");
+  await main.getByRole("button", { name: "Clear search", exact: true }).click();
+  await expect(search).toBeFocused();
+  await expect(main.getByRole("status")).toHaveText("9 results");
+  await capture("05-search-cleared");
+  await search.fill("privacy");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.fill("billing");
+  await main.getByRole("button", { name: "Clear policy search" }).click();
+  await expect(search).toHaveValue("");
+  await main.locator('.kova-legal-directory-link[href="/legal/billing"]').click();
+  await expect(page).toHaveURL(/\/legal\/billing$/);
+  await expect(page.getByRole("main").getByRole("heading", { name: "Billing terms", level: 1 })).toBeVisible();
+  await capture("06-guidance-opened");
+  await openReviewedPage(page, "/legal");
+  await main.locator('a[href="/contact-support"]').click();
+  await expect(page).toHaveURL(/\/contact-support$/);
+  await capture("07-support-opened");
+  await openReviewedPage(page, "/legal");
+  if (width === 390) {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toBeVisible();
+    await capture("08-mobile-navigation-open");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toHaveCount(0);
+    await capture("09-mobile-navigation-closed");
+  }
+  await page.locator(".kova-public-header .kova-public-launch").click();
+  await expect(page).toHaveURL(/\/$/);
+  await waitForKovaHydration(page);
+  await capture("10-open-app-destination");
+}
+
+for (const route of interactionRoutes) {
+  for (const theme of ["light", "dark"] as const) {
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      test("interaction review " + route + " " + theme + " " + width, async ({ browser }) => {
+        test.setTimeout(120_000);
+        const folder = "artifacts/public-design/interactions/" + route.slice(1) + "/" + theme + "-" + width;
+        await mkdir(folder, { recursive: true });
+        const context = await browser.newContext({
+          baseURL: "http://127.0.0.1:4189",
+          viewport: { width, height },
+          colorScheme: theme,
+          reducedMotion: "reduce",
+          hasTouch: width === 390,
+          isMobile: width === 390,
+        });
+        const evidence: { state: string; file: string; url: string; kind: EvidenceKind; theme: string; width: number; height: number }[] = [];
+        try {
+          const page = await context.newPage();
+          await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+          await openReviewedPage(page, route);
+          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          const capture: Capture = async (name, target, kind = "actual-browser") => {
+            if (target) await target.scrollIntoViewIfNeeded();
+            const file = name + ".png";
+            await page.screenshot({ path: folder + "/" + file, animations: "disabled" });
+            evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
+          };
+          if (route === "/contact-support") await supportInteractions(page, capture);
+          else if (route === "/help") await helpInteractions(page, width, capture);
+          else if (route === "/status") await statusInteractions(page, capture);
+          else if (route === "/legal") await legalDirectoryInteractions(page, width, capture);
+          else await legalDocumentInteractions(page, width, capture, {
+            "/privacy": "storage",
+            "/terms": "subscriptions",
+            "/refund": "cancel-subscription",
+          }[route]);
+        } finally {
+          await writeFile(folder + "/manifest.json", JSON.stringify(evidence, null, 2));
+          await context.close();
+        }
+      });
+    }
+  }
+}
