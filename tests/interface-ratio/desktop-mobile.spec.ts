@@ -7,6 +7,8 @@ import { waitForKovaHydration } from "../e2e/hydration";
 // Compare desktop layouts against these measurements. The composer and
 // Connections entries reflect the hosted run 44967410170 and were checked
 // against the same rendered layout on main (2a7569f).
+// The seven desktop sidebar radius entries were updated for the requested
+// square corners using the measured PR #794 CI output at 636e17c.
 const baseline = JSON.parse(
   readFileSync(new URL("./desktop-baseline.json", import.meta.url), "utf8"),
 );
