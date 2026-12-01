@@ -2764,7 +2764,7 @@ function KovaGPT() {
       if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
       if (!ready) throw new Error("voice_history_unavailable");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      if (!isCurrent() || inFlightRef.current || nextPromptRef.current)
+      if (!isCurrent() || hasActiveGeneration() || nextPromptRef.current)
         throw new DOMException("Voice turn cancelled", "AbortError");
       if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
       submitTurn = currentComposerSendRef.current;

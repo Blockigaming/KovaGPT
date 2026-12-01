@@ -547,6 +547,28 @@ test("closing Voice while waiting for history prevents a late send", async () =>
   assert.equal(f.state.sends.length, 0);
 });
 
+for (const blocker of ["active generation", "queued message"]) {
+  test(`voice writer handoff cannot send over a new ${blocker}`, async () => {
+    const f = bridgeFixture();
+    f.context.historyReady = false;
+    f.context.change("voice");
+    const writer = deferred();
+    f.context.waitForChatHistoryWriter = () => writer.promise;
+    const pending = f.context.submit("spoken turn", new AbortController().signal);
+    assert.equal(f.state.sends.length, 0);
+    f.context.historyReady = true;
+    f.context.window.requestAnimationFrame = (callback) =>
+      queueMicrotask(() => {
+        if (blocker === "active generation") f.context.busy = true;
+        else f.context.nextPromptRef.current = { status: "queued" };
+        callback();
+      });
+    writer.resolve(true);
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(f.state.sends.length, 0);
+  });
+}
+
 test("stale chat voice cancellation disposes its own request without clearing destination tool, queue or notice", async () => {
   const f = sendFixture();
   const audio = new AbortController();
