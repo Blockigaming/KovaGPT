@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NovaLogo } from "@/components/NovaLogo";
 import { PublicShell } from "@/components/public/PublicShell";
 import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
@@ -184,7 +183,6 @@ function ContactSupportPage() {
               to="/contact-support"
               className="inline-flex items-center gap-2 font-medium text-foreground"
             >
-              <NovaLogo decorative className="size-6" />
               KovaGPT Support
             </Link>
             <span aria-hidden="true">·</span>
