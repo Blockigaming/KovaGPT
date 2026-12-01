@@ -19,13 +19,19 @@ test("reviewed public pages render in both themes with original branding", async
       try {
         const page = await context.newPage();
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-        for (const route of ["/contact-support", "/help", "/status", "/privacy", "/terms"]) {
+        for (const route of ["/contact-support", "/help", "/status", "/privacy", "/terms", "/refund"]) {
           await page.goto(route);
           await waitForKovaHydration(page);
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           const main = page.locator("main");
           await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+          if (route === "/help" && width === 390) {
+            const heading = main.getByRole("heading", { level: 1 });
+            await expect(heading).toHaveCSS("letter-spacing", "normal");
+            await expect(heading).toHaveCSS("font-kerning", "normal");
+            expect(await heading.evaluate((node) => getComputedStyle(node).fontFamily)).toContain("Kova DM Sans");
+          }
           const logo = page.locator(".kova-public-header img[src='/kova-logo.png']").first();
           await expect(logo).toBeVisible();
           await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

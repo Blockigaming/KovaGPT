@@ -243,3 +243,39 @@ test("collect exact guest visual baselines for review", async ({ browser }, test
     }
   }
 });
+
+
+test("refund policy preserves working section navigation and billing support links", async ({ browser }) => {
+  for (const width of [390, 1440]) {
+    for (const theme of ["light", "dark"] as const) {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height: 900 },
+        colorScheme: theme,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await page.goto("/refund");
+        await waitForKovaHydration(page);
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { level: 1, name: "Refund Policy" })).toBeVisible();
+        await expect(main.locator("[data-legal-section]")).toHaveCount(3);
+        const contents = main.locator(width === 390 ? ".legal-toc-mobile" : ".legal-toc-aside");
+        if (width === 390) await contents.locator("summary").click();
+        await contents.getByRole("link", { name: "Cancel subscription" }).click();
+        await expect(page).toHaveURL(/#cancel-subscription$/);
+        await expect(main.locator("#cancel-subscription")).toBeInViewport();
+        if (width === 390) await expect(contents).not.toHaveAttribute("open", "");
+        await expect(main.locator('a[href="mailto:support@kovagpt.com"]')).toHaveCount(2);
+        await expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+        await expect(main.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+        await main.getByRole("link", { name: "Back to top" }).click();
+        await expect(page).toHaveURL(/#main-content$/);
+        await expect(main.getByRole("heading", { level: 1 })).toBeInViewport();
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});

@@ -122,3 +122,15 @@ test("Terms of Service shares the approved legal layout and scroll navigation", 
   assert.match(route, /trackSectionOnScroll=\{true\}/);
   assert.match(route, /kova-privacy-page/);
 });
+
+
+test("Refund Policy reuses legal layout and exposes its three section anchors", () => {
+  const route = read("src/routes/refund.tsx");
+  const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
+  const toc = [...route.matchAll(/\{ id: "([^"]+)", label: "/g)].map((row) => row[1]);
+  assert.deepEqual(ids, ["refunds", "payments", "cancel-subscription"]);
+  assert.deepEqual(toc, ids);
+  assert.match(route, /import "\.\/privacy\.css"/);
+  assert.match(route, /trackSectionOnScroll=\{true\}/);
+  assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
+});

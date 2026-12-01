@@ -112,6 +112,13 @@
 }
 
 @media (max-width: 767px) {
+  /* Use the font's own kerning instead of compressing narrow glyphs on phones. */
+  [data-public-shell] .kova-help-center > header h1.kova-support-heading {
+    letter-spacing: normal;
+    font-kerning: normal;
+    font-synthesis: none;
+  }
+
   [data-public-shell] .kova-help-center .kova-help-popular {
     display: none;
   }
