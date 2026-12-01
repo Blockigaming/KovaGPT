@@ -7,9 +7,9 @@
 }
 
 [data-public-shell] .kova-privacy-page {
-  --privacy-width: 1120px;
-  --privacy-toc: 248px;
-  --privacy-gap: 64px;
+  --privacy-width: 1200px;
+  --privacy-toc: 260px;
+  --privacy-gap: 48px;
   --privacy-gutter: 32px;
 }
 
@@ -37,7 +37,7 @@
 
 [data-public-shell] main.kova-privacy-page > header.legal-hero h1 {
   font-family: "Kova DM Sans", Arial, sans-serif;
-  font-size: clamp(36px, 4.5vw, 58px);
+  font-size: clamp(36px, 4vw, 52px);
   font-weight: 500;
   font-synthesis: none;
   line-height: 1.12;
@@ -140,9 +140,9 @@
   border-radius: 10px;
   padding: 9px 12px;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.5;
   text-decoration: none;
 }
 
@@ -214,7 +214,7 @@
   }
 
   [data-public-shell] main.kova-privacy-page > header.legal-hero h1 {
-    font-size: 38px;
+    font-size: clamp(30px, 8vw, 38px);
   }
 
   [data-public-shell] .kova-privacy-page .legal-section > h2 {
@@ -288,5 +288,43 @@
 @media (prefers-reduced-motion: reduce) {
   [data-public-shell]:has(.kova-privacy-page) :is(a, button, summary, input) {
     transition: none;
+  }
+}
+
+
+/* Legal text must remain readable at narrow widths and enlarged text sizes. */
+[data-public-shell] .kova-privacy-page :is(.legal-hero, .legal-doc, .legal-body, .legal-section) {
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-privacy-page .legal-body {
+  max-width: 76ch;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-index {
+  flex-shrink: 0;
+}
+
+[data-public-shell] .kova-privacy-page .legal-toc-list a[data-active] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-privacy-page .legal-hero :is(.legal-eyebrow, .legal-hero-meta, .legal-hero-lede) {
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-privacy-page .legal-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
