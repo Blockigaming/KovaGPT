@@ -174,3 +174,22 @@ test("home draft restoration runs before the interactive composer is painted", (
   assert.match(restore, /setInput\(text\)/);
   assert.ok(restore.indexOf("useLayoutEffect") < restore.indexOf("text = loadDraft"));
 });
+
+test("principal initialization and startup handoffs precede interactive composer input", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const reset = route.slice(
+    route.indexOf("// Reset the previous principal"),
+    route.indexOf("const loadedConvs = loadConversations(userKey)"),
+  );
+  assert.match(reset, /useLayoutEffect\(\(\) => \{/);
+  assert.match(reset, /setInput\(""\)/);
+  assert.match(route, /disabled=\{!principalReady \|\| !settingsReady\}/);
+  assert.match(
+    route,
+    /useLayoutEffect\(\(\) => \{\s*if \(!principalReady \|\| !settingsReady\) return;\s*let rejectedHandoff/,
+  );
+  assert.match(
+    route,
+    /useLayoutEffect\(\(\) => \{\s*if \(!settingsReady \|\| !userKey\) return;\s*const handoff = consumeOnboardingHandoff/,
+  );
+});

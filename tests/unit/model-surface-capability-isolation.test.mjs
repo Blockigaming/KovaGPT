@@ -7,7 +7,10 @@ import vm from "node:vm";
 import test from "node:test";
 import * as transport from "../../src/lib/ai/provider-transport.server.mjs";
 import * as bounded from "../../src/lib/endpoint-reliability.mjs";
+import { developerConversationReference } from "../../src/lib/pricing/developer-conversation-policy.mjs";
+import { normalizeDeveloperOperation } from "../../src/lib/pricing/developer-api-aliases.mjs";
 import * as imagePolicy from "../../src/lib/multimodal/image-request-policy.mjs";
+import * as developerHttp from "../../src/lib/pricing/developer-http-errors.mjs";
 
 function actualModule(path, bindings, expose, suffix = "") {
   const source = stripTypeScriptTypes(readFileSync(path, "utf8"), { mode: "strip" })
@@ -235,8 +238,11 @@ function pricingFixture() {
     {
       createHash,
       ...api,
+      ...developerHttp,
       __identity: identity,
       developerFileReferences: (_kind, body) => ({ body: { ...body }, ids: [] }),
+      developerConversationReference,
+      normalizeDeveloperOperation,
       parseDeveloperInput: (kind, body) => ({
         capability:
           kind === "images" ? "image_generation" : kind === "embeddings" ? "embeddings" : "chat",
@@ -293,6 +299,7 @@ test("developer model listing uses each contract's capability instead of the tex
   );
   const value = await response.json();
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(value.data.length, 3);
   assert.deepEqual(
     value.data.map((model) => model.capability),
@@ -302,4 +309,16 @@ test("developer model listing uses each contract's capability instead of the tex
     value.data.map((model) => model.id),
     ["kova-chat-openai", "kova-image_generation-azure_openai", "kova-embeddings-azure_openai"],
   );
+});
+
+test("developer model listing rejects invalid model IDs through the real HTTP error mapping", async () => {
+  const f = pricingFixture();
+  const response = await f.platform.handleDeveloperApi(
+    new Request("https://synthetic.example/api/v1/models?id=INVALID"),
+    "models",
+  );
+  assert.equal(response.status, 400);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal((await response.json()).error.code, "developer_model_invalid");
+  assert.equal(f.queries.length, 0);
 });

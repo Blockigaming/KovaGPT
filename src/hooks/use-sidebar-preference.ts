@@ -22,7 +22,8 @@ export function useSidebarPreference() {
           // Keep the viewport default when storage is unavailable.
         }
       }
-      setPreference({ pinned, open });
+      // A duplicate media-query notification must not restore stale storage over a user action.
+      setPreference((current) => (current?.pinned === pinned ? current : { pinned, open }));
     };
     restore();
     mobile.addEventListener("change", restore);

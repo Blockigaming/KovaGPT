@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { fundingCheckoutParameters } from "../../src/lib/pricing/developer-funding-policy.mjs";
+import {
+  fundingCheckoutParameters,
+  publicDeveloperFundingAttempt,
+} from "../../src/lib/pricing/developer-funding-policy.mjs";
 const id = (n) => `${String(n).padStart(8, "0")}-1111-4111-8111-111111111111`;
 const owner = id(1),
   other = id(2),
@@ -169,6 +172,32 @@ test("refund and dispute reversals preserve active holds, record debt and restor
       debt: 300,
       reason: "funding_reversal",
     });
+    const attempt = (await db.query("select * from developer_funding_attempts where id=$1", [a.id]))
+      .rows[0];
+    const receipt = (
+      await db.query("select * from developer_funding_receipts where attempt_id=$1", [a.id])
+    ).rows[0];
+    const history = publicDeveloperFundingAttempt(attempt, receipt);
+    assert.deepEqual(history.payment, {
+      currency: "USD",
+      subtotal: 1000,
+      tax: 0,
+      total_paid: 1000,
+      refunded: 500,
+      reversed: 500,
+      credits_granted: 1000,
+      verified_at: receipt.updated_at,
+    });
+    assert.equal(history.checkout_url, null);
+    assert.doesNotMatch(
+      JSON.stringify(history),
+      /ch_|pi_fixture|txn_fixture|price_fixture|tax_review_reference/,
+    );
+    assert.throws(
+      () => publicDeveloperFundingAttempt(attempt, { ...receipt, attempt_id: id(999) }),
+      /history_invalid/,
+    );
+    assert.equal(publicDeveloperFundingAttempt(attempt).payment, null);
     await queue(db, a, "evt_stale");
     await assert.rejects(settle(db, await claim(db, a)), /receipt_stale/);
   } finally {
@@ -448,6 +477,90 @@ test("an exhaustive empty discovery releases deletion, while two different disco
       /session_ambiguous/,
     );
     assert.equal((await balance(db, account)).available, 0);
+  } finally {
+    await db.close();
+  }
+});
+
+test("out-of-order refund and dispute notifications reconcile current evidence once, preserving holds and rejecting stale refund snapshots", async () => {
+  const { db, account } = await fixture();
+  try {
+    const a = await begin(db, account);
+    await settle(db, await claim(db, a));
+    await db.query(
+      "update developer_credit_accounts set available_amount=300,reserved_amount=700 where id=$1",
+      [account],
+    );
+    // Delivery order differs from processor event chronology. Notifications only
+    // queue an authenticated refresh; every settlement uses the latest receipt.
+    const won = { refundedGross: 200, reversedGross: 200, disputeStatus: "won" };
+    await queue(db, a, "evt_dispute_won_newest");
+    const current = await claim(db, a);
+    await queue(db, a, "evt_dispute_created_older");
+    assert.equal(await settle(db, current, won), true);
+    assert.equal(
+      await settle(db, current, { reversedGross: 1000, disputeStatus: "under_review" }),
+      false,
+    );
+    assert.equal(await settle(db, await claim(db, a), won), true);
+    await queue(db, a, "evt_dispute_created_older");
+    assert.equal(await claim(db, a), undefined);
+    assert.deepEqual(await balance(db, account), {
+      available: 100,
+      reserved: 700,
+      debt: 0,
+      reason: null,
+    });
+    await queue(db, a, "evt_refund_newest");
+    const refund = await claim(db, a);
+    const latest = { refundedGross: 500, reversedGross: 500, disputeStatus: "won" };
+    assert.equal(await settle(db, refund, latest), true);
+    await queue(db, a, "evt_refund_older");
+    const retry = await claim(db, a);
+    await assert.rejects(settle(db, retry, won), /receipt_stale/);
+    assert.deepEqual(await balance(db, account), {
+      available: 0,
+      reserved: 700,
+      debt: 200,
+      reason: "funding_reversal",
+    });
+    assert.equal(await settle(db, retry, latest), true);
+    await queue(db, a, "evt_refund_newest");
+    assert.equal(await claim(db, a), undefined);
+    const ledger = (
+      await db.query(
+        "select entry_type,amount::float8 amount from developer_credit_ledger where account_id=$1 order by amount desc",
+        [account],
+      )
+    ).rows;
+    assert.deepEqual(ledger, [
+      { entry_type: "purchase", amount: 1000 },
+      { entry_type: "refund", amount: -200 },
+      { entry_type: "refund", amount: -300 },
+    ]);
+    assert.equal(
+      (
+        await db.query("select count(*)::int n from credit_purchases where account_id=$1", [
+          account,
+        ])
+      ).rows[0].n,
+      1,
+    );
+    assert.equal(
+      (
+        await db.query("select count(*)::int n from developer_funding_events where attempt_id=$1", [
+          a.id,
+        ])
+      ).rows[0].n,
+      4,
+    );
+    const receipt = (
+      await db.query("select latest_evidence from developer_funding_receipts where attempt_id=$1", [
+        a.id,
+      ])
+    ).rows[0];
+    assert.equal(receipt.latest_evidence.refundedGross, 500);
+    assert.equal(receipt.latest_evidence.disputeStatus, "won");
   } finally {
     await db.close();
   }

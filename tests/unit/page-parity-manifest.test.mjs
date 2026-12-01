@@ -169,7 +169,7 @@ test("public catch-all rejects every reserved application and security namespace
   assert.match(catchAll, /await import\("@\/lib\/public-content-expanded"\)/u);
 });
 
-test("all 608 reconciled public routes are reviewed and the sitemap retains 165 substantive routes", async () => {
+test("historical route reviews remain intact and new developer previews stay out of the sitemap", async () => {
   const review = JSON.parse(read("docs/page-parity/indexable-content-review.json"));
   const developer = JSON.parse(read("docs/release-reconciliation/developer-contract-report.json"));
   assert.equal(review.reviewedRouteCount, 608);
@@ -190,11 +190,24 @@ test("all 608 reconciled public routes are reviewed and the sitemap retains 165 
   assert.ok(
     developer.records.every((entry) => entry.indexingState === "noindex_until_public_contract"),
   );
-  const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES } =
+  const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES, robotsDirectiveForRoute } =
     await import("../../src/lib/seo-policy.mjs");
-  assert.equal(PUBLIC_REVIEW_PATHS.length, 608);
+  const { DEVELOPER_REFERENCE } = await import("../../src/lib/developer-reference.mjs");
+  const reviewed = new Set(review.records.map(({ route }) => route));
+  const previewPaths = [
+    "/developers/docs",
+    ...DEVELOPER_REFERENCE.map(({ slug }) => "/developers/" + slug),
+  ].filter((path) => !reviewed.has(path));
+  assert.deepEqual(
+    [...PUBLIC_REVIEW_PATHS].sort(),
+    [...new Set([...reviewed, ...previewPaths])].sort(),
+  );
   assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 165);
   const indexed = new Set(PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path));
+  for (const path of previewPaths) {
+    assert.equal(robotsDirectiveForRoute(path), "noindex, follow", path);
+    assert.equal(indexed.has(path), false, path);
+  }
   for (const { route } of developer.records) assert.equal(indexed.has(route), false, route);
   for (const unavailableProgram of [
     "/economic-research-exchange",

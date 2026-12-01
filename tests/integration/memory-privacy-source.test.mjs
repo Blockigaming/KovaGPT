@@ -89,7 +89,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
     conversionStart,
   );
   const retryCancellation = page.indexOf(
-    "window.clearTimeout(retryTimerRef.current)",
+    "if (!active?.temporary || isStreaming || retryTimerRef.current !== null) return;",
     conversionStart,
   );
   assert.ok(
