@@ -23,7 +23,16 @@ export const Route = createFileRoute("/help")({
       { property: "og:description", content: "Search answers or contact KovaGPT Support." },
       { name: "robots", content: "index,follow" },
     ],
-    links: [{ rel: "canonical", href: "https://kovagpt.com/help" }],
+    links: [
+      { rel: "canonical", href: "https://kovagpt.com/help" },
+      {
+        rel: "preload",
+        href: "/fonts/dm-sans-variable.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+    ],
   }),
   component: HelpPage,
 });
