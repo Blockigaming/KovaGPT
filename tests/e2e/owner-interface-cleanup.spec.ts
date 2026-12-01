@@ -111,7 +111,10 @@ test("Home distinguishes two recommendations and has no Images sidebar shortcut"
   page,
 }) => {
   await visit(page, "/");
-  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  // New chat lives in the shared navigation on both desktop and mobile.
+  const navigation = await revealSidebar(page);
+  await navigation.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(page.locator(".kova-empty-chat")).toBeVisible();
   const compact = await page.evaluate(
     () => matchMedia("(max-width: 1023px), (hover: none) and (pointer: coarse)").matches,
   );
