@@ -2080,8 +2080,8 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   flex: 0 0 280px;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 0 20px 20px 0;
-  background: var(--sidebar, var(--background));
+  border-inline-end: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  background: var(--assistant-canvas, var(--background));
 }
 .kova-startup-sidebar .kova-sidebar-header {
   padding-inline: 16px 12px;
@@ -2145,7 +2145,8 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   gap: 12px;
 }
 .kova-startup-mobile-header,
-.kova-startup-prompt-bar {
+.kova-startup-prompt-bar,
+.kova-startup-shell .kova-startup-tray {
   display: none;
 }
 @media (min-width: 1024px) {
@@ -2159,8 +2160,12 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   align-items: center;
 }
 @media (min-width: 1024px) {
-  .kova-startup-sidebar {
+  .kova-startup-sidebar,
+  .kova-startup-shell .kova-startup-tray {
     display: flex;
+  }
+  .kova-startup-tray > :last-child {
+    margin-inline-start: auto;
   }
   .kova-startup-compact-brand {
     visibility: hidden;
