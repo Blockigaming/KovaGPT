@@ -1029,3 +1029,11 @@
 [data-public-shell] .kova-public-footer :is(a, button):focus-visible {
   outline-color: var(--ring);
 }
+
+/* Keep the canonical footer in the document flow after long or expanded
+   content. It must never shrink away when a page adds more results. */
+[data-public-shell] > .kova-public-footer {
+  flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
+}

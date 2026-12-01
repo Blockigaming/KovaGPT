@@ -2,7 +2,7 @@ import "./contact-support.css";
 import "./help-center.css";
 import { GuidedHelp } from "@/components/GuidedHelp";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, Search, X } from "lucide-react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { Button } from "@/components/ui/button";
@@ -92,11 +92,11 @@ function Highlight({ text, query }: { text: string; query: string }) {
     <>
       {text.split(expression).map((part, index) =>
         terms.includes(normalizeHelpSearch(part)) ? (
-          <mark key={index} className="rounded-sm bg-primary/10 px-0.5 text-inherit">
+          <mark key={index} className="kova-help-match rounded-sm bg-primary/10 text-inherit">
             {part}
           </mark>
         ) : (
-          <span key={index}>{part}</span>
+          <Fragment key={index}>{part}</Fragment>
         ),
       )}
     </>
@@ -130,7 +130,7 @@ function CategoryFilters({
           </select>
           <ChevronDown
             aria-hidden="true"
-            className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="kova-help-select-chevron"
           />
         </span>
       </label>
@@ -189,17 +189,17 @@ function FaqRow({
           aria-controls={panelId}
           className="kova-help-faq-toggle flex min-h-20 w-full items-center gap-4 px-5 py-4 text-left outline-none transition-colors hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6"
         >
-          <span className="min-w-0 flex-1">
-            <span className="mb-1 block text-xs font-normal text-muted-foreground">
+          <span className="kova-help-faq-label min-w-0">
+            <span className="kova-help-faq-category block text-xs font-normal text-muted-foreground">
               <Highlight text={faq.category} query={query} />
             </span>
-            <span className="block text-[15px] font-medium leading-6 text-foreground sm:text-base">
+            <span className="kova-help-faq-question block text-[15px] font-medium leading-6 text-foreground sm:text-base">
               <Highlight text={faq.question} query={query} />
             </span>
           </span>
           <ChevronDown
             aria-hidden="true"
-            className={`size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+            className="kova-help-faq-chevron"
           />
         </button>
       </h3>
@@ -208,9 +208,11 @@ function FaqRow({
         role="region"
         aria-labelledby={`question-${faq.id}`}
         hidden={!open}
-        className="px-5 pb-5 text-[15px] leading-7 text-muted-foreground sm:px-6 sm:pb-6"
+        className="kova-help-faq-answer text-muted-foreground"
       >
-        <Highlight text={faq.answer} query={query} />
+        <p>
+          <Highlight text={faq.answer} query={query} />
+        </p>
       </div>
     </article>
   );
@@ -408,10 +410,10 @@ function HelpPage() {
                 </Button>
               )}
             </section>
-            <div className="kova-help-guide-wrap mt-8">
-              <GuidedHelp faqs={VISIBLE_FAQS} />
-            </div>
           </div>
+        </div>
+        <div className="kova-help-guide-wrap mx-auto mt-8 w-full max-w-3xl">
+          <GuidedHelp faqs={VISIBLE_FAQS} />
         </div>
         <SupportForm />
       </main>

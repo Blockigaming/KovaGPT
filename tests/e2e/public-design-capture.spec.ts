@@ -112,7 +112,7 @@ type Capture = (
   name: string,
   target?: Locator,
   kind?: EvidenceKind,
-  scope?: "element",
+  scope?: "element" | "full-page",
 ) => Promise<void>;
 
 async function openReviewedPage(page: Page, route: string) {
@@ -310,6 +310,35 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   await capture("email-link-native-handoff", email, "controlled-external-handoff");
 }
 
+async function assertPublicFooter(page: Page) {
+  const footer = page.locator("[data-public-shell] > .kova-public-footer");
+  await expect(footer).toHaveCount(1);
+  await expect(footer).toBeVisible();
+  await expect(footer.getByRole("navigation", { name: "Footer navigation" })).toBeVisible();
+  const main = page.getByRole("main");
+  const mainBounds = (await main.boundingBox())!;
+  const footerBounds = (await footer.boundingBox())!;
+  expect(footerBounds.y).toBeGreaterThanOrEqual(mainBounds.y + mainBounds.height - 1);
+  expect(footerBounds.height).toBeGreaterThan(0);
+  return footer;
+}
+
+async function assertCenteredChevron(control: Locator, icon: Locator) {
+  await expect(icon).toHaveCount(1);
+  await expect(icon).toBeVisible();
+  const controlBounds = (await control.boundingBox())!;
+  const iconBounds = (await icon.boundingBox())!;
+  expect(iconBounds.x).toBeGreaterThan(controlBounds.x + controlBounds.width / 2);
+  expect(controlBounds.x + controlBounds.width - iconBounds.x - iconBounds.width).toBeGreaterThanOrEqual(
+    8,
+  );
+  expect(
+    Math.abs(
+      controlBounds.y + controlBounds.height / 2 - iconBounds.y - iconBounds.height / 2,
+    ),
+  ).toBeLessThanOrEqual(2);
+}
+
 async function helpInteractions(page: Page, width: number, capture: Capture) {
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search help", exact: true });
@@ -343,9 +372,22 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   const region = expanded.getByRole("region");
   await expect(region).toHaveCSS("padding-left", width === 390 ? "16px" : "24px");
   await expect(region).toHaveCSS("padding-right", width === 390 ? "16px" : "24px");
+  const paragraph = region.locator("p");
+  await expect(paragraph).toHaveCSS("text-align", "start");
+  await expect(paragraph).toHaveCSS("font-size", "15px");
+  const questionBounds = (await expanded.locator(".kova-help-faq-label").boundingBox())!;
+  const answerBounds = (await paragraph.boundingBox())!;
+  expect(Math.abs(questionBounds.x - answerBounds.x)).toBeLessThanOrEqual(1);
+  const arrow = expanded.locator(".kova-help-faq-chevron");
+  await assertCenteredChevron(toggles.first(), arrow);
+  await expect(arrow).toHaveCSS("rotate", "180deg");
   await capture("03-answer-expanded", expanded);
+  await capture("03b-expanded-answer-detail", expanded, "actual-browser", "element");
   await toggles.first().press("Enter");
   await expect(toggles.first()).toHaveAttribute("aria-expanded", "false");
+  await expect(arrow).toHaveCSS("rotate", "0deg");
+  await expect(region).toBeHidden();
+  await capture("03c-answer-collapsed", expanded);
   await search.fill("no-matching-answer-xyz987");
   await expect(answers.getByRole("heading", { name: "No matching answers" })).toBeVisible();
   await expect(answers.locator(".kova-help-empty")).toHaveCSS("padding-top", "54px");
@@ -359,6 +401,9 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
     const category = main.getByRole("combobox", { name: "Help category" });
     await category.selectOption("Billing & plans");
     await expect(category).toHaveValue("Billing & plans");
+    await assertCenteredChevron(category, main.locator(".kova-help-mobile-category svg"));
+    await expect(category).toHaveCSS("appearance", "none");
+    await capture("06b-mobile-category-chevron", category);
   } else {
     await main
       .getByRole("navigation", { name: "Help categories" })
@@ -389,9 +434,22 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   await more.click();
   expect(await toggles.count()).toBeGreaterThan(before);
   await capture("07-more-answers", toggles.nth(before));
+  const footer = await assertPublicFooter(page);
+  await capture("07b-after-more-complete-page", undefined, "actual-browser", "full-page");
+  await capture("07c-after-more-footer", footer, "actual-browser", "element");
+  await more.scrollIntoViewIfNeeded();
+  await capture("07d-more-button-and-next-section", more);
   const guide = main.locator(".kova-guided-help");
+  const guideBounds = (await guide.boundingBox())!;
+  expect(Math.abs(guideBounds.x + guideBounds.width / 2 - width / 2)).toBeLessThanOrEqual(2);
   await guide.locator("summary").click();
   await expect(guide).toHaveAttribute("open", "");
+  await assertCenteredChevron(guide.locator("summary"), guide.locator("summary svg"));
+  await expect(guide.locator("summary svg")).toHaveCSS("rotate", "180deg");
+  for (const control of await guide.locator("select").all()) {
+    await expect(control).toHaveCSS("appearance", "none");
+    await assertCenteredChevron(control, control.locator("..").locator("svg"));
+  }
   await capture("08-guided-help-open", guide.locator("summary"));
   await capture("08b-guided-help-complete", guide, "actual-browser", "element");
   await guide.getByRole("searchbox", { name: "Search help issues" }).fill("subscription");
@@ -418,7 +476,10 @@ async function helpInteractions(page: Page, width: number, capture: Capture) {
   const email = form.locator("#support-email");
   const message = form.locator("#support-message");
   await capture("10-support-form", email);
-  await form.locator("#support-topic").click();
+  const topicTrigger = form.locator("#support-topic");
+  await assertCenteredChevron(topicTrigger, topicTrigger.locator("svg"));
+  await capture("10b-support-topic-chevron", topicTrigger);
+  await topicTrigger.click();
   const topicSearch = page.getByRole("combobox", { name: "Search support topics" });
   await expect(topicSearch).toBeVisible();
   await capture("11-topic-picker-open");
@@ -778,9 +839,11 @@ for (const route of interactionRoutes) {
             const file = name + ".png";
             const options = { path: folder + "/" + file, animations: "disabled" as const };
             if (target && scope === "element") await target.screenshot(options);
-            else await page.screenshot(options);
+            else await page.screenshot({ ...options, fullPage: scope === "full-page" });
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
+          const footer = await assertPublicFooter(page);
+          await capture("shared-footer-at-page-bottom", footer, "actual-browser", "element");
           if (width === 1440) await hoverEvidence(page, route, capture);
           await openReviewedPage(page, route);
           if (route === "/contact-support") await supportInteractions(page, width, capture);
@@ -799,6 +862,7 @@ for (const route of interactionRoutes) {
               }[route],
             );
           await openReviewedPage(page, route);
+          await assertPublicFooter(page);
           await sharedNavigationEvidence(page, width, capture);
         } finally {
           await writeFile(folder + "/manifest.json", JSON.stringify(evidence, null, 2));
