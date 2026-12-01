@@ -5838,4 +5838,923 @@ export const HELP_EXPANSION = [
       "Provide the question's exact title or anchor, the displayed link and the destination it should reach. Note whether the link is broken or points to the wrong content.",
     keywords: [],
   },
+  {
+    id: "help-guide-what-is-a-kova-in-kovagpt",
+    category: "Chat & modes",
+    question: "What is a Kova in KovaGPT?",
+    answer:
+      "A Kova is a specialized conversational configuration with its own instructions, optional starter prompts, knowledge and permitted tools. Open Kovas to browse saved configurations and use the controls available to your account.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-create-a-private-kova",
+    category: "Chat & modes",
+    question: "How do I create a private Kova?",
+    answer:
+      "Open Kovas and choose Create a Kova if creation is available. Add a name and instructions, select any needed options, review the configuration, and use the private save control.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-put-in-a-kova-s-instructions",
+    category: "Chat & modes",
+    question: "What should I put in a Kova's instructions?",
+    answer:
+      "Describe its intended task, sources, response format, boundaries and when to ask for clarification. Use specific instructions and test the saved configuration with representative questions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-long-can-my-kova-s-instructions-be",
+    category: "Chat & modes",
+    question: "How long can my Kova's instructions be?",
+    answer:
+      "The current Kova configuration validator allows instructions from 1 to 12,000 characters. Keep the instructions focused and check the actual creation form for validation messages before saving.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-long-can-a-kova-s-name-be",
+    category: "Chat & modes",
+    question: "How long can a Kova's name be?",
+    answer:
+      "The current configuration accepts a nonempty name up to 120 characters. Use a distinctive name that describes its purpose, and check that it remains readable in the collection.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-is-a-kova-s-description-used-for",
+    category: "Chat & modes",
+    question: "What is a Kova's description used for?",
+    answer:
+      "A description explains what the Kova is intended to do and helps people choose an appropriate configuration. The current description limit is 500 characters; do not include private information in a shared listing.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-many-conversation-starters-can-a-kova-have",
+    category: "Chat & modes",
+    question: "How many conversation starters can a Kova have?",
+    answer:
+      "The configuration accepts up to six starter prompts, each up to 500 characters. Use different representative tasks rather than multiple versions of the same opening question.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-choose-a-kova-s-reasoning-mode",
+    category: "Chat & modes",
+    question: "Can I choose a Kova's reasoning mode?",
+    answer:
+      "Where offered, the configuration lets you select a mode. Actual access is governed by your verified plan and available modes; test the saved Kova with your account.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-which-tools-can-a-kova-be-configured-to-use",
+    category: "Chat & modes",
+    question: "Which tools can a Kova be configured to use?",
+    answer:
+      "The current configuration recognizes web, images and files. Enable only tools needed for its purpose; actual execution also requires account access, remaining allowance and provider readiness.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-which-connected-apps-can-a-kova-be-configured-to-use",
+    category: "Chat & modes",
+    question: "Which connected apps can a Kova be configured to use?",
+    answer:
+      "The configuration supports Gmail, Calendar and Drive selections. These selections do not independently grant access: the active account must have an authorized connection and the relevant action must be available.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-use-a-kova-to-organize-a-specialized-writing-workflow",
+    category: "Chat & modes",
+    question: "Can I use a Kova to organize a specialized writing workflow?",
+    answer:
+      "Define the audience, style, required sections and review rules in its instructions. Add sample starter prompts and test it with fictional material before using important work.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-make-a-kova-that-helps-me-study-a-particular-subject",
+    category: "Chat & modes",
+    question: "How can I make a Kova that helps me study a particular subject?",
+    answer:
+      "Provide the subject and learning level, and ask it to offer explanations, hints and practice rather than simply completing assignments. Add authorized reference excerpts and verify answers against course materials.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-test-a-kova-s-configuration-before-sharing-it",
+    category: "Chat & modes",
+    question: "How can I test a Kova's configuration before sharing it?",
+    answer:
+      "Try representative starter prompts, boundary cases and a task that it should decline or clarify. Check that its answers follow the intended instructions without relying on unavailable tools.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-a-kova-not-accept-a-file-attachment",
+    category: "Chat & modes",
+    question: "Why might a Kova not accept a file attachment?",
+    answer:
+      "The Kova may not have the files tool enabled, or the attachment may fail the usual file restrictions. Review the configured tools and use supported readable material.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-include-text-knowledge-in-a-kova",
+    category: "Chat & modes",
+    question: "Can I include text knowledge in a Kova?",
+    answer:
+      "Where the knowledge editor is available, add a titled text excerpt you are authorized to use. Keep excerpts relevant, review the saved configuration and verify answers against the original source.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-a-kova-reference-an-item-in-library",
+    category: "Chat & modes",
+    question: "Can a Kova reference an item in Library?",
+    answer:
+      "The current configuration supports references to eligible Library items. Select the correct item through the available control and verify that it remains accessible to the authorized configuration.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-many-knowledge-items-can-i-add-to-a-kova",
+    category: "Chat & modes",
+    question: "How many knowledge items can I add to a Kova?",
+    answer:
+      "The current configuration limit is ten knowledge items. Individual text excerpts are limited to 30,000 characters and total text knowledge to 180,000 characters; the complete configuration also has a size limit.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-my-kova-say-its-configuration-is-too-large",
+    category: "Chat & modes",
+    question: "Why does my Kova say its configuration is too large?",
+    answer:
+      "In addition to individual field limits, the serialized configuration is capped at 262,144 bytes. Reduce unnecessary text or knowledge and save only after reviewing the resulting configuration.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-make-starter-prompts-for-a-kova-useful",
+    category: "Chat & modes",
+    question: "How can I make starter prompts for a Kova useful?",
+    answer:
+      "Choose concrete tasks that demonstrate different intended capabilities, such as summarizing a source or reviewing a draft. Ensure each starter includes enough context for the user to begin.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-find-a-previously-saved-kova",
+    category: "Chat & modes",
+    question: "How do I find a previously saved Kova?",
+    answer:
+      "Open My Kovas, use the available search and load-more controls, and verify you are signed in to the owning account. Search terms apply to the collection shown in the interface.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-does-a-community-kova-represent",
+    category: "Chat & modes",
+    question: "What does a community Kova represent?",
+    answer:
+      "A community Kova is a published specialized conversation configuration. Review its description, intended behavior and any sharing information before using it, and avoid treating publication as proof of accuracy.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-is-a-community-kova-unavailable-after-moderation",
+    category: "Chat & modes",
+    question: "Why is a community Kova unavailable after moderation?",
+    answer:
+      "A configuration can become unavailable through moderation. If you own it, use the offered inspection or editing controls; contact Support if you believe the status is incorrect.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-does-making-a-private-copy-of-a-kova-mean",
+    category: "Chat & modes",
+    question: "What does making a private copy of a Kova mean?",
+    answer:
+      "Where copying is permitted, it creates a separate private configuration in your account, including the shared knowledge indicated by the confirmation. Review what will be copied before accepting.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-community-kova",
+    category: "Chat & modes",
+    question: "How do I report a community Kova?",
+    answer:
+      "Use the Report Kova control when available and describe the specific concern. Include only information needed for review and do not submit private third-party content unnecessarily.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-happens-if-i-delete-a-kova",
+    category: "Chat & modes",
+    question: "What happens if I delete a Kova?",
+    answer:
+      "The deletion confirmation describes removal of the Kova, its versions and public or link access. Review the consequences and preserve any authorized configuration information you need before confirming.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-reuse-the-same-kova-for-several-unrelated-purposes",
+    category: "Chat & modes",
+    question: "Can I reuse the same Kova for several unrelated purposes?",
+    answer:
+      "You can use a configuration in different conversations, but its instructions and tool restrictions still apply. Separate incompatible tasks into different configurations to reduce conflicting instructions.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-verify-that-a-kova-uses-the-intended-saved-version",
+    category: "Chat & modes",
+    question: "How can I verify that a Kova uses the intended saved version?",
+    answer:
+      "Inspect its available version history and selected configuration before starting a test conversation. Do not assume an unsaved editor change has been applied to a running conversation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-a-kova-not-follow-every-instruction-exactly",
+    category: "Chat & modes",
+    question: "Why does a Kova not follow every instruction exactly?",
+    answer:
+      "Instructions provide context but model responses can still be incomplete or inconsistent. Test the specific failure, revise conflicting instructions and verify critical outputs independently.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-kovagpt-to-help-write-a-kova-configuration",
+    category: "Chat & modes",
+    question: "How do I ask KovaGPT to help write a Kova configuration?",
+    answer:
+      "Describe the specialized task, intended audience, permitted tools and boundaries. Request a draft name, description, instructions and starter prompts, then review them before saving.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-check-before-enabling-a-kova-s-option-to-allow-copies",
+    category: "Chat & modes",
+    question: "What should I check before enabling a Kova's option to allow copies?",
+    answer:
+      "Review its instructions and any shared knowledge for information that should not be redistributed. Allow copying only when you have authority to share the included material.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-a-kova-s-selected-tool-be-unavailable-during-a-conversation",
+    category: "Chat & modes",
+    question: "Why might a Kova's selected tool be unavailable during a conversation?",
+    answer:
+      "The tool selection is only one prerequisite. Confirm the underlying feature is configured, the account has access and the relevant allowance has not been reached.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-keep-a-kova-s-knowledge-up-to-date",
+    category: "Chat & modes",
+    question: "How can I keep a Kova's knowledge up to date?",
+    answer:
+      "Review the reference excerpts and Library items, replace outdated information where permitted, and test important questions against the current source before using a new saved version.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-is-the-maximum-size-of-a-single-project-file",
+    category: "Projects",
+    question: "What is the maximum size of a single project file?",
+    answer:
+      "The current project file validator limits individual files to 10 MiB, or 10,485,760 bytes. Other account storage and upload allowances can also apply; split large authorized documents into relevant smaller sections.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-a-project-file-say-its-content-does-not-match-its-type",
+    category: "Projects",
+    question: "Why does a project file say its content does not match its type?",
+    answer:
+      "The service validates file signatures or readable text, not just the filename. Export the file in its actual supported format rather than simply changing its extension.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-filename-restrictions-apply-to-project-uploads",
+    category: "Projects",
+    question: "What filename restrictions apply to project uploads?",
+    answer:
+      "The current validation normalizes names, removes unsafe path characters, and accepts nonempty normalized names of up to 180 characters. Use a concise descriptive filename and retain the correct extension.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-upload-a-markdown-reference-to-project-knowledge",
+    category: "Projects",
+    question: "Can I upload a Markdown reference to project knowledge?",
+    answer:
+      "The project file policy recognizes .md and .markdown text files. Use readable UTF-8 text and confirm the file appears and can be referenced before relying on it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-use-a-tsv-file-as-a-project-reference",
+    category: "Projects",
+    question: "Can I use a TSV file as a project reference?",
+    answer:
+      "Tab-separated text is supported by the project file policy. Include a header row and describe column meanings and units when asking questions about the data.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-project-knowledge-accept-xml-text-files",
+    category: "Projects",
+    question: "Can project knowledge accept XML text files?",
+    answer:
+      "The project policy recognizes XML as readable text. Use a valid UTF-8 file and explain the relevant element structure when requesting analysis; it is not automatic execution of XML.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-project-knowledge-accept-source-code",
+    category: "Projects",
+    question: "Can project knowledge accept source code?",
+    answer:
+      "The file policy recognizes many source-code extensions as text, including JavaScript, TypeScript and Python. Upload only authorized source files without secrets and ask for analysis rather than execution.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-upload-a-gif-as-a-project-image",
+    category: "Projects",
+    question: "Can I upload a GIF as a project image?",
+    answer:
+      "The project policy recognizes valid GIF image signatures. Acceptance as an image does not guarantee analysis of every animation frame; supply separate frames or descriptions if needed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-upload-a-webp-image-to-a-project",
+    category: "Projects",
+    question: "Can I upload a WebP image to a project?",
+    answer:
+      "The project file policy recognizes valid WebP image signatures. Confirm the uploaded file matches the supported format and provide a clear image for any visual question.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-is-my-project-rejecting-a-text-file-that-opens-on-my-computer",
+    category: "Projects",
+    question: "Why is my project rejecting a text file that opens on my computer?",
+    answer:
+      "The text validator expects readable UTF-8 and rejects certain invalid or binary content. Export a new UTF-8 copy in a compatible editor and keep the original.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-happens-if-i-edit-a-chat-while-moving-it-into-a-project",
+    category: "Projects",
+    question: "What happens if I edit a chat while moving it into a project?",
+    answer:
+      "A move can preserve the original if the source changes during copying. Check both history and the destination project and avoid removing either until the correct version is confirmed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-when-a-project-chat-move-leaves-a-source-copy",
+    category: "Projects",
+    question: "What should I do when a project chat move leaves a source copy?",
+    answer:
+      "Verify the destination chat is complete and determine whether the original was retained for recovery or because it changed during the operation. Preserve both until the intended version is clear.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-a-project-knowledge-file-that-is-easy-to-reference",
+    category: "Projects",
+    question: "How can I prepare a project knowledge file that is easy to reference?",
+    answer:
+      "Use a clear title, meaningful section headings and readable text. Keep source dates and definitions in the file so answers can be checked against the correct version.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-handle-a-project-s-file-that-is-rejected-because-it-is-empty",
+    category: "Projects",
+    question: "How do I handle a project's file that is rejected because it is empty?",
+    answer:
+      "Check that the local file actually contains the intended data and that its encoding and format are correct. Upload an authorized valid replacement and confirm it is usable.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-create-a-public-link-to-a-temporary-chat",
+    category: "Library & sharing",
+    question: "Can I create a public link to a Temporary Chat?",
+    answer:
+      "No. The public share policy rejects temporary conversations. If you need to share an authorized excerpt, copy only the intended material to an appropriate destination.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-does-a-public-chat-snapshot-include-system-or-tool-messages",
+    category: "Library & sharing",
+    question: "Does a public chat snapshot include system or tool messages?",
+    answer:
+      "The share policy selects nonempty text messages with user or assistant roles. Review the share preview to check exactly what conversation content will be visible.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-happens-to-empty-messages-in-a-public-chat-snapshot",
+    category: "Library & sharing",
+    question: "What happens to empty messages in a public chat snapshot?",
+    answer:
+      "The share policy filters out messages that contain no nonblank text. Review the resulting snapshot rather than assuming every interface event is included.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-change-a-shared-chat-s-title-by-editing-its-original-conversation",
+    category: "Library & sharing",
+    question: "Can I change a shared chat's title by editing its original conversation?",
+    answer:
+      "Public sharing captures a snapshot with a title. A later rename of the original should not be assumed to update a previously created snapshot; inspect the actual link.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-what-should-i-do-if-a-shared-chat-contains-a-correction-added-after-i-created-its-link",
+    category: "Library & sharing",
+    question:
+      "What should I do if a shared chat contains a correction added after I created its link?",
+    answer:
+      "The earlier snapshot may not include the correction. Review its contents and use the appropriate sharing and revocation controls if you need to distribute a corrected version.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-distinguish-an-expired-share-link-from-a-private-chat-link",
+    category: "Library & sharing",
+    question: "How can I distinguish an expired share link from a private chat link?",
+    answer:
+      "Check whether the link was generated by the public Share control and whether its snapshot is still accessible. A normal signed-in conversation address is not a public share link.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-is-a-public-chat-snapshot-s-intended-audience",
+    category: "Library & sharing",
+    question: "What is a public chat snapshot's intended audience?",
+    answer:
+      "A valid public link can be opened by anyone who obtains it. Use it only for content appropriate for that audience and revoke it if it was distributed unintentionally.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-should-i-verify-that-a-shared-conversation-contains-no-original-attachments",
+    category: "Library & sharing",
+    question: "How should I verify that a shared conversation contains no original attachments?",
+    answer:
+      "Inspect the public snapshot and verify what text was included. Do not assume that excluding attachments also removes information quoted from those files in messages.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-is-adaptive-memory-available-on-the-free-plan",
+    category: "Settings & memory",
+    question: "Is Adaptive Memory available on the Free plan?",
+    answer:
+      "The current capability registry describes Memory as available on Free, with greater capacity and context on Plus and Pro. Verify that memory is enabled for the account you are using.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-many-saved-memory-notes-does-each-plan-currently-allow",
+    category: "Settings & memory",
+    question: "How many saved memory notes does each plan currently allow?",
+    answer:
+      "The current memory tier policy defines stored-note limits of 25 for Free, 250 for Plus and 1,000 for Pro. Account eligibility and the actual memory controls determine access.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-many-memory-notes-can-the-assistant-retrieve-for-a-response",
+    category: "Settings & memory",
+    question: "How many memory notes can the assistant retrieve for a response?",
+    answer:
+      "The current tier policy bounds returned notes to four on Free, twelve on Plus and thirty-two on Pro. This does not guarantee every saved note will be used in a particular response.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-can-a-saved-memory-note-be-shorter-than-the-original-conversation",
+    category: "Settings & memory",
+    question: "Why can a saved memory note be shorter than the original conversation?",
+    answer:
+      "Memory uses bounded notes rather than preserving a full transcript in each memory entry. Keep exact source material in authorized saved chats or files when precision matters.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-memory-need-my-chat-to-synchronize-first",
+    category: "Settings & memory",
+    question: "Why might memory need my chat to synchronize first?",
+    answer:
+      "The reviewed-memory policy requires a synchronized eligible non-temporary chat with matching saved state. Finish syncing and reopen the relevant controls before attempting to save a reviewed note.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-reviewed-memory-say-the-chat-needs-more-messages",
+    category: "Settings & memory",
+    question: "Why does reviewed memory say the chat needs more messages?",
+    answer:
+      "The current manual reviewed-memory policy requires at least four eligible non-temporary messages. This is separate from automatic conversation summaries and does not make every conversation eligible.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-reviewed-memory-require-confirmation",
+    category: "Settings & memory",
+    question: "Why does reviewed memory require confirmation?",
+    answer:
+      "The policy requires you to review the exact memory text and confirm before saving. Check the proposed note for incorrect or unnecessary details before approving it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-save-reviewed-account-memory-from-a-temporary-chat",
+    category: "Settings & memory",
+    question: "Can I save reviewed account memory from a Temporary Chat?",
+    answer:
+      "No. Reviewed memory requires an eligible non-temporary conversation, and the capability description says Temporary Chat does not use or update memory.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-automatic-memory-wait-for-the-assistant-s-response-to-finish",
+    category: "Settings & memory",
+    question: "Why might automatic memory wait for the assistant's response to finish?",
+    answer:
+      "The automatic memory policy requires a completed non-temporary exchange, including a nonempty completed assistant response. An interrupted or pending response may not qualify.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-happens-if-a-conversation-changes-while-i-am-reviewing-a-memory-note",
+    category: "Settings & memory",
+    question: "What happens if a conversation changes while I am reviewing a memory note?",
+    answer:
+      "The reviewed-memory save depends on a particular synchronized revision. Review the new version of the conversation and the proposed note instead of assuming an older confirmation still applies.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-check-whether-a-memory-summary-is-quoting-the-assistant-as-a-fact-about-me",
+    category: "Settings & memory",
+    question:
+      "How can I check whether a memory summary is quoting the assistant as a fact about me?",
+    answer:
+      "Review the note's wording and attribution. The current policy labels assistant excerpts as replies, not user facts; correct or remove inaccurate notes using the available controls.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-i-use-saved-memory-as-an-exact-archive-of-my-conversations",
+    category: "Settings & memory",
+    question: "Can I use saved memory as an exact archive of my conversations?",
+    answer:
+      "No. Memory summaries are bounded context notes and may omit details. Preserve important conversations or authorized exports separately when you need exact wording.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-can-kovagpt-process-a-file-that-contains-a-shell-script-as-text",
+    category: "Files & images",
+    question: "Can KovaGPT process a file that contains a shell script as text?",
+    answer:
+      "Supported code attachments may be analyzed as readable text. This does not establish that the script has been executed; inspect commands and test them only in an authorized environment.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-ask-for-an-explanation-of-a-configuration-file-with-secret-values-removed",
+    category: "Files & images",
+    question:
+      "How can I ask for an explanation of a configuration file with secret values removed?",
+    answer:
+      "Supply a sanitized copy with placeholders and state the consuming application. Ask for each option's purpose, expected type and dependencies, without reconstructing removed credentials.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-ask-for-help-understanding-a-file-with-nested-json-arrays",
+    category: "Files & images",
+    question: "How do I ask for help understanding a file with nested JSON arrays?",
+    answer:
+      "Provide a readable example and identify the nested records of interest. Ask for the hierarchy, paths and expected types, then validate the full file with an appropriate parser.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-extract-a-list-of-references-from-an-uploaded-report",
+    category: "Files & images",
+    question: "How can I extract a list of references from an uploaded report?",
+    answer:
+      "Request the reference titles, authors, dates and links as present in the document. Mark incomplete records and verify against the original bibliography.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-compare-a-chart-in-a-pdf-with-the-underlying-spreadsheet",
+    category: "Files & images",
+    question: "How do I compare a chart in a PDF with the underlying spreadsheet?",
+    answer:
+      "Provide the authorized chart and data and identify the corresponding series. Compare dates, units and aggregations, and verify the plotted values using the original workbook.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-for-a-generated-image-that-uses-a-reference-only-for-composition",
+    category: "Files & images",
+    question: "How can I ask for a generated image that uses a reference only for composition?",
+    answer:
+      "Specify which composition features to preserve and which subject, colors or style should change. Use authorized references and inspect the result for unintended similarities.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-request-a-visual-asset-with-a-solid-background-instead-of-transparency",
+    category: "Files & images",
+    question: "How do I request a visual asset with a solid background instead of transparency?",
+    answer:
+      "State the intended background color and that it should be solid. Check the actual file's appearance and transparency in a compatible editor.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-review-a-generated-image-for-unintended-small-artifacts",
+    category: "Files & images",
+    question: "How can I review a generated image for unintended small artifacts?",
+    answer:
+      "Inspect it at full size, including edges, background, text and repeated details. Request a supported correction or use an appropriate editor for precise cleanup.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-prepare-a-document-containing-footnotes-for-analysis",
+    category: "Files & images",
+    question: "How can I prepare a document containing footnotes for analysis?",
+    answer:
+      "Include footnote text or a readable original and identify the relevant references. Ask for the main claims and qualifying notes separately, then check any missed footnotes.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-request-a-source-grounded-summary-of-a-document-with-conflicting-chapters",
+    category: "Files & images",
+    question: "How do I request a source-grounded summary of a document with conflicting chapters?",
+    answer:
+      "Identify the chapters and ask for their respective claims and contexts. Preserve the disagreement and check whether revisions or definitions explain it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-start-a-voice-turn-when-voice-is-available",
+    category: "Chat & modes",
+    question: "How do I start a voice turn when Voice is available?",
+    answer:
+      "Use the available voice control and follow the displayed Start turn instructions. Grant microphone access only when you intend to speak, and confirm the interface indicates recording.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-finish-a-voice-turn",
+    category: "Chat & modes",
+    question: "How do I finish a voice turn?",
+    answer:
+      "Use the Finish turn control when the voice workflow requires it. Wait for the transcription or response state and check the visible transcript for mistakes.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-kovagpt-transcribes-a-name-incorrectly",
+    category: "Chat & modes",
+    question: "What should I do if KovaGPT transcribes a name incorrectly?",
+    answer:
+      "Correct the name in your next message or provide its spelling in text. Verify the transcript before acting on a response involving important names or identifiers.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-does-voice-respond-to-background-conversation",
+    category: "Chat & modes",
+    question: "Why does Voice respond to background conversation?",
+    answer:
+      "Microphone input can contain nearby speech. Move to a quieter authorized setting, check the selected input and stop recording when you do not intend to capture audio.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-reduce-speaker-feedback-during-voice-conversations",
+    category: "Chat & modes",
+    question: "How can I reduce speaker feedback during voice conversations?",
+    answer:
+      "Use headphones or lower speaker volume and check your microphone selection. This can reduce sound from playback reaching the microphone; verify the behavior with a short test.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-check-whether-interrupting-a-voice-response-works",
+    category: "Chat & modes",
+    question: "How can I check whether interrupting a voice response works?",
+    answer:
+      "During an eligible voice session, use the available stop or interruption behavior and verify playback stops as expected. Report the device and exact observed result if it fails.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-can-speech-interruption-be-delayed",
+    category: "Chat & modes",
+    question: "Why can speech interruption be delayed?",
+    answer:
+      "Voice interruption depends on recording, playback, browser behavior and detection of user speech. Background sound or speaker feedback can affect detection; test in a quiet environment.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-can-text-chat-work-when-voice-does-not",
+    category: "Chat & modes",
+    question: "Why can text chat work when Voice does not?",
+    answer:
+      "Voice requires separate configured speech services, account access, browser permissions and audio playback. A successful text response does not establish that all voice prerequisites are met.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-use-read-aloud-without-recording-my-microphone",
+    category: "Chat & modes",
+    question: "How can I use Read aloud without recording my microphone?",
+    answer:
+      "Read aloud is intended to speak an eligible saved response and depends on configured speech access. Use that playback control rather than starting a microphone conversation.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-verify-a-voice-answer-before-using-its-numbers",
+    category: "Chat & modes",
+    question: "How can I verify a voice answer before using its numbers?",
+    answer:
+      "Review the displayed transcript and corresponding written content for numeric values, dates and units. Check important calculations and original sources independently.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-chat-history-reports-that-saving-on-this-device-failed",
+    category: "Troubleshooting",
+    question: "What should I do if chat history reports that saving on this device failed?",
+    answer:
+      "Keep the affected page open and preserve important drafts using any available export or copy controls. Check the account and connection before using the displayed sync retry; report persistent failures.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-tell-whether-a-chat-is-waiting-for-synchronization",
+    category: "Troubleshooting",
+    question: "How can I tell whether a chat is waiting for synchronization?",
+    answer:
+      "Review the visible sync or save status and check whether the chat appears in the same account on another authorized device. Preserve local drafts until server acknowledgement.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-a-chat-sync-retry-not-repair-a-browser-storage-problem",
+    category: "Troubleshooting",
+    question: "Why might a chat sync retry not repair a browser storage problem?",
+    answer:
+      "Local storage restrictions, quota or browser errors can persist independently of network retries. Keep unsaved work and report the exact error and browser environment.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-a-kova-creation-form-rejects-my-configuration",
+    category: "Troubleshooting",
+    question: "What should I do if a Kova creation form rejects my configuration?",
+    answer:
+      "Review the required name and instructions, field lengths, tool selections and knowledge size. Use the validation message to correct the specific field rather than repeatedly submitting.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-kova-that-cannot-be-opened-from-my-kovas",
+    category: "Troubleshooting",
+    question: "How do I report a Kova that cannot be opened from My Kovas?",
+    answer:
+      "Check the owning account and whether the entry still appears after refresh. Provide the nonsecret identifier, error and actions taken, without deleting the affected configuration.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-if-a-kova-s-search-does-not-show-a-saved-item",
+    category: "Troubleshooting",
+    question: "What if a Kova's search does not show a saved item?",
+    answer:
+      "Check the active collection, search text and whether more entries can be loaded. Confirm the account and look for the item in the appropriate collection before recreating it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-troubleshoot-a-project-file-that-appears-but-is-not-indexed",
+    category: "Troubleshooting",
+    question: "How do I troubleshoot a project file that appears but is not indexed?",
+    answer:
+      "Check the file's type, size and status and verify it contains readable relevant information. Preserve the original and report the status if a supported file remains unusable.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-kovagpt-cannot-extract-a-document-larger-than-its-limit",
+    category: "Troubleshooting",
+    question: "What should I do if KovaGPT cannot extract a document larger than its limit?",
+    answer:
+      "Use an authorized smaller copy or extract relevant sections into supported files. Preserve the original and verify the extracted passages before using them.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-why-might-an-image-edit-be-accepted-but-produce-a-different-composition",
+    category: "Troubleshooting",
+    question: "Why might an image edit be accepted but produce a different composition?",
+    answer:
+      "Generation is probabilistic and masks or instructions may not preserve all source details. Review the actual output, clarify the desired change and use a dedicated editor for precise adjustments.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-memory-note-that-remains-after-i-use-a-removal-control",
+    category: "Troubleshooting",
+    question: "How can I report a memory note that remains after I use a removal control?",
+    answer:
+      "Record the affected note, displayed state and the action taken without sending unnecessary private content. Reopen the available memory settings to check whether removal was acknowledged.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-do-i-troubleshoot-a-direct-help-center-anchor-that-opens-a-collapsed-article",
+    category: "Troubleshooting",
+    question: "How do I troubleshoot a direct Help Center anchor that opens a collapsed article?",
+    answer:
+      "Check that the URL contains the intended article fragment and reload the public page. Report the exact link and whether the correct question was located and expanded.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-missing-font-on-a-public-page",
+    category: "Troubleshooting",
+    question: "How can I report a missing font on a public page?",
+    answer:
+      "Provide the public URL, affected heading or label, browser and device. Compare after a normal reload and describe the expected typography without assuming a font file loaded successfully.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-if-the-support-page-works-but-the-submission-service-fails",
+    category: "Troubleshooting",
+    question: "What should I do if the support page works but the submission service fails?",
+    answer:
+      "Keep a copy of your request and note any error or request reference. Check for an acceptance confirmation before retrying, and use the published support email if necessary.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-use-search-to-check-whether-an-advertised-ai-feature-is-actually-released",
+    category: "Search & research",
+    question:
+      "How can I use Search to check whether an advertised AI feature is actually released?",
+    answer:
+      "Find the product's official capability and release information and distinguish current availability from announcements. Verify the actual interface and account eligibility before relying on it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-verify-a-public-product-s-help-article-against-its-current-interface",
+    category: "Search & research",
+    question: "How do I verify a public product's help article against its current interface?",
+    answer:
+      "Check the article's date and scope, then compare the described controls with the actual authorized application. Report outdated instructions instead of inventing a replacement path.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-research-the-difference-between-two-similarly-named-software-products",
+    category: "Search & research",
+    question: "How can I research the difference between two similarly named software products?",
+    answer:
+      "Identify their official publishers, domains and documentation. Compare their product descriptions and avoid applying one service's instructions to another.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-ask-search-to-find-an-official-source-for-a-file-format-limitation",
+    category: "Search & research",
+    question: "How can I ask Search to find an official source for a file-format limitation?",
+    answer:
+      "Name the application, format and version. Check the vendor's documentation for size, encoding and feature constraints, then test a harmless example.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-prepare-before-changing-browsers-when-i-have-unsynchronized-chats",
+    category: "Account & sign-in",
+    question: "How do I prepare before changing browsers when I have unsynchronized chats?",
+    answer:
+      "Preserve important drafts and confirm the current account's synchronized state. Sign in to the same identity on the new browser and verify the relevant chats before removing local copies.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-do-when-my-account-appears-signed-in-but-protected-actions-fail",
+    category: "Account & sign-in",
+    question: "What should I do when my account appears signed in but protected actions fail?",
+    answer:
+      "Verify the actual profile and any session-expiry message, preserve drafts, and authenticate through the official flow if needed. Report the action and exact error if it persists.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-should-i-review-before-publishing-a-kova-for-others-to-use",
+    category: "Privacy & security",
+    question: "What should I review before publishing a Kova for others to use?",
+    answer:
+      "Inspect its configuration, description, starter prompts and attached knowledge for confidential or unauthorized material. Publish only content you have permission to distribute and review the available visibility controls.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-does-selecting-a-connected-app-in-a-kova-give-other-users-my-account-credentials",
+    category: "Privacy & security",
+    question: "Does selecting a connected app in a Kova give other users my account credentials?",
+    answer:
+      "A configured app selection is not a transfer of credentials. Actual access requires the active user's authorized connection and applicable permissions; never put credentials in Kova instructions or knowledge.",
+    keywords: [],
+  },
+  {
+    id:
+      "help-guide-how-can-i-avoid-including-private-information-in-a-kova-s-conversation-starters",
+    category: "Privacy & security",
+    question: "How can I avoid including private information in a Kova's conversation starters?",
+    answer:
+      "Use fictional examples and general task descriptions rather than real customer, employee or account data. Review the entire configuration before saving or sharing it.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-what-information-should-i-provide-when-reporting-a-failed-voice-turn",
+    category: "Contact & support",
+    question: "What information should I provide when reporting a failed voice turn?",
+    answer:
+      "Include the device, browser, whether recording started, whether transcription appeared, and whether playback began. Provide the exact error and a nonsensitive test phrase if needed.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-an-issue-with-a-project-file-s-type-validation",
+    category: "Contact & support",
+    question: "How do I report an issue with a project file's type validation?",
+    answer:
+      "Provide the file extension, actual format, size and exact error. Use a harmless reproducible file rather than sending the confidential original.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-kova-knowledge-problem",
+    category: "Contact & support",
+    question: "How can I report a Kova knowledge problem?",
+    answer:
+      "Describe the Kova, authorized reference type and specific question whose answer omitted or misrepresented the source. Provide a nonsensitive reproduction and the observed result.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-do-i-report-a-support-article-count-that-differs-between-pages",
+    category: "Contact & support",
+    question: "How do I report a support article count that differs between pages?",
+    answer:
+      "Provide both public page URLs, displayed totals and active filters, with the time of observation. Note whether either page was cached or displayed an older version.",
+    keywords: [],
+  },
+  {
+    id: "help-guide-how-can-i-report-a-support-answer-that-describes-a-feature-i-cannot-access",
+    category: "Contact & support",
+    question: "How can I report a support answer that describes a feature I cannot access?",
+    answer:
+      "Identify the answer, feature, actual account eligibility and any service-readiness message. Ask Support to distinguish an incorrect article from a limited rollout or unavailable provider.",
+    keywords: [],
+  },
 ];
