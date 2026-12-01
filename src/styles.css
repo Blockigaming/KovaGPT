@@ -1691,6 +1691,14 @@ body {
   }
 }
 
+/* Browser chrome and overscroll follow the open mobile surface. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  html,
+  body {
+    background-color: var(--kova-chrome-background, var(--background));
+  }
+}
+
 /* Core workspace overhaul: one restrained visual language for the shell,
    navigation, messages, and composer. These selectors intentionally sit last
    so older parity layers cannot reintroduce an always-on composer outline. */
@@ -2094,12 +2102,4 @@ body {
   ) !important;
   outline-offset: -2px !important;
   box-shadow: none !important;
-}
-
-/* Browser chrome and overscroll follow the open mobile surface. */
-@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
-  html,
-  body {
-    background-color: var(--kova-chrome-background, var(--background));
-  }
 }

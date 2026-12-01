@@ -172,11 +172,14 @@ test("core chat surfaces use shared workspace primitives", () => {
   assert.doesNotMatch(logo, /<svg|onError=/);
   assert.doesNotMatch(styles, /\.kova-logo-mark\s*\{[\s\S]*?mask: url/);
   const sidebarBrand = sidebar.match(
-    /<span\b[^>]*className="kova-sidebar-brand[^"]*"[^>]*>([\s\S]*?)<\/span>/,
+    /<span\b[^>]*className="kova-sidebar-brand [^"]*"[^>]*>([\s\S]*?<\/span>)\s*<\/span>/,
   )?.[1];
   assert.ok(sidebarBrand, "expanded navigation keeps one brand label");
   assert.match(sidebarBrand, /<NovaLogo decorative className="h-6 w-6" \/>/);
-  assert.equal(sidebarBrand.replace(/<NovaLogo[^>]*\/>/, "").trim(), "KovaGPT");
+  assert.match(
+    sidebarBrand.replace(/<NovaLogo[^>]*\/>/, "").trim(),
+    /^<span className="kova-sidebar-brand-text">KovaGPT<\/span>$/,
+  );
   const railSource = sidebar.slice(
     sidebar.indexOf('aria-label="Collapsed navigation"'),
     sidebar.indexOf("<aside"),
