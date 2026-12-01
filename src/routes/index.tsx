@@ -912,9 +912,9 @@ function KovaGPT() {
     scheduleResultFocus(origin, "conversation", null);
   };
 
-  // Load (or reload) settings whenever the signed-in user changes so each
-  // account gets its own personalization, behavior, appearance, etc.
-  useEffect(() => {
+  // Reset the previous principal before painting an interactive composer.
+  // A passive startup reset can otherwise erase input accepted by the new shell.
+  useLayoutEffect(() => {
     readingPositionsRef.current = new Map();
     if (!isLoaded) {
       storageGenerationRef.current += 1;
@@ -1115,8 +1115,9 @@ function KovaGPT() {
       window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, handlePrincipalReset);
   }, [isLoaded, userKey, updateNextPrompt, setInput, setAttachments, setSelectedTool]);
 
-  useEffect(() => {
-    if (!principalReady) return;
+  // Apply launch drafts before the newly enabled composer can receive input.
+  useLayoutEffect(() => {
+    if (!principalReady || !settingsReady) return;
     let rejectedHandoff = false;
     const storage = safeBrowserStorage("sessionStorage");
     const candidates: Array<{ createdAt: number; apply: () => void }> = [];
@@ -1213,7 +1214,7 @@ function KovaGPT() {
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
     if (newest) newest.apply();
     if (rejectedHandoff) toast.error("Saved workspace context could not be attached");
-  }, [principalReady, userKey, setInput, setSelectedTool]);
+  }, [principalReady, settingsReady, userKey, setInput, setSelectedTool]);
 
   // Memory is retained across sign-in/sign-out transitions per user request.
 
@@ -1580,7 +1581,7 @@ function KovaGPT() {
     }
   }, [newChat, navigate]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!settingsReady || !userKey) return;
     const handoff = consumeOnboardingHandoff(userKey);
     if (!handoff) return;
@@ -3207,7 +3208,7 @@ function KovaGPT() {
           .at(-1)?.content
       }
       latestAssistantReply={latestAssistantReply}
-      disabled={!principalReady}
+      disabled={!principalReady || !settingsReady}
       saveAttachmentsToLibrary={principalReady && !tempChat}
       attachments={principalReady ? attachments : []}
       onAttachmentsChange={setAttachments}
