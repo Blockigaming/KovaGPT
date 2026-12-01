@@ -55,10 +55,9 @@ export function AppAccountGate({ children }: { children: ReactNode }) {
   // Keep the protected subtree neutral until that dialog resolves; otherwise
   // two copies of the startup composer are mounted during initial auth.
   if (!isLoaded) return <SessionLoading pathname={pathname} />;
-  const fallback =
-    pathname === "/" ? <RouteLoading pathname={pathname} /> : <SessionLoading pathname={pathname} />;
+  const fallback = <SessionLoading pathname={pathname} />;
   return (
-    <Suspense fallback={fallback}>
+    <Suspense fallback={pathname === "/" ? <RouteLoading pathname={pathname} /> : fallback}>
       <AccountWelcome pending={false} />
     </Suspense>
   );

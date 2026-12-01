@@ -44,7 +44,8 @@ test("reviewed public pages render in both themes with original branding", async
             const heading = main.getByRole("heading", { level: 1 });
             const kerning = await heading.evaluate((node) => {
               const style = getComputedStyle(node);
-              return (Number.parseFloat(style.letterSpacing) || 0) / Number.parseFloat(style.fontSize);
+              const spacing = Number.parseFloat(style.letterSpacing) || 0;
+              return spacing / Number.parseFloat(style.fontSize);
             });
             expect(kerning).toBeCloseTo(0.005, 3);
             await expect(heading).toHaveCSS("font-kerning", "normal");
@@ -917,7 +918,8 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
       12,
       0,
     );
-    for (const name of ["About", "Features", "Learn", "Business", "Pricing", "Download", "Review"]) {
+    const destinations = ["About", "Features", "Learn", "Business", "Pricing", "Download", "Review"];
+    for (const name of destinations) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await page.evaluate(() => window.scrollTo(0, 0));

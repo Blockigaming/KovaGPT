@@ -80,7 +80,13 @@ export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } =
               onChange={(e) => setIssueQuery(e.target.value)}
             />
           </label>
-          <GuideSelect label="Your issue" ariaLabel="Help issue" value={faq.id} onChange={setIssue} wide>
+          <GuideSelect
+            label="Your issue"
+            ariaLabel="Help issue"
+            value={faq.id}
+            onChange={setIssue}
+            wide
+          >
             {options.map((faq) => (
               <option key={faq.id} value={faq.id}>
                 {faq.question}

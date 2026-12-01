@@ -16,7 +16,8 @@ const publishedDocuments: Readonly<Record<string, string>> = {
 const directoryDescriptions: Readonly<Record<string, string>> = {
   "/legal/terms": "Read the current KovaGPT terms, including rules for using the service.",
   "/legal/refunds": "Review the published refund policy for billing issues and refund requests.",
-  "/legal/acceptable-use": "Review acceptable-use guidance and the current rules for using KovaGPT.",
+  "/legal/acceptable-use":
+    "Review acceptable-use guidance and the current rules for using KovaGPT.",
 };
 
 function directoryEntries(item: WebsitePage) {

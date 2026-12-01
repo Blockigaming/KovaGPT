@@ -211,7 +211,8 @@ test("sidebar search and all main destinations keep honest service states", asyn
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Help Center", level: 1, exact: true }),
   ).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search help", exact: true }).fill("cancel subscription");
+  const searchHelp = page.getByRole("searchbox", { name: "Search help", exact: true });
+  await searchHelp.fill("cancel subscription");
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Search results", exact: true }),
   ).toBeVisible();

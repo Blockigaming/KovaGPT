@@ -194,7 +194,9 @@ export function EnterpriseContactDialog({
               <Select
                 required
                 value={teamSize}
-                onValueChange={(value) => setTeamSize(value === "__choose_team_size__" ? "" : value)}
+                onValueChange={(value) =>
+                  setTeamSize(value === "__choose_team_size__" ? "" : value)
+                }
               >
                 <SelectTrigger id="enterprise-team-size" className="min-h-11 w-full">
                   <SelectValue placeholder="Select a range" />
