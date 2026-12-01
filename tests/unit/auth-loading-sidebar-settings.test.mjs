@@ -22,6 +22,7 @@ test("unresolved account state renders a neutral shell on home and protected rou
     assert.equal(AppAccountGate({ children: "account-page" }), "account-page");
     status = { isLoaded: false, isSignedIn: false };
   }
+  pathname = "/";
   status = { isLoaded: true, isSignedIn: false };
   const guest = AppAccountGate({ children: "account-page" });
   assert.equal(guest.props.children.type, "AccountWelcome");

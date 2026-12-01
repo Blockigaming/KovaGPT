@@ -781,9 +781,8 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   await expect(article).toBeVisible();
   await assertLegalCardInsets(page, "main[data-legal-guidance] .public-article-body section");
   await expect(article.getByRole("heading", { name: "Review before payment" })).toBeVisible();
-  await expect(
-    article.getByRole("heading", { name: "Questions about this information" }),
-  ).toBeVisible();
+  const questions = article.getByRole("heading", { name: "Questions about this information" });
+  await expect(questions).toBeVisible();
   const colors = await article.evaluate((node) => {
     const shell = node.closest("[data-public-shell]")!;
     const body = node.querySelector(".public-article-body section")!;
@@ -1290,9 +1289,8 @@ for (const theme of ["light", "dark"] as const) {
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: folder + "/01-loading.png", animations: "disabled" });
         release();
-        await expect(
-          page.getByRole("heading", { name: "How can we help?", exact: true }),
-        ).toBeVisible();
+        const heading = page.getByRole("heading", { name: "How can we help?", exact: true });
+        await expect(heading).toBeVisible();
         await expect(startup).toHaveCount(0);
         await expect(page.getByRole("searchbox", { name: "Search support" })).toBeEnabled();
         await assertPublicFooter(page);
@@ -1331,10 +1329,8 @@ for (const theme of ["light", "dark"] as const) {
         expect(guidancePaths).toHaveLength(6);
         for (const path of guidancePaths) {
           await openReviewedPage(page, path);
-          await assertLegalCardInsets(
-            page,
-            "main[data-legal-guidance] .public-article-body section",
-          );
+          const cards = "main[data-legal-guidance] .public-article-body section";
+          await assertLegalCardInsets(page, cards);
           await assertPublicFooter(page);
         }
       } finally {
@@ -1424,9 +1420,8 @@ for (const theme of ["light", "dark"] as const) {
       const guidancePaths = await main
         .locator('.kova-legal-directory-link[href^="/legal/"]')
         .evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
-      await main
-        .getByRole("heading", { name: "Policy guidance", exact: true })
-        .scrollIntoViewIfNeeded();
+      const guidanceHeading = main.getByRole("heading", { name: "Policy guidance", exact: true });
+      await guidanceHeading.scrollIntoViewIfNeeded();
       await capture("03-guidance-cards");
       await search.click();
       await capture("04-search-focused");

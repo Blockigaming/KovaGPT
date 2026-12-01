@@ -21,7 +21,7 @@ function fixture(initialPath = "/features") {
       Link: "Link",
       useRouterState: ({ select }) => select({ location: { pathname } }),
     },
-    "lucide-react": { Menu: "Menu", X: "X" },
+    "lucide-react": { Menu: "Menu", X: "X", ChevronDown: "ChevronDown" },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
     "@/lib/drawer-navigation-focus": { requestDrawerNavigationFocus: () => true },
   };
@@ -172,7 +172,12 @@ test("footer columns adapt to available text width while preserving legal and he
   const nav = elements(tree, (node) => node.props["aria-label"] === "Footer navigation")[0];
   includesClasses(nav, ["kova-footer-nav"]);
   const links = elements(nav, (node) => node.type === "Link");
-  assert.equal(links.length, 60);
+  assert.equal(links.length, 61);
+  const expected = publicCatalog.PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links);
+  assert.deepEqual(
+    links.map((link) => ({ label: text(link).trim(), to: link.props.to })),
+    expected,
+  );
   for (const link of links) {
     assert.ok(text(link).trim());
     includesClasses(link, ["min-h-11"]);
@@ -180,7 +185,8 @@ test("footer columns adapt to available text width while preserving legal and he
   const paths = new Set(links.map((node) => node.props.to));
   for (const required of [
     "/help",
-    "/help/contact",
+    "/contact-support",
+    "/legal",
     "/privacy",
     "/terms",
     "/security",

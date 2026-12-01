@@ -113,7 +113,9 @@ function CategoryFilters({
   return (
     <aside className="min-w-0 lg:w-full" aria-label="Help topics">
       <label className="block lg:hidden">
-        <span className="kova-help-topic-label mb-2 block text-sm font-medium">Browse by topic</span>
+        <span className="kova-help-topic-label mb-2 block text-sm font-medium">
+          Browse by topic
+        </span>
         <span className="kova-help-mobile-category relative block">
           <select
             aria-label="Help category"
