@@ -1322,3 +1322,46 @@ html:has([data-public-motion="none"]) {
     transition-duration: 0ms;
   }
 }
+
+/* Shared mobile launch treatment for the seven owner-reviewed routes.
+   Preserve the desktop control and maintain a 44px pointer/touch area. */
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    min-height: 34px;
+    height: 34px;
+    min-width: clamp(96px, 35vw, 112px);
+    padding: 0 18px;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-desktop {
+    display: none;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-phone {
+    display: inline;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] > nav:first-child > button {
+    margin-inline-start: 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-menu {
+    min-height: 44px;
+    border-radius: 9999px;
+  }
+}

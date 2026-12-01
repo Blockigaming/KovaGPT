@@ -45,7 +45,7 @@ test("reviewed public pages render in both themes with original branding", async
               "Kova DM Sans",
             );
           }
-          if ((route === "/refund" || route === "/legal") && width === 390) {
+          if (width === 390) {
             const launch = page.locator(".kova-public-header .kova-public-launch");
             await expect(launch).toBeVisible();
             await expect(launch).toHaveCSS("height", "34px");
@@ -54,6 +54,8 @@ test("reviewed public pages render in both themes with original branding", async
             expect(bounds).not.toBeNull();
             expect(bounds!.width).toBeGreaterThanOrEqual(112);
             expect(bounds!.height).toBeCloseTo(34, 0);
+            await expect(launch).toHaveText(/Open app/);
+            await expect(launch).toHaveCSS("border-radius", "9999px");
           }
           const logo = page.locator(".kova-public-header img[src='/kova-logo.png']").first();
           await expect(logo).toBeVisible();
@@ -439,19 +441,84 @@ async function legalDirectoryInteractions(page: Page, width: number, capture: Ca
   await expect(page).toHaveURL(/\/contact-support$/);
   await capture("07-support-opened");
   await openReviewedPage(page, "/legal");
-  if (width === 390) {
-    await page.getByRole("button", { name: "Open navigation" }).click();
-    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toBeVisible();
-    await capture("08-mobile-navigation-open");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
-    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toHaveCount(0);
-    await capture("09-mobile-navigation-closed");
+
+}
+
+async function hoverEvidence(page: Page, route: string, capture: Capture) {
+  const main = page.getByRole("main");
+  const targets: [string, Locator][] = [
+    ["header-open-app", page.locator(".kova-public-header .kova-public-launch")],
+    ["header-navigation", page.getByRole("navigation", { name: "Public navigation" }).getByRole("link", { name: "About", exact: true })],
+  ];
+  if (route === "/contact-support") {
+    targets.push(
+      ["search", main.getByRole("searchbox", { name: "Search support" })],
+      ["topic-card", main.locator("button.group").first()],
+      ["contact", main.locator('a[href="/help#support-form"]')],
+      ["email", main.locator('a[href^="mailto:"]')],
+    );
+  } else if (route === "/help") {
+    targets.push(
+      ["search", main.getByRole("searchbox", { name: "Search help", exact: true })],
+      ["category", main.getByRole("navigation", { name: "Help categories" }).getByRole("button", { name: /^Billing & plans/ })],
+      ["faq", main.locator(".kova-help-faq-toggle").first()],
+      ["guided-help", main.locator(".kova-guided-help summary")],
+      ["support-topic", main.locator("#support-topic")],
+      ["support-submit", main.getByRole("button", { name: "Send message" })],
+    );
+  } else if (route === "/status") {
+    targets.push(
+      ["refresh", main.getByRole("button", { name: "Check again" })],
+      ["endpoint-link", main.getByRole("link", { name: "Open health endpoint" })],
+    );
+  } else if (route === "/legal") {
+    targets.push(
+      ["search", main.getByRole("searchbox", { name: "Search policies" })],
+      ["policy-row", main.locator(".kova-legal-directory-link").first()],
+      ["support-link", main.locator('a[href="/contact-support"]')],
+    );
+  } else {
+    targets.push(
+      ["contents-link", main.locator(".legal-toc-aside a").first()],
+      ["document-link", main.locator(".legal-body a").first()],
+      ["back-to-top", main.getByRole("link", { name: "Back to top", exact: true })],
+    );
   }
-  await page.locator(".kova-public-header .kova-public-launch").click();
-  await expect(page).toHaveURL(/\/$/);
+  targets.push(["footer-link", page.locator(".kova-public-footer").getByRole("link", { name: "Contact support", exact: true })]);
+  for (const [name, target] of targets) {
+    if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
+    await target.scrollIntoViewIfNeeded();
+    // Move away before recording the neutral state. The second image is the
+    // actual browser pointer hover, not a forced CSS class or a mockup.
+    await page.mouse.move(0, 0);
+    await capture("hover-" + name + "-before", target);
+    await target.hover();
+    await expect.poll(() => target.evaluate((element) => element.matches(":hover"))).toBe(true);
+    await capture("hover-" + name + "-after");
+    await page.mouse.move(0, 0);
+  }
+}
+
+async function sharedNavigationEvidence(page: Page, width: number, capture: Capture) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const header = page.locator(".kova-public-header");
+  const launch = header.locator(".kova-public-launch");
+  await expect(launch).toBeVisible();
+  await capture("shared-launch-default", launch);
+  if (width === 390) {
+    const menu = page.getByRole("button", { name: "Open navigation" });
+    await menu.click();
+    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toBeVisible();
+    await capture("shared-mobile-navigation-open");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toHaveCount(0);
+    await capture("shared-mobile-navigation-closed");
+  }
+  await launch.click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await waitForKovaHydration(page);
-  await capture("10-open-app-destination");
+  await capture("shared-open-app-destination");
 }
 
 for (const route of interactionRoutes) {
@@ -461,7 +528,7 @@ for (const route of interactionRoutes) {
       [390, 844],
     ] as const) {
       test("interaction review " + route + " " + theme + " " + width, async ({ browser }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(180_000);
         const folder =
           "artifacts/public-design/interactions/" + route.slice(1) + "/" + theme + "-" + width;
         await mkdir(folder, { recursive: true });
@@ -496,6 +563,8 @@ for (const route of interactionRoutes) {
             await page.screenshot({ path: folder + "/" + file, animations: "disabled" });
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
+          if (width === 1440) await hoverEvidence(page, route, capture);
+          await openReviewedPage(page, route);
           if (route === "/contact-support") await supportInteractions(page, capture);
           else if (route === "/help") await helpInteractions(page, width, capture);
           else if (route === "/status") await statusInteractions(page, capture);
@@ -511,6 +580,8 @@ for (const route of interactionRoutes) {
                 "/refund": "cancel-subscription",
               }[route],
             );
+          await openReviewedPage(page, route);
+          await sharedNavigationEvidence(page, width, capture);
         } finally {
           await writeFile(folder + "/manifest.json", JSON.stringify(evidence, null, 2));
           await context.close();
@@ -604,4 +675,57 @@ for (const theme of ["light", "dark"] as const) {
       }
     });
   }
+}
+
+// Verify the shared compact launch geometry on smaller phones and tablets, not
+// just the 390px review screenshot. Assert the enlarged hit area without
+// activating it or changing account state.
+for (const width of [320, 430, 768, 1023]) {
+  test("shared mobile launch geometry " + width, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:4189",
+      viewport: { width, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      colorScheme: "light",
+    });
+    try {
+      const page = await context.newPage();
+      for (const route of interactionRoutes) {
+        await openReviewedPage(page, route);
+        const launch = page.locator(".kova-public-header .kova-public-launch");
+        await expect(launch).toBeVisible();
+        await expect(launch).toHaveCSS("height", "34px");
+        await expect(launch).toHaveCSS("min-width", "112px");
+        await expect(launch).toHaveCSS("border-radius", "9999px");
+        const geometry = await launch.evaluate((node) => {
+          const bounds = node.getBoundingClientRect();
+          const x = (bounds.left + bounds.right) / 2;
+          const hit = (y: number) => {
+            const target = document.elementFromPoint(x, y);
+            return target === node || (target !== null && node.contains(target));
+          };
+          const header = node.closest("header")!;
+          const nav = header.querySelector("nav")!;
+          const menu = nav.querySelector("button")!;
+          const menuBounds = menu.getBoundingClientRect();
+          return {
+            inViewport: bounds.left >= 0 && bounds.right <= innerWidth,
+            width: bounds.width,
+            height: bounds.height,
+            topHit: hit(bounds.top - 4),
+            bottomHit: hit(bounds.bottom + 4),
+            menuVisible: menuBounds.right <= innerWidth && menuBounds.width > 0,
+            sameRow: Math.abs((menuBounds.top + menuBounds.bottom) / 2 - (bounds.top + bounds.bottom) / 2) < 2,
+          };
+        });
+        expect(geometry).toMatchObject({ inViewport: true, topHit: true, bottomHit: true, menuVisible: true, sameRow: true });
+        expect(geometry.width).toBeGreaterThanOrEqual(112);
+        expect(geometry.height).toBeCloseTo(34, 0);
+      }
+    } finally {
+      await context.close();
+    }
+  });
 }

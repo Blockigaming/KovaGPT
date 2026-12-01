@@ -18,6 +18,17 @@ const navigation = [
   { label: "Review", to: "/review" },
 ] as const;
 
+// All seven owner-reviewed routes share one compact launch control.
+const compactLaunchRoutes = new Set([
+  "/contact-support",
+  "/help",
+  "/status",
+  "/privacy",
+  "/terms",
+  "/refund",
+  "/legal",
+]);
+
 function isCurrentPath(pathname: string, to: string) {
   return pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
 }
@@ -122,6 +133,7 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
     <header
       ref={headerRef}
       data-ui-reference="grok-public-navigation"
+      data-compact-launch={compactLaunchRoutes.has(pathname) ? "true" : undefined}
       className="kova-public-header sticky top-0 z-40 flex max-h-screen min-w-0 flex-col border-b border-border bg-background pt-[env(safe-area-inset-top)] [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh"
     >
       <nav
@@ -190,7 +202,7 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
             ))}
             <Button
               asChild
-              className="mt-2 h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-center"
+              className="kova-public-launch-menu mt-2 h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-center"
             >
               <Link to="/" onClick={(event) => closeAfterMobileNavigation(event, "/")}>
                 Open KovaGPT

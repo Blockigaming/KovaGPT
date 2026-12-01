@@ -243,28 +243,6 @@
     flex-direction: column;
     gap: 16px;
   }
-
-  [data-public-shell]:has(main.kova-legal-directory) .kova-public-header .kova-public-launch {
-    position: relative;
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 34px;
-    height: 34px;
-    min-width: 112px;
-    padding: 0 18px;
-    border-radius: 9999px;
-    white-space: nowrap;
-  }
-
-  [data-public-shell]:has(main.kova-legal-directory)
-    .kova-public-header
-    .kova-public-launch::after {
-    content: "";
-    position: absolute;
-    inset: -5px 0;
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
