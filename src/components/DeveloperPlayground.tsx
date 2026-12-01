@@ -823,6 +823,7 @@ export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; key
           <label className="block space-y-1 text-sm">
             <span>Service</span>
             <select
+              aria-label="Service"
               className="block min-h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base md:text-sm"
               value={operation}
               disabled={busy}
@@ -967,6 +968,7 @@ export function DeveloperPlayground({ enabled, keyIds }: { enabled: boolean; key
             <label className="block space-y-1 text-sm">
               <span>Model</span>
               <select
+                aria-label="Model"
                 className="block min-h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base md:text-sm"
                 value={model}
                 disabled={busy}
