@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NovaLogo } from "@/components/NovaLogo";
 import { PublicShell } from "@/components/public/PublicShell";
 import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
@@ -169,7 +170,7 @@ function ContactSupportPage() {
   };
 
   return (
-    <PublicShell>
+    <PublicShell brandMarkOnly>
       <main
         id="main-content"
         tabIndex={-1}
@@ -178,7 +179,11 @@ function ContactSupportPage() {
       >
         <header className="mx-auto max-w-3xl text-center">
           <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
-            <Link to="/contact-support" className="font-medium text-foreground">
+            <Link
+              to="/contact-support"
+              className="inline-flex items-center gap-2 font-medium text-foreground"
+            >
+              <NovaLogo decorative className="size-6" />
               KovaGPT Support
             </Link>
             <span aria-hidden="true">·</span>
@@ -186,7 +191,12 @@ function ContactSupportPage() {
               System status <ArrowUpRight aria-hidden="true" className="inline size-3" />
             </Link>
           </div>
-          <h1 className="mb-4">How can we help?</h1>
+          <h1
+            className="mb-4"
+            style={{ fontFamily: "var(--chat-greeting-font)", fontWeight: 400 }}
+          >
+            How can we help?
+          </h1>
           <p className="text-muted-foreground">
             Search for answers or explore help with KovaGPT.
           </p>
