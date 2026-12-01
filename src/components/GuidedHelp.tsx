@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { HELP_FAQS } from "@/lib/help-center-data";
+import { HELP_FAQS, type HelpFaq } from "@/lib/help-center-data";
 import {
   HELP_ENVIRONMENTS,
   HELP_CONNECTIONS,
@@ -8,18 +8,19 @@ import {
   contextualHelp,
   diagnosticCoverage,
 } from "@/lib/help-diagnostics.mjs";
-export function GuidedHelp() {
-  const [issue, setIssue] = useState(HELP_FAQS[0].id),
+export function GuidedHelp({ faqs = HELP_FAQS }: { faqs?: readonly HelpFaq[] } = {}) {
+  const [issue, setIssue] = useState(faqs[0]?.id ?? ""),
     [environment, setEnvironment] = useState(HELP_ENVIRONMENTS[0].id),
     [connection, setConnection] = useState("online"),
     [plan, setPlan] = useState("free"),
     [stage, setStage] = useState("first");
-  const faq = HELP_FAQS.find((item) => item.id === issue)!;
+  const faq = faqs.find((item) => item.id === issue) ?? faqs[0];
+  if (!faq) return null;
   return (
     <details className="kova-guided-help">
       <summary>
         <span>Find a fix for your setup</span>
-        <small>{diagnosticCoverage(HELP_FAQS.length).toLocaleString()} guided combinations</small>
+        <small>{diagnosticCoverage(faqs.length).toLocaleString()} guided combinations</small>
       </summary>
       <p>
         Choose your issue, browser, connection, plan, and when it began for specific next steps.
@@ -29,8 +30,8 @@ export function GuidedHelp() {
       <div className="kova-guided-help-selects">
         <label>
           Your issue
-          <select aria-label="Help issue" value={issue} onChange={(e) => setIssue(e.target.value)}>
-            {HELP_FAQS.map((faq) => (
+          <select aria-label="Help issue" value={faq.id} onChange={(e) => setIssue(e.target.value)}>
+            {faqs.map((faq) => (
               <option key={faq.id} value={faq.id}>
                 {faq.question}
               </option>
