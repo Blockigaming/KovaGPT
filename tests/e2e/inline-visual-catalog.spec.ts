@@ -23,6 +23,7 @@ for (const theme of ["light", "dark"] as const) {
         { name: "B", count: 9 },
       ]),
       chart("correlation-matrix", "Correlations", [{ name: "Test A", "Test B": 0.75 }]),
+      chart("point-map", "Locations", [{ name: "Boston", lat: 42.36, lon: -71.06, value: 7 }]),
       "Explore the position, then check the date.",
       inline("program", "position", "Move the mass", {
         width: 400,
@@ -134,6 +135,9 @@ for (const theme of ["light", "dark"] as const) {
       "title",
       /Test A.*Test B.*0.75/,
     );
+    const map = page.getByRole("figure", { name: "Interactive chart: Locations" });
+    await map.locator("svg circle").last().click();
+    await expect(map.getByRole("status")).toHaveText("Boston: 7");
     const simulator = page.getByRole("region", { name: "Move the mass" });
     const circle = simulator.locator("circle");
     await expect(circle).toHaveAttribute("cx", "20");

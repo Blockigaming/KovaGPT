@@ -1,6 +1,6 @@
 import { SpecialtyChart } from "./SpecialtyCharts";
-import { allocation } from "./specialty-chart-data";
-import { isSpecialtyType } from "./specialty-chart-data";
+import { allocation, isSpecialtyType } from "./specialty-chart-data";
+import { useLayout } from "@/hooks/use-mobile";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
@@ -51,17 +51,21 @@ type Props = {
 
 const AXIS = { stroke: "var(--muted-foreground)", fontSize: 12 };
 const GRID = <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />;
-const TIP = (
-  <Tooltip
-    contentStyle={{
-      background: "var(--popover)",
-      border: "1px solid var(--border)",
-      borderRadius: 10,
-      color: "var(--popover-foreground)",
-      fontSize: 13,
-    }}
-  />
-);
+function useChartTooltip() {
+  const { interaction } = useLayout();
+  return (
+    <Tooltip
+      trigger={interaction === "touch" ? "click" : "hover"}
+      contentStyle={{
+        background: "var(--popover)",
+        border: "1px solid var(--border)",
+        borderRadius: 10,
+        color: "var(--popover-foreground)",
+        fontSize: 13,
+      }}
+    />
+  );
+}
 
 function Frame({
   label,
@@ -96,6 +100,7 @@ function Svg({
   children: ReactNode;
   note?: ReactNode;
 }) {
+  const [selected, setSelected] = useState("");
   return (
     <div dir="ltr" className="kova-chart-extra w-full">
       <svg
@@ -103,9 +108,28 @@ function Svg({
         className="block h-auto w-full max-h-[28rem]"
         role="img"
         aria-label={label}
+        onClick={(event) => {
+          const svg = event.currentTarget;
+          for (
+            let element = event.target instanceof Element ? event.target : null;
+            element && element !== svg;
+            element = element.parentElement
+          ) {
+            const title = [...element.children].find((child) => child.localName === "title");
+            if (title?.textContent) {
+              setSelected(title.textContent);
+              return;
+            }
+          }
+        }}
       >
         {children}
       </svg>
+      {selected && (
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {selected}
+        </p>
+      )}
       {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
@@ -205,6 +229,7 @@ function BoxPlot({ spec, keys, colors, violin }: Props & { violin?: boolean }) {
 }
 
 function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: boolean }) {
+  const tip = useChartTooltip();
   const series = keys
     .map((key) => ({ key, values: numbersOf(spec.data, key) }))
     .filter((item) => item.values.length >= 2);
@@ -231,7 +256,7 @@ function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: bo
             tick={AXIS}
           />
           <YAxis tick={AXIS} tickFormatter={fmt} />
-          {TIP}
+          {tip}
           {curves.map((curve, index) => (
             <Area
               key={curve.key}
@@ -283,6 +308,7 @@ function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: bo
 }
 
 function StripPlot({ spec, keys, colors }: Props) {
+  const tip = useChartTooltip();
   const points = keys.flatMap((key, group) =>
     numbersOf(spec.data, key).map((value, index) => ({
       x: group + 1 + jitter(index * 31 + group) * 0.5,
@@ -303,7 +329,7 @@ function StripPlot({ spec, keys, colors }: Props) {
           tick={AXIS}
         />
         <YAxis type="number" dataKey="y" tick={AXIS} />
-        {TIP}
+        {tip}
         {keys.map((key, index) => (
           <Scatter
             key={key}
@@ -321,6 +347,7 @@ function StripPlot({ spec, keys, colors }: Props) {
 /* ---------------- Cartesian variants ---------------- */
 
 function Cartesian({ spec, type, xKey, keys, colors }: Props) {
+  const tip = useChartTooltip();
   const color = (index: number) => colors[index % colors.length];
   const data = type === "bump" ? rankRows(spec.data, xKey, keys) : spec.data;
   switch (type) {
@@ -345,7 +372,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
               <YAxis tick={AXIS} />
             )}
             {type === "diverging-bar" && <ReferenceLine x={0} stroke="var(--muted-foreground)" />}
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Bar
                 key={key}
@@ -372,7 +399,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             {type === "lollipop" &&
               keys
                 .slice(0, 1)
@@ -415,7 +442,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
           <LineChart data={rows} margin={{ left: 20, right: 60 }}>
             <XAxis dataKey="stage" tick={AXIS} padding={{ left: 30, right: 30 }} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             {data.map((row, index) => (
               <Line
                 key={String(row[xKey])}
@@ -447,7 +474,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
                 fill: "var(--muted-foreground)",
               }}
             />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Line
                 key={key}
@@ -467,7 +494,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
           <AreaChart data={data} stackOffset="wiggle">
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis hide />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Area
                 key={key}
@@ -495,7 +522,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             <XAxis type="number" dataKey={xKey} domain={["dataMin", "dataMax"]} tick={AXIS} />
             <YAxis tick={AXIS} />
             <ReferenceLine y={0} stroke="var(--border)" />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Line
                 key={key}
@@ -517,7 +544,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis yAxisId="left" tick={AXIS} />
             {keys.length > 1 && <YAxis yAxisId="right" orientation="right" tick={AXIS} />}
-            {TIP}
+            {tip}
             <Bar yAxisId="left" dataKey={keys[0]} fill={color(0)} radius={[4, 4, 0, 0]} />
             {keys.slice(1).map((key, index) => (
               <Line
@@ -538,7 +565,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             <Bar dataKey={keys[0]} fill={color(0)} fillOpacity={0.75} radius={[4, 4, 0, 0]}>
               <ErrorBar dataKey="error" width={8} strokeWidth={1.5} stroke="var(--foreground)" />
             </Bar>
@@ -553,7 +580,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             <Area dataKey="band" stroke="none" fill={color(0)} fillOpacity={0.2} name="Interval" />
             <Line dataKey={keys[0]} stroke={color(0)} strokeWidth={2} dot={false} />
           </ComposedChart>
@@ -573,7 +600,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis type="category" dataKey={xKey} allowDuplicatedCategory={false} tick={AXIS} />
             <YAxis type="number" dataKey="estimate" tick={AXIS} />
-            {TIP}
+            {tip}
             <Scatter data={rows} fill={color(0)}>
               <ErrorBar dataKey="error" direction="y" width={10} stroke={color(0)} />
             </Scatter>
@@ -810,6 +837,7 @@ function Chord({ spec, colors }: Props) {
 }
 
 function Alluvial({ spec, colors }: Props) {
+  const tip = useChartTooltip();
   const flow = sankeyData({ ...spec, type: "sankey" });
   if (!flow) return null;
   return (
@@ -821,7 +849,7 @@ function Alluvial({ spec, colors }: Props) {
         node={{ fill: colors[0] }}
         link={{ stroke: colors[1] ?? colors[0], strokeOpacity: 0.3 }}
       >
-        {TIP}
+        {tip}
       </Sankey>
     </Frame>
   );
@@ -1832,6 +1860,7 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
 /* ---------------- Router ---------------- */
 
 export function ChatChartExtra(props: Props) {
+  const tip = useChartTooltip();
   const content = useMemo(() => {
     if (isSpecialtyType(props.type))
       return <SpecialtyChart spec={{ ...props.spec, type: props.type }} colors={props.colors} />;
@@ -1903,7 +1932,7 @@ export function ChatChartExtra(props: Props) {
           {GRID}
           <XAxis dataKey={props.xKey} tick={AXIS} />
           <YAxis tick={AXIS} />
-          {TIP}
+          {tip}
           {props.keys.map((key, index) => (
             <Line
               key={key}
