@@ -667,10 +667,53 @@ async function legalDocumentInteractions(
   await capture("03-back-to-top");
 }
 
+async function assertLegalCardInsets(page: Page, selector: string) {
+  const cards = page.locator(selector);
+  expect(await cards.count()).toBeGreaterThan(0);
+  const measured = await cards.evaluateAll((nodes) => {
+    const viewport = document.documentElement.clientWidth;
+    return {
+      viewport,
+      documentWidth: document.documentElement.scrollWidth,
+      cards: nodes.map((node) => {
+        const bounds = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        const content = Array.from(node.children).map((child) => child.getBoundingClientRect());
+        return {
+          left: bounds.left,
+          right: viewport - bounds.right,
+          paddingLeft: Number.parseFloat(style.paddingLeft),
+          paddingRight: Number.parseFloat(style.paddingRight),
+          clipped:
+            node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1,
+          contentInside: content.every(
+            (child) =>
+              child.left >= bounds.left + 15 &&
+              child.right <= bounds.right - 15 &&
+              child.top >= bounds.top &&
+              child.bottom <= bounds.bottom + 1,
+          ),
+        };
+      }),
+    };
+  });
+  expect(measured.documentWidth).toBeLessThanOrEqual(measured.viewport + 1);
+  const gutter = measured.viewport < 768 ? 24 : 40;
+  for (const card of measured.cards) {
+    expect(card.left).toBeGreaterThanOrEqual(gutter - 1);
+    expect(card.right).toBeGreaterThanOrEqual(gutter - 1);
+    expect(card.paddingLeft).toBeGreaterThanOrEqual(18);
+    expect(card.paddingRight).toBeGreaterThanOrEqual(18);
+    expect(card.clipped).toBe(false);
+    expect(card.contentInside).toBe(true);
+  }
+}
+
 async function legalDirectoryInteractions(page: Page, capture: Capture) {
   const main = page.getByRole("main");
   const cards = main.locator(".kova-legal-directory-link");
   await expect(cards).toHaveCount(9);
+  await assertLegalCardInsets(page, ".kova-legal-directory-link");
   const geometry = await cards.evaluateAll((nodes) =>
     nodes.map((node) => {
       const description = node.querySelector(".kova-legal-entry-description")!;
@@ -697,18 +740,15 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
     const heights = group.map((entry) => entry.cardHeight);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   }
-  await capture(
-    "00-equal-policy-cards",
-    main.locator(".kova-legal-directory-content"),
-    "actual-browser",
-    "element",
-  );
+  // Preserve the complete page width and gutters; do not crop to the card grid.
+  await capture("00-equal-policy-cards", undefined, "actual-browser", "full-page");
   const search = main.getByRole("searchbox", { name: "Search policies" });
   await search.click();
   await expect(search).toBeFocused();
   await capture("01-search-focused");
   await search.fill("refund");
   await expect(main.getByRole("status")).toHaveText("1 result");
+  await assertLegalCardInsets(page, ".kova-legal-directory-link");
   await capture("02-refund-search-results");
   await main.locator('.kova-legal-directory-link[href="/refund"]').click();
   await expect(page).toHaveURL(/\/refund$/);
@@ -737,6 +777,7 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   ).toBeVisible();
   const article = page.locator("main[data-legal-guidance]");
   await expect(article).toBeVisible();
+  await assertLegalCardInsets(page, "main[data-legal-guidance] .public-article-body section");
   await expect(article.getByRole("heading", { name: "Review before payment" })).toBeVisible();
   await expect(
     article.getByRole("heading", { name: "Questions about this information" }),
@@ -1255,6 +1296,41 @@ for (const theme of ["light", "dark"] as const) {
         await page.screenshot({ path: folder + "/02-loaded.png", animations: "disabled" });
       } finally {
         release();
+        await context.close();
+      }
+    });
+  }
+}
+
+// Isolate geometry from interaction captures so a failure in another page
+// cannot prevent checking the directory and every linked guidance template.
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [320, 390, 768, 1440]) {
+    test("legal cards retain their gutters " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height: width < 768 ? 844 : 900 },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width < 768,
+        isMobile: width < 768,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/legal");
+        await assertLegalCardInsets(page, ".kova-legal-directory-link");
+        const guidancePaths = await page
+          .locator('.kova-legal-directory-link[href^="/legal/"]')
+          .evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+        expect(guidancePaths).toHaveLength(6);
+        for (const path of guidancePaths) {
+          await openReviewedPage(page, path);
+          await assertLegalCardInsets(page, "main[data-legal-guidance] .public-article-body section");
+          await assertPublicFooter(page);
+        }
+      } finally {
         await context.close();
       }
     });
