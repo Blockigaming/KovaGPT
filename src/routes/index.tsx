@@ -1495,9 +1495,7 @@ function KovaGPT() {
     !tempChat &&
     !editingMessage &&
     !active?.temporary &&
-    !hasPendingChatAttachments(attachments) &&
-    historyReady &&
-    canWriteChatHistory(userKey),
+    !hasPendingChatAttachments(attachments),
   );
   const changeComposerVoiceMode = (next: "dictate" | "voice" | null) => {
     if (next === null) {
@@ -2757,7 +2755,21 @@ function KovaGPT() {
       );
     if (!composerVoiceEligible || !isCurrent() || hasActiveGeneration() || nextPromptRef.current)
       throw new Error("voice_turn_cancelled");
-    const pending = send(text, [], null, 0, undefined, undefined, undefined, undefined, {
+    let submitTurn = send;
+    // Voice can open while another tab owns the history writer. Acquire the
+    // same durable history boundary as typed Send before submitting the turn.
+    if (!userKey) throw new Error("voice_turn_cancelled");
+    if (!canSendChatHistory(userKey)) {
+      const ready = await waitForChatHistoryWriter(userKey);
+      if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!ready) throw new Error("voice_history_unavailable");
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      if (!isCurrent() || inFlightRef.current || nextPromptRef.current)
+        throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
+      submitTurn = currentComposerSendRef.current;
+    }
+    const pending = submitTurn(text, [], null, 0, undefined, undefined, undefined, undefined, {
       signal,
       ...events,
       onAssistant: (chatId, messageId) => {

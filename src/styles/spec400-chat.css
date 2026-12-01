@@ -2053,6 +2053,109 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   }
 }
 
+/* The home startup shell mirrors the public chrome, not a pending response. */
+.kova-startup-shell {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--background);
+}
+.kova-startup-sidebar {
+  display: none;
+  width: 280px;
+  min-width: 280px;
+  flex: 0 0 280px;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0 20px 20px 0;
+  background: var(--sidebar, var(--background));
+}
+.kova-startup-sidebar .kova-sidebar-header {
+  padding-inline: 16px 12px;
+}
+.kova-startup-destinations {
+  display: grid;
+  gap: 2px;
+  padding: 4px 12px;
+}
+.kova-startup-nav-row {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.kova-startup-history {
+  display: grid;
+  min-height: 0;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 0 20px;
+  overflow: hidden;
+}
+.kova-startup-history h2 {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.kova-startup-history .kova-loading-bar {
+  height: 14px;
+}
+.kova-startup-account {
+  margin-top: auto;
+  padding: 16px 20px;
+}
+.kova-startup-account .kova-loading-bar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.kova-startup-workspace {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.kova-startup-header {
+  display: flex;
+  min-height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+.kova-startup-compact-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kova-startup-mobile-header,
+.kova-startup-prompt-bar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .kova-startup-shell .kova-empty-chat {
+    justify-content: center;
+    padding: 24px;
+  }
+}
+.kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
+  display: flex;
+  align-items: center;
+}
+@media (min-width: 1024px) {
+  .kova-startup-sidebar {
+    display: flex;
+  }
+  .kova-startup-compact-brand {
+    visibility: hidden;
+  }
+}
+
 /* Keep the loading lines aligned to the transcript reading column. */
 .kova-chat-loading[data-chat-transcript-loading] {
   flex: 1;

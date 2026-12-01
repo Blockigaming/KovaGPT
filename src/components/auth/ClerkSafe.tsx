@@ -157,14 +157,7 @@ function AuthAuthorityGate({
         aria-hidden="true"
       >
         {showPhonePending ? (
-          <section className="kova-entry-desktop-skeleton flex min-w-0 flex-1 flex-col">
-            <aside className="kova-loading-sidebar" aria-hidden="true">
-              <span className="kova-loading-bar" />
-              {Array.from({ length: 10 }, (_, item) => (
-                <span key={item} className="kova-loading-bar" />
-              ))}
-            </aside>
-          </section>
+          <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
         ) : (
           <>
             <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 md:block">
@@ -179,9 +172,6 @@ function AuthAuthorityGate({
             </section>
           </>
         )}
-        {showPhonePending ? (
-          <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
-        ) : null}
       </div>
     </dialog>
   );
