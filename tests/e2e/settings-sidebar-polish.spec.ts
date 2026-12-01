@@ -3,7 +3,7 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ page }, info) => {
+test("square sidebar and usable menus", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
   await fixture(page, "dark", true, true);
   await page.goto("/");
@@ -51,8 +51,8 @@ test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ pag
   await expect(rail).toHaveCSS("background-color", "rgb(41, 41, 41)");
   await expect(rail).toHaveCSS("border-top-left-radius", "0px");
   await expect(rail).toHaveCSS("border-bottom-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-top-right-radius", "20px");
-  await expect(rail).toHaveCSS("border-bottom-right-radius", "20px");
+  await expect(rail).toHaveCSS("border-top-right-radius", "0px");
+  await expect(rail).toHaveCSS("border-bottom-right-radius", "0px");
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();

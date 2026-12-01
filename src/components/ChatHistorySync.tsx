@@ -334,19 +334,15 @@ export function ChatHistorySyncRuntime() {
         initializing = true;
         try {
           // Safari can transiently reject IndexedDB initialization after navigation
-          // or wake. Keep ownership and retry the same guarded initialization
-          // before requiring the user to intervene. Never bypass the durable save.
-          const retryDelays = [250, 750, 1500];
+          // or wake. Keep retrying guarded initialization until storage returns
+          // or the owner/lock is canceled. Never bypass the durable save.
+          const retryDelays = [250, 750, 1500, 3000, 5000];
           for (let attempt = 0; !writerSignal.aborted; attempt++) {
             try {
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              const delay = retryDelays[attempt];
-              if (delay === undefined) {
-                event("device_error");
-                return;
-              }
+              const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
               await new Promise<void>((resolve) => {
                 const finish = () => {
                   clearTimeout(retryTimer);

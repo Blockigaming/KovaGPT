@@ -34,7 +34,6 @@ import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
 import { latestFileResult, notifyResponseReady } from "@/lib/response-completion";
-import { goalForRequest } from "@/lib/chat-goal";
 import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
 import {
   beginChatEdit,
@@ -2160,7 +2159,6 @@ function KovaGPT() {
             hostedModel: requestHostedModel,
             clientTool: activeTool,
             projectId: tempChat ? undefined : projectContext?.id,
-            goal: goalForRequest(storagePrincipal, activeId, nextConvId),
             connectorIds: tempChat ? undefined : activePluginContexts.map((plugin) => plugin.id),
             chatId: nextConvId,
             temporary: tempChat,
@@ -3159,22 +3157,23 @@ function KovaGPT() {
 
     const scope = nextPromptScopeRef.current;
     const revision = composerRevisionRef.current;
-    const ready = await waitForChatHistoryWriter(userKey);
-    // The history event also refreshes the conversation used by the send callback.
-    if (ready) await new Promise((resolve) => window.requestAnimationFrame(resolve));
-    if (
-      !nextPromptMountedRef.current ||
-      !sameNextPromptScope(scope, nextPromptScopeRef.current) ||
-      revision !== composerRevisionRef.current
-    )
-      return;
-    if (!ready) {
-      toast.error(
-        "Chat history couldn’t open. Reload or close any older KovaGPT tabs, then try again. Your draft is still here.",
-      );
-      return;
+    const stillCurrent = () =>
+      nextPromptMountedRef.current &&
+      sameNextPromptScope(scope, nextPromptScopeRef.current) &&
+      revision === composerRevisionRef.current;
+    // A temporary storage failure or another tab owning the lock is not a
+    // failed message. Hold this explicit send while recovery is in progress.
+    // Editing the draft, changing chat/account, or leaving cancels the intent.
+    while (stillCurrent()) {
+      const ready = await waitForChatHistoryWriter(userKey);
+      if (!stillCurrent()) return;
+      if (!ready) continue;
+      // The history event refreshes the conversation used by the send callback.
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      if (!stillCurrent()) return;
+      if (canSendChatHistory(userKey))
+        return currentComposerSendRef.current(input, attachments, tool);
     }
-    return currentComposerSendRef.current(input, attachments, tool);
   };
   const composer = (
     <ChatInput

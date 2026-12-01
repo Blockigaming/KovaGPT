@@ -169,25 +169,30 @@ test("mobile navigation uses the KovaGPT brand for every destination", () => {
   }
 });
 
-test("mobile menu and new-chat actions preserve callbacks and expose the controlled drawer", () => {
+test("mobile header opens the drawer and New chat lives only in shared navigation", () => {
   const calls = [];
-  const tree = renderTopbar(
-    {
-      onOpenSidebar: () => calls.push("menu"),
-      onNewChat: () => calls.push("new"),
-      // Home shows the temporary-chat hat instead; New chat appears inside a chat.
-      chatStarted: true,
-    },
-    { isLoaded: true, isSignedIn: true },
-  );
-  const menu = all(tree).find((node) => node.props["aria-label"] === "Open menu");
-  assert.equal(menu.props["aria-controls"], "kova-primary-navigation");
-  assert.equal(menu.props["aria-haspopup"], "dialog");
-  menu.props.onClick();
-  all(tree)
-    .find((node) => node.props["aria-label"] === "New chat")
-    .props.onClick();
-  assert.deepEqual(calls, ["menu", "new"]);
+  for (const chatStarted of [false, true]) {
+    const tree = renderTopbar(
+      { onOpenSidebar: () => calls.push("menu"), chatStarted },
+      { isLoaded: true, isSignedIn: true },
+    );
+    const menu = all(tree).find((node) => node.props["aria-label"] === "Open menu");
+    assert.equal(menu.props["aria-controls"], "kova-primary-navigation");
+    assert.equal(menu.props["aria-haspopup"], "dialog");
+    menu.props.onClick();
+    assert.ok(!all(tree).some((node) => node.props["aria-label"] === "New chat"));
+  }
+  const newChat = renderSidebar(classElement("kova-new-chat kova-nav-row"), {
+    t: (value) => value,
+    icon: shared.icon,
+    NewChatGlyph: "NewChatGlyph",
+    cancelPendingSelection: () => calls.push("cancel"),
+    closeAfterMobileNavigation: (to) => calls.push(to),
+    onNew: () => calls.push("new"),
+  });
+  assert.equal(newChat.props["aria-label"], "New chat");
+  newChat.props.onClick();
+  assert.deepEqual(calls, ["menu", "menu", "cancel", "/", "new"]);
 });
 
 test("mobile workflow clear control keeps its disabled state and a 44px touch target", () => {

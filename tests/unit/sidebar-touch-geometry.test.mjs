@@ -82,7 +82,7 @@ test("sidebar glyphs and account avatars retain square viewports", () => {
   assert.equal(declaration(avatar, "height").value, "32px");
 });
 
-test("response actions use 28px desktop density and 44px touch targets inside a wrapping toolbar", () => {
+test("response actions use desktop, tablet, and phone density inside a wrapping toolbar", () => {
   const selector =
     ":is(.kova-assistant, .kova-project-chat) .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
   const desktop = ruleFor(responseCss, selector);
@@ -92,6 +92,15 @@ test("response actions use 28px desktop density and 44px touch targets inside a 
     assert.equal(declaration(touch, property).value, "44px");
     assert.ok(!declaration(touch, property).important);
   }
+  const phone = ruleFor(
+    responseCss,
+    selector,
+    "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+  );
+  for (const property of ["width", "min-width", "flex-basis"])
+    assert.equal(declaration(phone, property).value, "34px");
+  for (const property of ["height", "min-height"])
+    assert.equal(declaration(phone, property).value, "44px");
   assert.ok(touch.source.start.line > desktop.source.start.line);
   const toolbar = ruleFor(responseCss, ".kova-message-actions");
   assert.equal(declaration(toolbar, "flex-wrap").value, "wrap");

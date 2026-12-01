@@ -519,13 +519,36 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
       0,
     );
     await expect(action).toBeVisible();
-    const box = await action.boundingBox();
-    expect(box).not.toBeNull();
-    // Chromium can report an exact 44 CSS-pixel target a few millionths below 44
-    // after device-scale rounding. Keep the WCAG target while tolerating only that noise.
+    const compact = await page.evaluate(
+      () =>
+        matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+          .matches,
+    );
+    const targetWidth = compact ? 34 : 44;
+    // Keep exact responsive hit targets; only tolerate device-scale rounding.
     const subpixelTolerance = 0.01;
-    expect(box!.width + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(box!.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
+    const toolbar = page.getByRole("toolbar", { name: "Response actions", exact: true });
+    const controls = await toolbar.locator("button.kova-message-icon-action").all();
+    expect(controls.length).toBeGreaterThanOrEqual(5);
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(Math.abs(box.width - targetWidth)).toBeLessThanOrEqual(subpixelTolerance);
+      expect(box.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
+    }
+    const overlap = await toolbar.evaluate((element) => {
+      const targets = [...element.querySelectorAll("button.kova-message-icon-action")];
+      const bounds = targets.map((button) => button.getBoundingClientRect());
+      for (const [index, a] of bounds.entries()) {
+        for (const b of bounds.slice(index + 1)) {
+          const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (width > 0.01 && height > 0.01) return true;
+        }
+      }
+      return false;
+    });
+    expect(overlap).toBe(false);
   }
   const savedRow = page.locator(".kova-chat-row");
   await revealSidebar(page);

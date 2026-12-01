@@ -72,6 +72,19 @@ test("navigation opens, contains its controls, and dismisses predictably", async
   expect(box).not.toBeNull();
   expect(box!.width).toBeLessThan(page.viewportSize()!.width);
   const header = navigation.locator(".kova-sidebar-header");
+  if (page.viewportSize()!.width < 768) {
+    const alignment = await navigation.evaluate((node) => {
+      const brand = node.querySelector(".kova-sidebar-brand-text")!.getBoundingClientRect();
+      return [...node.querySelectorAll(".kova-sidebar-primary .kova-nav-row")]
+        .filter((row) => row.getClientRects().length > 0)
+        .map((row) => {
+          const text = row.querySelector(".kova-sidebar-icon + span")!;
+          return Math.abs(text.getBoundingClientRect().left - brand.left);
+        });
+    });
+    expect(alignment.length).toBeGreaterThan(2);
+    expect(Math.max(...alignment)).toBeLessThanOrEqual(1);
+  }
   await expect(header.locator(".kova-sidebar-header-actions")).toHaveCSS("column-gap", "0px");
   await expect(async () => {
     const gap = await header.evaluate((element) => {
@@ -110,6 +123,26 @@ test("composer and attachment menu stay reachable on narrow screens", async ({ p
   const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Set a goal for this chat" })).toHaveCount(0);
+  if (page.viewportSize()!.width < 768) {
+    for (const description of await sheet.locator(".kova-composer-action small").all())
+      await expect(description).toBeHidden();
+    await expect
+      .poll(async () => {
+        const frame = (await composer.boundingBox())!;
+        const menu = (await sheet.boundingBox())!;
+        return {
+          left: Math.abs(frame.x - menu.x),
+          width: Math.abs(frame.width - menu.width),
+          gap: Math.round(frame.y - menu.y - menu.height),
+        };
+      })
+      .toEqual({ left: 0, width: 0, gap: 6 });
+    await page.screenshot({
+      path: test.info().outputPath("mobile-approval-attachment-menu.png"),
+      animations: "disabled",
+    });
+  }
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });

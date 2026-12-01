@@ -195,6 +195,22 @@
   }
 }
 
+/* Phone response actions deliberately use adjacent 34 by 44px targets.
+   Keep their hit areas separate and the 16px icons aligned; other touch
+   controls retain the shared 44px square target. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  :is(.kova-assistant, .kova-project-chat)
+    .kova-message-actions.kova-response-action-bar
+    button.kova-message-icon-action {
+    width: 34px;
+    height: 44px;
+    min-width: 34px;
+    min-height: 44px;
+    flex-basis: 34px;
+    padding: 0;
+  }
+}
+
 /* Beat the shared full-viewport menu cap: upward menus only own the space
    Radix measured above their trigger. Keep every response action scrollable. */
 body .kova-response-menu[role="menu"] {

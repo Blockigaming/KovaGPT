@@ -298,13 +298,8 @@ test("a reduced visual viewport keeps the mobile composer reachable", async ({ p
     const composerFrame = page.locator(".spec400-composer:visible");
     await expect(composerFrame).toHaveCSS("border-radius", "24px");
     const composer = (await composerFrame.boundingBox())!;
-    // The app shell shows its welcome mark here; the website shows its greeting.
     const logo = page.locator(".kova-empty-chat .kova-greeting");
-    await expect(logo).toBeVisible();
-    const logoBox = (await logo.boundingBox())!;
-    const shellBox = (await shell.boundingBox())!;
-    expect(logoBox.y).toBeGreaterThanOrEqual(shellBox.y);
-    expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(composer.y);
+    await expect(logo).toBeHidden();
     const keyboardGap = visibleHeight - composer.y - composer.height;
     expect(keyboardGap).toBeCloseTo(8, 0);
   }

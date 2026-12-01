@@ -383,7 +383,40 @@ function RootThemeManager() {
     scheme.addEventListener("change", syncSystemTheme);
     const phoneTheme = window.matchMedia(PHONE_THEME_QUERY);
     phoneTheme.addEventListener("change", syncThemeColor);
+    let frame = 0;
+    const scheduleSurfaceColor = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncThemeColor();
+      });
+    };
+    const surfaceSelector = ".kova-settings-dialog, .kova-sidebar";
+    const surfaceObserver = new MutationObserver((records) => {
+      if (!phoneTheme.matches) return;
+      if (
+        records.some((record) =>
+          record.type === "attributes"
+            ? record.target instanceof Element && record.target.matches(surfaceSelector)
+            : [...record.addedNodes, ...record.removedNodes].some(
+                (node) =>
+                  node instanceof Element &&
+                  (node.matches(surfaceSelector) || node.querySelector(surfaceSelector)),
+              ),
+        )
+      )
+        scheduleSurfaceColor();
+    });
+    surfaceObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-state", "data-settings-open", "style"],
+    });
+    scheduleSurfaceColor();
     return () => {
+      surfaceObserver.disconnect();
+      cancelAnimationFrame(frame);
       scheme.removeEventListener("change", syncSystemTheme);
       phoneTheme.removeEventListener("change", syncThemeColor);
     };

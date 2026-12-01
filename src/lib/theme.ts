@@ -21,10 +21,10 @@ export function applyThemeMode(mode: ThemeMode) {
   if (typeof document === "undefined") return;
   const isDark = mode === "dark" || (mode === "system" && systemPrefersDark());
   document.documentElement.classList.toggle("dark", isDark);
-  syncThemeColor();
   // Drop the pre-paint CSSOM override in the same task as the class update, so
   // later light/dark changes use the original stylesheet without a bright frame.
   (window as Window & { __kovaRestoreThemeSelectors?: () => void }).__kovaRestoreThemeSelectors?.();
+  syncThemeColor();
   try {
     localStorage.setItem(STORAGE_KEY, mode);
   } catch {
@@ -35,8 +35,25 @@ export function applyThemeMode(mode: ThemeMode) {
 export function syncThemeColor() {
   const dark = document.documentElement.classList.contains("dark");
   const phone = window.matchMedia?.(PHONE_THEME_QUERY).matches;
-  const color = dark ? (phone ? PHONE_DARK_THEME_COLOR : DEFAULT_THEME_COLOR) : LIGHT_THEME_COLOR;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  let color = dark ? (phone ? PHONE_DARK_THEME_COLOR : DEFAULT_THEME_COLOR) : LIGHT_THEME_COLOR;
+  const root = document.documentElement;
+  if (phone) {
+    const surface =
+      document.querySelector<HTMLElement>('.kova-settings-dialog[data-settings-open="true"]') ??
+      document.querySelector<HTMLElement>('.kova-sidebar[data-state="open"]');
+    if (surface) {
+      const background = getComputedStyle(surface).backgroundColor;
+      if (background && background !== "transparent" && background !== "rgba(0, 0, 0, 0)") {
+        color = background;
+      }
+    }
+    if (root.style.getPropertyValue("--kova-chrome-background") !== color)
+      root.style.setProperty("--kova-chrome-background", color);
+  } else {
+    root.style.removeProperty("--kova-chrome-background");
+  }
+  const chrome = document.querySelector('meta[name="theme-color"]');
+  if (chrome?.getAttribute("content") !== color) chrome?.setAttribute("content", color);
 }
 
 export function loadThemeMode(): ThemeMode {

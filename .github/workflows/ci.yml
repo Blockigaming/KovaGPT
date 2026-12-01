@@ -403,6 +403,14 @@ jobs:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- ${{ matrix.projects }} --shard=${{ matrix.shard }} --workers=2
 
+      - name: Preserve mobile visual approval screenshots
+        if: always() && startsWith(matrix.id, 'phone-')
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: mobile-approval-${{ matrix.id }}
+          path: test-results/**/*mobile-approval-*.png
+          if-no-files-found: ignore
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

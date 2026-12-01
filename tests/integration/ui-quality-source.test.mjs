@@ -172,11 +172,14 @@ test("core chat surfaces use shared workspace primitives", () => {
   assert.doesNotMatch(logo, /<svg|onError=/);
   assert.doesNotMatch(styles, /\.kova-logo-mark\s*\{[\s\S]*?mask: url/);
   const sidebarBrand = sidebar.match(
-    /<span\b[^>]*className="kova-sidebar-brand[^"]*"[^>]*>([\s\S]*?)<\/span>/,
+    /<span\b[^>]*className="kova-sidebar-brand [^"]*"[^>]*>([\s\S]*?<\/span>)\s*<\/span>/,
   )?.[1];
   assert.ok(sidebarBrand, "expanded navigation keeps one brand label");
   assert.match(sidebarBrand, /<NovaLogo decorative className="h-6 w-6" \/>/);
-  assert.equal(sidebarBrand.replace(/<NovaLogo[^>]*\/>/, "").trim(), "KovaGPT");
+  assert.match(
+    sidebarBrand.replace(/<NovaLogo[^>]*\/>/, "").trim(),
+    /^<span className="kova-sidebar-brand-text">KovaGPT<\/span>$/,
+  );
   const railSource = sidebar.slice(
     sidebar.indexOf('aria-label="Collapsed navigation"'),
     sidebar.indexOf("<aside"),
@@ -356,8 +359,8 @@ test("composer focus, menu placement, and truthful guest controls cannot regress
     const popover = positionedPopovers.find((props) => props.includes(`className="${className}"`));
     assert.ok(popover, `${className} retains its positioned popover`);
     assert.match(popover, /aria-label=\{[\s\S]*?"Attach files and tools"\s*\}/);
-    assert.match(popover, /side=\{longDraft \? "top" : "bottom"\}/);
-    assert.match(popover, /sideOffset=\{5\}/);
+    assert.match(popover, /side=\{isMobileLayout \|\| longDraft \? "top" : "bottom"\}/);
+    assert.match(popover, /sideOffset=\{isMobileLayout \? 6 : 5\}/);
     assert.match(popover, /collisionPadding=\{8\}/);
   }
   assert.doesNotMatch(composer, /spec400-options-panel|setOptionsOpen/);

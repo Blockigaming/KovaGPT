@@ -1,21 +1,19 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TemporaryChatIcon } from "./TemporaryChatIcon";
-import { PanelLeft, Sliders, SquarePen } from "lucide-react";
+import { PanelLeft, Sliders } from "lucide-react";
 import { useUser, SignInButton, SignUpButton, clerkEnabled } from "@/components/auth/ClerkSafe";
 import type { ModeId, Tier } from "@/lib/modes";
 
 /**
  * Compact sticky top bar shown on phones and tablets (any viewport below the
  * desktop breakpoint). Provides a menu trigger to open the off-canvas sidebar,
- * brand identity, and a quick "new chat" action. Signed-out users see a
- * compact login and signup actions instead of the new-chat icon so they can always
- * reach auth from the top bar. Honors safe-area-inset-top and uses
+ * brand identity, and the shared conversation actions. Signed-out users can
+ * always reach auth from the top bar. Honors safe-area-inset-top and uses
  * an opaque ChatGPT-style action bar with consistent 44px touch targets.
  */
 export function MobileTopBar({
   onOpenSidebar,
-  onNewChat,
   title,
   temporaryChat = false,
   chatStarted = false,
@@ -43,18 +41,6 @@ export function MobileTopBar({
   const { isLoaded, isSignedIn } = useUser();
   const showAuth = isLoaded && clerkEnabled && !isSignedIn;
 
-  const newChatButton = (
-    <Button
-      variant="ghost"
-      type="button"
-      onClick={onNewChat}
-      aria-label="New chat"
-      className="kova-action flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-accent/70 active:bg-accent"
-    >
-      <SquarePen className="h-5 w-5" strokeWidth={1.75} />
-    </Button>
-  );
-
   return (
     <header
       data-ui-reference="chatgpt-mobile-topbar"
@@ -70,7 +56,7 @@ export function MobileTopBar({
           aria-haspopup="dialog"
           className="kova-action kova-sidebar-toggle w-11 h-11 text-foreground"
         >
-          <PanelLeft className="w-5 h-5" aria-hidden="true" />
+          <PanelLeft className="w-6 h-6" aria-hidden="true" />
         </Button>
         <div className="flex min-w-0 items-center justify-start gap-1 pl-1">
           <span
@@ -159,9 +145,6 @@ export function MobileTopBar({
                 <TemporaryChatIcon className="h-5 w-5" aria-hidden="true" />
               </Button>
             ) : null}
-
-            {/* Home has no chat to leave, so the hat is the last action on the right. */}
-            {chatStarted ? newChatButton : null}
           </div>
         )}
       </div>

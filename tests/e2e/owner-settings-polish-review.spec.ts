@@ -8,7 +8,7 @@ for (const theme of ["dark", "light"] as const) {
     page,
   }, info) => {
     test.skip(!["desktop-1440x900", "phone-390x844"].includes(info.project.name));
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     await coreFixture(page, theme, "pro");
     await page.route("**/api/work/browser?scope=permissions&**", (route) =>
       route.fulfill({
@@ -50,6 +50,57 @@ for (const theme of ["dark", "light"] as const) {
       );
       expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
       await capture("continue-working");
+    }
+
+    if (info.project.name === "phone-390x844") {
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await capture("mobile-approval-home");
+      const drawer = await revealSidebar(page);
+      await expect(drawer).toHaveCSS("border-top-right-radius", "0px");
+      const sidebarColor = await drawer.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await expect(drawer.locator(".kova-sidebar-header")).toHaveCSS(
+        "background-color",
+        sidebarColor,
+      );
+      await expect(drawer.locator(".kova-sidebar-footer")).toHaveCSS(
+        "background-color",
+        sidebarColor,
+      );
+      await capture("mobile-approval-sidebar");
+      await drawer.getByRole("button", { name: "Close sidebar", exact: true }).click();
+
+      const content = await open("general");
+      const settings = page.locator(".kova-settings-dialog");
+      const settingsColor = await settings.evaluate(
+        (node) => getComputedStyle(node).backgroundColor,
+      );
+      await expect(page.locator("html")).toHaveCSS("background-color", settingsColor);
+      const length = content.getByRole("combobox", { name: "Preferred response length" });
+      await expect(length).toHaveCSS("border-top-width", "1px");
+      await expect(length.locator("svg").last()).toBeVisible();
+      await capture("mobile-approval-general");
+      await length.click();
+      const options = page.getByRole("listbox");
+      await expect(options).toBeVisible();
+      await expect(options).toHaveCSS("border-top-width", "0px");
+      await capture("mobile-approval-response-length");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Back to settings", exact: true }).click();
+      await capture("mobile-approval-settings-navigation");
+
+      const email = await open("email");
+      const address = email.getByLabel("New email address");
+      await address.fill("preview@example.invalid");
+      await page.evaluate(() => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, "height", { configurable: true, value: 520 });
+        viewport.dispatchEvent(new Event("resize"));
+      });
+      await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard", "");
+      await expect(settings).toHaveCSS("height", "520px");
+      await expect(page.locator("html")).toHaveCSS("background-color", settingsColor);
+      await capture("mobile-approval-email-keyboard");
     }
 
     const privacy = await open("privacy");

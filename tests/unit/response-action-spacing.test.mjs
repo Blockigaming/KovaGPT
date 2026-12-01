@@ -4,7 +4,7 @@ import test from "node:test";
 import postcss from "postcss";
 const component = readFileSync("src/components/ChatMessage.tsx", "utf8");
 const styles = readFileSync("src/components/response-action-refinement.css", "utf8");
-test("response actions use compact desktop geometry and 44px coarse targets", () => {
+test("response actions use compact desktop and phone geometry", () => {
   assert.match(component, /import "\.\/response-action-refinement\.css"/);
   assert.match(component, /kova-response-action-bar/);
   const sheet = postcss.parse(styles);
@@ -16,15 +16,18 @@ test("response actions use compact desktop geometry and 44px coarse targets", ()
     )
       controls.push(rule);
   });
-  assert.equal(controls.length, 2);
+  assert.equal(controls.length, 3);
   for (const rule of controls) {
     const values = Object.fromEntries(
       rule.nodes.filter((node) => node.type === "decl").map((node) => [node.prop, node.value]),
     );
     const coarse = rule.parent.type === "atrule";
-    if (coarse) assert.equal(rule.parent.params, "(width < 1024px), (pointer: coarse)");
-    for (const key of ["width", "height", "min-width", "min-height", "flex-basis"])
+    const phone = coarse && rule.parent.params.startsWith("(width < 768px)");
+    for (const key of ["width", "min-width", "flex-basis"])
+      assert.equal(values[key], phone ? "34px" : coarse ? "44px" : "28px");
+    for (const key of ["height", "min-height"]) {
       assert.equal(values[key], coarse ? "44px" : "28px");
+    }
     if (!coarse) assert.equal(values["border-radius"], "8px");
     assert.ok(!rule.nodes.some((node) => node.important));
   }

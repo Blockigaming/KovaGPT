@@ -43,6 +43,16 @@ test("Free chat offers Default and Thinking without executing Chat", async ({ pa
     expect(pill.top).toBe("3px");
     expect(pill.bottom).toBe("3px");
     expect(pill.content).toBe('""');
+    const attach = page.getByRole("button", { name: "Attach", exact: true });
+    const bubble = await attach.evaluate((element) => {
+      const style = getComputedStyle(element, "::before");
+      return { width: style.width, height: style.height };
+    });
+    const paintedHeight = await thinking.evaluate(
+      (element) => getComputedStyle(element, "::before").height,
+    );
+    expect(bubble).toEqual({ width: "36px", height: "36px" });
+    expect(paintedHeight).toBe(bubble.height);
     const selectedBounds = await thinking.boundingBox();
     expect(selectedBounds!.height).toBe(restingBounds!.height);
     expect(selectedBounds!.width).toBe(restingBounds!.width);
