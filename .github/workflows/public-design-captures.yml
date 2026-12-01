@@ -1,0 +1,44 @@
+name: Public design captures
+on:
+  pull_request:
+    paths:
+      - "src/routes/**"
+      - "src/components/public/**"
+      - "src/components/ui/product-icons/**"
+      - "src/styles/**"
+      - "src/lib/help-center*"
+      - "public/kova-logo.png"
+      - "public/fonts/**"
+      - "tests/e2e/public-design-capture.spec.ts"
+      - "playwright.public-design.config.ts"
+      - ".github/workflows/public-design-captures.yml"
+permissions:
+  contents: read
+concurrency:
+  group: public-design-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npx playwright test --config playwright.public-design.config.ts
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: public-design-captures-${{ github.event.pull_request.head.sha }}
+          path: artifacts/public-design
+          if-no-files-found: error
+          retention-days: 14

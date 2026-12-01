@@ -21,3 +21,5 @@ The Privacy Policy review changes presentation and navigation only. Preserve the
 Functional scroll-aware section highlighting and sticky contents navigation are retained on the Privacy Policy. These are navigation features, not decorative scroll animations.
 
 All public pages require light and dark theme verification at desktop and mobile widths, including text contrast, hover and focus states, complete readable content without clipping, and the owner-supplied `/kova-logo.png` through `NovaLogo`. Previously approved designs remain subject to this verification before release. Terms of Service remains awaiting design approval.
+
+Design captures are independent of release validation: the Public design captures workflow renders the actual source using the development server, producing four full-page images per reviewed route. Release checks remain separate and mandatory before deployment.

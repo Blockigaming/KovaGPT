@@ -15,7 +15,7 @@ import {
   Search,
   ShieldCheck,
   UserRound,
-  Wrench,
+  Settings,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +100,7 @@ const topics: {
     title: "Troubleshooting",
     description: "Resolve common errors or get additional help.",
     categories: ["Troubleshooting", "Contact & support"],
-    icon: Wrench,
+    icon: Settings,
   },
 ];
 
