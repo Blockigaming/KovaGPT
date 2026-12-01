@@ -676,7 +676,11 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
       const description = node.querySelector(".kova-legal-entry-description")!;
       const style = getComputedStyle(description);
       const bounds = description.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(description);
+      const lines = new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size;
       return {
+        lines,
         descriptionHeight: bounds.height,
         twoLines: Number.parseFloat(style.lineHeight) * 2,
         clipped: description.scrollHeight > description.clientHeight + 1,
@@ -686,6 +690,7 @@ async function legalDirectoryInteractions(page: Page, capture: Capture) {
   );
   for (const entry of geometry) {
     expect(entry.descriptionHeight).toBeGreaterThanOrEqual(entry.twoLines - 1);
+    expect(entry.lines).toBeGreaterThanOrEqual(2);
     expect(entry.clipped).toBe(false);
   }
   for (const group of [geometry.slice(0, 3), geometry.slice(3)]) {

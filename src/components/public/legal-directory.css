@@ -172,6 +172,7 @@
   font-size: 14px;
   line-height: 1.55;
   min-block-size: 3.1em;
+  max-inline-size: 36ch;
   margin-top: 5px;
 }
 
