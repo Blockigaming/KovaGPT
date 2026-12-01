@@ -4,8 +4,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 
 | Page                         | Route            | Prior design approval            | Final interaction review | Production |
 | ---------------------------- | ---------------- | -------------------------------- | ------------------------ | ---------- |
-| 001 — KovaGPT Support        | /contact-support | Approved                         | Pending — first          | Pending    |
-| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Pending                  | Pending    |
+| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                 | Pending    |
+| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Pending — current        | Pending    |
 | 003 — KovaGPT Service Status | /status          | Approved                         | Pending                  | Pending    |
 | 004 — Privacy Policy         | /privacy         | Approved                         | Pending                  | Pending    |
 | 005 — Terms of Service       | /terms           | Approved                         | Pending                  | Pending    |
@@ -87,3 +87,7 @@ The first corrected browser run passed 32 of 37 tests. Five failures occurred in
 The owner accepted the direction of the other Page 001 corrections and requested a change only to example 5. Replace the 12px inset, outlined panel with a borderless surface inset 4px, directly below the existing header line. Keep all four corners rounded (22px), widen the bottom Open KovaGPT action, and preserve the existing header controls and navigation behavior. Show only the updated menu in both mobile themes for explicit approval; do not reopen unchanged page states or advance to Page 002 before the owner approves this revision. Existing CI and startup verification remain required.
 
 Final menu spacing refinement: increase only the padding below the bottom Open KovaGPT action from 6px to 12px. Keep the panel's width, top alignment, corner radius, borderless styling and action geometry unchanged. Verify the gap in both mobile themes before approval.
+
+## Page 001 approval and Page 002 review
+
+The owner explicitly approved Page 001's final visual design after the 12px bottom-spacing revision and requested proceeding to Page 002. Page 001 visual approval is recorded; integrated browser checks, exact startup-reference equivalence and production verification remain separate outstanding gates. Page 002 is the active review. Preserve its existing 1,000 in-scope answers, category controls, guided troubleshooting and contact form. Review actual captures of applicable interactions in all four theme/viewport combinations; reuse previously accepted shared components, including the revised mobile navigation, without reopening their design approval. No Page 003 approval or production release is implied.
