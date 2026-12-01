@@ -5,8 +5,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | Page                         | Route            | Prior design approval            | Final interaction review | Production |
 | ---------------------------- | ---------------- | -------------------------------- | ------------------------ | ---------- |
 | 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                 | Pending    |
-| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Pending — current        | Pending    |
-| 003 — KovaGPT Service Status | /status          | Approved                         | Pending                  | Pending    |
+| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                 | Pending    |
+| 003 — KovaGPT Service Status | /status          | Approved                         | Pending — current        | Pending    |
 | 004 — Privacy Policy         | /privacy         | Approved                         | Pending                  | Pending    |
 | 005 — Terms of Service       | /terms           | Approved                         | Pending                  | Pending    |
 | 006 — Refund Policy          | /refund          | Approved                         | Pending                  | Pending    |
@@ -107,3 +107,7 @@ Move the troubleshooting panel outside the two-column answer grid and center its
 Capture-only correction: tall element screenshots previously allowed the sticky header to appear across the middle of a footer. Make the header static only during element evidence capture; viewport screenshots retain its normal behavior. Start full-page captures at scroll position zero. Verify the approved Help Center heading’s positive 0.005em tracking instead of the obsolete exact normal letter-spacing assertion.
 
 Page 002 expanded-answer spacing: increase the top padding of the answer region from 6px to 18px across desktop and mobile, retaining horizontal insets, bottom padding, text styles, question geometry and footer. Verify the actual separation between question text and answer text and capture only the updated expanded-answer state for owner approval.
+
+## Page 002 approval and Page 003 review
+
+The owner approved Page 002 after reviewing the 18px expanded-answer top padding and requested advancing. Record final visual approval, not production approval. Page 003 Service Status is now the active interaction review. Preserve the existing status design and truthful liveness-only scope; show real health responses, pending/retry states and controlled network failure, the health endpoint destination, both Help Center and Contact support links, and applicable desktop hover states. Reuse previously approved common navigation and footer. Do not move to Page 004 without explicit approval.
