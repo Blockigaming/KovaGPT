@@ -38,7 +38,7 @@ if (process.argv.includes("--dry-run")) {
   let failure = null;
 
   try {
-    started = run(["start", "-x", "studio,imgproxy,edge-runtime,logflare,vector,supavisor"]);
+    started = run(["start", "-x", "studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit"]);
     run(["db", "reset", "--local"]);
     run(["migration", "list", "--local"]);
     run(["db", "dump", "--local", "--schema", "public", "-f", isolatedSchemaPath]);
