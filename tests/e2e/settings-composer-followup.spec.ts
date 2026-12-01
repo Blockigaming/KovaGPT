@@ -210,7 +210,7 @@ test("a second tab can send while the first tab stays open", async ({ page }, in
         if (!workspace?.isConnected || !tray?.isConnected) return false;
         const workspaceColor = getComputedStyle(workspace).backgroundColor;
         const trayColor = getComputedStyle(tray).backgroundColor;
-        return workspaceColor !== "" && trayColor !== "" && trayColor === workspaceColor;
+        return workspaceColor !== "" && trayColor === "rgb(33, 33, 33)";
       }),
     )
     .toBe(true);

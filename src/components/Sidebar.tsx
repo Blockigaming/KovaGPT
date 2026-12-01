@@ -171,6 +171,7 @@ export function Sidebar({
   open,
   workspaceSearchOpen = false,
   onToggle,
+  onExpand,
   onOpenSettings,
   onOpenHelp,
   hideGuestLogin = false,
@@ -192,6 +193,7 @@ export function Sidebar({
   open: boolean;
   workspaceSearchOpen?: boolean;
   onToggle: () => void;
+  onExpand?: () => void;
   onOpenSettings: (tab?: string) => void;
   onOpenHelp: () => void;
   hideGuestLogin?: boolean;
@@ -1917,7 +1919,7 @@ export function Sidebar({
                   type="button"
                   onClick={(event) => {
                     const keyboardActivated = event.detail === 0;
-                    onToggle();
+                    (onExpand ?? onToggle)();
                     if (!keyboardActivated) return;
                     requestAnimationFrame(() =>
                       drawerRef.current

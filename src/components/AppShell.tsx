@@ -315,6 +315,7 @@ export function AppShell({
         }}
         onShare={setShareChatId}
         open={showSidebar}
+        onExpand={() => setSidebarOpen(true)}
         onToggle={() => setSidebarOpen((v) => !v)}
         onOpenSettings={openSettings}
         onOpenHelp={openHelp}

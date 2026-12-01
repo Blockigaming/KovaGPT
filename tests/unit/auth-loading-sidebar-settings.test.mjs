@@ -63,3 +63,39 @@ test("settings block every sidebar setter without overwriting the saved preferen
   assert.equal(open, true);
   assert.equal(writes.length, before, "the compact drawer does not persist its open state");
 });
+
+test("late same-layout media notifications preserve the user's sidebar action", () => {
+  const hooks = createHookHarness();
+  let change;
+  const media = {
+    matches: false,
+    addEventListener(_event, listener) {
+      change = listener;
+    },
+    removeEventListener() {},
+  };
+  const { useSidebarPreference } = loadUiModule(
+    "src/hooks/use-sidebar-preference.ts",
+    {
+      react: { ...hooks.react, useLayoutEffect: hooks.react.useEffect },
+      "@/lib/sidebar-viewport": { SIDEBAR_DRAWER_QUERY },
+    },
+    {
+      window: {
+        matchMedia: () => media,
+        localStorage: { getItem: () => "0", setItem() {} },
+      },
+      document: { querySelector: () => null },
+    },
+  );
+  const render = () => hooks.render(useSidebarPreference);
+  render();
+  const [open, setOpen] = render();
+  assert.equal(open, false);
+  setOpen(true);
+  change();
+  assert.equal(render()[0], true);
+  media.matches = true;
+  change();
+  assert.equal(render()[0], false);
+});

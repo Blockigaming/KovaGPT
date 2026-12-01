@@ -871,6 +871,7 @@ function ImagesPage() {
         onNew={() => navigate({ to: "/" })}
         onDelete={() => {}}
         open={sidebarOpen && !(sidebarIsDrawer && settingsOpen)}
+        onExpand={() => setSidebarOpen(true)}
         onToggle={() => setSidebarOpen((v) => !v)}
         onOpenSettings={openSettings}
         onOpenHelp={openHelp}
@@ -889,7 +890,7 @@ function ImagesPage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setSidebarOpen((v) => !v)}
+              onClick={() => setSidebarOpen(true)}
               className="mr-1 flex items-center justify-center transition hover:bg-accent"
               aria-label="Toggle sidebar"
             >
