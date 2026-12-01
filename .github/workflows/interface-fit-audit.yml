@@ -8,7 +8,9 @@ on:
       - playwright.interface-fit.config.ts
       - tests/interface-fit/**
       - scripts/ci/report-ui-repair-candidates.mjs
+      - scripts/ci/ui-repair-proposal.mjs
       - tests/unit/ui-repair-candidate-report.test.mjs
+      - tests/unit/ui-repair-proposal.test.mjs
       - tests/e2e/core-app-fixture.ts
       - tests/e2e/sidebar-touch-selection.spec.ts
       - tests/e2e/mobile-spec-matrix.spec.ts
@@ -78,6 +80,7 @@ jobs:
           tests/unit/response-draft-actions-runtime.test.mjs tests/unit/jump-latest-placement.test.mjs
           tests/unit/chat-history-presentation.test.mjs
           tests/unit/ui-repair-candidate-report.test.mjs
+          tests/unit/ui-repair-proposal.test.mjs
       - name: Build the actual Node application
         run: npm run build:azure
       - name: Install browser and native libraries
