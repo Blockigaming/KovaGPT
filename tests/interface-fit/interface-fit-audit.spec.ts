@@ -67,8 +67,10 @@ async function captureVisualEvidence(page: Page, info: TestInfo, name: string, s
 }
 
 async function screenshotDifference(reference: Buffer, current: Buffer) {
-  const load = (image: Buffer) =>
-    sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  function load(image: Buffer) {
+    const pixels = sharp(image).ensureAlpha().raw();
+    return pixels.toBuffer({ resolveWithObject: true });
+  }
   const [before, after] = await Promise.all([load(reference), load(current)]);
   const { width, height } = before.info;
   expect([after.info.width, after.info.height]).toEqual([width, height]);
@@ -85,7 +87,8 @@ async function screenshotDifference(reference: Buffer, current: Buffer) {
       diff.set([255, 40, 80, 255], index);
     }
   }
-  const image = await sharp(diff, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  const raw = { width, height, channels: 4 as const };
+  const image = await sharp(diff, { raw }).png().toBuffer();
   return { changed, image };
 }
 
@@ -408,7 +411,7 @@ if (scope === "public") {
     }
   }
 
-  test("offline Settings repair captures before, diff, and after", async ({ page }, info) => {
+  test("offline Settings repair produces three images", async ({ page }, info) => {
     test.skip(info.project.name !== "webkit-390");
     await coreFixture(page, "dark", "plus");
     await page.goto("/?settings=appearance", { waitUntil: "domcontentloaded" });
@@ -420,9 +423,11 @@ if (scope === "public") {
     await control.click({ trial: true });
     const row = panel.locator(".kova-preference-row").filter({ has: control });
     await expect(row).toHaveCount(1);
-    const original = await row.evaluate((element) => element.getBoundingClientRect().height);
-    const shot = (path?: string) =>
-      panel.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+    const rowHeight = () => row.evaluate((element) => element.getBoundingClientRect().height);
+    const original = await rowHeight();
+    function shot(path?: string) {
+      return page.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+    }
     const applyCss = async (css: string) => {
       await row.evaluate((element, declarations) => {
         (element as HTMLElement).style.cssText = declarations;
@@ -433,9 +438,7 @@ if (scope === "public") {
     const normal = await row.evaluate((element) => (element as HTMLElement).style.cssText);
     const broken = "padding-block: 64px !important;";
     await applyCss(broken);
-    await expect
-      .poll(() => row.evaluate((element) => element.getBoundingClientRect().height))
-      .toBeGreaterThan(original + 40);
+    await expect.poll(rowHeight).toBeGreaterThan(original + 40);
     const beforePath = info.outputPath("repair-before.png");
     const before = await shot(beforePath);
     const difference = await screenshotDifference(reference, before);
@@ -466,9 +469,7 @@ if (scope === "public") {
     });
     expect(proposal.status).toBe("proposed");
     await applyCss(broken.replace(proposal.before, proposal.after));
-    await expect
-      .poll(() => row.evaluate((element) => element.getBoundingClientRect().height))
-      .toBeCloseTo(original, 1);
+    await expect.poll(rowHeight).toBeCloseTo(original, 1);
     await control.click({ trial: true });
     const afterPath = info.outputPath("repair-after.png");
     const after = await shot(afterPath);
