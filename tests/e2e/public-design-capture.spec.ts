@@ -31,9 +31,7 @@ test("reviewed public pages render in both themes with original branding", async
           "/refund",
           "/legal",
         ]) {
-          await page.goto(route);
-          await waitForKovaHydration(page);
-          await page.evaluate(() => document.fonts.ready);
+          await openReviewedPage(page, route);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           const main = page.locator("main");
           await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
@@ -114,8 +112,23 @@ type Capture = (name: string, target?: Locator, kind?: EvidenceKind) => Promise<
 
 async function openReviewedPage(page: Page, route: string) {
   await page.goto(route);
+  await expect(page).toHaveURL(new RegExp(route + "$"));
   await waitForKovaHydration(page);
-  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  // Vite may reload after discovering a dependency on the first visit.
+  // A one-off evaluation can race that navigation; wait for a stable document.
+  await expect
+    .poll(async () => {
+      try {
+        return await page.evaluate(
+          () => document.fonts.status === "loaded" && document.readyState === "complete",
+        );
+      } catch {
+        return false;
+      }
+    })
+    .toBe(true);
+  await waitForKovaHydration(page);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
 }
 
@@ -128,11 +141,18 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   };
   await search.click();
   await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("border-radius", "9999px");
   await capture("01-search-focused", search);
   await search.fill("billing");
   await expect(topics.getByRole("heading", { name: "Search results" })).toBeVisible();
   const answers = topics.locator(".kova-support-answer");
   await expect(answers.first()).toBeVisible();
+  if (width === 1440) {
+    const searchBounds = (await search.boundingBox())!;
+    const resultsBounds = (await topics.boundingBox())!;
+    expect(Math.abs(searchBounds.x - resultsBounds.x)).toBeLessThan(2);
+    expect(Math.abs(searchBounds.width - resultsBounds.width)).toBeLessThan(2);
+  }
   await capture("02-search-results", answers.first());
   const first = answers.first();
   const second = answers.nth(1);
@@ -168,6 +188,13 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   await search.fill("no-matching-answer-xyz987");
   const empty = topics.getByRole("heading", { name: "No matching answers" });
   await expect(empty).toBeVisible();
+  const emptyBounds = (await main.locator(".kova-support-empty").boundingBox())!;
+  const contactBounds = (await main.locator(".kova-support-contact").boundingBox())!;
+  expect(contactBounds.y - emptyBounds.y - emptyBounds.height).toBeLessThanOrEqual(18);
+  await expect(main.locator(".kova-support-empty")).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
   await capture("05-no-results", empty);
   const browse = topics.getByRole("button", { name: "Browse all topics" });
   await hover("browse-all-topics", browse);
@@ -634,8 +661,16 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
   if (width === 390) {
     const menu = page.getByRole("button", { name: "Open navigation" });
     await menu.click();
-    await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toBeVisible();
-    await capture("shared-mobile-navigation-open");
+    const drawer = page.getByRole("navigation", { name: "Mobile public navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS("border-radius", "20px");
+    const drawerBounds = (await drawer.boundingBox())!;
+    expect(drawerBounds.x).toBeGreaterThanOrEqual(12);
+    expect(drawerBounds.x + drawerBounds.width).toBeLessThanOrEqual(width - 12);
+    for (const name of ["About", "Features", "Learn", "Business", "Pricing", "Download", "Review"]) {
+      await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await capture("shared-mobile-navigation-open", drawer);
     await page.keyboard.press("Escape");
     await expect(menu).toBeFocused();
     await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toHaveCount(0);
@@ -644,6 +679,14 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
   await launch.click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await waitForKovaHydration(page);
+  await expect(page.locator(".kova-route-loading")).toHaveCount(0);
+  const startup = page.locator("[data-kova-home-startup]");
+  if (await startup.isVisible()) await capture("shared-open-app-loading", startup);
+  // Do not label an intermediate loading screen as the destination.
+  // The browser capture has no signed-in account: the real destination
+  // is the public sign-in/landing experience, not an authenticated chat.
+  await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 60_000 });
+  await expect(startup).toHaveCount(0);
   await capture("shared-open-app-destination");
 }
 
@@ -744,6 +787,7 @@ for (const theme of ["light", "dark"] as const) {
         const nav = footer.getByRole("navigation", { name: "Footer navigation" });
         await expect(footer.getByText("Explore all pages", { exact: true })).toHaveCount(0);
         await expect(nav).toBeVisible();
+        await expect(footer).toHaveCSS("color-scheme", theme);
         await footer.screenshot({ path: folder + "/01-default.png" });
         const groups = [
           "Products",

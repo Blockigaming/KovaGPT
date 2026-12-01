@@ -139,7 +139,13 @@ function ContactSupportPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (topic !== null) headingRef.current?.focus();
+    if (topic === null) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      headingRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      headingRef.current?.focus();
+    }
   }, [topic]);
   const normalizedQuery = normalize(query);
   const selected = topic === null ? null : topics[topic];
@@ -173,6 +179,8 @@ function ContactSupportPage() {
         id="main-content"
         tabIndex={-1}
         data-ui-reference="chatgpt-support-collections"
+        data-support-browsing={browsing ? "true" : undefined}
+        data-support-empty={browsing && results.length === 0 ? "true" : undefined}
         className="mx-auto w-full max-w-5xl flex-1 px-5 pb-20 pt-10 sm:px-8 sm:pt-16"
       >
         <header className="mx-auto max-w-3xl text-center">
@@ -203,7 +211,7 @@ function ContactSupportPage() {
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
               placeholder="Search for answers..."
-              className="h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden sm:h-16"
+              className="kova-support-search h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden sm:h-16"
             />
             {query && (
               <button
@@ -236,7 +244,10 @@ function ContactSupportPage() {
           )}
         </header>
 
-        <section aria-labelledby="support-topics-heading" className="mt-12 sm:mt-16">
+        <section
+          aria-labelledby="support-topics-heading"
+          className="kova-support-results mt-12 sm:mt-16"
+        >
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 id="support-topics-heading" ref={headingRef} tabIndex={-1}>
               {selected ? selected.title : browsing ? "Search results" : "Browse by topic"}
@@ -268,7 +279,7 @@ function ContactSupportPage() {
                       setTopic(index);
                       setLimit(12);
                     }}
-                    className="group flex min-w-0 flex-col rounded-2xl border border-border bg-background p-5 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+                    className="group kova-support-topic flex min-w-0 flex-col rounded-2xl border border-border p-5 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
                   >
                     <div className="mb-4 flex w-full items-center justify-between">
                       <Icon aria-hidden="true" strokeWidth={1.7} className="size-6" />
@@ -318,7 +329,7 @@ function ContactSupportPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border px-6 py-10 text-center">
+                <div className="kova-support-empty rounded-2xl border border-border px-6 py-7 text-center sm:py-8">
                   <h3>No matching answers</h3>
                   <p className="mt-2 text-muted-foreground">
                     Try a different search or contact support below.
@@ -347,7 +358,7 @@ function ContactSupportPage() {
 
         <section
           aria-labelledby="contact-heading"
-          className="mt-12 flex flex-col items-start gap-6 rounded-2xl border border-border bg-muted/30 p-6 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+          className="kova-support-contact mt-12 flex flex-col items-start gap-6 rounded-2xl border border-border p-6 sm:mt-16 sm:flex-row sm:items-center sm:justify-between sm:p-8"
         >
           <div className="max-w-lg">
             <Mail aria-hidden="true" strokeWidth={1.7} className="mb-3 size-6" />

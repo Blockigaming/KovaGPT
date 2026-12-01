@@ -1,4 +1,19 @@
-export function RouteLoading({ pathname = "/" }: { pathname?: string }) {
+import { useRouterState } from "@tanstack/react-router";
+import { HomeChatStartup } from "@/components/HomeChatStartup";
+
+export function RouteLoading({ pathname: requestedPath }: { pathname?: string }) {
+  const routerPath = useRouterState({ select: (state) => state.location.pathname });
+  const pathname = requestedPath ?? routerPath;
+  if (pathname === "/") {
+    return (
+      <main id="main-content" aria-busy="true" data-kova-home-route-loading>
+        <p role="status" className="sr-only">
+          Loading KovaGPT…
+        </p>
+        <HomeChatStartup />
+      </main>
+    );
+  }
   const section = pathname.split("/")[1];
   const cards = ["library", "projects", "images", "apps", "connect", "discovery"].includes(section);
   const chat = /^\/(?:projects\/[^/]+\/chat|share)\/[^/]+$/.test(pathname);

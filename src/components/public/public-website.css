@@ -1005,3 +1005,28 @@
     display: inline;
   }
 }
+
+/* The common public footer must follow the active public-page theme. Keep the
+   older signed-out landing footer styling outside PublicShell unchanged. */
+[data-public-shell] .kova-public-footer {
+  color-scheme: inherit;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav h2, .kova-footer-copyright) {
+  color: var(--muted-foreground);
+}
+
+[data-public-shell] .kova-public-footer :is(.public-website-brand, .kova-footer-nav a) {
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-public-footer
+  :is(.kova-footer-nav, .kova-footer-nav > div) {
+  border-color: var(--border);
+}
+
+[data-public-shell] .kova-public-footer :is(a, button):focus-visible {
+  outline-color: var(--ring);
+}
