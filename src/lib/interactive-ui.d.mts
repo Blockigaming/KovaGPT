@@ -10,7 +10,10 @@ export type InteractiveFieldKind =
   | "radio"
   | "checkbox"
   | "select"
+  | "multi-select"
+  | "segmented"
   | "slider"
+  | "range"
   | "date"
   | "toggle";
 export type InteractiveField = {
@@ -24,7 +27,7 @@ export type InteractiveField = {
   min?: number | string;
   max?: number | string;
   step?: number;
-  default?: string | number | boolean | string[];
+  default?: string | number | boolean | string[] | number[];
 };
 export type InteractiveAction = { id: string; label: string; style: "primary" | "secondary" };
 export type InteractiveForm = {
@@ -49,7 +52,7 @@ export type InteractiveTable = {
   submitLabel?: string;
 };
 export type Flashcard = { front: string; back: string; image?: ResponsePicture };
-export type QuizCard = Flashcard & { hint?: string } & (
+export type QuizCard = Flashcard & { hint?: string; difficulty?: number } & (
     | { kind: "choice"; options: InteractiveOption[]; answer: string }
     | { kind: "multiple" | "ordering"; options: InteractiveOption[]; answer: string[] }
     | {
@@ -154,6 +157,40 @@ export type GalleryBlock = StudyDeck & {
   mode: "grid" | "carousel" | "comparison";
   images: ResponsePicture[];
 };
+type ProgramExpression = (number | string)[];
+type ProgramMark = { label: string; color?: string; x: ProgramExpression; y: ProgramExpression } & (
+  | { kind: "circle"; r: ProgramExpression }
+  | { kind: "rectangle"; width: ProgramExpression; height: ProgramExpression }
+  | { kind: "line"; endX: ProgramExpression; endY: ProgramExpression }
+  | { kind: "plot" }
+);
+export type VisualProgramBlock = StudyDeck & {
+  type: "program";
+  width: number;
+  height: number;
+  variables: { id: string; value: number }[];
+  inputs: (InteractiveField & { min: number; max: number; default: number })[];
+  actions: { label: string; updates: Record<string, ProgramExpression> }[];
+  marks: ProgramMark[];
+  results: { label: string; tokens: ProgramExpression; unit?: string }[];
+  tick?: { ms: number; updates: Record<string, ProgramExpression> };
+  editable?: boolean;
+};
+export type PersonalityBlock = StudyDeck & {
+  type: "personality";
+  profiles: { id: string; title: string; description: string }[];
+  questions: { prompt: string; options: { label: string; profile: string }[] }[];
+};
+export type DashboardBlock = StudyDeck & {
+  type: "dashboard";
+  filter: { field: string; label: string };
+  charts: import("../components/chat-chart-utils.ts").ChartSpec[];
+};
+export type CalendarBlock = StudyDeck & {
+  type: "calendar";
+  date: string;
+  events: { date: string; title: string; detail?: string }[];
+};
 export type InteractiveBlock =
   | InteractiveForm
   | InteractiveTable
@@ -167,8 +204,12 @@ export type InteractiveBlock =
   | SpeechBlock
   | LocalWidgetBlock
   | GraphicBlock
-  | GalleryBlock;
-export type FormValue = string | number | boolean | string[];
+  | GalleryBlock
+  | VisualProgramBlock
+  | PersonalityBlock
+  | DashboardBlock
+  | CalendarBlock;
+export type FormValue = string | number | boolean | string[] | number[];
 export type FormValues = Record<string, FormValue>;
 export type InteractiveSubmission = {
   values?: FormValues;

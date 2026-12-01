@@ -1,3 +1,6 @@
+import { SpecialtyChart } from "./SpecialtyCharts";
+import { allocation } from "./specialty-chart-data";
+import { isSpecialtyType } from "./specialty-chart-data";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
@@ -1533,6 +1536,7 @@ async function loadGeo(scope: "world" | "us"): Promise<GeoModule> {
 }
 
 function GeoChart({ spec, type, xKey, keys, colors }: Props) {
+  const arrow = useId().replace(/:/g, "");
   const regions = spec.data.map((row) =>
     String(row[xKey] ?? "")
       .trim()
@@ -1561,7 +1565,8 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
         )
         ? "us"
         : "world"
-      : spec.data.every((row) => {
+      : type !== "geographic-flow" &&
+          spec.data.every((row) => {
             const lat = Number(row.lat);
             const lon = Number(row.lon ?? row.lng);
             return lat > 18 && lat < 72 && lon > -170 && lon < -60;
@@ -1610,6 +1615,46 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
     );
   const sizes = points.map((p) => Number(p.row[valueKey]) || 1);
   const smax = Math.max(...sizes, 1);
+  const dotDensity = type === "dot-density-map";
+  const cartogram = type === "cartogram";
+  const flow = type === "geographic-flow";
+  const weighted = points.map(({ row }) => Math.max(0, Number(row[valueKey]) || 0));
+  const maxWeight = Math.max(1, ...weighted);
+  const dots = dotDensity ? allocation(weighted, 300) : [];
+  const largestFlow = flow ? Math.max(...points.map(({ row }) => Number(row.value))) : 1;
+  const circles = cartogram
+    ? points.map(({ at }, index) => ({
+        x: at[0],
+        y: at[1],
+        radius: 29 * Math.sqrt(weighted[index] / maxWeight),
+      }))
+    : [];
+  for (let step = 0; step < 60 && circles.length > 1; step++) {
+    for (let a = 0; a < circles.length; a++)
+      for (let b = a + 1; b < circles.length; b++) {
+        const first = circles[a],
+          second = circles[b];
+        const dx = first.x - second.x,
+          dy = first.y - second.y;
+        const distance = Math.hypot(dx, dy);
+        const overlap = first.radius + second.radius + 1 - distance;
+        if (overlap <= 0) continue;
+        const x = distance ? dx / distance : Math.cos(a + b);
+        const y = distance ? dy / distance : Math.sin(a + b);
+        first.x += (x * overlap) / 2;
+        second.x -= (x * overlap) / 2;
+        first.y += (y * overlap) / 2;
+        second.y -= (y * overlap) / 2;
+      }
+  }
+  const contour =
+    type === "geographic-contour"
+      ? gridFromRows(spec.data.map(({ lat, lon, value }) => ({ x: lon, y: lat, z: value })))
+      : null;
+  const interpolate = (values: number[], index: number) => {
+    const left = Math.floor(index);
+    return values[left] + (index - left) * ((values[left + 1] ?? values[left]) - values[left]);
+  };
   const unmatched =
     type === "choropleth"
       ? [...values.keys()].filter(
@@ -1621,9 +1666,11 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
       label={`${type.replace("-", " ")} of ${geo.scope === "us" ? "the United States" : "the world"}`}
       viewBox="0 0 600 320"
       note={
-        unmatched.length
-          ? `Not on the map: ${unmatched.slice(0, 6).join(", ")}${unmatched.length > 6 ? "…" : ""}`
-          : undefined
+        dotDensity
+          ? "Dots represent relative density around the supplied locations."
+          : unmatched.length
+            ? `Not on the map: ${unmatched.slice(0, 6).join(", ")}${unmatched.length > 6 ? "…" : ""}`
+            : undefined
       }
     >
       {geo.features.map((item, index) => {
@@ -1657,7 +1704,110 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
           strokeDasharray="5 4"
         />
       )}
-      {type !== "choropleth" &&
+      {flow && (
+        <>
+          <defs>
+            <marker
+              id={arrow}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
+              <path d="M0 0L10 5L0 10Z" fill={colors[0]} />
+            </marker>
+          </defs>
+          {points.map(({ row, at }, index) => {
+            const target = geo.point(Number(row.toLon), Number(row.toLat));
+            if (!target) return null;
+            const control = [
+              (at[0] + target[0]) / 2,
+              (at[1] + target[1]) / 2 - Math.min(36, Math.abs(at[0] - target[0]) / 5),
+            ];
+            return (
+              <path
+                key={index}
+                d={`M${at.join(" ")}Q${control.join(" ")} ${target.join(" ")}`}
+                stroke={colors[0]}
+                strokeWidth={1 + (Number(row.value) / largestFlow) * 5}
+                markerEnd={`url(#${arrow})`}
+                fill="none"
+                opacity={0.75}
+              >
+                <title>{`${row[xKey] ?? "Flow"}: ${fmt(Number(row.value))}`}</title>
+              </path>
+            );
+          })}
+        </>
+      )}
+      {dotDensity &&
+        points.map(({ row, at }, index) => (
+          <g key={index} fill={colors[0]} opacity={0.78}>
+            <title>{`${row[xKey] ?? index + 1}: ${fmt(weighted[index])}`}</title>
+            {Array.from({ length: dots[index] }, (_, dot) => {
+              const angle = dot * 2.399963,
+                radius = Math.sqrt(dot) * 1.4;
+              return (
+                <circle
+                  key={dot}
+                  cx={at[0] + Math.cos(angle) * radius}
+                  cy={at[1] + Math.sin(angle) * radius}
+                  r={1.4}
+                />
+              );
+            })}
+          </g>
+        ))}
+      {cartogram &&
+        points.map(({ row }, index) => (
+          <circle
+            key={index}
+            cx={Math.max(
+              circles[index].radius,
+              Math.min(600 - circles[index].radius, circles[index].x),
+            )}
+            cy={Math.max(
+              circles[index].radius,
+              Math.min(320 - circles[index].radius, circles[index].y),
+            )}
+            r={circles[index].radius}
+            fill={colors[0]}
+            fillOpacity={0.69}
+            stroke="var(--background)"
+          >
+            <title>{`${row[xKey] ?? index + 1}: ${fmt(weighted[index])}`}</title>
+          </circle>
+        ))}
+      {contour &&
+        contourLevels(contour, 7).map((level, band) =>
+          contourSegments(contour, level).map(([first, last], index) => {
+            const locate = ([x, y]: [number, number]) =>
+              geo.point(interpolate(contour.xs, x), interpolate(contour.ys, y));
+            const a = locate(first),
+              b = locate(last);
+            if (!a || !b || Math.abs(a[0] - b[0]) > 300) return null;
+            return (
+              <line
+                key={`${band}-${index}`}
+                x1={a[0]}
+                y1={a[1]}
+                x2={b[0]}
+                y2={b[1]}
+                stroke={colors[band % colors.length]}
+                strokeWidth={2}
+              >
+                <title>{`Contour: ${fmt(level)}`}</title>
+              </line>
+            );
+          }),
+        )}
+      {!dotDensity &&
+        !cartogram &&
+        !flow &&
+        !contour &&
+        type !== "choropleth" &&
         points.map(({ row, at }, index) => (
           <circle
             key={index}
@@ -1683,6 +1833,8 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
 
 export function ChatChartExtra(props: Props) {
   const content = useMemo(() => {
+    if (isSpecialtyType(props.type))
+      return <SpecialtyChart spec={{ ...props.spec, type: props.type }} colors={props.colors} />;
     switch (props.type) {
       case "box":
         return <BoxPlot {...props} />;
@@ -1734,6 +1886,10 @@ export function ChatChartExtra(props: Props) {
       case "point-map":
       case "route-map":
       case "density-map":
+      case "dot-density-map":
+      case "cartogram":
+      case "geographic-flow":
+      case "geographic-contour":
         return <GeoChart {...props} />;
       default:
         return <Cartesian {...props} />;

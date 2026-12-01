@@ -1,3 +1,4 @@
+import { FINANCIAL_SPECIALTIES } from "./specialty-chart-data";
 import { useId, useMemo, useRef, useState } from "react";
 import { BarChart3, Copy, Download, Pin, PinOff, Table2 } from "lucide-react";
 import { serializeChartSvg } from "@/lib/chart-svg-export";
@@ -115,9 +116,10 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
                 return (
                   <td
                     key={key}
-                    className="border border-border p-2 tabular-nums"
+                    title={`${row[xKey] ?? index + 1} · ${key}: ${value ?? "No value"}`}
+                    className="border-b border-border/50 p-2 tabular-nums"
                     style={{
-                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 32)}%, var(--card))`,
+                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 32)}%, var(--background))`,
                     }}
                   >
                     {typeof value === "number" ? value : "—"}
@@ -205,7 +207,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
   const [rangeStart, setRangeStart] = useState(0);
   const [rangeEnd, setRangeEnd] = useState<number>();
   const figure = useRef<HTMLElement>(null);
-  const financial = ["candlestick", "ohlc", "volume"].includes(type);
+  const financial = ["candlestick", "ohlc", "volume", ...FINANCIAL_SPECIALTIES].includes(type);
   const end = Math.min(rangeEnd ?? spec.data.length - 1, spec.data.length - 1);
   const start = Math.min(rangeStart, end);
   const plotSpec = financial ? { ...spec, data: spec.data.slice(start, end + 1) } : spec;

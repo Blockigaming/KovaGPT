@@ -353,3 +353,84 @@ test("image-based quizzes and galleries validate image-only sources", () => {
   };
   assert.deepEqual(validateInteractiveBlock(quiz).cards[0].options[0].image, image);
 });
+
+test("bounded visual programs can update declared state and reject unsupported operations", () => {
+  const program = {
+    version: 1,
+    type: "program",
+    id: "physics",
+    title: "Physics",
+    width: 400,
+    height: 200,
+    variables: [{ id: "position", value: 20 }],
+    inputs: [{ id: "speed", label: "Speed", kind: "slider", min: 1, max: 10, default: 5 }],
+    actions: [{ label: "Advance", updates: { position: ["position", "speed", "+"] } }],
+    marks: [{ kind: "circle", label: "Mass", x: ["position"], y: [100], r: [5] }],
+    results: [{ label: "Position", tokens: ["position"] }],
+    editable: true,
+  };
+  const validated = validateInteractiveBlock(program);
+  assert.equal(validated?.type, "program");
+  assert.equal(
+    evaluateInteractiveCalculation(validated.actions[0].updates.position, {
+      position: 20,
+      speed: 5,
+    }),
+    25,
+  );
+  assert.equal(validateInteractiveBlock({ ...program, script: "fetch('/')" }), null);
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      actions: [{ label: "Set speed", updates: { speed: [5] } }],
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      marks: [{ ...program.marks[0], x: [1, "+"] }],
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      tick: { ms: 1, updates: { position: [5] } },
+    }),
+    null,
+  );
+});
+
+test("dashboard filters share real data and calendar validates dates", () => {
+  const data = [
+    { name: "A", value: 8, group: "Junior" },
+    { name: "B", value: 9, group: "Senior" },
+  ];
+  const dashboard = {
+    version: 1,
+    type: "dashboard",
+    id: "comparison",
+    title: "Comparison",
+    filter: { field: "group", label: "Group" },
+    charts: [
+      { type: "bar", data },
+      { type: "line", data },
+    ],
+  };
+  assert.deepEqual(validateInteractiveBlock(dashboard)?.charts[0].data, data);
+  assert.equal(
+    validateInteractiveBlock({ ...dashboard, filter: { field: "missing", label: "Missing" } }),
+    null,
+  );
+  const calendar = {
+    version: 1,
+    type: "calendar",
+    id: "dates",
+    title: "Dates",
+    date: "2028-02-29",
+    events: [{ date: "2028-02-29", title: "Leap day" }],
+  };
+  assert.equal(validateInteractiveBlock(calendar)?.events[0].title, "Leap day");
+  assert.equal(validateInteractiveBlock({ ...calendar, date: "2027-02-29" }), null);
+});

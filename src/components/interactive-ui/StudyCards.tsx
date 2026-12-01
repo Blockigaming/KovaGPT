@@ -80,6 +80,19 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           : entry.trim() !== "";
 
   function advance(earned: boolean) {
+    if (block.type === "quiz" && block.adaptive && question?.difficulty) {
+      const desired = Math.max(1, Math.min(5, question.difficulty + (earned ? 1 : -1)));
+      setOrder((previous) => [
+        ...previous.slice(0, index + 1),
+        ...previous
+          .slice(index + 1)
+          .sort(
+            (a, b) =>
+              Math.abs((block.cards[a].difficulty ?? question.difficulty!) - desired) -
+              Math.abs((block.cards[b].difficulty ?? question.difficulty!) - desired),
+          ),
+      ]);
+    }
     if (!earned) setMissed((current) => [...current, order[index]]);
     setScore((total) => total + Number(earned));
     setIndex((current) => current + 1);

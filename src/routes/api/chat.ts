@@ -1,3 +1,4 @@
+import { SPECIALTY_CHART_INSTRUCTIONS } from "@/components/specialty-chart-data";
 import {
   chatScheduledTaskTool,
   chatScheduleInstructions,
@@ -214,7 +215,7 @@ const COMPACT_CHART_INSTRUCTION = `
 When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, line, pie, donut and scatter. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
 const FINAL_CHART_INSTRUCTION = `
 
-Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text.
+Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text. Use a Mermaid fence for flowcharts, decision trees, swimlanes (subgraphs), process and organization charts, mind maps, UML class, sequence, state, entity-relationship and software architecture diagrams. Use short labels and few nodes per row. Use a directed graph for PERT and critical path diagrams, with task durations in node labels and critical paths identified in the explanation. For a number line, coordinate plane or geometry with adjustable values, use a local interactive program where possible.
 
 When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface, mesh and wireframe need a full x/y/z grid; scatter-3d, line-3d and bar-3d need x/y/z (line-3d connects in row order), and volume-3d uses x/y/z/value samples of a scalar field; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
 // The file-output protocol is only sent when the turn plausibly asks for a file, so
@@ -224,7 +225,7 @@ const FILE_OUTPUT_REQUEST =
 const RICH_RESPONSE_REQUEST =
   /\b(?:charts?|plots?|graphs?|visualizations?|heatmaps?|radar|candlesticks?|sankey|waterfalls?|treemaps?|histograms?|diagrams?|flowcharts?|maps?|quizz(?:es)?|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|latex|equations?)\b/i;
 const RICH_INTERACTIVE_REQUEST =
-  /\b(?:quizzes|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|diagrams?|flowcharts?|maps?|custom chart|custom plot|custom visualization|image gallery|image carousel|image comparison|calculator|converter|what-if|estimator|checklist|accordion|tabs|poll|timer|stopwatch|kpi|progress indicator|worksheet)\b/i;
+  /\b(?:quizzes|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|diagrams?|flowcharts?|maps?|custom chart|custom plot|custom visualization|image gallery|image carousel|image comparison|animation|simulator|interactive game|live preview|calendar widget|interactive calendar|dashboard|calculator|converter|number line|coordinate plane|geometry demonstration|what-if|estimator|checklist|accordion|tabs|poll|timer|stopwatch|kpi|progress indicator|worksheet)\b/i;
 const CREATOR_INSTRUCTION = "";
 const MAX_IMAGE_PROVIDER_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_TOOL_HOP_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -1711,7 +1712,10 @@ export const Route = createFileRoute("/api/chat")({
               clientTool === "study" ||
               clientTool === "data_analysis" ||
               clientTool === "file_analysis" ||
-              RICH_RESPONSE_REQUEST.test(lastText);
+              RICH_RESPONSE_REQUEST.test(lastText) ||
+              /\b(?:gantt|ohlc|renko|kagi|heikin[- ]ashi|cartogram|choropleth|dendrogram|spectrogram|waveform|number line|coordinate plane|geometric demonstration|probability tree|critical path|swimlane|mind map|pert)\b/i.test(
+                lastText,
+              );
             const useRichInteractiveCatalog =
               clientTool === "study" || RICH_INTERACTIVE_REQUEST.test(lastText);
             // A greeting needs no external account access. Avoid loading every
@@ -1773,7 +1777,9 @@ export const Route = createFileRoute("/api/chat")({
                     "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
-                    (useRichResponseCatalog ? FINAL_CHART_INSTRUCTION : COMPACT_CHART_INSTRUCTION) +
+                    (useRichResponseCatalog
+                      ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
+                      : COMPACT_CHART_INSTRUCTION) +
                     GENERATIVE_UI_INSTRUCTIONS +
                     "\n\n" +
                     (useRichInteractiveCatalog

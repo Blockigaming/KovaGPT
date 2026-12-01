@@ -6,6 +6,10 @@ import { ResponseFiles } from "./ResponseFiles";
 import { ResponsePattern } from "./ResponsePattern";
 import { ResponseMap } from "./ResponseMap";
 import { ResponseDiagram } from "./ResponseDiagram";
+import { ResponseDashboard } from "./ResponseDashboard";
+import { ResponseCalendar } from "./ResponseCalendar";
+import { PersonalityQuiz } from "./PersonalityQuiz";
+import { ResponseProgram } from "./ResponseProgram";
 import { ResponseGallery } from "./ResponseGallery";
 import { ResponseGraphic } from "./ResponseGraphic";
 import { ResponseWidget } from "./ResponseWidget";
@@ -131,6 +135,14 @@ export function InteractiveBlock({
   if (block.type === "quiz" || block.type === "flashcards")
     return <StudyCards key={JSON.stringify(block)} block={block} />;
 
+  if (block.type === "dashboard")
+    return <ResponseDashboard key={JSON.stringify(block)} block={block} />;
+  if (block.type === "calendar")
+    return <ResponseCalendar key={JSON.stringify(block)} block={block} />;
+  if (block.type === "personality")
+    return <PersonalityQuiz key={JSON.stringify(block)} block={block} />;
+  if (block.type === "program")
+    return <ResponseProgram key={JSON.stringify(block)} block={block} />;
   if (block.type === "gallery")
     return <ResponseGallery key={JSON.stringify(block)} block={block} />;
   if (block.type === "graphic")
@@ -295,6 +307,21 @@ function FormBody({
             className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
           >
             {block.submitLabel ?? "Submit"}
+          </Button>
+        )}
+        {hasFields && !locked && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              const next = initialFormValues(block);
+              valuesRef.current = next;
+              setValues(next);
+              setErrors({});
+              onDraft({ values: next });
+            }}
+          >
+            Reset
           </Button>
         )}
         {block.actions.map((action, index) => (
@@ -487,6 +514,83 @@ function FieldControl({
       );
       break;
     }
+    case "range": {
+      const min = Number(field.min);
+      const max = Number(field.max);
+      const selected = Array.isArray(value) ? value.map(Number) : [min, max];
+      control = (
+        <div className="grid gap-1">
+          <Slider
+            id={id}
+            disabled={disabled}
+            min={min}
+            max={max}
+            step={field.step ?? 1}
+            value={selected}
+            onValueChange={onChange}
+            thumbLabels={[`${field.label} minimum`, `${field.label} maximum`]}
+            thumbProps={{ "aria-describedby": describedBy }}
+          />
+          <output htmlFor={id} className="text-sm tabular-nums">
+            {selected.join(" to ")}
+          </output>
+        </div>
+      );
+      break;
+    }
+    case "segmented":
+      control = (
+        <RadioGroup
+          id={id}
+          value={String(value)}
+          onValueChange={onChange}
+          disabled={disabled}
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy}
+          className="flex flex-wrap gap-1"
+        >
+          {field.options!.map((option, index) => (
+            <label
+              key={option.value}
+              htmlFor={`${id}-${index}`}
+              className="flex min-h-11 items-center gap-2 rounded-lg px-3 hover:bg-accent has-[[data-state=checked]]:bg-accent"
+            >
+              <RadioGroupItem id={`${id}-${index}`} value={option.value} />
+              {option.label}
+            </label>
+          ))}
+        </RadioGroup>
+      );
+      break;
+    case "multi-select": {
+      const selected = Array.isArray(value) ? value.map(String) : [];
+      control = (
+        <details>
+          <summary id={id} className="min-h-11 cursor-pointer rounded-lg px-2 py-2 hover:bg-accent">
+            {selected.length ? `${selected.length} selected` : "Choose options"}
+          </summary>
+          {field.options!.map((option) => (
+            <label key={option.value} className="flex min-h-10 items-center gap-2 px-2">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={selected.includes(option.value)}
+                className="size-4 shrink-0 accent-current"
+                onChange={(event) =>
+                  onChange(
+                    event.currentTarget.checked
+                      ? [...selected, option.value]
+                      : selected.filter((item) => item !== option.value),
+                  )
+                }
+              />
+              {option.label}
+            </label>
+          ))}
+        </details>
+      );
+      break;
+    }
     case "toggle":
       return (
         <div className="flex items-center justify-between gap-3">
@@ -546,7 +650,7 @@ function FieldControl({
         </fieldset>
       );
     case "checkbox": {
-      const list = Array.isArray(value) ? value : [];
+      const list = Array.isArray(value) ? value.map(String) : [];
       const updateSelection = (option: string, checked: boolean) => {
         if (checked) {
           if (!list.includes(option)) onChange([...list, option]);

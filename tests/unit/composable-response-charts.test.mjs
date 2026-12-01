@@ -151,3 +151,50 @@ test("waterfalls preserve signed changes and range charts require ordered bounds
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":5,"high":4}]}'), null);
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":4,"high":5}]}')?.type, "range");
 });
+
+const parseCatalogChart = (type, data, options = {}) =>
+  parseChartSpec(JSON.stringify({ type, data, ...options }));
+
+test("catalog chart names parse only with renderable specialty data", () => {
+  for (const [type, data] of [
+    ["dumbbell", [{ name: "A", low: 3, high: 5 }]],
+    ["nested-donut", [{ name: "A", group: "Total", value: 5 }]],
+    ["polar", [{ angle: 0, radius: 5 }]],
+    ["dendrogram", [{ name: "A/B" }, { name: "A/C" }]],
+    ["packed-bubble", [{ name: "A", value: 5 }]],
+    ["network", [{ source: "A", target: "B" }]],
+    ["geographic-flow", [{ lat: 20, lon: 30, toLat: 35, toLon: 50, value: 5 }]],
+    ["heikin-ashi", [{ name: "A", open: 4, high: 6, low: 3, close: 5 }]],
+  ]) {
+    assert.equal(parseCatalogChart(type, data)?.type, type, type);
+  }
+  assert.equal(parseCatalogChart("polar", [{ angle: 0, radius: -5 }]), null);
+  assert.equal(parseCatalogChart("dumbbell", [{ low: 5, high: 3 }]), null);
+  assert.equal(
+    parseCatalogChart("geographic-flow", [{ lat: 100, lon: 30, toLat: 35, toLon: 50, value: 5 }]),
+    null,
+  );
+});
+
+test("population pyramids normalize sides and matrix variants preserve labels", () => {
+  const pyramid = parseCatalogChart(
+    "population-pyramid",
+    [{ name: "20–29", groupA: 21, groupB: -23 }],
+    { keys: ["groupA", "groupB"] },
+  );
+  assert.equal(pyramid?.type, "diverging-bar");
+  assert.deepEqual(pyramid.data, [{ name: "20–29", groupA: -21, groupB: 23 }]);
+  const clustered = parseCatalogChart(
+    "clustered-heatmap",
+    [
+      { name: "A", x: 2 },
+      { name: "B", x: 100 },
+      { name: "C", x: 3 },
+    ],
+    { keys: ["x"] },
+  );
+  assert.deepEqual(
+    clustered?.data.map(({ name }) => name),
+    ["A", "C", "B"],
+  );
+});
