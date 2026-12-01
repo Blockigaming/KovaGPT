@@ -119,6 +119,14 @@ for (const theme of ["dark", "light"] as const) {
             await expect(desktop).toBeVisible();
             await expect(desktop.locator(".kova-greeting")).toBeVisible();
             await expect(desktop.locator(".spec400-composer")).toBeVisible();
+            const previewInput = desktop.locator("textarea.spec400-composer-input");
+            await expect(previewInput).toHaveAttribute("placeholder", "Work with KovaGPT");
+            await expect(previewInput).toHaveAttribute("readonly", "");
+            const tray = desktop.locator(".kova-composer-tray");
+            await expect(tray).toBeVisible();
+            for (const action of ["Choose project", "Files", "Plugins"]) {
+              await expect(tray.getByText(action, { exact: true })).toBeVisible();
+            }
             await expect(desktop.locator("[data-chat-transcript-loading]")).toHaveCount(0);
             await expect(desktop).toHaveAttribute("inert", "");
             const sidebar = desktop.locator(".kova-startup-sidebar");

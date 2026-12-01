@@ -1,4 +1,15 @@
-import { AudioLines, Mail, Mic, PanelLeft, Plus } from "lucide-react";
+import {
+  AudioLines,
+  ChevronDown,
+  Folder,
+  LibraryBig,
+  Mail,
+  Mic,
+  Monitor,
+  PanelLeft,
+  Plug,
+  Plus,
+} from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -19,26 +30,39 @@ function HomeChatPlaceholder() {
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
       >
-        <div className="spec400-composer">
-          <div className="spec400-input-region">
-            <div className="spec400-composer-input">
-              <span className="kova-startup-prompt text-muted-foreground">Work with KovaGPT</span>
-              <span className="kova-startup-prompt-bar h-2 w-28 rounded-full bg-muted-foreground/20" />
+        <div className="spec400-composer" data-has-draft="false">
+          <div className="contents spec400-composer-content">
+            <div className="spec400-input-region">
+              <textarea
+                className="spec400-composer-input"
+                placeholder="Work with KovaGPT"
+                rows={1}
+                tabIndex={-1}
+                readOnly
+                data-multiline="false"
+                style={{ height: 26, overflowY: "hidden" }}
+              />
             </div>
           </div>
           <div className="spec400-composer-toolbar">
             <div className="spec400-composer-tools">
-              <span className="spec400-toolbar-button spec400-toolbar-icon">
-                <Plus />
+              <span className="spec400-toolbar-button spec400-toolbar-icon kova-composer-plus">
+                <Plus aria-hidden="true" />
               </span>
             </div>
             <div className="spec400-composer-trailing">
-              <span className="kova-home-model-placeholder flex items-center">
-                <span className="h-7 w-20 rounded-full bg-muted" />
+              <span className="kova-model-trigger kova-consumer-model-trigger">
+                <span className="kova-consumer-model-pill">
+                  <span className="kova-loading-bar kova-startup-model-label" />
+                  <ChevronDown
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </span>
               </span>
               <div className="spec400-composer-speech-actions">
-                <span className="spec400-toolbar-button spec400-toolbar-icon">
-                  <Mic />
+                <span className="spec400-toolbar-button spec400-toolbar-icon kova-dictation-button">
+                  <Mic aria-hidden="true" />
                 </span>
                 <span className="spec400-send-button spec400-primary-voice">
                   <AudioLines />
@@ -46,6 +70,24 @@ function HomeChatPlaceholder() {
               </div>
             </div>
           </div>
+        </div>
+        <div className="kova-composer-tray" data-has-add-menu="true">
+          <span className="kova-composer-tray-action">
+            <Folder aria-hidden="true" />
+            <span>Choose project</span>
+          </span>
+          <span className="kova-composer-tray-action">
+            <LibraryBig aria-hidden="true" />
+            <span>Files</span>
+          </span>
+          <span className="kova-composer-tray-action">
+            <Plug aria-hidden="true" />
+            <span>Plugins</span>
+          </span>
+          <span className="kova-composer-tray-action kova-open-desktop-app kova-startup-desktop-app">
+            <Monitor aria-hidden="true" />
+            <span>Open desktop app</span>
+          </span>
         </div>
       </div>
     </HomeChatFrame>
@@ -116,7 +158,7 @@ export function HomeChatStartup() {
             </div>
           </div>
         </div>
-        <div className="kova-startup-header">
+        <div className="kova-topbar kova-desktop-topbar kova-startup-header">
           <span className="kova-startup-compact-brand">
             <PanelLeft className="size-5" />
             KovaGPT

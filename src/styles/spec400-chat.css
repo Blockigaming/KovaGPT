@@ -2133,19 +2133,17 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   align-items: center;
   gap: 12px;
 }
-.kova-startup-mobile-header,
-.kova-startup-prompt-bar {
+.kova-startup-mobile-header {
   display: none;
 }
-@media (min-width: 1024px) {
-  .kova-startup-shell .kova-empty-chat {
-    justify-content: center;
-    padding: 24px;
-  }
+.kova-startup-model-label {
+  width: 96px;
+  height: 14px;
 }
-.kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
-  display: flex;
-  align-items: center;
+@media (width < 1024px) {
+  .kova-startup-desktop-app {
+    display: none;
+  }
 }
 @media (min-width: 1024px) {
   .kova-startup-sidebar {
