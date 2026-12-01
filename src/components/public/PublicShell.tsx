@@ -62,7 +62,7 @@ function PublicNavigationLink({
   );
 }
 
-export function PublicHeader({ brandMarkOnly = false }: { brandMarkOnly?: boolean } = {}) {
+export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -125,18 +125,15 @@ export function PublicHeader({ brandMarkOnly = false }: { brandMarkOnly?: boolea
       className="kova-public-header sticky top-0 z-40 flex max-h-screen min-w-0 flex-col border-b border-border bg-background pt-[env(safe-area-inset-top)] [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh"
     >
       <nav
-        className="mx-auto flex min-h-16 w-full min-w-0 max-w-7xl shrink-0 flex-wrap items-center gap-2 sm:gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]"
+        className={`mx-auto flex min-h-16 w-full min-w-0 shrink-0 flex-wrap items-center gap-2 sm:gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] ${fullWidth ? "max-w-none" : "max-w-7xl"}`}
         aria-label="Public navigation"
       >
         <Link
           to="/"
           className="flex min-h-11 min-w-0 max-w-full shrink-0 items-center gap-2 rounded-lg pr-2 font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <NovaLogo
-            decorative={!brandMarkOnly}
-            className={brandMarkOnly ? "h-8 w-8" : "h-6 w-6"}
-          />
-          {!brandMarkOnly && <span className="min-w-0">KovaGPT</span>}
+          <NovaLogo decorative className={fullWidth ? "h-8 w-8" : "h-6 w-6"} />
+          <span className="min-w-0">KovaGPT</span>
         </Link>
 
         <div className="ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
@@ -208,10 +205,10 @@ export function PublicHeader({ brandMarkOnly = false }: { brandMarkOnly?: boolea
 
 export function PublicShell({
   children,
-  brandMarkOnly = false,
+  fullWidthHeader = false,
 }: {
   children: ReactNode;
-  brandMarkOnly?: boolean;
+  fullWidthHeader?: boolean;
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   // Public pages load the language settings on demand so the first page stays small.
@@ -306,7 +303,7 @@ export function PublicShell({
       data-ui="modern"
       className="flex min-h-[100dvh] min-w-0 flex-col bg-background text-foreground"
     >
-      <PublicHeader brandMarkOnly={brandMarkOnly} />
+      <PublicHeader fullWidth={fullWidthHeader} />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       <PublicFooter />
     </div>
