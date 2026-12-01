@@ -9,7 +9,8 @@ Single pull request: #798. Approval here records the owner's design decision onl
 | 003 — KovaGPT Service Status | /status | Approved | Pending |
 | 004 — Privacy Policy | /privacy | Approved | Pending |
 | 005 — Terms of Service | /terms | Approved | Pending |
-| 006 — Refund Policy | /refund | Awaiting approval | Pending |
+| 006 — Refund Policy | /refund | Approved | Pending |
+| 007 — Legal and policies | /legal | Awaiting approval | Pending |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -52,3 +53,5 @@ Design direction: OpenAI/ChatGPT first, Claude second, Grok/x.ai third, using or
 Review one page at a time, in the same PR #798, starting with existing pages. Present genuine desktop light/dark and mobile light/dark captures for each; obtain owner design approval; separately require actual functional verification for interactive pages and production verification after release. No placeholder or simulated success may count as a functioning feature. Proposed offerings remain planned until the actual product exists and the required evidence is available.
 
 Refund Policy mobile review: use a noticeably shorter and wider Open app pill (34px high, at least 112px wide, with a 44px touch area). Desktop and other approved pages are unchanged. Require actual geometry checks and updated screenshots in both themes before approval. Use this compact, wide launch-button treatment for subsequent public page reviews where appropriate.
+
+Page 007 is the existing `/legal` directory. Preserve its noindex policy and all nine catalog entries; use canonical document links for Terms, Privacy and Refunds, with other entries clearly labeled as guidance. Add local search, keyboard and clear controls, no-results feedback, 34px × 112px mobile launch pill, four actual browser captures, and navigation/search verification in light and dark desktop/mobile. Do not create or publish new legal obligations on this page.

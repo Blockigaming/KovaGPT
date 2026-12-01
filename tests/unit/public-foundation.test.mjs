@@ -134,3 +134,18 @@ test("Refund Policy reuses legal layout and exposes its three section anchors", 
   assert.match(route, /trackSectionOnScroll=\{true\}/);
   assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
 });
+
+
+test("legal directory preserves catalog coverage and uses canonical published policies", async () => {
+  const { PUBLIC_WEBSITE_PAGE_BY_PATH } = await import("../../src/lib/public-website-catalog.mjs");
+  const directory = PUBLIC_WEBSITE_PAGE_BY_PATH.get("/legal");
+  assert.equal(directory.related.length, 9);
+  assert.equal(directory.indexable, false);
+  const source = read("src/components/public/LegalDirectory.tsx");
+  assert.match(source, /"\/legal\/terms": "\/terms"/);
+  assert.match(source, /"\/legal\/privacy": "\/privacy"/);
+  assert.match(source, /"\/legal\/refunds": "\/refund"/);
+  assert.match(source, /item\.related\.map/);
+  assert.match(source, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
+  assert.match(read("src/components/public/PublicWebsiteArticle.tsx"), /if \(item\.path === "\/legal"\) return <LegalDirectory/);
+});

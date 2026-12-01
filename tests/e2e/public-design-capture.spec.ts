@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { waitForKovaHydration } from "./hydration";
 
 test("reviewed public pages render in both themes with original branding", async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const evidence = "artifacts/public-design";
   await mkdir(evidence, { recursive: true });
   for (const theme of ["light", "dark"] as const) {
@@ -19,7 +19,7 @@ test("reviewed public pages render in both themes with original branding", async
       try {
         const page = await context.newPage();
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-        for (const route of ["/contact-support", "/help", "/status", "/privacy", "/terms", "/refund"]) {
+        for (const route of ["/contact-support", "/help", "/status", "/privacy", "/terms", "/refund", "/legal"]) {
           await page.goto(route);
           await waitForKovaHydration(page);
           await page.evaluate(() => document.fonts.ready);
@@ -32,7 +32,7 @@ test("reviewed public pages render in both themes with original branding", async
             await expect(heading).toHaveCSS("font-kerning", "normal");
             expect(await heading.evaluate((node) => getComputedStyle(node).fontFamily)).toContain("Kova DM Sans");
           }
-          if (route === "/refund" && width === 390) {
+          if ((route === "/refund" || route === "/legal") && width === 390) {
             const launch = page.locator(".kova-public-header .kova-public-launch");
             await expect(launch).toBeVisible();
             await expect(launch).toHaveCSS("height", "34px");
