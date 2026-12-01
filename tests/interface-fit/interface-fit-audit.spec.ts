@@ -421,7 +421,9 @@ if (scope === "public") {
     const control = panel.getByRole("combobox", { name: "Interface font", exact: true });
     await control.scrollIntoViewIfNeeded();
     await control.click({ trial: true });
-    const row = panel.locator(".kova-preference-row").filter({ has: control });
+    const row = panel.locator(".kova-preference-row").filter({
+      has: page.getByRole("combobox", { name: "Interface font", exact: true }),
+    });
     await expect(row).toHaveCount(1);
     const rowHeight = () => row.evaluate((element) => element.getBoundingClientRect().height);
     const original = await rowHeight();
