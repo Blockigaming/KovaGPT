@@ -7,6 +7,10 @@ on:
       - .github/workflows/interface-fit-audit.yml
       - playwright.interface-fit.config.ts
       - tests/interface-fit/**
+      - scripts/ci/report-ui-repair-candidates.mjs
+      - scripts/ci/ui-repair-proposal.mjs
+      - tests/unit/ui-repair-candidate-report.test.mjs
+      - tests/unit/ui-repair-proposal.test.mjs
       - tests/e2e/core-app-fixture.ts
       - tests/e2e/sidebar-touch-selection.spec.ts
       - tests/e2e/mobile-spec-matrix.spec.ts
@@ -75,6 +79,8 @@ jobs:
           node --test tests/unit/chat-reading-anchor.test.mjs
           tests/unit/response-draft-actions-runtime.test.mjs tests/unit/jump-latest-placement.test.mjs
           tests/unit/chat-history-presentation.test.mjs
+          tests/unit/ui-repair-candidate-report.test.mjs
+          tests/unit/ui-repair-proposal.test.mjs
       - name: Build the actual Node application
         run: npm run build:azure
       - name: Install browser and native libraries
@@ -144,6 +150,10 @@ jobs:
           --project="${{ matrix.browser }}-2560" --grep="dark workspace fits: /$"
           --repeat-each=10
       - name: Check every workspace and settings section in both themes
+        id: ui_fit
+        env:
+          KOVA_INTERFACE_REPORT_PATH: test-results/interface-fit/repair-${{ matrix.browser }}.json
+          KOVA_REPAIR_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -152,6 +162,9 @@ jobs:
             projects+=(--project="${{ matrix.browser }}-${size}")
           done
           npx --no-install playwright test --config=playwright.interface-fit.config.ts "${projects[@]}"
+      - name: Summarize interface regressions for repair review
+        if: ${{ !cancelled() && (steps.ui_fit.outcome == 'failure' || steps.ui_fit.outcome == 'success') }}
+        run: node scripts/ci/report-ui-repair-candidates.mjs "test-results/interface-fit/repair-${{ matrix.browser }}.json"
       - name: Record source provenance
         if: always()
         env:

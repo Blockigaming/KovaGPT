@@ -1,4 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import sharp from "sharp";
+import { proposeUiRepair } from "../../scripts/ci/ui-repair-proposal.mjs";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { fixture } from "../e2e/actual-app-fixture";
@@ -37,6 +41,56 @@ const workspaceRoutes = [
     "family",
   ].map((section) => `/settings/${section}`),
 ];
+
+async function captureVisualEvidence(page: Page, info: TestInfo, name: string, seed: boolean) {
+  const baseline = info.snapshotPath(name, { kind: "screenshot" });
+  const hasBaseline = existsSync(baseline);
+  if (!hasBaseline && (!seed || !/-(390|1440)$/.test(info.project.name))) return;
+
+  if (hasBaseline) {
+    await expect(page).toHaveScreenshot(name, {
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+      maxDiffPixelRatio: 0.001,
+    });
+  } else {
+    info.annotations.push({ type: "visual-baseline-missing", description: name });
+  }
+
+  const path = info.outputPath(name);
+  await page.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+  await info.attach(hasBaseline ? "candidate-after" : "baseline-candidate", {
+    path,
+    contentType: "image/png",
+  });
+}
+
+async function screenshotDifference(reference: Buffer, current: Buffer) {
+  function load(image: Buffer) {
+    const pixels = sharp(image).ensureAlpha().raw();
+    return pixels.toBuffer({ resolveWithObject: true });
+  }
+  const [before, after] = await Promise.all([load(reference), load(current)]);
+  const { width, height } = before.info;
+  expect([after.info.width, after.info.height]).toEqual([width, height]);
+  const diff = Buffer.from(after.data);
+  let changed = 0;
+  for (let index = 0; index < diff.length; index += 4) {
+    const delta = Math.max(
+      Math.abs(before.data[index] - after.data[index]),
+      Math.abs(before.data[index + 1] - after.data[index + 1]),
+      Math.abs(before.data[index + 2] - after.data[index + 2]),
+    );
+    if (delta > 16) {
+      changed++;
+      diff.set([255, 40, 80, 255], index);
+    }
+  }
+  const raw = { width, height, channels: 4 as const };
+  const image = await sharp(diff, { raw }).png().toBuffer();
+  return { changed, image };
+}
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -313,6 +367,29 @@ if (scope === "public") {
   });
 
   for (const theme of ["dark", "light"] as const) {
+    test(`${theme} repair probe: Workspace search popup stays usable`, async ({ page }, info) => {
+      await coreFixture(page, theme, "plus");
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+      await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+      await expect(page.locator("#kova-primary-navigation")).toHaveAttribute(
+        "data-state",
+        /^(open|closed)$/,
+      );
+      await page.keyboard.press("Control+K");
+      const popup = page.getByRole("dialog", {
+        name: "Search workspace, chats, and actions",
+        exact: true,
+      });
+      await expect(popup).toBeVisible();
+      await expect(popup).toBeInViewport({ ratio: 0.99 });
+      await expect(popup.getByRole("combobox")).toBeFocused();
+      await captureVisualEvidence(page, info, `${theme}-workspace-search.png`, true);
+      await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
+    });
+
     for (const route of workspaceRoutes) {
       test(`${theme} workspace fits: ${route}`, async ({ page }, info) => {
         const errors = watchErrors(page);
@@ -327,14 +404,81 @@ if (scope === "public") {
         }
         await expectContained(page, route);
         expect(errors, `${route}: client exceptions`).toEqual([]);
-        if (["/", "/library", "/settings/appearance"].includes(route)) {
-          await page.screenshot({
-            path: info.outputPath(`${theme}-${route.replaceAll("/", "-") || "home"}.png`),
-          });
-        }
+        const name = route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
+        const seed = ["/", "/library", "/settings/appearance"].includes(route);
+        await captureVisualEvidence(page, info, `${theme}-${name}.png`, seed);
       });
     }
   }
+
+  test("offline Settings repair produces three images", async ({ page }, info) => {
+    test.skip(info.project.name !== "webkit-390");
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/?settings=appearance", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+
+    const panel = page.locator(".kova-settings-content");
+    const control = panel.getByRole("combobox", { name: "Interface font", exact: true });
+    await control.scrollIntoViewIfNeeded();
+    await control.click({ trial: true });
+    const row = panel.locator(".kova-preference-row").filter({
+      has: page.getByRole("combobox", { name: "Interface font", exact: true }),
+    });
+    await expect(row).toHaveCount(1);
+    const rowHeight = () => row.evaluate((element) => element.getBoundingClientRect().height);
+    const original = await rowHeight();
+    function shot(path?: string) {
+      return page.screenshot({ path, animations: "disabled", caret: "hide", scale: "css" });
+    }
+    const applyCss = async (css: string) => {
+      await row.evaluate((element, declarations) => {
+        (element as HTMLElement).style.cssText = declarations;
+      }, css);
+    };
+
+    const reference = await shot();
+    const normal = await row.evaluate((element) => (element as HTMLElement).style.cssText);
+    const broken = "padding-block: 64px !important;";
+    await applyCss(broken);
+    await expect.poll(rowHeight).toBeGreaterThan(original + 40);
+    const beforePath = info.outputPath("repair-before.png");
+    const before = await shot(beforePath);
+    const difference = await screenshotDifference(reference, before);
+    expect(difference.changed).toBeGreaterThan(200);
+    const diffPath = info.outputPath("repair-diff.png");
+    await writeFile(diffPath, difference.image);
+    await info.attach("repair-before", { path: beforePath, contentType: "image/png" });
+    await info.attach("repair-diff", { path: diffPath, contentType: "image/png" });
+
+    const sourceSha = process.env.KOVA_REPAIR_SOURCE_SHA;
+    expect(sourceSha).toMatch(/^[0-9a-f]{40}$/);
+    const proposal = await proposeUiRepair({
+      enabled: true,
+      evidence: {
+        sourceSha,
+        test: info.title,
+        project: info.project.name,
+        path: "src/styles/settings-reference.css",
+        source: broken,
+        screenshot: before,
+      },
+      authorize: async () => true,
+      requestModel: async () => ({
+        reason: "Restore the row's normal spacing.",
+        before: broken,
+        after: normal,
+      }),
+    });
+    expect(proposal.status).toBe("proposed");
+    await applyCss(broken.replace(proposal.before, proposal.after));
+    await expect.poll(rowHeight).toBeCloseTo(original, 1);
+    await control.click({ trial: true });
+    const afterPath = info.outputPath("repair-after.png");
+    const after = await shot(afterPath);
+    await info.attach("repair-after", { path: afterPath, contentType: "image/png" });
+    const restored = await screenshotDifference(reference, after);
+    expect(restored.changed).toBeLessThanOrEqual(difference.changed / 10);
+  });
 
   test("appearance controls reach both endpoints without clipped controls at enlarged UI size", async ({
     page,

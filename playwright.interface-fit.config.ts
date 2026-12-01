@@ -25,10 +25,19 @@ export default defineConfig({
   globalTimeout: 1_500_000,
   workers: 3,
   retries: 0,
+  updateSnapshots: "none",
+  snapshotPathTemplate: "{testDir}/visual-baselines/{projectName}/{platform}/{arg}{ext}",
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [
     ["list"],
-    ["json", { outputFile: `test-results/interface-fit/${scope}-${engine ?? "all"}/results.json` }],
+    [
+      "json",
+      {
+        outputFile:
+          process.env.KOVA_INTERFACE_REPORT_PATH ??
+          `test-results/interface-fit/${scope}-${engine ?? "all"}/results.json`,
+      },
+    ],
   ],
   use: {
     baseURL: "http://127.0.0.1:4189",
