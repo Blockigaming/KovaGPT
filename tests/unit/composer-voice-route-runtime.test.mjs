@@ -274,6 +274,8 @@ function bridgeFixture({ active = null } = {}) {
     editingMessage: null,
     attachments: [],
     canWriteChatHistory: () => true,
+    canSendChatHistory: () => context.historyReady,
+    waitForChatHistoryWriter: async () => context.historyReady,
     historyReady: true,
     principalReady: true,
     isSignedIn: true,
@@ -336,11 +338,13 @@ function bridgeFixture({ active = null } = {}) {
     CHAT_HISTORY_CHANGED_EVENT: "history-changed",
     scheduleDialogFocusReturn() {},
     window: {
+      requestAnimationFrame: (callback) => queueMicrotask(callback),
       location: { href: "https://local.invalid/" },
       addEventListener() {},
       removeEventListener() {},
     },
   };
+  context.currentComposerSendRef = { current: context.send };
   context.voiceTurnModule = Promise.resolve({
     finishComposerVoiceTurn: context.finishComposerVoiceTurn,
   });
@@ -491,27 +495,55 @@ test("the actual route eligibility refuses pending attachments and retains compl
   assert.equal(f.context.readEligible(), true);
 });
 
-test("Voice waits for the same initialized history boundary as Send before opening a session", () => {
+test("Voice opens immediately but waits for the durable writer before sending", async () => {
   const f = bridgeFixture();
-  // A not-yet-registered lazy controller can still report writable. It does not
-  // qualify an empty Voice session before the owner's device snapshot is ready.
   f.context.historyReady = false;
-  f.context.composerVoiceEligible = f.context.readEligible();
-  assert.equal(f.context.composerVoiceEligible, false);
-  f.context.change("voice");
-  assert.equal(f.state.mode, null);
-  assert.equal(f.state.items.length, 0);
-  assert.equal(f.state.sends.length, 0);
-  assert.equal(f.context.composerVoiceSessionRef.current, null);
-
-  f.context.historyReady = true;
   f.context.composerVoiceEligible = f.context.readEligible();
   assert.equal(f.context.composerVoiceEligible, true);
   f.context.change("voice");
   assert.equal(f.state.mode, "voice");
   assert.equal(f.state.items.length, 0);
-  assert.equal(f.state.sends.length, 0, "Opening never submits a provider request");
-  assert.equal(f.context.composerVoiceSessionRef.current.ownerId, "owner-a");
+  assert.equal(f.state.sends.length, 0);
+  const writer = deferred();
+  f.context.waitForChatHistoryWriter = () => writer.promise;
+  f.state.turn = {
+    ownerId: "owner-a",
+    chatId: "chat-a",
+    messageId: "reply-a",
+    content: "Completed answer",
+  };
+  const pending = f.context.submit("spoken turn", new AbortController().signal);
+  assert.equal(f.state.sends.length, 0);
+  f.context.historyReady = true;
+  writer.resolve(true);
+  const reply = await pending;
+  assert.equal(reply.messageId, "reply-a");
+  assert.equal(f.state.sends.length, 1);
+});
+
+test("Voice never sends when acquiring the durable writer fails", async () => {
+  const f = bridgeFixture();
+  f.context.historyReady = false;
+  f.context.change("voice");
+  await assert.rejects(
+    f.context.submit("spoken turn", new AbortController().signal),
+    /voice_history_unavailable/,
+  );
+  assert.equal(f.state.sends.length, 0);
+});
+
+test("closing Voice while waiting for history prevents a late send", async () => {
+  const f = bridgeFixture();
+  f.context.historyReady = false;
+  f.context.change("voice");
+  const writer = deferred();
+  f.context.waitForChatHistoryWriter = () => writer.promise;
+  const pending = f.context.submit("spoken turn", new AbortController().signal);
+  f.context.change(null);
+  f.context.historyReady = true;
+  writer.resolve(true);
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(f.state.sends.length, 0);
 });
 
 test("stale chat voice cancellation disposes its own request without clearing destination tool, queue or notice", async () => {

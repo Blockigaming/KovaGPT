@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createChatHistoryController } from "../../src/lib/chat-history-controller.mjs";
+
+const OWNER = "123e4567-e89b-42d3-a456-426614174000";
+const EPOCH = "323e4567-e89b-42d3-a456-426614174000";
+const DEVICE_ERROR = "chat_history_device_unavailable";
+
+function chat(content = "hello") {
+  return {
+    id: "chat",
+    title: "chat",
+    mode: "instant",
+    createdAt: 1,
+    updatedAt: 2,
+    messages: [{ id: "m", role: "user", content }],
+  };
+}
+
+function harness(commitDevice) {
+  let clock = Date.now();
+  const statuses = [];
+  const abort = new AbortController();
+  const controller = createChatHistoryController({
+    ownerId: OWNER,
+    now: () => clock,
+    signal: abort.signal,
+    loadDevice: async () => null,
+    commitDevice,
+    getLegacy: () => ({ active: [], archived: [] }),
+    transport: async ({ method }) => {
+      if (method === "POST") throw Error("offline");
+      return {
+        ownerId: OWNER,
+        epoch: EPOCH,
+        reset: false,
+        records: [],
+        nextCursor: 0,
+        currentVersion: 0,
+        hasMore: false,
+      };
+    },
+    status: (value) => statuses.push(value),
+  });
+  return {
+    controller,
+    statuses,
+    advance() {
+      clock += 4000;
+    },
+  };
+}
+
+test("transient local write recovers before reporting failure", async () => {
+  let attempts = 0;
+  const commitDevice = async (_previous, next) => {
+    if (next.records.chat && ++attempts === 1) {
+      throw Error(DEVICE_ERROR);
+    }
+  };
+  const h = harness(commitDevice);
+  await h.controller.initialize();
+  h.controller.markDirty();
+  const saved = await h.controller.write([chat()], false, true);
+  assert.equal(saved, true);
+  assert.equal(attempts, 2);
+  assert.equal(h.controller.dirty, false);
+  const reportedError = h.statuses.some((status) => status.phase === "device_error");
+  assert.equal(reportedError, false);
+  assert.equal(h.controller.getState().records.chat.local.id, "chat");
+});
+
+test("background recovery saves the failed autosave", async () => {
+  let unavailable = false;
+  const commitDevice = async (_previous, next) => {
+    if (unavailable && next.records.chat) {
+      throw Error(DEVICE_ERROR);
+    }
+  };
+  const h = harness(commitDevice);
+  await h.controller.initialize();
+  h.controller.markDirty();
+  unavailable = true;
+  const saved = await h.controller.write([chat("unsaved draft")], false, true);
+  assert.equal(saved, false);
+  assert.equal(h.controller.dirty, true);
+  assert.equal(h.statuses.at(-1).phase, "device_error");
+  unavailable = false;
+  h.advance();
+  await h.controller.pump();
+  assert.equal(h.controller.dirty, false);
+  const local = h.controller.getState().records.chat.local;
+  assert.equal(local.messages[0].content, "unsaved draft");
+});
+
+test("newer edits prevent replay of a stale autosave", async () => {
+  let unavailable = false;
+  const commitDevice = async (_previous, next) => {
+    if (unavailable && next.records.chat) {
+      throw Error(DEVICE_ERROR);
+    }
+  };
+  const h = harness(commitDevice);
+  await h.controller.initialize();
+  h.controller.markDirty();
+  unavailable = true;
+  const saved = await h.controller.write([chat("old draft")], false, true);
+  assert.equal(saved, false);
+  h.controller.markDirty();
+  unavailable = false;
+  h.advance();
+  await h.controller.pump();
+  assert.equal(h.controller.getState().records.chat, undefined);
+  assert.equal(h.controller.dirty, true);
+  const savedNew = await h.controller.write([chat("new draft")], false, true);
+  assert.equal(savedNew, true);
+  const local = h.controller.getState().records.chat.local;
+  assert.equal(local.messages[0].content, "new draft");
+});

@@ -93,7 +93,6 @@ test("background sync without a migration remains quiet and critical errors rema
     "saved",
     "offline",
     "rate_limited",
-    "recovering_device",
   ])
     assert.equal(notice(state(phase)), null, phase);
   const rendered = notice({ ...state("auth_required"), migration: 2 });

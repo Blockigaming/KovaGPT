@@ -75,7 +75,11 @@ import { ComposerContextPanel } from "@/components/ComposerContextPanel";
 import { ComposerModelStatus } from "@/components/ComposerModelStatus";
 import { ComposerVoiceDialog } from "@/components/ComposerVoiceDialog";
 import { primeVoiceAudio } from "@/lib/voice/webaudio-sink.mjs";
-import type { ComposerVoiceSubmit, ComposerVoiceTurn } from "@/lib/composer-voice-turn";
+import type {
+  ComposerVoiceSubmit,
+  ComposerVoiceTurn,
+  VoiceTurnEvents,
+} from "@/lib/composer-voice-turn";
 import { useUser, SignInButton } from "@/components/auth/ClerkSafe";
 import { useLibraryAttachmentAutoSave } from "@/hooks/use-library-attachment-auto-save";
 import { useLayout } from "@/hooks/use-mobile";
@@ -725,6 +729,7 @@ export function ChatInput({
     text: string,
     signal: AbortSignal,
     realtime?: boolean,
+    events?: VoiceTurnEvents,
   ): Promise<ComposerVoiceTurn> => {
     const latest = voiceCallbacksRef.current;
     if (
@@ -741,7 +746,7 @@ export function ChatInput({
       !text.trim()
     )
       throw new Error("voice_turn_cancelled");
-    const reply = await latest.onVoiceSubmit(text.trim(), signal, realtime);
+    const reply = await latest.onVoiceSubmit(text.trim(), signal, realtime, events);
     if (
       !voiceMountedRef.current ||
       voiceIdentityRef.current !== voiceScope ||
