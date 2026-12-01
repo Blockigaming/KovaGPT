@@ -154,8 +154,7 @@
   background: var(--support-open-surface);
 }
 
-[data-ui-reference="chatgpt-support-collections"][data-support-empty="true"]
-  .kova-support-contact {
+[data-ui-reference="chatgpt-support-collections"][data-support-empty="true"] .kova-support-contact {
   margin-block-start: 16px;
 }
 

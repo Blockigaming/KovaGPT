@@ -324,7 +324,9 @@ function ContactSupportPage() {
                           className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
                         />
                       </summary>
-                      <p className="px-5 pb-5 leading-relaxed text-muted-foreground">{faq.answer}</p>
+                      <p className="px-5 pb-5 leading-relaxed text-muted-foreground">
+                        {faq.answer}
+                      </p>
                     </details>
                   ))}
                 </div>

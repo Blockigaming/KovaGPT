@@ -1022,8 +1022,7 @@
   color: var(--foreground);
 }
 
-[data-public-shell] .kova-public-footer
-  :is(.kova-footer-nav, .kova-footer-nav > div) {
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav, .kova-footer-nav > div) {
   border-color: var(--border);
 }
 

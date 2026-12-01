@@ -681,7 +681,8 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
   await waitForKovaHydration(page);
   await expect(page.locator(".kova-route-loading")).toHaveCount(0);
   const startup = page.locator("[data-kova-home-startup]");
-  if (await startup.isVisible()) await capture("shared-open-app-loading", startup);
+  // Do not scroll or screenshot a transient element in this destination test.
+  // Its separate, held-module test below proves the actual loading surface.
   // Do not label an intermediate loading screen as the destination.
   // The browser capture has no signed-in account: the real destination
   // is the public sign-in/landing experience, not an authenticated chat.
@@ -757,6 +758,77 @@ for (const route of interactionRoutes) {
         }
       });
     }
+  }
+}
+
+// The guest landing module is lazy-loaded by AppAccountGate. Delay delivery of
+// that actual module in a fresh context, not the production UI or account
+// result, so the loading surface stays mounted throughout its capture.
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("held Open app startup " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(90_000);
+      const folder = "artifacts/public-design/startup/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      let release!: () => void;
+      const heldModule = new Promise<void>((resolve) => (release = resolve));
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        let requested = false;
+        await page.route("**/AccountWelcome.tsx*", async (route) => {
+          requested = true;
+          await heldModule;
+          await route.continue();
+        });
+        await openReviewedPage(page, "/contact-support");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        await page.locator(".kova-public-header .kova-public-launch").click();
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+        await expect.poll(() => requested, { timeout: 30_000 }).toBe(true);
+        const startup = page.locator("[data-kova-home-route-loading] [data-kova-home-startup]");
+        await expect(startup).toBeVisible({ timeout: 30_000 });
+        await expect(startup).toHaveAttribute("inert", "");
+        await expect(page.locator(".kova-route-loading")).toHaveCount(0);
+        await expect(page.locator("#public-home-title")).toHaveCount(0);
+        await page.screenshot({ path: folder + "/01-loading.png", animations: "disabled" });
+        await expect(startup).toBeVisible();
+        release();
+        await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 60_000 });
+        await expect(startup).toHaveCount(0);
+        await page.screenshot({ path: folder + "/02-signed-out-destination.png" });
+        await writeFile(
+          folder + "/manifest.json",
+          JSON.stringify(
+            {
+              theme,
+              width,
+              height,
+              source: "/contact-support",
+              destination: "/",
+              loadingEvidence: "controlled-module-delay",
+              destinationEvidence: "actual-signed-out-browser",
+            },
+            null,
+            2,
+          ),
+        );
+      } finally {
+        release();
+        await context.close();
+      }
+    });
   }
 }
 
