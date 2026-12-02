@@ -12,6 +12,7 @@ import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
 import { EnterpriseWorkspaceChat } from "@/components/EnterpriseWorkspaceChat";
+import { EnterpriseOrganizationBilling } from "@/components/EnterpriseOrganizationBilling";
 import { EnterpriseWorkspaceResources } from "@/components/EnterpriseWorkspaceResources";
 import { OrganizationScimControls } from "@/components/OrganizationScimControls";
 import { Input } from "@/components/ui/input";
@@ -592,6 +593,13 @@ function OrganizationContent({ userId }: { userId: string }) {
                   Leave organization
                 </Button>
               </section>
+              {enterprise && admin && (
+                <EnterpriseOrganizationBilling
+                  key={`${userId}:${enterprise.id}`}
+                  userId={userId}
+                  organizationId={enterprise.id}
+                />
+              )}
               {enterprise && (
                 <EnterpriseWorkspaceResources
                   key={enterprise.id}

@@ -14,6 +14,7 @@ import {
 } from "./enterprise-sales-plan";
 import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./stripe.server";
 import { loose } from "./supabase-loose";
+import { enterpriseBillingAllowed, type EnterpriseBillingSummary } from "./enterprise-billing-access";
 
 const responses = () => loose(supabaseAdmin);
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu;
@@ -325,15 +326,142 @@ async function finalizeOverageInvoice(requestId: string, periodId: string) {
   return { state: result.status, invoiceId: result.id };
 }
 
+async function readOrganizationBilling(request: Request, organizationId: string) {
+  if (request.method !== "GET")
+    return reply({ error: "enterprise_billing_read_only" }, 405);
+  const caller = await requireVerifiedUser(request);
+  if (caller instanceof Response) return caller;
+  const allowance = await consumeApplicationRateLimit({
+    identity: `user:${caller.userId}`,
+    action: "enterprise_organization_billing",
+    limit: 30,
+    windowSeconds: 60,
+  });
+  if (!allowance.allowed)
+    return reply(
+      { error: "enterprise_rate_limited" },
+      allowance.status === "limited" ? 429 : 503,
+    );
+
+  const db = loose(caller.supabaseAdmin);
+  const readScope = () =>
+    db
+      .rpc("read_enterprise_organization_scope", {
+        p_actor: caller.userId,
+        p_organization_id: organizationId,
+      })
+      .abortSignal(AbortSignal.timeout(10_000));
+  const readContract = () =>
+    db
+      .from("enterprise_workspace_contracts")
+      .select("organization_id,state,plan,revision,valid_until")
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+
+  const scope = await readScope();
+  if (scope.error) throw statusError(503, "enterprise_billing_unavailable");
+  if (
+    !enterpriseBillingAllowed(scope.data, organizationId, {
+      features: { billing: true },
+      administration: ["billing"],
+    })
+  )
+    throw statusError(403, "enterprise_billing_forbidden");
+
+  const contract = await readContract();
+  if (contract.error) throw statusError(503, "enterprise_billing_unavailable");
+  const plan = enterprisePlanSchema.safeParse(contract.data?.plan);
+  if (
+    !plan.success ||
+    contract.data?.state !== "active" ||
+    !enterpriseBillingAllowed(scope.data, organizationId, plan.data.entitlements)
+  )
+    throw statusError(403, "enterprise_billing_forbidden");
+
+  const sale = await db
+    .from("kova_enterprise_sales")
+    .select("request_id,proposal_id,accepted_owner,state,amount_cents,stripe_environment,stripe_customer_id,stripe_subscription_id")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  if (sale.error) throw statusError(503, "enterprise_billing_unavailable");
+  const row = sale.data;
+  if (
+    !row ||
+    row.state !== "active" ||
+    row.amount_cents !== enterprisePrice(plan.data)
+  )
+    throw statusError(409, "enterprise_billing_unavailable");
+
+  const history = await db
+    .from("enterprise_overage_periods")
+    .select("period_end,invoice_amount_cents,stripe_invoice_status,stripe_paid_at")
+    .eq("organization_id", organizationId)
+    .eq("request_id", row.request_id)
+    .lte("period_end", new Date().toISOString())
+    .order("period_end", { ascending: false })
+    .limit(24);
+  if (history.error) throw statusError(503, "enterprise_billing_unavailable");
+
+  // Recheck authorization and the contract revision before disclosing financial data.
+  const [currentScope, currentContract] = await Promise.all([readScope(), readContract()]);
+  if (currentScope.error || currentContract.error)
+    throw statusError(503, "enterprise_billing_unavailable");
+  if (
+    currentContract.data?.revision !== contract.data.revision ||
+    currentContract.data?.state !== "active" ||
+    !enterpriseBillingAllowed(currentScope.data, organizationId, plan.data.entitlements)
+  )
+    throw statusError(403, "enterprise_billing_forbidden");
+
+  const purchaser =
+    row.accepted_owner === caller.userId &&
+    currentScope.data[0].role === "owner" &&
+    row.stripe_customer_id &&
+    row.stripe_subscription_id &&
+    typeof row.proposal_id === "string" &&
+    uuid.test(row.proposal_id);
+  const summary: EnterpriseBillingSummary = {
+    organizationId,
+    state: contract.data.state,
+    amountCents: row.amount_cents,
+    currency: plan.data.currency,
+    interval: plan.data.interval,
+    validUntil: contract.data.valid_until,
+    apiCreditsCents: plan.data.entitlements.apiCredits,
+    spendingCapCents: plan.data.entitlements.spendCapCents,
+    // Existing quote route verifies the original purchaser and email again.
+    portalProposal: purchaser ? row.proposal_id : null,
+    environment: row.stripe_environment,
+    overages: (history.data ?? []).map((period: {
+      period_end: string;
+      invoice_amount_cents: number | null;
+      stripe_invoice_status: EnterpriseBillingSummary["overages"][number]["status"];
+      stripe_paid_at: string | null;
+    }) => ({
+      periodEnd: period.period_end,
+      amountCents: period.invoice_amount_cents,
+      status: period.stripe_invoice_status,
+      paidAt: period.stripe_paid_at,
+    })),
+  };
+  return reply(summary);
+}
+
 export async function handleEnterpriseSales(request: Request) {
   const url = new URL(request.url);
   const proposal = url.searchParams.get("proposal");
   const requestId = url.searchParams.get("request");
-  if ((proposal && !uuid.test(proposal)) || (requestId && !uuid.test(requestId)))
+  const organizationId = url.searchParams.get("organization");
+  if (
+    (proposal && !uuid.test(proposal)) ||
+    (requestId && !uuid.test(requestId)) ||
+    (organizationId !== null && (!uuid.test(organizationId) || proposal !== null || requestId !== null))
+  )
     return reply({ error: "enterprise_invalid_identifier" }, 400);
   if (request.method === "POST" && isCrossSiteMutation(request))
     return reply({ error: "cross_site_request_blocked" }, 403);
   try {
+    if (organizationId) return await readOrganizationBilling(request, organizationId);
     if (proposal) {
       const caller = await requireVerifiedUser(request);
       if (caller instanceof Response) return caller;

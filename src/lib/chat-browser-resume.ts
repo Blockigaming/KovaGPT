@@ -39,7 +39,7 @@ export function canResumeBrowserPage(state: ResumeState): boolean {
 
 /** Runs inside Chromium against the rendered document, even with site scripts disabled.
  * Read visible text only: no form values, markup, attributes, storage, cookies or URLs. */
-export function visibleBrowserPageText(body: HTMLElement): string {
+export function visibleBrowserPageText(body: Element): string {
   const root = body.querySelector("main, [role=main]") ?? body;
   const skip =
     "form,input,textarea,select,button,script,style,template,noscript,iframe,[contenteditable],[hidden],[aria-hidden=true]";
