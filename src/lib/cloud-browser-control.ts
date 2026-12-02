@@ -22,6 +22,24 @@ export type CloudBrowserControl =
   | { kind: "input"; text: string }
   | { kind: "key"; key: string };
 
+export type CloudBrowserResumeAction = { kind: "resume"; chatId: string };
+export type CloudBrowserRelayAction = CloudBrowserControl | CloudBrowserResumeAction;
+
+export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayAction | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (body.kind === "resume") {
+    if (
+      Object.keys(body).length !== 2 ||
+      typeof body.chatId !== "string" ||
+      !cloudBrowserId.test(body.chatId)
+    )
+      return null;
+    return { kind: "resume", chatId: body.chatId };
+  }
+  return parseCloudBrowserControl(body);
+}
+
 export const cloudBrowserId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const cloudBrowserWidth = 1600;
 export const cloudBrowserHeight = 1200;

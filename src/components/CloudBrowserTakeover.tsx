@@ -26,6 +26,7 @@ export function CloudBrowserTakeover({
   onCloseAutoFocus,
   initialFrame,
   autoTakeover = false,
+  onResume,
 }: {
   browser: BrowserActivityMetadata;
   ownerId: string;
@@ -34,6 +35,7 @@ export function CloudBrowserTakeover({
   onCloseAutoFocus: (event: Event) => void;
   initialFrame?: CloudBrowserFrame;
   autoTakeover?: boolean;
+  onResume?: () => boolean;
 }) {
   const [frame, setFrame] = useState<CloudBrowserFrame | null>(initialFrame ?? null);
   const [size, setSize] = useState<CloudBrowserSize>();
@@ -175,6 +177,15 @@ export function CloudBrowserTakeover({
     leaving.current = true;
     if (release && acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
     onClose();
+  }
+
+  function resume() {
+    if (!onResume || !holding || navigating || pending.current > 0) {
+      setMessage("Finish the current browser action before continuing.");
+      return;
+    }
+    if (onResume()) close(false);
+    else setMessage("Finish the current chat request before sharing this page.");
   }
 
   const tabIds = frame?.tabIds ?? [];
@@ -328,6 +339,17 @@ export function CloudBrowserTakeover({
             </div>
             {addressError && <p role="alert">{addressError}</p>}
           </form>
+          {onResume && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
+              <p className="text-muted-foreground">
+                Share the current page's visible text with Kova to continue your request.
+                Finish signing in first.
+              </p>
+              <Button type="button" disabled={navigating} onClick={resume}>
+                Share page and continue
+              </Button>
+            </div>
+          )}
           <CloudBrowserViewport
             frame={frame}
             enabled={!navigating}

@@ -5,4 +5,5 @@ export const CLOUD_BROWSER_DAILY_LIMIT_DESCRIPTION: string;
 export const CLOUD_BROWSER_DAILY_LIMIT_MESSAGE: string;
 export const CLOUD_BROWSER_USAGE_HEADER: string;
 export const MAX_BROWSER_EVIDENCE_BYTES: number;
-export function chatBrowserEvidence(url: URL, title: string, content: string): string;
+export const CLOUD_BROWSER_RESUME_PROMPT: string;
+export function chatBrowserEvidence(url: URL, title: string, content: string, resumed?: boolean): string;

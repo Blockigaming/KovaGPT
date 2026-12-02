@@ -277,3 +277,19 @@ test("private sign-in allows only an owned same-origin form submission and keeps
   assert.doesNotMatch(source, /location: result.headers.location/);
   assert.match(source, /ownerAuth && result.headers\["set-cookie"\]/);
 });
+
+test("browser resumption shares evidence through authenticated generation, not browser previews", async () => {
+  const chat = await readFile(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  const server = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  const route = await readFile(
+    new URL("../../src/routes/api/browser/preview/$sessionId.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(chat.indexOf("acquireGeneration({") < chat.indexOf("return readChatBrowserResumePage("));
+  assert.match(server, /live.descriptor.chatId !== chatId/);
+  assert.match(server, /current.takeover = false;\s*current.controls.abort\(\)/);
+  assert.doesNotMatch(route, /readChatBrowserResumePage|parseCloudBrowserRelayAction/);
+});

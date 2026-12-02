@@ -12,7 +12,12 @@ import { readCloudBrowserRules } from "@/lib/cloud-browser-preferences.server.mj
 import { assertCloudBrowserDestination } from "@/lib/cloud-browser-rules.mjs";
 import { CLOUD_BROWSER_DAILY_LIMIT_MESSAGE } from "@/lib/chat-browser-policy.mjs";
 import { ChatPreflightError } from "@/lib/chat-preflight.server.mjs";
-import { ChatBrowserRelay, maxBrowserFrameBytes } from "@/lib/chat-browser-relay.server";
+import {
+  ChatBrowserRelay,
+  maxBrowserFrameBytes,
+  type BrowserResumeEvidence,
+} from "@/lib/chat-browser-relay.server";
+import { canResumeBrowserPage, visibleBrowserPageText } from "@/lib/chat-browser-resume";
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
@@ -92,6 +97,9 @@ function getBrowserRelay() {
     if (session?.requestId !== requestId) return undefined;
     return async (action) => {
       try {
+        if (action.kind === "resume") {
+          return { evidence: await resumeLocalChatBrowser(ownerId, session, action.chatId) };
+        }
         return { frame: await controlLocalChatBrowser(ownerId, session, action) };
       } catch (error) {
         if (error instanceof ChatPreflightError) {
@@ -471,7 +479,126 @@ export async function controlChatBrowser(
     const { code, message, status } = resumed.error;
     throw chatBrowserFailure(code, message, status);
   }
+  if (!("frame" in resumed)) throw browserExpired();
   return resumed.frame;
+}
+
+/** Only the authenticated chat generation route can request a resumed snapshot.
+ * The browser control endpoint accepts no evidence-returning action. */
+export async function readChatBrowserResumePage(
+  caller: AuthedCaller,
+  chatId: string,
+  requestId: string,
+  signal: AbortSignal,
+): Promise<BrowserResumeEvidence> {
+  signal.throwIfAborted();
+  const claim = await database(caller)
+    .from("browserbase_queue")
+    .select("request_id")
+    .eq("owner_id", caller.userId)
+    .eq("request_id", requestId)
+    .eq("claimed", true)
+    .gt("expires_at", new Date().toISOString())
+    .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(3000)]))
+    .maybeSingle();
+  if (claim.error || !claim.data) throw browserExpired();
+  const current = active.get(caller.userId);
+  if (current?.requestId === requestId) {
+    const evidence = await resumeLocalChatBrowser(caller.userId, current, chatId);
+    signal.throwIfAborted();
+    return evidence;
+  }
+  const result = await getBrowserRelay()
+    ?.forward(caller.userId, requestId, { kind: "resume", chatId })
+    .catch(() => null);
+  signal.throwIfAborted();
+  if (!result)
+    throw chatBrowserFailure("cloud_browser_resume_unavailable", "Reopen your browser and try again.");
+  if ("error" in result)
+    throw chatBrowserFailure(result.error.code, result.error.message, result.error.status);
+  if (!("evidence" in result)) throw browserExpired();
+  return result.evidence;
+}
+
+async function resumeLocalChatBrowser(
+  ownerId: string,
+  current: ActiveChatBrowser,
+  chatId: string,
+): Promise<BrowserResumeEvidence> {
+  const runtime = getBrowserRuntime();
+  let session;
+  try {
+    session = runtime.sessions.get(current.sessionId, ownerId, false);
+  } catch {
+    throw browserExpired();
+  }
+  const cannotResume = () =>
+    chatBrowserFailure(
+      "cloud_browser_resume_not_ready",
+      "Finish signing in, return to the original website, and share the page again.",
+      409,
+    );
+  if (
+    !canResumeBrowserPage({
+      actualChatId: session.descriptor.chatId,
+      chatId,
+      origin: current.origin,
+      pageUrl: current.page.url(),
+      takeover: current.takeover,
+      busy: current.busy,
+      sleeping: Boolean(current.sleeping),
+      privateInputPending: Boolean(current.privateInputPending),
+    })
+  )
+    throw cannotResume();
+  current.busy = true;
+  try {
+    const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+    try {
+      assertCloudBrowserDestination(rules, current.page.url());
+    } catch {
+      throw chatBrowserFailure("cloud_browser_site_denied", "This site is blocked.", 403);
+    }
+    const page = current.page;
+    if (
+      page.frames().length !== 1 ||
+      (await page.locator(privateBrowserInput).filter({ visible: true }).count())
+    )
+      throw cannotResume();
+
+    // Stop the owner-only network lane before reading evidence. No page scripts,
+    // form values, cookies, URLs containing queries, screenshots or HTML are sent.
+    // A later explicit takeover can reacquire this same session.
+    current.takeover = false;
+    current.controls.abort();
+    current.frame = undefined;
+    const content = await page.locator("body").evaluate(visibleBrowserPageText, undefined, {
+      timeout: 2500,
+    });
+    if (
+      !content ||
+      new URL(page.url()).origin !== current.origin ||
+      (await page.locator(privateBrowserInput).filter({ visible: true }).count())
+    )
+      throw cannotResume();
+    const live = runtime.sessions.get(current.sessionId, ownerId, false);
+    if (live.descriptor.chatId !== chatId || active.get(ownerId) !== current) throw browserExpired();
+    const hostname = new URL(current.origin).hostname;
+    return {
+      browser: {
+        sessionId: current.requestId,
+        tabCount: live.tabs.size,
+        observedAt: Date.now(),
+        expiresAt: Date.parse(live.descriptor.expiresAt),
+        hostname,
+        previewPath: `/api/browser/preview/${current.requestId}`,
+      },
+      title: hostname,
+      content,
+    };
+  } finally {
+    current.busy = false;
+  }
 }
 
 function browserExpired() {
@@ -593,6 +720,7 @@ async function controlLocalChatBrowser(
         );
       }
       getSession(true);
+      if (current.controls.signal.aborted) current.controls = new AbortController();
       current.takeover = true;
       await enterPrivateSignIn();
     } else if (action.kind === "frame") {

@@ -463,3 +463,22 @@ test("chat ingress validates the converted Temporary memory boundary", () => {
       /Invalid conversation memory boundary/,
     );
 });
+
+test("browser resumption requires an explicit session, conversation and unambiguous user consent", () => {
+  const messages = [
+    { role: "user", content: "Continue my original request using the current Cloud Browser page." },
+  ];
+  const resume = { messages, chatId: VALID_ID, resumeBrowserSessionId: VALID_ID };
+  assert.equal(normalizeChatPayload(resume).resumeBrowserSessionId, VALID_ID);
+  for (const patch of [
+    { chatId: undefined },
+    { resumeBrowserSessionId: null },
+    { resumeBrowserSessionId: "not-a-session" },
+    { messages: [{ role: "user", content: "Hello" }] },
+    { clientTool: "web_search" },
+    { voice: true },
+    { connectorId: "gmail" },
+    { connectorIds: ["gmail"] },
+  ])
+    assert.throws(() => normalizeChatPayload({ ...resume, ...patch }), ChatIngressError);
+});

@@ -127,12 +127,14 @@ export function ResponseBrowserCard({
   chatId,
   messageId,
   handoff,
+  onResumeBrowser,
 }: {
   activities?: Activity[];
   ownerId: string;
   chatId?: string | null;
   messageId: string;
   handoff?: boolean;
+  onResumeBrowser?: (sessionId: string) => boolean;
 }) {
   const live = useSyncExternalStore(
     subscribeToLiveBrowserActivity,
@@ -225,6 +227,9 @@ export function ResponseBrowserCard({
             autoTakeover
             ownerId={ownerId}
             description={activity?.label ?? "Cloud Browser"}
+            onResume={
+              chatId && onResumeBrowser ? () => onResumeBrowser(browser.sessionId) : undefined
+            }
             onClose={() => setOpenSession(null)}
             onCloseAutoFocus={(event) => {
               event.preventDefault();

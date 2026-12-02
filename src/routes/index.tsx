@@ -58,6 +58,7 @@ import { chatRequestMessages, chatRequestLocale as safeLocale } from "@/lib/chat
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+  CLOUD_BROWSER_RESUME_PROMPT,
 } from "@/lib/chat-browser-policy.mjs";
 import { MAPS_RELEASE_APPROVED } from "@/lib/maps-release-gate";
 import { createMemorySourceUpdater } from "@/lib/memory-sources.mjs";
@@ -1806,7 +1807,10 @@ function KovaGPT() {
       } & VoiceTurnEvents,
       quickAnswer = false,
       requestWebSearch?: boolean,
-      { preserveDraft = false } = {},
+      {
+        preserveDraft = false,
+        resumeBrowserSessionId,
+      }: { preserveDraft?: boolean; resumeBrowserSessionId?: string } = {},
     ) => {
       // Keep extracted send-route fixtures and older callers compatible while
       // the live composer now supplies multiple selected connector contexts.
@@ -2004,7 +2008,7 @@ function KovaGPT() {
       const controller = new AbortController();
       abortRef.current = controller;
       skipThinkingRef.current =
-        quickAnswer || voiceRequest
+        quickAnswer || voiceRequest || resumeBrowserSessionId
           ? null
           : () => {
               if (
@@ -2123,7 +2127,7 @@ function KovaGPT() {
       let transport: typeof import("@/lib/chat-summary-snapshot.mjs") | undefined;
 
       try {
-        const activeTool = retryTool;
+        const activeTool = resumeBrowserSessionId ? undefined : retryTool;
         controller.signal.throwIfAborted();
         transport = await import("@/lib/chat-summary-snapshot.mjs");
         const {
@@ -2170,8 +2174,12 @@ function KovaGPT() {
             clientTool: activeTool,
             projectId: tempChat ? undefined : projectContext?.id,
             goal: goalForRequest(storagePrincipal, activeId, nextConvId),
-            connectorIds: tempChat ? undefined : activePluginContexts.map((plugin) => plugin.id),
+            connectorIds:
+              tempChat || resumeBrowserSessionId
+                ? undefined
+                : activePluginContexts.map((plugin) => plugin.id),
             chatId: nextConvId,
+            ...(resumeBrowserSessionId ? { resumeBrowserSessionId } : {}),
             temporary: tempChat,
             temporaryContext: tempChat ? tempChatContext : undefined,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -2373,7 +2381,7 @@ function KovaGPT() {
               setInput(rejectedDraft.text);
               setAttachments(rejectedDraft.attachments);
               setSelectedTool(rejectedDraft.tool);
-            } else {
+            } else if (!resumeBrowserSessionId) {
               // Later typing (including typing then clearing) always wins. Keep
               // the rejected version separate for deliberate, non-sending recovery.
               if (!quotaRejectedDraftsRef.current.some((draft) => draft.id === rejectedDraft.id))
@@ -2405,6 +2413,7 @@ function KovaGPT() {
           // previously made the composer look stuck while it silently retried.
           const sessionExpired = err.status === 401 || err.code === "authentication_required";
           const canManualRetry =
+            !resumeBrowserSessionId &&
             !quotaRejected &&
             !sessionExpired &&
             err.status !== 403 &&
@@ -3040,6 +3049,35 @@ function KovaGPT() {
             : undefined
         }
         onDraftPrompt={isLastAssistant && !isStreaming ? prepareResponseDraft : undefined}
+        onResumeBrowser={
+          m.role === "assistant" && !isStreaming && isSignedIn && principalReady && historyReady
+            ? (resumeBrowserSessionId) => {
+                if (
+                  inFlightRef.current ||
+                  editingMessage ||
+                  activeIdRef.current !== active.id ||
+                  !sameNextPromptScope(nextPromptScope, nextPromptScopeRef.current) ||
+                  responseDraftGeneration !== storageGenerationRef.current
+                )
+                  return false;
+                void send(
+                  CLOUD_BROWSER_RESUME_PROMPT,
+                  [],
+                  undefined,
+                  0,
+                  undefined,
+                  undefined,
+                  undefined,
+                  undefined,
+                  undefined,
+                  false,
+                  undefined,
+                  { preserveDraft: true, resumeBrowserSessionId },
+                );
+                return inFlightRef.current;
+              }
+            : undefined
+        }
         onFollowUp={
           isLastAssistant && !isStreaming && isSignedIn && principalReady && historyReady
             ? (prompt) => {

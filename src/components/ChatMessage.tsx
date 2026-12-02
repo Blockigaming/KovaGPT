@@ -154,6 +154,7 @@ function ChatMessageInner({
   streaming: generating,
   voiceReveal,
   onFollowUp,
+  onResumeBrowser,
   interactiveDisabledReason,
   onDraftPrompt,
   onRetry,
@@ -182,6 +183,7 @@ function ChatMessageInner({
   /** Request start time survives chat navigation while the response remains active. */
   /** Executes an explicit editor improvement request. */
   onFollowUp?: (prompt: string) => boolean | void;
+  onResumeBrowser?: (sessionId: string) => boolean;
   interactiveDisabledReason?: string;
   /** Preserves the composer draft; invoke the returned focus handoff after dismissing a popup. */
   onDraftPrompt?: (prompt: string) => (() => void) | undefined;
@@ -1125,6 +1127,7 @@ function ChatMessageInner({
                   ownerId={userKey}
                   chatId={chatId}
                   messageId={message.id}
+                  onResumeBrowser={onResumeBrowser}
                   handoff={
                     !streaming &&
                     /\b(?:sign[ -]?in|log[ -]?in|take (?:over|control)|manual approval)\b/i.test(

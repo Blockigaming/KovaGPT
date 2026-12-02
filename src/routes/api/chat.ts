@@ -79,6 +79,7 @@ import {
   MAX_BROWSER_EVIDENCE_BYTES,
   requestsChatBrowser,
 } from "@/lib/chat-browser-policy.mjs";
+import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
 import type { KovaSource } from "@/lib/ai/sources.server";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 
@@ -740,6 +741,7 @@ export const Route = createFileRoute("/api/chat")({
               timezone,
               locale,
               chatId,
+              resumeBrowserSessionId,
               personality,
               goal,
               projectId,
@@ -752,6 +754,8 @@ export const Route = createFileRoute("/api/chat")({
               connectorId: legacyConnectorId,
               connectorIds,
             } = ingress;
+            if (resumeBrowserSessionId && isCrossSiteMutation(request))
+              return Response.json({ error: "Cross-site request blocked." }, { status: 403 });
             const selectedConnectorIds = [
               ...new Set(
                 connectorIds?.length ? connectorIds : legacyConnectorId ? [legacyConnectorId] : [],
@@ -880,6 +884,7 @@ export const Route = createFileRoute("/api/chat")({
             // Detect image-generation intent on the latest user message
             const lastText = lastUser?.content?.trim() ?? "";
             const scheduleRequest =
+              !resumeBrowserSessionId &&
               auth?.emailVerified &&
               !capture &&
               !temporary &&
@@ -892,7 +897,9 @@ export const Route = createFileRoute("/api/chat")({
                 ? scheduledTaskRequestText(messages, lastText)
                 : null;
             const explicitBrowser =
-              !scheduleRequest && !clientTool && requestsChatBrowser(lastText);
+              !scheduleRequest &&
+              !clientTool &&
+              (Boolean(resumeBrowserSessionId) || requestsChatBrowser(lastText));
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -1377,8 +1384,8 @@ export const Route = createFileRoute("/api/chat")({
                     "Cloud Browser is unavailable with the current chat or account settings.",
                 });
               }
-              const url = chatBrowserDestination(lastText);
-              if (!url) {
+              const url = resumeBrowserSessionId ? null : chatBrowserDestination(lastText);
+              if (!url && !resumeBrowserSessionId) {
                 throw new ChatPreflightError({
                   stage: "cloud_browser",
                   code: "cloud_browser_url_required",
@@ -1387,12 +1394,12 @@ export const Route = createFileRoute("/api/chat")({
                   publicMessage: "Include one public HTTPS link for Cloud Browser to open.",
                 });
               }
-              browserUrl = url;
+              browserUrl = url ?? undefined;
             }
             const browserUsageHeaders = (quota: boolean) =>
-              quota && browserUrl ? { [CLOUD_BROWSER_USAGE_HEADER]: "exhausted" } : undefined;
+              quota && explicitBrowser ? { [CLOUD_BROWSER_USAGE_HEADER]: "exhausted" } : undefined;
             const browserEvidenceReservation =
-              browserUrl && !capture ? "x".repeat(MAX_BROWSER_EVIDENCE_BYTES) : "";
+              explicitBrowser && !capture ? "x".repeat(MAX_BROWSER_EVIDENCE_BYTES) : "";
 
             if (auth && !isOwner && !capture) {
               await assertSelectedContextsCurrent(request.signal);
@@ -1406,7 +1413,7 @@ export const Route = createFileRoute("/api/chat")({
                 ),
               );
               if (quota) {
-                if (browserUrl && quota.status === 429)
+                if (explicitBrowser && quota.status === 429)
                   quota.headers.set(CLOUD_BROWSER_USAGE_HEADER, "exhausted");
                 return quota;
               }
@@ -1940,8 +1947,10 @@ export const Route = createFileRoute("/api/chat")({
             const permittedTools = customKova
               ? customKova.filterTools(connectionTools)
               : connectionTools;
-            const availableTools = scheduleRequest
-              ? [chatScheduledTaskTool]
+            const availableTools = resumeBrowserSessionId
+              ? []
+              : scheduleRequest
+                ? [chatScheduledTaskTool]
               : connectorId
                 ? permittedTools.filter(({ function: { name } }) =>
                     selectedConnectorIds.some(
@@ -2307,25 +2316,35 @@ export const Route = createFileRoute("/api/chat")({
             // Reserve the model allowance before Kova visits the site. The manual
             // browser endpoint uses the separate Browserbase time reservation.
             let browserActivity: ReturnType<typeof createToolActivityEvent> | undefined;
-            if (browserUrl && auth) {
-              const url = browserUrl;
+            if (explicitBrowser && auth) {
               try {
-                const { readChatBrowserPage } = await import("@/lib/chat-browser.server");
+                const { readChatBrowserPage, readChatBrowserResumePage } =
+                  await import("@/lib/chat-browser.server");
                 const page = await preflight.run(
                   "cloud_browser",
                   async (signal) => {
                     await assertSelectedContextsCurrent(signal);
+                    if (resumeBrowserSessionId && chatId)
+                      return readChatBrowserResumePage(auth, chatId, resumeBrowserSessionId, signal);
+                    if (!browserUrl) throw new Error("cloud_browser_url_required");
                     return readChatBrowserPage({
                       caller: auth,
                       tier: callerTier,
                       chatId,
-                      url,
+                      url: browserUrl,
                       signal,
                     });
                   },
                   { timeoutMs: 19_000 },
                 );
-                const evidence = chatBrowserEvidence(url, page.title, page.content);
+                if (!page.browser.hostname) throw new Error("cloud_browser_missing_origin");
+                const url = browserUrl ?? new URL(`https://${page.browser.hostname}/`);
+                const evidence = chatBrowserEvidence(
+                  url,
+                  page.title,
+                  page.content,
+                  Boolean(resumeBrowserSessionId),
+                );
                 const initialSystem = (body.messages as ChatMsg[])[0];
                 for (const system of new Set([initialSystem, finalMessages[0]])) {
                   if (typeof system.content === "string")
@@ -2341,7 +2360,7 @@ export const Route = createFileRoute("/api/chat")({
                 );
                 browserActivity = createToolActivityEvent(
                   "browser_interact",
-                  `Opened ${url.hostname}`,
+                  `${resumeBrowserSessionId ? "Resumed" : "Opened"} ${url.hostname}`,
                   "running",
                   { browser: page.browser },
                 );

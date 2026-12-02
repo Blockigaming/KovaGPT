@@ -4,6 +4,7 @@ import { parseKovaChatSelection } from "./kova-chat-policy.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "./composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
 import { consumerModel } from "./consumer-model-selection.mjs";
+import { CLOUD_BROWSER_RESUME_PROMPT } from "./chat-browser-policy.mjs";
 
 export const CHAT_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 export const CHAT_MAX_MESSAGES = 100;
@@ -421,6 +422,21 @@ export function normalizeChatPayload(value) {
   const temporary = optionalBoolean(value.temporary, "temporary");
   const temporaryContext = normalizeTemporaryContext(value.temporaryContext, temporary);
   const clientTool = normalizeClientTool(value.clientTool);
+  if (value.resumeBrowserSessionId !== undefined) {
+    const sessionId = optionalUuid(value.resumeBrowserSessionId, "browser_resume_session");
+    if (
+      !sessionId ||
+      !chatId ||
+      latestMessage.content.trim() !== CLOUD_BROWSER_RESUME_PROMPT ||
+      latestMessage.attachments?.length ||
+      clientTool ||
+      value.voice === true ||
+      value.connectorId !== undefined ||
+      (Array.isArray(value.connectorIds) && value.connectorIds.length > 0)
+    )
+      invalid("invalid_browser_resume_session", "Share the current page from its browser workspace.");
+    payload.resumeBrowserSessionId = sessionId;
+  }
 
   if (mode !== undefined) payload.mode = mode;
   if (user !== undefined) payload.user = user;
