@@ -2036,7 +2036,98 @@ for (const theme of ["light", "dark"] as const) {
             await captureHover(page, "header-" + (await link.innerText()), link, capture);
           }
         }
-        await expect(main.locator("#overview-closing-title")).toHaveCSS("font-family", /Kova DM Sans/);
+        await expect(main.locator(".public-closing")).toHaveCount(0);
+        const plan = main.locator(".public-plan-band");
+        await expect(plan.locator("h2")).toHaveCSS("font-family", /Kova DM Sans/);
+        const bottomActions = main.locator(".public-control-actions");
+        await expect(bottomActions).toHaveCount(2);
+        for (const group of await bottomActions.all()) {
+          const links = group.getByRole("link");
+          await expect(links).toHaveCount(3);
+          for (const link of await links.all()) {
+            await expect(link).toHaveCSS("border-radius", "999px");
+            await expect(link).toHaveCSS("min-height", "44px");
+            expect(await link.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe(
+              "rgba(0, 0, 0, 0)",
+            );
+          }
+          if (width === 1440) {
+            const positions = await links.evaluateAll((nodes) =>
+              nodes.map((node) => node.getBoundingClientRect().top),
+            );
+            expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(2);
+          }
+        }
+        if (width === 1440) expect((await plan.boundingBox())!.height).toBeLessThan(200);
+        await capture("compact-plan", plan, "actual-browser", "element");
+        await capture("three-by-three-controls", main.locator(".public-control-grid"), "actual-browser", "element");
+        if (theme === "light") {
+          const selected = main.locator('.public-gallery-chapters button[aria-pressed="true"]');
+          const rgb = await selected.evaluate((node) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 1;
+            const ctx = canvas.getContext("2d")!;
+            ctx.fillStyle = getComputedStyle(node).backgroundColor;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          });
+          expect(Math.min(...rgb)).toBeGreaterThan(175);
+          expect(Math.max(...rgb)).toBeLessThan(245);
+          expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(4);
+        }
+        const chapter = main.locator(".overview-gallery-chapter");
+        await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const rail = main.locator(".public-product-gallery");
+        if (width === 1440) {
+          await expect(chapter).toHaveAttribute("data-gallery-scroll", "pinned");
+          const geometry = await chapter.evaluate((node) => {
+            const top = parseFloat((node as HTMLElement).style.getPropertyValue("--gallery-top"));
+            return {
+              top,
+              start: node.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(node).paddingTop) - top,
+              travel: parseFloat((node as HTMLElement).style.getPropertyValue("--gallery-travel")),
+            };
+          });
+          expect(geometry.travel).toBeGreaterThan(0);
+          const panel = chapter.locator(".overview-gallery-panel");
+          for (const [name, progress] of [
+            ["start", 0],
+            ["middle", 0.5],
+            ["end", 1],
+            ["reverse", 0.35],
+          ] as const) {
+            await page.evaluate((y) => window.scrollTo(0, y), geometry.start + geometry.travel * progress);
+            await expect.poll(async () =>
+              Math.abs((await rail.evaluate((node) => node.scrollLeft)) - geometry.travel * progress),
+            ).toBeLessThan(4);
+            expect(Math.abs((await panel.boundingBox())!.y - geometry.top)).toBeLessThan(4);
+            await capture("horizontal-scroll-" + name);
+          }
+          await activate(chapter.locator(".public-gallery-chapters button").nth(2));
+          await expect(chapter.locator(".public-gallery-chapters button").nth(2)).toHaveAttribute("aria-pressed", "true");
+          await page.evaluate((y) => window.scrollTo(0, y), geometry.start + geometry.travel + 280);
+          await expect.poll(async () => (await panel.boundingBox())!.y).toBeLessThan(geometry.top - 200);
+          await capture("horizontal-scroll-release");
+          await page.evaluate((y) => window.scrollTo(0, y), geometry.start);
+          await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeLessThan(4);
+          const voice = rail.locator('[data-product="voice"] .overview-demo-disclosure > summary');
+          await activate(voice);
+          await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
+          await expect(rail.locator('[data-product="voice"] .overview-demo-disclosure')).toHaveAttribute("open", "");
+          await activate(voice);
+          await expect(chapter).toHaveAttribute("data-gallery-scroll", "pinned");
+        } else {
+          await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
+          await rail.scrollIntoViewIfNeeded();
+          await rail.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+          await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+          await capture("mobile-horizontal-gallery");
+        }
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
+        await rail.evaluate((node) => { node.scrollLeft = 0; });
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expect(main.locator(".overview-hero-art")).toHaveCount(0);
         const artwork = main.locator(".overview-artwork");
         await expect(artwork).toHaveCount(8);
@@ -2138,7 +2229,7 @@ for (const theme of ["light", "dark"] as const) {
         const hrefs = await actions.evaluateAll((nodes) =>
           nodes.map((node) => (node as HTMLAnchorElement).getAttribute("href") ?? ""),
         );
-        expect(hrefs).toHaveLength(47);
+        expect(hrefs).toHaveLength(48);
         const gallery = main.getByRole("region", { name: "More KovaGPT products" });
         const chapterButtons = main.locator(".public-gallery-chapters button");
         await expect(chapterButtons).toHaveCount(4);
@@ -2286,7 +2377,7 @@ for (const theme of ["light", "dark"] as const) {
         }
         await main.getByRole("link", { name: "Products", exact: true }).click();
         await expect(page.locator("main.public-overview")).toBeVisible();
-        await expect(page.locator("main.public-overview a.public-action")).toHaveCount(47);
+        await expect(page.locator("main.public-overview a.public-action")).toHaveCount(48);
       } finally {
         await context.close();
       }

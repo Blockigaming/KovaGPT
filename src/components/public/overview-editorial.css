@@ -241,20 +241,6 @@
   width: min(calc(100% - 2 * var(--story-gutter)), 1176px);
   padding-inline: clamp(24px, 4vw, 56px);
 }
-[data-public-shell] .public-overview-editorial .public-closing {
-  background: #151515;
-  color: #fff;
-  border-radius: 24px;
-  width: min(calc(100% - 2 * var(--story-gutter)), 1176px);
-  min-height: 290px;
-  margin-bottom: 72px;
-}
-[data-public-shell] .public-overview-editorial .public-closing h2 {
-  font-family: "Kova DM Sans", Arial, sans-serif !important;
-  font-size: clamp(40px, 5vw, 68px);
-  font-weight: 400;
-  letter-spacing: -0.035em;
-}
 [data-public-shell] .public-overview-editorial :is(a,button,summary):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -274,10 +260,6 @@
   [data-public-shell] .public-overview-editorial .public-product-gallery .public-product-card {
     flex-basis: 92%;
     padding: 16px;
-  }
-  [data-public-shell] .public-overview-editorial .public-closing {
-    min-height: 240px;
-    margin-bottom: 40px;
   }
 }
 
@@ -325,5 +307,87 @@
   [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) .public-product-copy {
     grid-row: 2;
     grid-column: 1;
+  }
+}
+
+/* Page 010: compact closing cards and a non-trapping desktop gallery. */
+[data-public-shell] .public-overview-editorial .public-plan-band {
+  min-height: 0;
+  padding-block: 24px;
+  gap: 20px;
+}
+[data-public-shell] .public-overview-editorial .public-plan-band h2 {
+  font-size: clamp(24px, 2.8vw, 34px);
+  line-height: 1.15;
+}
+[data-public-shell] .public-overview-editorial .public-plan-band p {
+  margin-top: 8px;
+  line-height: 1.45;
+}
+[data-public-shell] .public-overview-editorial .public-control-grid article > p {
+  margin-bottom: 20px;
+}
+[data-public-shell] .public-overview-editorial .public-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+[data-public-shell] .public-overview-editorial .public-control-grid .public-control-actions .public-action {
+  margin: 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  color: var(--foreground);
+}
+html:not(.dark) [data-public-shell] .public-overview-editorial button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--foreground) 15%, var(--background));
+  color: var(--foreground);
+}
+html:not(.dark) [data-public-shell] .public-overview-editorial .overview-image-options button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #b5b5b5;
+}
+[data-public-shell] .public-overview-editorial .overview-gallery-chapter[data-gallery-scroll="pinned"] {
+  overflow-anchor: none;
+}
+[data-public-shell] .public-overview-editorial .overview-gallery-chapter[data-gallery-scroll="pinned"]::after {
+  content: "";
+  display: block;
+  height: var(--gallery-travel);
+}
+[data-public-shell] .public-overview-editorial [data-gallery-scroll="pinned"] .overview-gallery-panel {
+  position: sticky;
+  top: var(--gallery-top);
+  background: var(--background);
+}
+[data-public-shell] .public-overview-editorial [data-gallery-scroll="pinned"] .public-product-gallery {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+}
+@media (min-width: 1024px) and (min-height: 720px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-public-shell] .public-overview-editorial .public-product-gallery .public-product-card {
+    flex-basis: min(76%, 620px);
+    padding: 18px;
+    gap: 14px;
+  }
+  [data-public-shell] .public-overview-editorial .public-product-gallery .overview-artwork {
+    aspect-ratio: 2.65;
+  }
+  [data-public-shell] .public-overview-editorial .public-product-gallery .public-product-copy {
+    gap: 10px;
+  }
+  [data-public-shell] .public-overview-editorial .public-product-gallery .public-product-copy h3 {
+    font-size: clamp(26px, 2.3vw, 34px);
+  }
+  [data-public-shell] .public-overview-editorial .public-gallery-chapters {
+    margin-block: 14px 12px;
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview-editorial .public-plan-band {
+    padding-block: 20px;
+    gap: 12px;
   }
 }

@@ -1,5 +1,5 @@
 import { NovaLogo } from "@/components/NovaLogo";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { PublicAction } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { OverviewProductDemo, OverviewReplay, overviewExamples as examples, useO
 import "./overview-story.css";
 import "./overview-editorial.css";
 import { OverviewArtwork } from "./OverviewArtwork";
+import { connectOverviewGallery } from "./overview-gallery-scroll";
 
 const products = [
   {
@@ -115,6 +116,17 @@ export function ProductOverview() {
   const [motion, setMotion] = useState(true);
   const atmosphere = useOverviewAtmosphere(motion);
   const gallery = useRef<HTMLDivElement>(null);
+  const galleryChapter = useRef<HTMLDivElement>(null);
+  const galleryScroll = useRef<ReturnType<typeof connectOverviewGallery> | null>(null);
+  useEffect(() => {
+    if (!motion || !galleryChapter.current || !gallery.current) return;
+    const controller = connectOverviewGallery(galleryChapter.current, gallery.current);
+    galleryScroll.current = controller;
+    return () => {
+      controller.dispose();
+      galleryScroll.current = null;
+    };
+  }, [motion]);
   const [chapter, setChapter] = useState(0);
   const galleryProducts = products.slice(4);
 
@@ -146,6 +158,7 @@ export function ProductOverview() {
     const target = rail?.querySelectorAll<HTMLElement>(".public-product-card")[index];
     if (!rail || !target) return;
     const left = rail.scrollLeft + target.getBoundingClientRect().left - rail.getBoundingClientRect().left - (parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0);
+    if (galleryScroll.current?.moveTo(left)) return;
     rail.scrollTo({
       left,
       behavior: !motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -273,11 +286,12 @@ export function ProductOverview() {
           <div className="public-product-grid public-product-story">
             {products.slice(0, 4).map(renderProduct)}
           </div>
-          <div className="overview-gallery-chapter" data-overview-atmosphere="violet">
+          <div ref={galleryChapter} className="overview-gallery-chapter" data-overview-atmosphere="violet">
+          <div className="overview-gallery-panel">
           <div className="public-gallery-heading">
             <div>
               <h2>Explore even more.</h2>
-              <p>Swipe, scroll horizontally or choose a chapter.</p>
+              <p>Scroll to explore, swipe sideways or choose a chapter.</p>
             </div>
             <div className="public-gallery-controls" aria-label="Product gallery controls">
               <span className="public-gallery-counter" aria-live="polite">
@@ -300,6 +314,7 @@ export function ProductOverview() {
           </div>
           <div id="overview-product-gallery" ref={gallery} role="region" aria-label="More KovaGPT products" tabIndex={0} className="public-product-gallery" onScroll={syncChapter}>
             {galleryProducts.map(renderProduct)}
+          </div>
           </div>
           </div>
         </section>
@@ -349,11 +364,11 @@ export function ProductOverview() {
                 Review how KovaGPT handles information and where to find your account and data
                 controls.
               </p>
-              <PublicAction to="/consumer-privacy" secondary>
-                Explore privacy controls
-              </PublicAction>
-              <PublicAction to="/features/security" secondary>Security controls</PublicAction>
-              <PublicAction to="/data-controls" secondary>Data controls</PublicAction>
+              <div className="public-control-actions">
+                <PublicAction to="/consumer-privacy" secondary>Explore privacy controls</PublicAction>
+                <PublicAction to="/features/security" secondary>Security controls</PublicAction>
+                <PublicAction to="/data-controls" secondary>Data controls</PublicAction>
+              </div>
             </article>
             <article>
               <h3>Keep your judgment in the loop.</h3>
@@ -361,15 +376,13 @@ export function ProductOverview() {
                 AI can make mistakes. Check sources, review important details, and decide what works
                 for you.
               </p>
-              <PublicAction to="/" secondary>
-                Start a conversation
-              </PublicAction>
+              <div className="public-control-actions">
+                <PublicAction to="/" secondary>Start a conversation</PublicAction>
+                <PublicAction to="/features/search" secondary>Explore web search</PublicAction>
+                <PublicAction to="/safety" secondary>AI safety</PublicAction>
+              </div>
             </article>
           </div>
-        </section>
-        <section className="public-closing" data-overview-atmosphere="midnight" aria-labelledby="overview-closing-title">
-          <h2 id="overview-closing-title">Start with KovaGPT.</h2>
-          <PublicAction to="/">Open KovaGPT</PublicAction>
         </section>
       </main>
     </PublicShell>

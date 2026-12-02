@@ -127,6 +127,7 @@ for (const width of [320, 390, 768, 1440]) {
         "font-family",
         /Kova DM Sans/,
       );
+      await page.locator(".overview-example-disclosure > summary").click();
       const choices = page.getByRole("group", { name: "Choose an example" });
       const answer = page.locator("#workflow-example-content");
       for (const [label, heading] of [
