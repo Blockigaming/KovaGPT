@@ -17,7 +17,7 @@ import {
   maxBrowserFrameBytes,
   type BrowserResumeEvidence,
 } from "@/lib/chat-browser-relay.server";
-import { canResumeBrowserPage, readableBrowserLink, visibleBrowserPageLinks, visibleBrowserPageText } from "@/lib/chat-browser-resume";
+import { canResumeBrowserPage, consumeBrowserLinkGrant, issueBrowserLinkGrant, readableBrowserLink, visibleBrowserPageLinks, visibleBrowserPageText, type BrowserLinkGrant } from "@/lib/chat-browser-resume";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "@/lib/chat-browser-identity";
 import {
   manageCloudBrowserTabs,
@@ -72,7 +72,7 @@ type ActiveChatBrowser = {
   takeover: boolean;
   privateAuth?: boolean;
   privateInputPending?: boolean;
-  sharedLinks?: Map<string, string>;
+  sharedLinks?: BrowserLinkGrant;
   readNavigation?: string;
   busy: boolean;
   sleeping?: boolean;
@@ -545,13 +545,13 @@ export async function readChatBrowserResumePage(
   chatId: string,
   requestId: string,
   signal: AbortSignal,
-  followLinks = false,
+  continuation?: { turnId: string; limit: number },
 ): Promise<BrowserResumeEvidence> {
-  return readChatBrowserEvidence(caller, requestId, { kind: "resume", chatId, ...(followLinks ? { followLinks: true as const } : {}) }, signal);
+  return readChatBrowserEvidence(caller, requestId, { kind: "resume", chatId, ...(continuation ? { continuation } : {}) }, signal);
 }
 
-export async function readChatBrowserLinkedPage(caller: AuthedCaller, chatId: string, requestId: string, linkId: string, signal: AbortSignal) {
-  return readChatBrowserEvidence(caller, requestId, { kind: "read-link", chatId, linkId }, signal);
+export async function readChatBrowserLinkedPage(caller: AuthedCaller, chatId: string, requestId: string, linkId: string, turnId: string, signal: AbortSignal) {
+  return readChatBrowserEvidence(caller, requestId, { kind: "read-link", chatId, linkId, turnId }, signal);
 }
 
 async function readChatBrowserEvidence(caller: AuthedCaller, requestId: string, action: CloudBrowserResumeAction, signal: AbortSignal): Promise<BrowserResumeEvidence> {
@@ -586,15 +586,16 @@ async function readChatBrowserEvidence(caller: AuthedCaller, requestId: string, 
 
 async function readLocalBrowserEvidence(ownerId: string, current: ActiveChatBrowser, action: CloudBrowserResumeAction): Promise<BrowserResumeEvidence> {
   if (action.kind === "resume")
-    return resumeLocalChatBrowser(ownerId, current, action.chatId, action.followLinks === true);
-  return readLocalBrowserLink(ownerId, current, action.chatId, action.linkId);
+    return resumeLocalChatBrowser(ownerId, current, action.chatId, action.continuation);
+  return readLocalBrowserLink(ownerId, current, action.chatId, action.linkId, action.turnId);
 }
 
-async function readLocalBrowserLink(ownerId: string, current: ActiveChatBrowser, chatId: string, linkId: string): Promise<BrowserResumeEvidence> {
+async function readLocalBrowserLink(ownerId: string, current: ActiveChatBrowser, chatId: string, linkId: string, turnId: string): Promise<BrowserResumeEvidence> {
   const runtime = getBrowserRuntime();
   const session = runtime.sessions.get(current.sessionId, ownerId, false);
-  const target = current.sharedLinks?.get(linkId);
-  if (!target || readableBrowserLink(current.origin, target) !== target ||
+  const authorization = consumeBrowserLinkGrant(current.sharedLinks, turnId, current.page.url(), linkId, Date.now());
+  const target = authorization?.target;
+  if (!authorization || !target || readableBrowserLink(current.origin, target) !== target ||
       current.takeover || current.busy || current.sleeping || current.identity.pending || current.privateInputPending ||
       session.descriptor.chatId !== chatId || active.get(ownerId) !== current ||
       !canResumeBrowserPage({ actualChatId: session.descriptor.chatId, chatId, origin: current.origin,
@@ -623,9 +624,17 @@ async function readLocalBrowserLink(ownerId: string, current: ActiveChatBrowser,
         live.descriptor.chatId !== chatId)
       throw new Error("browser_request_denied");
     const hostname = new URL(current.origin).hostname;
+    let links: { id: string; label: string }[] = [];
+    if (authorization.remaining > 0) {
+      const issued = await collectSharedLinks(current, turnId, authorization.remaining,
+        authorization.expiresAt, authorization.visited, target);
+      if (active.get(ownerId) !== current) throw new Error("browser_request_denied");
+      current.sharedLinks = issued.grant;
+      links = issued.links;
+    }
     return { browser: {sessionId: current.requestId, tabCount: live.tabs.size, observedAt: Date.now(),
       expiresAt: Date.parse(live.descriptor.expiresAt), hostname, previewPath: `/api/browser/preview/${current.requestId}`},
-      title: hostname, content };
+      title: hostname, content, links };
   } catch {
     throw chatBrowserFailure("cloud_browser_link_unavailable", "Kova could not read the shared link. Take control to continue.", 409);
   } finally {
@@ -636,11 +645,21 @@ async function readLocalBrowserLink(ownerId: string, current: ActiveChatBrowser,
   }
 }
 
+async function collectSharedLinks(current: ActiveChatBrowser, turnId: string, remaining: number,
+  expiresAt: number, visited: ReadonlySet<string>, source: string) {
+  const candidates = await current.page.locator("body").evaluate(visibleBrowserPageLinks, undefined, {timeout: 1500});
+  if (current.page.url() !== source || current.page.frames().length !== 1 ||
+      (await current.page.locator(privateBrowserInput).filter({ visible: true }).count()))
+    throw new Error("browser_request_denied");
+  return issueBrowserLinkGrant({ turnId, origin: current.origin, source, remaining, expiresAt,
+    visited, candidates, nextId: randomUUID, now: Date.now() });
+}
+
 async function resumeLocalChatBrowser(
   ownerId: string,
   current: ActiveChatBrowser,
   chatId: string,
-  followLinks = false,
+  continuation?: { turnId: string; limit: number },
 ): Promise<BrowserResumeEvidence> {
   const runtime = getBrowserRuntime();
   let session;
@@ -703,22 +722,13 @@ async function resumeLocalChatBrowser(
     const live = runtime.sessions.get(current.sessionId, ownerId, false);
     if (live.descriptor.chatId !== chatId || active.get(ownerId) !== current) throw browserExpired();
     current.sharedLinks = undefined;
-    const links: { id: string; label: string }[] = [];
-    if (followLinks) {
-      const candidates = await page.locator("body").evaluate(visibleBrowserPageLinks, undefined, {timeout: 1500});
-      const destinations = new Set<string>();
-      const grant = new Map<string, string>();
-      for (const candidate of candidates) {
-        const href = readableBrowserLink(current.origin, candidate.href);
-        if (!href || href === page.url() || destinations.has(href)) continue;
-        destinations.add(href);
-        const id = randomUUID();
-        grant.set(id, href);
-        links.push({id, label: candidate.label});
-        if (links.length === 12) break;
-      }
-      if (page.url() !== targetPage || active.get(ownerId) !== current) throw cannotResume();
-      current.sharedLinks = grant;
+    let links: { id: string; label: string }[] = [];
+    if (continuation) {
+      const issued = await collectSharedLinks(current, continuation.turnId, continuation.limit,
+        Math.min(Date.now() + 90_000, Date.parse(live.descriptor.expiresAt)), new Set<string>(), targetPage);
+      if (active.get(ownerId) !== current) throw cannotResume();
+      current.sharedLinks = issued.grant;
+      links = issued.links;
     }
     const hostname = new URL(current.origin).hostname;
     return {
@@ -732,7 +742,7 @@ async function resumeLocalChatBrowser(
       },
       title: hostname,
       content,
-      ...(followLinks ? { links } : {}),
+      ...(continuation ? { links } : {}),
     };
   } finally {
     current.busy = false;
@@ -757,6 +767,7 @@ async function controlLocalChatBrowser(
     }
   };
   if (action.kind === "release") {
+    current.sharedLinks = undefined;
     current.controls.abort();
     await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
     return null;

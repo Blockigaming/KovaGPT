@@ -26,28 +26,31 @@ export type CloudBrowserControl =
   | { kind: "key"; key: string };
 
 export type CloudBrowserResumeAction =
-  | { kind: "resume"; chatId: string; followLinks?: true }
-  | { kind: "read-link"; chatId: string; linkId: string };
+  | { kind: "resume"; chatId: string; continuation?: { turnId: string; limit: number } }
+  | { kind: "read-link"; chatId: string; linkId: string; turnId: string };
 export type CloudBrowserRelayAction = CloudBrowserControl | CloudBrowserResumeAction;
 
 export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayAction | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
   if (body.kind === "resume") {
-    if (
-      typeof body.chatId !== "string" ||
-      !cloudBrowserId.test(body.chatId) ||
-      !(Object.keys(body).length === 2 ||
-        (Object.keys(body).length === 3 && body.followLinks === true))
-    )
-      return null;
-    return { kind: "resume", chatId: body.chatId, ...(body.followLinks === true ? { followLinks: true as const } : {}) };
+    if (typeof body.chatId !== "string" || !cloudBrowserId.test(body.chatId)) return null;
+    if (Object.keys(body).length === 2) return { kind: "resume", chatId: body.chatId };
+    if (Object.keys(body).length !== 3 || !body.continuation ||
+        typeof body.continuation !== "object" || Array.isArray(body.continuation)) return null;
+    const grant = body.continuation as Record<string, unknown>;
+    if (Object.keys(grant).length !== 2 || typeof grant.turnId !== "string" ||
+        !cloudBrowserId.test(grant.turnId) || typeof grant.limit !== "number" ||
+        !Number.isInteger(grant.limit) || grant.limit < 1 || grant.limit > 3) return null;
+    return { kind: "resume", chatId: body.chatId,
+      continuation: { turnId: grant.turnId, limit: grant.limit } };
   }
   if (body.kind === "read-link") {
-    return Object.keys(body).length === 3 &&
+    return Object.keys(body).length === 4 &&
       typeof body.chatId === "string" && cloudBrowserId.test(body.chatId) &&
-      typeof body.linkId === "string" && cloudBrowserId.test(body.linkId)
-      ? { kind: "read-link", chatId: body.chatId, linkId: body.linkId }
+      typeof body.linkId === "string" && cloudBrowserId.test(body.linkId) &&
+      typeof body.turnId === "string" && cloudBrowserId.test(body.turnId)
+      ? { kind: "read-link", chatId: body.chatId, linkId: body.linkId, turnId: body.turnId }
       : null;
   }
   return parseCloudBrowserControl(body);

@@ -72,7 +72,7 @@ export function visibleBrowserPageText(body: Element): string {
 }
 
 /** Only ordinary, same-origin HTTPS document links are candidates for an explicitly
- * authorized one-step continuation. No arbitrary model URL, query, fragment, or form. */
+ * authorized bounded continuation. No arbitrary model URL, query, fragment, or form. */
 export function readableBrowserLink(origin: string, raw: string): string | null {
   try {
     const url = new URL(raw);
@@ -103,4 +103,65 @@ export function visibleBrowserPageLinks(body: Element): { href: string; label: s
     if (output.length >= 60) break;
   }
   return output;
+}
+
+
+export type BrowserLinkGrant = {
+  turnId: string;
+  source: string;
+  expiresAt: number;
+  remaining: number;
+  visited: ReadonlySet<string>;
+  targets: ReadonlyMap<string, string>;
+};
+
+/** Issue opaque, page-bound capabilities for only visible same-site links. */
+export function issueBrowserLinkGrant(input: {
+  turnId: string;
+  origin: string;
+  source: string;
+  expiresAt: number;
+  remaining: number;
+  visited: ReadonlySet<string>;
+  candidates: { href: string; label: string }[];
+  nextId: () => string;
+  now: number;
+}): { grant?: BrowserLinkGrant; links: { id: string; label: string }[] } {
+  const links: { id: string; label: string }[] = [];
+  if (!Number.isInteger(input.remaining) || input.remaining < 1 || input.remaining > 3 ||
+      input.expiresAt <= input.now || new URL(input.source).origin !== input.origin)
+    return { links };
+  const visited = new Set(input.visited);
+  visited.add(input.source);
+  const destinations = new Set<string>();
+  const targets = new Map<string, string>();
+  for (const candidate of input.candidates) {
+    const href = readableBrowserLink(input.origin, candidate.href);
+    if (!href || visited.has(href) || destinations.has(href)) continue;
+    const id = input.nextId();
+    if (targets.has(id)) continue;
+    const label = candidate.label.trim().slice(0, 80);
+    if (!label) continue;
+    destinations.add(href);
+    targets.set(id, href);
+    links.push({ id, label });
+    if (links.length === 12) break;
+  }
+  return {
+    grant: targets.size ? { turnId: input.turnId, source: input.source,
+      expiresAt: input.expiresAt, remaining: input.remaining, visited, targets } : undefined,
+    links,
+  };
+}
+
+/** Caller discards the original grant before navigating, including on failure. */
+export function consumeBrowserLinkGrant(
+  grant: BrowserLinkGrant | undefined, turnId: string, source: string, id: string, now: number,
+) {
+  if (!grant || grant.turnId !== turnId || grant.source !== source ||
+      grant.expiresAt <= now || grant.remaining < 1) return null;
+  const target = grant.targets.get(id);
+  if (!target || grant.visited.has(target)) return null;
+  return { target, remaining: grant.remaining - 1,
+    expiresAt: grant.expiresAt, visited: new Set([...grant.visited, target]) };
 }

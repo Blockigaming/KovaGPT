@@ -389,7 +389,7 @@ export function CloudBrowserTakeover({
                   Share page and continue
                 </Button>
                 <Button type="button" variant="outline" disabled={navigating || Boolean(identityRedirect)} onClick={() => resume(true)}>
-                  Share page and allow one same-site link
+                  Share page and allow up to 3 same-site links
                 </Button>
               </div>
             </div>
