@@ -23,7 +23,7 @@ const mergedMainMigration = "20260925000821_e0b50040-d849-438d-a4c4-b87a01f9c1b4
 const reviewedForwardMigrations = new Map([
   [
     "20261202164000_enterprise_workspace_overages.sql",
-    "98d2d33826f68c3c1001c8b0390d868da68b69f1140d26052cb2b48d2d2d712b",
+    "cd3a3d36162278bcc9bffacab1a2923c8d50f3b5cd1a0394b0a43ab763061816",
   ],
   [
     "20261202164500_enterprise_scim_and_agent_entitlements.sql",

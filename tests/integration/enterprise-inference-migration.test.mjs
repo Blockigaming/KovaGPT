@@ -196,7 +196,7 @@ test("accepted paid overages reserve against the spending cap and invoice only s
   const plan = {
     interval: "month",
     currency: "usd",
-    overages: [{ allowance: "workspaceTokens", unitSize: 10, amountCents: 2 }],
+    overages: [{ allowance: "workspaceTokens", unitSize: 10, amountCents: 2, invoiceDueDays: 14 }],
     entitlements: {
       models: { "kova-argon-4.6": 5 },
       reasoning: ["lite"],

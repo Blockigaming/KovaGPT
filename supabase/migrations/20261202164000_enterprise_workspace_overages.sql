@@ -10,6 +10,7 @@ create table public.enterprise_overage_periods (
   stripe_subscription_id text not null,
   included_tokens bigint not null check(included_tokens>=0),
   unit_size integer not null check(unit_size between 1 and 1000000),
+  invoice_due_days integer not null check(invoice_due_days between 1 and 365),
   rate_cents integer not null check(rate_cents between 1 and 100000000),
   spend_cap_cents integer not null check(spend_cap_cents between 0 and 100000000),
   invoice_amount_cents integer check(invoice_amount_cents between 0 and spend_cap_cents),
@@ -82,6 +83,7 @@ begin
     v_rate:=v_contract.plan->'overages'->0;
     if v_rate->>'allowance'='workspaceTokens'
       and (v_rate->>'unitSize')::integer between 1 and 1000000
+      and (v_rate->>'invoiceDueDays')::integer between 1 and 365
       and (v_rate->>'amountCents')::integer between 1 and 100000000
       and v_contract.plan->>'currency'='usd' and v_contract.plan->>'interval'='month' then
       select s.* into v_sale from public.kova_enterprise_sales s
@@ -93,16 +95,17 @@ begin
       if found then
         insert into public.enterprise_overage_periods
           (organization_id,period_end,request_id,stripe_environment,stripe_customer_id,
-           stripe_subscription_id,included_tokens,unit_size,rate_cents,spend_cap_cents)
+           stripe_subscription_id,included_tokens,unit_size,invoice_due_days,rate_cents,spend_cap_cents)
           values(p_org,v_sale.active_until,v_sale.request_id,v_sale.stripe_environment,
            v_sale.stripe_customer_id,v_sale.stripe_subscription_id,v_included,
-           (v_rate->>'unitSize')::integer,(v_rate->>'amountCents')::integer,
+           (v_rate->>'unitSize')::integer,(v_rate->>'invoiceDueDays')::integer,(v_rate->>'amountCents')::integer,
            coalesce((v_entitlements->>'spendCapCents')::integer,0))
           on conflict (organization_id,period_end) do nothing;
         select * into v_meter from public.enterprise_overage_periods
           where organization_id=p_org and period_end=v_sale.active_until;
         if v_meter.included_tokens is distinct from v_included
           or v_meter.unit_size is distinct from (v_rate->>'unitSize')::integer
+          or v_meter.invoice_due_days is distinct from (v_rate->>'invoiceDueDays')::integer
           or v_meter.rate_cents is distinct from (v_rate->>'amountCents')::integer
           or v_meter.spend_cap_cents is distinct from (v_entitlements->>'spendCapCents')::integer
           or v_meter.stripe_subscription_id is distinct from v_sale.stripe_subscription_id then

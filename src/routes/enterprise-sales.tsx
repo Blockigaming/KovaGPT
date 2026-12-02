@@ -238,6 +238,8 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
           <li key={index}>
             {labelText(overage.allowance)} {price(overage.amountCents, plan.currency)} per{" "}
             {overage.unitSize.toLocaleString()} units
+            {overage.allowance === "workspaceTokens" &&
+              `, rounding each month's total excess up to the next unit, capped at ${price(plan.entitlements.spendCapCents, plan.currency)}`}
           </li>
         ))}
       </ul>
@@ -678,6 +680,15 @@ function SalesDesk({ owner }: { owner: string }) {
                         {labelText(period.stripe_invoice_status ?? "draft")}
                       </span>
                     )}
+                    {period.stripe_invoice_status === "draft" && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void mutate("finalize_overage_invoice", period.id)}
+                      >
+                        Finalize invoice for manual payment
+                      </Button>
+                    )}
                     {period.invoice_amount_cents !== 0 && (
                       <Button
                         variant="outline"
@@ -1056,6 +1067,9 @@ function PlanFields({
                 revise({ amountCents }),
               )}
               {number("Unit size", overage.unitSize, (unitSize) => revise({ unitSize }), 1)}
+              {number("Agreed invoice due days", overage.invoiceDueDays ?? 0, (days) =>
+                revise({ invoiceDueDays: days || undefined }),
+              )}
               <Button
                 type="button"
                 variant="outline"

@@ -4901,7 +4901,7 @@
       "order": 236,
       "filename": "20261202164000_enterprise_workspace_overages.sql",
       "timestamp": "20261202164000",
-      "sha256": "98d2d33826f68c3c1001c8b0390d868da68b69f1140d26052cb2b48d2d2d712b",
+      "sha256": "cd3a3d36162278bcc9bffacab1a2923c8d50f3b5cd1a0394b0a43ab763061816",
       "tables": ["enterprise_overage_periods"],
       "functions": ["reserve_enterprise_inference", "claim_enterprise_overage_invoice"],
       "destructive": false,

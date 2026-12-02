@@ -221,7 +221,7 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
           currency: "usd",
           auto_advance: false,
           collection_method: "send_invoice",
-          days_until_due: 30,
+          days_until_due: period.invoice_due_days,
           pending_invoice_items_behavior: "exclude",
           metadata: { kovaEnterpriseOveragePeriod: periodId, kovaEnterpriseRequest: requestId },
         },
@@ -239,8 +239,19 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
       .from("enterprise_overage_periods")
       .update({ stripe_invoice_id: invoice.id, stripe_invoice_status: invoice.status })
       .eq("id", periodId)
-      .is("stripe_invoice_id", null);
+      .is("stripe_invoice_id", null)
+      .select("stripe_invoice_id")
+      .maybeSingle();
     if (saved.error) throw statusError(503, "enterprise_overage_unavailable");
+    if (!saved.data) {
+      const recorded = await responses()
+        .from("enterprise_overage_periods")
+        .select("stripe_invoice_id")
+        .eq("id", periodId)
+        .maybeSingle();
+      if (recorded.error || recorded.data?.stripe_invoice_id !== invoice.id)
+        throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+    }
   }
   if (invoice.status !== "draft") {
     if (invoice.total !== amount)
@@ -270,6 +281,50 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
   }
   return { state: "draft" as const, invoiceId: invoice.id };
 }
+async function finalizeOverageInvoice(requestId: string, periodId: string) {
+  // Verify or repair the single contractual line before finalizing. Collection is
+  // manual through Stripe and finalization never attempts a payment or sends mail.
+  const draft = await draftOverageInvoice(requestId, periodId);
+  if (draft.state !== "draft" || !draft.invoiceId) return draft;
+  const stripe = createStripeClient(billingEnvironment());
+  const invoice = await stripe.invoices.retrieve(draft.invoiceId);
+  const { data: period, error } = await responses()
+    .from("enterprise_overage_periods")
+    .select("invoice_amount_cents,stripe_invoice_id")
+    .eq("request_id", requestId)
+    .eq("id", periodId)
+    .maybeSingle();
+  if (
+    error ||
+    !period ||
+    period.stripe_invoice_id !== invoice.id ||
+    invoice.total !== period.invoice_amount_cents ||
+    invoice.lines.has_more ||
+    invoice.lines.data.length !== 1 ||
+    invoice.lines.data[0].metadata?.kovaEnterpriseOveragePeriod !== periodId ||
+    invoice.lines.data[0].amount !== period.invoice_amount_cents
+  )
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+  const result =
+    invoice.status === "draft"
+      ? await stripe.invoices.finalizeInvoice(
+          invoice.id,
+          { auto_advance: false },
+          {
+            idempotencyKey: `kova-enterprise-overage-finalize:${periodId}`,
+          },
+        )
+      : invoice;
+  const saved = await responses()
+    .from("enterprise_overage_periods")
+    .update({ stripe_invoice_status: result.status })
+    .eq("id", periodId)
+    .eq("stripe_invoice_id", result.id)
+    .eq("stripe_invoice_status", "draft");
+  if (saved.error) throw statusError(503, "enterprise_overage_unavailable");
+  return { state: result.status, invoiceId: result.id };
+}
+
 export async function handleEnterpriseSales(request: Request) {
   const url = new URL(request.url);
   const proposal = url.searchParams.get("proposal");
@@ -411,6 +466,7 @@ export async function handleEnterpriseSales(request: Request) {
       ![
         "proposal",
         "draft_overage_invoice",
+        "finalize_overage_invoice",
         "note",
         "offer",
         "send_quote",
@@ -424,10 +480,14 @@ export async function handleEnterpriseSales(request: Request) {
       ].includes(action)
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
-    if (action === "draft_overage_invoice") {
+    if (action === "draft_overage_invoice" || action === "finalize_overage_invoice") {
       if (typeof body.periodId !== "string")
         return reply({ error: "enterprise_invalid_mutation" }, 400);
-      return reply({ overage: await draftOverageInvoice(requestId, body.periodId) });
+      const overage =
+        action === "finalize_overage_invoice"
+          ? await finalizeOverageInvoice(requestId, body.periodId)
+          : await draftOverageInvoice(requestId, body.periodId);
+      return reply({ overage });
     }
     const result = ["proposal", "amend_contract", "renew_contract"].includes(action)
       ? enterpriseOfferSchema.safeParse(body.plan)
@@ -445,16 +505,17 @@ export async function handleEnterpriseSales(request: Request) {
       action === "amend_contract" ||
       action === "renew_contract"
     ) {
-      const current = result?.success
-        ? result.data
-        : (
-            await responses()
-              .from("kova_enterprise_sales")
-              .select("plan")
-              .eq("request_id", requestId)
-              .maybeSingle()
-          ).data?.plan;
-      if (current && enterprisePlanSchema.safeParse(current).data?.overages.length)
+      let plan = result?.success ? result.data : null;
+      if (!plan) {
+        const stored = await responses()
+          .from("kova_enterprise_sales")
+          .select("plan")
+          .eq("request_id", requestId)
+          .maybeSingle();
+        if (stored.error) throw statusError(503, "enterprise_sales_unavailable");
+        plan = enterprisePlanSchema.safeParse(stored.data?.plan).data ?? null;
+      }
+      if (plan?.overages.length)
         return reply({ error: "enterprise_metering_requires_verified_recurring_billing" }, 409);
     }
     if (action === "offer" || action === "send_quote") {

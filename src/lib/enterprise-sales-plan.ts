@@ -78,6 +78,7 @@ export const enterprisePlanSchema = z
           allowance: z.enum(ENTERPRISE_OVERAGE_METRICS),
           amountCents: money,
           unitSize: z.number().int().min(1).max(1_000_000),
+          invoiceDueDays: z.number().int().min(1).max(365).optional(),
         }),
       )
       .max(40),
@@ -135,6 +136,7 @@ export function supportsEnterpriseOverage(plan: EnterprisePlan) {
     plan.overages.length === 1 &&
     plan.overages[0].allowance === "workspaceTokens" &&
     plan.overages[0].amountCents > 0 &&
+    plan.overages[0].invoiceDueDays !== undefined &&
     plan.entitlements.spendCapCents >= plan.overages[0].amountCents &&
     plan.interval === "month" &&
     plan.currency === "usd"
