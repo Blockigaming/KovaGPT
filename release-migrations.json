@@ -4859,7 +4859,7 @@
       "order": 234,
       "filename": "20261124110000_kova_enterprise_sales.sql",
       "timestamp": "20261124110000",
-      "sha256": "acc760ef0aa188f876be4b23ece3e2dff839b4ae2b28ff5938c7af3bfe78d85f",
+      "sha256": "79415680a2eb1060268cd85980484eefb8323d27cb937260ebd44dd9864afcce",
       "tables": [
         "kova_enterprise_sales",
         "kova_enterprise_sales_history",
@@ -4901,7 +4901,7 @@
       "order": 236,
       "filename": "20261202164000_enterprise_workspace_overages.sql",
       "timestamp": "20261202164000",
-      "sha256": "cd3a3d36162278bcc9bffacab1a2923c8d50f3b5cd1a0394b0a43ab763061816",
+      "sha256": "5e33e7d900270ea54866651b0d519beb80332b835d184959cae4bbe0b2f15763",
       "tables": ["enterprise_overage_periods"],
       "functions": ["reserve_enterprise_inference", "claim_enterprise_overage_invoice"],
       "destructive": false,

@@ -137,6 +137,9 @@ begin
     if current_row.checkout_id is distinct from p_payload->>'checkoutId'
       or current_row.stripe_environment is distinct from p_payload->>'environment'
       or (current_row.stripe_subscription_id is not null and current_row.stripe_subscription_id is distinct from p_payload->>'subscriptionId')
+      or (current_row.stripe_customer_id is not null and current_row.stripe_customer_id is distinct from p_payload->>'customerId')
+      or (p_payload->>'activeUntil') is null
+      or (p_payload->>'activeUntil')::timestamptz<=now()
       or coalesce(p_payload->>'subscriptionId','') !~ '^sub_[A-Za-z0-9_]+$'
       or coalesce(p_payload->>'customerId','') !~ '^cus_[A-Za-z0-9_]+$' then
       raise exception 'enterprise_sales_payment_binding' using errcode='42501';

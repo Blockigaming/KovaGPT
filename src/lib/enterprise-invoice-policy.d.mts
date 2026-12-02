@@ -1,0 +1,25 @@
+export function overageInvoiceMatches(
+  invoice: unknown,
+  period: unknown,
+  environment: "sandbox" | "live",
+): boolean;
+export function overageSendAllowed(
+  period: {
+    stripe_invoice_status: string | null;
+    stripe_send_accepted_at?: string | null;
+    invoice_send_requested_at?: string | null;
+  },
+  now?: number,
+): boolean;
+export function paidEnterprisePeriod(
+  invoice: unknown,
+  item: unknown,
+  expected: {
+    subscriptionId: string;
+    customerId: string;
+    currency: string;
+    amountCents: number;
+    livemode: boolean;
+  },
+  now?: number,
+): boolean;

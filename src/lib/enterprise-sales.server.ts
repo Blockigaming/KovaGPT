@@ -14,6 +14,11 @@ import {
 } from "./enterprise-sales-plan";
 import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./stripe.server";
 import { loose } from "./supabase-loose";
+import {
+  overageInvoiceMatches,
+  overageSendAllowed,
+  paidEnterprisePeriod,
+} from "./enterprise-invoice-policy.mjs";
 import { enterpriseBillingAllowed, type EnterpriseBillingSummary } from "./enterprise-billing-access";
 
 const responses = () => loose(supabaseAdmin);
@@ -326,6 +331,86 @@ async function finalizeOverageInvoice(requestId: string, periodId: string) {
   return { state: result.status, invoiceId: result.id };
 }
 
+async function sendOverageInvoice(requestId: string, periodId: string) {
+  if (!uuid.test(periodId) || process.env.KOVA_ENTERPRISE_METERING_ENABLED !== "true")
+    throw statusError(409, "enterprise_overage_unavailable");
+  const environment = billingEnvironment();
+  const db = responses();
+  const readPeriod = () =>
+    db
+      .from("enterprise_overage_periods")
+      .select("*")
+      .eq("request_id", requestId)
+      .eq("id", periodId)
+      .maybeSingle();
+  const result = await readPeriod();
+  if (result.error) throw statusError(503, "enterprise_overage_unavailable");
+  let period = result.data;
+  if (!period?.stripe_invoice_id || period.stripe_environment !== environment)
+    throw statusError(409, "enterprise_overage_unavailable");
+
+  const stripe = createStripeClient(environment);
+  const invoice = await stripe.invoices.retrieve(period.stripe_invoice_id);
+  if (!overageInvoiceMatches(invoice, period, environment))
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+  if (period.stripe_send_accepted_at)
+    return { state: invoice.status, invoiceId: invoice.id, sendAccepted: true };
+  if (invoice.status !== "open" || !overageSendAllowed(period))
+    throw statusError(409, "enterprise_overage_send_unavailable");
+
+  // Freeze the first attempt before contacting Stripe. A retry after the
+  // idempotency window must be reconciled rather than risking a second email.
+  if (!period.invoice_send_requested_at) {
+    const claim = await db
+      .from("enterprise_overage_periods")
+      .update({ invoice_send_requested_at: new Date().toISOString() })
+      .eq("id", periodId)
+      .eq("request_id", requestId)
+      .eq("stripe_invoice_id", invoice.id)
+      .eq("stripe_invoice_status", "open")
+      .is("invoice_send_requested_at", null)
+      .is("stripe_send_accepted_at", null)
+      .select("*")
+      .maybeSingle();
+    if (claim.error) throw statusError(503, "enterprise_overage_unavailable");
+    if (claim.data) period = claim.data;
+    else {
+      const current = await readPeriod();
+      if (current.error || !current.data)
+        throw statusError(503, "enterprise_overage_unavailable");
+      period = current.data;
+    }
+  }
+  if (period.stripe_send_accepted_at)
+    return { state: invoice.status, invoiceId: invoice.id, sendAccepted: true };
+  if (!overageSendAllowed(period))
+    throw statusError(409, "enterprise_overage_reconciliation_required");
+  const currentInvoice = await stripe.invoices.retrieve(invoice.id);
+  if (
+    currentInvoice.status !== "open" ||
+    !overageInvoiceMatches(currentInvoice, period, environment)
+  )
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+
+  // Sending a manual invoice is separate from collecting a payment.
+  const sent = await stripe.invoices.sendInvoice(
+    invoice.id,
+    {},
+    { idempotencyKey: `kova-enterprise-overage-send:${periodId}` },
+  );
+  if (!overageInvoiceMatches(sent, period, environment))
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+  const saved = await db
+    .from("enterprise_overage_periods")
+    .update({ stripe_send_accepted_at: new Date().toISOString() })
+    .eq("id", periodId)
+    .eq("request_id", requestId)
+    .eq("stripe_invoice_id", sent.id)
+    .is("stripe_send_accepted_at", null);
+  if (saved.error) throw statusError(503, "enterprise_overage_unavailable");
+  return { state: sent.status, invoiceId: sent.id, sendAccepted: true };
+}
+
 async function readOrganizationBilling(request: Request, organizationId: string) {
   if (request.method !== "GET")
     return reply({ error: "enterprise_billing_read_only" }, 405);
@@ -533,7 +618,9 @@ export async function handleEnterpriseSales(request: Request) {
             .limit(100),
           responses()
             .from("enterprise_overage_periods")
-            .select("id,period_end,invoice_amount_cents,stripe_invoice_id,stripe_invoice_status")
+            .select(
+              "id,period_end,invoice_amount_cents,stripe_invoice_id,stripe_invoice_status,invoice_send_requested_at,stripe_send_accepted_at",
+            )
             .eq("request_id", requestId)
             .lte("period_end", new Date().toISOString())
             .order("period_end", { ascending: false })
@@ -595,6 +682,7 @@ export async function handleEnterpriseSales(request: Request) {
         "proposal",
         "draft_overage_invoice",
         "finalize_overage_invoice",
+        "send_overage_invoice",
         "note",
         "offer",
         "send_quote",
@@ -608,13 +696,19 @@ export async function handleEnterpriseSales(request: Request) {
       ].includes(action)
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
-    if (action === "draft_overage_invoice" || action === "finalize_overage_invoice") {
+    if (
+      action === "draft_overage_invoice" ||
+      action === "finalize_overage_invoice" ||
+      action === "send_overage_invoice"
+    ) {
       if (typeof body.periodId !== "string")
         return reply({ error: "enterprise_invalid_mutation" }, 400);
       const overage =
-        action === "finalize_overage_invoice"
-          ? await finalizeOverageInvoice(requestId, body.periodId)
-          : await draftOverageInvoice(requestId, body.periodId);
+        action === "send_overage_invoice"
+          ? await sendOverageInvoice(requestId, body.periodId)
+          : action === "finalize_overage_invoice"
+            ? await finalizeOverageInvoice(requestId, body.periodId)
+            : await draftOverageInvoice(requestId, body.periodId);
       return reply({ overage });
     }
     const result = ["proposal", "amend_contract", "renew_contract"].includes(action)
@@ -719,6 +813,15 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
     (invoice.status === "paid" && invoice.amount_paid < period.invoice_amount_cents)
   )
     return true;
+  if (event.type === "invoice.sent" && period.invoice_send_requested_at) {
+    const delivered = await responses()
+      .from("enterprise_overage_periods")
+      .update({ stripe_send_accepted_at: new Date().toISOString() })
+      .eq("id", periodId)
+      .eq("stripe_invoice_id", invoice.id)
+      .is("stripe_send_accepted_at", null);
+    if (delivered.error) throw new Error("enterprise_overage_send_projection");
+  }
   const state = invoice.status;
   if (!state) return true;
   const priorStates =
@@ -794,9 +897,13 @@ export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, e
   const plan = enterprisePlanSchema.parse(row.plan);
   if (
     subscription.metadata?.kovaEnterpriseProposal !== proposal ||
+    subscription.metadata?.kovaEnterpriseRequest !== row.request_id ||
+    session.metadata?.kovaEnterpriseRequest !== row.request_id ||
     subscription.livemode !== session.livemode ||
     identityOf(subscription.customer) !== customerId ||
-    typeof customerId !== "string"
+    typeof customerId !== "string" ||
+    (row.stripe_customer_id && row.stripe_customer_id !== customerId) ||
+    (row.stripe_subscription_id && row.stripe_subscription_id !== subscriptionId)
   )
     return true;
   if (
@@ -825,9 +932,13 @@ export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, e
     items[0].price.unit_amount !== row.amount_cents ||
     items[0].price.currency !== plan.currency ||
     items[0].price.recurring?.interval !== plan.interval ||
-    !invoice ||
-    invoice.status !== "paid" ||
-    invoice.amount_paid < row.amount_cents
+    !paidEnterprisePeriod(invoice, items[0], {
+      subscriptionId,
+      customerId,
+      currency: plan.currency,
+      amountCents: row.amount_cents,
+      livemode: env === "live",
+    })
   )
     return true;
   if (!plan.autoRenew && !subscription.cancel_at) {

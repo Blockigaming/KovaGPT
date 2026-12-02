@@ -18,6 +18,9 @@ create table public.enterprise_overage_periods (
   stripe_invoice_id text unique,
   stripe_invoice_status text check(stripe_invoice_status in ('draft','open','paid','void','uncollectible')),
   stripe_paid_at timestamptz,
+  invoice_send_requested_at timestamptz,
+  stripe_send_accepted_at timestamptz,
+  check (stripe_send_accepted_at is null or invoice_send_requested_at is not null),
   unique(organization_id,period_end)
 );
 alter table public.enterprise_overage_periods enable row level security;

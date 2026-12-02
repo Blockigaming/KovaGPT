@@ -344,6 +344,8 @@ type SalesDetail = {
     invoice_amount_cents: number | null;
     stripe_invoice_id: string | null;
     stripe_invoice_status: string | null;
+    invoice_send_requested_at: string | null;
+    stripe_send_accepted_at: string | null;
   }>;
 };
 
@@ -688,6 +690,21 @@ function SalesDesk({ owner }: { owner: string }) {
                         onClick={() => void mutate("finalize_overage_invoice", period.id)}
                       >
                         Finalize invoice for manual payment
+                      </Button>
+                    )}
+                    {period.stripe_send_accepted_at && (
+                      <span>Invoice send accepted by Stripe</span>
+                    )}
+                    {period.stripe_invoice_status === "open" && !period.stripe_send_accepted_at && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm("Send this finalized invoice to the customer for manual payment?"))
+                            void mutate("send_overage_invoice", period.id);
+                        }}
+                      >
+                        {period.invoice_send_requested_at ? "Retry invoice delivery" : "Send invoice"}
                       </Button>
                     )}
                     {period.invoice_amount_cents !== 0 && (

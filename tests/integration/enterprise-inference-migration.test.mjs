@@ -251,4 +251,20 @@ test("accepted paid overages reserve against the spending cap and invoice only s
   assert.equal(first.invoice_amount_cents, 4);
   assert.equal(first.stripe_environment, "sandbox");
   assert.deepEqual((await claim()).rows[0].invoice, first);
+  assert.equal(first.invoice_send_requested_at, null);
+  assert.equal(first.stripe_send_accepted_at, null);
+  await assert.rejects(
+    db.query("update enterprise_overage_periods set stripe_send_accepted_at=now() where id=$1", [
+      period.id,
+    ]),
+    { code: "23514" },
+  );
+  await db.query(
+    "update enterprise_overage_periods set invoice_send_requested_at=now() where id=$1",
+    [period.id],
+  );
+  await db.query(
+    "update enterprise_overage_periods set stripe_send_accepted_at=now() where id=$1",
+    [period.id],
+  );
 });
