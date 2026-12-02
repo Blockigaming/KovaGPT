@@ -277,7 +277,7 @@ export async function shareChatImage(src: string, allowed: () => boolean) {
   }
 }
 
-import { applyImageEditStrokes, type ImageEditStroke } from "./image-edit-pixels";
+import type { ImageEditStroke } from "./image-edit-pixels";
 export type { ImageEditPoint, ImageEditStroke } from "./image-edit-pixels";
 
 export async function cutOutChatImage(src: string, tolerance: number, allowed: () => boolean) {
@@ -316,6 +316,8 @@ export async function downloadEditedChatImage(
   current(allowed);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the image.");
+  const { applyImageEditStrokes } = await import("./image-edit-pixels");
+  current(allowed);
   applyImageEditStrokes(context, strokes);
   let output = canvas;
   if (aspectRatio) {
