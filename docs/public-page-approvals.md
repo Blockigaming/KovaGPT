@@ -11,7 +11,8 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 005 — Terms of Service       | /terms           | Approved                         | Approved                 | Pending    |
 | 006 — Refund Policy          | /refund          | Approved                         | Approved                 | Pending    |
 | 007 — Legal and policies     | /legal           | Approved                         | Approved                 | Pending    |
-| 008 — KovaGPT homepage       | /                | Pending                          | Pending — current        | Pending    |
+| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)   | Pending    |
+| 009 — Product overview       | /overview        | Pending                          | Pending — current        | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -190,3 +191,7 @@ Owner requirement: all later website pages must remain in the single website rev
 - For developer/API surfaces, require real authenticated endpoints, scoped credentials, server-side entitlement enforcement, usage metering, documented error behavior, and end-to-end tests against safe test environments. Never expose credentials or claim a simulated response is a live integration.
 - Record visual approval separately from functional verification and production release. A successful mocked preview, payment simulation, or design approval is not proof of production operation. Explicit authorization and verified release gates are required before deployment.
 - Keep the existing application implementation workstream separate; coordinate dependencies without changing PR #800 from the website review.
+
+## Page 008 visual approval and Page 009 review
+
+On 2026-12-02 the owner explicitly approved the Page 008 design after reviewing the local source-based browser previews for candidate ff5dcd0, including desktop/mobile, light/dark, pricing, FAQ and controlled form states. This is visual approval only. Full application CI, live authentication, payment and email delivery, workplace entitlements, and complete interaction-combination verification remain pending. The isolated previews are not production or integration evidence. Preserve all previous approvals and the functional acceptance requirements. Following the main website order in the retained sitemap, Page 009 is Product overview at /overview. Its design and functionality remain unapproved. Continue solely in PR #806; do not modify PR #800 or deploy to production.
