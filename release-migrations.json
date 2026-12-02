@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 235,
-  "latest": "20261202151000_enterprise_developer_credits.sql",
+  "count": 237,
+  "latest": "20261202164600_enterprise_member_invitation_entitlement.sql",
   "migrations": [
     {
       "order": 1,
@@ -4896,6 +4896,39 @@
       "rls": ["enterprise_developer_credit_links", "enterprise_developer_credit_allocations"],
       "policies": [],
       "indexes": ["enterprise_developer_credit_period_idx"]
+    },
+    {
+      "order": 236,
+      "filename": "20261202164500_enterprise_scim_and_agent_entitlements.sql",
+      "timestamp": "20261202164500",
+      "sha256": "8088a0d7350200c1219b692390ce1fc5b7fd75f3d4e6b3db43fa0913e152be8b",
+      "tables": [],
+      "functions": [
+        "enterprise_scim_allowed",
+        "organization_scim_config_current",
+        "enforce_enterprise_scim_rotation",
+        "enforce_enterprise_agent_capacity"
+      ],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 237,
+      "filename": "20261202164600_enterprise_member_invitation_entitlement.sql",
+      "timestamp": "20261202164600",
+      "sha256": "fa359943ef7316af7b79cd2235a43ae8871146c6383a7a0f25c09adae159d148",
+      "tables": [],
+      "functions": ["enforce_enterprise_member_invitation"],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
     }
   ]
 }

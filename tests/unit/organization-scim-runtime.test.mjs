@@ -352,3 +352,91 @@ test("deleting a SCIM User removes group references and invalidates the old Grou
     await db.close();
   }
 });
+
+test("Enterprise SCIM and agent creation enforce negotiated permissions at the database boundary", async () => {
+  const { db, admin, rpc, service } = await fixture();
+  try {
+    // The isolated legacy SCIM fixture does not install the owned directory.
+    await db.exec(`create function kova_private.auth_account_available(uuid,boolean)
+      returns boolean language sql stable as $$select kova_private.organization_scim_actor_current($1)$$;
+      grant execute on function kova_private.auth_account_available(uuid,boolean) to service_role;`);
+    for (const name of [
+      "20261124102000_enterprise_workspace.sql",
+      "20261202164500_enterprise_scim_and_agent_entitlements.sql",
+      "20261202164600_enterprise_member_invitation_entitlement.sql",
+    ])
+      await db.exec(
+        await readFile(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8"),
+      );
+    assert.equal((await rpc("authorize")).organizationId, org);
+    const plan = (sso = true, workspaceAgents = 1) => ({
+      entitlements: {
+        features: { sso, workspaceAgents: true, workspaceAdministration: true },
+        administration: ["members", "resources"],
+        limits: { workspaceAgents },
+      },
+    });
+    await db.query(
+      "insert into enterprise_workspace_contracts(organization_id,seat_count,plan) values($1,5,$2)",
+      [org, plan(false)],
+    );
+    await assert.rejects(rpc("authorize"), /scim_unauthorized/);
+    await assert.rejects(
+      admin("rotate", { expectedRevision: 1, tokenHash: token }),
+      /enterprise_scim_not_entitled/,
+    );
+    await db.query("update enterprise_workspace_contracts set plan=$2 where organization_id=$1", [
+      org,
+      plan(),
+    ]);
+    assert.equal((await rpc("authorize")).organizationId, org);
+    const createAgent = (title) =>
+      service(
+        "select access_enterprise_workspace_resources($1,$2,'agent','create',null,null,$3,'Instructions') value",
+        [owner, org, title],
+      );
+    assert.ok((await createAgent("First")).id);
+    await assert.rejects(createAgent("Second"), /enterprise_workspace_agent_limit/);
+    await db.query("update enterprise_workspace_contracts set plan=$2 where organization_id=$1", [
+      org,
+      plan(true, 2),
+    ]);
+    assert.ok((await createAgent("Second")).id);
+    await db.query(
+      "update enterprise_workspace_contracts set state='suspended' where organization_id=$1",
+      [org],
+    );
+    await assert.rejects(rpc("authorize"), /scim_unauthorized/);
+    assert.equal((await admin("disable", { expectedRevision: 1 })).enabled, false);
+    const invite = () =>
+      service(
+        "insert into organization_invitations(organization_id,recipient_user_id,invited_by,role) values($1,$2,$3,'member') returning id value",
+        [org, member, owner],
+      );
+    await assert.rejects(invite(), /enterprise_member_invitations_not_entitled/);
+    await db.query(
+      "update enterprise_workspace_contracts set state='active' where organization_id=$1",
+      [org],
+    );
+    await assert.rejects(invite(), /enterprise_member_invitations_not_entitled/);
+    await db.query(
+      `update enterprise_workspace_contracts set plan=jsonb_set(plan,'{entitlements,features,memberInvitations}','true') where organization_id=$1`,
+      [org],
+    );
+    const invitation = await invite();
+    assert.ok(invitation);
+    await db.query(
+      `update enterprise_workspace_contracts set plan=jsonb_set(plan,'{entitlements,features,memberInvitations}','false') where organization_id=$1`,
+      [org],
+    );
+    const change = (state) =>
+      service("update organization_invitations set state=$2 where id=$1 returning state value", [
+        invitation,
+        state,
+      ]);
+    await assert.rejects(change("accepted"), /enterprise_member_invitations_not_entitled/);
+    assert.equal(await change("revoked"), "revoked");
+  } finally {
+    await db.close();
+  }
+});

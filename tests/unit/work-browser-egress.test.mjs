@@ -153,3 +153,23 @@ test("public HTTPS mode admits other public hosts but preserves DNS, TLS, write 
   });
   await assert.rejects(redirect.execute(input));
 });
+
+test("owner form submission carries cookie state through a same-origin redirect", async () => {
+  const cookies = ["session=private; Path=/; Secure; HttpOnly", "csrf=next; Path=/; Secure"];
+  const f = fixture({ status: 303, headers: { location: "/account", "set-cookie": cookies } });
+  const post = {
+    ...input,
+    method: "POST",
+    headers: { ...input.headers, "content-type": "application/x-www-form-urlencoded" },
+    bodyBase64: Buffer.from("code=synthetic").toString("base64"),
+  };
+  await assert.rejects(f.execute(post));
+  assert.equal(f.calls.length, 0);
+  const result = await f.execute(post, { allowWrites: true });
+  assert.equal(result.status, 303);
+  assert.equal(result.headers.location, "/account");
+  assert.equal(result.headers["set-cookie"], cookies.join("\n"));
+  assert.equal(f.calls[0].headers.cookie, "session=ephemeral");
+  const denied = fixture({ status: 303, headers: { location: "https://outside.invalid/" } });
+  await assert.rejects(denied.execute(post, { allowWrites: true }));
+});

@@ -257,3 +257,21 @@ test("initial authentication handoff exits before page evidence or a retained pr
   assert.match(handoff, /return \{[\s\S]*requiresSignIn: true/);
   assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
 });
+
+test("private sign-in allows only an owned same-origin form submission and keeps credentials out of URLs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /const ownerAuth = !loading && interactive.privateAuth && interactive.busy/);
+  assert.match(
+    source,
+    /interactive.privateInputPending && request.isNavigationRequest\(\) && method !== "POST"/,
+  );
+  assert.match(source, /request.frame\(\) !== interactive.page.mainFrame\(\)/);
+  assert.match(source, /requestHeaders.origin !== url.origin/);
+  assert.match(source, /allowWrites: Boolean\(ownerAuth && method === "POST"\)/);
+  assert.match(source, /new URL\(result.headers.location, request.url\(\)\).origin === url.origin/);
+  assert.match(source, /ownerAuth && result.headers\["set-cookie"\]/);
+});

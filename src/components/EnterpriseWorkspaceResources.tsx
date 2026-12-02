@@ -19,6 +19,8 @@ const labels: Record<ResourceKind, string> = {
 
 function message(error: unknown) {
   if (error instanceof OrganizationRequestError) {
+    if (error.code === "enterprise_workspace_agent_limit")
+      return "This workspace has reached its negotiated agent limit.";
     if (error.status === 409)
       return "The collection is full or this resource has changed. Reload before editing.";
     if (error.status === 403) return "This workspace no longer permits access to this resource.";

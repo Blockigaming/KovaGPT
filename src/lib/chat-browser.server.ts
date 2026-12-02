@@ -312,7 +312,7 @@ async function openChatBrowser(
         signal.throwIfAborted();
         if (ownerAuth && method === "POST") interactive.privateInputPending = false;
         const redirected =
-          ownerAuth &&
+          (method === "GET" || method === "HEAD" || ownerAuth) &&
           [301, 302, 303, 307, 308].includes(result.status) &&
           result.headers.location &&
           new URL(result.headers.location, request.url()).origin === url.origin;
@@ -688,6 +688,7 @@ async function controlLocalChatBrowser(
           );
         }
         const options = { waitUntil: "domcontentloaded" as const, timeout: 4500 };
+        current.privateInputPending = false;
         if (action.kind === "navigate") await page.goto(destination.href, options);
         else if (action.kind === "reload") await page.reload(options);
         else if (action.kind === "back") await page.goBack(options);

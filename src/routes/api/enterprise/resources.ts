@@ -29,7 +29,7 @@ type WorkspaceRpc = {
   ) => {
     abortSignal: (signal: AbortSignal) => PromiseLike<{
       data: unknown;
-      error: { code: string } | null;
+      error: { code: string; message?: string } | null;
     }>;
   };
 };
@@ -86,6 +86,11 @@ async function access(request: Request) {
       })
       .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
     if (!result.error && result.data && typeof result.data === "object") return json(result.data);
+    if (
+      result.error?.code === "54000" &&
+      result.error.message === "enterprise_workspace_agent_limit"
+    )
+      return json({ error: "enterprise_workspace_agent_limit" }, 409);
     const [status, error] = codes[result.error?.code ?? ""] ?? [
       503,
       "enterprise_resource_unavailable",
