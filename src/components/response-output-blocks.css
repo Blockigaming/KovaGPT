@@ -604,16 +604,30 @@ body .prose-chat .kova-table-scroll:focus-visible {
   display: none;
 }
 .kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
+  --kova-code-action-size: 36px;
+  --kova-code-icon-size: 18px;
+  gap: 6px;
+  padding-inline-end: 8px;
   flex-wrap: nowrap;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-output-header {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-output-header > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button {
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: var(--kova-code-action-size);
+  height: var(--kova-code-action-size);
+  min-width: var(--kova-code-action-size);
+  min-height: var(--kova-code-action-size);
   padding: 0;
   border-radius: 8px;
   color: var(--muted-foreground);
@@ -624,10 +638,19 @@ body .prose-chat .kova-table-scroll:focus-visible {
   background: var(--accent);
   color: var(--foreground);
 }
-@media (pointer: coarse) {
-  .kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button {
-    width: 44px;
-    height: 44px;
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button > svg {
+  width: var(--kova-code-icon-size);
+  height: var(--kova-code-icon-size);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
+    --kova-code-action-size: 44px;
+    --kova-code-icon-size: 16px;
+    gap: 4px;
+    padding-inline-end: 4px;
+  }
+  .kova-response-output[data-output-kind="code"] .kova-response-output-header {
+    padding-inline: 8px 2px;
   }
 }
 .kova-response-copy-error {

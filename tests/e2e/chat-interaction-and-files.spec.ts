@@ -255,12 +255,33 @@ for (const theme of ["light", "dark"] as const) {
     await expect(actions).toHaveCount(4);
     await box.getByRole("button", { name: "Wrap lines", exact: true }).click();
     await expect(box.locator(".kova-code")).toHaveAttribute("data-wrap", "true");
-    const sizes = await actions.evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const { width, height, y } = button.getBoundingClientRect();
-        return { width, height, y };
-      }),
-    );
+    const { sizes, gaps, icons, fits } = await actions.evaluateAll((buttons) => {
+      const edges = buttons.map((button) => button.getBoundingClientRect());
+      const panel = buttons[0].parentElement!.getBoundingClientRect();
+      const header = buttons[0]
+        .closest(".kova-response-output")!
+        .querySelector("header")!
+        .getBoundingClientRect();
+      return {
+        sizes: edges.map(({ width, height, y }) => ({ width, height, y })),
+        gaps: edges.slice(1).map((edge, index) => edge.left - edges[index].right),
+        icons: buttons.map((button) => {
+          const { width, height } = button.querySelector("svg")!.getBoundingClientRect();
+          return [width, height];
+        }),
+        fits: edges.every(
+          (edge) =>
+            edge.top >= header.top &&
+            edge.bottom <= header.bottom &&
+            edge.left >= panel.left &&
+            edge.right <= panel.right,
+        ),
+      };
+    });
+    expect(fits).toBe(true);
+    expect(icons).toEqual(Array.from({ length: 4 }, () => (desktop ? [18, 18] : [16, 16])));
+    expect(gaps.every((gap) => gap >= 4 && gap <= 10)).toBe(true);
+    if (!desktop) expect(sizes[0].width).toBeGreaterThanOrEqual(44);
     expect(
       sizes.every(
         (size) => size.width === size.height && JSON.stringify(size) === JSON.stringify(sizes[0]),
