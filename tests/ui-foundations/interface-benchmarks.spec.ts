@@ -115,7 +115,7 @@ for (const width of [320, 390, 768, 1440]) {
         theme,
       );
       const hero = page.getByRole("heading", { level: 1 });
-      await expect(hero).toHaveText("Chat, learn and create in KovaGPT.");
+      await expect(hero).toHaveText("One AI workspace. Endless possibilities.");
       await expect(hero).toHaveCSS("font-weight", "600");
       await expect(page.locator(".public-hero")).toHaveAttribute(
         "data-ui-reference",

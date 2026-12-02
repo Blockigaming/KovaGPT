@@ -2060,7 +2060,20 @@ for (const theme of ["light", "dark"] as const) {
         const hrefs = await actions.evaluateAll((nodes) =>
           nodes.map((node) => (node as HTMLAnchorElement).getAttribute("href") ?? ""),
         );
-        expect(hrefs).toHaveLength(19);
+        expect(hrefs).toHaveLength(47);
+        const products = main.locator(".public-product-card");
+        await expect(products).toHaveCount(8);
+        for (const product of await products.all()) {
+          await expect(product.getByText("Illustrative preview", { exact: true })).toBeVisible();
+          const name = await product.getAttribute("data-product");
+          await capture("product-" + name, product, "actual-browser", "element");
+        }
+        await capture(
+          "organization-suite",
+          main.locator(".public-organization-suite"),
+          "actual-browser",
+          "element",
+        );
         for (const [index, href] of hrefs.entries()) {
           expect(href.startsWith("/") && !href.startsWith("//")).toBe(true);
           const target = actions.nth(index);

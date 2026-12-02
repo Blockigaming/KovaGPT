@@ -1118,3 +1118,199 @@
     transition: none;
   }
 }
+
+/* Product-led overview: editorial product gallery, independent of support and legal surfaces. */
+[data-public-shell] .public-overview .public-product-suite {
+  padding-block: var(--public-section-space);
+}
+[data-public-shell] .public-overview .public-product-grid,
+[data-public-shell] .public-overview .public-organization-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+[data-public-shell] .public-overview .public-product-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: var(--muted);
+}
+[data-public-shell] .public-overview .public-product-preview {
+  display: grid;
+  align-items: center;
+  min-height: 286px;
+  padding: clamp(22px, 3vw, 40px);
+  background: var(--overview-blue);
+}
+[data-public-shell] .public-overview .public-product-card:is([data-product="research"], [data-product="workspace"]) .public-product-preview {
+  background: var(--overview-mint);
+}
+[data-public-shell] .public-overview .public-product-card:is([data-product="create"], [data-product="voice"]) .public-product-preview {
+  background: var(--overview-sand);
+}
+[data-public-shell] .public-overview .public-product-card:is([data-product="work"], [data-product="api"]) .public-product-preview {
+  background: color-mix(in srgb, #867ac7 20%, var(--background));
+}
+[data-public-shell] .public-overview .public-product-window {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--background);
+}
+[data-public-shell] .public-overview .public-product-window-label,
+[data-public-shell] .public-overview .public-product-window > p {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+[data-public-shell] .public-overview .public-product-window > strong {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+[data-public-shell] .public-overview .public-product-preview-rows {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+[data-public-shell] .public-overview .public-product-preview-rows li {
+  border-radius: 9px;
+  background: var(--muted);
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+[data-public-shell] .public-overview .public-creative-study {
+  position: relative;
+  display: flex;
+  min-height: 76px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #c4d8e7;
+  align-items: center;
+  justify-content: center;
+}
+[data-public-shell] .public-overview .public-creative-study span {
+  width: 68px;
+  height: 68px;
+  margin: 0 -6px;
+  border-radius: 50%;
+  background: #5279ae;
+}
+[data-public-shell] .public-overview .public-creative-study span:nth-child(2) {
+  background: #d69b66;
+  border-radius: 9px;
+  transform: rotate(-16deg);
+}
+[data-public-shell] .public-overview .public-creative-study span:nth-child(3) {
+  background: #739a8b;
+  border-radius: 50% 50% 8px 8px;
+}
+[data-public-shell] .public-overview .public-voice-wave {
+  display: flex;
+  min-height: 80px;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-public-shell] .public-overview .public-voice-wave span {
+  width: 5px;
+  border-radius: 99px;
+  background: var(--foreground);
+  opacity: 0.72;
+}
+[data-public-shell] .public-overview .public-product-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(22px, 3vw, 32px);
+}
+[data-public-shell] .public-overview .public-product-name {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+}
+[data-public-shell] .public-overview .public-product-copy h3,
+[data-public-shell] .public-overview .public-organization-grid h3 {
+  font-size: clamp(25px, 2.8vw, 37px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  font-weight: 500;
+  text-wrap: balance;
+  margin: 0;
+}
+[data-public-shell] .public-overview .public-product-copy > p:not(.public-product-name),
+[data-public-shell] .public-overview .public-organization-grid article > p:not(.public-product-name) {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0;
+}
+[data-public-shell] .public-overview .public-product-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: auto;
+}
+[data-public-shell] .public-overview .public-product-links .public-action {
+  background: var(--background);
+  font-size: 13px;
+  padding-inline: 14px;
+  min-height: 44px;
+}
+[data-public-shell] .public-overview .public-product-links .public-action:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--foreground) 11%, var(--background));
+}
+[data-public-shell] .public-overview .public-organization-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--muted);
+  padding: clamp(24px, 4vw, 46px);
+}
+[data-public-shell] .public-overview .public-organization-grid article .public-action.is-secondary {
+  background: var(--background);
+}
+[data-public-shell] .public-overview .public-organization-grid article:last-child {
+  background: var(--overview-blue);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview .public-product-grid,
+  [data-public-shell] .public-overview .public-organization-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  [data-public-shell] .public-overview .public-product-card,
+  [data-public-shell] .public-overview .public-organization-grid article {
+    border-radius: 22px;
+  }
+  [data-public-shell] .public-overview .public-product-preview {
+    min-height: 0;
+    padding: 16px;
+  }
+  [data-public-shell] .public-overview .public-product-window {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  [data-public-shell] .public-overview .public-product-copy {
+    padding: 22px;
+  }
+}

@@ -44,8 +44,61 @@ test("overview example selection updates the response and exposes a single selec
       (action) => action.props.to === "/" && text(action) === "Start your own conversation",
     ),
   );
-  assert.equal(actions.filter((action) => action.props.to.startsWith("/features/")).length, 11);
-  assert.ok(actions.some((action) => action.props.to === "/connections"));
+  assert.equal(actions.length, 47);
+  const productCards = elements(tree, (node) => node.props.className === "public-product-card");
+  assert.deepEqual(
+    Array.from(productCards, (card) => card.props["data-product"]),
+    ["models", "research", "create", "work", "voice", "workspace", "connections", "api"],
+  );
+  for (const destination of [
+    "/features/chat",
+    "/features/reasoning",
+    "/gpts",
+    "/features/search",
+    "/features/research",
+    "/study-assistant",
+    "/academy",
+    "/features/images",
+    "/features/files",
+    "/writing",
+    "/document-analysis",
+    "/translation",
+    "/features/agents",
+    "/features/cloud-browser",
+    "/features/scheduled-tasks",
+    "/features/code",
+    "/code-helper",
+    "/features/voice",
+    "/features/mobile",
+    "/downloads",
+    "/features/projects",
+    "/features/library",
+    "/features/memory",
+    "/features/personalization",
+    "/features/temporary-chats",
+    "/features/shared-chats",
+    "/connections",
+    "/features/connections",
+    "/developers",
+    "/developers/docs",
+    "/developers/models",
+    "/developers/quickstart",
+    "/developers/responses",
+    "/developers/images",
+    "/developers/rate-limits",
+    "/business",
+    "/team",
+    "/business/enterprise",
+    "/pricing",
+    "/consumer-privacy",
+    "/features/security",
+    "/data-controls",
+  ]) {
+    assert.ok(actions.some((action) => action.props.to === destination), destination);
+  }
+  assert.match(text(tree), /Not a live request/);
+  assert.match(text(tree), /No actions executed/);
+  assert.match(text(tree), /No audio playing/);
   assert.equal(
     elements(tree, (node) => node.props.className === "public-example-composer").length,
     0,
