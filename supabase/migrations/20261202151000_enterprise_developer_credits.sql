@@ -74,7 +74,8 @@ begin
       where k.id=p_key and k.enabled and k.revoked_at is null and k.expires_at>now()
         and m.role='owner' and m.revoked_at is null and c.state='active' and s.state='active'
         and c.valid_until>now() and s.active_until>now() and s.active_until=c.valid_until
-        and s.stripe_subscription_id is not null and c.plan#>>'{entitlements,creditReset}'='monthly'
+        and s.stripe_subscription_id is not null and s.stripe_environment='live'
+        and c.plan->>'interval'='month' and c.plan->>'currency'='usd' and c.plan#>>'{entitlements,creditReset}'='monthly'
         and jsonb_typeof(c.plan#>'{entitlements,apiCredits}')='number'
       for share of c,o,m;
     if allowance > 0 then
@@ -120,7 +121,8 @@ begin
     where a.request_id=p_request and
       c.state='active' and s.state='active' and o.state='active'
         and c.valid_until=a.period_end and s.active_until=a.period_end and a.period_end>now()
-        and s.stripe_subscription_id is not null
+        and s.stripe_subscription_id is not null and s.stripe_environment='live'
+        and c.plan->>'interval'='month' and c.plan->>'currency'='usd'
         and exists(select 1 from public.organization_members m
           where m.organization_id=l.organization_id and m.user_id=d.owner_id
             and m.role='owner' and m.revoked_at is null)
@@ -134,7 +136,8 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'accountId', l.account_id, 'organizationId', l.organization_id, 'periodEnd', s.active_until,
     'available', case when c.state='active' and s.state='active' and c.valid_until=s.active_until
-      and c.valid_until>now() and s.stripe_subscription_id is not null
+      and c.valid_until>now() and s.stripe_subscription_id is not null and s.stripe_environment='live'
+        and c.plan->>'interval'='month' and c.plan->>'currency'='usd'
       and c.plan#>>'{entitlements,creditReset}'='monthly'
       and jsonb_typeof(c.plan#>'{entitlements,apiCredits}')='number' then
       greatest((c.plan#>>'{entitlements,apiCredits}')::numeric/100-coalesce((
