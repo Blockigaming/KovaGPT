@@ -5,6 +5,7 @@ import { createStripeClient } from "./stripe.server";
 import {
   findTeamSubscriptionPrice,
   validateTeamSubscriptionPrice,
+  type TeamCheckoutConfig,
 } from "./team-billing-policy.mjs";
 
 export async function teamRpc(name: string, args: Record<string, unknown>) {
@@ -33,7 +34,7 @@ export type TeamRow = {
   premium_seats: number;
   paid_until: string | null;
   checkout_generation: string;
-  checkout_config: { standard: number; premium: number; interval: "month" | "year" } | null;
+  checkout_config: TeamCheckoutConfig | null;
   checkout_session: string | null;
   checkout_started_at: string;
 };

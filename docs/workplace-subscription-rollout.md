@@ -35,3 +35,25 @@ Enterprise: custom written agreement. Proposed recurring API-credit allocation i
 ## Credit runtime acceptance
 
 Reuse developer billing rather than an unrestricted second balance. Link verified contract and signed paid-invoice event to the exact organization/developer account; freeze the monthly period and allocation; enforce unique grants per period; prohibit reservations at or after expiry; spend included credits before purchased balances; preserve in-flight holds after expiry; make settlement and expiry atomic/idempotent; never return released expired credit to spendable balance; reconcile verified refund/cancellation/risk events. Test concurrent settlement, duplicate events, expiry boundaries, tenant isolation, plan changes, unpaid invoices and provider failures. No live grant or spending authorization is implied by quote validation.
+
+## December 2 billing configuration and checkout invitations
+
+The live Stripe catalog now contains active price `price_1UiEUmAEZlsb6DBYdTOpmoMZ`, with lookup key
+`kova_business_standard_monthly`, USD 2,000 cents, monthly licensed quantity, per-unit billing,
+and tax-exclusive behavior matching the legacy Standard price. The existing product and both
+legacy prices remain intact. No customer payment or subscription modification was made.
+
+Business buyers select invitee email addresses and seat types before checkout. The server
+validates capacity including the owner seat, rejects duplicates and the owner's email, and stores
+the normalized selection in the existing immutable checkout-generation record. The owner can
+confirm delivery after the exact live, completed, paid subscription checkout is verified.
+The prepaid-only invitation action cannot initiate a Stripe quantity increase. No invitee is
+charged for accepting. Personal subscription checkout is unchanged.
+
+Enterprise negotiations and workspace activation are implemented in the existing PR #800
+sales pipeline. Preserve its stored requests, fixed developer mailbox, explicit owner quote
+approval, verified customer acceptance and paid-invoice activation. Do not create a parallel
+sales database or duplicate enterprise endpoint. A custom workspace subscription includes
+member invitations within its agreed capacity without separate per-member charges. The existing
+100-member Enterprise contract cap, monthly credit enforcement and remaining workplace security
+requirements need additional integrated verification. No actual customer offer has been sent.

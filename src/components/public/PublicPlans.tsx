@@ -174,8 +174,8 @@ export function PublicPlans() {
               </li>
             </ul>
             <p className="public-business-copy">
-              The new monthly price requires billing configuration before checkout. Additional
-              workspace capabilities are subject to implementation and verification.
+              Choose seats and member email addresses before payment. Additional workspace
+              capabilities are subject to implementation and verification.
             </p>
             <details className="public-workplace-scope">
               <summary>Planned Business capabilities</summary>
@@ -190,7 +190,11 @@ export function PublicPlans() {
             <h3>Enterprise</h3>
             <p className="public-plan-description">For organization-wide deployment</p>
             <div className="public-plan-price">Custom pricing</div>
-            <p className="public-plan-period">Scoped commercial agreement</p>
+            <p className="public-plan-period">One agreed workspace subscription</p>
+            <p className="public-business-copy">
+              Invite members within your contracted workspace capacity at no additional per-member
+              charge once the agreement and workspace are active.
+            </p>
             <button
               type="button"
               className="public-plan-action public-primary"

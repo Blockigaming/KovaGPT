@@ -166,6 +166,20 @@ test("Business purchase offers the exact annual and monthly prices with a concre
   await expect(total).toContainText(/\$1,680(?:\.00)?\s*\/ year/);
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("month");
   await expect(total).toContainText(/\$165(?:\.00)?\s*\/ month/);
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Member 1 email", exact: true })
+    .fill("member@example.invalid");
+  await page
+    .getByRole("combobox", { name: "Member 1 seat", exact: true })
+    .selectOption("standard");
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Member 2 email", exact: true })
+    .fill("premium@example.invalid");
+  await page.getByRole("combobox", { name: "Member 2 seat", exact: true }).selectOption("premium");
+  await expect(page.getByRole("button", { name: "Add member", exact: true })).toBeDisabled();
+  await expect(total).toContainText(/\$165(?:\.00)?\s*\/ month/);
   await expect(
     page.getByRole("button", { name: "Continue to Business payment", exact: true }),
   ).toBeEnabled();

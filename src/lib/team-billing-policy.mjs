@@ -60,3 +60,54 @@ export function teamCheckoutUrl(value) {
     throw new Error("Secure checkout is unavailable.");
   return url.href;
 }
+
+/** Invitation addresses are part of the immutable, owner-approved checkout. */
+export function validateTeamCheckoutConfig(value, ownerEmail = "") {
+  const selection = validateTeamSelection(value);
+  const input = value.invitees ?? [];
+  if (!Array.isArray(input) || input.length > 149) throw new Error("Invalid invitation list.");
+  const ownerSeat = selection.standard > 0 ? "standard" : "premium";
+  const used = { standard: 0, premium: 0 };
+  used[ownerSeat]++;
+  const addresses = new Set();
+  const invitees = input.map((entry) => {
+    const email = typeof entry?.email === "string" ? entry.email.trim().toLowerCase() : "";
+    const seat = entry?.seat;
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/u.test(email) ||
+      !["standard", "premium"].includes(seat) ||
+      addresses.has(email) ||
+      email === ownerEmail.trim().toLowerCase()
+    )
+      throw new Error("Enter a different, valid email for each invited member.");
+    addresses.add(email);
+    used[seat]++;
+    if (used[seat] > selection[seat])
+      throw new Error("Choose enough seats for your invitations, including your own.");
+    return { email, seat };
+  });
+  invitees.sort((a, b) => a.email.localeCompare(b.email));
+  return { ...selection, ...(invitees.length ? { invitees } : {}) };
+}
+
+/** Only a verified, paid checkout for this exact workspace can release its invites. */
+export function paidTeamCheckoutMatches(team, session, now = Date.now()) {
+  return Boolean(
+    team &&
+      session &&
+      !team.billing_hold &&
+      team.status === "active" &&
+      Date.parse(team.paid_until) > now &&
+      team.subscription_id &&
+      team.checkout_session === session.id &&
+      session.livemode === true &&
+      session.mode === "subscription" &&
+      session.status === "complete" &&
+      session.payment_status === "paid" &&
+      session.customer === team.customer_id &&
+      session.subscription === team.subscription_id &&
+      session.client_reference_id === team.checkout_generation,
+  );
+}

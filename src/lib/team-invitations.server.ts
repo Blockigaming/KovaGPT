@@ -66,6 +66,7 @@ export async function quoteTeamEmailInvitation(
   team: TeamRow,
   email: string,
   seat: "standard" | "premium",
+  prepaidOnly = false,
 ) {
   requireEmailDelivery();
   const body = renderTeamInvitation({ teamName: team.name, email, seat });
@@ -76,6 +77,8 @@ export async function quoteTeamEmailInvitation(
     p_seat: seat,
     p_body: body,
   })) as TeamEmailInvitation;
+  if (prepaidOnly && invite.needs_seat)
+    throw new Error("No included seat is available. No additional payment was started.");
   if (invite.state !== "draft") return { id: invite.id, state: invite.state, quote: invite.quote };
   if (invite.quote) return { id: invite.id, state: invite.state, quote: invite.quote };
   const stripe = createStripeClient("live");
@@ -203,15 +206,21 @@ export async function settleEmailInvitation(
   const latest = await inviteRow(invite.id);
   return { ready: result.ready, paymentUrl: result.paymentUrl, emailSent: !!latest.mail_sent_at };
 }
-export async function sendTeamEmailInvitation(actor: string, id: string) {
+export async function sendTeamEmailInvitation(actor: string, id: string, prepaidOnly = false) {
   requireEmailDelivery();
+  if (prepaidOnly) {
+    const saved = await inviteRow(id);
+    const team = await readTeam(saved.team_id);
+    if (team.owner_id !== actor || saved.needs_seat)
+      throw new Error("An included seat could not be confirmed. No payment was started.");
+  }
   const invite = (await teamRpc("claim_team_email_invitation", {
     p_actor: actor,
     p_id: id,
   })) as TeamEmailInvitation;
   const team = await readTeam(invite.team_id);
   if (team.owner_id !== actor) throw new Error("Only the team owner can send invitations.");
-  return settleEmailInvitation(team, invite, true);
+  return settleEmailInvitation(team, invite, !prepaidOnly);
 }
 export async function reconcileTeamEmailInvitations(team: TeamRow) {
   const result = await db()
@@ -227,6 +236,34 @@ export async function reconcileTeamEmailInvitations(team: TeamRow) {
   for (const row of result.data ?? [])
     await settleEmailInvitation(team, row as TeamEmailInvitation);
 }
+/** Only called for the verified owner; never exposes saved email addresses to members. */
+export async function checkoutInviteeStatuses(team: TeamRow) {
+  const invitees = team.checkout_config?.invitees ?? [];
+  if (!invitees.length) return [];
+  if (!team.subscription_id)
+    return invitees.map((invite) => ({ ...invite, state: "pending_payment" }));
+  const result = await db()
+    .from("team_email_invitations")
+    .select("email,seat,state,created_at")
+    .eq("team_id", team.id)
+    .eq("subscription_id", team.subscription_id)
+    .gte("created_at", team.checkout_started_at)
+    .in(
+      "email",
+      invitees.map((invite) => invite.email),
+    )
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (result.error) throw new Error("Checkout invitations could not be loaded.");
+  return invitees.map((invite) => ({
+    ...invite,
+    state:
+      result.data?.find((row: { email: string; seat: string; state: string }) =>
+        row.email === invite.email && row.seat === invite.seat,
+      )?.state ?? "ready",
+  }));
+}
+
 export async function ownedEmailInvitations(teamId: string) {
   const result = await db()
     .from("team_email_invitations")

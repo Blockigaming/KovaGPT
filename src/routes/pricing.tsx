@@ -406,8 +406,8 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             ))}
           </div>
           <p className="text-left text-sm text-muted-foreground">
-            Buy seats, invite verified accounts, and manage billing in your Business workspace. The
-            new Standard monthly price requires billing configuration before checkout.
+            Choose seats and member email addresses at checkout, then manage invitations and
+            billing in your Business workspace.
           </p>
           <OrganizationTopics topics={teamTopics} />
           <Link
@@ -427,6 +427,7 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             <p className="text-lg font-semibold">Custom pricing</p>
             <p className="mt-2 text-sm text-muted-foreground">{ENTERPRISE_API_CREDIT_COPY}</p>
             <p className="mt-2 text-sm text-muted-foreground">
+              One agreed workspace price includes member invitations within the contracted capacity.
               Everything planned for Business, plus the Enterprise scope below.
             </p>
           </div>
