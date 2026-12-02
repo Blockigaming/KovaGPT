@@ -26,6 +26,7 @@ export function BrowserWorkspace({
   const host =
     typeof document === "undefined" ? null : document.getElementById("kova-browser-workspace");
   const [expanded, setExpanded] = useState(false);
+  const PanelIcon = expanded ? PanelRightOpen : Maximize2;
   useLayoutEffect(() => {
     const workspace = host?.parentElement;
     if (!workspace) return;
@@ -41,8 +42,7 @@ export function BrowserWorkspace({
       // A mobile or expanded browser occupies the whole workspace.
       if (desktop.matches && !expanded) return;
       background = Array.from(workspace.children).filter(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node !== host && !node.inert,
+        (node): node is HTMLElement => node instanceof HTMLElement && node !== host && !node.inert,
       );
       for (const node of background) node.inert = true;
     };
@@ -92,11 +92,7 @@ export function BrowserWorkspace({
                 aria-pressed={expanded}
                 onClick={() => setExpanded((value) => !value)}
               >
-                {expanded ? (
-                  <PanelRightOpen aria-hidden="true" />
-                ) : (
-                  <Maximize2 aria-hidden="true" />
-                )}
+                <PanelIcon aria-hidden="true" />
               </button>
               <Dialog.Close
                 type="button"

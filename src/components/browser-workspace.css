@@ -240,7 +240,7 @@
   flex: none;
 }
 
-.kova-assistant > .kova-browser-workspace-slot [data-overlay-header] > .kova-browser-workspace-header {
+.kova-browser-workspace[data-overlay-header] > .kova-browser-workspace-header {
   position: relative;
   inset: auto;
   min-block-size: 56px;
@@ -248,8 +248,8 @@
   pointer-events: auto;
 }
 
-.kova-assistant .kova-browser-workspace[data-overlay-header] > .kova-browser-workspace-header
-  :is(.kova-browser-workspace-title, .kova-browser-workspace-actions) {
+.kova-browser-workspace[data-overlay-header] .kova-browser-workspace-title,
+.kova-browser-workspace[data-overlay-header] .kova-browser-workspace-actions {
   padding: 0;
   border: 0;
   border-radius: 0;

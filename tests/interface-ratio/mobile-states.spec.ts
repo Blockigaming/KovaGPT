@@ -608,9 +608,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("browser handoff docks on desktop and covers the mobile workspace", async ({
-  page,
-}) => {
+test("browser handoff docks on desktop and covers the mobile workspace", async ({ page }) => {
   const viewport = page.viewportSize()!;
   await fixture(page, "dark", true, false, "plus");
   await page.route("**/api/chat", (route) => {
@@ -689,11 +687,13 @@ test("browser handoff docks on desktop and covers the mobile workspace", async (
   if (viewport.width >= 1024) {
     const conversation = page.locator("main.kova-chat-main");
     await expect(conversation).not.toHaveAttribute("inert", "");
-    await expect.poll(async () => {
-      const chat = (await conversation.boundingBox())!;
-      const panel = (await dialog.boundingBox())!;
-      return Math.abs(chat.x + chat.width - panel.x);
-    }).toBeLessThanOrEqual(2);
+    await expect
+      .poll(async () => {
+        const chat = (await conversation.boundingBox())!;
+        const panel = (await dialog.boundingBox())!;
+        return Math.abs(chat.x + chat.width - panel.x);
+      })
+      .toBeLessThanOrEqual(2);
     const expand = dialog.getByRole("button", { name: "Expand browser panel" });
     await expand.click();
     await expect(dialog.getByRole("button", { name: "Restore browser panel" })).toBeVisible();
