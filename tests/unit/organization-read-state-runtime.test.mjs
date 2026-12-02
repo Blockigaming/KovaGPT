@@ -82,6 +82,10 @@ function fixture() {
       },
       "@/components/ui/input": { Input: "Input" },
       "@/components/OrganizationScimControls": { OrganizationScimControls: "ScimControls" },
+      "@/components/EnterpriseWorkspaceChat": { EnterpriseWorkspaceChat: "EnterpriseWorkspaceChat" },
+      "@/components/EnterpriseWorkspaceResources": {
+        EnterpriseWorkspaceResources: "EnterpriseWorkspaceResources",
+      },
       "@/lib/dialog-return-focus": loadUiModule("src/lib/dialog-return-focus.ts", {}, { window }),
       "@/lib/organization-client": {
         ...client,

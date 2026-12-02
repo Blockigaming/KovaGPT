@@ -18,10 +18,14 @@ function fixture({
   publicOrigin = "https://kovagpt.com",
   claimed = true,
   attempted = 0,
+  teamAttempted = 1,
+  enterpriseAttempted = 1,
 } = {}) {
   const calls = [],
     exports = {};
   const invitationCalls = [];
+  const enterpriseCalls = [];
+  const quoteCalls = [];
   const modules = {
     "@tanstack/react-router": {
       createFileRoute: (path) => {
@@ -36,7 +40,7 @@ function fixture({
     "@/lib/kova-email-worker.server.mjs": {
       productionEmailWorkerConfiguration: () => {
         if (!enabled) throw new Error("private config");
-        return { publicOrigin };
+        return { publicOrigin, resendKey: "synthetic-resend-fixture" };
       },
       runProductionEmailWorker: async (run) => {
         calls.push(run);
@@ -48,6 +52,18 @@ function fixture({
     "@/lib/team-invitations.server": {
       retryTeamInvitationEmail: async () => {
         invitationCalls.push(true);
+        return teamAttempted;
+      },
+    },
+    "@/lib/enterprise-request.server": {
+      retryEnterpriseRequestEmail: async (key) => {
+        enterpriseCalls.push(key);
+        return enterpriseAttempted;
+      },
+    },
+    "@/lib/enterprise-quote-email.server": {
+      retryEnterpriseQuoteEmail: async (key) => {
+        quoteCalls.push(key);
         return 1;
       },
     },
@@ -65,6 +81,8 @@ function fixture({
   return {
     calls,
     invitationCalls,
+    enterpriseCalls,
+    quoteCalls,
     handle: (request) => exports.Route.server.handlers.POST({ request }),
   };
 }
@@ -133,4 +151,27 @@ test("a direct Azure worker endpoint accepts only its configured exact origin", 
   assert.equal((await f.handle(request())).status, 401);
   assert.equal((await f.handle(request({ origin, signature: false }))).status, 401);
   assert.equal(f.calls.length, 1);
+});
+
+test("Enterprise request and quote retries respect the signed worker and single-send budget", async () => {
+  const requestFirst = fixture({ teamAttempted: 0 });
+  assert.equal((await requestFirst.handle(request({ signature: false }))).status, 401);
+  assert.equal(requestFirst.enterpriseCalls.length, 0);
+  assert.equal(requestFirst.quoteCalls.length, 0);
+  const result = await (await requestFirst.handle(request())).json();
+  assert.equal(result.enterpriseEmailAttempted, 1);
+  assert.equal(result.enterpriseQuoteAttempted, 0);
+  assert.deepEqual(requestFirst.enterpriseCalls, ["synthetic-resend-fixture"]);
+  assert.deepEqual(requestFirst.quoteCalls, []);
+  const quoteNext = fixture({ teamAttempted: 0, enterpriseAttempted: 0 });
+  const quote = await (await quoteNext.handle(request())).json();
+  assert.equal(quote.enterpriseEmailAttempted, 0);
+  assert.equal(quote.enterpriseQuoteAttempted, 1);
+  assert.deepEqual(quoteNext.quoteCalls, ["synthetic-resend-fixture"]);
+  for (const options of [{ claimed: false }, { attempted: 1 }]) {
+    const blocked = fixture(options);
+    await blocked.handle(request());
+    assert.equal(blocked.enterpriseCalls.length, 0);
+    assert.equal(blocked.quoteCalls.length, 0);
+  }
 });

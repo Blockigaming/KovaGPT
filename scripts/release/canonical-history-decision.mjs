@@ -21,6 +21,16 @@ const mergedMainMigration = "20260925000821_e0b50040-d849-438d-a4c4-b87a01f9c1b4
 // These reviewed forward migrations use existing non-Kova names. Bind each
 // exception to its exact body instead of admitting arbitrary non-Kova files.
 const reviewedForwardMigrations = new Map([
+  // These Enterprise additions are forward source migrations only. Their
+  // admission does not authorize a production migration or historical repair.
+  [
+    "20261124102000_enterprise_workspace.sql",
+    "9bbe1d9b3001cc42e81a7ff60ea4701e3d25f4b9cdf9dcb9b4b2571fae399e8d",
+  ],
+  [
+    "20261124103000_enterprise_usage_policy.sql",
+    "73e49d5817c2fcdd1f11dd06c2cbf6cbf5b69facb5c0711a6bac8cdcf003a0f0",
+  ],
   [
     "20261108034500_team_email_invitations.sql",
     "7add335e9ec75a86c8c1c3c907bc224071785bf7fc7e09f755c4ae69d4408a38",
