@@ -2059,6 +2059,20 @@ for (const theme of ["light", "dark"] as const) {
           }
         }
         if (width === 1440) expect((await plan.boundingBox())!.height).toBeLessThan(200);
+        const story = main.locator(".public-product-story");
+        const storyLinks = story.locator(".public-product-links a.public-action");
+        const storySummaries = story.locator(".overview-demo-disclosure > summary");
+        await expect(storyLinks).toHaveCount(17);
+        await expect(storySummaries).toHaveCount(4);
+        const pillBackground = await bottomActions.first().getByRole("link").first().evaluate(
+          (node) => getComputedStyle(node).backgroundColor,
+        );
+        for (const control of [...(await storyLinks.all()), ...(await storySummaries.all())]) {
+          await expect(control).toHaveCSS("border-radius", "999px");
+          await expect(control).toHaveCSS("min-height", "44px");
+          await expect(control).toHaveCSS("background-color", pillBackground);
+        }
+        await capture("vertical-product-pills", story, "actual-browser", "element");
         await capture("compact-plan", plan, "actual-browser", "element");
         await capture("three-by-three-controls", main.locator(".public-control-grid"), "actual-browser", "element");
         if (theme === "light") {

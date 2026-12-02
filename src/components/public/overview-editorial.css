@@ -391,3 +391,33 @@ html:not(.dark) [data-public-shell] .public-overview-editorial .overview-image-o
     gap: 12px;
   }
 }
+
+/* Match the closing-card pills on the four vertical product cards only. */
+[data-public-shell] .public-overview-editorial .public-product-story .public-product-links .public-action,
+[data-public-shell] .public-overview-editorial .public-product-story .overview-demo-disclosure > summary {
+  margin: 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  color: var(--foreground);
+}
+[data-public-shell] .public-overview-editorial .public-product-story .overview-demo-disclosure:not([open]) {
+  padding: 0;
+  background: transparent;
+}
+[data-public-shell] .public-overview-editorial .public-product-story .overview-demo-disclosure > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 12px;
+  line-height: 20px;
+}
+[data-public-shell] .public-overview-editorial .public-product-story .overview-demo-disclosure[open] > summary {
+  margin-top: 8px;
+}
+[data-public-shell] .public-overview-editorial .public-product-story .public-product-links .public-action:hover,
+[data-public-shell] .public-overview-editorial .public-product-story .overview-demo-disclosure > summary:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--foreground) 17%, var(--background));
+}
