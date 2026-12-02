@@ -56,9 +56,22 @@ export function PublicWebsiteLayout({ children }: { children: ReactNode }) {
       <header className="public-website-header">
         <nav aria-label="Public navigation">
           <WebsiteBrand />
-          <Link to="/$slug" params={{ slug: "overview" }} className="public-phone-discover hidden">
+          <Link to="/$slug" params={{ slug: "overview" }} className="public-phone-discover">
             Explore KovaGPT
           </Link>
+          <a
+            className="public-home-launch"
+            href="#public-sign-in-email"
+            onClick={(event) => {
+              const input = document.getElementById("public-sign-in-email");
+              if (!(input instanceof HTMLInputElement)) return;
+              event.preventDefault();
+              input.focus({ preventScroll: true });
+              input.scrollIntoView({ block: "center", behavior: "auto" });
+            }}
+          >
+            <span>Open KovaGPT</span>
+          </a>
         </nav>
       </header>
       {children}
@@ -74,10 +87,7 @@ export function WebsiteFaq() {
       <div>
         {WEBSITE_FAQ.map(([question, answer]) => (
           <details key={question}>
-            <summary>
-              {question}
-              <span aria-hidden="true">›</span>
-            </summary>
+            <summary>{question}</summary>
             <p>{answer}</p>
           </details>
         ))}

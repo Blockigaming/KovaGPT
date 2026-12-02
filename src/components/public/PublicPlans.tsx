@@ -167,34 +167,28 @@ export function PublicPlans() {
             <p className="public-plan-cancel">
               Premium seats: ${TEAM_PRICES.premium_month.amount / 100}/seat/month
             </p>
+            <p className="public-workplace-note">
+              Planned Business capabilities are subject to implementation and verification.
+            </p>
             <ul className="public-plan-benefits">
               <li>
                 <Check size={18} aria-hidden="true" />
                 <span>Shared seat billing and verified member invitations</span>
               </li>
+              {WORKPLACE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
             </ul>
-            <p className="public-business-copy">
-              Choose seats and member email addresses before payment. Additional workspace
-              capabilities are subject to implementation and verification.
-            </p>
-            <details className="public-workplace-scope">
-              <summary>Planned Business capabilities</summary>
-              <ul>
-                {WORKPLACE_REQUIREMENTS.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-            </details>
+            <p className="public-workplace-note">Choose seats and member emails before payment.</p>
           </article>
           <article className="public-plan-card">
             <h3>Enterprise</h3>
             <p className="public-plan-description">For organization-wide deployment</p>
             <div className="public-plan-price">Custom pricing</div>
             <p className="public-plan-period">One agreed workspace subscription</p>
-            <p className="public-business-copy">
-              Invite members within your contracted workspace capacity at no additional per-member
-              charge once the agreement and workspace are active.
-            </p>
             <button
               type="button"
               className="public-plan-action public-primary"
@@ -202,16 +196,28 @@ export function PublicPlans() {
             >
               Contact KovaGPT
             </button>
-            <p className="public-business-copy">{ENTERPRISE_API_CREDIT_COPY}</p>
-            <p className="public-plan-cancel">Everything planned for Business, plus:</p>
-            <details className="public-workplace-scope">
-              <summary>Planned Enterprise capabilities</summary>
-              <ul>
-                {ENTERPRISE_REQUIREMENTS.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-            </details>
+            <p className="public-plan-cancel">Everything in Business, plus:</p>
+            <p className="public-workplace-note">
+              Planned Enterprise capabilities are subject to contract and verification.
+            </p>
+            <ul className="public-plan-benefits">
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>
+                  Invite members within your contracted capacity at no additional per-member charge
+                </span>
+              </li>
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>{ENTERPRISE_API_CREDIT_COPY}</span>
+              </li>
+              {ENTERPRISE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
             <Link className="public-plan-details" to={"/business/enterprise" as never}>
               View Enterprise plan
             </Link>

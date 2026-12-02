@@ -203,5 +203,14 @@ test("workplace plans display the shared price and conditional credit allocation
   );
   assert.match(text(tree), /Planned Business capabilities/);
   assert.match(text(tree), /Planned Enterprise capabilities/);
+  assert.match(text(tree), /Everything in Business, plus:/);
+  assert.equal(elements(tree, (node) => node.type === "details").length, 0);
+  for (const benefit of [
+    ...workplaceOfferings.WORKPLACE_REQUIREMENTS,
+    ...workplaceOfferings.ENTERPRISE_REQUIREMENTS,
+  ]) {
+    assert.ok(text(tree).includes(benefit), benefit);
+  }
+  assert.equal(elements(tree, (node) => node.type === "Check").length, 22);
   assert.deepEqual(f.redirects, []);
 });

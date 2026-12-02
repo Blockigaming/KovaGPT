@@ -1516,6 +1516,11 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   };
 
   await home();
+  await expect(page.locator(".public-website[data-kova-account-entry]")).toHaveCSS(
+    "color-scheme",
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+  );
+  await expect(page.locator(".public-website-faq summary span")).toHaveCount(0);
   await capture("home-full", undefined, "actual-browser", "full-page");
   await capture("home-top");
   const header = page.locator(".public-website-header");
@@ -1524,13 +1529,21 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(brand);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await capture("header-brand-activated");
+  await visit(
+    "header-explore",
+    header.getByRole("link", { name: "Explore KovaGPT" }),
+    "/overview",
+  );
+  const launch = header.getByRole("link", { name: "Open KovaGPT" });
+  await review("header-open-kovagpt", launch);
   if (mobile) {
-    await visit(
-      "header-explore",
-      header.getByRole("link", { name: "Explore KovaGPT" }),
-      "/overview",
-    );
+    await expect(launch).toHaveCSS("min-height", "44px");
+    await expect(launch.locator("span")).toHaveCSS("min-height", "34px");
+    expect((await launch.boundingBox())!.width).toBeGreaterThanOrEqual(112);
   }
+  await activate(launch);
+  await expect(page.getByRole("textbox", { name: "Email address" })).toBeFocused();
+  await capture("header-open-kovagpt-account-entry");
   const signIn = page.locator(".public-sign-in");
   const email = signIn.getByRole("textbox", { name: "Email address" });
   const next = signIn.getByRole("button", { name: "Continue with email" });
@@ -1610,22 +1623,18 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
     );
   }
   await business();
-  for (const [index, name] of ["Business", "Enterprise"].entries()) {
-    const details = plans.locator(".public-workplace-scope").nth(index);
-    const summary = details.locator("summary");
-    await review("capabilities-" + name.toLowerCase(), summary);
-    await activate(summary);
-    await expect(details).toHaveAttribute("open", "");
-    await capture(
-      "capabilities-" + name.toLowerCase() + "-expanded",
-      details,
-      "actual-browser",
-      "element",
-    );
-    await activate(summary);
-    await expect(details).not.toHaveAttribute("open", "");
-    await capture("capabilities-" + name.toLowerCase() + "-collapsed", summary);
+  await expect(plans.locator(".public-workplace-scope")).toHaveCount(0);
+  for (const [index, name, count] of [
+    [0, "Business", 9],
+    [1, "Enterprise", 13],
+  ] as const) {
+    const card = plans.locator(".public-business-plans .public-plan-card").nth(index);
+    const benefits = card.locator(".public-plan-benefits li");
+    await expect(benefits).toHaveCount(count);
+    await expect(benefits.locator("svg")).toHaveCount(count);
+    await capture("capabilities-" + name.toLowerCase(), card, "actual-browser", "element");
   }
+  await expect(plans.getByText("Everything in Business, plus:", { exact: true })).toBeVisible();
   await visit("business-plan", plans.getByRole("link", { name: "Get Business" }), "/team");
   await business();
   await visit(
@@ -1744,6 +1753,21 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
     "actual-browser",
     "element",
   );
+  for (let index = 2; index < 8; index++) {
+    await activate(faqs.nth(index).locator("summary"));
+    await expect(page.locator(".public-website-faq details[open]")).toHaveCount(index + 1);
+    await capture(
+      "faq-" + (index + 1) + "-simultaneously-open",
+      page.locator(".public-website-faq"),
+      "actual-browser",
+      "element",
+    );
+  }
+  for (let index = 7; index >= 0; index--) {
+    await activate(faqs.nth(index).locator("summary"));
+    await expect(page.locator(".public-website-faq details[open]")).toHaveCount(index);
+  }
+  await capture("faq-all-closed", page.locator(".public-website-faq"), "actual-browser", "element");
   await home();
   const height = page.viewportSize()!.height;
   const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
