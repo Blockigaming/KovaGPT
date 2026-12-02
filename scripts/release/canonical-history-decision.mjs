@@ -24,6 +24,10 @@ const reviewedForwardMigrations = new Map([
   // These Enterprise additions are forward source migrations only. Their
   // admission does not authorize a production migration or historical repair.
   [
+    "20261202151000_enterprise_developer_credits.sql",
+    "0676aa720f630a0291c8aa9d0a706d8005c2279f5e1552056cc74b5b07e94e64",
+  ],
+  [
     "20261124102000_enterprise_workspace.sql",
     "9bbe1d9b3001cc42e81a7ff60ea4701e3d25f4b9cdf9dcb9b4b2571fae399e8d",
   ],
