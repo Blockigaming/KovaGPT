@@ -63,6 +63,7 @@ type ActiveChatBrowser = {
   origin: string;
   takeover: boolean;
   privateAuth?: boolean;
+  privateInputPending?: boolean;
   busy: boolean;
   sleeping?: boolean;
   frame?: CloudBrowserFrame;
@@ -285,6 +286,8 @@ async function openChatBrowser(
         };
         let bodyBase64 = "";
         if (ownerAuth) {
+          if (interactive.privateInputPending && request.isNavigationRequest() && method !== "POST")
+            throw new Error("browser_request_denied");
           const requestHeaders = await request.allHeaders();
           if (requestHeaders.cookie) headers.cookie = requestHeaders.cookie;
           if (method === "POST") {
@@ -307,6 +310,7 @@ async function openChatBrowser(
           { signal, allowWrites: Boolean(ownerAuth && method === "POST") },
         );
         signal.throwIfAborted();
+        if (ownerAuth && method === "POST") interactive.privateInputPending = false;
         const redirected =
           ownerAuth &&
           [301, 302, 303, 307, 308].includes(result.status) &&
@@ -724,6 +728,7 @@ async function controlLocalChatBrowser(
               "This browser supports private sign-in through same-site forms.",
               422,
             );
+          current.privateInputPending = true;
         }
         await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
