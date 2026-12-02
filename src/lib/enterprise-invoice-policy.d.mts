@@ -3,6 +3,11 @@ export function overageInvoiceMatches(
   period: unknown,
   environment: "sandbox" | "live",
 ): boolean;
+export function recoverOverageInvoice<T>(
+  page: { data: T[]; has_more: boolean },
+  period: unknown,
+  environment: "sandbox" | "live",
+): T | null;
 export function overageSendAllowed(
   period: {
     stripe_invoice_status: string | null;

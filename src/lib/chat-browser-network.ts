@@ -4,7 +4,7 @@ import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "./chat-browser-identity.ts";
 
 export const privateBrowserInput =
-  'input[type="password"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
+  'input[type="password"], input[autocomplete~="username"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
 
 export type BrowserNetworkState = {
   loading: boolean;
@@ -85,13 +85,9 @@ export function authorizeChatBrowserRequest(input: {
       )
         denied();
     }
-    // A credential form's GET submission is never converted to a URL request.
-    if (
-      input.privateInputPending &&
-      input.method !== "POST" &&
-      (input.navigation || input.resourceType === "xhr" || input.resourceType === "fetch")
-    )
-      denied();
+    // A private value can appear in a URL regardless of how Chromium loaded
+    // it, including an image or stylesheet requested by a page script.
+    if (input.privateInputPending && !write) denied();
   }
   const headers: Record<string, string> = {
     "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",

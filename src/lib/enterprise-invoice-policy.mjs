@@ -27,6 +27,20 @@ export function overageInvoiceMatches(invoice, period, environment) {
   );
 }
 
+/** Recover a known invoice only from a complete, unambiguous Stripe response. */
+export function recoverOverageInvoice(page, period, environment) {
+  if (page?.has_more !== false || !Array.isArray(page.data)) return null;
+  const candidates = page.data.filter(
+    (invoice) => invoice.metadata?.kovaEnterpriseOveragePeriod === period.id,
+  );
+  if (candidates.length !== 1) return null;
+  const [invoice] = candidates;
+  if (!overageInvoicePriorStates(invoice.status).length) return null;
+  return overageInvoiceMatches(invoice, { ...period, stripe_invoice_id: invoice.id }, environment)
+    ? invoice
+    : null;
+}
+
 export function overageSendAllowed(period, now = Date.now()) {
   if (period.stripe_send_accepted_at || period.stripe_invoice_status !== "open") return false;
   if (!period.invoice_send_requested_at) return true;

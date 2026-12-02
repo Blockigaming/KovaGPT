@@ -16,6 +16,7 @@ import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./
 import { loose } from "./supabase-loose";
 import {
   overageInvoiceMatches,
+  recoverOverageInvoice,
   overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
@@ -218,25 +219,43 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
     throw statusError(503, "enterprise_overage_invalid_amount");
   if (amount === 0) return { state: "no_overage" as const };
   const stripe = createStripeClient(environment);
-  // Idempotency keys can expire after 24 hours. After 20 hours a failed
-  // unrecorded creation requires reconciliation, never a second invoice.
-  const fresh = Date.now() - Date.parse(period.invoice_requested_at) < 20 * 60 * 60 * 1000;
-  if (!period.stripe_invoice_id && !fresh)
+  // Once the safe retry window expires, look for an existing invoice by its
+  // exact contractual binding. Never issue a new invoice for an uncertain claim.
+  const retryWindow = 20 * 60 * 60 * 1000;
+  const claimedAt = Date.parse(period.invoice_requested_at);
+  const elapsed = Date.now() - claimedAt;
+  if (!Number.isFinite(elapsed) || elapsed < 0)
     throw statusError(409, "enterprise_overage_reconciliation_required");
+  const fresh = elapsed < retryWindow;
   const invoice = period.stripe_invoice_id
     ? await stripe.invoices.retrieve(period.stripe_invoice_id)
-    : await stripe.invoices.create(
-        {
-          customer: period.stripe_customer_id,
-          currency: "usd",
-          auto_advance: false,
-          collection_method: "send_invoice",
-          days_until_due: period.invoice_due_days,
-          pending_invoice_items_behavior: "exclude",
-          metadata: { kovaEnterpriseOveragePeriod: periodId, kovaEnterpriseRequest: requestId },
-        },
-        { idempotencyKey: `kova-enterprise-overage-invoice:${periodId}` },
-      );
+    : !fresh
+      ? recoverOverageInvoice(
+          await stripe.invoices.list({
+            customer: period.stripe_customer_id,
+            collection_method: "send_invoice",
+            created: {
+              gte: Math.floor(claimedAt / 1000) - 60,
+              lte: Math.ceil((claimedAt + retryWindow) / 1000) + 60,
+            },
+            limit: 100,
+          }),
+          period,
+          environment,
+        )
+      : await stripe.invoices.create(
+          {
+            customer: period.stripe_customer_id,
+            currency: "usd",
+            auto_advance: false,
+            collection_method: "send_invoice",
+            days_until_due: period.invoice_due_days,
+            pending_invoice_items_behavior: "exclude",
+            metadata: { kovaEnterpriseOveragePeriod: periodId, kovaEnterpriseRequest: requestId },
+          },
+          { idempotencyKey: `kova-enterprise-overage-invoice:${periodId}` },
+        );
+  if (!invoice) throw statusError(409, "enterprise_overage_reconciliation_required");
   if (
     invoice.metadata?.kovaEnterpriseOveragePeriod !== periodId ||
     invoice.metadata?.kovaEnterpriseRequest !== requestId ||
@@ -304,24 +323,18 @@ async function finalizeOverageInvoice(requestId: string, periodId: string) {
   // manual through Stripe and finalization never attempts a payment or sends mail.
   const draft = await draftOverageInvoice(requestId, periodId);
   if (draft.state !== "draft" || !draft.invoiceId) return draft;
-  const stripe = createStripeClient(billingEnvironment());
+  const environment = billingEnvironment();
+  const stripe = createStripeClient(environment);
   const invoice = await stripe.invoices.retrieve(draft.invoiceId);
   const { data: period, error } = await responses()
     .from("enterprise_overage_periods")
-    .select("invoice_amount_cents,stripe_invoice_id")
+    .select(
+      "id,request_id,invoice_amount_cents,stripe_invoice_id,stripe_customer_id,stripe_environment",
+    )
     .eq("request_id", requestId)
     .eq("id", periodId)
     .maybeSingle();
-  if (
-    error ||
-    !period ||
-    period.stripe_invoice_id !== invoice.id ||
-    invoice.total !== period.invoice_amount_cents ||
-    invoice.lines.has_more ||
-    invoice.lines.data.length !== 1 ||
-    invoice.lines.data[0].metadata?.kovaEnterpriseOveragePeriod !== periodId ||
-    invoice.lines.data[0].amount !== period.invoice_amount_cents
-  )
+  if (error || !overageInvoiceMatches(invoice, period, environment))
     throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
   const result =
     invoice.status === "draft"
@@ -333,6 +346,8 @@ async function finalizeOverageInvoice(requestId: string, periodId: string) {
           },
         )
       : invoice;
+  if (!overageInvoiceMatches(result, period, environment))
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
   const saved = await responses()
     .from("enterprise_overage_periods")
     .update({ stripe_invoice_status: result.status })

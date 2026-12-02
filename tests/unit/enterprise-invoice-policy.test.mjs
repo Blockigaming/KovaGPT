@@ -5,6 +5,7 @@ import {
   overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
+  recoverOverageInvoice,
 } from "../../src/lib/enterprise-invoice-policy.mjs";
 
 const period = {
@@ -160,4 +161,39 @@ test("current paid invoices recover uncollectible debt without regressing termin
   assert.ok(!overageInvoicePriorStates("uncollectible").includes("paid"));
   assert.ok(!overageInvoicePriorStates("paid").includes("void"));
   assert.deepEqual(overageInvoicePriorStates("unknown"), []);
+});
+
+test("an uncertain invoice claim can recover only a single complete Stripe match", () => {
+  const pending = { ...period, stripe_invoice_id: null };
+  const paidInvoice = { ...invoice, status: "paid" };
+  const page = { data: [paidInvoice], has_more: false };
+  assert.equal(recoverOverageInvoice(page, pending, "sandbox"), paidInvoice);
+  assert.equal(recoverOverageInvoice({ ...page, has_more: true }, pending, "sandbox"), null);
+  assert.equal(
+    recoverOverageInvoice(
+      { ...page, data: [paidInvoice, { ...paidInvoice, id: "in_2" }] },
+      pending,
+      "sandbox",
+    ),
+    null,
+  );
+  assert.equal(
+    recoverOverageInvoice(
+      { ...page, data: [{ ...paidInvoice, customer: "cus_other" }] },
+      pending,
+      "sandbox",
+    ),
+    null,
+  );
+  assert.equal(
+    recoverOverageInvoice(
+      {
+        ...page,
+        data: [{ ...paidInvoice, status: "draft", lines: { has_more: false, data: [] } }],
+      },
+      pending,
+      "sandbox",
+    ),
+    null,
+  );
 });

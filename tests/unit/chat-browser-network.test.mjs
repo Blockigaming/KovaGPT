@@ -54,7 +54,7 @@ test("private JS sign-in allows bounded JSON, URL-encoded and multipart POST on 
   }
 });
 
-test("private credentials cannot use cross-origin writes, GET navigation/fetch, iframes or unbounded bodies", () => {
+test("private credentials cannot use cross-origin writes, any GET channel, iframes or unbounded bodies", () => {
   for (const patch of [
     { url: provider + "/session" },
     { pageUrl: provider + "/login" },
@@ -75,6 +75,23 @@ test("private credentials cannot use cross-origin writes, GET navigation/fetch, 
     { url: origin + "/" + "x".repeat(4096) },
   ])
     assert.throws(() => authorizeChatBrowserRequest({ ...base, ...patch }), /request_denied/);
+});
+
+test("credential entry suspends URL-based static loads until private submission", () => {
+  for (const resourceType of ["image", "stylesheet", "font", "script"]) {
+    const request = {
+      ...base,
+      resourceType,
+      url: origin + "/asset",
+      method: "GET",
+      body: Buffer.alloc(0),
+    };
+    assert.throws(() => authorizeChatBrowserRequest(request), /request_denied/);
+    assert.equal(
+      authorizeChatBrowserRequest({ ...request, privateInputPending: false }).allowWrites,
+      false,
+    );
+  }
 });
 
 test("no-referrer native forms use the browser-owned main frame to bind a null Origin", () => {
@@ -159,6 +176,7 @@ test("scripts are private to owner takeover and cannot open extra network transp
   assert.match(privatePolicy, /frame-src 'none'; worker-src 'none'/);
   assert.doesNotMatch(privatePolicy, /allow-popups|unsafe-eval|connect-src \*/);
   assert.doesNotMatch(chatBrowserContentPolicy(false, [origin]), /script-src|allow-scripts/);
+  assert.match(privateBrowserInput, /username/);
   assert.match(privateBrowserInput, /one-time-code/);
   assert.match(privateBrowserInput, /current-password/);
 });

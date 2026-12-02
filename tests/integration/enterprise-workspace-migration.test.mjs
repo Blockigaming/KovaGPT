@@ -7,6 +7,13 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261124102000_enterprise_workspace.sql", import.meta.url),
   "utf8",
 );
+const securityPolicyMigration = readFileSync(
+  new URL(
+    "../../supabase/migrations/20261202205000_enterprise_security_policy_entitlements.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const owner = "11000000-0000-4000-8000-000000000001";
 const member = "11000000-0000-4000-8000-000000000002";
 const outsider = "11000000-0000-4000-8000-000000000003";
@@ -31,7 +38,12 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
     create function kova_private.lock_organization_accounts(uuid[]) returns void
       language plpgsql as $$ begin return; end $$;
     create table public.organizations(id uuid primary key,name text,created_by uuid,
-      policy_version text,state text not null default 'active');
+      policy_version text,state text not null default 'active', retention_days_draft integer);
+    create table public.organization_domains(id uuid primary key default gen_random_uuid(),
+      organization_id uuid, domain text, state text not null default 'pending',
+      verified_at timestamptz, verification_expires_at timestamptz);
+    create table public.organization_sso_connections(organization_id uuid primary key,
+      domain_id uuid,provider_id uuid,state text);
     create table public.organization_members(organization_id uuid,user_id uuid,role text,
       revoked_at timestamptz, primary key(organization_id,user_id));
     create table public.organization_invitations(organization_id uuid,recipient_user_id uuid,
@@ -40,6 +52,7 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
       subject_user_id uuid,action text,details jsonb);
   `);
   await db.exec(migration);
+  await db.exec(securityPolicyMigration);
   await db.query(
     "insert into auth.users values ($1,'owner@example.com'),($2,'member@example.com'),($3,'outsider@example.com'),($4,'second@example.com')",
     [owner, member, outsider, otherOwner],
@@ -73,6 +86,65 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
     ).rows[0].value;
   const first = (await activate(org, owner, "owner@example.com")).rows[0].value;
   assert.deepEqual((await activate(org, owner, "owner@example.com")).rows[0].value, first);
+  const denied = (error) =>
+    error.code === "42501" && error.message === "enterprise_security_policy_not_entitled";
+  const claimDomain = () =>
+    db.query(
+      "insert into organization_domains(organization_id,domain) values($1,'corp.example.com') returning id",
+      [org],
+    );
+  const saveRetention = (days) =>
+    db.query("update organizations set retention_days_draft=$1 where id=$2", [days, org]);
+  const setFeature = (feature, enabled) =>
+    db.query(
+      "update enterprise_workspace_contracts set plan=jsonb_set(plan,array['entitlements','features',$2],to_jsonb($3::boolean),true) where organization_id=$1",
+      [org, feature, enabled],
+    );
+  const configureSso = (domainId) =>
+    db.query(
+      "insert into organization_sso_connections values($1,$2,gen_random_uuid(),'configured')",
+      [org, domainId],
+    );
+  await assert.rejects(claimDomain(), denied);
+  await assert.rejects(saveRetention(30), denied);
+  await setFeature("securitySettings", true);
+  const domain = (await claimDomain()).rows[0].id;
+  await db.query(
+    "update organization_domains set state='verified',verified_at=now(),verification_expires_at=now()+interval '1 day' where id=$1",
+    [domain],
+  );
+  await saveRetention(30);
+  await assert.rejects(configureSso(domain), denied);
+  await setFeature("sso", true);
+  await configureSso(domain);
+  await setFeature("securitySettings", false);
+  await assert.rejects(saveRetention(60), denied);
+  await saveRetention(null);
+  await setFeature("sso", false);
+  await assert.rejects(
+    db.query(
+      "update organization_domains set verification_expires_at=now()+interval '2 days' where id=$1",
+      [domain],
+    ),
+    denied,
+  );
+  await db.query("update organization_domains set state='revoked' where id=$1", [domain]);
+  await db.query(
+    "update organization_sso_connections set state='disabled' where organization_id=$1",
+    [org],
+  );
+  await assert.rejects(
+    db.query(
+      "update organization_sso_connections set state='configured' where organization_id=$1",
+      [org],
+    ),
+    denied,
+  );
+  await db.query("update enterprise_workspace_contracts set plan=$2 where organization_id=$1", [
+    org,
+    JSON.stringify(plan),
+  ]);
+
   await assert.rejects(activate(org, owner, "owner@example.com", 3), { code: "40001" });
   await assert.rejects(activate(org, owner, "owner@example.com", 101), { code: "22023" });
   await assert.rejects(activate(otherOrg, otherOwner, "owner@example.com"), { code: "42501" });
