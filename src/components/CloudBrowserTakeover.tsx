@@ -25,6 +25,7 @@ export function CloudBrowserTakeover({
   onClose,
   onCloseAutoFocus,
   initialFrame,
+  autoTakeover = false,
 }: {
   browser: BrowserActivityMetadata;
   ownerId: string;
@@ -32,6 +33,7 @@ export function CloudBrowserTakeover({
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
   initialFrame?: CloudBrowserFrame;
+  autoTakeover?: boolean;
 }) {
   const [frame, setFrame] = useState<CloudBrowserFrame | null>(initialFrame ?? null);
   const [size, setSize] = useState<CloudBrowserSize>();
@@ -53,7 +55,7 @@ export function CloudBrowserTakeover({
     controller.current = abort;
     return () => {
       abort.abort();
-      if (acquired.current && !leaving.current) {
+      if (initialFrame && acquired.current && !leaving.current) {
         void request({ kind: "release" }, true).catch(() => undefined);
       }
     };
@@ -140,6 +142,14 @@ export function CloudBrowserTakeover({
     setBusy(false);
   }
 
+  useEffect(() => {
+    if (!autoTakeover || initialFrame) return;
+    const start = window.setTimeout(() => void takeOver(), 0);
+    return () => window.clearTimeout(start);
+    // A remount acquires the same owner-bound lease. Retries remain explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoTakeover, initialFrame, ownerId, path]);
+
   async function navigate(action: CloudBrowserControl) {
     if (navigating || !holding) return;
     setAddressError("");
@@ -168,9 +178,9 @@ export function CloudBrowserTakeover({
     }
   }
 
-  function close() {
+  function close(release: boolean) {
     leaving.current = true;
-    if (acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
+    if (release && acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
     onClose();
   }
 
@@ -182,7 +192,7 @@ export function CloudBrowserTakeover({
       title="Cloud browser"
       description={frame ? undefined : description}
       overlayHeader={Boolean(frame && !sleeping)}
-      onClose={close}
+      onClose={() => close(Boolean(initialFrame))}
       onCloseAutoFocus={onCloseAutoFocus}
       onEscapeKeyDown={(event) => {
         if (
@@ -206,8 +216,8 @@ export function CloudBrowserTakeover({
                 <Pause aria-hidden="true" />
               </button>
             )}
-            <Button type="button" variant="ghost" onClick={close}>
-              {initialFrame ? "Close browser" : "Return control"}
+            <Button type="button" variant="ghost" onClick={() => close(true)}>
+              End browser session
             </Button>
           </>
         ) : browserActivityIsFresh(browser) ? (

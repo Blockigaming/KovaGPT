@@ -393,8 +393,26 @@ test("transient history failures retry quietly without a reconnect banner", asyn
   await expect(page.getByRole("button", { name: "Retry chat sync", exact: true })).toHaveCount(0);
 });
 
-test("browser sign-in handoff opens the public site in a separate tab", async ({ page }) => {
+test("browser handoff reopens the same leased session and explicitly ends it", async ({ page }) => {
   await coreFixture(page, "dark");
+  const controls: { path: string; kind: string }[] = [];
+  await page.route("**/api/browser/preview/*", async (route) => {
+    const kind =
+      route.request().method() === "POST" ? route.request().postDataJSON().kind : "preview";
+    controls.push({ path: new URL(route.request().url()).pathname, kind });
+    if (kind === "release") return route.fulfill({ status: 204 });
+    return route.fulfill({
+      json: {
+        frame: {
+          id: "00000000-0000-4000-8000-000000000003",
+          width: 800,
+          height: 600,
+          jpeg: "",
+          sleeping: true,
+        },
+      },
+    });
+  });
   await page.addInitScript(() => {
     const original = window.fetch.bind(window);
     let uses = 0;
@@ -439,17 +457,24 @@ test("browser sign-in handoff opens the public site in a separate tab", async ({
 
   const active = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
   await expect(active.getByRole("button", { name: "Take control" })).toBeVisible();
-  const activeLink = active.getByRole("link", { name: "Open example.com in your browser" });
-  await expect(activeLink).toHaveAttribute("href", "https://example.com");
-  await expect(activeLink).toHaveAttribute("target", "_blank");
-  await expect(activeLink).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(active.getByRole("link")).toHaveCount(0);
+  const panel = page.getByRole("dialog", { name: "Cloud browser" });
+  const takeControl = active.getByRole("button", { name: "Take control" });
+  await takeControl.click();
+  await expect(panel.getByText("Computer is sleeping")).toBeVisible();
+  await panel.getByRole("button", { name: "Close browser workspace" }).click();
+  await expect(panel).toBeHidden();
+  await takeControl.click();
+  await expect(panel.getByText("Computer is sleeping")).toBeVisible();
+  expect(controls.map(({ kind }) => kind)).toEqual(["takeover", "takeover"]);
+  expect(new Set(controls.map(({ path }) => path)).size).toBe(1);
+  await panel.getByRole("button", { name: "End browser session" }).click();
+  await expect.poll(() => controls.at(-1)?.kind).toBe("release");
 
   await composer.fill("Open it again.");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   const expired = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
   await expect(expired.getByText(/Cloud Browser session has ended/)).toBeVisible();
   await expect(expired.getByRole("button", { name: "Take control" })).toHaveCount(0);
-  await expect(
-    expired.getByRole("link", { name: "Open example.com in your browser" }),
-  ).toBeVisible();
+  await expect(expired.getByRole("link")).toHaveCount(0);
 });

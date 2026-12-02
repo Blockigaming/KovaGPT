@@ -17,7 +17,6 @@ import {
   normalizeBrowserActivity,
 } from "@/lib/browser-activity-contract.mjs";
 import { chatBrowserDestination } from "@/lib/chat-browser-policy.mjs";
-import { cloudBrowserOrigin } from "@/lib/cloud-browser-rules.mjs";
 import { cloudBrowserId } from "@/lib/cloud-browser-control";
 import {
   getLiveBrowserActivity,
@@ -79,19 +78,6 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
         </Suspense>
       )}
     </div>
-  );
-}
-
-function BrowserSignInLink({ destination }: { destination: string }) {
-  return (
-    <a
-      className="mt-2 inline-flex max-w-full items-center gap-2 break-all text-sm font-medium underline underline-offset-4"
-      href={destination}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Open {new URL(destination).hostname} in your browser
-    </a>
   );
 }
 
@@ -177,30 +163,14 @@ export function ResponseBrowserCard({
     ) : null;
   }
 
-  let signInDestination: string | undefined;
-  if (browser.requiresSignIn && browser.hostname) {
-    try {
-      // Use only the validated public site origin. Paths and query parameters
-      // can contain credentials or session state and are never transferred.
-      signInDestination = cloudBrowserOrigin(browser.hostname);
-    } catch {
-      // A malformed or non-public host cannot offer a separate-tab link.
-    }
-  }
-  if (!browserActivityIsFresh(browser, now)) {
-    return signInDestination ? (
-      <div className="my-3 text-sm">
-        <p>The Cloud Browser session has ended. You can still open the site in a separate tab.</p>
-        <BrowserSignInLink destination={signInDestination} />
-      </div>
-    ) : null;
-  }
+  if (!browserActivityIsFresh(browser, now) && openSession !== browser.sessionId)
+    return <p className="my-3 text-sm">The Cloud Browser session has ended.</p>;
 
   return (
     <div className="my-3">
       {browser.requiresSignIn ? (
         <p className="mb-2 text-sm" id={handoffDescriptionId}>
-          This page has a sign-in form. Use your browser to sign in directly on the site.
+          This page requests sign-in. Open the browser to see which actions are available.
         </p>
       ) : handoff ? (
         <p className="mb-2 text-sm" id={handoffDescriptionId}>
@@ -234,12 +204,12 @@ export function ResponseBrowserCard({
           opened={openSession === browser.sessionId}
         />
       </button>
-      {signInDestination && <BrowserSignInLink destination={signInDestination} />}
       {openSession === browser.sessionId && (
         <Suspense fallback={<p role="status">Opening browser…</p>}>
           <CloudBrowserTakeover
             key={browser.sessionId}
             browser={browser}
+            autoTakeover
             ownerId={ownerId}
             description={activity?.label ?? "Cloud Browser"}
             onClose={() => setOpenSession(null)}

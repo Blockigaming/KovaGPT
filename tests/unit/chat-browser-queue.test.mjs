@@ -239,3 +239,19 @@ test("chat reserves model usage before automating the browser, and manual openin
   assert.match(browser, /await openChatBrowser\(input, true\)/);
   assert.match(browser, /\.rpc\("claim_browserbase_slot_with_quota"/);
 });
+
+test("initial authentication handoff exits before page evidence or a retained preview", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("const authenticationFields =");
+  const end = source.indexOf("const content = await page", start);
+  assert.ok(start >= 0 && end > start);
+  const handoff = source.slice(start, end);
+  assert.match(handoff, /one-time-code/);
+  assert.match(handoff, /if \(requiresSignIn\)/);
+  assert.match(handoff, /return \{[\s\S]*requiresSignIn: true/);
+  assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
+});
