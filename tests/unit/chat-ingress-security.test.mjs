@@ -484,7 +484,9 @@ test("browser resumption requires an explicit session, conversation and unambigu
     { resumeBrowserSessionId: null },
     { resumeBrowserSessionId: "not-a-session" },
     { messages: [{ role: "user", content: "Hello" }] },
-    { messages: [{ role: "user", content: CLOUD_BROWSER_RESUME_LINK_PROMPT + " Extra authority." }] },
+    {
+      messages: [{ role: "user", content: CLOUD_BROWSER_RESUME_LINK_PROMPT + " Extra authority." }],
+    },
     { clientTool: "web_search" },
     { voice: true },
     { connectorId: "gmail" },
