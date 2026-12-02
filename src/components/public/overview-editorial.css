@@ -421,3 +421,46 @@ html:not(.dark) [data-public-shell] .public-overview-editorial .overview-image-o
   opacity: 1;
   background: color-mix(in srgb, var(--foreground) 17%, var(--background));
 }
+
+/* Page 010: readable editorial text at every scroll position and viewport. */
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-copy h3,
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-window {
+  animation: none;
+  clip-path: none;
+  transform: none;
+  opacity: 1;
+}
+[data-public-shell] .public-overview-editorial .public-product-copy {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-public-shell] .public-overview-editorial .public-product-links {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+[data-public-shell] .public-overview-editorial .public-product-links .public-action,
+[data-public-shell] .public-overview-editorial .overview-demo-disclosure > summary,
+[data-public-shell] .public-overview-editorial .public-control-actions .public-action {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  height: auto;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) .public-product-preview {
+    width: 100%;
+    min-width: 0;
+    order: 0;
+  }
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) .public-product-copy {
+    order: 0;
+  }
+}

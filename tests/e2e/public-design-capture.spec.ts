@@ -2072,7 +2072,36 @@ for (const theme of ["light", "dark"] as const) {
           await expect(control).toHaveCSS("min-height", "44px");
           await expect(control).toHaveCSS("background-color", pillBackground);
         }
-        await capture("vertical-product-pills", story, "actual-browser", "element");
+        for (const card of await story.locator(".public-product-card").all()) {
+          const art = card.locator(".overview-artwork");
+          await expect(art).toBeVisible();
+          const artBounds = await art.boundingBox();
+          const cardBounds = await card.boundingBox();
+          expect(artBounds!.width).toBeGreaterThan(100);
+          expect(artBounds!.height).toBeGreaterThan(60);
+          expect(cardBounds!.x).toBeGreaterThanOrEqual(23);
+          expect(cardBounds!.x + cardBounds!.width).toBeLessThanOrEqual(width - 23);
+          if (width === 390) {
+            expect(artBounds!.width).toBeCloseTo(cardBounds!.width, 0);
+            expect(artBounds!.y).toBeLessThan((await card.locator("h3").boundingBox())!.y);
+          }
+          const overflow = await card.locator(".public-product-copy :is(h3,p,a,summary)").evaluateAll(
+            (nodes) => nodes.flatMap((node) => {
+              const box = node.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return Array.from(range.getClientRects()).filter((line) =>
+                line.width > 0 && (line.left < box.left - 1 || line.right > box.right + 1 ||
+                  line.left < 20 || line.right > innerWidth - 20),
+              ).map(() => node.textContent);
+            }),
+          );
+          expect(overflow).toEqual([]);
+        }
+        // Preserve the actual viewport gutters in the evidence rather than cropping
+        // the story element to its exact content bounds.
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await capture("vertical-product-pills", undefined, "actual-browser", "full-page");
         await capture("compact-plan", plan, "actual-browser", "element");
         await capture("three-by-three-controls", main.locator(".public-control-grid"), "actual-browser", "element");
         if (theme === "light") {
@@ -2093,6 +2122,18 @@ for (const theme of ["light", "dark"] as const) {
         await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
         await page.emulateMedia({ reducedMotion: "no-preference" });
         const rail = main.locator(".public-product-gallery");
+        // Normal-motion scrolling must not mask or translate editorial text.
+        for (const heading of await story.locator("h3").all()) {
+          for (const offset of [height - 20, height / 2, 160]) {
+            await heading.evaluate((node, y) => {
+              window.scrollTo(0, node.getBoundingClientRect().top + scrollY - y);
+            }, offset);
+            await expect(heading).toHaveCSS("clip-path", "none");
+            await expect(heading).toHaveCSS("animation-name", "none");
+            await expect(heading).toHaveCSS("transform", "none");
+            await expect(heading).toHaveCSS("opacity", "1");
+          }
+        }
         if (width === 1440) {
           await expect(chapter).toHaveAttribute("data-gallery-scroll", "pinned");
           const geometry = await chapter.evaluate((node) => {
