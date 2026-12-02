@@ -125,16 +125,18 @@ test("overview example selection updates the response and exposes a single selec
     0,
   );
   options()
-    .find((node) => text(node) === "Learn")
+    .find((node) => text(node).trim() === "Learn")
     .props.onClick();
   tree = hooks.render(ProductOverview);
   assert.equal(replay().props.selected, 1);
-  assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Learn");
+  assert.equal(elements(tree, (node) => node.props.className === "overview-application-stage")[0].props["data-scenario"], 1);
+  assert.equal(text(options().find((node) => node.props["aria-pressed"])).trim(), "Learn");
   options()
-    .find((node) => text(node) === "Plan")
+    .find((node) => text(node).trim() === "Plan")
     .props.onClick();
   tree = hooks.render(ProductOverview);
   assert.equal(replay().props.selected, 2);
+  assert.equal(elements(tree, (node) => node.props.className === "overview-application-stage")[0].props["data-scenario"], 2);
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });

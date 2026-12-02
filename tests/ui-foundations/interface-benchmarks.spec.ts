@@ -9,14 +9,11 @@ for (const width of [390, 1440]) {
         (value) => document.documentElement.classList.toggle("dark", value === "dark"),
         theme,
       );
-      const hero = page.locator(".public-hero h1");
+      const hero = page.locator(".overview-hero-heading h1");
       await expect(hero).toHaveCSS("font-weight", "400");
-      await expect(page.locator(".public-hero")).toHaveAttribute(
-        "data-ui-reference",
-        "grok-editorial-hero",
-      );
+      await expect(page.locator(".overview-hero-heading")).toBeVisible();
       await expect(hero).toHaveCSS("font-family", /Kova DM Sans/);
-      await expect(page.locator(".public-hero .public-action").first()).toHaveCSS(
+      await expect(page.locator(".overview-hero-heading .public-action").first()).toHaveCSS(
         "font-family",
         /Kova DM Sans/,
       );
@@ -25,7 +22,7 @@ for (const width of [390, 1440]) {
         "page",
       );
       const headingColor = await hero.evaluate((el) => getComputedStyle(el).color);
-      await expect(page.locator(".public-hero .public-action").first()).toHaveCSS(
+      await expect(page.locator(".overview-hero-heading .public-action").first()).toHaveCSS(
         "background-color",
         headingColor,
       );
@@ -85,7 +82,7 @@ for (const width of [390, 1440]) {
         "aria-current",
         "page",
       );
-      const openKova = page.locator(".public-hero").getByRole("link", { name: "Open KovaGPT" });
+      const openKova = page.locator(".overview-hero-heading").getByRole("link", { name: "Open KovaGPT" });
       await openKova.focus();
       await expect(openKova).toBeFocused();
       await page.keyboard.press("Enter");
@@ -117,12 +114,9 @@ for (const width of [320, 390, 768, 1440]) {
       const hero = page.getByRole("heading", { level: 1 });
       await expect(hero).toHaveText("One AI workspace. Endless possibilities.");
       await expect(hero).toHaveCSS("font-weight", "400");
-      await expect(page.locator(".public-hero")).toHaveAttribute(
-        "data-ui-reference",
-        "grok-editorial-hero",
-      );
+      await expect(page.locator(".overview-hero-heading")).toBeVisible();
       await expect(hero).toHaveCSS("font-family", /Kova DM Sans/);
-      await expect(page.locator(".public-hero .public-action").first()).toHaveCSS(
+      await expect(page.locator(".overview-hero-heading .public-action").first()).toHaveCSS(
         "font-family",
         /Kova DM Sans/,
       );

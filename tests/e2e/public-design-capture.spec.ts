@@ -2056,6 +2056,19 @@ for (const theme of ["light", "dark"] as const) {
             "element",
           );
         }
+        const stage = main.locator(".overview-application-stage");
+        await expect(stage).toHaveAttribute("data-scenario", "2");
+        await activate(choices.getByRole("button", { name: "Learn", exact: true }));
+        await expect(stage).toHaveAttribute("data-scenario", "1");
+        await activate(choices.getByRole("button", { name: "Write", exact: true }));
+        await expect(stage).toHaveAttribute("data-scenario", "0");
+        await capture("chromatic-application-stage", stage, "actual-browser", "element");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const replay = main.locator(".overview-replay");
+        await activate(replay.getByRole("button", { name: "Replay example", exact: true }));
+        await expect(replay.getByRole("button", { name: "Replay example", exact: true })).toBeVisible();
+        await expect(replay.locator(".kova-response-output")).toBeVisible({ timeout: 10000 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
         const plot = main.locator('[data-overview-demo="simulation"]');
         await expect(plot.locator("output")).toHaveText("y = 7");
         await plot.locator('input[type="range"]').first().fill("3");

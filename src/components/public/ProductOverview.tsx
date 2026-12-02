@@ -1,7 +1,7 @@
 import { NovaLogo } from "@/components/NovaLogo";
 import { useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
-import { PublicAction, PublicHero } from "@/components/public/PublicSections";
+import { PublicAction } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
 import { OverviewProductDemo, OverviewReplay, overviewExamples as examples, useOverviewAtmosphere } from "./OverviewDemos";
 import "./overview-story.css";
@@ -122,6 +122,7 @@ export function ProductOverview() {
     const cards = Array.from(rail.querySelectorAll<HTMLElement>(".public-product-card"));
     const left = rail.getBoundingClientRect().left + (parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0);
     const end = rail.scrollWidth - rail.clientWidth;
+    if (!cards.length) return;
     if (end > 0 && rail.scrollLeft >= end - 2) {
       setChapter(cards.length - 1);
       return;
@@ -154,7 +155,8 @@ export function ProductOverview() {
     const color = palette[product.visual as keyof typeof palette];
     return (
       <article className="public-product-card" data-product={product.visual} data-overview-atmosphere={color} key={product.name}>
-        <div className="public-product-preview">
+        <div className="public-product-preview" data-chromatic-stage={product.visual}>
+          <div className="overview-stage-light" aria-hidden="true" />
           <div className="public-product-window">
             <OverviewProductDemo product={product.visual} />
           </div>
@@ -185,17 +187,22 @@ export function ProductOverview() {
       >
         <div className="overview-atmosphere" aria-hidden="true"><div /><div /><div /></div>
         <div className="overview-hero-stage" data-overview-atmosphere="amber">
-          <div className="overview-motion-bar"><Button type="button" variant="ghost" aria-pressed={!motion} onClick={() => setMotion((value) => !value)}>{motion ? "Pause visual effects" : "Resume visual effects"}</Button></div>
-        <PublicHero
-          eyebrow=""
-          title="One AI workspace. Endless possibilities."
-          description="Think, create, learn and get things done. Discover a more connected way to work with intelligence."
-        >
-          <PublicAction to="/">Open KovaGPT</PublicAction>
-          <PublicAction to="/features" secondary>
-            Explore features
-          </PublicAction>
-        </PublicHero>
+          <div className="overview-hero-inset">
+            <div className="overview-hero-heading">
+              <div className="overview-hero-title">
+                <p className="overview-brand-line"><NovaLogo decorative className="h-6 w-6" /> KovaGPT</p>
+                <h1 id="public-hero-title">One AI workspace. Endless possibilities.</h1>
+              </div>
+              <div className="overview-hero-intro">
+                <p>Think, create, learn and get things done. Discover a more connected way to work with intelligence.</p>
+                <div className="public-actions">
+                  <PublicAction to="/">Open KovaGPT</PublicAction>
+                  <PublicAction to="/features" secondary>Explore features</PublicAction>
+                </div>
+              </div>
+            </div>
+            <div className="overview-application-stage" data-scenario={selected}>
+              <div className="overview-stage-light" aria-hidden="true" />
 
         <section
           className="public-workflow-example"
@@ -217,6 +224,7 @@ export function ProductOverview() {
                   aria-controls="workflow-example-content"
                   onClick={() => setSelected(index)}
                 >
+                  <span className="overview-scenario-mark" data-scenario={index} aria-hidden="true" />
                   {item.label}
                 </Button>
               ))}
@@ -241,12 +249,18 @@ export function ProductOverview() {
             </div>
           </div>
         </section>
+            </div>
+            <div className="overview-motion-bar">
+              <span>Explore KovaGPT at your own pace.</span>
+              <Button type="button" variant="ghost" aria-pressed={!motion} onClick={() => setMotion((value) => !value)}>{motion ? "Pause visual effects" : "Resume visual effects"}</Button>
+            </div>
+          </div>
         </div>
 
         <section className="public-use-cases public-product-suite" aria-labelledby="use-cases-title">
-          <div className="public-section-heading">
-            <h2 id="use-cases-title">Ideas in motion.</h2>
-            <p>Explore the products and capabilities behind your everyday conversations.</p>
+          <div className="public-section-heading overview-editorial-heading">
+            <div><p className="overview-chapter-label">Intelligence in action</p><h2 id="use-cases-title">Ideas in motion.</h2></div>
+            <p>Explore the products and capabilities behind your everyday conversations. Try the controls in each example.</p>
           </div>
           <div className="public-product-grid public-product-story">
             {products.slice(0, 4).map(renderProduct)}

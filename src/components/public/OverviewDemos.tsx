@@ -84,8 +84,28 @@ export const overviewExamples = [
 export function OverviewReplay({ selected, motion }: { selected: number; motion: boolean }) {
   const example = overviewExamples[selected];
   const [playing, setPlaying] = useState(false);
+  const [replayVersion, setReplayVersion] = useState(0);
   const [count, setCount] = useState(example.body.length);
   const text = example.body;
+  const replayRoot = useRef<HTMLDivElement>(null);
+  const didPlay = useRef(false);
+  // Each selected example unfolds once when it becomes visible. Replay is
+  // local authored content, never a simulated live provider request.
+  useEffect(() => {
+    const element = replayRoot.current;
+    if (!element || didPlay.current || !motion || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || didPlay.current) return;
+      didPlay.current = true;
+      observer.disconnect();
+      if (element.contains(document.activeElement)) return;
+      setCount(0);
+      setPlaying(true);
+    }, { threshold: 0.2 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [motion]);
   useEffect(() => {
     if (!playing) return;
     if (!motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -93,6 +113,11 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
       setPlaying(false);
       return;
     }
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stopForPreference = () => {
+      if (preference.matches) { setCount(text.length); setPlaying(false); }
+    };
+    preference.addEventListener("change", stopForPreference);
     const start = performance.now();
     let frame = 0;
     function advance(now: number) {
@@ -102,10 +127,10 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
       else frame = requestAnimationFrame(advance);
     }
     frame = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, text, motion]);
+    return () => { cancelAnimationFrame(frame); preference.removeEventListener("change", stopForPreference); };
+  }, [playing, text, motion, replayVersion]);
   return (
-    <div className="overview-replay">
+    <div className="overview-replay" ref={replayRoot}>
       <p className="public-example-prompt">{example.prompt}</p>
       <div className="overview-replay-answer">
         <div className="overview-response-brand"><NovaLogo decorative className="h-6 w-6" /><span>KovaGPT</span></div>
@@ -120,11 +145,15 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
         )}
         <div className="overview-replay-footer">
           <small>Authored sample · no live AI request</small>
-          <Button type="button" variant="ghost" onClick={() => {
-            if (playing) { setPlaying(false); setCount(text.length); }
-            else if (motion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setCount(0); setPlaying(true); }
-            else setCount(text.length);
-          }}>{playing ? "Finish example" : "Replay example"}</Button>
+          <div className="overview-replay-actions">
+            <Button type="button" variant="ghost" onClick={() => {
+              didPlay.current = true;
+              if (motion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                setCount(0); setReplayVersion((version) => version + 1); setPlaying(true);
+              } else { setCount(text.length); setPlaying(false); }
+            }}>Replay example</Button>
+            {playing && <Button type="button" variant="ghost" onClick={() => { setPlaying(false); setCount(text.length); }}>Finish example</Button>}
+          </div>
         </div>
       </div>
     </div>
@@ -201,11 +230,11 @@ export function OverviewProductDemo({ product }: { product: string }) {
 
 // Section colors are interpolated without React rerenders or wheel interception.
 const palettes = {
-  amber: ["#eda455", "#f6dbac", "#d87148"],
-  cobalt: ["#436bd8", "#b2d9f3", "#657ad1"],
-  coral: ["#e97965", "#f4bfa3", "#bd5280"],
-  sage: ["#61957d", "#d1e9bf", "#53a4a4"],
-  violet: ["#8a72d6", "#d9ccf4", "#6658c7"],
+  amber: ["#ec516d", "#ffc46a", "#7563d9"],
+  cobalt: ["#304bc8", "#82d9f5", "#5477f1"],
+  coral: ["#ff695c", "#ffcb89", "#dd469b"],
+  sage: ["#087c77", "#b0e7a5", "#45b7bd"],
+  violet: ["#6942c5", "#b1a0f3", "#df78bd"],
   midnight: ["#263344", "#536980", "#3e5766"],
 } as const;
 type Palette = keyof typeof palettes;
