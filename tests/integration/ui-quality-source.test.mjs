@@ -128,7 +128,11 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
     composer,
     /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
   );
-  const sendButton = openingTag(composer, "button", /aria-label="Send message"/);
+  const sendButton = openingTag(
+    composer,
+    "button",
+    /aria-label=\{isStreaming \? "Queue message" : "Send message"\}/,
+  );
   assert.match(sendButton, /disabled=\{!canSubmit\}/);
   // A long-press consumes its own click; an ordinary activation submits.
   assert.match(

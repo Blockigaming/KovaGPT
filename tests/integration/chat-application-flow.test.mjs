@@ -776,10 +776,8 @@ function composer(f) {
       },
     },
     chatRequestMessages: (prior, user) => [...prior, user],
-    createMemorySourceUpdater: () => no,
     normalizeResponseSources: () => [],
     safeLocale: () => "en-US",
-    goalForRequest: () => undefined,
     tier: "free",
     personalityToInstruction: () => "",
     loadPersonality: no,
@@ -787,8 +785,6 @@ function composer(f) {
     consumeChatSse,
     chatResponseError,
     cloudBrowserErrorKind,
-    chatBrowserDestination,
-    CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
     withResponsePresentation,
     AbortController,
     DOMException,
@@ -797,6 +793,10 @@ function composer(f) {
     require: (name) => {
       assert.equal(name, "@/lib/chat-summary-snapshot.mjs");
       return {
+        createMemorySourceUpdater: () => no,
+        goalForRequest: () => undefined,
+        chatBrowserDestination,
+        CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
         withResponsePresentation,
         chatResponseError,
         cloudBrowserErrorKind,

@@ -168,7 +168,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   // owner-scoped preferences and history must remain available without a package.
   assert.match(
     planningContext,
-    /let toolPlanningMessages[^=]*=\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
+    /let toolPlanningMessages[^=]*=\s*followBrowserLinks\s*\? finalMessages\s*:\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
   );
   assert.match(planningContext, /\{ role: "user", content: lastText \}/u);
   assert.doesNotMatch(planningContext, /finalMessages\.map/u);

@@ -1464,7 +1464,7 @@ export const Route = createFileRoute("/api/chat")({
                   });
                 };
                 const pendingSearch = explicitWebSearch
-                  ? preflight.run("web_search", search, { timeoutMs: 20_000 })
+                  ? preflight.run("web_search", search, { required: true, timeoutMs: 20_000 })
                   : preflight.run("web_search", search, { required: false, timeoutMs: 8_000 });
                 const result = await pendingSearch.then(
                   (value) => {
