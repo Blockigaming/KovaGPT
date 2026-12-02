@@ -113,7 +113,7 @@ test("chat attachments open in the workspace preview without downloading", async
   await page.mouse.up();
   const editedDownload = page.waitForEvent("download");
   await annotation.getByRole("button", { name: "Save edited PNG" }).click();
-  const png = await readFile((await (await editedDownload).path())!);
+  const editedPng = await readFile((await (await editedDownload).path())!);
   const pixels = await page.evaluate(async (encoded) => {
     const image = new Image();
     image.src = `data:image/png;base64,${encoded}`;
@@ -124,7 +124,7 @@ test("chat attachments open in the workspace preview without downloading", async
     const context = view.getContext("2d")!;
     context.drawImage(image, 0, 0);
     return [context.getImageData(60, 40, 1, 1).data[3], context.getImageData(0, 0, 1, 1).data[3]];
-  }, png.toString("base64"));
+  }, editedPng.toString("base64"));
   expect(pixels).toEqual([0, 255]);
   await imagePreview.getByRole("button", { name: "Back to preview" }).click();
 
