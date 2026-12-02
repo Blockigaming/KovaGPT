@@ -2038,9 +2038,9 @@ for (const theme of ["light", "dark"] as const) {
         }
         const choices = main.getByRole("group", { name: "Choose an example" });
         for (const [label, heading] of [
-          ["Write", "Find the thread in your ideas."],
-          ["Learn", "Make room for the next question."],
-          ["Plan", "Give the work a place to start."],
+          ["Chat", "Draft a release checklist."],
+          ["Thinking", "Choose a model and effort."],
+          ["Create", "Bring files and tools into a conversation."],
         ] as const) {
           const target = choices.getByRole("button", { name: label, exact: true });
           if (width === 1440) await captureHover(page, "example-" + label, target, capture);
@@ -2080,7 +2080,16 @@ for (const theme of ["light", "dark"] as const) {
         const products = main.locator(".public-product-card");
         await expect(products).toHaveCount(8);
         for (const product of await products.all()) {
-          await expect(product.getByText("Illustrative preview", { exact: true })).toBeVisible();
+          await product.scrollIntoViewIfNeeded();
+          const evidence = product.locator("figure[data-evidence-kind]");
+          await expect(evidence).toBeVisible();
+          if ((await evidence.getAttribute("data-evidence-kind")) === "browser-test") {
+            await expect.poll(() => evidence.locator("img").evaluate((image: HTMLImageElement) =>
+              image.complete && image.naturalWidth > 0,
+            )).toBe(true);
+          } else {
+            await expect(evidence).toContainText("Not a live request");
+          }
           const name = await product.getAttribute("data-product");
           await capture("product-" + name, product, "actual-browser", "element");
         }

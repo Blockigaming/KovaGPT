@@ -1609,3 +1609,114 @@
     min-height: 280px;
   }
 }
+
+/* Page 009 authentic product evidence: no decorative mock interfaces. */
+[data-public-shell] .public-overview .public-workflow-example {
+  background: var(--muted);
+  min-height: 0;
+  padding: clamp(10px, 2vw, 24px);
+  align-items: stretch;
+}
+[data-public-shell] .public-overview .public-example-sidebar {
+  background: transparent;
+}
+[data-public-shell] .public-overview .public-example-main {
+  justify-content: flex-start;
+  overflow: hidden;
+  animation: none;
+}
+[data-public-shell] .public-overview .public-example-conversation {
+  min-height: 0;
+  display: grid;
+  gap: 16px;
+  padding: 20px clamp(16px, 3vw, 40px);
+}
+[data-public-shell] .public-overview .public-example-conversation > h3 {
+  font-size: clamp(20px, 2.2vw, 30px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+[data-public-shell] .public-overview .public-interface-capture {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+[data-public-shell] .public-overview .public-interface-capture img {
+  width: 100%;
+  height: auto;
+  max-height: 560px;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 16px;
+}
+[data-public-shell] .public-overview .public-interface-capture figcaption,
+[data-public-shell] .public-overview .public-api-example figcaption {
+  display: grid;
+  gap: 4px;
+  padding: 12px 2px 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-overview .public-interface-capture figcaption > span {
+  color: var(--foreground);
+  font-weight: 500;
+}
+[data-public-shell] .public-overview .public-product-story .public-product-preview,
+[data-public-shell] .public-overview .public-product-card .public-product-preview {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  min-height: 0;
+  padding: clamp(16px, 2vw, 28px);
+  align-items: center;
+}
+[data-public-shell] .public-overview .public-product-story .public-product-preview {
+  min-height: clamp(320px, 38vw, 540px);
+}
+[data-public-shell] .public-overview .public-product-card .public-product-window {
+  padding: 0;
+  background: transparent;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-public-shell] .public-overview .public-product-gallery .public-product-preview {
+  align-items: start;
+  min-height: 0;
+}
+[data-public-shell] .public-overview .public-api-example {
+  margin: 0;
+  padding: clamp(16px, 3vw, 28px);
+  min-width: 0;
+  border-radius: 16px;
+  background: #14181d;
+  color: #edf1f5;
+}
+[data-public-shell] .public-overview .public-api-example > span {
+  font-size: 14px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview .public-api-example pre {
+  margin-block: 18px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.65 ui-monospace, monospace;
+}
+[data-public-shell] .public-overview .public-api-example figcaption {
+  color: #bcc7d1;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview .public-product-story .public-product-preview {
+    min-height: 0;
+  }
+  [data-public-shell] .public-overview .public-interface-capture img {
+    max-height: none;
+    border-radius: 10px;
+  }
+  [data-public-shell] .public-overview .public-example-conversation {
+    padding: 16px 12px;
+  }
+  [data-public-shell] .public-overview .public-example-options button {
+    font-size: 13px;
+  }
+}

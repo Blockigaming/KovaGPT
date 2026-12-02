@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHookHarness, elements, loadUiModule, text } from "../helpers/ui-state-harness.mjs";
 
-test("overview example selection updates the response and exposes a single selected option", () => {
+test("overview example selection changes the actual interface capture and exposes a single selected option", () => {
   const hooks = createHookHarness();
   const { ProductOverview } = loadUiModule("src/components/public/ProductOverview.tsx", {
     react: hooks.react,
@@ -34,8 +34,8 @@ test("overview example selection updates the response and exposes a single selec
   let tree = hooks.render(ProductOverview);
   const options = () => elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "workflow-example-content");
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
-  assert.match(text(tree), /Illustrative conversation/);
-  assert.match(text(tree), /Find the thread in your ideas/);
+  assert.match(text(tree), /Actual application screenshots/);
+  assert.match(text(tree), /Draft a release checklist/);
   assert.equal(options().length, 3);
   const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
   assert.equal(gallery.props.tabIndex, 0);
@@ -106,24 +106,29 @@ test("overview example selection updates the response and exposes a single selec
     assert.ok(actions.some((action) => action.props.to === destination), destination);
   }
   assert.match(text(tree), /Not a live request/);
-  assert.match(text(tree), /No actions executed/);
-  assert.match(text(tree), /No audio playing/);
+  assert.equal(elements(tree, (node) => node.props["data-evidence-kind"] === "browser-test").length, 8);
+  assert.equal(elements(tree, (node) => node.props["data-evidence-kind"] === "documented-contract").length, 1);
+  assert.equal(elements(tree, (node) => node.type === "img").length, 8);
+  for (const image of elements(tree, (node) => node.type === "img")) {
+    assert.match(image.props.src, /^\/images\/overview\/[a-z]+\.webp$/);
+    assert.ok(image.props.alt);
+  }
   assert.equal(
     elements(tree, (node) => node.props.className === "public-example-composer").length,
     0,
   );
   options()
-    .find((node) => text(node) === "Learn")
+    .find((node) => text(node) === "Thinking")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Make room for the next question/);
-  assert.doesNotMatch(text(tree), /Find the thread in your ideas/);
-  assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Learn");
+  assert.match(text(tree), /Choose a model and effort/);
+  assert.doesNotMatch(text(tree), /Draft a release checklist/);
+  assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Thinking");
   options()
-    .find((node) => text(node) === "Plan")
+    .find((node) => text(node) === "Create")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Give the work a place to start/);
+  assert.match(text(tree), /Bring files and tools into a conversation/);
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });

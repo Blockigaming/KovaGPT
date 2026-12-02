@@ -6,25 +6,19 @@ import { Button } from "@/components/ui/button";
 
 const examples = [
   {
-    label: "Write",
-    prompt: "Write a short introduction for a community science fair.",
-    title: "Find the thread in your ideas.",
-    body: "Bring your curiosity to the community science fair. Meet young inventors, explore experiments, and discover how small ideas can solve real problems.",
-    steps: ["A clear opening", "The details that matter", "A next step your reader can take"],
+    label: "Chat",
+    title: "Draft a release checklist.",
+    asset: "chat",
   },
   {
-    label: "Learn",
-    prompt: "Why does a heavier object not always fall faster?",
-    title: "Make room for the next question.",
-    body: "In a vacuum, gravity accelerates objects at the same rate regardless of mass. Air resistance changes what we observe in everyday life. Try comparing a flat sheet of paper with the same sheet crumpled.",
-    steps: ["Understand the idea", "Work through an example", "Try it for yourself"],
+    label: "Thinking",
+    title: "Choose a model and effort.",
+    asset: "thinking",
   },
   {
-    label: "Plan",
-    prompt: "Help me organize a two-week school newspaper project.",
-    title: "Give the work a place to start.",
-    body: "Start with the story list and assign interviews, writing and photography. Use the first week to collect material and the second week to edit, verify and assemble the pages.",
-    steps: ["Define the outcome", "Set a few milestones", "Choose the first task"],
+    label: "Create",
+    title: "Bring files and tools into a conversation.",
+    asset: "create",
   },
 ] as const;
 
@@ -130,48 +124,89 @@ const products = [
   },
 ] as const;
 
-const productPreviews: Record<string, { title: string; rows: readonly string[]; note: string }> = {
-  models: {
-    title: "Find your approach",
-    rows: ["Argon · Quick everyday questions", "Neon · Balanced work", "Xenon · Demanding tasks"],
-    note: "Model and effort options depend on your plan.",
+const captures: Record<
+  string,
+  { width: number; height: number; alt: string; caption: string }
+> = {
+  chat: {
+    width: 853,
+    height: 680,
+    alt: "KovaGPT conversation with a release checklist and a follow-up draft.",
+    caption: "Conversation and follow-up draft from a browser test.",
   },
-  research: {
-    title: "Research outline",
-    rows: ["Define a question", "Compare evidence", "Check original sources"],
-    note: "Example research workflow",
+  thinking: {
+    width: 920,
+    height: 433,
+    alt: "KovaGPT composer with the selected model and effort displayed.",
+    caption: "Model selection in the signed-in test interface.",
+  },
+  search: {
+    width: 748,
+    height: 680,
+    alt: "KovaGPT source drawer showing synthetic test sources alongside a conversation.",
+    caption: "Source inspection with synthetic references.",
   },
   create: {
-    title: "Creative direction",
-    rows: ["Describe a visual", "Refine color and composition", "Review the result"],
-    note: "Illustrative design study, not a generated image",
+    width: 920,
+    height: 535,
+    alt: "KovaGPT attachment menu with image creation, web search and project actions.",
+    caption: "The actual attachment and tool menu.",
   },
   work: {
-    title: "Project brief",
-    rows: ["Gather approved context", "Prepare a draft", "Review before an external action"],
-    note: "Example task plan · No actions executed",
+    width: 920,
+    height: 558,
+    alt: "KovaGPT Cloud Browser settings with website access rules and sign-in controls.",
+    caption: "Browser permissions and sign-in settings; no browser task executed.",
   },
   voice: {
-    title: "Talk it through",
-    rows: ["Can we organize my ideas?", "Let's start with your main goal."],
-    note: "Example transcript · No audio playing",
+    width: 865,
+    height: 400,
+    alt: "KovaGPT composer displaying the voice entry control.",
+    caption: "Voice entry control in a disconnected test state.",
   },
   workspace: {
-    title: "Design project",
-    rows: ["Project instructions", "Research notes.pdf", "Draft ideas"],
-    note: "Example project contents",
+    width: 920,
+    height: 355,
+    alt: "KovaGPT Library showing a search for release notes and the matching row.",
+    caption: "Library search filtering test files.",
   },
   connections: {
-    title: "Connect with permission",
-    rows: ["Google Drive · Files", "Gmail · Messages", "GitHub · Repositories"],
-    note: "Availability and granted permissions apply.",
-  },
-  api: {
-    title: "A documented request flow",
-    rows: ["1. Scoped developer key", "2. Signed quote", "3. Authorized request", "4. Usage settlement"],
-    note: "Contract illustration · Not a live request",
+    width: 920,
+    height: 609,
+    alt: "KovaGPT GitHub connection detail showing permissions and coming-soon status.",
+    caption: "Connection details and supported permissions; availability varies.",
   },
 };
+
+const productAssets: Record<string, string> = {
+  models: "thinking",
+  research: "search",
+  create: "create",
+  work: "work",
+  voice: "voice",
+  workspace: "workspace",
+  connections: "connections",
+};
+
+function InterfaceCapture({ asset, eager = false }: { asset: string; eager?: boolean }) {
+  const capture = captures[asset];
+  return (
+    <figure className="public-interface-capture" data-evidence-kind="browser-test">
+      <img
+        src={`/images/overview/${asset}.webp`}
+        alt={capture.alt}
+        width={capture.width}
+        height={capture.height}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+      />
+      <figcaption>
+        <span>KovaGPT interface</span>
+        {capture.caption} Test capture, not live provider output.
+      </figcaption>
+    </figure>
+  );
+}
 
 export function ProductOverview() {
   const [selected, setSelected] = useState(0);
@@ -214,27 +249,31 @@ export function ProductOverview() {
   }
 
   function renderProduct(product: (typeof products)[number]) {
-    const preview = productPreviews[product.visual];
+    const asset = productAssets[product.visual];
     return (
       <article className="public-product-card" data-product={product.visual} key={product.name}>
         <div className="public-product-preview">
           <div className="public-product-window">
-            <span className="public-product-window-label">Illustrative preview</span>
-            <strong>{preview.title}</strong>
-            {product.visual === "create" && (
-              <div className="public-creative-study" aria-hidden="true"><span /><span /><span /></div>
+            {asset ? (
+              <InterfaceCapture asset={asset} />
+            ) : (
+              <figure className="public-api-example" data-evidence-kind="documented-contract">
+                <span>Responses API</span>
+                <pre>{`POST /api/v1/responses
+Authorization: Bearer <scoped-key>
+X-Kova-Quote: <signed-quote>
+Idempotency-Key: <unique-key>
+
+{
+  "model": "<public-model>",
+  "input": "Summarize this release plan.",
+  "max_output_tokens": 256
+}`}</pre>
+                <figcaption>
+                  Documented request contract. Obtain a matching quote first. Not a live request.
+                </figcaption>
+              </figure>
             )}
-            {product.visual === "voice" && (
-              <div className="public-voice-wave" aria-hidden="true">
-                {[18, 34, 58, 28, 72, 42, 62, 22, 48, 72, 40, 24, 52, 30, 16].map((height, index) => (
-                  <span key={index} style={{ height }} />
-                ))}
-              </div>
-            )}
-            <ul className="public-product-preview-rows">
-              {preview.rows.map((row) => <li key={row}>{row}</li>)}
-            </ul>
-            <p>{preview.note}</p>
           </div>
         </div>
         <div className="public-product-copy">
@@ -279,7 +318,7 @@ export function ProductOverview() {
             <span className="public-example-sidebar-brand">
               <NovaLogo decorative className="h-6 w-6" /> KovaGPT
             </span>
-            <small>Example conversations</small>
+            <small>Explore the interface</small>
             <div className="public-example-options" role="group" aria-label="Choose an example">
               {examples.map((item, index) => (
                 <Button
@@ -297,28 +336,19 @@ export function ProductOverview() {
           </aside>
           <div className="public-example-main">
             <div className="public-example-toolbar">
-              <h2 id="workflow-example-title">One conversation. Many possibilities.</h2>
+              <h2 id="workflow-example-title">See KovaGPT in action.</h2>
             </div>
             <div
               id="workflow-example-content"
               className="public-example-conversation"
               aria-live="polite"
             >
-              <p className="public-example-prompt">{example.prompt}</p>
-              <div className="public-example-answer">
-                <p className="public-eyebrow">KovaGPT · Example response</p>
-                <h3>{example.title}</h3>
-                <p>{example.body}</p>
-                <ol>
-                  {example.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </div>
+              <h3>{example.title}</h3>
+              <InterfaceCapture asset={example.asset} eager />
             </div>
             <div className="public-example-start">
               <p className="public-example-caption">
-                Illustrative conversation. Select an example to change the sample response.
+                Actual application screenshots. Select an example to inspect a different interface.
               </p>
               <PublicAction to="/">Start your own conversation</PublicAction>
             </div>
