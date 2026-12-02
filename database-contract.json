@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 243,
+  "migrationCount": 246,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -563,6 +563,7 @@
     "enforce_enterprise_resource_storage",
     "enforce_enterprise_resource_storage",
     "enforce_enterprise_scim_rotation",
+    "enforce_enterprise_security_policy",
     "enforce_enterprise_workspace_seats",
     "enforce_family_member_cap",
     "enforce_family_member_cap",
@@ -1721,9 +1722,12 @@
     "enforce_enterprise_agent_capacity",
     "enforce_enterprise_assistant_capacity",
     "enforce_enterprise_contract_seat_reduction",
+    "enforce_enterprise_domain_entitlement",
     "enforce_enterprise_member_invitation",
     "enforce_enterprise_resource_storage",
+    "enforce_enterprise_retention_draft_entitlement",
     "enforce_enterprise_scim_rotation",
+    "enforce_enterprise_sso_entitlement",
     "enforce_enterprise_workspace_seats",
     "enforce_supported_agent_job_kind",
     "enforce_work_saved_payload_capacity",
@@ -2403,6 +2407,7 @@
     "execute on function kova_private.disconnect_github_account(uuid, boolean) to authenticated, service_role",
     "execute on function kova_private.enforce_enterprise_member_invitation() to service_role",
     "execute on function kova_private.enforce_enterprise_resource_storage() to service_role",
+    "execute on function kova_private.enforce_enterprise_security_policy() to service_role",
     "execute on function kova_private.enterprise_execution_request_id(text) to service_role",
     "execute on function kova_private.enterprise_feature_metrics(text),\n  kova_private.enterprise_units_valid(jsonb,text[],bigint),kova_private.enterprise_meter_terms(jsonb),\n  kova_private.open_enterprise_overage_period(public.enterprise_workspace_contracts),\n  kova_private.enterprise_usage_quantities(uuid,timestamptz,uuid,boolean),\n  kova_private.enterprise_overage_breakdown(jsonb,jsonb),kova_private.enterprise_projected_quantities(jsonb,jsonb),\n  kova_private.enterprise_enforce_quantities(jsonb,jsonb,jsonb,jsonb),\n  public.reserve_enterprise_feature_usage(uuid,uuid,uuid,bigint,text,jsonb,bigint),\n  public.finish_enterprise_feature_usage(uuid,uuid,uuid,jsonb,bigint),\n  public.read_enterprise_upload_available(uuid,uuid,text),\n  public.upload_enterprise_workspace_text(uuid,uuid,uuid,text,text,text) to service_role",
     "execute on function kova_private.enterprise_scim_allowed(uuid),\n  kova_private.enforce_enterprise_scim_rotation(),kova_private.enforce_enterprise_agent_capacity()\n  to service_role",
@@ -3114,6 +3119,7 @@
     "all on function kova_private.enforce_enterprise_contract_seat_reduction() from public,anon,authenticated",
     "all on function kova_private.enforce_enterprise_member_invitation()\n  from public,anon,authenticated",
     "all on function kova_private.enforce_enterprise_resource_storage() from public,anon,authenticated",
+    "all on function kova_private.enforce_enterprise_security_policy()\n  from public,anon,authenticated",
     "all on function kova_private.enforce_enterprise_workspace_seats() from public,anon,authenticated",
     "all on function kova_private.enqueue_account_email(uuid,text,text,timestamptz,jsonb) from public,anon,authenticated,service_role",
     "all on function kova_private.enterprise_execution_request_id(text) from public,anon,authenticated",
@@ -4194,5 +4200,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "6f6e6d84f58a4e6ffaba3d285591406f8f4dc534364161c8b9b7061ac9447919"
+  "sha256": "03961177ba7b09a145ca958fe7e8a9fe25044187bbd9e469c9b0ed619ca86295"
 }
