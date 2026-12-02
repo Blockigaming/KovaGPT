@@ -2061,6 +2061,22 @@ for (const theme of ["light", "dark"] as const) {
           nodes.map((node) => (node as HTMLAnchorElement).getAttribute("href") ?? ""),
         );
         expect(hrefs).toHaveLength(47);
+        const gallery = main.getByRole("region", { name: "More KovaGPT products" });
+        const chapterButtons = main.locator(".public-gallery-chapters button");
+        await expect(chapterButtons).toHaveCount(4);
+        await expect(main.getByRole("button", { name: "Previous", exact: true })).toBeDisabled();
+        for (let i = 0; i < 4; i++) {
+          await activate(chapterButtons.nth(i));
+          await expect(chapterButtons.nth(i)).toHaveAttribute("aria-pressed", "true");
+          await expect(main.locator(".public-gallery-counter")).toHaveText((i + 1) + " / 4");
+          await capture("chapter-" + (i + 1), gallery);
+        }
+        await expect(main.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+        await activate(main.getByRole("button", { name: "Previous", exact: true }));
+        await expect(chapterButtons.nth(2)).toHaveAttribute("aria-pressed", "true");
+        await activate(chapterButtons.first());
+        await expect(chapterButtons.first()).toHaveAttribute("aria-pressed", "true");
+        await expect(main.locator(".public-product-story .public-product-preview").first()).toHaveCSS("animation-name", "none");
         const products = main.locator(".public-product-card");
         await expect(products).toHaveCount(8);
         for (const product of await products.all()) {

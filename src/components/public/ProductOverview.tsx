@@ -1,5 +1,5 @@
 import { NovaLogo } from "@/components/NovaLogo";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { PublicAction, PublicHero } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,81 @@ const productPreviews: Record<string, { title: string; rows: readonly string[]; 
 export function ProductOverview() {
   const [selected, setSelected] = useState(0);
   const example = examples[selected];
+  const gallery = useRef<HTMLDivElement>(null);
+  const [chapter, setChapter] = useState(0);
+  const galleryProducts = products.slice(4);
+
+  function syncChapter() {
+    const rail = gallery.current;
+    if (!rail) return;
+    const cards = Array.from(rail.querySelectorAll<HTMLElement>(".public-product-card"));
+    const left = rail.getBoundingClientRect().left;
+    const end = rail.scrollWidth - rail.clientWidth;
+    if (end > 0 && rail.scrollLeft >= end - 2) {
+      setChapter(cards.length - 1);
+      return;
+    }
+    let nearest = 0;
+    cards.forEach((card, index) => {
+      if (
+        Math.abs(card.getBoundingClientRect().left - left) <
+        Math.abs(cards[nearest].getBoundingClientRect().left - left)
+      ) {
+        nearest = index;
+      }
+    });
+    setChapter(nearest);
+  }
+
+  function moveChapter(index: number) {
+    const rail = gallery.current;
+    const target = rail?.querySelectorAll<HTMLElement>(".public-product-card")[index];
+    if (!rail || !target) return;
+    const left = rail.scrollLeft + target.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    rail.scrollTo({
+      left,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
+  function renderProduct(product: (typeof products)[number]) {
+    const preview = productPreviews[product.visual];
+    return (
+      <article className="public-product-card" data-product={product.visual} key={product.name}>
+        <div className="public-product-preview">
+          <div className="public-product-window">
+            <span className="public-product-window-label">Illustrative preview</span>
+            <strong>{preview.title}</strong>
+            {product.visual === "create" && (
+              <div className="public-creative-study" aria-hidden="true"><span /><span /><span /></div>
+            )}
+            {product.visual === "voice" && (
+              <div className="public-voice-wave" aria-hidden="true">
+                {[18, 34, 58, 28, 72, 42, 62, 22, 48, 72, 40, 24, 52, 30, 16].map((height, index) => (
+                  <span key={index} style={{ height }} />
+                ))}
+              </div>
+            )}
+            <ul className="public-product-preview-rows">
+              {preview.rows.map((row) => <li key={row}>{row}</li>)}
+            </ul>
+            <p>{preview.note}</p>
+          </div>
+        </div>
+        <div className="public-product-copy">
+          <p className="public-product-name">{product.name}</p>
+          <h3>{product.title}</h3>
+          <p>{product.description}</p>
+          <div className="public-product-links">
+            {product.links.map(([label, to]) => (
+              <PublicAction key={to} to={to} secondary>{label}</PublicAction>
+            ))}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <PublicShell>
       <main
@@ -255,44 +330,35 @@ export function ProductOverview() {
             <h2 id="use-cases-title">The KovaGPT platform.</h2>
             <p>Explore the products and capabilities behind your everyday conversations.</p>
           </div>
-          <div className="public-product-grid">
-            {products.map((product) => {
-              const preview = productPreviews[product.visual];
-              return (
-                <article className="public-product-card" data-product={product.visual} key={product.name}>
-                  <div className="public-product-preview">
-                    <div className="public-product-window">
-                      <span className="public-product-window-label">Illustrative preview</span>
-                      <strong>{preview.title}</strong>
-                      {product.visual === "create" && (
-                        <div className="public-creative-study" aria-hidden="true"><span /><span /><span /></div>
-                      )}
-                      {product.visual === "voice" && (
-                        <div className="public-voice-wave" aria-hidden="true">
-                          {[18, 34, 58, 28, 72, 42, 62, 22, 48, 72, 40, 24, 52, 30, 16].map((height, index) => (
-                            <span key={index} style={{ height }} />
-                          ))}
-                        </div>
-                      )}
-                      <ul className="public-product-preview-rows">
-                        {preview.rows.map((row) => <li key={row}>{row}</li>)}
-                      </ul>
-                      <p>{preview.note}</p>
-                    </div>
-                  </div>
-                  <div className="public-product-copy">
-                    <p className="public-product-name">{product.name}</p>
-                    <h3>{product.title}</h3>
-                    <p>{product.description}</p>
-                    <div className="public-product-links">
-                      {product.links.map(([label, to]) => (
-                        <PublicAction key={to} to={to} secondary>{label}</PublicAction>
-                      ))}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+          <div className="public-product-grid public-product-story">
+            {products.slice(0, 4).map(renderProduct)}
+          </div>
+          <div className="public-gallery-heading">
+            <div>
+              <h2>Explore even more.</h2>
+              <p>Swipe, scroll horizontally or choose a chapter.</p>
+            </div>
+            <div className="public-gallery-controls" aria-label="Product gallery controls">
+              <span className="public-gallery-counter" aria-live="polite">
+                {chapter + 1} / {galleryProducts.length}
+              </span>
+              <button type="button" onClick={() => moveChapter(chapter - 1)} disabled={chapter === 0} aria-controls="overview-product-gallery">
+                Previous
+              </button>
+              <button type="button" onClick={() => moveChapter(chapter + 1)} disabled={chapter === galleryProducts.length - 1} aria-controls="overview-product-gallery">
+                Next
+              </button>
+            </div>
+          </div>
+          <div className="public-gallery-chapters" aria-label="Choose a product chapter">
+            {galleryProducts.map((product, index) => (
+              <button key={product.visual} type="button" aria-controls="overview-product-gallery" aria-pressed={chapter === index} onClick={() => moveChapter(index)}>
+                {product.name}
+              </button>
+            ))}
+          </div>
+          <div id="overview-product-gallery" ref={gallery} role="region" aria-label="More KovaGPT products" tabIndex={0} className="public-product-gallery" onScroll={syncChapter}>
+            {galleryProducts.map(renderProduct)}
           </div>
         </section>
 

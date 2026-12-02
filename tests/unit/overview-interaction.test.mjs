@@ -32,11 +32,20 @@ test("overview example selection updates the response and exposes a single selec
     "@/components/public/PublicFaq": { PublicFaq: "PublicFaq" },
   });
   let tree = hooks.render(ProductOverview);
-  const options = () => elements(tree, (node) => node.type === "button");
+  const options = () => elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "workflow-example-content");
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
   assert.match(text(tree), /Illustrative conversation/);
   assert.match(text(tree), /Find the thread in your ideas/);
   assert.equal(options().length, 3);
+  const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
+  assert.equal(gallery.props.tabIndex, 0);
+  assert.equal(typeof gallery.props.onScroll, "function");
+  assert.equal(elements(gallery, (node) => node.props.className === "public-product-card").length, 4);
+  const galleryButtons = elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "overview-product-gallery");
+  assert.equal(galleryButtons.length, 6);
+  assert.equal(galleryButtons.filter((node) => node.props["aria-pressed"] === true).length, 1);
+  assert.equal(galleryButtons.find((node) => text(node) === "Previous").props.disabled, true);
+  assert.equal(galleryButtons.find((node) => text(node) === "Next").props.disabled, false);
   const actions = elements(tree, (node) => node.type === "PublicAction");
   assert.ok(actions.some((action) => action.props.to === "/features"));
   assert.ok(
