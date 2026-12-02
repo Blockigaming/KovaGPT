@@ -44,6 +44,15 @@ export type RunnerReceipt = AttemptBinding & {
         }>;
       }
     | { kind: "specialist_result"; id: string; summary: string; evidence: string[] }
+    | {
+        kind: "specialist_wave_result";
+        results: Array<{
+          kind: "specialist_result";
+          id: string;
+          summary: string;
+          evidence: string[];
+        }>;
+      }
     | { kind: "failure"; reason: string };
 };
 export type RunnerAttempt = AttemptBinding & {

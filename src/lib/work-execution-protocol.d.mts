@@ -46,6 +46,7 @@ export type WorkSubmission = {
 };
 export type WorkOutputRef = { kind: "library" | "enterpriseFile"; id: string };
 export type WorkRun = {
+  parallelSpecialists?: boolean;
   enterpriseScope?: { organizationId: string; revision: number };
   protocol: string;
   id: string;
@@ -177,3 +178,5 @@ export function reconcileUndispatchedWorkRun(
   accountingSettled: boolean,
   now?: number,
 ): WorkRun;
+
+export function workSpecialistWave(run: WorkRun): WorkSpecialist[];

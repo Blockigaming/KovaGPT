@@ -6,11 +6,61 @@ import {
   workInputHash,
   workUuid,
   WORK_RUNNER_CAPABILITIES,
+  WORK_PARALLEL_SPECIALISTS,
   WORK_EXECUTION_PROTOCOL,
   WORK_COORDINATOR_OBJECTIVE,
   WORK_SYNTHESIS_OBJECTIVE,
 } from "../src/lib/work-execution-protocol.mjs";
 import { signRunnerEnvelope } from "../src/lib/work-runner-transport.mjs";
+
+export async function runWorkReasoning(provider, input, options) {
+  if (!input.specialistWave) return provider.reason(input, options);
+  const { specialistWave, ...common } = input;
+  const started = Date.now();
+  const results = await Promise.allSettled(
+    specialistWave.map((specialist, index) =>
+      provider.reason(
+        {
+          ...common,
+          specialist,
+          objective: specialist.objective,
+          maxOutputTokens:
+            Math.floor(input.maxOutputTokens / specialistWave.length) +
+            Number(index < input.maxOutputTokens % specialistWave.length),
+        },
+        options,
+      ),
+    ),
+  );
+  if (results.some((result) => result.status !== "fulfilled"))
+    throw new Error("work_specialist_wave_usage_unknown");
+  const responses = results.map((result) => result.value);
+  const succeeded = responses.every(
+    (result, index) =>
+      result.status === "specialist_completed" &&
+      result.receipt.directive?.id === specialistWave[index].id,
+  );
+  const usage = Object.fromEntries(
+    ["inputTokens", "outputTokens", "reasoningTokens", "cachedInputTokens", "costMicros"].map(
+      (field) => [field, responses.reduce((sum, result) => sum + result.receipt[field], 0)],
+    ),
+  );
+  return {
+    status: succeeded ? "specialist_completed" : "failed",
+    receipt: {
+      ...usage,
+      reservationId: input.reservationId,
+      latencyMs: Date.now() - started,
+      outputs: [],
+      directive: succeeded
+        ? {
+            kind: "specialist_wave_result",
+            results: responses.map((result) => result.receipt.directive),
+          }
+        : { kind: "failure", reason: "runner_result_invalid" },
+    },
+  };
+}
 
 /** Authenticated runner service. Task code is delegated only to the isolated adapter. */
 export function createWorkRunnerService({
@@ -114,7 +164,7 @@ export function createWorkRunnerService({
             // Another instance may have cancelled after durable acceptance.
             // The locked write returns the actual state, never our stale draft.
             if (running.status !== "running" || controller.signal.aborted) return;
-            const result = await provider.reason(input, {
+            const result = await runWorkReasoning(provider, input, {
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
               render,
             });
@@ -213,7 +263,7 @@ export function createWorkRunnerService({
           return response(request, {
             status: "ready",
             protocol: WORK_EXECUTION_PROTOCOL,
-            capabilities: [...WORK_RUNNER_CAPABILITIES],
+            capabilities: [...WORK_RUNNER_CAPABILITIES, WORK_PARALLEL_SPECIALISTS],
             modelCapabilities: provider.modelCapabilities ?? [],
             browserCapabilities: browser?.capabilities ?? null,
             heartbeatAt: Date.now(),
@@ -273,6 +323,7 @@ export function createWorkRunnerService({
             "phase",
             "coordinatorObjective",
             "specialist",
+            "specialistWave",
             "specialistResults",
             "enterpriseScope",
           ];
@@ -315,6 +366,21 @@ export function createWorkRunnerService({
             !Array.isArray(input.specialistResults)
           )
             throw new Error("input_invalid");
+          if (input.specialistWave !== undefined) {
+            const tasks = parseWorkSpecialistPlan({
+              kind: "specialists",
+              tasks: input.specialistWave,
+            });
+            if (
+              input.phase !== "specialist" ||
+              input.reasoningEffort !== "max" ||
+              input.enterpriseScope ||
+              tasks.length < 2 ||
+              input.maxOutputTokens < tasks.length ||
+              canonicalWorkInput(tasks[0]) !== canonicalWorkInput(input.specialist)
+            )
+              throw new Error("input_invalid");
+          }
           if (input.phase === "specialist") {
             const specialist = input.specialist;
             parseWorkSpecialistPlan({ kind: "specialists", tasks: [specialist] });

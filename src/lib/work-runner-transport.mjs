@@ -5,6 +5,7 @@ import {
   canonicalWorkRunnerRequest,
   parseWorkSpecialistPlan,
   parseWorkSpecialistResult,
+  parseWorkSpecialistWaveResult,
   workInputHash,
   workUuid,
   WORK_EXECUTION_PROTOCOL,
@@ -304,13 +305,15 @@ function validateAttempt(result, binding) {
       fail("work_runner_directive_invalid");
     if (status === "delegated" || (status === "cancelled" && directive?.kind === "specialists"))
       parseWorkSpecialistPlan(directive);
-    if (status === "specialist_completed" && directive?.kind !== "specialist_result")
+    const specialistResult = ["specialist_result", "specialist_wave_result"].includes(
+      directive?.kind,
+    );
+    if (status === "specialist_completed" && !specialistResult)
       fail("work_runner_directive_invalid");
-    if (
-      status === "specialist_completed" ||
-      (status === "cancelled" && directive?.kind === "specialist_result")
-    )
-      parseWorkSpecialistResult(directive);
+    if (specialistResult && ["specialist_completed", "cancelled"].includes(status)) {
+      if (directive.kind === "specialist_wave_result") parseWorkSpecialistWaveResult(directive);
+      else parseWorkSpecialistResult(directive);
+    }
     if (
       status === "question" &&
       (directive?.kind !== "question" ||
@@ -333,9 +336,10 @@ function validateAttempt(result, binding) {
         !["completed", "not_executed", "failed"].includes(directive.outcome))
     )
       fail("work_runner_directive_invalid");
-    if (directive && !["failure", "specialists"].includes(directive.kind)) workUuid(directive.id);
+    if (directive && !["failure", "specialists", "specialist_wave_result"].includes(directive.kind))
+      workUuid(directive.id);
     if (
-      ["specialists", "specialist_result"].includes(directive?.kind) &&
+      (directive?.kind === "specialists" || specialistResult) &&
       !["delegated", "specialist_completed", "cancelled"].includes(status)
     )
       fail("work_runner_directive_invalid");
@@ -518,6 +522,7 @@ export function createWorkRunnerTransport(configuration, fetcher = fetch) {
               "objective",
               "sessionContext",
               "specialist",
+              "specialistWave",
               "specialistResults",
               "directions",
               "answer",
