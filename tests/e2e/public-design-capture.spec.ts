@@ -2037,7 +2037,19 @@ for (const theme of ["light", "dark"] as const) {
           }
         }
         await expect(main.locator("#overview-closing-title")).toHaveCSS("font-family", /Kova DM Sans/);
-        await expect(main.locator(".overview-artwork")).toHaveCount(9);
+        await expect(main.locator(".overview-hero-art")).toHaveCount(0);
+        const artwork = main.locator(".overview-artwork");
+        await expect(artwork).toHaveCount(8);
+        expect(await artwork.evaluateAll((nodes) => new Set(nodes.map((node) => node.getAttribute("data-artwork"))).size)).toBe(8);
+        for (const image of await artwork.locator("img").all()) {
+          await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(1024);
+        }
+        const summaries = main.locator(":is(.overview-example-disclosure, .overview-demo-disclosure) > summary");
+        await expect(summaries).toHaveCount(9);
+        for (const summary of await summaries.all()) {
+          await expect(summary).toHaveCSS("list-style-type", "none");
+          await expect(summary).toHaveCSS("display", "block");
+        }
         await expect(main.locator(".overview-example-disclosure")).not.toHaveAttribute("open", "");
         await activate(main.locator(".overview-example-disclosure > summary"));
         await expect(main.locator(".overview-example-disclosure")).toHaveAttribute("open", "");

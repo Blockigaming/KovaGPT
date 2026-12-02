@@ -206,9 +206,6 @@ export function ProductOverview() {
                 </div>
               </div>
             </div>
-            <div className="overview-hero-art">
-              <OverviewArtwork subject="hero" />
-            </div>
             <details className="overview-example-disclosure">
               <summary>Try a conversation example</summary>
             <div className="overview-application-stage" data-scenario={selected}>

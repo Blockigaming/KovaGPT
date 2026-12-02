@@ -56,17 +56,33 @@
   justify-content: center;
 }
 [data-public-shell] .public-overview-editorial .overview-artwork {
+  position: relative;
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 1.9;
+  overflow: hidden;
   border-radius: 20px;
 }
-[data-public-shell] .public-overview-editorial .overview-hero-art .overview-artwork {
-  aspect-ratio: 2.45;
-  object-fit: cover;
+[data-public-shell] .public-overview-editorial .overview-artwork > img {
+  position: absolute;
+  left: 50%;
+  display: block;
+  width: auto;
+  height: 400%;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
 }
 [data-public-shell] .public-overview-editorial .overview-example-disclosure {
-  margin-top: 18px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+[data-public-shell] .public-overview-editorial .overview-example-disclosure[open] {
+  width: 100%;
+}
+[data-public-shell] .public-overview-editorial .overview-example-disclosure > summary {
+  text-align: center;
 }
 [data-public-shell] .public-overview-editorial :is(.overview-example-disclosure,.overview-demo-disclosure) {
   background: var(--overview-soft);
@@ -76,11 +92,22 @@
   padding: 0 16px;
 }
 [data-public-shell] .public-overview-editorial :is(.overview-example-disclosure,.overview-demo-disclosure) > summary {
+  display: block;
+  list-style: none;
   min-height: 44px;
   padding: 13px 4px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
+}
+[data-public-shell] .public-overview-editorial :is(.overview-example-disclosure, .overview-demo-disclosure) > summary::marker {
+  content: "";
+}
+[data-public-shell] .public-overview-editorial :is(.overview-example-disclosure, .overview-demo-disclosure) > summary::-webkit-details-marker {
+  display: none;
+}
+[data-public-shell] .public-overview-editorial :is(.overview-example-disclosure, .overview-demo-disclosure):not([open]):hover {
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
 }
 [data-public-shell] .public-overview-editorial .overview-application-stage {
   background: transparent;
@@ -157,6 +184,10 @@
   background: transparent;
 }
 [data-public-shell] .public-overview-editorial .overview-demo-disclosure {
+  width: fit-content;
+  max-width: 100%;
+}
+[data-public-shell] .public-overview-editorial .overview-demo-disclosure[open] {
   width: 100%;
 }
 [data-public-shell] .public-overview-editorial .public-product-links {
@@ -232,9 +263,6 @@
   [data-public-shell] .public-overview-editorial .overview-hero-title h1 {
     font-size: 42px;
   }
-  [data-public-shell] .public-overview-editorial .overview-hero-art .overview-artwork {
-    aspect-ratio: 1.25;
-  }
   [data-public-shell] .public-overview-editorial .public-product-story .public-product-card,
   [data-public-shell] .public-overview-editorial .public-product-story .public-product-card:nth-child(even) {
     grid-template-columns: minmax(0, 1fr);
@@ -254,9 +282,6 @@
 }
 
 /* Override the previous flagship's full-width create and scroll-pinned research layout. */
-[data-public-shell] .public-overview-editorial .overview-artwork {
-  overflow: hidden;
-}
 [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: 0;
