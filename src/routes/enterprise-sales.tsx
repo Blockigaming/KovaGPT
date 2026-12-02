@@ -82,17 +82,17 @@ const empty = (company: string): EnterprisePlan => ({
   addons: [],
   overages: [],
   entitlements: {
-    features: {},
+    features: { workspaceAdministration: true, memberInvitations: true, billing: true },
     limits: {},
     models: {},
     reasoning: [],
     workspaceCredits: 0,
-    apiCredits: 0,
+    apiCredits: 10_000,
     spendCapCents: 0,
     creditReset: "monthly",
     pluginIds: [],
     experimentalKeys: [],
-    administration: [],
+    administration: ["members", "billing"],
   },
 });
 
@@ -170,7 +170,7 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
     <div className="space-y-3 rounded-lg border p-4 text-sm">
       <h2 className="text-lg font-semibold">{plan.name}</h2>
       <p>
-        {plan.organizationName} · {plan.seatCount} seats ·{" "}
+        {plan.organizationName} · {plan.seatCount} included members ·{" "}
         {price(enterprisePrice(plan), plan.currency)} per {plan.interval}
       </p>
       <p>
@@ -178,8 +178,11 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
         {plan.autoRenew ? "Renews automatically" : "Ends at term"}
       </p>
       <p>
-        Flat rate {price(plan.flatPriceCents, plan.currency)} · per seat{" "}
-        {price(plan.seatPriceCents, plan.currency)} · {plan.discountBasisPoints / 100}% discount
+        Flat workspace rate {price(plan.flatPriceCents, plan.currency)} ·{" "}
+        {plan.seatPriceCents === 0
+          ? "No additional charge per included member"
+          : `${price(plan.seatPriceCents, plan.currency)} per seat under the existing agreement`}{" "}
+        · {plan.discountBasisPoints / 100}% discount
       </p>
       <p>Support level {plan.support}</p>
       <ul className="list-disc space-y-1 pl-5">
@@ -203,8 +206,9 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
           Shared workspace credits {plan.entitlements.workspaceCredits.toLocaleString()} tokens
         </li>
         <li>
-          API credits {plan.entitlements.apiCredits.toLocaleString()} · Reset{" "}
-          {plan.entitlements.creditReset}
+          {plan.entitlements.creditReset === "monthly" && plan.currency === "usd"
+            ? `${price(plan.entitlements.apiCredits, "usd")} monthly included API credits; unused credits do not roll over`
+            : `API credits ${plan.entitlements.apiCredits.toLocaleString()} · Reset ${plan.entitlements.creditReset}`}
         </li>
         <li>Workspace AI spend cap {price(plan.entitlements.spendCapCents, "usd")}</li>
         {plan.entitlements.reasoning.length ? (
@@ -415,6 +419,7 @@ function SalesDesk({ owner }: { owner: string }) {
   }
   const selectedState = detail?.request.sales?.state ?? "submitted";
   const selectedSales = detail?.request.sales;
+  const draftMatchesSaved = JSON.stringify(draft) === JSON.stringify(selectedSales?.plan);
   const editableProposal = [
     "submitted",
     "reviewing",
@@ -555,8 +560,8 @@ function SalesDesk({ owner }: { owner: string }) {
               </Button>
             )}
             {selectedState === "negotiating" && (
-              <Button disabled={busy} onClick={() => void mutate("offer")}>
-                Publish quote
+              <Button disabled={busy || !draftMatchesSaved} onClick={() => void mutate("offer")}>
+                Publish saved quote
               </Button>
             )}
             {selectedState === "accepted" && (
@@ -589,6 +594,7 @@ function SalesDesk({ owner }: { owner: string }) {
               <a href={quoteUrl} className="underline">
                 Open exact quote
               </a>
+              <p>Publishing does not send email. Review the saved terms before sending.</p>
               {quoteEmail && <p>Quote email {labelText(quoteEmail.state)}</p>}
               {selectedState === "offered" && !quoteEmail && (
                 <Button variant="outline" disabled={busy} onClick={() => void mutate("send_quote")}>
@@ -705,41 +711,40 @@ function PlanFields({
             onChange={(event) => save({ organizationName: event.currentTarget.value })}
           />
         </Field>
-        <Field title="Currency">
-          <select
-            className={selection}
-            value={plan.currency}
-            onChange={(event) =>
-              save({ currency: event.currentTarget.value as EnterprisePlan["currency"] })
-            }
-          >
-            {["usd", "eur", "gbp", "cad", "aud"].map((item) => (
-              <option key={item} value={item}>
-                {item.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field title="Billing frequency">
-          <select
-            className={selection}
-            value={plan.interval}
-            onChange={(event) =>
-              save({ interval: event.currentTarget.value as EnterprisePlan["interval"] })
-            }
-          >
-            <option value="month">Monthly</option>
-            <option value="year">Annual</option>
-          </select>
-        </Field>
+        <div className="rounded-xl border border-border p-3 text-sm sm:col-span-2">
+          <p className="font-medium">Flat monthly workspace subscription</p>
+          <p className="mt-1 text-muted-foreground">
+            USD · Member invitations included within the agreed capacity · No per-seat surcharge
+          </p>
+          {(plan.currency !== "usd" ||
+            plan.interval !== "month" ||
+            plan.seatPriceCents !== 0 ||
+            plan.trialDays !== 0 ||
+            entitlements.creditReset !== "monthly") && (
+            <Button
+              type="button"
+              className="mt-3"
+              variant="outline"
+              onClick={() =>
+                save({
+                  currency: "usd",
+                  interval: "month",
+                  seatPriceCents: 0,
+                  trialDays: 0,
+                  entitlements: { ...entitlements, creditReset: "monthly" },
+                })
+              }
+            >
+              Convert draft to flat monthly terms
+            </Button>
+          )}
+        </div>
         {(
           [
             ["contractMonths", "Contract duration in months", 1],
-            ["seatCount", "Seats", 1],
-            ["flatPriceCents", "Flat price in minor units", 0],
-            ["seatPriceCents", "Price per seat in minor units", 0],
+            ["seatCount", "Included members (including owner)", 1],
+            ["flatPriceCents", "Monthly workspace price (USD cents)", 0],
             ["discountBasisPoints", "Discount in basis points", 0],
-            ["trialDays", "Trial days", 0],
           ] as const
         ).map(([key, title, min]) =>
           number(
@@ -807,7 +812,13 @@ function PlanFields({
           entitlements.workspaceCredits,
           (value) => ent({ workspaceCredits: value }),
         )}
-        {number("API credits", entitlements.apiCredits, (value) => ent({ apiCredits: value }))}
+        {number(
+          "Monthly included API credits (USD cents, no rollover)",
+          entitlements.apiCredits,
+          (value) => ent({ apiCredits: value }),
+          10_000,
+          1_000_000,
+        )}
         {number("AI spend cap (USD cents)", entitlements.spendCapCents, (value) =>
           ent({ spendCapCents: value }),
         )}
@@ -837,21 +848,9 @@ function PlanFields({
             }
           />
         </Field>
-        <Field title="Credit reset">
-          <select
-            className={selection}
-            value={entitlements.creditReset}
-            onChange={(event) =>
-              ent({ creditReset: event.currentTarget.value as typeof entitlements.creditReset })
-            }
-          >
-            {["monthly", "annual", "never"].map((item) => (
-              <option value={item} key={item}>
-                {labelText(item)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <p className="self-center text-sm text-muted-foreground">
+          Included credits reset each paid month. Unused credits expire.
+        </p>
         {CONSUMER_MODELS.map(({ id, label }) => (
           <Field title={`${label} request limit (blank disables)`} key={id}>
             <Input

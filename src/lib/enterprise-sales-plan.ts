@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { consumerModel } from "./consumer-model-selection.mjs";
+import { enterpriseCommercialErrors } from "./enterprise-commercial-policy.mjs";
 
 export const ENTERPRISE_FEATURES = [
   "companyKnowledge",
@@ -124,3 +125,11 @@ export function enterprisePrice(
   // Basis-point multiplication can exceed safe integer range for large seat quotes.
   return Number((BigInt(base) * BigInt(10_000 - plan.discountBasisPoints) + 5_000n) / 10_000n);
 }
+
+// Keep historical accepted agreements readable. Enforce the current commercial
+// model on all new proposals, published offers, and negotiated amendments.
+export const enterpriseOfferSchema = enterprisePlanSchema.superRefine((plan, context) => {
+  for (const [field, message] of enterpriseCommercialErrors(plan, enterprisePrice(plan))) {
+    context.addIssue({ code: "custom", path: field.split("."), message });
+  }
+});

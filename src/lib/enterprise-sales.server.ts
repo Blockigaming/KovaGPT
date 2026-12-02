@@ -6,7 +6,11 @@ import { readAccountIdentity } from "./account-identity.server.mjs";
 import { isCrossSiteMutation } from "./auth-security.mjs";
 import { readBoundedJsonObject, BoundedJsonError } from "./bounded-json.server.mjs";
 import { consumeApplicationRateLimit } from "./distributed-rate-limit.server";
-import { enterprisePlanSchema, enterprisePrice } from "./enterprise-sales-plan";
+import {
+  enterpriseOfferSchema,
+  enterprisePlanSchema,
+  enterprisePrice,
+} from "./enterprise-sales-plan";
 import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./stripe.server";
 import { loose } from "./supabase-loose";
 
@@ -328,7 +332,7 @@ export async function handleEnterpriseSales(request: Request) {
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
     const result = ["proposal", "amend_contract", "renew_contract"].includes(action)
-      ? enterprisePlanSchema.safeParse(body.plan)
+      ? enterpriseOfferSchema.safeParse(body.plan)
       : null;
     if (result && !result.success)
       return reply(
@@ -338,6 +342,27 @@ export async function handleEnterpriseSales(request: Request) {
         },
         400,
       );
+    if (action === "offer" || action === "send_quote") {
+      const stored = await responses()
+        .from("kova_enterprise_sales")
+        .select("plan,amount_cents,revision")
+        .eq("request_id", requestId)
+        .maybeSingle();
+      if (stored.error) throw statusError(503, "enterprise_sales_unavailable");
+      if (!stored.data || stored.data.revision !== revision)
+        throw statusError(409, "enterprise_revision_changed");
+      const checked = enterpriseOfferSchema.safeParse(stored.data.plan);
+      if (!checked.success)
+        return reply(
+          {
+            error: "enterprise_invalid_plan",
+            fields: checked.error.issues.map(({ path }) => path.join(".")),
+          },
+          400,
+        );
+      if (enterprisePrice(checked.data) !== stored.data.amount_cents)
+        throw statusError(409, "enterprise_revision_changed");
+    }
     const note = typeof body.note === "string" ? body.note.trim() : "";
     if (note.length > 4000) return reply({ error: "enterprise_invalid_note" }, 400);
     const row = await transition(requestId, revision, action, owner.userId, {
