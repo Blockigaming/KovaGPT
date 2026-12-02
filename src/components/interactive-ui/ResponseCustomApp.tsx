@@ -18,8 +18,13 @@ function AppRunner({ source }: { source: string }) {
   const timer = useRef<number | undefined>(undefined);
 
   function close() {
-    transport.current?.close();
+    const port = transport.current;
     transport.current = null;
+    if (port) {
+      port.onmessage = null;
+      port.onmessageerror = null;
+      port.close();
+    }
     window.clearTimeout(timer.current);
     pending.current = false;
   }
@@ -38,19 +43,30 @@ function AppRunner({ source }: { source: string }) {
     pending.current = true;
     setBusy(true);
     timer.current = window.setTimeout(fail, 2000);
-    transport.current.postMessage({ source, state, action });
+    try {
+      transport.current.postMessage({ source, state, action });
+    } catch {
+      fail();
+    }
   }
 
   function bind(frame: HTMLIFrameElement) {
     if (!frame.contentWindow || transport.current) return;
     const channel = new MessageChannel();
-    transport.current = channel.port1;
-    channel.port1.onmessage = ({ data }) => {
-      window.clearTimeout(timer.current);
+    const port = channel.port1;
+    transport.current = port;
+    let ready = false;
+    port.onmessage = ({ data }) => {
+      if (transport.current !== port) return;
       if (data?.ready === true) {
+        if (ready) return fail();
+        ready = true;
+        window.clearTimeout(timer.current);
         send({ type: "start" }, null);
         return;
       }
+      if (!ready || !pending.current) return fail();
+      window.clearTimeout(timer.current);
       pending.current = false;
       if (data?.error === true) return fail();
       const next = parseInlineAppView(data?.text);
@@ -59,7 +75,15 @@ function AppRunner({ source }: { source: string }) {
       setInputs(new Map());
       setBusy(false);
     };
-    frame.contentWindow.postMessage("kova-app-bind", "*", [channel.port2]);
+    port.onmessageerror = () => {
+      if (transport.current === port) fail();
+    };
+    try {
+      frame.contentWindow.postMessage("kova-app-bind", "*", [channel.port2]);
+    } catch {
+      channel.port2.close();
+      fail();
+    }
   }
 
   return (
@@ -99,6 +123,7 @@ function AppRunner({ source }: { source: string }) {
               setRunning(true);
               setBusy(true);
               setView(null);
+              setInputs(new Map());
               timer.current = window.setTimeout(fail, 2500);
             }}
           >
