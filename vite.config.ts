@@ -72,6 +72,16 @@ export default defineConfig(({ mode }) => {
         // Keep build intermediates local even when isolated worktrees share dependencies.
         buildDir: path.resolve(configDir, ".nitro"),
         preset: useNodeBrowserPreview ? "node-server" : "cloudflare-module",
+        routeRules: {
+          "/segmentation/u2netp-worker.mjs": {
+            headers: {
+              "Content-Security-Policy":
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'",
+              "Cross-Origin-Resource-Policy": "same-origin",
+              "X-Content-Type-Options": "nosniff",
+            },
+          },
+        },
         output: {
           dir: "dist",
           serverDir: "dist/server",

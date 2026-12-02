@@ -5,6 +5,8 @@ import {
   runProductionEmailWorker,
 } from "@/lib/kova-email-worker.server.mjs";
 import { readUtf8BodyBounded } from "@/lib/endpoint-reliability.mjs";
+import { retryEnterpriseRequestEmail } from "@/lib/enterprise-request.server";
+import { retryEnterpriseQuoteEmail } from "@/lib/enterprise-quote-email.server";
 import { retryTeamInvitationEmail } from "@/lib/team-invitations.server";
 
 export const Route = createFileRoute("/api/internal/email-dispatch")({
@@ -35,7 +37,27 @@ export const Route = createFileRoute("/api/internal/email-dispatch")({
           const summary = await runProductionEmailWorker(run, config);
           const teamEmailAttempted =
             summary.claimed && summary.attempted === 0 ? await retryTeamInvitationEmail() : 0;
-          return Response.json({ ok: true, ...summary, teamEmailAttempted }, { headers });
+          const enterpriseEmailAttempted =
+            summary.claimed && summary.attempted === 0 && teamEmailAttempted === 0
+              ? await retryEnterpriseRequestEmail(config.resendKey)
+              : 0;
+          const enterpriseQuoteAttempted =
+            summary.claimed &&
+            summary.attempted === 0 &&
+            teamEmailAttempted === 0 &&
+            enterpriseEmailAttempted === 0
+              ? await retryEnterpriseQuoteEmail(config.resendKey)
+              : 0;
+          return Response.json(
+            {
+              ok: true,
+              ...summary,
+              teamEmailAttempted,
+              enterpriseEmailAttempted,
+              enterpriseQuoteAttempted,
+            },
+            { headers },
+          );
         } catch {
           return Response.json(
             { ok: false, error: "email_worker_pending" },

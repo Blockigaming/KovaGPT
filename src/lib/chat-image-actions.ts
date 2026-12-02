@@ -291,13 +291,18 @@ export async function cutOutChatImage(src: string, tolerance: number, allowed: (
   current(allowed);
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Could not prepare the image.");
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  if (!removeEdgeBackground(pixels, tolerance)) {
-    throw new Error(
-      "Could not separate the subject from the background. Try the eraser or adjust the tolerance.",
-    );
+  const { removePhotographicBackground } = await import("./image-segmentation");
+  const segmented = await removePhotographicBackground(canvas, context, allowed);
+  current(allowed);
+  if (!segmented) {
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    if (!removeEdgeBackground(pixels, tolerance)) {
+      throw new Error(
+        "Could not separate the subject from the background. Try the eraser or adjust the tolerance.",
+      );
+    }
+    context.putImageData(pixels, 0, 0);
   }
-  context.putImageData(pixels, 0, 0);
   const result = await pngBlob(canvas);
   current(allowed);
   return result;

@@ -124,3 +124,27 @@ legacy test inventory, reviewed implementation evidence, the 21 final-goal requi
 the generated snapshot. The 76.5% overall checkpoint remains owner-declared because the ledger
 intentionally gives no credit formula to unverified staging, production, policy, account, new
 capability, or final-interface evidence.
+
+## PR #800 follow-up requirements
+
+These rows track the December requirements on the PR branch. The historical
+evidence and checkpoints above continue to refer to their named commits.
+Production acceptance requires the exact release commit and a successful live
+check.
+
+| ID | Requirement | Branch implementation and acceptance boundary |
+| -- | -- | -- |
+| K800-01 | Code toolbar spacing, alignment, and mobile targets | The existing four controls share a fixed icon size at each breakpoint and stay in the header. The browser regression checks gaps, clipping, equal dimensions, and 44px phone targets. |
+| K800-02 | Automatic background removal | Complex images can use an on-device U²-Netp model with a checksum-verified build asset. Existing edge cutout and manual erasing remain available. The worker fixture checks foreground and background alpha. Broader real-photo acceptance remains. |
+| K800-03 | Cloud Browser takeover and user authentication | Scoped takeover and separate-tab sign-in handoff already work in browser fixtures. Authenticated continuation of the same cloud session remains a separate requirement. |
+| K800-04 | Inline JavaScript applications | Opt-in custom apps now run in a restricted worker inside an opaque iframe. Native apps retain their existing protocol. The Chromium boundary test covers blocked network access and the execution deadline. |
+| K800-05 | Original attachment and live provider acceptance | Prior desktop and mobile evidence covers representative charts, apps, files, queueing, themes, and navigation. The remaining interaction and live-provider cases require targeted verification. |
+| ENT-01 | Customer request intake and safe confirmation | The public form persists bounded, deduplicated requests after rate limiting and returns the stored reference. The local SQL exercise confirms that request submission creates no workspace. |
+| ENT-02 | Administrative notification and email delivery | Intake inserts the owner notification in the same transaction. The signed email dispatcher sends through Resend, retries failures, and tracks provider acceptance and delivery. Production mailbox delivery and retrieval credentials require verification. |
+| ENT-03 | Sales and contract configuration | The owner sales route supports review, private notes, negotiated proposal configuration, and verified customer acceptance. Full recurring billing amendments and overage settlement remain open. |
+| ENT-04 | Billing and provisioning | Sales can create a Stripe checkout after authenticated acceptance and provision on a verified payment or authorized contract activation. Live Stripe event, invoice, and renewal verification remain. |
+| ENT-05 | Enterprise workspace | Contract workspaces reuse organization membership, role and invitation checks. Resource reads and writes are organization-scoped. The SQL fixture verifies seat limits, outsider rejection, and suspension. Centralized billing requires live verification. |
+| ENT-06 | Usage, credits, and entitlements | The scoped workspace inference path checks active contract, membership, model, reasoning, credits, and organization and member spend. Other execution and storage routes still require their own entitlement enforcement. |
+| ENT-07 | SAML SSO and security | The SAML entry checks a current verified domain, configured managed provider, and active SSO entitlement. A configured tenant IdP and end-to-end sign-in fixture or canary are needed for acceptance. Member enrollment remains a workspace operation. |
+| ENT-08 | Data policy, ad-free access, and experimental features | Workspace inference requires an independently configured provider scope reviewed for training exclusion. The privacy page explains selected data and retention. Ad-free and experimental entitlements still require enforcement across eligible surfaces. |
+| ENT-09 | Audit and release | Require role and organization isolation proof, notification and billing retry tests, staged migration verification, hosted checks, explicit merge authorization, and production revision verification. |

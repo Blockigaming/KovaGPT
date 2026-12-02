@@ -36,6 +36,7 @@ import { tableModelFromHast } from "@/lib/response-table.mjs";
 
 // Code colours, table sorting, diagrams and media load together, after the reply renders.
 const ResponseEnhanced = lazy(() => import("./response-enhanced/ResponseEnhanced"));
+const ResponseCustomApp = lazy(() => import("./interactive-ui/ResponseCustomApp"));
 const MEDIA_LINK = /\.(mp3|wav|ogg|oga|m4a|aac|flac|mp4|webm|mov|m4v|ogv)(?:[?#]|$)/iu;
 
 declare module "hast" {
@@ -325,7 +326,7 @@ function outputLabel(language: string, custom?: string) {
   return language[0].toUpperCase() + language.slice(1);
 }
 function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) {
-  const { onOpenFile, activeFileName, fileInterrupted, fileRequest } =
+  const { onOpenFile, activeFileName, fileInterrupted, fileRequest, allowInlineApps } =
     useContext(MarkdownActionsContext);
   const code = node?.children.length === 1 ? node.children[0] : undefined;
   if (
@@ -347,6 +348,13 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
     .map((child) => (child.type === "text" ? child.value : ""))
     .join("")
     .replace(/\n$/, "");
+  if (language === "kova-app") {
+    return allowInlineApps ? (
+      <Suspense fallback={<p role="status">Opening app controls…</p>}>
+        <ResponseCustomApp source={text} interrupted={node?.data?.kovaCodeComplete !== true} />
+      </Suspense>
+    ) : null;
+  }
   if (["kova-chart", "kova-ui", "kova-interactive"].includes(language)) {
     return fileInterrupted ? (
       <p role="status" className="text-sm text-muted-foreground">
@@ -445,14 +453,14 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
           const label = labelPattern.exec(firstLine)?.[1];
           if (label) child.data = { ...child.data, kovaWritingLabel: label };
           const filename = fenceFilename(firstLine);
-          if (filename) {
+          if (filename || /^ {0,3}(?:`{3,}|~{3,})kova-app\s*$/.test(firstLine)) {
             const end = child.position?.end.offset;
             const raw = start === undefined || end === undefined ? "" : source.slice(start, end);
             const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
             const lastLine = raw.trimEnd().split("\n").pop() ?? "";
             child.data = {
               ...child.data,
-              kovaCodeFilename: filename,
+              ...(filename ? { kovaCodeFilename: filename } : {}),
               // An unclosed fence is a file still being written by a streaming reply.
               kovaCodeComplete: Boolean(
                 fence &&
@@ -490,6 +498,7 @@ type MarkdownActions = {
   onOpenFile?: (file: ResponseFile, trigger: HTMLButtonElement) => void;
   activeFileName?: string;
   fileInterrupted?: boolean;
+  allowInlineApps?: boolean;
   fileRequest?: string;
   sources?: ResponseSource[];
   onSourceClick?: (sourceId: string, trigger: HTMLButtonElement) => void;
@@ -630,6 +639,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
   onOpenFile,
   activeFileName,
   fileInterrupted,
+  allowInlineApps,
   fileRequest,
 }: MarkdownActions & {
   children: string;
@@ -644,6 +654,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
       onOpenFile,
       activeFileName,
       fileInterrupted,
+      allowInlineApps,
       fileRequest,
     }),
     [
@@ -654,6 +665,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
       onOpenFile,
       activeFileName,
       fileInterrupted,
+      allowInlineApps,
       fileRequest,
     ],
   );

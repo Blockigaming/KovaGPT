@@ -599,6 +599,7 @@ function ChatMessageInner({
         key={k}
         onOpenFile={onOpenResult ? openFile : undefined}
         fileInterrupted={!streaming}
+        allowInlineApps={!isUser && !streaming}
         fileRequest={fileRequest}
         sources={message.sources}
         onSourceClick={openSource}

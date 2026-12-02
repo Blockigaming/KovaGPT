@@ -15,9 +15,27 @@ export type OrganizationInvitation = {
   expires_at: string;
   recipient_user_id?: string;
 };
+export type EnterpriseOrganizationScope = {
+  id: string;
+  active: boolean;
+  seats: number;
+  models?: string[];
+  reasoning?: string[];
+  canAdminister?: boolean | null;
+  canManageMembers?: boolean | null;
+  canKnowledge?: boolean | null;
+  canAgents?: boolean | null;
+  canResources?: boolean | null;
+  canSso?: boolean | null;
+  canSecure?: boolean | null;
+  canAnalyze?: boolean | null;
+  canAudit?: boolean | null;
+};
 export type OrganizationWorkspace = {
   available: boolean;
   canClose: boolean;
+  canCreate?: boolean;
+  enterprise?: EnterpriseOrganizationScope;
   retentionEnforced: false;
   organizations?: OrganizationSummary[];
   invitations?: OrganizationInvitation[];
@@ -53,6 +71,7 @@ export async function organizationRequest<T>(
   path: string,
   signal: AbortSignal,
   body?: OrganizationMutation | Record<string, unknown>,
+  timeoutMs = 15_000,
 ): Promise<T> {
   signal.throwIfAborted();
   const { data, error } = await supabase.auth.getSession();
@@ -64,7 +83,7 @@ export async function organizationRequest<T>(
   signal.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(
     () => controller.abort(new DOMException("Request timed out", "TimeoutError")),
-    15_000,
+    timeoutMs,
   );
   try {
     const response = await fetch(path, {
@@ -123,6 +142,8 @@ export function organizationErrorMessage(error: unknown): string {
     if (error.status === 401) return "Sign in again to continue with this account.";
     if (error.status === 403)
       return "You no longer have permission for this action. Refresh the organization.";
+    if (error.code === "enterprise_workspace_seat_limit")
+      return "All negotiated seats are occupied. Remove a member or increase the seat allocation before accepting another invitation.";
     if (error.code === "organization_last_owner")
       return "Add another owner before removing or changing the last owner.";
     if (error.code === "organization_closure_policy_not_active")

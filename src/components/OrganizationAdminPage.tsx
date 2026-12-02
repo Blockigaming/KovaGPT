@@ -11,6 +11,8 @@ import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
+import { EnterpriseWorkspaceChat } from "@/components/EnterpriseWorkspaceChat";
+import { EnterpriseWorkspaceResources } from "@/components/EnterpriseWorkspaceResources";
 import { OrganizationScimControls } from "@/components/OrganizationScimControls";
 import { Input } from "@/components/ui/input";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
@@ -286,8 +288,12 @@ function OrganizationContent({ userId }: { userId: string }) {
     }
   }
   const org = workspace?.organization,
+    enterprise = workspace?.enterprise,
     owner = org?.role === "owner",
-    admin = owner || org?.role === "admin";
+    admin = owner || org?.role === "admin",
+    canAdminister = !enterprise || enterprise.canAdminister === true,
+    canManageMembers = canAdminister && (!enterprise || enterprise.canManageMembers === true),
+    canConfigureDomains = !enterprise || enterprise.canSso || enterprise.canSecure;
   return (
     <div
       ref={readStatus}
@@ -399,29 +405,33 @@ function OrganizationContent({ userId }: { userId: string }) {
               Refresh
             </Button>
           </section>
-          <details className={"kova-tool-panel " + "rounded-xl border p-4"}>
-            <summary className="cursor-pointer text-sm font-medium">Create an organization</summary>
-            <form
-              className="mt-3 flex flex-wrap gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void mutate("create", { name }, crypto.randomUUID(), 0);
-              }}
-            >
-              <Input
-                aria-label="New organization name"
-                maxLength={100}
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="min-w-40 flex-1"
-              />
-              <Button disabled={busy || !name.trim()}>Create</Button>
-            </form>
-            <p className="mt-2 text-xs text-muted-foreground">
-              This creates administration records. It does not add a paid Enterprise plan.
-            </p>
-          </details>
+          {index.canCreate !== false && (
+            <details className={"kova-tool-panel " + "rounded-xl border p-4"}>
+              <summary className="cursor-pointer text-sm font-medium">
+                Create an organization
+              </summary>
+              <form
+                className="mt-3 flex flex-wrap gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void mutate("create", { name }, crypto.randomUUID(), 0);
+                }}
+              >
+                <Input
+                  aria-label="New organization name"
+                  maxLength={100}
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  className="min-w-40 flex-1"
+                />
+                <Button disabled={busy || !name.trim()}>Create</Button>
+              </form>
+              <p className="mt-2 text-xs text-muted-foreground">
+                This creates administration records. It does not add a paid Enterprise plan.
+              </p>
+            </details>
+          )}
           {!!index.invitations?.length && (
             <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
               <h2 className="font-semibold">Your invitations</h2>
@@ -477,15 +487,20 @@ function OrganizationContent({ userId }: { userId: string }) {
                   <div>
                     <h2 className="text-lg font-semibold">{org.name}</h2>
                     <p className="text-sm text-muted-foreground">Your role: {org.role}</p>
+                    {enterprise && (
+                      <p className="text-sm text-muted-foreground">
+                        Enterprise · {enterprise.seats} negotiated seats
+                      </p>
+                    )}
                   </div>
-                  {admin && (
+                  {admin && (!enterprise || enterprise.canAudit) && (
                     <Button variant="outline" disabled={busy} onClick={() => void exportAudit()}>
                       <Download className="mr-2 h-4 w-4" />
                       Export audit history
                     </Button>
                   )}
                 </div>
-                {owner && (
+                {owner && canAdminister && (
                   <form
                     className="mt-4 flex flex-wrap items-end gap-2"
                     onSubmit={(event) => {
@@ -525,7 +540,7 @@ function OrganizationContent({ userId }: { userId: string }) {
                         <p className="text-xs text-muted-foreground">{member.role}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {owner && (
+                        {owner && canManageMembers && (
                           <Select
                             value={member.role}
                             disabled={busy}
@@ -550,6 +565,7 @@ function OrganizationContent({ userId }: { userId: string }) {
                           </Select>
                         )}
                         {admin &&
+                          canManageMembers &&
                           member.user_id !== userId &&
                           (owner || member.role === "member") && (
                             <Button
@@ -576,7 +592,17 @@ function OrganizationContent({ userId }: { userId: string }) {
                   Leave organization
                 </Button>
               </section>
-              {admin && (
+              {enterprise && (
+                <EnterpriseWorkspaceResources
+                  key={enterprise.id}
+                  userId={userId}
+                  scope={enterprise}
+                />
+              )}
+              {enterprise && (
+                <EnterpriseWorkspaceChat key={enterprise.id} userId={userId} scope={enterprise} />
+              )}
+              {admin && canManageMembers && (
                 <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
                   <h2 className="font-semibold">Invite an existing account</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -644,130 +670,146 @@ function OrganizationContent({ userId }: { userId: string }) {
               )}
               {owner && (
                 <>
-                  <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
-                    <h2 className="font-semibold">Verified domains and SSO</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Domain verification proves DNS control. It never makes people members
-                      automatically. SSO also requires a configured provider.
-                    </p>
-                    <form
-                      className="mt-3 flex flex-wrap gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void mutate("claimDomain", { domain });
-                      }}
-                    >
-                      <Input
-                        aria-label="Organization domain"
-                        placeholder="example.com"
-                        value={domain}
-                        onChange={(event) => setDomain(event.target.value)}
-                        required
-                        maxLength={253}
-                        className="min-w-40 flex-1"
-                      />
-                      <Button disabled={busy}>Add domain</Button>
-                    </form>
-                    <ul className="mt-3 space-y-3">
-                      {workspace.domains?.map((item) => (
-                        <li key={item.id} className="rounded-lg bg-muted/35 p-3 text-sm">
-                          <div className="flex flex-wrap justify-between gap-2">
-                            <strong>{item.domain}</strong>
-                            <span>
-                              {item.state === "verified" &&
-                              Date.parse(item.verification_expires_at ?? "") > Date.now()
-                                ? "Verified for 24 hours"
-                                : "Verification required"}
-                            </span>
-                          </div>
-                          <p className="mt-2 break-all text-xs">
-                            TXT host: _kovagpt-verification.{item.domain}
-                          </p>
-                          <p className="mt-1 break-all font-mono text-xs">
-                            kovagpt-domain={item.challenge_token}
-                          </p>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => void mutate("verifyDomain", { domainId: item.id })}
-                            >
-                              Check DNS
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy || item.state !== "verified"}
-                              onClick={() => void mutate("configureSso", { domainId: item.id })}
-                            >
-                              Configure SSO connection
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => void mutate("revokeDomain", { domainId: item.id })}
-                            >
-                              Revoke domain
-                            </Button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-3 text-sm">
-                      SSO:{" "}
-                      {workspace.sso?.state === "configured" && workspace.sso.verified
-                        ? "Connection recorded; provider sign-in setup is managed separately"
-                        : "Not active"}
-                    </p>
-                    {workspace.sso?.state === "configured" && (
-                      <Button
-                        className="mt-2"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void mutate("disableSso", {})}
+                  {canConfigureDomains && (
+                    <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
+                      <h2 className="font-semibold">Verified domains and SSO</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Domain verification proves DNS control. It never makes people members
+                        automatically. SSO also requires a configured provider.
+                      </p>
+                      <form
+                        className="mt-3 flex flex-wrap gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void mutate("claimDomain", { domain });
+                        }}
                       >
-                        Disable SSO connection
-                      </Button>
-                    )}
-                  </section>
-                  <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
-                    <h2 className="font-semibold">Retention proposal</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Saved as a draft. This does not delete content or activate retention
-                      enforcement.
-                    </p>
-                    <p className="mt-2 text-sm">
-                      Current proposal:{" "}
-                      {org.retentionDaysDraft ? `${org.retentionDaysDraft} days` : "None"}
-                    </p>
-                    <form
-                      className="mt-3 flex gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void mutate("saveRetentionDraft", { days: Number(retention) });
-                      }}
-                    >
-                      <Input
-                        aria-label="Proposed retention days"
-                        type="number"
-                        min={1}
-                        max={3650}
-                        required
-                        value={retention}
-                        onChange={(event) => setRetention(event.target.value)}
-                        className="max-w-36"
-                      />
-                      <Button disabled={busy}>Save draft</Button>
-                    </form>
-                  </section>
-                  <OrganizationScimControls
-                    key={`${userId}:${org.id}`}
-                    userId={userId}
-                    organizationId={org.id}
-                  />
-                  {index.canClose && (
+                        <Input
+                          aria-label="Organization domain"
+                          placeholder="example.com"
+                          value={domain}
+                          onChange={(event) => setDomain(event.target.value)}
+                          required
+                          maxLength={253}
+                          className="min-w-40 flex-1"
+                        />
+                        <Button disabled={busy}>Add domain</Button>
+                      </form>
+                      <ul className="mt-3 space-y-3">
+                        {workspace.domains?.map((item) => (
+                          <li key={item.id} className="rounded-lg bg-muted/35 p-3 text-sm">
+                            <div className="flex flex-wrap justify-between gap-2">
+                              <strong>{item.domain}</strong>
+                              <span>
+                                {item.state === "verified" &&
+                                Date.parse(item.verification_expires_at ?? "") > Date.now()
+                                  ? "Verified for 24 hours"
+                                  : "Verification required"}
+                              </span>
+                            </div>
+                            <p className="mt-2 break-all text-xs">
+                              TXT host: _kovagpt-verification.{item.domain}
+                            </p>
+                            <p className="mt-1 break-all font-mono text-xs">
+                              kovagpt-domain={item.challenge_token}
+                            </p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void mutate("verifyDomain", { domainId: item.id })}
+                              >
+                                Check DNS
+                              </Button>
+                              {(!enterprise || enterprise.canSso) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busy || item.state !== "verified"}
+                                  onClick={() => void mutate("configureSso", { domainId: item.id })}
+                                >
+                                  Configure SSO connection
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void mutate("revokeDomain", { domainId: item.id })}
+                              >
+                                Revoke domain
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-3 text-sm">
+                        SSO:{" "}
+                        {workspace.sso?.state === "configured" && workspace.sso.verified
+                          ? "Connection recorded; provider sign-in setup is managed separately"
+                          : "Not active"}
+                      </p>
+                      {enterprise?.canSso &&
+                        workspace.sso?.state === "configured" &&
+                        workspace.sso.verified && (
+                          <a className="mt-2 inline-block text-sm underline" href="/enterprise-sso">
+                            Open Enterprise sign-in
+                          </a>
+                        )}
+                      {(!enterprise || enterprise.canSso) &&
+                        workspace.sso?.state === "configured" && (
+                          <Button
+                            className="mt-2"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void mutate("disableSso", {})}
+                          >
+                            Disable SSO connection
+                          </Button>
+                        )}
+                    </section>
+                  )}
+                  {(!enterprise || enterprise.canSecure) && (
+                    <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
+                      <h2 className="font-semibold">Retention proposal</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Saved as a draft. This does not delete content or activate retention
+                        enforcement.
+                      </p>
+                      <p className="mt-2 text-sm">
+                        Current proposal:{" "}
+                        {org.retentionDaysDraft ? `${org.retentionDaysDraft} days` : "None"}
+                      </p>
+                      <form
+                        className="mt-3 flex gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void mutate("saveRetentionDraft", { days: Number(retention) });
+                        }}
+                      >
+                        <Input
+                          aria-label="Proposed retention days"
+                          type="number"
+                          min={1}
+                          max={3650}
+                          required
+                          value={retention}
+                          onChange={(event) => setRetention(event.target.value)}
+                          className="max-w-36"
+                        />
+                        <Button disabled={busy}>Save draft</Button>
+                      </form>
+                    </section>
+                  )}
+                  {(!enterprise || enterprise.canSecure) && (
+                    <OrganizationScimControls
+                      key={`${userId}:${org.id}`}
+                      userId={userId}
+                      organizationId={org.id}
+                    />
+                  )}
+                  {canAdminister && index.canClose && (
                     <details
                       className={"kova-tool-panel " + "rounded-xl border border-destructive/30 p-4"}
                     >

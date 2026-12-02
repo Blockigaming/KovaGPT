@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+const migration = readFileSync(
+  "supabase/migrations/20261124103000_enterprise_usage_policy.sql",
+  "utf8",
+);
+const org = "fa000000-0000-4000-8000-000000000001";
+const otherOrg = "fa000000-0000-4000-8000-000000000002";
+const owner = "aa000000-0000-4000-8000-000000000001";
+const member = "aa000000-0000-4000-8000-000000000002";
+const outsider = "aa000000-0000-4000-8000-000000000003";
+const request = "ee000000-0000-4000-8000-000000000001";
+const another = "ee000000-0000-4000-8000-000000000002";
+const note = "ca000000-0000-4000-8000-000000000001";
+const otherNote = "ca000000-0000-4000-8000-000000000002";
+
+async function fixture(t) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create schema kova_private;
+    create function kova_private.auth_account_available(uuid, boolean) returns boolean
+      language sql stable as $$ select true $$;
+    create function kova_private.lock_organization_accounts(uuid[]) returns void
+      language plpgsql as $$ begin return; end $$;
+    create table public.organizations (id uuid primary key, state text not null);
+    create table public.organization_members
+      (organization_id uuid, user_id uuid, role text, revoked_at timestamptz);
+    create table public.enterprise_workspace_contracts (
+      organization_id uuid primary key, state text, plan jsonb, revision bigint,
+      started_at timestamptz, valid_until timestamptz);
+    create table public.enterprise_workspace_resources (
+      id uuid primary key, organization_id uuid, kind text, title text, content text
+    );
+  `);
+  await db.exec(migration);
+  await db.query("insert into organizations values ($1,'active'),($2,'active')", [org, otherOrg]);
+  await db.query(
+    "insert into organization_members values ($1,$2,'owner'),($1,$3,'member'),($4,$5,'owner')",
+    [org, owner, member, otherOrg, outsider],
+  );
+  const plan = {
+    entitlements: {
+      features: { usageAnalytics: true, companyKnowledge: true },
+      models: { "kova-argon-4.6": 3 },
+      reasoning: ["lite"],
+      workspaceCredits: 400,
+      spendCapCents: 1,
+      creditReset: "monthly",
+      memberRequestLimit: 1,
+      memberTokenLimit: 200,
+    },
+  };
+  await db.query(
+    `insert into enterprise_workspace_contracts values
+      ($1,'active',$3,1,now()-interval '3 months',null),($2,'active',$3,1,now(),null)`,
+    [org, otherOrg, JSON.stringify(plan)],
+  );
+  await db.query(
+    `insert into enterprise_workspace_resources values
+      ($1,$2,'knowledge','Handbook','Current handbook'),
+      ($3,$4,'knowledge','Other handbook','A different workspace')`,
+    [note, org, otherNote, otherOrg],
+  );
+  return db;
+}
+
+test("Enterprise reservations enforce scope, negotiated caps, and exactly-once settlement", async (t) => {
+  const db = await fixture(t);
+  const reserve = (actor, requestId, extra = {}) =>
+    db.query("select reserve_enterprise_inference($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
+      actor,
+      org,
+      requestId,
+      extra.revision ?? 1,
+      "kova-argon-4.6",
+      extra.reasoning ?? "lite",
+      extra.input ?? 80,
+      extra.output ?? 40,
+      extra.cost ?? 9000,
+    ]);
+  const finish = (actor, requestId, input, output, cost) =>
+    db.query("select finish_enterprise_inference($1,$2,$3,$4,$5,$6) as settled", [
+      actor,
+      org,
+      requestId,
+      input,
+      output,
+      cost,
+    ]);
+  await assert.rejects(reserve(outsider, request), { code: "42501" });
+  await assert.rejects(reserve(owner, request, { reasoning: "high" }), { code: "42501" });
+  await assert.rejects(reserve(owner, request, { revision: 2 }), { code: "40001" });
+  await assert.rejects(reserve(owner, request, { input: 201 }), { code: "54000" });
+  await reserve(owner, request);
+  await assert.rejects(reserve(owner, request), { code: "23505" });
+  await assert.rejects(reserve(member, another), { code: "54000" });
+  assert.equal((await finish(member, request, 10, 10, 0)).rows[0].settled, false);
+  assert.equal((await finish(owner, request, 35, 10, 100)).rows[0].settled, true);
+  assert.equal((await finish(owner, request, 7, 1, 0)).rows[0].settled, false);
+  await assert.rejects(reserve(owner, another), { code: "54000" });
+  await reserve(member, another);
+  assert.equal((await finish(member, another, null, null, null)).rows[0].settled, false);
+  await db.query(
+    "update enterprise_workspace_contracts set valid_until=now() where organization_id=$1",
+    [org],
+  );
+  await assert.rejects(reserve(owner, request), { code: "42501" });
+});
+
+test("Enterprise analytics and resources never expose another organization's usage or text", async (t) => {
+  const db = await fixture(t);
+  const getContext = (actor, resources) =>
+    db.query("select read_enterprise_inference_context($1,$2,$3) as value", [
+      actor,
+      org,
+      resources,
+    ]);
+  await assert.rejects(getContext(outsider, []), { code: "42501" });
+  await assert.rejects(getContext(member, [otherNote]), { code: "42501" });
+  const context = (await getContext(member, [note])).rows[0].value;
+  assert.deepEqual(context.resources, [
+    { kind: "knowledge", title: "Handbook", content: "Current handbook" },
+  ]);
+  await db.query(
+    "select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',80,40,5)",
+    [owner, org, request],
+  );
+  const getUsage = (actor) =>
+    db.query("select read_enterprise_inference_usage($1,$2) as value", [actor, org]);
+  await assert.rejects(getUsage(outsider), { code: "42501" });
+  const own = (await getUsage(member)).rows[0].value;
+  assert.equal(own.scope, "member");
+  assert.equal(own.totals.requests, 0);
+  assert.equal(own.members, undefined);
+  const aggregate = (await getUsage(owner)).rows[0].value;
+  assert.equal(aggregate.scope, "organization");
+  assert.equal(aggregate.totals.workspaceCredits, 120);
+  assert.equal(aggregate.totals.unreconciledRequests, 1);
+  assert.equal(aggregate.members[0].memberId, owner);
+  await db.exec("set role authenticated");
+  await assert.rejects(getUsage(owner), { code: "42501" });
+  await assert.rejects(db.query("select * from enterprise_workspace_usage"), { code: "42501" });
+});
+
+test("Enterprise analytics page through all member usage while preserving organization totals", async (t) => {
+  const db = await fixture(t);
+  await db.query(
+    `insert into enterprise_workspace_usage
+      (organization_id,request_id,member_id,period_start,model,reasoning,input_tokens,output_tokens,cost_micros)
+      select $1,gen_random_uuid(),gen_random_uuid(),now(),'kova-argon-4.6','lite',1,1,5
+      from generate_series(1,101)`,
+    [org],
+  );
+  const page = async (actor, cursor = null) =>
+    (
+      await db.query("select read_enterprise_inference_usage($1,$2,$3) as value", [
+        actor,
+        org,
+        cursor,
+      ])
+    ).rows[0].value;
+  const first = await page(owner);
+  assert.equal(first.totals.requests, 101);
+  assert.equal(first.members.length, 100);
+  assert.equal(first.nextMemberCursor, first.members.at(-1).memberId);
+  const next = await page(owner, first.nextMemberCursor);
+  assert.equal(next.totals.requests, 101);
+  assert.equal(next.members.length, 1);
+  assert.equal(next.nextMemberCursor, null);
+  assert.equal(
+    first.members.some((row) => row.memberId === next.members[0].memberId),
+    false,
+  );
+  assert.equal((await page(member, next.members[0].memberId)).members, undefined);
+});

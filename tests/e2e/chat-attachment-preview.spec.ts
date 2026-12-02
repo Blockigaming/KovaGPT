@@ -154,3 +154,58 @@ test("chat attachments open in the workspace preview without downloading", async
     .click();
   await expect(imagePreview).toBeHidden();
 });
+
+test("background removal segments a subject from a varied backdrop on device", async ({
+  page,
+  browserName,
+}, testInfo) => {
+  test.skip(browserName !== "chromium" || testInfo.project.name !== "desktop-1440x900");
+  const patterned = png(320, 320, false, (x, y) => {
+    const subject = ((x - 160) / 66) ** 2 + ((y - 160) / 93) ** 2 < 1;
+    const tile = (Math.floor(x / 14) + Math.floor(y / 14)) % 2;
+    return subject ? [230, 52, 80] : [tile ? 66 : 143, 155, 215];
+  });
+  await fixture(page, "light", true, true, "free", {
+    preserveStorageOnReload: true,
+    savedMessages: [
+      {
+        id: "segmentation-attachment",
+        role: "user",
+        content: "Find the subject.",
+        attachments: [
+          { kind: "image", dataUrl: `data:image/png;base64,${patterned.toString("base64")}` },
+        ],
+      },
+    ],
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await page.locator('[data-message-id="segmentation-attachment"] [data-chat-image] > img').click();
+  const preview = page.getByRole("dialog", { name: "Image preview", exact: true });
+  await preview.getByRole("button", { name: "Annotate image" }).click();
+  const annotation = preview.getByRole("region", { name: "Image annotation" });
+  const modelRequest = page.waitForResponse("**/segmentation/u2netp-309c8469.onnx");
+  await annotation.getByRole("button", { name: "Remove background" }).click();
+  expect((await modelRequest).ok()).toBe(true);
+  await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible({
+    timeout: 40_000,
+  });
+
+  const url = await annotation.locator("svg image").getAttribute("href");
+  const pixels = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source!;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [
+      [0, 0],
+      [18, 0],
+      [160, 160],
+    ].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+  }, url);
+  expect(pixels).toEqual([0, 0, 255]);
+});

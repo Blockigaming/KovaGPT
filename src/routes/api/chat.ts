@@ -1,3 +1,4 @@
+import { INLINE_CUSTOM_APP_INSTRUCTION } from "@/lib/inline-custom-app";
 import { SPECIALTY_CHART_INSTRUCTIONS } from "@/components/specialty-chart-data";
 import {
   chatScheduledTaskTool,
@@ -231,6 +232,8 @@ const RICH_RESPONSE_REQUEST =
   /\b(?:charts?|plots?|graphs?|visualizations?|heatmaps?|radar|candlesticks?|sankey|waterfalls?|treemaps?|histograms?|customer journey|critical path|pert|diagrams?|flowcharts?|maps?|quizz(?:es)?|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|latex|equations?)\b/i;
 const INLINE_APP_REQUEST =
   /\b(?:mini[- ](?:apps?|games?)|playable games?|(?:apps?|games?|simulations?) (?:inline|in (?:this |the )?(?:chat|reply|response)|right here)|inline (?:generated )?(?:apps?|games?|simulations?))\b/i;
+const INLINE_CUSTOM_APP_REQUEST =
+  /\b(?:javascript|js|custom (?:code|script))\b.{0,80}\b(?:inline|in (?:the |this )?(?:chat|reply|response))\b|\b(?:inline|in (?:the |this )?(?:chat|reply|response))\b.{0,80}\b(?:javascript|js|custom (?:code|script))\b/is;
 const INLINE_APP_INSTRUCTION =
   "\nWhen asked for an inline app, live simulation, or playable game in chat, emit the complete kova-interactive program with working controls and state transitions. Select an existing dedicated interactive block when it supports the request. Create a separate downloadable source file too when the user asks for one.\n";
 const RICH_INTERACTIVE_REQUEST =
@@ -1737,7 +1740,10 @@ export const Route = createFileRoute("/api/chat")({
               /\b(?:gantt|ohlc|renko|kagi|heikin[- ]ashi|cartogram|choropleth|dendrogram|spectrogram|waveform|number line|coordinate plane|geometric demonstration|probability tree|critical path|swimlane|mind map|pert)\b/i.test(
                 lastText,
               );
-            const inlineAppRequest = INLINE_APP_REQUEST.test(lastText);
+            const inlineCustomAppRequest =
+              /\b(?:apps?|games?|simulations?|run|execute)\b/i.test(lastText) &&
+              INLINE_CUSTOM_APP_REQUEST.test(lastText);
+            const inlineAppRequest = inlineCustomAppRequest || INLINE_APP_REQUEST.test(lastText);
             const useRichInteractiveCatalog =
               clientTool === "study" || inlineAppRequest || RICH_INTERACTIVE_REQUEST.test(lastText);
             // A greeting needs no external account access. Avoid loading every
@@ -1813,7 +1819,11 @@ export const Route = createFileRoute("/api/chat")({
                     (useRichInteractiveCatalog
                       ? INTERACTIVE_UI_INSTRUCTIONS
                       : COMPACT_INTERACTIVE_UI_INSTRUCTIONS) +
-                    (inlineAppRequest ? INLINE_APP_INSTRUCTION : "") +
+                    (inlineCustomAppRequest
+                      ? `\n${INLINE_CUSTOM_APP_INSTRUCTION}\n`
+                      : inlineAppRequest
+                        ? INLINE_APP_INSTRUCTION
+                        : "") +
                     (useRichResponseCatalog && !useRichInteractiveCatalog
                       ? `\n\n${CUSTOM_GRAPHIC_INSTRUCTION}`
                       : "") +

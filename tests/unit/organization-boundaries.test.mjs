@@ -52,6 +52,7 @@ function handlers({
   env = {},
   auth,
   status = "allowed",
+  enterprise = [],
   rpc = () => assert.fail("unexpected RPC"),
 } = {}) {
   return load(
@@ -59,7 +60,22 @@ function handlers({
     {
       "@tanstack/react-router": { createFileRoute: () => (config) => config },
       "@/lib/api-auth.server": {
-        requireVerifiedUser: async () => auth ?? { userId: user, supabaseAdmin: { rpc } },
+        requireVerifiedUser: async () =>
+          auth ?? {
+            userId: user,
+            supabaseAdmin: {
+              rpc: (name, args) => {
+                if (name !== "read_enterprise_organization_scope") return rpc(name, args);
+                assert.equal(args.p_actor, user);
+                return {
+                  data: enterprise.filter(
+                    (scope) => !args.p_organization_id || scope.id === args.p_organization_id,
+                  ),
+                  error: null,
+                };
+              },
+            },
+          },
       },
       "@/lib/auth-security.mjs": security,
       "@/lib/bounded-json.server.mjs": bounded,
@@ -252,6 +268,53 @@ test("domain proof sent to SQL is assembled only after current-owner and revisio
   assert.equal(rejected.status, 403);
   assert.equal(mutations, 0);
 });
+test("Enterprise administration preserves negotiated feature scopes with personal administration disabled", async () => {
+  const personal = "44444444-4444-4444-8444-444444444444";
+  const indexCalls = [];
+  const enterprise = [
+    { id: org, active: true, role: "owner", canAdminister: true, canSecure: true },
+  ];
+  const enterpriseRoutes = handlers({
+    enterprise,
+    rpc: async (name, args) => {
+      indexCalls.push({ name, args });
+      if (name === "read_organization_workspace")
+        return {
+          data: { organizations: [{ id: personal }, { id: org }], invitations: [] },
+          error: null,
+        };
+      return { data: { revision: 2 }, error: null };
+    },
+  });
+  const index = await enterpriseRoutes.GET({
+    request: new Request("https://kovagpt.test/api/organizations"),
+  });
+  assert.equal(index.status, 200);
+  assert.deepEqual((await index.json()).organizations, [{ id: org }]);
+  assert.equal(
+    (await enterpriseRoutes.POST({ request: request(body("configureSso", { domainId: id })) }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await enterpriseRoutes.POST({
+        request: request(body("invite", { email: "user@example.com", role: "member" })),
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await enterpriseRoutes.POST({ request: request(body("rename", { name: "Enterprise" })) }))
+      .status,
+    200,
+  );
+  const mutations = indexCalls.filter(({ name }) => name === "mutate_organization");
+  assert.equal(mutations.length, 1);
+  assert.equal(mutations[0].args.p_policy_version, "enterprise");
+  assert.equal(mutations[0].args.p_organization_id, org);
+});
+
 test("account deletion preflight surfaces ownership transfer before callers start cleanup", async () => {
   const api = load("src/lib/organization-account-deletion.server.ts", {});
   let calls = 0;

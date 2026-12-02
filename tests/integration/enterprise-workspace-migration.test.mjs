@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+const migration = readFileSync(
+  new URL("../../supabase/migrations/20261124102000_enterprise_workspace.sql", import.meta.url),
+  "utf8",
+);
+const owner = "11000000-0000-4000-8000-000000000001";
+const member = "11000000-0000-4000-8000-000000000002";
+const outsider = "11000000-0000-4000-8000-000000000003";
+const otherOwner = "11000000-0000-4000-8000-000000000004";
+const org = "22000000-0000-4000-8000-000000000001";
+const otherOrg = "22000000-0000-4000-8000-000000000002";
+
+test("Enterprise workspace activation, seat enforcement and shared resources stay tenant-scoped", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create schema auth;
+    create schema kova_private;
+    create table auth.users(id uuid primary key,email text unique);
+    create function kova_private.verified_auth_user_for_email(p_email text) returns uuid
+      language sql stable as $$ select id from auth.users where email=p_email $$;
+    create function kova_private.auth_account_available(p_user uuid,boolean) returns boolean
+      language sql stable as $$ select exists(select 1 from auth.users where id=p_user) $$;
+    create function kova_private.lock_organization_accounts(uuid[]) returns void
+      language plpgsql as $$ begin return; end $$;
+    create table public.organizations(id uuid primary key,name text,created_by uuid,
+      policy_version text,state text not null default 'active');
+    create table public.organization_members(organization_id uuid,user_id uuid,role text,
+      revoked_at timestamptz, primary key(organization_id,user_id));
+    create table public.organization_invitations(organization_id uuid,recipient_user_id uuid,
+      state text,expires_at timestamptz);
+    create table public.organization_audit_events(organization_id uuid,actor_user_id uuid,
+      subject_user_id uuid,action text,details jsonb);
+  `);
+  await db.exec(migration);
+  await db.query(
+    "insert into auth.users values ($1,'owner@example.com'),($2,'member@example.com'),($3,'outsider@example.com'),($4,'second@example.com')",
+    [owner, member, outsider, otherOwner],
+  );
+  const plan = {
+    entitlements: {
+      features: { companyKnowledge: true, workspaceAdministration: true },
+      administration: ["resources"],
+      models: { "kova-argon-4.6": 100, "kova-neon-4.6": 0 },
+      reasoning: ["lite"],
+    },
+  };
+  const activate = (id, user, email, seats = 2) =>
+    db.query(
+      "select activate_enterprise_workspace($1,$2,'Workspace',$3,$4,$5,$6,now()::date+7) as value",
+      [id, user, seats, JSON.stringify(plan), owner, email],
+    );
+  const access = async (
+    actor,
+    organization,
+    action,
+    resourceId = null,
+    revision = null,
+    kind = "knowledge",
+  ) =>
+    (
+      await db.query(
+        "select access_enterprise_workspace_resources($1,$2,$3,$4,$5,$6,'Handbook','Private workspace text') as value",
+        [actor, organization, kind, action, resourceId, revision],
+      )
+    ).rows[0].value;
+  const first = (await activate(org, owner, "owner@example.com")).rows[0].value;
+  assert.deepEqual((await activate(org, owner, "owner@example.com")).rows[0].value, first);
+  await assert.rejects(activate(org, owner, "owner@example.com", 3), { code: "40001" });
+  await assert.rejects(activate(org, owner, "owner@example.com", 101), { code: "22023" });
+  await assert.rejects(activate(otherOrg, otherOwner, "owner@example.com"), { code: "42501" });
+  await activate(otherOrg, otherOwner, "second@example.com");
+  await db.query(
+    "insert into organization_members(organization_id,user_id,role) values($1,$2,'member')",
+    [org, member],
+  );
+  await assert.rejects(
+    db.query(
+      "insert into organization_members(organization_id,user_id,role) values($1,$2,'member')",
+      [org, outsider],
+    ),
+    { code: "54000" },
+  );
+  await assert.rejects(
+    db.query("update enterprise_workspace_contracts set seat_count=1 where organization_id=$1", [
+      org,
+    ]),
+    { code: "54000" },
+  );
+  const scope = (await db.query("select read_enterprise_organization_scope($1) as value", [member]))
+    .rows[0].value;
+  assert.deepEqual(scope[0].models, ["kova-argon-4.6"]);
+  assert.equal(scope[0].id, org);
+  const resource = await access(owner, org, "create");
+  const listed = await access(member, org, "list");
+  assert.equal(listed.seatsUsed, 2);
+  assert.equal(listed.canEdit, false);
+  assert.equal((await access(member, org, "read", resource.id)).content, "Private workspace text");
+  await assert.rejects(access(otherOwner, org, "read", resource.id), { code: "42501" });
+  await assert.rejects(access(otherOwner, otherOrg, "read", resource.id), { code: "P0002" });
+  await assert.rejects(access(member, org, "update", resource.id, resource.revision), {
+    code: "42501",
+  });
+  await assert.rejects(access(owner, org, "list", null, null, "agent"), { code: "42501" });
+  await assert.rejects(access(owner, org, "update", resource.id, 99), { code: "40001" });
+  await db.query(
+    "update enterprise_workspace_contracts set started_at=now()-interval '1 day',valid_until=now()-interval '1 second' where organization_id=$1",
+    [org],
+  );
+  await assert.rejects(access(owner, org, "list"), { code: "42501" });
+  await db.exec("set role authenticated");
+  await assert.rejects(access(owner, otherOrg, "list"), { code: "42501" });
+  await assert.rejects(db.query("select * from enterprise_workspace_resources"), { code: "42501" });
+});

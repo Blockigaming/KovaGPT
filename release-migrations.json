@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 230,
-  "latest": "20261123214500_kova_plaid_granola_connector_writes.sql",
+  "count": 234,
+  "latest": "20261124110000_kova_enterprise_sales.sql",
   "migrations": [
     {
       "order": 1,
@@ -4800,6 +4800,82 @@
       "rls": [],
       "policies": [],
       "indexes": []
+    },
+    {
+      "order": 231,
+      "filename": "20261124080000_kova_enterprise_requests.sql",
+      "timestamp": "20261124080000",
+      "sha256": "bd291527634e6ba80f3aca99db36c1cfe88de1b9cc1a908b57c33598a87e45f6",
+      "tables": ["kova_enterprise_requests"],
+      "functions": ["submit_kova_enterprise_request", "claim_kova_enterprise_request_email"],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["kova_enterprise_requests"],
+      "policies": [],
+      "indexes": ["kova_enterprise_requests_fingerprint_idx", "kova_enterprise_requests_due_idx"]
+    },
+    {
+      "order": 232,
+      "filename": "20261124102000_enterprise_workspace.sql",
+      "timestamp": "20261124102000",
+      "sha256": "9bbe1d9b3001cc42e81a7ff60ea4701e3d25f4b9cdf9dcb9b4b2571fae399e8d",
+      "tables": ["enterprise_workspace_contracts", "enterprise_workspace_resources"],
+      "functions": [
+        "activate_enterprise_workspace",
+        "enforce_enterprise_workspace_seats",
+        "enforce_enterprise_contract_seat_reduction",
+        "read_enterprise_organization_scope",
+        "access_enterprise_workspace_resources"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_workspace_contracts", "enterprise_workspace_resources"],
+      "policies": [],
+      "indexes": ["enterprise_workspace_resource_list"]
+    },
+    {
+      "order": 233,
+      "filename": "20261124103000_enterprise_usage_policy.sql",
+      "timestamp": "20261124103000",
+      "sha256": "73e49d5817c2fcdd1f11dd06c2cbf6cbf5b69facb5c0711a6bac8cdcf003a0f0",
+      "tables": ["enterprise_workspace_usage"],
+      "functions": [
+        "enterprise_usage_period",
+        "read_enterprise_inference_context",
+        "reserve_enterprise_inference",
+        "finish_enterprise_inference",
+        "read_enterprise_inference_usage"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_workspace_usage"],
+      "policies": [],
+      "indexes": ["enterprise_workspace_usage_period"]
+    },
+    {
+      "order": 234,
+      "filename": "20261124110000_kova_enterprise_sales.sql",
+      "timestamp": "20261124110000",
+      "sha256": "acc760ef0aa188f876be4b23ece3e2dff839b4ae2b28ff5938c7af3bfe78d85f",
+      "tables": [
+        "kova_enterprise_sales",
+        "kova_enterprise_sales_history",
+        "kova_enterprise_quote_emails"
+      ],
+      "functions": ["claim_kova_enterprise_quote_email", "kova_enterprise_sales_apply"],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [
+        "kova_enterprise_sales",
+        "kova_enterprise_sales_history",
+        "kova_enterprise_quote_emails"
+      ],
+      "policies": [],
+      "indexes": ["kova_enterprise_sales_history_request", "kova_enterprise_quote_emails_due"]
     }
   ]
 }
