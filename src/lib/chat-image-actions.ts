@@ -277,13 +277,8 @@ export async function shareChatImage(src: string, allowed: () => boolean) {
   }
 }
 
-export type ImageEditPoint = { x: number; y: number };
-export type ImageEditStroke = {
-  mode: "draw" | "erase";
-  points: ImageEditPoint[];
-  width: number;
-  color: string;
-};
+import { applyImageEditStrokes, type ImageEditStroke } from "./image-edit-pixels";
+export type { ImageEditPoint, ImageEditStroke } from "./image-edit-pixels";
 
 export async function cutOutChatImage(src: string, tolerance: number, allowed: () => boolean) {
   const { removeEdgeBackground } = await import("./image-background");
@@ -321,21 +316,7 @@ export async function downloadEditedChatImage(
   current(allowed);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the image.");
-  context.scale(canvas.width / 100, canvas.height / 100);
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  for (const { mode, points, width, color } of strokes) {
-    const first = points[0];
-    if (!first) continue;
-    context.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
-    context.lineWidth = width;
-    context.strokeStyle = color;
-    context.beginPath();
-    context.moveTo(first.x, first.y);
-    for (const { x, y } of points.slice(1)) context.lineTo(x, y);
-    if (points.length === 1) context.lineTo(first.x + 0.001, first.y);
-    context.stroke();
-  }
+  applyImageEditStrokes(context, strokes);
   let output = canvas;
   if (aspectRatio) {
     output = document.createElement("canvas");

@@ -129,6 +129,25 @@ test("chat attachments open in the workspace preview without downloading", async
   }, editedPng.toString("base64"));
   expect(pixels).toEqual([0, 255]);
   await annotation.getByRole("button", { name: "Undo edit" }).click();
+  await annotation.getByRole("button", { name: "Redo edit" }).click();
+  await expect(annotation.getByRole("button", { name: "Save edited PNG" })).toBeEnabled();
+  await annotation.getByRole("button", { name: "Undo edit" }).click();
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const tapDownload = page.waitForEvent("download");
+  await annotation.getByRole("button", { name: "Save edited PNG" }).click();
+  const tapPng = await readFile((await (await tapDownload).path())!);
+  expect(await page.evaluate(async (encoded) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + encoded;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return context.getImageData(Math.floor(image.width / 2), Math.floor(image.height / 2), 1, 1).data[3];
+  }, tapPng.toString("base64"))).toBe(0);
+  await annotation.getByRole("button", { name: "Undo edit" }).click();
   await annotation.getByRole("button", { name: "Remove background" }).click();
   await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible();
   await annotation.getByLabel("Export size").selectOption({ label: "Square (1:1)" });

@@ -9,7 +9,13 @@ function predictAlpha(pixels: Uint8ClampedArray, allowed: () => boolean) {
       resolve(null);
       return;
     }
+    let settled = false;
     const finish = (alpha: Uint8ClampedArray | null) => {
+      if (settled) return;
+      settled = true;
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.onmessageerror = null;
       window.clearTimeout(deadline);
       window.clearInterval(watch);
       worker.terminate();
@@ -49,6 +55,15 @@ export async function removePhotographicBackground(
   if (hasEvenFrame(pixels.data)) return false;
   const alpha = await predictAlpha(pixels.data, allowed);
   if (!alpha || !allowed()) return false;
+  let foreground = 0;
+  let background = 0;
+  for (const value of alpha) {
+    if (value >= 192) foreground++;
+    if (value <= 64) background++;
+  }
+  // A malformed or degenerate result must not erase the whole image or
+  // silently claim that an unchanged image has been segmented.
+  if (foreground < alpha.length * 0.005 || background < alpha.length * 0.005) return false;
   const mask = sampleContext.createImageData(SIZE, SIZE);
   for (let i = 0; i < alpha.length; i++) mask.data[i * 4 + 3] = alpha[i];
   sampleContext.putImageData(mask, 0, 0);

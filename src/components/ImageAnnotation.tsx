@@ -92,7 +92,7 @@ export function ImageAnnotation({
         <button
           type="button"
           className="kova-preview-action"
-          disabled={removing}
+          disabled={removing || saving}
           onClick={async (event) => {
             const button = event.currentTarget;
             setRemoving(true);
@@ -113,14 +113,14 @@ export function ImageAnnotation({
           {removing ? "Removing…" : "Remove background"}
         </button>
         {cutout && (
-          <button type="button" className="kova-preview-action" onClick={() => setCutout(null)}>
+          <button type="button" className="kova-preview-action" disabled={removing || saving} onClick={() => setCutout(null)}>
             Restore background
           </button>
         )}
         <button
           type="button"
           className="kova-preview-action"
-          disabled={!paths.length}
+          disabled={!paths.length || saving}
           onClick={() => {
             const last = paths.at(-1);
             if (!last) return;
@@ -133,7 +133,7 @@ export function ImageAnnotation({
         <button
           type="button"
           className="kova-preview-action"
-          disabled={!undone.length}
+          disabled={!undone.length || saving}
           onClick={() => {
             const last = undone.at(-1);
             if (!last) return;
@@ -242,7 +242,7 @@ export function ImageAnnotation({
           preserveAspectRatio="none"
           aria-label="Annotation canvas"
           onPointerDown={(event) => {
-            if (!event.isPrimary || event.button !== 0) return;
+            if (!event.isPrimary || event.button !== 0 || saving) return;
             const point = position(event);
             if (mode === "comment") setAnchor(point);
             else if (paths.length < 200) {
@@ -258,7 +258,7 @@ export function ImageAnnotation({
             }
           }}
           onPointerMove={(event) => {
-            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            if (saving || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
             const point = position(event);
             setPaths((previous) => {
               const last = previous.at(-1);
@@ -281,14 +281,18 @@ export function ImageAnnotation({
                     height="100"
                   >
                     <rect width="100" height="100" fill="white" />
-                    <path
-                      d={strokePath(stroke.points)}
-                      stroke="black"
-                      strokeWidth={stroke.width}
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                    {stroke.points.every(({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y) ? (
+                      <circle cx={stroke.points[0].x} cy={stroke.points[0].y} r={stroke.width / 2} fill="black" />
+                    ) : (
+                      <path
+                        d={strokePath(stroke.points)}
+                        stroke="black"
+                        strokeWidth={stroke.width}
+                        fill="none"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
                   </mask>
                 ),
             )}
@@ -300,14 +304,18 @@ export function ImageAnnotation({
               ) : (
                 <g>
                   {image}
-                  <path
-                    d={strokePath(stroke.points)}
-                    fill="none"
-                    stroke={stroke.color}
-                    strokeWidth={stroke.width}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
+                  {stroke.points.every(({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y) ? (
+                    <circle cx={stroke.points[0].x} cy={stroke.points[0].y} r={stroke.width / 2} fill={stroke.color} />
+                  ) : (
+                    <path
+                      d={strokePath(stroke.points)}
+                      fill="none"
+                      stroke={stroke.color}
+                      strokeWidth={stroke.width}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
                 </g>
               ),
             <image href={cutout?.url ?? src} width="100" height="100" preserveAspectRatio="none" />,
