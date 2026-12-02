@@ -2090,10 +2090,7 @@ for (const theme of ["light", "dark"] as const) {
           }
           // Check the visible editorial copy, not the hidden contents of the
           // separate interactive examples (whose behavior is exercised below).
-          await expect(card.locator(".overview-demo-disclosure")).not.toHaveAttribute(
-            "open",
-            "",
-          );
+          await expect(card.locator(".overview-demo-disclosure")).not.toHaveAttribute("open", "");
           const overflow = await card
             .locator(
               ".public-product-copy > :is(h3,p), .public-product-links > a, .overview-demo-disclosure > summary",

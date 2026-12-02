@@ -123,7 +123,9 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(frames).toHaveLength(12);
     await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-    const expected = theme === "dark" ? "rgb(25, 25, 25)" : "rgb(255, 255, 255)";
+    const phone = page.viewportSize()!.width < 768;
+    const expected =
+      theme === "dark" ? (phone ? "rgb(17, 17, 17)" : "rgb(25, 25, 25)") : "rgb(255, 255, 255)";
     expect(new Set(frames)).toEqual(new Set([expected]));
   });
 }
