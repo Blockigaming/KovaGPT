@@ -198,3 +198,29 @@ test("footer columns adapt to available text width while preserving legal and he
   assert.equal(current.length, 1);
   assert.equal(current[0].props.to, "/help");
 });
+
+test("main advertising destinations opt into the full-width header only", () => {
+  const destinations = [
+    "/overview",
+    "/features",
+    "/use-cases",
+    "/business",
+    "/pricing",
+    "/download",
+    "/review",
+  ];
+  for (const pathname of destinations) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-marketing-header"], "true");
+    const desktop = elements(
+      tree,
+      (node) => node.props.className?.includes("kova-public-desktop-links"),
+    )[0];
+    const selected = elements(desktop, (node) => node.props["data-current-section"] === "true");
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].props.to, pathname);
+  }
+  for (const pathname of ["/help", "/contact-support", "/status", "/privacy", "/terms", "/refund", "/legal"]) {
+    assert.equal(fixture(pathname).header().props["data-marketing-header"], undefined);
+  }
+});

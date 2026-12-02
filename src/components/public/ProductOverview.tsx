@@ -29,18 +29,18 @@ const examples = [
 ] as const;
 
 const featureLinks = [
-  ["Chat", "/features/chat"],
-  ["Search", "/features/search"],
-  ["Thinking", "/features/reasoning"],
-  ["Images", "/features/images"],
-  ["Files", "/features/files"],
-  ["Projects", "/features/projects"],
-  ["Library", "/features/library"],
-  ["Voice", "/features/voice"],
-  ["Agents", "/features/agents"],
-  ["Cloud Browser", "/features/cloud-browser"],
-  ["Scheduled Tasks", "/features/scheduled-tasks"],
-  ["Connections", "/connections"],
+  ["Chat", "/features/chat", "Ask, explore and refine"],
+  ["Search", "/features/search", "Find and review sources"],
+  ["Thinking", "/features/reasoning", "Work through a problem"],
+  ["Images", "/features/images", "Explore visual creation"],
+  ["Files", "/features/files", "Work with documents"],
+  ["Projects", "/features/projects", "Organize ongoing work"],
+  ["Library", "/features/library", "Find your saved content"],
+  ["Voice", "/features/voice", "Explore voice conversations"],
+  ["Agents", "/features/agents", "Explore delegated tasks"],
+  ["Cloud Browser", "/features/cloud-browser", "Explore browser-assisted work"],
+  ["Scheduled Tasks", "/features/scheduled-tasks", "Plan recurring tasks"],
+  ["Connections", "/connections", "Connect supported services"],
 ] as const;
 
 export function ProductOverview() {
@@ -195,9 +195,10 @@ export function ProductOverview() {
             <p>Discover the tools, their requirements, and how to get started.</p>
           </div>
           <div className="public-overview-feature-links">
-            {featureLinks.map(([label, to]) => (
+            {featureLinks.map(([label, to, description]) => (
               <PublicAction key={to} to={to} secondary>
-                {label}
+                <span className="public-feature-label">{label}</span>
+                <span className="public-feature-description">{description}</span>
               </PublicAction>
             ))}
           </div>

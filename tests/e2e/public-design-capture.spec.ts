@@ -2015,6 +2015,27 @@ for (const theme of ["light", "dark"] as const) {
           width + 1,
         );
         await capture("01-full", undefined, "actual-browser", "full-page");
+        if (width === 1440) {
+          const header = page.locator('.kova-public-header[data-marketing-header="true"]');
+          const brand = header.locator('nav:first-child > a').first();
+          const launch = header.locator(".kova-public-launch");
+          const desktop = header.locator(".kova-public-desktop-links");
+          await expect(header).toBeVisible();
+          expect((await brand.boundingBox())!.x).toBeCloseTo(24, 0);
+          const launchBounds = (await launch.boundingBox())!;
+          expect(width - launchBounds.x - launchBounds.width).toBeCloseTo(24, 0);
+          const desktopBounds = (await desktop.boundingBox())!;
+          expect(desktopBounds.x + desktopBounds.width / 2).toBeCloseTo(width / 2, 0);
+          for (const link of await desktop.getByRole("link").all()) {
+            await expect(link).toHaveCSS("min-height", "44px");
+            const height = await link.evaluate((node) => {
+              const pill = getComputedStyle(node, "::before");
+              return node.getBoundingClientRect().height - parseFloat(pill.top) - parseFloat(pill.bottom);
+            });
+            expect(height).toBeCloseTo(32, 0);
+            await captureHover(page, "header-" + (await link.innerText()), link, capture);
+          }
+        }
         const choices = main.getByRole("group", { name: "Choose an example" });
         for (const [label, heading] of [
           ["Write", "Find the thread in your ideas."],

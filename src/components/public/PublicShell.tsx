@@ -18,6 +18,13 @@ const navigation = [
   { label: "Review", to: "/review" },
 ] as const;
 
+// Keep the main advertising navigation visually consistent as users switch
+// destinations. Utility, support, and legal pages retain their approved header.
+const marketingHeaderRoutes = new Set<string>([
+  ...navigation.map(({ to }) => to),
+  "/downloads",
+]);
+
 // Owner-reviewed public routes share one compact launch control.
 const compactLaunchRoutes = new Set([
   "/contact-support",
@@ -54,6 +61,7 @@ function PublicNavigationLink({
     <Link
       to={to as never}
       aria-current={currentPage ? "page" : undefined}
+      data-current-section={currentSection ? "true" : undefined}
       onClick={onNavigate}
       className={
         mobile
@@ -134,6 +142,7 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
     <header
       ref={headerRef}
       data-ui-reference="grok-public-navigation"
+      data-marketing-header={marketingHeaderRoutes.has(pathname) ? "true" : undefined}
       data-compact-launch={
         compactLaunchRoutes.has(pathname) || pathname.startsWith("/legal/") ? "true" : undefined
       }
@@ -151,7 +160,7 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
           <span className="min-w-0">KovaGPT</span>
         </Link>
 
-        <div className="ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
+        <div className="kova-public-desktop-links ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
           {navigation.map((item) => (
             <PublicNavigationLink key={item.to} {...item} pathname={pathname} />
           ))}

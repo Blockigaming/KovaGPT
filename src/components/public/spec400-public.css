@@ -741,3 +741,380 @@
     gap: 8px;
   }
 }
+
+/* Flagship advertising navigation: real edge alignment and a shorter visible
+   selection pill, without reducing its existing width or 44px hit target. */
+@media (min-width: 1024px) {
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] {
+    border-bottom: 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] > nav:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    max-width: none;
+    min-height: 64px;
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
+    gap: 12px;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] > nav:first-child > a:first-child {
+    justify-self: start;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-launch {
+    justify-self: end;
+    margin-inline-start: 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links {
+    margin-inline-start: 0;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links > a {
+    position: relative;
+    isolation: isolate;
+    min-height: 44px;
+    padding-block: 0;
+    background: transparent;
+    white-space: nowrap;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links > a::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 6px 0;
+    border-radius: 9999px;
+    background: transparent;
+    transition: background-color 150ms ease;
+  }
+
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links
+    > a:is(:hover, [data-current-section="true"])::before {
+    background: var(--muted);
+  }
+}
+
+/* Page 009 is a flagship marketing surface, not a documentation article.
+   Use a confident editorial hierarchy and a restrained, colored demo stage. */
+[data-public-shell] .public-overview {
+  --public-section-space: clamp(72px, 9vw, 120px);
+  --overview-blue: color-mix(in srgb, #6c92d9 19%, var(--background));
+  --overview-mint: color-mix(in srgb, #68ac99 16%, var(--background));
+  --overview-sand: color-mix(in srgb, #c7a077 18%, var(--background));
+  --public-page-width: 1180px;
+  font-family: "Kova DM Sans", Arial, sans-serif;
+}
+
+[data-public-shell] .public-overview :is(h1, h2, h3, p, li, button, a) {
+  font-family: inherit;
+}
+
+[data-public-shell] .public-overview .public-hero {
+  text-align: center;
+  padding-block: clamp(64px, 7vw, 104px) clamp(40px, 6vw, 72px);
+}
+
+[data-public-shell] .public-overview .public-hero h1 {
+  margin-inline: auto;
+  max-width: 940px;
+  font-size: clamp(44px, 6vw, 86px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+[data-public-shell] .public-overview .public-hero-description {
+  margin: 26px auto 0;
+  max-width: 640px;
+  font-size: clamp(16px, 1.5vw, 19px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+[data-public-shell] .public-overview .public-hero .public-actions {
+  justify-content: center;
+  margin-top: 30px;
+}
+
+[data-public-shell] .public-overview .public-hero .public-action {
+  min-height: 48px;
+  padding-inline: 22px;
+  font-weight: 600;
+}
+
+[data-public-shell] .public-overview .public-workflow-example {
+  grid-template-columns: minmax(168px, 224px) minmax(0, 1fr);
+  padding: clamp(12px, 3vw, 32px);
+  gap: 12px;
+  border-radius: 32px;
+  background: linear-gradient(120deg, var(--overview-blue), var(--overview-mint));
+}
+
+[data-public-shell] .public-overview .public-example-sidebar {
+  padding: 18px 12px;
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+  border-radius: 22px;
+}
+
+[data-public-shell] .public-overview .public-example-main {
+  margin: 0;
+  background: var(--background);
+  border-radius: 22px;
+}
+
+[data-public-shell] .public-overview .public-example-toolbar {
+  padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 48px) 0;
+}
+
+[data-public-shell] .public-overview .public-example-toolbar h2 {
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+[data-public-shell] .public-overview .public-example-conversation {
+  width: 100%;
+  min-height: 310px;
+  max-width: none;
+  padding: 24px clamp(20px, 4vw, 48px);
+  gap: 24px;
+}
+
+[data-public-shell] .public-overview .public-example-prompt {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-public-shell] .public-overview .public-example-answer h3 {
+  font-size: clamp(21px, 2.4vw, 28px);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+
+[data-public-shell] .public-overview .public-example-answer :is(p, li) {
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+[data-public-shell] .public-overview .public-example-answer > .public-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0;
+  margin-bottom: 12px;
+}
+
+[data-public-shell] .public-overview .public-example-start {
+  padding: 0 clamp(20px, 4vw, 48px) 28px;
+}
+
+[data-public-shell] .public-overview .public-section-heading {
+  max-width: 760px;
+  margin-bottom: clamp(24px, 4vw, 48px);
+}
+
+[data-public-shell] .public-overview .public-section-heading h2 {
+  font-size: clamp(32px, 4.4vw, 58px);
+  line-height: 1.08;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+[data-public-shell] .public-overview .public-use-case-grid {
+  gap: 16px;
+}
+
+[data-public-shell] .public-overview .public-use-case {
+  border: 0;
+  border-radius: 28px;
+  padding: clamp(20px, 3vw, 32px) clamp(20px, 3vw, 32px) 0;
+  background: var(--overview-blue);
+}
+
+[data-public-shell] .public-overview .public-use-case:nth-child(2) {
+  background: var(--overview-mint);
+}
+
+[data-public-shell] .public-overview .public-use-case:nth-child(3) {
+  background: var(--overview-sand);
+}
+
+[data-public-shell] .public-overview .public-use-case h3 {
+  font-size: clamp(21px, 2.2vw, 28px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+[data-public-shell] .public-overview .public-use-case > p {
+  margin-block: 12px 26px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+[data-public-shell] .public-overview .public-use-case
+  :is(.public-document-illustration, .public-learning-illustration, .public-plan-illustration) {
+  min-height: 250px;
+  padding: 20px;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--background);
+}
+
+[data-public-shell] .public-overview .public-overview-feature-links .public-action {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  min-height: 100px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  text-align: start;
+}
+
+[data-public-shell] .public-overview .public-overview-feature-links .public-action:hover {
+  opacity: 1;
+  background: var(--overview-blue);
+}
+
+[data-public-shell] .public-overview .public-feature-label {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+[data-public-shell] .public-overview .public-feature-description {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+[data-public-shell] .public-overview .public-plan-band {
+  border: 0;
+  border-radius: 28px;
+  padding: clamp(28px, 5vw, 56px);
+  background: var(--overview-blue);
+}
+
+[data-public-shell] .public-overview .public-plan-band h2 {
+  font-size: clamp(26px, 3.8vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+[data-public-shell] .public-overview .public-control-grid article {
+  border-radius: 24px;
+  padding: clamp(24px, 3vw, 36px);
+}
+
+[data-public-shell] .public-overview .public-control-grid h3 {
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.3;
+}
+
+[data-public-shell] .public-overview .public-closing {
+  flex-direction: column;
+  text-align: center;
+  gap: 24px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--foreground);
+  color: var(--background);
+  padding: clamp(40px, 8vw, 96px) 24px;
+}
+
+[data-public-shell] .public-overview .public-closing h2 {
+  font-size: clamp(32px, 5vw, 64px);
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-closing .public-action {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview {
+    --public-section-space: 64px;
+  }
+
+  [data-public-shell] .public-overview .public-hero {
+    padding-block: 48px 32px;
+  }
+
+  [data-public-shell] .public-overview .public-hero h1 {
+    font-size: clamp(38px, 10vw, 52px);
+    letter-spacing: -0.045em;
+  }
+
+  [data-public-shell] .public-overview .public-hero-description {
+    margin-top: 18px;
+    font-size: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-hero .public-actions {
+    margin-top: 22px;
+    gap: 8px;
+  }
+
+  [data-public-shell] .public-overview .public-hero .public-action {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-workflow-example {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+    gap: 8px;
+    border-radius: 24px;
+  }
+
+  [data-public-shell] .public-overview .public-example-sidebar {
+    padding: 12px 10px;
+    border-radius: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-example-main {
+    border-radius: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-example-toolbar {
+    padding: 20px 16px 0;
+  }
+
+  [data-public-shell] .public-overview .public-example-conversation {
+    min-height: 0;
+    padding: 20px 16px;
+    gap: 18px;
+  }
+
+  [data-public-shell] .public-overview .public-example-start {
+    padding: 0 16px 16px;
+  }
+
+  [data-public-shell] .public-overview .public-overview-feature-links .public-action {
+    min-height: 98px;
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-feature-label {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links
+    > a::before {
+    transition: none;
+  }
+}
