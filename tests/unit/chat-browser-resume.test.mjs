@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canResumeBrowserPage } from "../../src/lib/chat-browser-resume.ts";
+import { canResumeBrowserPage, readableBrowserLink } from "../../src/lib/chat-browser-resume.ts";
 import {
   parseCloudBrowserControl,
   parseCloudBrowserRelayAction,
@@ -44,4 +44,15 @@ test("the private relay action is unavailable through the public browser parser"
     { ...action, ownerId: chatId },
   ])
     assert.equal(parseCloudBrowserRelayAction(invalid), null);
+});
+
+test("one-step continuation rejects arbitrary destinations, credential paths and query data", () => {
+  assert.equal(readableBrowserLink("https://example.com", "https://example.com/docs/chapter-2"), "https://example.com/docs/chapter-2");
+  for (const url of ["https://other.example/docs", "http://example.com/docs", "https://example.com/docs?secret=1", "https://example.com/logout", "https://example.com/account/delete", "https://example.com/%6cogin", "https://example.com/docs#token", "https://user:pass@example.com/docs"])
+    assert.equal(readableBrowserLink("https://example.com", url), null);
+  const action = {kind: "read-link", chatId, linkId: chatId};
+  assert.deepEqual(parseCloudBrowserRelayAction(action), action);
+  assert.equal(parseCloudBrowserControl(action), null);
+  assert.equal(parseCloudBrowserRelayAction({...action, url: "https://example.com/docs"}), null);
+  assert.deepEqual(parseCloudBrowserRelayAction({kind:"resume", chatId, followLinks: true}), {kind:"resume", chatId, followLinks:true});
 });

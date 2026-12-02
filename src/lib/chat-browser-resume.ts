@@ -70,3 +70,37 @@ export function visibleBrowserPageText(body: Element): string {
   }
   return parts.join("\n").slice(0, 10000);
 }
+
+/** Only ordinary, same-origin HTTPS document links are candidates for an explicitly
+ * authorized one-step continuation. No arbitrary model URL, query, fragment, or form. */
+export function readableBrowserLink(origin: string, raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    if (
+      url.origin !== origin || url.protocol !== "https:" || url.username || url.password ||
+      url.port || url.search || url.hash || url.href.length > 2048 ||
+      !/^\/[A-Za-z0-9/_.~-]*$/.test(url.pathname) ||
+      /(?:^|[/_.~-])(?:auth|login|logout|log-in|log-out|signin|signout|sign-in|sign-out|oauth2?|authorize|callback|sso|mfa|verify|reset|delete|remove|cancel|unsubscribe|purchase|checkout|payment|submit|confirm|approve|revoke|download|export)(?:[/_.~-]|$)/i.test(url.pathname)
+    ) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+/** Return visible anchors from the actual document, never values from form controls. */
+export function visibleBrowserPageLinks(body: Element): { href: string; label: string }[] {
+  const root = body.querySelector("main, [role=main]") ?? body;
+  const output: { href: string; label: string }[] = [];
+  for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[href]")).slice(0, 300)) {
+    if (anchor.closest("form,[hidden],[aria-hidden=true],[contenteditable]") || anchor.hasAttribute("download") || !anchor.getClientRects().length) continue;
+    let visible = true;
+    for (let element: Element | null = anchor; element; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") { visible = false; break; }
+    }
+    if (!visible) continue;
+    const label = anchor.innerText.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (label && anchor.href.length <= 2048) output.push({href: anchor.href, label});
+    if (output.length >= 60) break;
+  }
+  return output;
+}

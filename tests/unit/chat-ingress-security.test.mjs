@@ -470,6 +470,7 @@ test("browser resumption requires an explicit session, conversation and unambigu
   ];
   const resume = { messages, chatId: VALID_ID, resumeBrowserSessionId: VALID_ID };
   assert.equal(normalizeChatPayload(resume).resumeBrowserSessionId, VALID_ID);
+  assert.equal(normalizeChatPayload({...resume, messages: [{role:"user", content:"Continue my original request using the current Cloud Browser page. You may read one visible same-site link if needed."}]}).resumeBrowserSessionId, VALID_ID);
   for (const patch of [
     { chatId: undefined },
     { resumeBrowserSessionId: null },

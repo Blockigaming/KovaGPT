@@ -4,7 +4,7 @@ import { parseKovaChatSelection } from "./kova-chat-policy.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "./composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
 import { consumerModel } from "./consumer-model-selection.mjs";
-import { CLOUD_BROWSER_RESUME_PROMPT } from "./chat-browser-policy.mjs";
+import { CLOUD_BROWSER_RESUME_PROMPT, CLOUD_BROWSER_RESUME_LINK_PROMPT } from "./chat-browser-policy.mjs";
 
 export const CHAT_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 export const CHAT_MAX_MESSAGES = 100;
@@ -427,7 +427,7 @@ export function normalizeChatPayload(value) {
     if (
       !sessionId ||
       !chatId ||
-      latestMessage.content.trim() !== CLOUD_BROWSER_RESUME_PROMPT ||
+      ![CLOUD_BROWSER_RESUME_PROMPT, CLOUD_BROWSER_RESUME_LINK_PROMPT].includes(latestMessage.content.trim()) ||
       latestMessage.attachments?.length ||
       clientTool ||
       value.voice === true ||

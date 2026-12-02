@@ -25,7 +25,9 @@ export type CloudBrowserControl =
   | { kind: "input"; text: string }
   | { kind: "key"; key: string };
 
-export type CloudBrowserResumeAction = { kind: "resume"; chatId: string };
+export type CloudBrowserResumeAction =
+  | { kind: "resume"; chatId: string; followLinks?: true }
+  | { kind: "read-link"; chatId: string; linkId: string };
 export type CloudBrowserRelayAction = CloudBrowserControl | CloudBrowserResumeAction;
 
 export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayAction | null {
@@ -33,12 +35,20 @@ export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayA
   const body = value as Record<string, unknown>;
   if (body.kind === "resume") {
     if (
-      Object.keys(body).length !== 2 ||
       typeof body.chatId !== "string" ||
-      !cloudBrowserId.test(body.chatId)
+      !cloudBrowserId.test(body.chatId) ||
+      !(Object.keys(body).length === 2 ||
+        (Object.keys(body).length === 3 && body.followLinks === true))
     )
       return null;
-    return { kind: "resume", chatId: body.chatId };
+    return { kind: "resume", chatId: body.chatId, ...(body.followLinks === true ? { followLinks: true as const } : {}) };
+  }
+  if (body.kind === "read-link") {
+    return Object.keys(body).length === 3 &&
+      typeof body.chatId === "string" && cloudBrowserId.test(body.chatId) &&
+      typeof body.linkId === "string" && cloudBrowserId.test(body.linkId)
+      ? { kind: "read-link", chatId: body.chatId, linkId: body.linkId }
+      : null;
   }
   return parseCloudBrowserControl(body);
 }

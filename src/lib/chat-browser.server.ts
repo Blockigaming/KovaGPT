@@ -17,13 +17,14 @@ import {
   maxBrowserFrameBytes,
   type BrowserResumeEvidence,
 } from "@/lib/chat-browser-relay.server";
-import { canResumeBrowserPage, visibleBrowserPageText } from "@/lib/chat-browser-resume";
+import { canResumeBrowserPage, readableBrowserLink, visibleBrowserPageLinks, visibleBrowserPageText } from "@/lib/chat-browser-resume";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "@/lib/chat-browser-identity";
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
   transitionCloudBrowserPages,
   type CloudBrowserControl,
+  type CloudBrowserResumeAction,
   type CloudBrowserFrame,
 } from "@/lib/cloud-browser-control";
 
@@ -71,6 +72,8 @@ type ActiveChatBrowser = {
   takeover: boolean;
   privateAuth?: boolean;
   privateInputPending?: boolean;
+  sharedLinks?: Map<string, string>;
+  readNavigation?: string;
   busy: boolean;
   sleeping?: boolean;
   frame?: CloudBrowserFrame;
@@ -99,8 +102,8 @@ function getBrowserRelay() {
     if (session?.requestId !== requestId) return undefined;
     return async (action) => {
       try {
-        if (action.kind === "resume") {
-          return { evidence: await resumeLocalChatBrowser(ownerId, session, action.chatId) };
+        if (action.kind === "resume" || action.kind === "read-link") {
+          return { evidence: await readLocalBrowserEvidence(ownerId, session, action) };
         }
         return { frame: await controlLocalChatBrowser(ownerId, session, action) };
       } catch (error) {
@@ -278,7 +281,7 @@ async function openChatBrowser(
     const controls = new AbortController();
     const browserSignal = () => {
       if (loading) return signal;
-      if (interactive.takeover && !interactive.sleeping && active.get(userId) === interactive)
+      if ((interactive.takeover || interactive.readNavigation) && !interactive.sleeping && active.get(userId) === interactive)
         return interactive.controls.signal;
       throw new Error("browser_request_denied");
     };
@@ -287,7 +290,8 @@ async function openChatBrowser(
         if (--remaining < 0) throw new Error("browser_request_budget");
         const request = route.request();
         const signal = browserSignal();
-        const ownerAuth = !loading && interactive.privateAuth && interactive.busy;
+        const readNavigation = !loading && interactive.readNavigation;
+        const ownerAuth = !loading && !readNavigation && interactive.takeover && interactive.privateAuth && interactive.busy;
         const method = request.method();
         const requestUrl = new URL(request.url());
         if (
@@ -296,7 +300,13 @@ async function openChatBrowser(
           (requestUrl.origin !== url.origin && !ownerAuth)
         )
           throw new Error("browser_request_denied");
-        if (ownerAuth && (method === "POST" || requestUrl.origin !== url.origin)) {
+        if (readNavigation && (requestUrl.origin !== url.origin ||
+          !["GET", "HEAD"].includes(method) ||
+          !["document", "stylesheet", "image", "font"].includes(request.resourceType()) ||
+          request.frame() !== interactive.page.mainFrame() ||
+          (request.isNavigationRequest() && requestUrl.href !== readNavigation)))
+          throw new Error("browser_request_denied");
+        if (readNavigation || (ownerAuth && (method === "POST" || requestUrl.origin !== url.origin))) {
           const rules = await readCloudBrowserRules(caller.supabaseAdmin, userId);
           assertCloudBrowserDestination(rules, requestUrl.href);
           signal.throwIfAborted();
@@ -310,7 +320,7 @@ async function openChatBrowser(
           "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",
         };
         let bodyBase64 = "";
-        if (ownerAuth) {
+        if (ownerAuth || readNavigation) {
           if (interactive.privateInputPending && request.isNavigationRequest() && method !== "POST")
             throw new Error("browser_request_denied");
           const requestHeaders = await request.allHeaders();
@@ -346,6 +356,7 @@ async function openChatBrowser(
         });
         let continuation: string | null = null;
         if (redirectTarget) {
+          if (readNavigation) throw new Error("browser_request_denied");
           const external = redirectTarget.origin !== requestUrl.origin;
           if (external) {
             // A redirect from an image, iframe or other background request
@@ -384,7 +395,7 @@ async function openChatBrowser(
             "x-dns-prefetch-control": "off",
             "referrer-policy": "no-referrer",
             "cache-control": "no-store",
-            ...(ownerAuth && result.headers["set-cookie"]
+            ...((ownerAuth || readNavigation) && result.headers["set-cookie"]
               ? { "set-cookie": result.headers["set-cookie"] }
               : {}),
             "content-security-policy":
@@ -534,7 +545,16 @@ export async function readChatBrowserResumePage(
   chatId: string,
   requestId: string,
   signal: AbortSignal,
+  followLinks = false,
 ): Promise<BrowserResumeEvidence> {
+  return readChatBrowserEvidence(caller, requestId, { kind: "resume", chatId, ...(followLinks ? { followLinks: true as const } : {}) }, signal);
+}
+
+export async function readChatBrowserLinkedPage(caller: AuthedCaller, chatId: string, requestId: string, linkId: string, signal: AbortSignal) {
+  return readChatBrowserEvidence(caller, requestId, { kind: "read-link", chatId, linkId }, signal);
+}
+
+async function readChatBrowserEvidence(caller: AuthedCaller, requestId: string, action: CloudBrowserResumeAction, signal: AbortSignal): Promise<BrowserResumeEvidence> {
   signal.throwIfAborted();
   const claim = await database(caller)
     .from("browserbase_queue")
@@ -548,12 +568,12 @@ export async function readChatBrowserResumePage(
   if (claim.error || !claim.data) throw browserExpired();
   const current = active.get(caller.userId);
   if (current?.requestId === requestId) {
-    const evidence = await resumeLocalChatBrowser(caller.userId, current, chatId);
+    const evidence = await readLocalBrowserEvidence(caller.userId, current, action);
     signal.throwIfAborted();
     return evidence;
   }
   const result = await getBrowserRelay()
-    ?.forward(caller.userId, requestId, { kind: "resume", chatId })
+    ?.forward(caller.userId, requestId, action)
     .catch(() => null);
   signal.throwIfAborted();
   if (!result)
@@ -564,10 +584,63 @@ export async function readChatBrowserResumePage(
   return result.evidence;
 }
 
+async function readLocalBrowserEvidence(ownerId: string, current: ActiveChatBrowser, action: CloudBrowserResumeAction): Promise<BrowserResumeEvidence> {
+  if (action.kind === "resume")
+    return resumeLocalChatBrowser(ownerId, current, action.chatId, action.followLinks === true);
+  return readLocalBrowserLink(ownerId, current, action.chatId, action.linkId);
+}
+
+async function readLocalBrowserLink(ownerId: string, current: ActiveChatBrowser, chatId: string, linkId: string): Promise<BrowserResumeEvidence> {
+  const runtime = getBrowserRuntime();
+  const session = runtime.sessions.get(current.sessionId, ownerId, false);
+  const target = current.sharedLinks?.get(linkId);
+  if (!target || readableBrowserLink(current.origin, target) !== target ||
+      current.takeover || current.busy || current.sleeping || current.identity.pending || current.privateInputPending ||
+      session.descriptor.chatId !== chatId || active.get(ownerId) !== current ||
+      !canResumeBrowserPage({ actualChatId: session.descriptor.chatId, chatId, origin: current.origin,
+        pageUrl: current.page.url(), takeover: true, busy: false, sleeping: false, privateInputPending: false }))
+    throw chatBrowserFailure("cloud_browser_link_unavailable", "This shared link is unavailable. Take control and share again.", 409);
+  // Consume the entire grant before any network request. Never repeat an uncertain navigation.
+  current.sharedLinks = undefined;
+  current.busy = true;
+  try {
+    const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+    assertCloudBrowserDestination(rules, target);
+    if (active.get(ownerId) !== current || current.page.frames().length !== 1 ||
+        (await current.page.locator(privateBrowserInput).filter({ visible: true }).count()))
+      throw new Error("browser_request_denied");
+    current.controls = new AbortController();
+    current.readNavigation = target;
+    const response = await current.page.goto(target, {waitUntil: "domcontentloaded", timeout: 4500});
+    current.controls.abort();
+    current.readNavigation = undefined;
+    if (!response?.ok() || current.page.url() !== target || current.page.frames().length !== 1 ||
+        (await current.page.locator(privateBrowserInput).filter({ visible: true }).count()))
+      throw new Error("browser_request_denied");
+    const content = await current.page.locator("body").evaluate(visibleBrowserPageText, undefined, {timeout: 1500});
+    const live = runtime.sessions.get(current.sessionId, ownerId, false);
+    if (!content || current.page.url() !== target || active.get(ownerId) !== current ||
+        live.descriptor.chatId !== chatId)
+      throw new Error("browser_request_denied");
+    const hostname = new URL(current.origin).hostname;
+    return { browser: {sessionId: current.requestId, tabCount: live.tabs.size, observedAt: Date.now(),
+      expiresAt: Date.parse(live.descriptor.expiresAt), hostname, previewPath: `/api/browser/preview/${current.requestId}`},
+      title: hostname, content };
+  } catch {
+    throw chatBrowserFailure("cloud_browser_link_unavailable", "Kova could not read the shared link. Take control to continue.", 409);
+  } finally {
+    current.controls.abort();
+    current.readNavigation = undefined;
+    current.frame = undefined;
+    current.busy = false;
+  }
+}
+
 async function resumeLocalChatBrowser(
   ownerId: string,
   current: ActiveChatBrowser,
   chatId: string,
+  followLinks = false,
 ): Promise<BrowserResumeEvidence> {
   const runtime = getBrowserRuntime();
   let session;
@@ -605,6 +678,7 @@ async function resumeLocalChatBrowser(
       throw chatBrowserFailure("cloud_browser_site_denied", "This site is blocked.", 403);
     }
     const page = current.page;
+    const targetPage = page.url();
     if (
       page.frames().length !== 1 ||
       (await page.locator(privateBrowserInput).filter({ visible: true }).count())
@@ -628,6 +702,24 @@ async function resumeLocalChatBrowser(
       throw cannotResume();
     const live = runtime.sessions.get(current.sessionId, ownerId, false);
     if (live.descriptor.chatId !== chatId || active.get(ownerId) !== current) throw browserExpired();
+    current.sharedLinks = undefined;
+    const links: { id: string; label: string }[] = [];
+    if (followLinks) {
+      const candidates = await page.locator("body").evaluate(visibleBrowserPageLinks, undefined, {timeout: 1500});
+      const destinations = new Set<string>();
+      const grant = new Map<string, string>();
+      for (const candidate of candidates) {
+        const href = readableBrowserLink(current.origin, candidate.href);
+        if (!href || href === page.url() || destinations.has(href)) continue;
+        destinations.add(href);
+        const id = randomUUID();
+        grant.set(id, href);
+        links.push({id, label: candidate.label});
+        if (links.length === 12) break;
+      }
+      if (page.url() !== targetPage || active.get(ownerId) !== current) throw cannotResume();
+      current.sharedLinks = grant;
+    }
     const hostname = new URL(current.origin).hostname;
     return {
       browser: {
@@ -640,6 +732,7 @@ async function resumeLocalChatBrowser(
       },
       title: hostname,
       content,
+      ...(followLinks ? { links } : {}),
     };
   } finally {
     current.busy = false;
@@ -769,6 +862,7 @@ async function controlLocalChatBrowser(
       }
       getSession(true);
       if (current.controls.signal.aborted) current.controls = new AbortController();
+      current.sharedLinks = undefined;
       current.takeover = true;
       await enterPrivateSignIn();
     } else if (

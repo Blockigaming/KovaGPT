@@ -59,6 +59,7 @@ import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
   CLOUD_BROWSER_RESUME_PROMPT,
+  CLOUD_BROWSER_RESUME_LINK_PROMPT,
 } from "@/lib/chat-browser-policy.mjs";
 import { MAPS_RELEASE_APPROVED } from "@/lib/maps-release-gate";
 import { createMemorySourceUpdater } from "@/lib/memory-sources.mjs";
@@ -3051,7 +3052,7 @@ function KovaGPT() {
         onDraftPrompt={isLastAssistant && !isStreaming ? prepareResponseDraft : undefined}
         onResumeBrowser={
           m.role === "assistant" && !isStreaming && isSignedIn && principalReady && historyReady
-            ? (resumeBrowserSessionId) => {
+            ? (resumeBrowserSessionId, followLinks) => {
                 if (
                   inFlightRef.current ||
                   editingMessage ||
@@ -3061,7 +3062,7 @@ function KovaGPT() {
                 )
                   return false;
                 void send(
-                  CLOUD_BROWSER_RESUME_PROMPT,
+                  followLinks ? CLOUD_BROWSER_RESUME_LINK_PROMPT : CLOUD_BROWSER_RESUME_PROMPT,
                   [],
                   undefined,
                   0,

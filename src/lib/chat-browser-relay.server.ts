@@ -12,6 +12,7 @@ export type BrowserResumeEvidence = {
   browser: BrowserActivityMetadata;
   title: string;
   content: string;
+  links?: { id: string; label: string }[];
 };
 
 type Command = {

@@ -6,4 +6,9 @@ export const CLOUD_BROWSER_DAILY_LIMIT_MESSAGE: string;
 export const CLOUD_BROWSER_USAGE_HEADER: string;
 export const MAX_BROWSER_EVIDENCE_BYTES: number;
 export const CLOUD_BROWSER_RESUME_PROMPT: string;
-export function chatBrowserEvidence(url: URL, title: string, content: string, resumed?: boolean): string;
+export const CLOUD_BROWSER_RESUME_LINK_PROMPT: string;
+export const chatBrowserReadLinkTool: {
+  type: "function";
+  function: {name: string; description: string; parameters: {type: string; additionalProperties: boolean; properties: {linkId: {type: string}}; required: string[]}};
+};
+export function chatBrowserEvidence(url: URL, title: string, content: string, resumed?: boolean, links?: {id: string; label: string}[]): string;

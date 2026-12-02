@@ -183,7 +183,7 @@ function ChatMessageInner({
   /** Request start time survives chat navigation while the response remains active. */
   /** Executes an explicit editor improvement request. */
   onFollowUp?: (prompt: string) => boolean | void;
-  onResumeBrowser?: (sessionId: string) => boolean;
+  onResumeBrowser?: (sessionId: string, followLinks?: boolean) => boolean;
   interactiveDisabledReason?: string;
   /** Preserves the composer draft; invoke the returned focus handoff after dismissing a popup. */
   onDraftPrompt?: (prompt: string) => (() => void) | undefined;

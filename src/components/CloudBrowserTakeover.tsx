@@ -35,7 +35,7 @@ export function CloudBrowserTakeover({
   onCloseAutoFocus: (event: Event) => void;
   initialFrame?: CloudBrowserFrame;
   autoTakeover?: boolean;
-  onResume?: () => boolean;
+  onResume?: (followLinks?: boolean) => boolean;
 }) {
   const [frame, setFrame] = useState<CloudBrowserFrame | null>(initialFrame ?? null);
   const [size, setSize] = useState<CloudBrowserSize>();
@@ -182,12 +182,12 @@ export function CloudBrowserTakeover({
     onClose();
   }
 
-  function resume() {
+  function resume(followLinks = false) {
     if (!onResume || !holding || navigating || identityRedirect || pending.current > 0) {
       setMessage("Finish the current browser action before continuing.");
       return;
     }
-    if (onResume()) close(false);
+    if (onResume(followLinks)) close(false);
     else setMessage("Finish the current chat request before sharing this page.");
   }
 
@@ -384,9 +384,14 @@ export function CloudBrowserTakeover({
                 Share the current page's visible text with Kova to continue your request.
                 Finish signing in first.
               </p>
-              <Button type="button" disabled={navigating || Boolean(identityRedirect)} onClick={resume}>
-                Share page and continue
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={navigating || Boolean(identityRedirect)} onClick={() => resume(false)}>
+                  Share page and continue
+                </Button>
+                <Button type="button" variant="outline" disabled={navigating || Boolean(identityRedirect)} onClick={() => resume(true)}>
+                  Share page and allow one same-site link
+                </Button>
+              </div>
             </div>
           )}
           <CloudBrowserViewport
