@@ -1,0 +1,126 @@
+/* Page 009 only. Keep the approved shared navigation and footer unchanged. */
+[data-public-shell] .public-company-overview {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  --company-gutter: clamp(20px, 5vw, 76px);
+  --company-space: clamp(64px, 9vw, 136px);
+  --company-surface: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  overflow-wrap: anywhere;
+}
+[data-public-shell] .public-company-overview :is(h1, h2, h3, p, a, button, input) { font-family: inherit; }
+[data-public-shell] .public-company-overview .company-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: 36px;
+  min-height: min(720px, calc(100svh - 64px));
+  padding: clamp(56px, 7vw, 104px) var(--company-gutter);
+  overflow: clip;
+}
+[data-public-shell] .public-company-overview .company-hero .public-hero { text-align: left; padding: 0; }
+[data-public-shell] .public-company-overview .company-hero .public-hero h1 {
+  font-weight: 400; font-size: clamp(44px, 6.2vw, 92px); line-height: 1.04; letter-spacing: -.035em;
+  max-width: 850px; text-wrap: balance;
+}
+[data-public-shell] .public-company-overview .company-hero .public-hero-description { margin: 24px 0; max-width: 620px; line-height: 1.65; font-size: clamp(16px, 1.45vw, 20px); }
+[data-public-shell] .public-company-overview .company-hero .public-actions { justify-content: start; }
+[data-public-shell] .public-company-overview .public-action { border: 0; min-height: 44px; border-radius: 9999px; font-size: 14px; padding-inline: 20px; }
+[data-public-shell] .public-company-overview .public-action.is-secondary { background: var(--company-surface); color: var(--foreground); }
+[data-public-shell] .public-company-overview .public-action svg { display: none; }
+[data-public-shell] .company-brand-art { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 1.05; border-radius: 28px; background: #10171a; overflow: hidden; }
+[data-public-shell] .company-art-orbit { position: absolute; width: 84%; aspect-ratio: 1; border: 1px solid #91b5b070; border-radius: 50%; transform: scaleX(.64) rotate(28deg); }
+[data-public-shell] .company-art-orbit:nth-child(2) { transform: scaleX(.84) rotate(-32deg); width: 105%; }
+[data-public-shell] .company-art-orbit:nth-child(3) { transform: scaleY(.72) rotate(-40deg); width: 130%; }
+[data-public-shell] .company-brand-art .company-art-mark { width: 43%; height: auto; z-index: 1; }
+[data-public-shell] .company-brand-art > span { position: absolute; bottom: 20px; left: 24px; right: 24px; font-size: 11px; letter-spacing: .12em; color: #bdcfcf; }
+[data-public-shell] .company-facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 20px; padding: 32px var(--company-gutter); background: var(--company-surface); font-size: 15px; }
+[data-public-shell] .company-facts time { display: block; font-weight: 500; }
+[data-public-shell] .company-quicklinks, [data-public-shell] .company-policy-links { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 18px var(--company-gutter); }
+[data-public-shell] .company-quicklinks a, [data-public-shell] .company-policy-links :is(a,button) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--muted-foreground); text-decoration: none; background: transparent; border: 0; cursor: pointer; }
+[data-public-shell] .company-quicklinks a:hover, [data-public-shell] .company-policy-links :is(a,button):hover { color: var(--foreground); text-decoration: underline; }
+[data-public-shell] .company-section { padding: var(--company-space) var(--company-gutter); }
+[data-public-shell] .company-section h2, [data-public-shell] .company-closing h2 { font-size: clamp(36px, 5.2vw, 76px); line-height: 1.08; font-weight: 400; letter-spacing: -.035em; max-width: 980px; text-wrap: balance; }
+[data-public-shell] .company-section h3 { font-size: clamp(21px, 2.2vw, 32px); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; }
+[data-public-shell] .company-section p { font-size: clamp(15px, 1.35vw, 18px); line-height: 1.65; color: var(--muted-foreground); max-width: 740px; }
+[data-public-shell] .company-section h2 + p, [data-public-shell] .company-section h3 + p { margin-top: 18px; }
+[data-public-shell] .company-section .company-kicker { font-size: 13px; color: var(--foreground); margin-bottom: 16px; }
+[data-public-shell] .company-values { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: clamp(32px, 8vw, 120px); align-items: start; }
+[data-public-shell] .company-values .company-section-intro { position: sticky; top: calc(var(--kova-public-header-height, 64px) + 48px); }
+[data-public-shell] .company-values-list { display: grid; gap: 48px; }
+[data-public-shell] .company-value { display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 18px; }
+[data-public-shell] .company-value > span { font-size: 15px; color: var(--muted-foreground); padding-top: 7px; }
+[data-public-shell] .company-journey { background: var(--company-surface); }
+[data-public-shell] .company-milestone { display: grid; gap: 10px; padding: 40px 0 48px 24px; margin: 40px 0; border-left: 2px solid var(--foreground); }
+[data-public-shell] .company-milestone time { color: var(--muted-foreground); font-size: 16px; }
+[data-public-shell] .company-section .company-focus-title { font-size: clamp(28px, 3.5vw, 48px); font-weight: 400; }
+[data-public-shell] .company-section .company-availability { font-size: 14px; }
+[data-public-shell] .company-development { display: grid; grid-auto-flow: column; grid-auto-columns: min(40%, 440px); gap: 14px; margin-top: 32px; overflow-x: auto; padding: 4px 4px 20px; scroll-snap-type: x mandatory; scrollbar-width: thin; overscroll-behavior-x: contain; }
+[data-public-shell] .company-development-card { display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 300px; padding: 28px; background: var(--background); border-radius: 24px; scroll-snap-align: start; color: var(--foreground); text-decoration: none; }
+[data-public-shell] .company-card-number { color: var(--muted-foreground); font-size: 13px; }
+[data-public-shell] .company-development-card .company-card-mark { width: 64px; height: 64px; }
+[data-public-shell] .company-development-card:hover, [data-public-shell] .company-update:hover { background: color-mix(in srgb, var(--foreground) 9%, var(--background)); }
+[data-public-shell] .company-section .company-scroll-tip { margin-top: 12px; font-size: 13px; }
+[data-public-shell] .company-innovation { background: #172628; color: #f5f7f6; }
+[data-public-shell] .company-innovation p { color: #c6d4d1; }
+[data-public-shell] .company-innovation .public-actions { margin-top: 30px; }
+[data-public-shell] .company-innovation .public-action { background: #f5f7f6; color: #172628; }
+[data-public-shell] .company-innovation .public-action.is-secondary { background: #34494a; color: #f5f7f6; }
+[data-public-shell] .company-section-intro > .public-action { margin-top: 22px; }
+[data-public-shell] .company-update-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 38px; }
+[data-public-shell] .company-update { display: flex; flex-direction: column; gap: 20px; justify-content: space-between; background: var(--company-surface); border-radius: 20px; padding: 28px; min-height: 200px; color: var(--foreground); text-decoration: none; }
+[data-public-shell] .company-update :is(span,small) { color: var(--muted-foreground); font-size: 13px; }
+[data-public-shell] .company-news-link { margin-top: 24px; }
+[data-public-shell] .company-news-link a { color: var(--foreground); text-decoration: underline; }
+[data-public-shell] .company-connect-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-top: 36px; }
+[data-public-shell] .company-connect-grid article { display: flex; flex-direction: column; align-items: start; gap: 16px; padding: 28px; border-radius: 24px; background: var(--company-surface); }
+[data-public-shell] .company-connect-grid article p { margin: 0; }
+[data-public-shell] .company-connect-grid article .public-action { margin-top: auto; background: var(--background); }
+[data-public-shell] .company-closing { display: grid; justify-items: center; text-align: center; gap: 32px; padding: var(--company-space) var(--company-gutter); background: var(--company-surface); }
+[data-public-shell] .company-closing-mark { width: 72px; height: 72px; }
+[data-public-shell] .company-cookie-notice { position: fixed; z-index: 70; bottom: max(16px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); width: min(520px, calc(100% - 32px)); max-height: 75dvh; overflow: auto; padding: 24px; border-radius: 24px; color: var(--foreground); background: var(--background); box-shadow: 0 12px 60px #0005; }
+[data-public-shell] .company-cookie-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+[data-public-shell] .company-cookie-header h2 { font-size: 23px; font-weight: 500; }
+[data-public-shell] .company-cookie-notice p { font-size: 14px; line-height: 1.5; margin: 10px 0; }
+[data-public-shell] .company-cookie-notice .company-cookie-note { font-size: 12px; color: var(--muted-foreground); }
+[data-public-shell] .company-cookie-notice a { color: var(--foreground); text-decoration: underline; }
+[data-public-shell] .company-cookie-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+[data-public-shell] .company-cookie-notice button { min-height: 44px; border-radius: 9999px; border: 0; padding: 10px 15px; font-size: 13px; font-weight: 500; background: var(--company-surface); color: var(--foreground); cursor: pointer; }
+[data-public-shell] .company-cookie-notice button.company-cookie-primary { color: var(--background); background: var(--foreground); }
+[data-public-shell] .company-cookie-options { display: grid; gap: 8px; padding-block: 12px; }
+[data-public-shell] .company-cookie-options label { display: flex; min-height: 44px; align-items: center; gap: 12px; font-size: 14px; }
+[data-public-shell] .company-cookie-options input { width: 18px; height: 18px; accent-color: var(--foreground); }
+[data-public-shell] .public-company-overview :is(a, button, input, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+[data-public-shell]:has(.public-company-overview) .kova-footer-group-toggle svg { display: none; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-public-shell] .company-brand-art { animation: company-art-scroll linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+    [data-public-shell] .company-value, [data-public-shell] .company-milestone, [data-public-shell] .company-update, [data-public-shell] .company-connect-grid article { animation: company-section-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 28%; }
+    [data-public-shell] .company-update:focus-within, [data-public-shell] .company-connect-grid article:focus-within { animation: none; }
+  }
+}
+@keyframes company-art-scroll { from { transform: translateY(0); } to { transform: translateY(48px) scale(1.04); } }
+@keyframes company-section-rise { from { opacity: .65; transform: translateY(32px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 900px) {
+  [data-public-shell] .public-company-overview .company-hero, [data-public-shell] .company-values { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  [data-public-shell] .company-brand-art { max-height: 480px; }
+  [data-public-shell] .company-values .company-section-intro { position: static; }
+  [data-public-shell] .company-facts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  [data-public-shell] .company-development { grid-auto-columns: min(75%, 440px); }
+  [data-public-shell] .company-update-grid, [data-public-shell] .company-connect-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  [data-public-shell] .public-company-overview .company-hero { gap: 30px; padding-block: 44px; }
+  [data-public-shell] .public-company-overview .company-hero .public-hero h1 { font-size: clamp(38px, 10.8vw, 58px); }
+  [data-public-shell] .company-brand-art { aspect-ratio: 1.3; border-radius: 22px; }
+  [data-public-shell] .company-facts { font-size: 13px; gap: 20px 14px; }
+  [data-public-shell] .company-value { grid-template-columns: 26px minmax(0,1fr); gap: 12px; }
+  [data-public-shell] .company-values-list { gap: 32px; }
+  [data-public-shell] .company-development { grid-auto-columns: 87%; }
+  [data-public-shell] .company-development-card { min-height: 260px; padding: 22px; }
+  [data-public-shell] .company-update-grid, [data-public-shell] .company-connect-grid { grid-template-columns: minmax(0,1fr); }
+  [data-public-shell] .company-cookie-notice { padding: 18px; }
+  [data-public-shell] .company-cookie-actions button { flex: 1 1 auto; }
+}

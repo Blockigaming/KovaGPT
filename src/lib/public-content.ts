@@ -537,10 +537,10 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   ),
   page(
     "overview",
-    "Meet KovaGPT",
-    "Product overview",
-    "Explore KovaGPT chat, research, images, files, projects, apps, and workspaces.",
-    "KovaGPT brings focused AI workflows into one workspace with explicit limits, account controls, and provider-aware availability.",
+    "Make intelligence accessible to everyone",
+    "Company",
+    "Explore KovaGPT's mission, company history, development focus, and approach to accessible intelligence.",
+    "KovaGPT is an independent AI workspace designed to help people accomplish more, with explicit limits, account controls, and provider-aware availability.",
     [
       {
         title: "Start with conversation",

@@ -1,6 +1,7 @@
-import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, notFound, Link, redirect, useRouterState } from "@tanstack/react-router";
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
+import { CompanyOverview } from "@/components/public/CompanyOverview";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import {
@@ -363,6 +364,15 @@ export const Route = createFileRoute("/$slug")({
   },
   component: Page,
 });
+function OverviewLanding() {
+  const search = useRouterState({ select: (state) => state.location.searchStr });
+  return new URLSearchParams(search).get("view") === "products" ? (
+    <ProductOverview />
+  ) : (
+    <CompanyOverview />
+  );
+}
+
 function Page() {
   const data = Route.useLoaderData();
   if (data.kind === "website") return <PublicWebsiteArticle item={data.item} />;
@@ -403,7 +413,7 @@ function Page() {
       </PublicPageView>
     );
   const item = data.item;
-  if (item.slug === "overview") return <ProductOverview />;
+  if (item.slug === "overview") return <OverviewLanding />;
   const actions = PAGE_ACTIONS.get(item.slug);
   const related = data.related;
   return (
