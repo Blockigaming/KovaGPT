@@ -240,6 +240,7 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
             {overage.unitSize.toLocaleString()} units
             {overage.allowance === "workspaceTokens" &&
               `, rounding each month's total excess up to the next unit, capped at ${price(plan.entitlements.spendCapCents, plan.currency)}`}
+            {overage.invoiceDueDays ? `; invoices due in ${overage.invoiceDueDays} days` : ""}
           </li>
         ))}
       </ul>

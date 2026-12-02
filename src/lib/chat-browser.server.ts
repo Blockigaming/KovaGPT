@@ -311,16 +311,24 @@ async function openChatBrowser(
         );
         signal.throwIfAborted();
         if (ownerAuth && method === "POST") interactive.privateInputPending = false;
+        const redirectTarget = result.headers.location
+          ? new URL(result.headers.location, request.url())
+          : null;
         const redirected =
           (method === "GET" || method === "HEAD" || ownerAuth) &&
           [301, 302, 303, 307, 308].includes(result.status) &&
-          result.headers.location &&
-          new URL(result.headers.location, request.url()).origin === url.origin;
+          redirectTarget?.origin === url.origin &&
+          !(method === "POST" && [307, 308].includes(result.status));
         if (!redirected && (result.status < 200 || result.status >= 300))
           throw new Error("browser_request_denied");
+        // Browser routing can skip the second request in a native redirect.
+        // A same-tab continuation is a new top-level request and must be pinned again.
+        const continuation = redirected
+          ? `<main><p>This site is redirecting you.</p><a href="${redirectTarget.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;")}">Continue on this site</a></main>`
+          : null;
         await route.fulfill({
-          status: result.status,
-          contentType: result.headers["content-type"],
+          status: continuation ? 200 : result.status,
+          contentType: continuation ? "text/html; charset=utf-8" : result.headers["content-type"],
           headers: {
             "x-dns-prefetch-control": "off",
             "referrer-policy": "no-referrer",
@@ -328,11 +336,10 @@ async function openChatBrowser(
             ...(ownerAuth && result.headers["set-cookie"]
               ? { "set-cookie": result.headers["set-cookie"] }
               : {}),
-            ...(redirected ? { location: result.headers.location } : {}),
             "content-security-policy":
               "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'self'; base-uri 'none'",
           },
-          body: Buffer.from(result.bodyBase64, "base64"),
+          body: continuation ?? Buffer.from(result.bodyBase64, "base64"),
         });
       } catch {
         await route.abort().catch(() => undefined);
