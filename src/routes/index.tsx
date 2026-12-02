@@ -1239,6 +1239,8 @@ function KovaGPT() {
   // Only a newly completed request can shift layout. Historical replies and
   // in-progress local drafts keep their current workspace and focus.
   const pendingCanvasRef = useRef<{ scope: string; messageId: string } | null>(null);
+  const canvasReplyRef = useRef<Message | undefined>(undefined);
+  canvasReplyRef.current = principalReady && !isStreaming ? active?.messages.at(-1) : undefined;
   useEffect(() => {
     const scope = `${storagePrincipal}:${activeId ?? "new"}`;
     const latest = active?.messages.at(-1);
@@ -1252,12 +1254,14 @@ function KovaGPT() {
     if (!pending) return;
     const notify = document.hidden;
     const previous = active?.messages.at(-2);
-    let current = true;
+    const promptScope = nextPromptScopeRef.current;
     void import("@/lib/response-completion")
       .then(({ completedReplyResult, notifyResponseReady }) => {
         if (notify) notifyResponseReady(pending.messageId);
         if (
-          !current ||
+          !nextPromptMountedRef.current ||
+          !sameNextPromptScope(promptScope, nextPromptScopeRef.current) ||
+          canvasReplyRef.current?.id !== latest?.id ||
           !principalReady ||
           pending.scope !== scope ||
           latest?.id !== pending.messageId ||
@@ -1283,9 +1287,6 @@ function KovaGPT() {
       .catch(() => {
         // The completed reply remains available in the transcript if the preview cannot load.
       });
-    return () => {
-      current = false;
-    };
   }, [active, activeId, isStreaming, principalReady, storagePrincipal]);
   const [reviewedMemoryTarget, setReviewedMemoryTarget] = useState<{
     ownerId: string;
