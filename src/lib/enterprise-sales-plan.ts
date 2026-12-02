@@ -47,6 +47,8 @@ export const ENTERPRISE_LIMITS = [
   "workspaceAgents",
 ] as const;
 
+export const ENTERPRISE_OVERAGE_METRICS = [...ENTERPRISE_LIMITS, "workspaceTokens"] as const;
+
 export const ENTERPRISE_MAX_SEATS = 100;
 export const ENTERPRISE_REASONING = ["lite", "medium", "high", "max", "ultra"] as const;
 const money = z.number().int().min(0).max(100_000_000);
@@ -73,7 +75,7 @@ export const enterprisePlanSchema = z
     overages: z
       .array(
         z.strictObject({
-          allowance: z.enum(ENTERPRISE_LIMITS),
+          allowance: z.enum(ENTERPRISE_OVERAGE_METRICS),
           amountCents: money,
           unitSize: z.number().int().min(1).max(1_000_000),
         }),
@@ -128,7 +130,26 @@ export function enterprisePrice(
 
 // Keep historical accepted agreements readable. Enforce the current commercial
 // model on all new proposals, published offers, and negotiated amendments.
+export function supportsEnterpriseOverage(plan: EnterprisePlan) {
+  return (
+    plan.overages.length === 1 &&
+    plan.overages[0].allowance === "workspaceTokens" &&
+    plan.overages[0].amountCents > 0 &&
+    plan.entitlements.spendCapCents >= plan.overages[0].amountCents &&
+    plan.interval === "month" &&
+    plan.currency === "usd"
+  );
+}
+
 export const enterpriseOfferSchema = enterprisePlanSchema.superRefine((plan, context) => {
+  if (plan.overages.length && !supportsEnterpriseOverage(plan)) {
+    context.addIssue({
+      code: "custom",
+      path: ["overages"],
+      message:
+        "Use a single positive workspace token rate within the negotiated monthly spending cap.",
+    });
+  }
   for (const [field, message] of enterpriseCommercialErrors(plan, enterprisePrice(plan))) {
     context.addIssue({ code: "custom", path: field.split("."), message });
   }

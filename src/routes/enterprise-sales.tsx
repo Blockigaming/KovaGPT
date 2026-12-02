@@ -332,9 +332,21 @@ function CustomerOffer({ owner, proposal }: { owner: string; proposal: string })
   );
 }
 
+type SalesDetail = {
+  request: Lead;
+  history: Note[];
+  overages: Array<{
+    id: string;
+    period_end: string;
+    invoice_amount_cents: number | null;
+    stripe_invoice_id: string | null;
+    stripe_invoice_status: string | null;
+  }>;
+};
+
 function SalesDesk({ owner }: { owner: string }) {
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [detail, setDetail] = useState<{ request: Lead; history: Note[] } | null>(null);
+  const [detail, setDetail] = useState<SalesDetail | null>(null);
   const [draft, setDraft] = useState<EnterprisePlan | null>(null);
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
@@ -374,7 +386,7 @@ function SalesDesk({ owner }: { owner: string }) {
     setError("");
     setBusy(true);
     try {
-      const data = await sales<{ request: Lead; history: Note[] }>(owner, { request });
+      const data = await sales<SalesDetail>(owner, { request });
       setDetail(data);
       setDraft(data.request.sales?.plan ?? empty(data.request.organization_name));
       const proposal = data.request.sales?.proposal_id;
@@ -390,7 +402,7 @@ function SalesDesk({ owner }: { owner: string }) {
       setBusy(false);
     }
   }
-  async function mutate(action: string) {
+  async function mutate(action: string, periodId?: string) {
     if (!detail || busy) return;
     setBusy(true);
     setError("");
@@ -406,6 +418,7 @@ function SalesDesk({ owner }: { owner: string }) {
             ? { plan: draft }
             : {}),
           ...(note.trim() ? { note } : {}),
+          ...(periodId ? { periodId } : {}),
         },
       );
       await select(selected);
@@ -643,6 +656,41 @@ function SalesDesk({ owner }: { owner: string }) {
                 </div>
               )}
             </form>
+          )}
+          {detail.overages?.length > 0 && (
+            <section aria-label="Closed usage periods" className="space-y-2">
+              <h3 className="text-lg font-medium">Closed usage periods</h3>
+              <ul className="space-y-2">
+                {detail.overages.map((period) => (
+                  <li key={period.id} className="flex flex-wrap items-center gap-3 text-sm">
+                    <span>Ended {new Date(period.period_end).toLocaleDateString()}</span>
+                    {period.invoice_amount_cents !== null && (
+                      <span>
+                        {new Intl.NumberFormat(undefined, {
+                          style: "currency",
+                          currency: "USD",
+                        }).format(period.invoice_amount_cents / 100)}
+                      </span>
+                    )}
+                    {period.stripe_invoice_id && (
+                      <span>
+                        {period.stripe_invoice_id} ·{" "}
+                        {labelText(period.stripe_invoice_status ?? "draft")}
+                      </span>
+                    )}
+                    {period.invoice_amount_cents !== 0 && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void mutate("draft_overage_invoice", period.id)}
+                      >
+                        {period.stripe_invoice_id ? "Verify Stripe draft" : "Prepare Stripe draft"}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <section aria-label="Sales history">
             <h3 className="mb-2 text-lg font-medium">Sales history</h3>
@@ -977,6 +1025,10 @@ function PlanFields({
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-medium">Additional usage charges</legend>
+        <p className="text-sm text-muted-foreground">
+          Verified workspace tokens above the included monthly allowance are charged per whole or
+          partial unit, up to the negotiated spending cap.
+        </p>
         {plan.overages.map((overage, index) => {
           const revise = (value: Partial<typeof overage>) =>
             save({
@@ -994,11 +1046,10 @@ function PlanFields({
                     revise({ allowance: event.currentTarget.value as typeof overage.allowance })
                   }
                 >
-                  {ENTERPRISE_LIMITS.map((key) => (
-                    <option key={key} value={key}>
-                      {labelText(key)}
-                    </option>
-                  ))}
+                  {overage.allowance !== "workspaceTokens" && (
+                    <option value={overage.allowance}>{labelText(overage.allowance)}</option>
+                  )}
+                  <option value="workspaceTokens">Workspace tokens</option>
                 </select>
               </Field>
               {number("Charge in minor units", overage.amountCents, (amountCents) =>
@@ -1018,10 +1069,13 @@ function PlanFields({
         <Button
           type="button"
           variant="outline"
-          disabled={plan.overages.length >= 40}
+          disabled={plan.overages.length > 0}
           onClick={() =>
             save({
-              overages: [...plan.overages, { allowance: "workRuns", unitSize: 1, amountCents: 0 }],
+              overages: [
+                ...plan.overages,
+                { allowance: "workspaceTokens", unitSize: 1_000, amountCents: 0 },
+              ],
             })
           }
         >

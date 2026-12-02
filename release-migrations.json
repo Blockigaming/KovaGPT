@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 237,
+  "count": 238,
   "latest": "20261202164600_enterprise_member_invitation_entitlement.sql",
   "migrations": [
     {
@@ -4899,6 +4899,20 @@
     },
     {
       "order": 236,
+      "filename": "20261202164000_enterprise_workspace_overages.sql",
+      "timestamp": "20261202164000",
+      "sha256": "98d2d33826f68c3c1001c8b0390d868da68b69f1140d26052cb2b48d2d2d712b",
+      "tables": ["enterprise_overage_periods"],
+      "functions": ["reserve_enterprise_inference", "claim_enterprise_overage_invoice"],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_overage_periods"],
+      "policies": [],
+      "indexes": ["enterprise_workspace_usage_overage_period"]
+    },
+    {
+      "order": 237,
       "filename": "20261202164500_enterprise_scim_and_agent_entitlements.sql",
       "timestamp": "20261202164500",
       "sha256": "8088a0d7350200c1219b692390ce1fc5b7fd75f3d4e6b3db43fa0913e152be8b",
@@ -4917,7 +4931,7 @@
       "indexes": []
     },
     {
-      "order": 237,
+      "order": 238,
       "filename": "20261202164600_enterprise_member_invitation_entitlement.sql",
       "timestamp": "20261202164600",
       "sha256": "fa359943ef7316af7b79cd2235a43ae8871146c6383a7a0f25c09adae159d148",

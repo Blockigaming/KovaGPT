@@ -10,6 +10,7 @@ import {
   enterpriseOfferSchema,
   enterprisePlanSchema,
   enterprisePrice,
+  supportsEnterpriseOverage,
 } from "./enterprise-sales-plan";
 import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./stripe.server";
 import { loose } from "./supabase-loose";
@@ -137,9 +138,13 @@ async function openCheckout(
   if (row.state !== "accepted") throw statusError(409, "enterprise_proposal_not_accepted");
   const plan = enterprisePlanSchema.parse(row.plan);
   const amountCents = enterprisePrice(plan);
-  // Metering add-ons require a configured usage-price integration. Do not quote a
-  // hosted self-serve price that misrepresents an overage contract.
-  if (amountCents < 100 || plan.overages.length || amountCents !== row.amount_cents)
+  if (
+    amountCents < 100 ||
+    (plan.overages.length &&
+      (process.env.KOVA_ENTERPRISE_METERING_ENABLED !== "true" ||
+        !supportsEnterpriseOverage(plan))) ||
+    amountCents !== row.amount_cents
+  )
     throw statusError(409, "enterprise_contract_billing_required");
   const binding = {
     kovaEnterpriseProposal: row.proposal_id,
@@ -186,6 +191,85 @@ async function openCheckout(
   return { url: session.url };
 }
 
+async function draftOverageInvoice(requestId: string, periodId: string) {
+  if (!uuid.test(periodId) || process.env.KOVA_ENTERPRISE_METERING_ENABLED !== "true")
+    throw statusError(409, "enterprise_overage_unavailable");
+  // The normal live billing gate applies even though this action creates only a draft.
+  const environment = billingEnvironment();
+  const { data: period, error } = await responses().rpc("claim_enterprise_overage_invoice", {
+    p_request: requestId,
+    p_period: periodId,
+  });
+  if (error?.code === "40001") throw statusError(409, "enterprise_overage_pending_usage");
+  if (error || !period || period.stripe_environment !== environment)
+    throw statusError(409, "enterprise_overage_unavailable");
+  const amount = period.invoice_amount_cents;
+  if (!Number.isSafeInteger(amount) || amount < 0)
+    throw statusError(503, "enterprise_overage_invalid_amount");
+  if (amount === 0) return { state: "no_overage" as const };
+  const stripe = createStripeClient(environment);
+  // Idempotency keys can expire after 24 hours. After 20 hours a failed
+  // unrecorded creation requires reconciliation, never a second invoice.
+  const fresh = Date.now() - Date.parse(period.invoice_requested_at) < 20 * 60 * 60 * 1000;
+  if (!period.stripe_invoice_id && !fresh)
+    throw statusError(409, "enterprise_overage_reconciliation_required");
+  const invoice = period.stripe_invoice_id
+    ? await stripe.invoices.retrieve(period.stripe_invoice_id)
+    : await stripe.invoices.create(
+        {
+          customer: period.stripe_customer_id,
+          currency: "usd",
+          auto_advance: false,
+          collection_method: "send_invoice",
+          days_until_due: 30,
+          pending_invoice_items_behavior: "exclude",
+          metadata: { kovaEnterpriseOveragePeriod: periodId, kovaEnterpriseRequest: requestId },
+        },
+        { idempotencyKey: `kova-enterprise-overage-invoice:${periodId}` },
+      );
+  if (
+    invoice.metadata?.kovaEnterpriseOveragePeriod !== periodId ||
+    invoice.metadata?.kovaEnterpriseRequest !== requestId ||
+    identityOf(invoice.customer) !== period.stripe_customer_id ||
+    invoice.livemode !== (environment === "live")
+  )
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+  if (!period.stripe_invoice_id) {
+    const saved = await responses()
+      .from("enterprise_overage_periods")
+      .update({ stripe_invoice_id: invoice.id, stripe_invoice_status: invoice.status })
+      .eq("id", periodId)
+      .is("stripe_invoice_id", null);
+    if (saved.error) throw statusError(503, "enterprise_overage_unavailable");
+  }
+  if (invoice.status !== "draft") {
+    if (invoice.total !== amount)
+      throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+    return { state: invoice.status, invoiceId: invoice.id };
+  }
+  const alreadyBilled =
+    !invoice.lines.has_more &&
+    invoice.lines.data.length === 1 &&
+    invoice.lines.data[0].metadata?.kovaEnterpriseOveragePeriod === periodId &&
+    invoice.lines.data[0].amount === amount;
+  if (!alreadyBilled) {
+    if (!fresh) throw statusError(409, "enterprise_overage_reconciliation_required");
+    if (invoice.lines.has_more || invoice.lines.data.length)
+      throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+    await stripe.invoiceItems.create(
+      {
+        customer: period.stripe_customer_id,
+        invoice: invoice.id,
+        currency: "usd",
+        amount,
+        description: "Enterprise workspace token overage",
+        metadata: { kovaEnterpriseOveragePeriod: periodId },
+      },
+      { idempotencyKey: `kova-enterprise-overage-line:${periodId}` },
+    );
+  }
+  return { state: "draft" as const, invoiceId: invoice.id };
+}
 export async function handleEnterpriseSales(request: Request) {
   const url = new URL(request.url);
   const proposal = url.searchParams.get("proposal");
@@ -250,7 +334,7 @@ export async function handleEnterpriseSales(request: Request) {
     if (!owner.emailVerified) return reply({ error: "enterprise_sales_forbidden" }, 403);
     if (request.method === "GET") {
       if (requestId) {
-        const [details, history] = await Promise.all([
+        const [details, history, overages] = await Promise.all([
           responses()
             .from("kova_enterprise_requests")
             .select(
@@ -264,10 +348,18 @@ export async function handleEnterpriseSales(request: Request) {
             .eq("request_id", requestId)
             .order("id", { ascending: false })
             .limit(100),
+          responses()
+            .from("enterprise_overage_periods")
+            .select("id,period_end,invoice_amount_cents,stripe_invoice_id,stripe_invoice_status")
+            .eq("request_id", requestId)
+            .lte("period_end", new Date().toISOString())
+            .order("period_end", { ascending: false })
+            .limit(24),
         ]);
-        if (details.error || history.error) throw statusError(503, "enterprise_sales_unavailable");
+        if (details.error || history.error || overages.error)
+          throw statusError(503, "enterprise_sales_unavailable");
         if (!details.data) throw statusError(404, "enterprise_request_unavailable");
-        return reply({ request: details.data, history: history.data });
+        return reply({ request: details.data, history: history.data, overages: overages.data });
       }
       const query = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       const state = url.searchParams.get("state");
@@ -318,6 +410,7 @@ export async function handleEnterpriseSales(request: Request) {
       typeof action !== "string" ||
       ![
         "proposal",
+        "draft_overage_invoice",
         "note",
         "offer",
         "send_quote",
@@ -331,6 +424,11 @@ export async function handleEnterpriseSales(request: Request) {
       ].includes(action)
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
+    if (action === "draft_overage_invoice") {
+      if (typeof body.periodId !== "string")
+        return reply({ error: "enterprise_invalid_mutation" }, 400);
+      return reply({ overage: await draftOverageInvoice(requestId, body.periodId) });
+    }
     const result = ["proposal", "amend_contract", "renew_contract"].includes(action)
       ? enterpriseOfferSchema.safeParse(body.plan)
       : null;
@@ -342,6 +440,23 @@ export async function handleEnterpriseSales(request: Request) {
         },
         400,
       );
+    if (
+      action === "activate_contract" ||
+      action === "amend_contract" ||
+      action === "renew_contract"
+    ) {
+      const current = result?.success
+        ? result.data
+        : (
+            await responses()
+              .from("kova_enterprise_sales")
+              .select("plan")
+              .eq("request_id", requestId)
+              .maybeSingle()
+          ).data?.plan;
+      if (current && enterprisePlanSchema.safeParse(current).data?.overages.length)
+        return reply({ error: "enterprise_metering_requires_verified_recurring_billing" }, 409);
+    }
     if (action === "offer" || action === "send_quote") {
       const stored = await responses()
         .from("kova_enterprise_sales")
@@ -360,6 +475,8 @@ export async function handleEnterpriseSales(request: Request) {
           },
           400,
         );
+      if (checked.data.overages.length && process.env.KOVA_ENTERPRISE_METERING_ENABLED !== "true")
+        throw statusError(409, "enterprise_overage_unavailable");
       if (enterprisePrice(checked.data) !== stored.data.amount_cents)
         throw statusError(409, "enterprise_revision_changed");
     }
@@ -383,7 +500,57 @@ export async function handleEnterpriseSales(request: Request) {
   }
 }
 
+async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, environment: StripeEnv) {
+  const object = event.data.object as { id?: string; metadata?: Record<string, string> };
+  const periodId = object.metadata?.kovaEnterpriseOveragePeriod;
+  if (!event.type.startsWith("invoice.") || !periodId || !uuid.test(periodId)) return false;
+  if (!object.id) return true;
+  const result = await responses()
+    .from("enterprise_overage_periods")
+    .select("*")
+    .eq("id", periodId)
+    .maybeSingle();
+  if (result.error) throw new Error("enterprise_overage_lookup");
+  const period = result.data;
+  if (
+    !period ||
+    period.stripe_environment !== environment ||
+    period.stripe_invoice_id !== object.id
+  )
+    return true;
+  // Retrieve current provider state rather than applying potentially stale webhook snapshots.
+  const invoice = await createStripeClient(environment).invoices.retrieve(object.id);
+  if (
+    invoice.metadata?.kovaEnterpriseOveragePeriod !== periodId ||
+    invoice.metadata?.kovaEnterpriseRequest !== period.request_id ||
+    identityOf(invoice.customer) !== period.stripe_customer_id ||
+    invoice.livemode !== (environment === "live") ||
+    invoice.currency !== "usd" ||
+    invoice.total !== period.invoice_amount_cents ||
+    (invoice.status === "paid" && invoice.amount_paid < period.invoice_amount_cents)
+  )
+    return true;
+  const state = invoice.status;
+  if (!state) return true;
+  const priorStates =
+    state === "draft" ? ["draft"] : state === "open" ? ["draft", "open"] : ["draft", "open", state];
+  const paidAt = invoice.status_transitions?.paid_at;
+  const saved = await responses()
+    .from("enterprise_overage_periods")
+    .update({
+      stripe_invoice_status: invoice.status,
+      stripe_paid_at:
+        invoice.status === "paid" && paidAt ? new Date(paidAt * 1000).toISOString() : null,
+    })
+    .eq("id", periodId)
+    .eq("stripe_invoice_id", invoice.id)
+    .in("stripe_invoice_status", priorStates);
+  if (saved.error) throw new Error("enterprise_overage_projection");
+  return true;
+}
+
 export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, env: StripeEnv) {
+  if (await projectEnterpriseOverageInvoice(event, env)) return true;
   const object = event.data.object as {
     id?: string;
     metadata?: Record<string, string>;

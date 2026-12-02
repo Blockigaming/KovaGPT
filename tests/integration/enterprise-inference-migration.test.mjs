@@ -180,3 +180,75 @@ test("Enterprise analytics page through all member usage while preserving organi
   );
   assert.equal((await page(member, next.members[0].memberId)).members, undefined);
 });
+
+test("accepted paid overages reserve against the spending cap and invoice only settled tokens", async (t) => {
+  const db = await fixture(t);
+  await db.exec(`
+    create table public.kova_enterprise_sales (
+      request_id uuid primary key, organization_id uuid, state text, accepted_owner uuid, plan jsonb,
+      active_until timestamptz, stripe_subscription_id text, stripe_customer_id text,
+      stripe_environment text
+    );
+  `);
+  await db.exec(
+    readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"),
+  );
+  const plan = {
+    interval: "month",
+    currency: "usd",
+    overages: [{ allowance: "workspaceTokens", unitSize: 10, amountCents: 2 }],
+    entitlements: {
+      models: { "kova-argon-4.6": 5 },
+      reasoning: ["lite"],
+      workspaceCredits: 40,
+      spendCapCents: 12,
+      creditReset: "monthly",
+    },
+  };
+  await db.query(
+    "update enterprise_workspace_contracts set plan=$2, valid_until=now()+interval '1 day' where organization_id=$1",
+    [org, JSON.stringify(plan)],
+  );
+  const reserve = (requestId, input, output) =>
+    db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',$4,$5,100)", [
+      owner,
+      org,
+      requestId,
+      input,
+      output,
+    ]);
+  await assert.rejects(reserve(request, 45, 10), { code: "54000" });
+  await db.query(
+    `
+    insert into kova_enterprise_sales
+    select $2,organization_id,'active',$3,plan,valid_until,'sub_test','cus_test','sandbox'
+      from enterprise_workspace_contracts where organization_id=$1
+  `,
+    [org, note, owner],
+  );
+  await reserve(request, 70, 20);
+  await assert.rejects(reserve(another, 20, 5), { code: "54000" });
+  const {
+    rows: [period],
+  } = await db.query("select id from enterprise_overage_periods");
+  const claim = (lead = note) =>
+    db.query("select claim_enterprise_overage_invoice($1,$2) as invoice", [lead, period.id]);
+  await assert.rejects(claim(), { code: "P0002" });
+  await db.query("update enterprise_overage_periods set period_end=now()-interval '1 second'");
+  await assert.rejects(claim(), { code: "40001" });
+  assert.equal(
+    (
+      await db.query("select finish_enterprise_inference($1,$2,$3,50,5,50) as done", [
+        owner,
+        org,
+        request,
+      ])
+    ).rows[0].done,
+    true,
+  );
+  await assert.rejects(claim(otherNote), { code: "P0002" });
+  const first = (await claim()).rows[0].invoice;
+  assert.equal(first.invoice_amount_cents, 4);
+  assert.equal(first.stripe_environment, "sandbox");
+  assert.deepEqual((await claim()).rows[0].invoice, first);
+});
