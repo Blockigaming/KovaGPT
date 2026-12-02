@@ -1604,7 +1604,7 @@
     background: var(--assistant-canvas);
   }
   .kova-assistant .kova-empty-composer .kova-composer-tray {
-    background: color-mix(in oklab, var(--foreground) 7%, var(--assistant-canvas));
+    background: var(--composer-tray-background);
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
     background: var(--accent);

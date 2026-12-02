@@ -125,7 +125,11 @@ function ProgramRuntime({ block }: { block: VisualProgramBlock }) {
   }, [block.tick, running]);
 
   return (
-    <section aria-labelledby={title} className="my-4 grid min-w-0 gap-3 [overflow-wrap:anywhere]">
+    <section
+      data-interactive-program=""
+      aria-labelledby={title}
+      className="my-4 grid min-w-0 gap-3 [overflow-wrap:anywhere]"
+    >
       <h3 id={title} className="font-semibold">
         {block.title}
       </h3>

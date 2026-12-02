@@ -643,3 +643,21 @@ body .prose-chat .kova-table-scroll:focus-visible {
     font-size: 12px;
   }
 }
+
+body:has([data-kova-response-image-view]) [data-slot="dialog-overlay"] {
+  backdrop-filter: blur(12px);
+}
+
+.prose-chat
+  :is([data-widget-mode], .kova-interactive, [data-interactive-program])
+  input[type="range"] {
+  accent-color: var(--kova-message-accent, #3b82f6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-kova-motion="reduced"]) .prose-chat :is([role="slider"], input[type="range"]) {
+    transition: filter 160ms ease;
+  }
+  .prose-chat :is([role="slider"], input[type="range"]):active {
+    filter: brightness(1.18);
+  }
+}

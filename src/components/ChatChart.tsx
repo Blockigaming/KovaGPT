@@ -62,9 +62,10 @@ const chartNames = {
   "conversion-funnel": "Conversion funnel",
 } as const;
 
-const DEFAULT_COLORS = ["#3b82f6", "#14b8a6", "#a78bfa", "#f59e0b", "#22c55e", "#ef4444"];
+const BLUE_ORANGE = ["#3b82f6", "#f97316", "#2563eb", "#fb923c", "#60a5fa", "#c2410c"];
+const DEFAULT_COLORS = ["var(--kova-message-accent, #3b82f6)", ...BLUE_ORANGE.slice(1)];
 const CHART_PALETTES = {
-  blue: DEFAULT_COLORS,
+  blue: BLUE_ORANGE,
   teal: ["#14b8a6", "#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#ef4444"],
   violet: ["#a78bfa", "#3b82f6", "#14b8a6", "#f59e0b", "#22c55e", "#ef4444"],
   warm: ["#f59e0b", "#ef4444", "#ec4899", "#a78bfa", "#3b82f6", "#14b8a6"],

@@ -21,6 +21,7 @@ import {
   advanceNextPromptScope,
   holdNextPrompt,
   settleNextPrompt,
+  snapshotNextPrompt,
   matchesNextPromptDraft,
   type NextPrompt,
   type NextPromptScope,
@@ -616,6 +617,7 @@ function KovaGPT() {
     controller: AbortController;
     conversationId: string;
     assistantMessageId: string;
+    userMessageId: string;
     startedAt: number;
     flushPendingContent: () => void;
   } | null>(null);
@@ -2056,6 +2058,7 @@ function KovaGPT() {
         controller,
         conversationId: nextConvId,
         assistantMessageId: assistantMsg.id,
+        userMessageId: userMsg.id,
         startedAt: responseStartedAt,
         flushPendingContent: () => {
           if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
@@ -2830,6 +2833,42 @@ function KovaGPT() {
           setSelectedTool(visibleNextPrompt.tool);
           updateNextPrompt(null);
         }}
+        onSendNow={() => {
+          const target = inFlightTargetRef.current;
+          const next = nextPromptRef.current;
+          if (
+            !target ||
+            next !== visibleNextPrompt ||
+            next.status !== "queued" ||
+            next.waitingFor !== target.assistantMessageId ||
+            !sameNextPromptScope(next.scope, nextPromptScopeRef.current) ||
+            !canSendChatHistory(userKey)
+          )
+            return;
+          const chat = conversations.find((item) => item.id === target.conversationId);
+          if (!chat) return;
+          const history = chat.messages.filter(
+            (message) =>
+              message.id !== target.userMessageId && message.id !== target.assistantMessageId,
+          );
+          stop();
+          const ready: NextPrompt = { ...next, status: "ready" };
+          updateNextPrompt(ready);
+          void send(
+            ready.text,
+            ready.attachments,
+            ready.tool,
+            0,
+            target.conversationId,
+            history,
+            undefined,
+            ready,
+            undefined,
+            false,
+            undefined,
+            { preserveDraft: true },
+          );
+        }}
         onOpenOriginal={() => {
           if (
             storagePrincipalRef.current === visibleNextPrompt.scope.principal &&
@@ -3161,6 +3200,35 @@ function KovaGPT() {
   const currentComposerSendRef = useRef(send);
   currentComposerSendRef.current = send;
   const submitComposer = async (tool?: ComposerToolId | null) => {
+    if (inFlightRef.current) {
+      const target = inFlightTargetRef.current;
+      const scope = nextPromptScopeRef.current;
+      if (
+        !principalReady ||
+        !userKey ||
+        !target ||
+        target.conversationId !== scope.conversationId ||
+        editingMessage ||
+        nextPromptRef.current
+      )
+        return;
+      updateNextPrompt(
+        snapshotNextPrompt({
+          id: newId(),
+          scope,
+          waitingFor: target.assistantMessageId,
+          text: input,
+          attachments,
+          tool: tool ?? null,
+          mode,
+          hostedModel,
+        }),
+      );
+      setInput("");
+      setAttachments([]);
+      setSelectedTool(null);
+      return;
+    }
     if (!userKey || canSendChatHistory(userKey)) return send(input, attachments, tool);
 
     const scope = nextPromptScopeRef.current;
@@ -3188,6 +3256,9 @@ function KovaGPT() {
       value={principalReady ? input : ""}
       onChange={setInput}
       onSubmit={submitComposer}
+      canQueue={Boolean(
+        isStreaming && principalReady && userKey && !visibleNextPrompt && !editingMessage,
+      )}
       messageCount={isSignedIn ? (active?.messages.length ?? 0) : undefined}
       onAskAttachment={canAskAboutAttachment ? askAboutAttachment : undefined}
       onStop={stop}
