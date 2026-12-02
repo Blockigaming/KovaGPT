@@ -148,6 +148,7 @@ export function admitWorkRun(
     premium?: boolean;
     sessionContext?: Record<string, unknown> | null;
     enterpriseScope?: { organizationId: string; revision: number };
+    enterpriseAcceleration?: boolean;
     plan: "plus" | "pro";
     accountActive: boolean;
     lockdownAllowed: boolean;

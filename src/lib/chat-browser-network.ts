@@ -255,7 +255,11 @@ export function createChatBrowserNetwork(options: {
           live.identity.pending ||
           live.loading !== initial ||
           live.readNavigation !== readNavigation ||
-          (owner && (!live.takeover || !live.privateAuth || !live.busy))
+          (owner &&
+            (!live.takeover ||
+              !live.privateAuth ||
+              !live.busy ||
+              (live.privateInputPending && !authorized.allowWrites)))
         )
           denied();
       };
@@ -275,7 +279,8 @@ export function createChatBrowserNetwork(options: {
       const body = Buffer.from(result.bodyBase64, "base64");
       bytes += body.length;
       if (body.length > 2 * 1024 * 1024 || bytes > 20 * 1024 * 1024) denied();
-      if (authorized.allowWrites) options.didSubmit();
+      if (authorized.allowWrites && result.status >= 200 && result.status < 400)
+        options.didSubmit();
       const target = reviewBrowserRedirect({
         source: request.url(),
         location: result.headers.location,

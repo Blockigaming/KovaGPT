@@ -219,7 +219,6 @@ export function workSpecialistWave(run) {
   if (
     run.parallelSpecialists !== true ||
     run.plan !== "pro" ||
-    run.enterpriseScope ||
     run.modelSelection?.reasoningEffort !== "max"
   )
     return [];
@@ -472,7 +471,8 @@ export async function admitWorkRun(input, policy, runner, now = Date.now()) {
     sessionContext: structuredClone(sessionContext),
     model: policy.model,
     ...(policy.modelSelection ? { modelSelection: structuredClone(policy.modelSelection) } : {}),
-    ...(runner.capabilities?.includes(WORK_PARALLEL_SPECIALISTS)
+    ...(runner.capabilities?.includes(WORK_PARALLEL_SPECIALISTS) &&
+    (!policy.enterpriseScope || policy.enterpriseAcceleration === true)
       ? { parallelSpecialists: true }
       : {}),
     premium: policy.premium === true,

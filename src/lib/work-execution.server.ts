@@ -289,6 +289,7 @@ export async function submitWorkExecution(caller: AuthedCaller, body: unknown) {
       sessionContext,
       ...(enterprise
         ? {
+            enterpriseAcceleration: enterprise.entitlements.features.acceleratedExecution === true,
             enterpriseScope: {
               organizationId: enterprise.organizationId,
               revision: enterprise.revision,

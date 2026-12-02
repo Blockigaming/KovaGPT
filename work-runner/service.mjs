@@ -374,7 +374,6 @@ export function createWorkRunnerService({
             if (
               input.phase !== "specialist" ||
               input.reasoningEffort !== "max" ||
-              input.enterpriseScope ||
               tasks.length < 2 ||
               input.maxOutputTokens < tasks.length ||
               canonicalWorkInput(tasks[0]) !== canonicalWorkInput(input.specialist)

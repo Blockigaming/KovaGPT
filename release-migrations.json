@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 246,
-  "latest": "20261202205200_enterprise_membership_seat_capacity.sql",
+  "count": 247,
+  "latest": "20261202205300_kova_enterprise_accelerated_work.sql",
   "migrations": [
     {
       "order": 1,
@@ -5122,6 +5122,20 @@
       "sha256": "b62747a78417020c50d483be4ac91ef59a9dad4cd45b3bee44de12281af9c216",
       "tables": [],
       "functions": [],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 247,
+      "filename": "20261202205300_kova_enterprise_accelerated_work.sql",
+      "timestamp": "20261202205300",
+      "sha256": "51ae469236b304b7f1c10f6ebf97f8303f3cb01d3c4c24d0f57903b2d150565c",
+      "tables": [],
+      "functions": ["dispatch_enterprise_work_step"],
       "destructive": false,
       "dataBackfill": false,
       "reversible": false,

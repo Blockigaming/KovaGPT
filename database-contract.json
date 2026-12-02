@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 246,
+  "migrationCount": 247,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -552,6 +552,7 @@
     "dispatch_enterprise_composite_execution",
     "dispatch_enterprise_feature_usage",
     "dispatch_enterprise_inference",
+    "dispatch_enterprise_work_step",
     "dispatch_enterprise_work_step",
     "effective_user_plan_tier",
     "effective_user_plan_tier",
@@ -4200,5 +4201,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "03961177ba7b09a145ca958fe7e8a9fe25044187bbd9e469c9b0ed619ca86295"
+  "sha256": "09a024e0f1ad44938cce9b4312088fbb4332be735bd68ec8544cb85835f3d201"
 }

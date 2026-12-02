@@ -113,6 +113,7 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
     browserName !== "chromium",
     "Browserbase and the private network backstop use Chromium CDP",
   );
+  let submissions = 0;
   const current = await fixture(browser, (request) => {
     const url = new URL(request.url);
     if (url.origin === origin && url.pathname === "/login")
@@ -130,6 +131,12 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
         document.querySelector('#form').innerHTML='<label>Account<input id="account" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button id="submit">Sign in</button>';
         document.querySelector('#submit').onclick=async()=>{
           const result=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'private-csrf'},body:JSON.stringify({account:document.querySelector('#account').value,password:document.querySelector('#password').value})});
+          if (!result.ok) {
+            const query = new URLSearchParams({ password: document.querySelector('#password').value });
+            await fetch('/should-not-dispatch?' + query).catch(() => {});
+            document.querySelector('#form').insertAdjacentHTML('beforeend', '<p role="alert">Try again</p>');
+            return;
+          }
           const body=await result.json();location.assign(body.next);
         };
       </script>
@@ -142,6 +149,7 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
         account: "owner@application.net",
         password: "owner-secret-password",
       });
+      if (++submissions === 1) return response("Invalid sign-in", {}, 401);
       return response(JSON.stringify({ next: origin + "/callback?code=private-code" }), {
         "content-type": "application/json",
         "set-cookie": "identity_auth=private-idp; Path=/; Secure; HttpOnly; SameSite=Lax",
@@ -197,6 +205,12 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
     await page.getByLabel("Account", { exact: true }).fill("owner@application.net");
     await page.getByLabel("Password", { exact: true }).fill("owner-secret-password");
     state.privateInputPending = true;
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText("Try again");
+    expect(state.privateInputPending).toBe(true);
+    expect(current.requests.some((request) => request.url.includes("should-not-dispatch"))).toBe(
+      false,
+    );
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(origin + "/account");
     await expect(page.getByRole("heading", { name: "Account overview" })).toBeVisible();

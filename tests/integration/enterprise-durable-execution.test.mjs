@@ -50,6 +50,14 @@ async function fixture(t) {
     "20261202201354_enterprise_durable_execution_scope.sql",
   ])
     await db.exec(sql(name));
+  const featureSql = sql("20261202203000_enterprise_work_features.sql");
+  await db.exec(
+    featureSql.slice(
+      featureSql.indexOf("create function kova_private.enterprise_execution_request_id"),
+      featureSql.indexOf("create index enterprise_usage_work_feature"),
+    ),
+  );
+  await db.exec(sql("20261202205300_kova_enterprise_accelerated_work.sql"));
   const plan = {
     entitlements: {
       features: { work: true, scheduledTasks: true, deepResearch: true },
@@ -95,8 +103,8 @@ const reserve = (db) =>
     "select reserve_enterprise_work_step($1,$2,$3,1,'kova-argon-4.6','medium',100,50,2000)",
     [owner, runId, stepId],
   );
-async function bindStep(db, state) {
-  state.step = { id: stepId, reservationId: stepId, epoch: 1, inputHash: hash };
+async function bindStep(db, state, input) {
+  state.step = { id: stepId, reservationId: stepId, epoch: 1, inputHash: hash, input };
   await db.query("update work_execution_runs set state=$2 where id=$1", [
     runId,
     JSON.stringify(state),
@@ -351,4 +359,31 @@ test("terminal cleanup retains dispatched and uncertain Work reservations", asyn
       assert.equal(usage.dispatched_at !== null, outcome === "dispatched");
     });
   }
+});
+
+test("Enterprise specialist waves require current acceleration entitlement and meter admission", async (t) => {
+  const db = await fixture(t);
+  const state = await work(db);
+  state.parallelSpecialists = true;
+  await reserve(db);
+  await bindStep(db, state, { specialistWave: [{ id: "first" }, { id: "second" }] });
+  await assert.rejects(dispatch(db), { code: "42501" });
+  assert.equal(
+    (
+      await db.query("select dispatched_at from enterprise_workspace_usage where request_id=$1", [
+        stepId,
+      ])
+    ).rows[0].dispatched_at,
+    null,
+  );
+  await db.exec(`update enterprise_workspace_contracts set plan =
+    jsonb_set(jsonb_set(plan,'{entitlements,features,acceleratedExecution}','true'),
+    '{entitlements,limits,acceleratedRuns}','1')`);
+  assert.equal((await dispatch(db)).rows[0].ok, true);
+  const usage = (
+    await db.query(
+      "select state,feature_units from enterprise_workspace_usage where model='enterprise-feature:acceleratedExecution'",
+    )
+  ).rows;
+  assert.deepEqual(usage, [{ state: "settled", feature_units: { acceleratedRuns: 1 } }]);
 });
