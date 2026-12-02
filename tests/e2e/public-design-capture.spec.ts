@@ -2105,6 +2105,7 @@ for (const theme of ["light", "dark"] as const) {
         const images = main.locator('[data-overview-demo="images"]');
         await activate(images.getByRole("button", { name: "Watercolor", exact: true }));
         await expect(images.locator(".overview-image-stage img")).toHaveAttribute("alt", /watercolor/i);
+        await openDemo("work");
         const editor = main.locator('[data-overview-demo="document"]');
         const draft = editor.locator("textarea");
         const original = await draft.inputValue();
@@ -2159,6 +2160,9 @@ for (const theme of ["light", "dark"] as const) {
         for (const [index, href] of hrefs.entries()) {
           expect(href.startsWith("/") && !href.startsWith("//")).toBe(true);
           const target = actions.nth(index);
+          if (await target.evaluate((node) => Boolean(node.closest("details:not([open])")))) {
+            await activate(main.locator(".overview-example-disclosure > summary"));
+          }
           await expect(target).toBeVisible();
           if (width === 1440) await captureHover(page, "action-" + index, target, capture);
           await activate(target);

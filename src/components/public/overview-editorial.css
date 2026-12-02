@@ -252,3 +252,53 @@
     margin-bottom: 40px;
   }
 }
+
+/* Override the previous flagship's full-width create and scroll-pinned research layout. */
+[data-public-shell] .public-overview-editorial .overview-artwork {
+  overflow: hidden;
+}
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  padding: 0;
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+}
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product] .public-product-preview {
+  position: relative;
+  top: auto;
+  grid-row: 1;
+  grid-column: 2;
+  padding: 0;
+  align-self: center;
+  overflow: hidden;
+  animation: none;
+}
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product] .public-product-copy {
+  grid-row: 1;
+  grid-column: 1;
+  padding: 0;
+}
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(even) .public-product-preview {
+  grid-column: 1;
+}
+[data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(even) .public-product-copy {
+  grid-column: 2;
+}
+[data-public-shell] .public-overview-editorial .public-organization-grid article:last-child {
+  background: var(--overview-soft);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) .public-product-preview {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  [data-public-shell] .public-overview-editorial[data-overview-motion] .public-product-story .public-product-card[data-product]:nth-child(n) .public-product-copy {
+    grid-row: 2;
+    grid-column: 1;
+  }
+}

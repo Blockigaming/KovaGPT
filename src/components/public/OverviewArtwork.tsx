@@ -17,7 +17,7 @@ export function OverviewArtwork({ subject }: { subject: keyof typeof artwork }) 
   const id = useId();
   const { colors, paths } = artwork[subject];
   return (
-    <svg className="overview-artwork" viewBox="0 0 900 540" aria-hidden="true" focusable="false">
+    <svg className="overview-artwork" viewBox="0 0 900 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={id + "-ground"} x2="1" y2="1">
           <stop stopColor={colors[0]} />
