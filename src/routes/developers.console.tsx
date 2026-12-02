@@ -25,8 +25,9 @@ type ConsoleData = {
   usage: Row[];
   balances: Row[];
   enterpriseCredits?: {
-    accountId: string;
+    accountId: string | null;
     organizationId: string;
+    organizationName: string;
     periodEnd: string | null;
     available: number;
   }[];
@@ -132,6 +133,10 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
     }
   };
   const included = data?.enterpriseCredits?.find((credit) => credit.accountId === account);
+  const linkableWorkspaces = data?.enterpriseCredits?.filter((credit) => !credit.accountId) ?? [];
+  const selectedWorkspace =
+    linkableWorkspaces.find((workspace) => workspace.organizationId === enterpriseOrganization)
+      ?.organizationId ?? "";
   const limits = () => ({
     request: Number(requestLimit),
     daily: Number(daily),
@@ -420,12 +425,12 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
               onBalanceChanged={load}
             />
           )}
-          {account && (
+          {account && (included || linkableWorkspaces.length > 0) && (
             <section className="space-y-3 rounded-xl border p-5">
               <h2 className="text-lg font-semibold">Included Enterprise API credits</h2>
               {included ? (
                 <p>
-                  ${Number(included.available).toFixed(2)} available
+                  ${Number(included.available).toFixed(2)} available for {included.organizationName}
                   {included.periodEnd &&
                     ` · Current period ends ${new Date(included.periodEnd).toLocaleDateString()}`}
                 </p>
@@ -437,20 +442,28 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
                     void mutate({
                       operation: "link_enterprise_credits",
                       accountId: account,
-                      organizationId: enterpriseOrganization.trim(),
+                      organizationId: selectedWorkspace,
                     });
                   }}
                 >
                   <div className="space-y-1">
-                    <label htmlFor="enterprise-credit-org">Enterprise workspace ID</label>
-                    <Input
+                    <label htmlFor="enterprise-credit-org">Enterprise workspace</label>
+                    <select
                       id="enterprise-credit-org"
+                      className="block rounded-md border bg-background p-2"
                       required
-                      value={enterpriseOrganization}
-                      onChange={(e) => setEnterpriseOrganization(e.target.value)}
-                    />
+                      value={selectedWorkspace}
+                      onChange={(event) => setEnterpriseOrganization(event.target.value)}
+                    >
+                      <option value="">Choose a workspace</option>
+                      {linkableWorkspaces.map((workspace) => (
+                        <option key={workspace.organizationId} value={workspace.organizationId}>
+                          {workspace.organizationName}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <Button type="submit" disabled={busy || !enterpriseOrganization.trim()}>
+                  <Button type="submit" disabled={busy || !selectedWorkspace}>
                     Link credits to this account
                   </Button>
                 </form>

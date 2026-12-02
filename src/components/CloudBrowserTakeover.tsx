@@ -337,7 +337,13 @@ export function CloudBrowserTakeover({
         </>
       ) : browserActivityIsFresh(browser) && !message ? (
         <div className="kova-browser-workspace-page">
-          <CloudBrowserPreview browser={browser} ownerId={ownerId} />
+          {autoTakeover || browser.requiresSignIn ? (
+            <p className="kova-cloud-browser-status" role="status">
+              Connecting to your browser…
+            </p>
+          ) : (
+            <CloudBrowserPreview browser={browser} ownerId={ownerId} />
+          )}
         </div>
       ) : (
         <p className="kova-cloud-browser-status" role="status">

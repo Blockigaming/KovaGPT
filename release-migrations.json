@@ -4881,7 +4881,7 @@
       "order": 235,
       "filename": "20261202151000_enterprise_developer_credits.sql",
       "timestamp": "20261202151000",
-      "sha256": "2256c5a835156fae727f2d9d2dbf034fb402720552e9b50aad7e984076a2f786",
+      "sha256": "0676aa720f630a0291c8aa9d0a706d8005c2279f5e1552056cc74b5b07e94e64",
       "tables": ["enterprise_developer_credit_links", "enterprise_developer_credit_allocations"],
       "functions": [
         "link_enterprise_developer_credits",

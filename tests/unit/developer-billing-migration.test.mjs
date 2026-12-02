@@ -32,7 +32,7 @@ async function enterpriseFixture() {
   await db.exec(`reset role;
     create schema kova_private; grant usage on schema kova_private to service_role;
     create table public.enterprise_workspace_contracts(organization_id uuid primary key,state text,valid_until timestamptz,plan jsonb);
-    create table public.organizations(id uuid primary key,state text);
+    create table public.organizations(id uuid primary key,state text,name text);
     create table public.organization_members(organization_id uuid,user_id uuid,role text,revoked_at timestamptz);
     create table public.developer_account_owners(account_id uuid,owner_id uuid);
     create table public.kova_enterprise_sales(organization_id uuid,state text,active_until timestamptz,stripe_subscription_id text,stripe_environment text);
@@ -41,7 +41,7 @@ async function enterpriseFixture() {
     grant update on public.enterprise_workspace_contracts,public.organizations,public.organization_members to service_role;
     insert into enterprise_workspace_contracts values('${enterprise}','active',now()+interval '1 day',
       '{"currency":"usd","interval":"month","entitlements":{"apiCredits":3000,"creditReset":"monthly"}}');
-    insert into organizations values('${enterprise}','active');
+    insert into organizations values('${enterprise}','active','Enterprise fixture');
     insert into organization_members values('${enterprise}','${owner}','owner',null);
     insert into developer_account_owners values('${account}','${owner}');
     insert into kova_enterprise_sales select organization_id,state,valid_until,'sub_fixture','sandbox' from enterprise_workspace_contracts;
@@ -285,17 +285,18 @@ test("paid Enterprise developer credits are owner bound, consumed once, and do n
     const link = (who) =>
       db.query("select link_enterprise_developer_credits($1,$2,$3)", [who, enterprise, account]);
     await assert.rejects(link(id(8)), /enterprise_developer_credit_link_forbidden/);
-    await link(owner);
-    await link(owner);
+    await assert.rejects(link(owner), /enterprise_developer_credit_link_forbidden/);
     const readIncluded = async () =>
       (await db.query("select read_enterprise_developer_credits($1) as credits", [owner])).rows[0]
-        .credits[0].available;
+        .credits[0]?.available ?? 0;
     assert.equal(await readIncluded(), 0);
     await assert.rejects(admit(db, "sandbox-only", 5), /developer_credit_insufficient/);
     await db.exec(
       "reset role; update kova_enterprise_sales set stripe_environment='live'; set role service_role",
     );
     assert.equal(await readIncluded(), 30);
+    await link(owner);
+    await link(owner);
     const r = await admit(db, "included", 20);
     assert.equal((await admit(db, "included", 20)).decision, "duplicate");
     assert.deepEqual(await balance(db), { available: 0, reserved: 20 });

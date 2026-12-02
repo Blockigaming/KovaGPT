@@ -31,9 +31,14 @@ begin
     join public.organizations o on o.id=c.organization_id and o.state='active'
     join public.organization_members m on m.organization_id=c.organization_id and m.user_id=p_owner
     join public.developer_account_owners d on d.owner_id=p_owner and d.account_id=p_account
-    join public.developer_credit_accounts a on a.id=d.account_id and a.currency='USD'
+    join public.developer_credit_accounts a on a.id=d.account_id and a.currency='USD' and a.suspended_at is null
+    join public.kova_enterprise_sales s on s.organization_id=c.organization_id
     where c.organization_id=p_organization and c.state='active' and m.role='owner' and m.revoked_at is null
-      and c.valid_until>now()
+      and c.valid_until>now() and s.state='active' and s.active_until=c.valid_until
+      and s.stripe_subscription_id is not null and s.stripe_environment='live'
+      and c.plan->>'interval'='month' and c.plan->>'currency'='usd'
+      and c.plan#>>'{entitlements,creditReset}'='monthly'
+      and jsonb_typeof(c.plan#>'{entitlements,apiCredits}')='number'
   ) then raise exception 'enterprise_developer_credit_link_forbidden' using errcode='42501'; end if;
   select account_id into linked from public.enterprise_developer_credit_links where organization_id=p_organization;
   if linked is null then
@@ -134,7 +139,7 @@ $$;
 create function public.read_enterprise_developer_credits(p_owner uuid)
 returns jsonb language sql stable security invoker set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-    'accountId', l.account_id, 'organizationId', l.organization_id, 'periodEnd', s.active_until,
+    'accountId', l.account_id, 'organizationId', c.organization_id, 'organizationName', o.name, 'periodEnd', s.active_until,
     'available', case when c.state='active' and s.state='active' and c.valid_until=s.active_until
       and c.valid_until>now() and s.stripe_subscription_id is not null and s.stripe_environment='live'
         and c.plan->>'interval'='month' and c.plan->>'currency'='usd'
@@ -143,16 +148,24 @@ returns jsonb language sql stable security invoker set search_path='' as $$
       greatest((c.plan#>>'{entitlements,apiCredits}')::numeric/100-coalesce((
         select sum(coalesce(a.spent_amount,a.reserved_amount))
         from public.enterprise_developer_credit_allocations a
-        where a.organization_id=l.organization_id and a.period_end=s.active_until
+        where a.organization_id=c.organization_id and a.period_end=s.active_until
       ),0),0) else 0 end
   )), '[]'::jsonb)
-  from public.enterprise_developer_credit_links l
-  join public.developer_account_owners d on d.account_id=l.account_id and d.owner_id=p_owner
-  join public.organization_members m on m.organization_id=l.organization_id and m.user_id=p_owner
+  from public.enterprise_workspace_contracts c
+  join public.organization_members m on m.organization_id=c.organization_id and m.user_id=p_owner
     and m.role='owner' and m.revoked_at is null
-  join public.enterprise_workspace_contracts c on c.organization_id=l.organization_id
-  join public.organizations o on o.id=l.organization_id and o.state='active'
-  left join public.kova_enterprise_sales s on s.organization_id=l.organization_id
+  join public.organizations o on o.id=c.organization_id and o.state='active'
+  left join public.enterprise_developer_credit_links l on l.organization_id=c.organization_id
+  left join public.developer_account_owners d on d.account_id=l.account_id and d.owner_id=p_owner
+  left join public.kova_enterprise_sales s on s.organization_id=c.organization_id
+  where d.account_id is not null or (
+    l.account_id is null and c.state='active' and s.state='active' and c.valid_until=s.active_until
+    and s.active_until>now() and s.stripe_subscription_id is not null and s.stripe_environment='live'
+    and c.plan->>'interval'='month' and c.plan->>'currency'='usd'
+    and c.plan#>>'{entitlements,creditReset}'='monthly'
+    and jsonb_typeof(c.plan#>'{entitlements,apiCredits}')='number'
+  )
+
 $$;
 
 create function kova_private.settle_enterprise_developer_credit()
