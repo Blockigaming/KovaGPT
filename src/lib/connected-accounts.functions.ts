@@ -30,6 +30,10 @@ const providerReadErrors = new Map([
   ],
   ["connection_account_not_allowed", "The selected account no longer grants this read."],
   ["invalid_connection_query", "This connector does not support that query."],
+  ["invalid_figma_file", "Enter a valid Figma design link or file key."],
+  ["invalid_bigquery_project", "Enter the exact Google Cloud project ID."],
+  ["connection_tool_not_allowed", "The selected operation is not authorized. Review Permissions."],
+  ["connection_session_changed", "Your account changed. Reopen the connector before continuing."],
   [
     "connection_status_unavailable",
     "Account status is temporarily unavailable. Try again shortly.",

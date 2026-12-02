@@ -456,30 +456,20 @@ export function ChatHistorySyncStatus() {
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error: "Saving is paused. Keep this page open to preserve unsaved changes.",
-    device_recovery_delayed:
-      "Saving is paused. Reconnecting automatically; keep this page open.",
+    device_recovery_delayed: "Saving is paused. Reconnecting automatically; keep this page open.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",
   };
   // Routine storage and network recovery remain silent. A prolonged inability
   // to save must still be truthful, without requiring a retry click.
-  const criticalRecovery = [
-    "device_error",
-    "device_recovery_delayed",
-    "blocked",
-    "auth_required",
-  ].includes(state.recoveryPhase ?? "");
+  const criticalRecovery =
+    state.recoveryPhase === "device_recovery_delayed" ||
+    ["device_error", "blocked", "auth_required"].includes(state.recoveryPhase ?? "");
   const critical =
     criticalRecovery ||
     state.conflicts.length > 0 ||
-    [
-      "device_error",
-      "device_recovery_delayed",
-      "blocked",
-      "auth_required",
-      "cleared",
-      "conflict",
-    ].includes(state.phase);
+    state.phase === "device_recovery_delayed" ||
+    ["device_error", "blocked", "auth_required", "cleared", "conflict"].includes(state.phase);
   // Keep a pending migration decision in place while background sync runs.
   // Collapsing it during a pointer press moves the transcript's native controls.
   // Routine sync and passive multi-tab lock handoffs are silent. Real conflicts,

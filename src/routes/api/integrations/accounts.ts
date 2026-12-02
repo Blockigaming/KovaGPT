@@ -15,6 +15,7 @@ import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server
 import { encryptCredential } from "@/integrations/credential-vault.server";
 import { prepareKeyCredential } from "@/integrations/key-connection-credential.server.mjs";
 import { readConnection } from "@/integrations/connection-read.server.mjs";
+import { connectorDeploymentReadiness } from "@/integrations/connector-readiness.server";
 
 const noStore = { "Cache-Control": "no-store" };
 export const Route = createFileRoute("/api/integrations/accounts")({
@@ -50,8 +51,14 @@ export const Route = createFileRoute("/api/integrations/accounts")({
                 auth.revalidateSession,
               )
             : currentAccounts;
+        if (auth.revalidateSession && !(await auth.revalidateSession()))
+          return Response.json(
+            { error: "connection_session_changed" },
+            { status: 401, headers: noStore },
+          );
         return Response.json(
           {
+            readiness: connectorDeploymentReadiness(request).map(({ id, state }) => ({ id, state })),
             configuredProviders: [
               ...oauthProviders.map(({ id, name, requiredScopes, optionalScopes }) => ({
                 id,
@@ -125,6 +132,7 @@ export const Route = createFileRoute("/api/integrations/accounts")({
               : provider.id === "notion-private"
                 ? "open"
                 : "recent";
+          await checkConsent();
           await readConnection(provider.id, probeQuery, token, undefined, {
             beforeRequest: checkConsent,
           });

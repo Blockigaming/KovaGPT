@@ -186,7 +186,7 @@ test("a rejected Outlook subject filter falls back to a bounded, reauthorized ca
     async (url) => {
       calls.push(new URL(url));
       if (calls.length === 1) return new Response(null, { status: 400 });
-      assert.equal(checks, 1);
+      assert.equal(checks, 2);
       return Response.json({
         value: [
           { id: "1", subject: "Private unrelated event" },
@@ -1357,4 +1357,42 @@ test("eToro uses both keys only for the real account portfolio read and selects 
     ["102.5 USD", "40 USD", "-1.5 USD"],
   );
   assert.doesNotMatch(JSON.stringify(reply), /private|fixture-user-key/);
+});
+
+test("shared provider reads revalidate the account before the first network request", async () => {
+  let calls = 0;
+  await assert.rejects(
+    readConnection(
+      "slack",
+      "test",
+      "fixture-token",
+      async () => {
+        calls++;
+        return Response.json({ ok: true });
+      },
+      {
+        beforeRequest: async () => {
+          throw new Error("connection_changed_or_expired");
+        },
+      },
+    ),
+    /connection_changed_or_expired/u,
+  );
+  assert.equal(calls, 0);
+});
+
+test("Slack reports revoked credentials and denied scopes instead of generic read failures", async () => {
+  for (const [error, expected] of [
+    ["invalid_auth", "connection_reauthorization_required"],
+    ["token_revoked", "connection_reauthorization_required"],
+    ["missing_scope", "connection_permission_required"],
+    ["ratelimited", "connection_rate_limited"],
+  ]) {
+    await assert.rejects(
+      readConnection("slack", "test", "fixture-token", async () =>
+        Response.json({ ok: false, error }),
+      ),
+      new RegExp(expected, "u"),
+    );
+  }
 });
