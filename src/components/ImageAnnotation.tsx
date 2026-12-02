@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode, type PointerEvent } from "react";
+import { useEffect, useId, useState, type ReactNode, type PointerEvent } from "react";
 
 import {
+  cutOutChatImage,
   downloadEditedChatImage,
   type ImageEditPoint,
   type ImageEditStroke,
@@ -17,9 +18,22 @@ type Note = Point & { text: string };
 export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
   const [mode, setMode] = useState<"draw" | "erase" | "comment">("draw");
   const [paths, setPaths] = useState<ImageEditStroke[]>([]);
+  const [undone, setUndone] = useState<ImageEditStroke[]>([]);
+  const [brush, setBrush] = useState({ draw: 1, erase: 6 });
+  const [color, setColor] = useState("");
+  const [ratio, setRatio] = useState("");
   const maskId = useId();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [tolerance, setTolerance] = useState(42);
+  const [removing, setRemoving] = useState(false);
+  const [cutout, setCutout] = useState<{ blob: Blob; url: string } | null>(null);
+  useEffect(
+    () => () => {
+      if (cutout) URL.revokeObjectURL(cutout.url);
+    },
+    [cutout],
+  );
   const [notes, setNotes] = useState<Note[]>([]);
   const [anchor, setAnchor] = useState<Point | null>(null);
   const [text, setText] = useState("");
@@ -65,24 +79,72 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
         <button
           type="button"
           className="kova-preview-action"
+          disabled={removing}
+          onClick={async (event) => {
+            const button = event.currentTarget;
+            setRemoving(true);
+            setError("");
+            try {
+              const blob = await cutOutChatImage(src, tolerance, () => button.isConnected);
+              if (button.isConnected) setCutout({ blob, url: URL.createObjectURL(blob) });
+            } catch (cause) {
+              if (button.isConnected)
+                setError(
+                  cause instanceof Error ? cause.message : "Could not remove the background.",
+                );
+            } finally {
+              if (button.isConnected) setRemoving(false);
+            }
+          }}
+        >
+          {removing ? "Removing…" : "Remove background"}
+        </button>
+        {cutout && (
+          <button type="button" className="kova-preview-action" onClick={() => setCutout(null)}>
+            Restore background
+          </button>
+        )}
+        <button
+          type="button"
+          className="kova-preview-action"
           disabled={!paths.length}
-          onClick={() => setPaths((previous) => previous.slice(0, -1))}
+          onClick={() => {
+            const last = paths.at(-1);
+            if (!last) return;
+            setUndone([...undone, last]);
+            setPaths(paths.slice(0, -1));
+          }}
         >
           Undo edit
         </button>
         <button
           type="button"
           className="kova-preview-action"
-          disabled={!paths.length || saving}
+          disabled={!undone.length}
+          onClick={() => {
+            const last = undone.at(-1);
+            if (!last) return;
+            setPaths([...paths, last]);
+            setUndone(undone.slice(0, -1));
+          }}
+        >
+          Redo edit
+        </button>
+        <button
+          type="button"
+          className="kova-preview-action"
+          disabled={(!paths.length && !cutout && !ratio) || saving || removing}
           onClick={async (event) => {
             const button = event.currentTarget;
-            const accent = getComputedStyle(button)
-              .getPropertyValue("--kova-message-accent")
-              .trim();
             setSaving(true);
             setError("");
             try {
-              await downloadEditedChatImage(src, paths, accent, () => button.isConnected);
+              await downloadEditedChatImage(
+                cutout?.blob ?? src,
+                paths,
+                () => button.isConnected,
+                Number(ratio) || undefined,
+              );
             } catch (cause) {
               if (button.isConnected)
                 setError(cause instanceof Error ? cause.message : "Could not save image.");
@@ -94,6 +156,61 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
           {saving ? "Saving…" : "Save edited PNG"}
         </button>
       </div>
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        {mode !== "comment" && (
+          <label className="flex items-center gap-2">
+            Brush size
+            <input
+              type="range"
+              min={0.5}
+              max={20}
+              step={0.5}
+              value={brush[mode]}
+              onChange={(event) =>
+                setBrush({ ...brush, [mode]: event.currentTarget.valueAsNumber })
+              }
+            />
+          </label>
+        )}
+        {mode === "draw" && (
+          <label className="flex items-center gap-2">
+            Ink
+            <input
+              type="color"
+              value={color || "#3b82f6"}
+              onChange={(event) => setColor(event.currentTarget.value)}
+            />
+          </label>
+        )}
+        <label className="flex items-center gap-2">
+          Export size
+          <select
+            className="kova-preview-action"
+            value={ratio}
+            onChange={(event) => setRatio(event.currentTarget.value)}
+          >
+            <option value="">Original</option>
+            <option value="1">Square (1:1)</option>
+            <option value="0.75">Portrait (3:4)</option>
+            <option value="0.5625">Story (9:16)</option>
+            <option value={4 / 3}>Landscape (4:3)</option>
+            <option value={16 / 9}>Widescreen (16:9)</option>
+          </select>
+        </label>
+      </div>
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        Background tolerance
+        <input
+          type="range"
+          min={10}
+          max={110}
+          step={1}
+          value={tolerance}
+          onChange={(event) => setTolerance(event.currentTarget.valueAsNumber)}
+          className="accent-[var(--kova-message-accent,#3b82f6)]"
+        />
+        <output>{tolerance}</output>
+      </label>
       {error && (
         <p role="alert" className="text-sm">
           {error}
@@ -117,7 +234,14 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
             if (mode === "comment") setAnchor(point);
             else if (paths.length < 200) {
               event.currentTarget.setPointerCapture(event.pointerId);
-              setPaths((previous) => [...previous, { mode, points: [point] }]);
+              const accent = getComputedStyle(event.currentTarget)
+                .getPropertyValue("--kova-message-accent")
+                .trim();
+              setUndone([]);
+              setPaths((previous) => [
+                ...previous,
+                { mode, points: [point], width: brush[mode], color: color || accent || "#3b82f6" },
+              ]);
             }
           }}
           onPointerMove={(event) => {
@@ -147,7 +271,7 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
                     <path
                       d={strokePath(stroke.points)}
                       stroke="black"
-                      strokeWidth="6"
+                      strokeWidth={stroke.width}
                       fill="none"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -166,14 +290,14 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
                   <path
                     d={strokePath(stroke.points)}
                     fill="none"
-                    stroke="var(--kova-message-accent, #3b82f6)"
-                    strokeWidth="1"
+                    stroke={stroke.color}
+                    strokeWidth={stroke.width}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </g>
               ),
-            <image href={src} width="100" height="100" preserveAspectRatio="none" />,
+            <image href={cutout?.url ?? src} width="100" height="100" preserveAspectRatio="none" />,
           )}
         </svg>
         {notes.map(({ x, y, text: title }, index) => (

@@ -3,6 +3,7 @@ export type BrowserActivityMetadata = {
   tabCount: number;
   observedAt: number;
   expiresAt?: number;
+  requiresSignIn?: boolean;
   hostname?: string;
   previewPath?: string;
 };

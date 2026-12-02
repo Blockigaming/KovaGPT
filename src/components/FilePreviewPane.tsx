@@ -9,12 +9,15 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
+  ListOrdered,
   Maximize2,
   RefreshCw,
+  WrapText,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildFilePreviewDocument, type ResponseFile } from "@/lib/response-files.mjs";
+import { highlightLines } from "@/lib/code-highlight";
 import { downloadResponseFile } from "@/lib/response-file-actions";
 import {
   DropdownMenu,
@@ -23,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import "./response-file-pane.css";
+import "./response-enhanced/response-enhanced.css";
 
 const GeneratedPdfPreview = lazy(() =>
   import("./generative-ui/GeneratedPdfPreview").then((module) => ({
@@ -58,11 +62,18 @@ export function FilePreviewPane({
   /** Supplied by the chat when available; Markdown otherwise opens as source. */
   renderMarkdown?: (text: string) => ReactNode;
 }) {
-  const previewable = file.preview && (file.language !== "markdown" || Boolean(renderMarkdown));
+  const markdownPreview = ["markdown", "docx", "pptx", "xlsx"].includes(file.language);
+  const previewable = file.preview && (!markdownPreview || Boolean(renderMarkdown));
   const [view, setView] = useState<View>(previewable ? "preview" : "code");
   const [fullscreen, setFullscreen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [run, setRun] = useState(0);
+  const [numbers, setNumbers] = useState(true);
+  const [wrap, setWrap] = useState(false);
+  const highlighted = useMemo(
+    () => (view === "code" ? highlightLines(file.content, file.language) : null),
+    [file.content, file.language, view],
+  );
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headingId = useId();
   const Icon = paneIcon(file);
@@ -200,6 +211,39 @@ export function FilePreviewPane({
           </button>
         </div>
       </header>
+      {view === "code" && (
+        <div className="kova-file-pane-source-tools" role="group" aria-label="Source display">
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-pressed={numbers}
+            aria-label={t("Line numbers")}
+            title={t("Line numbers")}
+            onClick={() => setNumbers((value) => !value)}
+          >
+            <ListOrdered aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-pressed={wrap}
+            aria-label={t("Wrap lines")}
+            title={t("Wrap lines")}
+            onClick={() => setWrap((value) => !value)}
+          >
+            <WrapText aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-label={t("Download")}
+            title={t("Download")}
+            onClick={() => download(file)}
+          >
+            <Download aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <span role="status" className="sr-only">
         {copyState === "copied" ? `${file.name} copied.` : ""}
       </span>
@@ -237,23 +281,34 @@ export function FilePreviewPane({
               />
             </Suspense>
           </div>
-        ) : view === "preview" && file.language === "markdown" && renderMarkdown ? (
+        ) : view === "preview" && markdownPreview && renderMarkdown ? (
           <div className="kova-file-pane-document prose-chat" tabIndex={0}>
             {renderMarkdown?.(file.content)}
           </div>
         ) : (
           <pre
-            className="kova-file-pane-code"
+            className="kova-file-pane-code kova-code"
+            data-file-numbers={numbers || undefined}
+            data-file-wrap={wrap || undefined}
             dir="ltr"
             tabIndex={0}
             aria-label={`${file.languageLabel} source of ${file.name}`}
           >
             <code>
-              {file.content.split("\n").map((line, index) => (
-                <span key={index} className="kova-file-pane-line">
-                  {line || " "}
-                </span>
-              ))}
+              {(highlighted ?? file.content.split("\n")).map((line, index) =>
+                highlighted ? (
+                  <span
+                    key={index}
+                    className="kova-file-pane-line"
+                    // The highlighter escapes all source before adding token spans.
+                    dangerouslySetInnerHTML={{ __html: line || " " }}
+                  />
+                ) : (
+                  <span key={index} className="kova-file-pane-line">
+                    {line || " "}
+                  </span>
+                ),
+              )}
             </code>
           </pre>
         )}

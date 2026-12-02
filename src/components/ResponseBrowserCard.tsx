@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ChevronRight, Globe } from "lucide-react";
 import type { Activity } from "@/lib/chat-store";
 import {
@@ -37,7 +46,11 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
         <label className="text-sm font-medium">
           <span>Cloud Browser</span>
           <input
-            type="url"
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="https://example.com"
@@ -97,6 +110,7 @@ export function ResponseBrowserCard({
       .reverse()
       .find((row) => row.tool === "browser_interact" && row.browser);
   const browser = useMemo(() => normalizeBrowserActivity(activity?.browser), [activity?.browser]);
+  const handoffDescriptionId = useId();
   const [openSession, setOpenSession] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const trigger = useRef<HTMLButtonElement>(null);
@@ -122,16 +136,22 @@ export function ResponseBrowserCard({
 
   return (
     <div className="my-3">
-      {handoff && (
-        <p className="mb-2 text-sm">
+      {browser.requiresSignIn ? (
+        <p className="mb-2 text-sm" id={handoffDescriptionId}>
+          This page has a sign-in form. Open the cloud browser to review it or continue in your own
+          browser if the site requires a password.
+        </p>
+      ) : handoff ? (
+        <p className="mb-2 text-sm" id={handoffDescriptionId}>
           Click <strong>Open cloud browser</strong> to take control of the tab.
         </p>
-      )}
+      ) : null}
       <button
         ref={trigger}
         type="button"
         className="kova-response-browser-card"
         title={browser.hostname ?? "Active browser session"}
+        aria-describedby={handoff || browser.requiresSignIn ? handoffDescriptionId : undefined}
         onClick={() => setOpenSession(browser.sessionId)}
       >
         <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />

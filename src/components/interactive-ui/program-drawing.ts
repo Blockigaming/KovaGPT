@@ -14,6 +14,7 @@ export function drawCommands(block: VisualProgramBlock, values: Record<string, n
   };
   const commands: Paint[] = [];
   for (const mark of block.marks) {
+    if (mark.when && !evaluateInteractiveCalculation(mark.when, values)) continue;
     const style = { color: mark.color, label: mark.label };
     if (mark.kind === "plot") {
       const paths: Point[][] = [];

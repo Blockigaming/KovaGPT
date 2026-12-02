@@ -39,7 +39,7 @@ export function ResponseFileCard({
               : `Open ${file.name} in preview, ${file.category} · ${file.languageLabel}`
         }
         aria-pressed={active}
-        disabled={incomplete}
+        disabled={incomplete || empty}
         onClick={(event) => onOpen(file, event.currentTarget)}
       >
         <span className="kova-file-card-icon" aria-hidden="true">
@@ -53,14 +53,14 @@ export function ResponseFileCard({
               : incomplete
                 ? "Generation interrupted. Retry the response."
                 : empty
-                  ? "Empty file"
+                  ? "No file content was generated. Retry the response."
                   : downloadError
                     ? "Download failed. Try again."
                     : `${file.category} · ${file.languageLabel}`}
           </span>
         </span>
       </button>
-      {!incomplete && (
+      {!incomplete && !empty && (
         <button
           type="button"
           className="kova-file-card-download"

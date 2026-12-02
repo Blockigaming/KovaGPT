@@ -16,7 +16,9 @@ test("chat attachments open in the workspace preview without downloading", async
         attachments: [
           {
             kind: "image",
-            dataUrl: `data:image/png;base64,${png(120, 80, false).toString("base64")}`,
+            dataUrl: `data:image/png;base64,${png(120, 80, false, (x, y) =>
+              x >= 30 && x < 90 && y >= 20 && y < 60 ? [30, 64, 175] : [255, 255, 255],
+            ).toString("base64")}`,
           },
           { kind: "text_file", name: "review.txt", content: "Chemical bonding study notes." },
         ],
@@ -126,6 +128,14 @@ test("chat attachments open in the workspace preview without downloading", async
     return [context.getImageData(60, 40, 1, 1).data[3], context.getImageData(0, 0, 1, 1).data[3]];
   }, editedPng.toString("base64"));
   expect(pixels).toEqual([0, 255]);
+  await annotation.getByRole("button", { name: "Undo edit" }).click();
+  await annotation.getByRole("button", { name: "Remove background" }).click();
+  await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible();
+  await annotation.getByLabel("Export size").selectOption({ label: "Square (1:1)" });
+  const squareDownload = page.waitForEvent("download");
+  await annotation.getByRole("button", { name: "Save edited PNG" }).click();
+  const square = await readFile((await (await squareDownload).path())!);
+  expect([square.readUInt32BE(16), square.readUInt32BE(20)]).toEqual([120, 120]);
   await imagePreview.getByRole("button", { name: "Back to preview" }).click();
 
   if (wide) {

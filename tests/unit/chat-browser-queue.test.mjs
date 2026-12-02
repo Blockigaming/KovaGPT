@@ -24,11 +24,20 @@ test("only explicit browse requests with one public HTTPS link get a browser des
     chatBrowserDestination("Open (https://en.wikipedia.org/wiki/Chromium).")?.hostname,
     "en.wikipedia.org",
   );
+  assert.equal(
+    chatBrowserDestination("Open en.wikipedia.org/wiki/Chromium in Cloud Browser")?.pathname,
+    "/wiki/Chromium",
+  );
+  assert.equal(chatBrowserDestination("example.com")?.href, "https://example.com/");
   for (const input of [
     "http://example.com",
     "https://127.0.0.1",
     "https://name:pass@example.com",
     "https://example.com and https://example.org",
+    "Open https://example.com and example.org in Cloud Browser",
+    "Open ftp://example.com in Cloud Browser",
+    "Open account@example.com in Cloud Browser",
+    "How does example.com look?",
   ]) {
     assert.equal(chatBrowserDestination(input), null);
   }
@@ -39,6 +48,11 @@ test("browser activity carries a 15-minute idle expiry without changing legacy m
   const legacy = { sessionId: "test-session", tabCount: 1, observedAt };
   const current = normalizeBrowserActivity({ ...legacy, expiresAt: observedAt + 900000 });
   assert.equal(browserActivityIsFresh(current, observedAt + 899999), true);
+  assert.equal(normalizeBrowserActivity({ ...legacy, requiresSignIn: true }).requiresSignIn, true);
+  assert.equal(
+    normalizeBrowserActivity({ ...legacy, requiresSignIn: "true" }).requiresSignIn,
+    undefined,
+  );
   assert.equal(browserActivityIsFresh(current, observedAt + 900000), false);
   assert.equal(
     browserActivityIsFresh(normalizeBrowserActivity(legacy), observedAt + 300001),

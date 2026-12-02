@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   evaluateInteractiveCalculation as evaluate,
@@ -9,7 +9,19 @@ import {
 import { canvasRenderer, drawCommands, webglRenderer } from "./program-drawing";
 
 type Values = Record<string, number>;
-type Updates = VisualProgramBlock["actions"][number]["updates"];
+type Action = VisualProgramBlock["actions"][number];
+type Updates = Action["updates"];
+
+function pointerBindings(event: MouseEvent<HTMLDivElement>, width: number, height: number) {
+  const surface = event.currentTarget.firstElementChild;
+  if (!surface) return null;
+  const bounds = surface.getBoundingClientRect();
+  const scale = Math.min(bounds.width / width, bounds.height / height);
+  if (!scale) return null;
+  const x = (event.clientX - bounds.left - (bounds.width - width * scale) / 2) / scale;
+  const y = (event.clientY - bounds.top - (bounds.height - height * scale) / 2) / scale;
+  return x >= 0 && x <= width && y >= 0 && y <= height ? { $pointerX: x, $pointerY: y } : null;
+}
 const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
 
 function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: Values }) {
@@ -97,6 +109,7 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
 
 function ProgramRuntime({ block }: { block: VisualProgramBlock }) {
   const title = useId();
+  const instructions = useId();
   const initial = () =>
     Object.fromEntries([
       ...block.variables.map(({ id, value }) => [id, value]),
@@ -104,11 +117,14 @@ function ProgramRuntime({ block }: { block: VisualProgramBlock }) {
     ]);
   const [values, setValues] = useState<Values>(initial);
   const [running, setRunning] = useState(false);
-  const update = (updates: Updates) =>
+  const keyboardControls = block.actions.some(({ key }) => key);
+  const update = (updates: Updates, bindings?: Values, when?: Action["when"]) =>
     setValues((current) => {
+      if (when && !evaluate(when, current)) return current;
       const next = { ...current };
+      const scope = bindings ? { ...current, ...bindings } : current;
       for (const [key, expression] of Object.entries(updates)) {
-        const value = evaluate(expression, current);
+        const value = evaluate(expression, scope);
         if (value === null || Math.abs(value) > 1e9) return current;
         next[key] = value;
       }
@@ -134,7 +150,44 @@ function ProgramRuntime({ block }: { block: VisualProgramBlock }) {
         {block.title}
       </h3>
       {block.description && <p className="text-sm text-muted-foreground">{block.description}</p>}
-      {block.marks.length > 0 && <ProgramDrawing block={block} values={values} />}
+      {block.marks.length > 0 && (
+        <div
+          role={block.pointer || keyboardControls ? "group" : undefined}
+          aria-label={block.pointer?.label ?? (keyboardControls ? "Game controls" : undefined)}
+          aria-describedby={block.pointer || keyboardControls ? instructions : undefined}
+          tabIndex={keyboardControls ? 0 : undefined}
+          className={block.pointer ? "cursor-crosshair" : undefined}
+          onClick={
+            block.pointer
+              ? (event) => {
+                  const bindings = pointerBindings(event, block.width, block.height);
+                  if (bindings && block.pointer) update(block.pointer.updates, bindings);
+                }
+              : undefined
+          }
+          onKeyDown={
+            keyboardControls
+              ? (event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                  const action = block.actions.find(({ key }) => key === event.key);
+                  if (!action) return;
+                  event.preventDefault();
+                  update(action.updates, undefined, action.when);
+                }
+              : undefined
+          }
+        >
+          <ProgramDrawing block={block} values={values} />
+        </div>
+      )}
+      {(block.pointer || keyboardControls) && (
+        <p id={instructions} className="text-sm text-muted-foreground">
+          {block.pointer
+            ? `Tap or click the graphic to ${block.pointer.label.toLowerCase()}. `
+            : ""}
+          {keyboardControls ? "Focus the graphic to use the keys shown on the controls." : ""}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {block.inputs.map(({ id, label, min, max, step, kind }) => (
           <label key={id} className="grid min-w-0 gap-1 text-sm">
@@ -173,9 +226,16 @@ function ProgramRuntime({ block }: { block: VisualProgramBlock }) {
         </dl>
       )}
       <div className="flex flex-wrap gap-2">
-        {block.actions.map(({ label, updates }, index) => (
-          <Button type="button" key={index} size="sm" onClick={() => update(updates)}>
+        {block.actions.map(({ label, updates, key, when }, index) => (
+          <Button
+            type="button"
+            key={index}
+            size="sm"
+            disabled={when ? !evaluate(when, values) : false}
+            onClick={() => update(updates, undefined, when)}
+          >
             {label}
+            {key && <kbd className="ml-1 text-xs">{key.replace(/^Arrow/, "")}</kbd>}
           </Button>
         ))}
         {block.tick && (

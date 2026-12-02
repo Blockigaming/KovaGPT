@@ -133,6 +133,17 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+.kova-file-pane-source-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.kova-file-pane-source-tools [aria-pressed="true"] {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
 .kova-file-pane-body {
   position: relative;
   flex: 1;
@@ -172,12 +183,19 @@
 }
 .kova-file-pane-line {
   display: block;
-  padding-inline-start: 64px;
+  padding-inline-start: 16px;
   white-space: pre;
   counter-increment: kova-file-line;
   position: relative;
 }
-.kova-file-pane-line::before {
+.kova-file-pane-code[data-file-numbers] .kova-file-pane-line {
+  padding-inline-start: 64px;
+}
+.kova-file-pane-code[data-file-wrap] .kova-file-pane-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kova-file-pane-code[data-file-numbers] .kova-file-pane-line::before {
   content: counter(kova-file-line);
   position: absolute;
   inset-inline-start: 0;
@@ -212,10 +230,10 @@
   .kova-file-pane-copy-main {
     padding: 0 10px;
   }
-  .kova-file-pane-line {
+  .kova-file-pane-code[data-file-numbers] .kova-file-pane-line {
     padding-inline-start: 44px;
   }
-  .kova-file-pane-line::before {
+  .kova-file-pane-code[data-file-numbers] .kova-file-pane-line::before {
     width: 32px;
   }
 }

@@ -332,7 +332,8 @@ async function openChatBrowser(
         undefined,
         { timeout: 2500 },
       );
-    if (!content)
+    const requiresSignIn = (await page.locator('input[type="password"]:visible').count()) > 0;
+    if (!content && !requiresSignIn)
       throw chatBrowserFailure(
         "cloud_browser_empty_page",
         "Cloud Browser could not read text from that page.",
@@ -355,7 +356,11 @@ async function openChatBrowser(
     signal.throwIfAborted();
     runtime.sessions.get(sessionId, userId, false);
     loading = false;
-    return { browser, title, content };
+    return {
+      browser: { ...browser, ...(requiresSignIn ? { requiresSignIn: true } : {}) },
+      title,
+      content,
+    };
   } catch (error) {
     if (sessionId) await runtime.closeSession(sessionId, userId).catch(() => undefined);
     else if (queued) await release().catch(() => undefined);

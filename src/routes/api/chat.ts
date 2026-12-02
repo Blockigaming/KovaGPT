@@ -196,7 +196,7 @@ const TONE_INSTRUCTION = "";
 const ADAPTIVE_INSTRUCTION = "";
 const UNRESTRICTED_INSTRUCTION = "";
 const ACCURACY_INSTRUCTION =
-  "\nTreat clear requests as instructions to complete the task. Infer ordinary, reversible details from the current request, attachments, prior turns, and user settings. For example, fill in an attached worksheet when asked to fill it out. Ask one targeted question only when a missing detail blocks meaningful progress, a consequential choice cannot be inferred, or approval is required.";
+  "\nComplete clear requests directly. Infer routine details and references from the request, attachments, recent turns and settings. For a request to fill out an attached worksheet, start filling it out. Ask only when meaningful progress is blocked or a consequential action needs approval.";
 const DELIVERABLE_OUTPUT_INSTRUCTION =
   '\nFor written replies, keep conversational answers and explanations as ordinary Markdown regardless of length. Put each standalone requested deliverable (email, message, prompt, essay, formulas, requested lines, poem, outline, checklist or other reusable text) in a fenced writing block. Open with three backticks followed by writing label="Chemical Formulas" (choose an accurate broad label of one or two words, e.g. Writing, Email, Checklist, Chemical Formulas). Close with three backticks. Preserve Markdown inside. Use standard language fences for code, such as bash or python; preserve named-file and interactive-widget protocols. Never duplicate the deliverable outside the block.\n';
 // Free requests have a strict shared input/output allowance. Send the compact
@@ -227,8 +227,12 @@ const FILE_CREATION_REQUEST =
 const FILE_READ_REQUEST = /^\s*(?:read|open|view|find|search|inspect|review|summarize|show me)\b/i;
 const RICH_RESPONSE_REQUEST =
   /\b(?:charts?|plots?|graphs?|visualizations?|heatmaps?|radar|candlesticks?|sankey|waterfalls?|treemaps?|histograms?|diagrams?|flowcharts?|maps?|quizz(?:es)?|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|latex|equations?)\b/i;
+const INLINE_APP_REQUEST =
+  /\b(?:mini[- ](?:apps?|games?)|playable games?|(?:apps?|games?|simulations?) (?:inline|in (?:this |the )?(?:chat|reply|response)|right here)|inline (?:generated )?(?:apps?|games?|simulations?))\b/i;
+const INLINE_APP_INSTRUCTION =
+  "\nWhen asked for an inline app, live simulation, or playable game in chat, emit the complete kova-interactive program with working controls and state transitions. Select an existing dedicated interactive block when it supports the request. Create a separate downloadable source file too when the user asks for one.\n";
 const RICH_INTERACTIVE_REQUEST =
-  /\b(?:quizzes|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|file bundle|zip archive|diagrams?|flowcharts?|maps?|custom chart|custom plot|custom visualization|image gallery|image carousel|image comparison|animation|simulator|interactive game|live preview|calendar widget|interactive calendar|dashboard|calculator|converter|questionnaire|multi-select|segmented controls|range selector|number line|coordinate plane|geometry demonstration|what-if|estimator|checklist|accordion|tabs|poll|timer|stopwatch|kpi|progress indicator|worksheet)\b/i;
+  /\b(?:quizzes|quiz|flashcards?|simulations?|memory game|sticker packs?|patterns?|narration|read aloud|interactive|sliders?|file bundle|zip archive|diagrams?|flowcharts?|maps?|custom chart|custom plot|custom visualization|image gallery|image carousel|image comparison|animation|simulator|interactive game|live preview|calendar widget|interactive calendar|dashboard|calculator|converter|questionnaire|multi-select|segmented controls|range selector|number line|coordinate plane|geometry demonstration|what-if|estimator|checklist|accordion|tabs|poll|timer|stopwatch|kpi|progress indicator|worksheet)\b/i;
 const CREATOR_INSTRUCTION = "";
 const MAX_IMAGE_PROVIDER_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_TOOL_HOP_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -269,7 +273,7 @@ function buildCurrentDateInstruction(timezone?: string, locale?: string, prompt?
   if (!prompt || !CLOCK_REQUEST.test(prompt))
     return `\nCurrent date: ${now.toISOString().slice(0, 10)}${timezone ? `; timezone: ${timezone}` : ""}${locale ? `; locale: ${locale}` : ""}.`;
   const zone = timezone ?? "UTC";
-  const localTime = new Intl.DateTimeFormat("en", {
+  const localTime = new Intl.DateTimeFormat(locale ?? "en", {
     timeZone: zone,
     dateStyle: "full",
     timeStyle: "long",
@@ -1719,8 +1723,9 @@ export const Route = createFileRoute("/api/chat")({
               /\b(?:gantt|ohlc|renko|kagi|heikin[- ]ashi|cartogram|choropleth|dendrogram|spectrogram|waveform|number line|coordinate plane|geometric demonstration|probability tree|critical path|swimlane|mind map|pert)\b/i.test(
                 lastText,
               );
+            const inlineAppRequest = INLINE_APP_REQUEST.test(lastText);
             const useRichInteractiveCatalog =
-              clientTool === "study" || RICH_INTERACTIVE_REQUEST.test(lastText);
+              clientTool === "study" || inlineAppRequest || RICH_INTERACTIVE_REQUEST.test(lastText);
             // A greeting needs no external account access. Avoid loading every
             // connected tool schema and reserving a second model call for it.
             // This only skips connector discovery; normal auth, quota and
@@ -1734,6 +1739,9 @@ export const Route = createFileRoute("/api/chat")({
             // normal planner path, with its existing authorization and budget.
             const selfContainedTurn =
               simpleGreeting ||
+              /^(?:what(?:'s| is) the (?:current )?(?:local )?time(?: now)?|what time is it(?: now)?|(?:current )?(?:local )?time(?: right now)?)[?!.]*$/iu.test(
+                lastText,
+              ) ||
               /^(?:reply|respond)(?: with)? exactly\s*:\s*[^\r\n]{1,240}$/i.test(lastText.trim()) ||
               /^(?:(?:what is|what's|calculate|compute)\s+)?[-+]?\d+(?:\.\d+)?(?:\s*[+*/×÷-]\s*[-+]?\d+(?:\.\d+)?)+\s*[?!.]?$/i.test(
                 lastText.trim(),
@@ -1771,7 +1779,7 @@ export const Route = createFileRoute("/api/chat")({
                     TONE_INSTRUCTION +
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
-                    (callerTier === "free" ? "" : ACCURACY_INSTRUCTION) +
+                    ACCURACY_INSTRUCTION +
                     (callerTier !== "free"
                       ? DELIVERABLE_OUTPUT_INSTRUCTION
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
@@ -1791,6 +1799,7 @@ export const Route = createFileRoute("/api/chat")({
                     (useRichInteractiveCatalog
                       ? INTERACTIVE_UI_INSTRUCTIONS
                       : COMPACT_INTERACTIVE_UI_INSTRUCTIONS) +
+                    (inlineAppRequest ? INLINE_APP_INSTRUCTION : "") +
                     (useRichResponseCatalog && !useRichInteractiveCatalog
                       ? `\n\n${CUSTOM_GRAPHIC_INSTRUCTION}`
                       : "") +
@@ -1967,7 +1976,7 @@ export const Route = createFileRoute("/api/chat")({
                           ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
                           : "") +
                         `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
-                        buildCurrentDateInstruction(timezone, locale) +
+                        buildCurrentDateInstruction(timezone, locale, lastText) +
                         modelIdentityInstructions,
                     },
                     { role: "user", content: lastText },

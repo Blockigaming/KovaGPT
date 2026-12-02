@@ -45,10 +45,11 @@ export function extractResponseFiles(markdown, request = "") {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (!open && marker) {
       const info = marker[2].trim();
+      const language = (info.split(/\s+/)[0] || "").replace(/[{}]/g, "").toLowerCase();
       open = {
         fence: marker[1],
-        language: (info.split(/\s+/)[0] || "").replace(/[{}]/g, "").toLowerCase(),
-        name: fenceFilename(info),
+        language,
+        name: language.startsWith("kova-") ? null : fenceFilename(info),
         lines: [],
       };
     } else if (
@@ -65,6 +66,19 @@ export function extractResponseFiles(markdown, request = "") {
   if (open?.name) files.push(describe(open, false));
   return files;
 }
+
+const BASENAME_LANGUAGE = {
+  Dockerfile: "dockerfile",
+  Containerfile: "dockerfile",
+  Makefile: "makefile",
+  GNUmakefile: "makefile",
+  CMakeLists: "cmake",
+  Gemfile: "ruby",
+  Rakefile: "ruby",
+  Jenkinsfile: "groovy",
+  Vagrantfile: "ruby",
+  Procfile: "text",
+};
 
 const EXTENSION_LANGUAGE = {
   html: "html",
@@ -104,6 +118,58 @@ const EXTENSION_LANGUAGE = {
   tsv: "tsv",
   txt: "text",
   pdf: "pdf",
+  docx: "docx",
+  pptx: "pptx",
+  xlsx: "xlsx",
+  cc: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  hh: "cpp",
+  csx: "csharp",
+  fs: "fsharp",
+  fsx: "fsharp",
+  ex: "elixir",
+  exs: "elixir",
+  erl: "erlang",
+  gleam: "gleam",
+  hs: "haskell",
+  lhs: "haskell",
+  ml: "ocaml",
+  mli: "ocaml",
+  clj: "clojure",
+  cljs: "clojure",
+  lisp: "lisp",
+  scm: "scheme",
+  rkt: "racket",
+  r: "r",
+  jl: "julia",
+  lua: "lua",
+  dart: "dart",
+  zig: "zig",
+  nim: "nim",
+  v: "verilog",
+  sv: "systemverilog",
+  vhd: "vhdl",
+  asm: "assembly",
+  s: "assembly",
+  cob: "cobol",
+  cbl: "cobol",
+  f90: "fortran",
+  sol: "solidity",
+  move: "move",
+  scala: "scala",
+  groovy: "groovy",
+  ps1: "powershell",
+  bat: "batch",
+  cmd: "batch",
+  fish: "fish",
+  svelte: "svelte",
+  vue: "vue",
+  astro: "astro",
+  proto: "protobuf",
+  graphql: "graphql",
+  tf: "hcl",
+  nix: "nix",
 };
 
 const LANGUAGE_LABEL = {
@@ -136,6 +202,20 @@ const LANGUAGE_LABEL = {
   tsv: "TSV",
   text: "Text",
   pdf: "PDF",
+  docx: "Word",
+  pptx: "PowerPoint",
+  xlsx: "Excel",
+  fsharp: "F#",
+  dockerfile: "Dockerfile",
+  makefile: "Makefile",
+  cmake: "CMake",
+  powershell: "PowerShell",
+  graphql: "GraphQL",
+  ocaml: "OCaml",
+  cobol: "COBOL",
+  verilog: "Verilog",
+  systemverilog: "SystemVerilog",
+  vhdl: "VHDL",
 };
 
 const MIME = {
@@ -148,6 +228,9 @@ const MIME = {
   csv: "text/csv",
   xml: "application/xml",
   pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
 /** Language, labels and preview support for a named file. */
@@ -174,19 +257,26 @@ export function describeFile(name, fenceLanguage, content, complete = true, requ
     else if (subject) name = safeResponseFilename(subject.slice(0, 90) + generic[1]);
   }
   const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? "";
+  const basename = name.split(".")[0];
   const language =
+    (Object.hasOwn(BASENAME_LANGUAGE, basename) ? BASENAME_LANGUAGE[basename] : undefined) ??
     (Object.hasOwn(EXTENSION_LANGUAGE, extension) ? EXTENSION_LANGUAGE[extension] : undefined) ??
     (Object.hasOwn(EXTENSION_LANGUAGE, fenceLanguage)
       ? EXTENSION_LANGUAGE[fenceLanguage]
       : undefined) ??
-    (fenceLanguage && /^[a-z0-9+#-]{1,20}$/u.test(fenceLanguage) ? fenceLanguage : "text");
+    (fenceLanguage &&
+    !["text", "plaintext", "txt"].includes(fenceLanguage) &&
+    /^[a-z0-9+#.-]{1,24}$/u.test(fenceLanguage)
+      ? fenceLanguage
+      : extension || "text");
   const languageLabel =
     (Object.hasOwn(LANGUAGE_LABEL, language) ? LANGUAGE_LABEL[language] : undefined) ??
     (fenceLanguage ? language.toUpperCase() : extension.toUpperCase() || "Text");
-  const writing = language === "markdown" || language === "text" || language === "pdf";
+  const writing = ["markdown", "text", "pdf", "docx", "pptx", "xlsx"].includes(language);
   const preview =
     language === "pdf" ||
-    (Boolean(content.trim()) && ["html", "svg", "markdown"].includes(language));
+    (Boolean(content.trim()) &&
+      ["html", "svg", "markdown", "docx", "pptx", "xlsx"].includes(language));
   const stem =
     name
       .replace(/\.[^.]+$/u, "")

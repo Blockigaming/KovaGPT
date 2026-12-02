@@ -5,6 +5,7 @@ import {
   extractCodeBlocks,
   type ArtifactKind,
 } from "../components/artifact-utils";
+import { extractResponseFiles, type ResponseFile } from "./response-files.mjs";
 import { safeImageUrl } from "./safe-image-url";
 
 export type ConversationOutput = {
@@ -16,6 +17,7 @@ export type ConversationOutput = {
   | { kind: "text"; content: string; downloadName: string; extracted: boolean }
   | { kind: "image"; source: string | null; downloadName: string }
   | { kind: "library"; libraryItemId: string }
+  | { kind: "file"; content: string; file: ResponseFile }
   | { kind: "office"; content: string; format: ChatOutputFormat }
   | { kind: "artifact"; content: string; artifactKind: ArtifactKind; downloadName: string }
 );
@@ -69,11 +71,26 @@ function attachmentOutput(
 /** Derive only from this conversation; never invent Library files or completed outputs. */
 export function conversationOutputs(conversation: Conversation): ConversationOutput[] {
   const outputs: ConversationOutput[] = [];
+  let request = "";
   for (const message of conversation.messages) {
+    if (message.role === "user") request = message.content;
     message.attachments?.forEach((attachment, index) =>
       outputs.push(attachmentOutput(attachment, message.id, index)),
     );
     if (message.role !== "assistant" || message.generationStatus || message.pendingImage) continue;
+    const named = extractResponseFiles(message.content, request);
+    named.forEach((file, index) => {
+      if (!file.complete || (!file.content.trim() && file.language !== "pdf")) return;
+      outputs.push({
+        id: `${message.id}:file:${index}`,
+        messageId: message.id,
+        kind: "file",
+        name: file.name,
+        label: file.languageLabel,
+        content: file.content,
+        file,
+      });
+    });
     const officeOutputs = [
       ...(message.content || "").matchAll(
         /^ {0,3}(`{3,}|~{3,})kova-(docx|pptx|xlsx)[ \t]*\r?\n([\s\S]*?)^ {0,3}\1[ \t]*\r?$/gm,
@@ -96,6 +113,7 @@ export function conversationOutputs(conversation: Conversation): ConversationOut
       });
       continue;
     }
+    if (named.length) continue;
     const kind = detectArtifactKind(message.content || "");
     if (!kind) continue;
     const blocks = kind === "writing" ? [] : extractCodeBlocks(message.content);

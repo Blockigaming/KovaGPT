@@ -192,3 +192,36 @@ test("generic named code files use the requested topic and retain their source a
   );
   assert.equal(describeFile("example.html", "html", "").preview, false);
 });
+
+test("named source files infer conventional, uncommon and custom languages independently of fences", () => {
+  const samples = [
+    ["Dockerfile", "dockerfile"],
+    ["CMakeLists.txt", "cmake"],
+    ["transform.fs", "fsharp"],
+    ["filter.unknownformat", "unknownformat"],
+  ];
+  for (const [name, language] of samples) {
+    const [file] = extractResponseFiles(`\`\`\`text filename="${name}"\nsource line\n\`\`\``);
+    assert.equal(file.name, name);
+    assert.equal(file.language, language);
+    assert.equal(file.content, "source line");
+  }
+});
+
+test("named Office sources preserve the real document type and separate from inline widget metadata", () => {
+  const files = extractResponseFiles(
+    [
+      '~~~docx filename="field-notes.docx"',
+      "# Field notes",
+      "~~~",
+      '~~~kova-ui filename="untrusted.html"',
+      "widget data",
+      "~~~",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    files.map(({ name, language, preview }) => [name, language, preview]),
+    [["field-notes.docx", "docx", true]],
+  );
+  assert.match(files[0].mime, /wordprocessingml/);
+});

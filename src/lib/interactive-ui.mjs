@@ -824,6 +824,16 @@ function validExpression(tokens, names) {
   return depth === 1;
 }
 
+const PROGRAM_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "w",
+  "a",
+  "s",
+  "d",
+]);
 const PROGRAM_MARK_FIELDS = new Map([
   ["circle", ["x", "y", "r"]],
   ["rectangle", ["x", "y", "width", "height"]],
@@ -844,6 +854,7 @@ function validateProgram(value) {
       "variables",
       "inputs",
       "actions",
+      "pointer",
       "marks",
       "results",
       "tick",
@@ -900,21 +911,35 @@ function validateProgram(value) {
       return null;
     names.add(input.id);
   }
-  const validUpdates = (updates) =>
+  const validUpdates = (updates, bindings = names) =>
     isPlain(updates) &&
     Object.keys(updates).length > 0 &&
     Object.entries(updates).every(
-      ([id, tokens]) => variables.has(id) && validExpression(tokens, names),
+      ([id, tokens]) => variables.has(id) && validExpression(tokens, bindings),
     );
+  const keys = new Set();
   for (const action of value.actions) {
     if (
       !isPlain(action) ||
-      !onlyKeys(action, ["label", "updates"]) ||
+      !onlyKeys(action, ["label", "updates", "key", "when"]) ||
       !str(action.label, 80) ||
+      ("key" in action &&
+        (!value.marks.length || !PROGRAM_KEYS.has(action.key) || keys.has(action.key))) ||
+      ("when" in action && !validExpression(action.when, names)) ||
       !validUpdates(action.updates)
     )
       return null;
+    if (action.key) keys.add(action.key);
   }
+  if (
+    "pointer" in value &&
+    (!value.marks.length ||
+      !isPlain(value.pointer) ||
+      !onlyKeys(value.pointer, ["label", "updates"]) ||
+      !str(value.pointer.label, 80) ||
+      !validUpdates(value.pointer.updates, new Set([...names, "$pointerX", "$pointerY"])))
+  )
+    return null;
   if (
     "tick" in value &&
     (!isPlain(value.tick) ||
@@ -932,9 +957,10 @@ function validateProgram(value) {
     const fields = PROGRAM_MARK_FIELDS.get(mark.kind);
     if (
       !fields ||
-      !onlyKeys(mark, ["kind", "label", "color", ...fields]) ||
+      !onlyKeys(mark, ["kind", "label", "color", "when", ...fields]) ||
       !str(mark.label, 120) ||
       ("color" in mark && !isColor(mark.color)) ||
+      ("when" in mark && !validExpression(mark.when, names)) ||
       !fields.every((key) => validExpression(mark[key], mark.kind === "plot" ? plotNames : names))
     )
       return null;
@@ -1312,5 +1338,5 @@ ${CUSTOM_GRAPHIC_INSTRUCTION}
 dashboard: {"version":1,"type":"dashboard","id":"plans","title":"Compare by segment","filter":{"field":"segment","label":"Segment"},"charts":[...two to four complete kova-chart objects...]}. All chart rows must contain that same filter field. Types: bar, line, area, scatter, stacked-bar and heatmap. The shared filter updates every chart locally.
 calendar: {"version":1,"type":"calendar","id":"events","title":"Project calendar","date":"2026-01-01","events":[{"date":"2026-01-01","title":"Kickoff","detail":"Optional detail"}]}. Only use real dates and events supplied by the user or verified. Selecting dates does not schedule an event.
 personality: {"version":1,"type":"personality","id":"work-style","title":"Work style","profiles":[{"id":"planner","title":"Planner","description":"You prefer a clear sequence."},{"id":"explorer","title":"Explorer","description":"You prefer experimentation."}],"questions":[{"prompt":"How do you start?","options":[{"label":"Outline the steps","profile":"planner"},{"label":"Try a few approaches","profile":"explorer"}]}]}. Keep this reflective and nonclinical. All answers are evaluated locally.
-program: For a custom local simulator, animation, game, or live visual, use a bounded program instead of JavaScript or HTML. Example {"version":1,"type":"program","id":"orbit","title":"Orbit explorer","width":500,"height":300,"variables":[{"id":"angle","value":0}],"inputs":[{"id":"radius","kind":"slider","label":"Radius","min":20,"max":120,"default":80}],"actions":[{"label":"One step","updates":{"angle":["angle",0.1,"+"]}}],"marks":[{"kind":"circle","label":"Planet","x":[250,"angle","cos","radius","*","+"],"y":[150,"angle","sin","radius","*","+"],"r":[8]}],"results":[{"label":"Angle","tokens":["angle"],"unit":"rad"}],"tick":{"ms":50,"updates":{"angle":["angle",0.1,"+"]}}}. Arrays may be empty. Optional renderer is svg (default), canvas, or webgl. All three render the same validated geometry. Set editable=true only when the user explicitly requests a program editor. State actions and ticks assign only declared variable IDs simultaneously; ticks start when the reader presses Play. Each coordinate is a postfix expression. Shapes are circle (x,y,r), rectangle (x,y,width,height), line (x,y,endX,endY) and plot (x,y with sample running from 0 to 1). All shapes require a label and may have a hex color. Expression ops also include floor, round, mod, lt, eq, and, and ternary if (condition, true value, false value, if). Numeric comparisons return 0 or 1. No network, HTML, scripts, or external actions are available.
+program: For a custom local simulator, animation, game, or live visual, use a bounded program instead of JavaScript or HTML. Example {"version":1,"type":"program","id":"orbit","title":"Orbit explorer","width":500,"height":300,"variables":[{"id":"angle","value":0}],"inputs":[{"id":"radius","kind":"slider","label":"Radius","min":20,"max":120,"default":80}],"actions":[{"label":"One step","updates":{"angle":["angle",0.1,"+"]}}],"marks":[{"kind":"circle","label":"Planet","x":[250,"angle","cos","radius","*","+"],"y":[150,"angle","sin","radius","*","+"],"r":[8]}],"results":[{"label":"Angle","tokens":["angle"],"unit":"rad"}],"tick":{"ms":50,"updates":{"angle":["angle",0.1,"+"]}}}. Arrays may be empty. Optional renderer is svg (default), canvas, or webgl. All three render the same validated geometry. Set editable=true only when the user explicitly requests a program editor. State actions and ticks assign only declared variable IDs simultaneously; ticks start when the reader presses Play. Each coordinate is a postfix expression. Shapes are circle (x,y,r), rectangle (x,y,width,height), line (x,y,endX,endY) and plot (x,y with sample running from 0 to 1). All shapes require a label and may have a hex color. Expression ops also include floor, round, mod, lt, eq, and, and ternary if (condition, true value, false value, if). Numeric comparisons return 0 or 1. For an interactive app, optional pointer: {"label":"Place marker","updates":{"x":["$pointerX"],"y":["$pointerY"]}} handles taps/clicks on the drawing in drawing coordinates. $pointerX and $pointerY only exist in pointer updates. Actions can attach a unique key (ArrowUp/ArrowDown/ArrowLeft/ArrowRight/w/a/s/d), with the same action available as a button on touch devices. An optional numeric postfix "when" expression enables an action or displays a mark when nonzero. Use these features for stateful controls and gameplay. No network, HTML, scripts, or external actions are available.
 Place multiple complete blocks between their related paragraphs when useful. IDs: letters/digits/hyphens/underscores. Only the src field of an image may contain an image URL. No HTML, markdown, navigation URLs or code. Form and selectable-table submissions send the next user message; quizzes, flashcards, simulations, diagrams and pattern previews work locally; they do not execute external actions, grant access, or prove success.`;

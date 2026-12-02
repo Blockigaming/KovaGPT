@@ -278,35 +278,80 @@ export async function shareChatImage(src: string, allowed: () => boolean) {
 }
 
 export type ImageEditPoint = { x: number; y: number };
-export type ImageEditStroke = { mode: "draw" | "erase"; points: ImageEditPoint[] };
+export type ImageEditStroke = {
+  mode: "draw" | "erase";
+  points: ImageEditPoint[];
+  width: number;
+  color: string;
+};
+
+export async function cutOutChatImage(src: string, tolerance: number, allowed: () => boolean) {
+  const { removeEdgeBackground } = await import("./image-background");
+  const canvas = await imageCanvas(await readChatImage(src, allowed), 4096);
+  current(allowed);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Could not prepare the image.");
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  if (!removeEdgeBackground(pixels, tolerance)) {
+    throw new Error(
+      "Could not separate the subject from the background. Try the eraser or adjust the tolerance.",
+    );
+  }
+  context.putImageData(pixels, 0, 0);
+  const result = await pngBlob(canvas);
+  current(allowed);
+  return result;
+}
 
 export async function downloadEditedChatImage(
-  src: string,
+  src: string | Blob,
   strokes: ImageEditStroke[],
-  accent: string,
   allowed: () => boolean,
+  aspectRatio?: number,
 ) {
-  const canvas = await imageCanvas(await readChatImage(src, allowed), 4096);
+  const canvas = await imageCanvas(
+    typeof src === "string" ? await readChatImage(src, allowed) : src,
+    4096,
+  );
   current(allowed);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the image.");
   context.scale(canvas.width / 100, canvas.height / 100);
   context.lineCap = "round";
   context.lineJoin = "round";
-  context.strokeStyle = "#3b82f6";
-  if (accent) context.strokeStyle = accent;
-  for (const { mode, points } of strokes) {
+  for (const { mode, points, width, color } of strokes) {
     const first = points[0];
     if (!first) continue;
     context.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
-    context.lineWidth = mode === "erase" ? 6 : 1;
+    context.lineWidth = width;
+    context.strokeStyle = color;
     context.beginPath();
     context.moveTo(first.x, first.y);
     for (const { x, y } of points.slice(1)) context.lineTo(x, y);
     if (points.length === 1) context.lineTo(first.x + 0.001, first.y);
     context.stroke();
   }
-  const blob = await pngBlob(canvas);
+  let output = canvas;
+  if (aspectRatio) {
+    output = document.createElement("canvas");
+    const width = Math.max(canvas.width, canvas.height * aspectRatio);
+    const height = Math.max(canvas.height, canvas.width / aspectRatio);
+    const scale = Math.min(1, 4096 / Math.max(width, height));
+    output.width = Math.round(width * scale);
+    output.height = Math.round(height * scale);
+    const resized = output.getContext("2d");
+    if (!resized) throw new Error("Could not resize the image.");
+    const drawWidth = canvas.width * scale;
+    const drawHeight = canvas.height * scale;
+    resized.drawImage(
+      canvas,
+      (output.width - drawWidth) / 2,
+      (output.height - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    );
+  }
+  const blob = await pngBlob(output);
   current(allowed);
   const url = URL.createObjectURL(blob);
   clickImageLink(url, "kova-image-edited.png");

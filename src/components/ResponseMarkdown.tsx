@@ -384,7 +384,7 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
     return (
       <ResponseFileCard
         file={file}
-        active={activeFileName === filename}
+        active={activeFileName === file.name}
         interrupted={fileInterrupted}
         onOpen={onOpenFile}
       />

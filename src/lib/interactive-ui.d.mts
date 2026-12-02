@@ -158,7 +158,13 @@ export type GalleryBlock = StudyDeck & {
   images: ResponsePicture[];
 };
 type ProgramExpression = (number | string)[];
-type ProgramMark = { label: string; color?: string; x: ProgramExpression; y: ProgramExpression } & (
+type ProgramMark = {
+  label: string;
+  color?: string;
+  when?: ProgramExpression;
+  x: ProgramExpression;
+  y: ProgramExpression;
+} & (
   | { kind: "circle"; r: ProgramExpression }
   | { kind: "rectangle"; width: ProgramExpression; height: ProgramExpression }
   | { kind: "line"; endX: ProgramExpression; endY: ProgramExpression }
@@ -170,7 +176,13 @@ export type VisualProgramBlock = StudyDeck & {
   height: number;
   variables: { id: string; value: number }[];
   inputs: (InteractiveField & { min: number; max: number; default: number })[];
-  actions: { label: string; updates: Record<string, ProgramExpression> }[];
+  actions: {
+    label: string;
+    updates: Record<string, ProgramExpression>;
+    key?: string;
+    when?: ProgramExpression;
+  }[];
+  pointer?: { label: string; updates: Record<string, ProgramExpression> };
   marks: ProgramMark[];
   results: { label: string; tokens: ProgramExpression; unit?: string }[];
   tick?: { ms: number; updates: Record<string, ProgramExpression> };

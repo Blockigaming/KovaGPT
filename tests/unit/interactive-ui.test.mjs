@@ -405,6 +405,43 @@ test("bounded visual programs can update declared state and reject unsupported o
   );
 });
 
+test("visual apps validate scoped pointer input and bounded keyboard bindings", () => {
+  const updates = { x: ["$pointerX"] };
+  const action = { label: "Move", key: "ArrowRight", when: ["x"], updates: { x: ["x", 1, "+"] } };
+  const program = {
+    version: 1,
+    type: "program",
+    id: "marker",
+    title: "Place marker",
+    width: 300,
+    height: 200,
+    variables: [{ id: "x", value: 0 }],
+    inputs: [],
+    actions: [action],
+    marks: [{ kind: "circle", label: "Dot", x: ["x"], y: [120], r: [5], when: ["x"] }],
+    pointer: { label: "Place marker", updates },
+    results: [],
+  };
+  assert.deepEqual(validateInteractiveBlock(program), program);
+  assert.equal(validateInteractiveBlock({ ...program, actions: [{ ...action, updates }] }), null);
+  assert.equal(validateInteractiveBlock({ ...program, actions: [action, action] }), null);
+  assert.equal(
+    validateInteractiveBlock({ ...program, actions: [{ ...action, key: "Escape" }] }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      pointer: { label: "Place marker", updates: { y: [0] } },
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({ ...program, marks: [{ ...program.marks[0], when: ["$pointerX"] }] }),
+    null,
+  );
+});
+
 test("dashboard filters share real data and calendar validates dates", () => {
   const data = [
     { name: "A", value: 8, group: "Junior" },
