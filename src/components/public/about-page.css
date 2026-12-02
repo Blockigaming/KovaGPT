@@ -20,7 +20,9 @@
   text-wrap: balance;
   margin: 0;
 }
-[data-public-shell] .public-about p { margin: 0; }
+[data-public-shell] .public-about p {
+  margin: 0;
+}
 [data-public-shell] .public-about .about-kicker {
   color: var(--muted-foreground);
   font-size: 14px;
@@ -96,8 +98,13 @@
   background: color-mix(in srgb, var(--foreground) 7%, var(--background));
   color: var(--foreground);
 }
-[data-public-shell] .public-about .public-action svg { display: none; }
-[data-public-shell] .public-about .public-action:hover { opacity: 0.8; transform: none; }
+[data-public-shell] .public-about .public-action svg {
+  display: none;
+}
+[data-public-shell] .public-about .public-action:hover {
+  opacity: 0.8;
+  transform: none;
+}
 [data-public-shell] .public-about .about-statement {
   padding: clamp(60px, 8vw, 112px) clamp(24px, 6vw, 90px);
   margin-block: 0 var(--about-space);
@@ -153,15 +160,24 @@
   text-decoration: none;
   padding-block: 20px;
 }
-[data-public-shell] .public-about .about-publication .about-kicker { text-transform: capitalize; }
-[data-public-shell] .public-about .about-publication h3 { font-size: 25px; }
+[data-public-shell] .public-about .about-publication .about-kicker {
+  text-transform: capitalize;
+}
+[data-public-shell] .public-about .about-publication h3 {
+  font-size: 25px;
+}
 [data-public-shell] .public-about .about-publication :is(p:not(.about-kicker), time) {
   color: var(--muted-foreground);
   font-size: 15px;
   line-height: 1.5;
 }
-[data-public-shell] .public-about .about-publication time { margin-top: auto; }
-[data-public-shell] .public-about .about-publication:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+[data-public-shell] .public-about .about-publication time {
+  margin-top: auto;
+}
+[data-public-shell] .public-about .about-publication:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 [data-public-shell] .public-about .about-closing {
   border-top: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
   padding-block: var(--about-space);
@@ -170,7 +186,9 @@
   gap: 20px;
   text-align: center;
 }
-[data-public-shell] .public-about .about-closing p { max-width: 630px; }
+[data-public-shell] .public-about .about-closing p {
+  max-width: 630px;
+}
 [data-public-shell] .public-about :is(a, button):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -184,14 +202,29 @@
   [data-public-shell] .public-about .about-publication-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-public-shell] .public-about .about-intro { gap: 18px; }
-  [data-public-shell] .public-about .about-principle-grid { gap: 40px; margin-top: 28px; }
-  [data-public-shell] .public-about .about-publication-grid { gap: 8px; margin-block: 24px; }
-  [data-public-shell] .public-about .about-publication { padding-block: 14px; }
-  [data-public-shell] .public-about .about-closing .about-actions { justify-content: center; }
+  [data-public-shell] .public-about .about-intro {
+    gap: 18px;
+  }
+  [data-public-shell] .public-about .about-principle-grid {
+    gap: 40px;
+    margin-top: 28px;
+  }
+  [data-public-shell] .public-about .about-publication-grid {
+    gap: 8px;
+    margin-block: 24px;
+  }
+  [data-public-shell] .public-about .about-publication {
+    padding-block: 14px;
+  }
+  [data-public-shell] .public-about .about-closing .about-actions {
+    justify-content: center;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-public-shell] .public-about * { transition: none; animation: none; }
+  [data-public-shell] .public-about * {
+    transition: none;
+    animation: none;
+  }
 }
 
 /* Restrained Kova surfaces and alternating editorial artwork, scoped to About. */

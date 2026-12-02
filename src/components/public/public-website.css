@@ -1505,8 +1505,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   color: var(--foreground);
 }
 
-.public-website[data-kova-account-entry]
-  :is(.kova-footer-nav h2, .kova-footer-copyright) {
+.public-website[data-kova-account-entry] :is(.kova-footer-nav h2, .kova-footer-copyright) {
   color: var(--public-muted);
 }
 

@@ -758,7 +758,10 @@
     gap: 12px;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] > nav:first-child > a:first-child {
+  [data-public-shell]
+    .kova-public-header[data-marketing-header="true"]
+    > nav:first-child
+    > a:first-child {
     justify-self: start;
   }
 
@@ -773,7 +776,10 @@
     justify-content: center;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links > a {
+  [data-public-shell]
+    .kova-public-header[data-marketing-header="true"]
+    .kova-public-desktop-links
+    > a {
     position: relative;
     isolation: isolate;
     min-height: 44px;
@@ -782,7 +788,10 @@
     white-space: nowrap;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links > a::before {
+  [data-public-shell]
+    .kova-public-header[data-marketing-header="true"]
+    .kova-public-desktop-links
+    > a::before {
     content: "";
     position: absolute;
     z-index: -1;
@@ -792,7 +801,9 @@
     transition: background-color 150ms ease;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links
+  [data-public-shell]
+    .kova-public-header[data-marketing-header="true"]
+    .kova-public-desktop-links
     > a:is(:hover, [data-current-section="true"])::before {
     background: var(--muted);
   }
@@ -958,7 +969,9 @@
   line-height: 1.6;
 }
 
-[data-public-shell] .public-overview .public-use-case
+[data-public-shell]
+  .public-overview
+  .public-use-case
   :is(.public-document-illustration, .public-learning-illustration, .public-plan-illustration) {
   min-height: 250px;
   padding: 20px;
@@ -1113,7 +1126,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links
+  [data-public-shell]
+    .kova-public-header[data-marketing-header="true"]
+    .kova-public-desktop-links
     > a::before {
     transition: none;
   }
@@ -1145,13 +1160,22 @@
   padding: clamp(22px, 3vw, 40px);
   background: var(--overview-blue);
 }
-[data-public-shell] .public-overview .public-product-card:is([data-product="research"], [data-product="workspace"]) .public-product-preview {
+[data-public-shell]
+  .public-overview
+  .public-product-card:is([data-product="research"], [data-product="workspace"])
+  .public-product-preview {
   background: var(--overview-mint);
 }
-[data-public-shell] .public-overview .public-product-card:is([data-product="create"], [data-product="voice"]) .public-product-preview {
+[data-public-shell]
+  .public-overview
+  .public-product-card:is([data-product="create"], [data-product="voice"])
+  .public-product-preview {
   background: var(--overview-sand);
 }
-[data-public-shell] .public-overview .public-product-card:is([data-product="work"], [data-product="api"]) .public-product-preview {
+[data-public-shell]
+  .public-overview
+  .public-product-card:is([data-product="work"], [data-product="api"])
+  .public-product-preview {
   background: color-mix(in srgb, #867ac7 20%, var(--background));
 }
 [data-public-shell] .public-overview .public-product-window {
@@ -1253,7 +1277,11 @@
   margin: 0;
 }
 [data-public-shell] .public-overview .public-product-copy > p:not(.public-product-name),
-[data-public-shell] .public-overview .public-organization-grid article > p:not(.public-product-name) {
+[data-public-shell]
+  .public-overview
+  .public-organization-grid
+  article
+  > p:not(.public-product-name) {
   color: var(--muted-foreground);
   font-size: 15px;
   line-height: 1.6;
@@ -1377,12 +1405,20 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
 }
 
-[data-public-shell] .public-overview .public-product-story .public-product-card:nth-child(even) .public-product-preview {
+[data-public-shell]
+  .public-overview
+  .public-product-story
+  .public-product-card:nth-child(even)
+  .public-product-preview {
   grid-column: 2;
   grid-row: 1;
 }
 
-[data-public-shell] .public-overview .public-product-story .public-product-card:nth-child(even) .public-product-copy {
+[data-public-shell]
+  .public-overview
+  .public-product-story
+  .public-product-card:nth-child(even)
+  .public-product-copy {
   grid-column: 1;
   grid-row: 1;
 }
@@ -1412,7 +1448,11 @@
   letter-spacing: -0.025em;
 }
 
-[data-public-shell] .public-overview .public-product-story .public-product-copy > p:not(.public-product-name) {
+[data-public-shell]
+  .public-overview
+  .public-product-story
+  .public-product-copy
+  > p:not(.public-product-name) {
   max-width: 500px;
   font-size: clamp(16px, 1.4vw, 19px);
 }
@@ -1452,7 +1492,10 @@
   margin-block: 24px 16px;
 }
 
-[data-public-shell] .public-overview :is(.public-gallery-controls, .public-gallery-chapters) button {
+[data-public-shell]
+  .public-overview
+  :is(.public-gallery-controls, .public-gallery-chapters)
+  button {
   min-height: 44px;
   padding: 8px 16px;
   border: 0;
@@ -1474,7 +1517,10 @@
   cursor: default;
 }
 
-[data-public-shell] .public-overview :is(.public-gallery-controls, .public-gallery-chapters) button:enabled:hover {
+[data-public-shell]
+  .public-overview
+  :is(.public-gallery-controls, .public-gallery-chapters)
+  button:enabled:hover {
   opacity: 0.8;
 }
 
@@ -1516,7 +1562,11 @@
       animation-range: entry 0% cover 38%;
     }
 
-    [data-public-shell] .public-overview .public-product-story .public-product-card:nth-child(even) .public-product-preview {
+    [data-public-shell]
+      .public-overview
+      .public-product-story
+      .public-product-card:nth-child(even)
+      .public-product-preview {
       animation-name: kova-story-from-right;
     }
 
@@ -1533,7 +1583,10 @@
     }
 
     [data-public-shell] .public-overview :focus-within > .public-product-preview,
-    [data-public-shell] .public-overview .public-workflow-example:focus-within .public-example-main {
+    [data-public-shell]
+      .public-overview
+      .public-workflow-example:focus-within
+      .public-example-main {
       animation: none;
     }
   }

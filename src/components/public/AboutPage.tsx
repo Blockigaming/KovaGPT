@@ -26,12 +26,14 @@ export function AboutPage() {
             </p>
             <p>
               We aim to make progress responsibly, with meaningful safeguards, honest communication
-              about limitations and human oversight when decisions have important consequences.
-              Our responsibilities extend to the people and communities affected by our products.
+              about limitations and human oversight when decisions have important consequences. Our
+              responsibilities extend to the people and communities affected by our products.
             </p>
             <div className="about-actions">
               <PublicAction to="/mission">Our mission</PublicAction>
-              <PublicAction to="/charter" secondary>Our charter</PublicAction>
+              <PublicAction to="/charter" secondary>
+                Our charter
+              </PublicAction>
             </div>
           </div>
           <img
@@ -66,26 +68,36 @@ export function AboutPage() {
             <article>
               <h3>Safety by design</h3>
               <p>
-                Our approach is to consider risks before expanding capabilities, restrict unauthorized
-                actions and make limitations visible. AI can make mistakes, and consequential decisions
-                should remain subject to appropriate human review.
+                Our approach is to consider risks before expanding capabilities, restrict
+                unauthorized actions and make limitations visible. AI can make mistakes, and
+                consequential decisions should remain subject to appropriate human review.
               </p>
               <div className="about-actions">
-                <PublicAction to="/safety" secondary>AI safety</PublicAction>
-                <PublicAction to="/trust" secondary>Trust and transparency</PublicAction>
+                <PublicAction to="/safety" secondary>
+                  AI safety
+                </PublicAction>
+                <PublicAction to="/trust" secondary>
+                  Trust and transparency
+                </PublicAction>
               </div>
             </article>
             <article>
               <h3>Privacy and user control</h3>
               <p>
                 People deserve to understand how their information is used and make informed choices
-                about what they share. We prioritize data minimization, clear permissions and accessible
-                controls, with privacy practices explained in our published policies.
+                about what they share. We prioritize data minimization, clear permissions and
+                accessible controls, with privacy practices explained in our published policies.
               </p>
               <div className="about-actions">
-                <PublicAction to="/privacy" secondary>Privacy Policy</PublicAction>
-                <PublicAction to="/data-controls" secondary>Data controls</PublicAction>
-                <PublicAction to="/security" secondary>Security</PublicAction>
+                <PublicAction to="/privacy" secondary>
+                  Privacy Policy
+                </PublicAction>
+                <PublicAction to="/data-controls" secondary>
+                  Data controls
+                </PublicAction>
+                <PublicAction to="/security" secondary>
+                  Security
+                </PublicAction>
               </div>
             </article>
           </div>
@@ -94,21 +106,41 @@ export function AboutPage() {
           <div className="about-section-heading">
             <h2 id="about-work">Learn more about what we do</h2>
             <div className="about-actions">
-              <PublicAction to="/research" secondary>Research</PublicAction>
-              <PublicAction to="/overview" secondary>Products</PublicAction>
+              <PublicAction to="/research" secondary>
+                Research
+              </PublicAction>
+              <PublicAction to="/overview" secondary>
+                Products
+              </PublicAction>
             </div>
           </div>
           <div className="about-publication-grid">
-            {PUBLICATIONS.slice().sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3).map((item) => (
-              <Link key={item.slug} to={`/${item.section}/${item.slug}` as never} className="about-publication">
-                <p className="about-kicker">{item.section.replaceAll("-", " ")}</p>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-                <time dateTime={item.publishedAt}>{new Date(item.publishedAt + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>
-              </Link>
-            ))}
+            {PUBLICATIONS.slice()
+              .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+              .slice(0, 3)
+              .map((item) => (
+                <Link
+                  key={item.slug}
+                  to={`/${item.section}/${item.slug}` as never}
+                  className="about-publication"
+                >
+                  <p className="about-kicker">{item.section.replaceAll("-", " ")}</p>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                  <time dateTime={item.publishedAt}>
+                    {new Date(item.publishedAt + "T00:00:00Z").toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    })}
+                  </time>
+                </Link>
+              ))}
           </div>
-          <PublicAction to="/company/news" secondary>Read more</PublicAction>
+          <PublicAction to="/company/news" secondary>
+            Read more
+          </PublicAction>
         </section>
         <section className="about-editorial about-structure" aria-labelledby="about-structure">
           <img
@@ -135,10 +167,14 @@ export function AboutPage() {
         </section>
         <section className="about-closing" aria-labelledby="about-connect">
           <h2 id="about-connect">Help shape the future of intelligence.</h2>
-          <p>Learn about our development direction, share feedback or explore future opportunities.</p>
+          <p>
+            Learn about our development direction, share feedback or explore future opportunities.
+          </p>
           <div className="about-actions">
             <PublicAction to="/contact-support">Contact us</PublicAction>
-            <PublicAction to="/careers" secondary>Future opportunities</PublicAction>
+            <PublicAction to="/careers" secondary>
+              Future opportunities
+            </PublicAction>
           </div>
         </section>
       </main>

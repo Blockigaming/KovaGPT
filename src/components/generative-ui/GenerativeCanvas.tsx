@@ -120,7 +120,8 @@ export function GenerativeCanvas({
     onDraftChange?.(validated);
   };
   const exportDocument = async () => {
-    if (!allowDocumentExport || draft.type !== "document" || !validated || exportInProgress.current) return;
+    if (!allowDocumentExport || draft.type !== "document" || !validated || exportInProgress.current)
+      return;
     exportInProgress.current = true;
     setExporting(true);
     setNotice("");

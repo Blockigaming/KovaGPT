@@ -1489,7 +1489,6 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-
 // Page 008 has a dedicated capture job. Its evidence is independent of the
 // seven approved pages and never completes a purchase or sends a real inquiry.
 async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
@@ -1529,11 +1528,7 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(brand);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await capture("header-brand-activated");
-  await visit(
-    "header-explore",
-    header.getByRole("link", { name: "Explore KovaGPT" }),
-    "/overview",
-  );
+  await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
   const launch = header.getByRole("link", { name: "Open KovaGPT" });
   await review("header-open-kovagpt", launch);
   if (mobile) {
@@ -1991,10 +1986,7 @@ for (const theme of ["light", "dark"] as const) {
       });
       try {
         const page = await context.newPage();
-        await page.addInitScript(
-          (value) => localStorage.setItem("kova-theme-mode", value),
-          theme,
-        );
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         const open = () => openReviewedPage(page, "/overview");
         const capture: Capture = async (name, target, _kind, scope) => {
           if (target) await target.scrollIntoViewIfNeeded();
@@ -2017,7 +2009,7 @@ for (const theme of ["light", "dark"] as const) {
         await capture("01-full", undefined, "actual-browser", "full-page");
         if (width === 1440) {
           const header = page.locator('.kova-public-header[data-marketing-header="true"]');
-          const brand = header.locator('nav:first-child > a').first();
+          const brand = header.locator("nav:first-child > a").first();
           const launch = header.locator(".kova-public-launch");
           const desktop = header.locator(".kova-public-desktop-links");
           await expect(header).toBeVisible();
@@ -2030,7 +2022,9 @@ for (const theme of ["light", "dark"] as const) {
             await expect(link).toHaveCSS("min-height", "44px");
             const height = await link.evaluate((node) => {
               const pill = getComputedStyle(node, "::before");
-              return node.getBoundingClientRect().height - parseFloat(pill.top) - parseFloat(pill.bottom);
+              return (
+                node.getBoundingClientRect().height - parseFloat(pill.top) - parseFloat(pill.bottom)
+              );
             });
             expect(height).toBeCloseTo(32, 0);
             await captureHover(page, "header-" + (await link.innerText()), link, capture);
@@ -2058,15 +2052,22 @@ for (const theme of ["light", "dark"] as const) {
             expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(2);
           }
         }
-        if (width === 1440) expect((await plan.boundingBox())!.height).toBeLessThan(200);
+        if (width === 1440) {
+          const bounds = (await plan.boundingBox())!;
+          const heading = (await plan.locator("h2").boundingBox())!;
+          expect(bounds.height).toBeLessThan(200);
+          expect(heading.x - bounds.x).toBeCloseTo(24, 0);
+        }
         const story = main.locator(".public-product-story");
         const storyLinks = story.locator(".public-product-links a.public-action");
         const storySummaries = story.locator(".overview-demo-disclosure > summary");
         await expect(storyLinks).toHaveCount(17);
         await expect(storySummaries).toHaveCount(4);
-        const pillBackground = await bottomActions.first().getByRole("link").first().evaluate(
-          (node) => getComputedStyle(node).backgroundColor,
-        );
+        const pillBackground = await bottomActions
+          .first()
+          .getByRole("link")
+          .first()
+          .evaluate((node) => getComputedStyle(node).backgroundColor);
         for (const control of [...(await storyLinks.all()), ...(await storySummaries.all())]) {
           await expect(control).toHaveCSS("border-radius", "999px");
           await expect(control).toHaveCSS("min-height", "44px");
@@ -2085,17 +2086,25 @@ for (const theme of ["light", "dark"] as const) {
             expect(artBounds!.width).toBeCloseTo(cardBounds!.width, 0);
             expect(artBounds!.y).toBeLessThan((await card.locator("h3").boundingBox())!.y);
           }
-          const overflow = await card.locator(".public-product-copy :is(h3,p,a,summary)").evaluateAll(
-            (nodes) => nodes.flatMap((node) => {
-              const box = node.getBoundingClientRect();
-              const range = document.createRange();
-              range.selectNodeContents(node);
-              return Array.from(range.getClientRects()).filter((line) =>
-                line.width > 0 && (line.left < box.left - 1 || line.right > box.right + 1 ||
-                  line.left < 20 || line.right > innerWidth - 20),
-              ).map(() => node.textContent);
-            }),
-          );
+          const overflow = await card
+            .locator(".public-product-copy :is(h3,p,a,summary)")
+            .evaluateAll((nodes) =>
+              nodes.flatMap((node) => {
+                const box = node.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return Array.from(range.getClientRects())
+                  .filter(
+                    (line) =>
+                      line.width > 0 &&
+                      (line.left < box.left - 1 ||
+                        line.right > box.right + 1 ||
+                        line.left < 20 ||
+                        line.right > innerWidth - 20),
+                  )
+                  .map(() => node.textContent);
+              }),
+            );
           expect(overflow).toEqual([]);
         }
         // Preserve the actual viewport gutters in the evidence rather than cropping
@@ -2103,7 +2112,12 @@ for (const theme of ["light", "dark"] as const) {
         await page.evaluate(() => window.scrollTo(0, 0));
         await capture("vertical-product-pills", undefined, "actual-browser", "full-page");
         await capture("compact-plan", plan, "actual-browser", "element");
-        await capture("three-by-three-controls", main.locator(".public-control-grid"), "actual-browser", "element");
+        await capture(
+          "three-by-three-controls",
+          main.locator(".public-control-grid"),
+          "actual-browser",
+          "element",
+        );
         if (theme === "light") {
           const selected = main.locator('.public-gallery-chapters button[aria-pressed="true"]');
           const rgb = await selected.evaluate((node) => {
@@ -2140,7 +2154,11 @@ for (const theme of ["light", "dark"] as const) {
             const top = parseFloat((node as HTMLElement).style.getPropertyValue("--gallery-top"));
             return {
               top,
-              start: node.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(node).paddingTop) - top,
+              start:
+                node.getBoundingClientRect().top +
+                scrollY +
+                parseFloat(getComputedStyle(node).paddingTop) -
+                top,
               travel: parseFloat((node as HTMLElement).style.getPropertyValue("--gallery-travel")),
             };
           });
@@ -2152,45 +2170,71 @@ for (const theme of ["light", "dark"] as const) {
             ["end", 1],
             ["reverse", 0.35],
           ] as const) {
-            await page.evaluate((y) => window.scrollTo(0, y), geometry.start + geometry.travel * progress);
-            await expect.poll(async () =>
-              Math.abs((await rail.evaluate((node) => node.scrollLeft)) - geometry.travel * progress),
-            ).toBeLessThan(4);
+            await page.evaluate(
+              (y) => window.scrollTo(0, y),
+              geometry.start + geometry.travel * progress,
+            );
+            await expect
+              .poll(async () =>
+                Math.abs(
+                  (await rail.evaluate((node) => node.scrollLeft)) - geometry.travel * progress,
+                ),
+              )
+              .toBeLessThan(4);
             expect(Math.abs((await panel.boundingBox())!.y - geometry.top)).toBeLessThan(4);
             await capture("horizontal-scroll-" + name);
           }
           await activate(chapter.locator(".public-gallery-chapters button").nth(2));
-          await expect(chapter.locator(".public-gallery-chapters button").nth(2)).toHaveAttribute("aria-pressed", "true");
+          await expect(chapter.locator(".public-gallery-chapters button").nth(2)).toHaveAttribute(
+            "aria-pressed",
+            "true",
+          );
           await page.evaluate((y) => window.scrollTo(0, y), geometry.start + geometry.travel + 280);
-          await expect.poll(async () => (await panel.boundingBox())!.y).toBeLessThan(geometry.top - 200);
+          await expect
+            .poll(async () => (await panel.boundingBox())!.y)
+            .toBeLessThan(geometry.top - 200);
           await capture("horizontal-scroll-release");
           await page.evaluate((y) => window.scrollTo(0, y), geometry.start);
           await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeLessThan(4);
           const voice = rail.locator('[data-product="voice"] .overview-demo-disclosure > summary');
           await activate(voice);
           await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
-          await expect(rail.locator('[data-product="voice"] .overview-demo-disclosure')).toHaveAttribute("open", "");
+          await expect(
+            rail.locator('[data-product="voice"] .overview-demo-disclosure'),
+          ).toHaveAttribute("open", "");
           await activate(voice);
           await expect(chapter).toHaveAttribute("data-gallery-scroll", "pinned");
         } else {
           await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
           await rail.scrollIntoViewIfNeeded();
-          await rail.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+          await rail.evaluate((node) => {
+            node.scrollLeft = node.scrollWidth;
+          });
           await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
           await capture("mobile-horizontal-gallery");
         }
         await page.emulateMedia({ reducedMotion: "reduce" });
         await expect(chapter).not.toHaveAttribute("data-gallery-scroll", "pinned");
-        await rail.evaluate((node) => { node.scrollLeft = 0; });
+        await rail.evaluate((node) => {
+          node.scrollLeft = 0;
+        });
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect(main.locator(".overview-hero-art")).toHaveCount(0);
         const artwork = main.locator(".overview-artwork");
         await expect(artwork).toHaveCount(8);
-        expect(await artwork.evaluateAll((nodes) => new Set(nodes.map((node) => node.getAttribute("data-artwork"))).size)).toBe(8);
+        expect(
+          await artwork.evaluateAll(
+            (nodes) => new Set(nodes.map((node) => node.getAttribute("data-artwork"))).size,
+          ),
+        ).toBe(8);
         for (const image of await artwork.locator("img").all()) {
-          await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(1024);
+          await expect
+            .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+            .toBe(1024);
         }
-        const summaries = main.locator(":is(.overview-example-disclosure, .overview-demo-disclosure) > summary");
+        const summaries = main.locator(
+          ":is(.overview-example-disclosure, .overview-demo-disclosure) > summary",
+        );
         await expect(summaries).toHaveCount(9);
         for (const summary of await summaries.all()) {
           await expect(summary).toHaveCSS("list-style-type", "none");
@@ -2229,11 +2273,15 @@ for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ reducedMotion: "no-preference" });
         const replay = main.locator(".overview-replay");
         await activate(replay.getByRole("button", { name: "Replay example", exact: true }));
-        await expect(replay.getByRole("button", { name: "Replay example", exact: true })).toBeVisible();
+        await expect(
+          replay.getByRole("button", { name: "Replay example", exact: true }),
+        ).toBeVisible();
         await expect(replay.locator(".kova-response-output")).toBeVisible({ timeout: 10000 });
         await page.emulateMedia({ reducedMotion: "reduce" });
         const openDemo = async (name: string) => {
-          const disclosure = main.locator('[data-product="' + name + '"] .overview-demo-disclosure');
+          const disclosure = main.locator(
+            '[data-product="' + name + '"] .overview-demo-disclosure',
+          );
           if (!(await disclosure.getAttribute("open"))) {
             if (!(await disclosure.evaluate((node) => (node as HTMLDetailsElement).open))) {
               await activate(disclosure.locator("summary"));
@@ -2262,14 +2310,19 @@ for (const theme of ["light", "dark"] as const) {
         await openDemo("create");
         const images = main.locator('[data-overview-demo="images"]');
         await activate(images.getByRole("button", { name: "Watercolor", exact: true }));
-        await expect(images.locator(".overview-image-stage img")).toHaveAttribute("alt", /watercolor/i);
+        await expect(images.locator(".overview-image-stage img")).toHaveAttribute(
+          "alt",
+          /watercolor/i,
+        );
         await openDemo("work");
         const editor = main.locator('[data-overview-demo="document"]');
         const draft = editor.locator("textarea");
         const original = await draft.inputValue();
         await draft.fill(original + "\nBring a notebook.");
         await activate(editor.getByRole("button", { name: "Compare versions" }));
-        await expect(editor.getByRole("region", { name: "Changes from original" })).toContainText("Bring a notebook.");
+        await expect(editor.getByRole("region", { name: "Changes from original" })).toContainText(
+          "Bring a notebook.",
+        );
         await capture("editable-draft-comparison", editor, "actual-browser", "element");
         await activate(editor.getByRole("button", { name: "Apply draft" }));
         await expect(editor.getByRole("status")).toHaveText("Draft applied in this tab.");
@@ -2278,7 +2331,10 @@ for (const theme of ["light", "dark"] as const) {
         await expect(draft).toHaveValue(original + "\nBring a notebook.");
         await activate(main.getByRole("button", { name: "Pause visual effects" }));
         await expect(main).toHaveAttribute("data-overview-motion", "off");
-        await expect(main.locator(".overview-atmosphere > div").first()).toHaveCSS("animation-name", "none");
+        await expect(main.locator(".overview-atmosphere > div").first()).toHaveCSS(
+          "animation-name",
+          "none",
+        );
         await activate(main.getByRole("button", { name: "Resume visual effects" }));
         const actions = main.locator("a.public-action");
         const hrefs = await actions.evaluateAll((nodes) =>
@@ -2292,7 +2348,7 @@ for (const theme of ["light", "dark"] as const) {
         for (let i = 0; i < 4; i++) {
           await activate(chapterButtons.nth(i));
           await expect(chapterButtons.nth(i)).toHaveAttribute("aria-pressed", "true");
-          await expect(main.locator(".public-gallery-counter")).toHaveText((i + 1) + " / 4");
+          await expect(main.locator(".public-gallery-counter")).toHaveText(i + 1 + " / 4");
           await capture("chapter-" + (i + 1), gallery);
         }
         await expect(main.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
@@ -2300,7 +2356,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(chapterButtons.nth(2)).toHaveAttribute("aria-pressed", "true");
         await activate(chapterButtons.first());
         await expect(chapterButtons.first()).toHaveAttribute("aria-pressed", "true");
-        await expect(main.locator(".public-product-story .public-product-preview").first()).toHaveCSS("animation-name", "none");
+        await expect(
+          main.locator(".public-product-story .public-product-preview").first(),
+        ).toHaveCSS("animation-name", "none");
         const products = main.locator(".public-product-card");
         await expect(products).toHaveCount(8);
         for (const product of await products.all()) {
@@ -2368,7 +2426,10 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
     test("Page 009 About company editorial " + theme + " " + width, async ({ browser }) => {
       test.setTimeout(240_000);
       const folder = "artifacts/public-design/page-009/about-" + theme + "-" + width;
@@ -2396,12 +2457,19 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.getByRole("heading", { name: "Safety by design" })).toBeVisible();
         await expect(main.getByRole("heading", { name: "Privacy and user control" })).toBeVisible();
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+          "font-family",
+          /Kova DM Sans/,
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
         await page.screenshot({ path: folder + "/full.png", fullPage: true });
         const links = main.locator("a");
         await expect(links).toHaveCount(16);
-        const destinations = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")!));
+        const destinations = await links.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("href")!),
+        );
         for (const [index, destination] of destinations.entries()) {
           expect(destination.startsWith("/") && !destination.startsWith("//")).toBe(true);
           const link = links.nth(index);
@@ -2423,12 +2491,18 @@ for (const theme of ["light", "dark"] as const) {
         if (width === 390) {
           const menu = page.getByRole("button", { name: "Open navigation" });
           await menu.click();
-          const about = page.getByRole("navigation", { name: "Mobile public navigation" }).getByRole("link", { name: "About", exact: true });
+          const about = page
+            .getByRole("navigation", { name: "Mobile public navigation" })
+            .getByRole("link", { name: "About", exact: true });
           await expect(about).toHaveAttribute("href", "/about");
           await page.keyboard.press("Escape");
           await expect(menu).toHaveAttribute("aria-expanded", "false");
         } else {
-          await expect(page.locator(".kova-public-desktop-links").getByRole("link", { name: "About", exact: true })).toHaveAttribute("aria-current", "page");
+          await expect(
+            page
+              .locator(".kova-public-desktop-links")
+              .getByRole("link", { name: "About", exact: true }),
+          ).toHaveAttribute("aria-current", "page");
         }
         await main.getByRole("link", { name: "Products", exact: true }).click();
         await expect(page.locator("main.public-overview")).toBeVisible();

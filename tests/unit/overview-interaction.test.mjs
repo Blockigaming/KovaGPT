@@ -39,23 +39,40 @@ test("overview example selection updates the response and exposes a single selec
     "@/components/public/PublicFaq": { PublicFaq: "PublicFaq" },
   });
   let tree = hooks.render(ProductOverview);
-  const options = () => elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "workflow-example-content");
+  const options = () =>
+    elements(
+      tree,
+      (node) =>
+        node.type === "button" && node.props["aria-controls"] === "workflow-example-content",
+    );
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
   const replay = () => elements(tree, (node) => node.type === "OverviewReplay")[0];
   assert.equal(replay().props.selected, 0);
   assert.equal(replay().props.motion, true);
   assert.match(text(tree), /Interactive local examples/);
-  const pause = elements(tree, (node) => node.type === "button" && text(node) === "Pause visual effects")[0];
+  const pause = elements(
+    tree,
+    (node) => node.type === "button" && text(node) === "Pause visual effects",
+  )[0];
   pause.props.onClick();
   tree = hooks.render(ProductOverview);
   assert.equal(replay().props.motion, false);
-  assert.equal(elements(tree, (node) => node.type === "main")[0].props["data-overview-motion"], "off");
+  assert.equal(
+    elements(tree, (node) => node.type === "main")[0].props["data-overview-motion"],
+    "off",
+  );
   assert.equal(options().length, 3);
   const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
   assert.equal(gallery.props.tabIndex, 0);
   assert.equal(typeof gallery.props.onScroll, "function");
-  assert.equal(elements(gallery, (node) => node.props.className === "public-product-card").length, 4);
-  const galleryButtons = elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "overview-product-gallery");
+  assert.equal(
+    elements(gallery, (node) => node.props.className === "public-product-card").length,
+    4,
+  );
+  const galleryButtons = elements(
+    tree,
+    (node) => node.type === "button" && node.props["aria-controls"] === "overview-product-gallery",
+  );
   assert.equal(galleryButtons.length, 6);
   assert.equal(galleryButtons.filter((node) => node.props["aria-pressed"] === true).length, 1);
   assert.equal(galleryButtons.find((node) => text(node) === "Previous").props.disabled, true);
@@ -117,7 +134,10 @@ test("overview example selection updates the response and exposes a single selec
     "/features/security",
     "/data-controls",
   ]) {
-    assert.ok(actions.some((action) => action.props.to === destination), destination);
+    assert.ok(
+      actions.some((action) => action.props.to === destination),
+      destination,
+    );
   }
   assert.equal(elements(tree, (node) => node.type === "OverviewProductDemo").length, 8);
   assert.equal(
@@ -129,14 +149,24 @@ test("overview example selection updates the response and exposes a single selec
     .props.onClick();
   tree = hooks.render(ProductOverview);
   assert.equal(replay().props.selected, 1);
-  assert.equal(elements(tree, (node) => node.props.className === "overview-application-stage")[0].props["data-scenario"], 1);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "overview-application-stage")[0].props[
+      "data-scenario"
+    ],
+    1,
+  );
   assert.equal(text(options().find((node) => node.props["aria-pressed"])).trim(), "Learn");
   options()
     .find((node) => text(node).trim() === "Plan")
     .props.onClick();
   tree = hooks.render(ProductOverview);
   assert.equal(replay().props.selected, 2);
-  assert.equal(elements(tree, (node) => node.props.className === "overview-application-stage")[0].props["data-scenario"], 2);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "overview-application-stage")[0].props[
+      "data-scenario"
+    ],
+    2,
+  );
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });

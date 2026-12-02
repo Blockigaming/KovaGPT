@@ -41,7 +41,9 @@ for (const width of [390, 1440]) {
         await mobileNavigation.getByRole("link", { name: "About", exact: true }).click();
         await expect(menu).toHaveAttribute("aria-expanded", "false");
         await expect(page.locator("#main-content")).toBeFocused();
-        await expect(page.getByRole("heading", { name: "About", exact: true, level: 1 })).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "About", exact: true, level: 1 }),
+        ).toBeVisible();
         await menu.click();
         await mobileNavigation.getByRole("link", { name: "Pricing", exact: true }).click();
         await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -78,7 +80,9 @@ for (const width of [390, 1440]) {
         await expect(overview).toBeFocused();
         await page.keyboard.press("Enter");
       }
-      await expect(page.getByRole("heading", { name: "About", exact: true, level: 1 })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "About", exact: true, level: 1 }),
+      ).toBeVisible();
       await expect(page.locator('.kova-public-header a[href="/about"]').first()).toHaveAttribute(
         "aria-current",
         "page",
@@ -89,7 +93,9 @@ for (const width of [390, 1440]) {
         "aria-current",
         "page",
       );
-      const openKova = page.locator(".overview-hero-heading").getByRole("link", { name: "Open KovaGPT" });
+      const openKova = page
+        .locator(".overview-hero-heading")
+        .getByRole("link", { name: "Open KovaGPT" });
       await openKova.focus();
       await expect(openKova).toBeFocused();
       await page.keyboard.press("Enter");
@@ -262,7 +268,10 @@ for (const width of [320, 390, 768, 1440]) {
       );
       const main = page.locator("main.public-about");
       await expect(main.getByRole("heading", { level: 1 })).toHaveText("About");
-      await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
+      await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+        "font-family",
+        /Kova DM Sans/,
+      );
       await expect(main.getByRole("heading", { name: "Safety by design" })).toBeVisible();
       await expect(main.getByRole("heading", { name: "Privacy and user control" })).toBeVisible();
       await expect(main.locator(".about-intro .about-kicker")).toHaveText("Our Company");
@@ -287,9 +296,11 @@ for (const width of [320, 390, 768, 1440]) {
       expect(new Set(sources).size).toBe(3);
       for (const image of await images.all()) {
         await image.scrollIntoViewIfNeeded();
-        await expect.poll(() => image.evaluate((node: HTMLImageElement) =>
-          node.complete && node.naturalWidth > 0,
-        )).toBe(true);
+        await expect
+          .poll(() =>
+            image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0),
+          )
+          .toBe(true);
       }
       if (width >= 768) {
         for (const section of [".about-vision", ".about-structure"]) {
@@ -300,7 +311,9 @@ for (const width of [320, 390, 768, 1440]) {
         }
       }
       await expect(main.locator("a")).toHaveCount(16);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width + 1,
+      );
       await page.screenshot({ path: info.outputPath("about.png"), fullPage: true });
     });
   }

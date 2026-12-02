@@ -1,7 +1,9 @@
 /** Progressive enhancement: native vertical scroll drives a sticky horizontal rail. */
 export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) {
   const panel = chapter.querySelector<HTMLElement>(".overview-gallery-panel")!;
-  const header = chapter.closest("[data-public-shell]")?.querySelector<HTMLElement>(".kova-public-header");
+  const header = chapter
+    .closest("[data-public-shell]")
+    ?.querySelector<HTMLElement>(".kova-public-header");
   const media = window.matchMedia(
     "(min-width: 1024px) and (min-height: 720px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
   );
@@ -11,9 +13,13 @@ export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) 
   let expectedLeft = rail.scrollLeft;
   let lastY = window.scrollY;
   const start = () =>
-    chapter.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(chapter).paddingTop) - top;
+    chapter.getBoundingClientRect().top +
+    window.scrollY +
+    parseFloat(getComputedStyle(chapter).paddingTop) -
+    top;
   const pinned = () => chapter.dataset.galleryScroll === "pinned";
-  const inRange = () => pinned() && window.scrollY >= start() - 2 && window.scrollY <= start() + travel + 2;
+  const inRange = () =>
+    pinned() && window.scrollY >= start() - 2 && window.scrollY <= start() + travel + 2;
   const clamp = (value: number) => Math.max(0, Math.min(travel, value));
   function sync() {
     frame = 0;
@@ -22,14 +28,21 @@ export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) 
       const from = start();
       // Update on either side when a scroll crosses the pinned segment, but
       // leave manually chosen chapters alone when browsing outside the segment.
-      if ((y >= from && y <= from + travel) || (lastY < from && y > from + travel) || (lastY > from + travel && y < from) || (lastY >= from && lastY <= from + travel)) {
+      if (
+        (y >= from && y <= from + travel) ||
+        (lastY < from && y > from + travel) ||
+        (lastY > from + travel && y < from) ||
+        (lastY >= from && lastY <= from + travel)
+      ) {
         expectedLeft = clamp(y - from);
         if (Math.abs(rail.scrollLeft - expectedLeft) > 1) rail.scrollLeft = expectedLeft;
       }
     }
     lastY = y;
   }
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(sync); };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(sync);
+  };
   function measure() {
     const previousStart = start();
     const wasInRange = inRange();
@@ -48,7 +61,9 @@ export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) 
       chapter.style.removeProperty("--gallery-top");
       if (wasInRange && expanded) {
         window.scrollTo({ top: previousStart, behavior: "instant" });
-        expanded.querySelector("summary")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        expanded
+          .querySelector("summary")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       }
     }
     schedule();

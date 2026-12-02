@@ -212,15 +212,22 @@ test("main advertising destinations opt into the full-width header only", () => 
   for (const pathname of destinations) {
     const tree = fixture(pathname).header();
     assert.equal(tree.props["data-marketing-header"], "true");
-    const desktop = elements(
-      tree,
-      (node) => node.props.className?.includes("kova-public-desktop-links"),
+    const desktop = elements(tree, (node) =>
+      node.props.className?.includes("kova-public-desktop-links"),
     )[0];
     const selected = elements(desktop, (node) => node.props["data-current-section"] === "true");
     assert.equal(selected.length, 1);
     assert.equal(selected[0].props.to, pathname);
   }
-  for (const pathname of ["/help", "/contact-support", "/status", "/privacy", "/terms", "/refund", "/legal"]) {
+  for (const pathname of [
+    "/help",
+    "/contact-support",
+    "/status",
+    "/privacy",
+    "/terms",
+    "/refund",
+    "/legal",
+  ]) {
     assert.equal(fixture(pathname).header().props["data-marketing-header"], undefined);
   }
 });
