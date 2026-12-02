@@ -4819,7 +4819,7 @@
       "order": 232,
       "filename": "20261124102000_enterprise_workspace.sql",
       "timestamp": "20261124102000",
-      "sha256": "1b4e9d6a573f964a83bf31623c061c86bd6f09ca6b52b1af8eab6e68e0bb914b",
+      "sha256": "44b226c9dc62d3152a5574e2f24a62b2c7069df1e57298f9ba1383075905bc6f",
       "tables": ["enterprise_workspace_contracts", "enterprise_workspace_resources"],
       "functions": [
         "activate_enterprise_workspace",
@@ -4902,7 +4902,7 @@
       "order": 236,
       "filename": "20261202164000_enterprise_workspace_overages.sql",
       "timestamp": "20261202164000",
-      "sha256": "ee494e4e9d91602e68be85d590502c6afbc5c4146e7d042524305cd83c362f0e",
+      "sha256": "1711a05493d72c7601077bb4064c01e8ed91419b16e39fe054b5ed6464197c0f",
       "tables": ["enterprise_overage_periods"],
       "functions": [
         "enterprise_feature_metrics",

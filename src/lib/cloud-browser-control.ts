@@ -36,20 +36,38 @@ export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayA
   if (body.kind === "resume") {
     if (typeof body.chatId !== "string" || !cloudBrowserId.test(body.chatId)) return null;
     if (Object.keys(body).length === 2) return { kind: "resume", chatId: body.chatId };
-    if (Object.keys(body).length !== 3 || !body.continuation ||
-        typeof body.continuation !== "object" || Array.isArray(body.continuation)) return null;
+    if (
+      Object.keys(body).length !== 3 ||
+      !body.continuation ||
+      typeof body.continuation !== "object" ||
+      Array.isArray(body.continuation)
+    )
+      return null;
     const grant = body.continuation as Record<string, unknown>;
-    if (Object.keys(grant).length !== 2 || typeof grant.turnId !== "string" ||
-        !cloudBrowserId.test(grant.turnId) || typeof grant.limit !== "number" ||
-        !Number.isInteger(grant.limit) || grant.limit < 1 || grant.limit > 3) return null;
-    return { kind: "resume", chatId: body.chatId,
-      continuation: { turnId: grant.turnId, limit: grant.limit } };
+    if (
+      Object.keys(grant).length !== 2 ||
+      typeof grant.turnId !== "string" ||
+      !cloudBrowserId.test(grant.turnId) ||
+      typeof grant.limit !== "number" ||
+      !Number.isInteger(grant.limit) ||
+      grant.limit < 1 ||
+      grant.limit > 3
+    )
+      return null;
+    return {
+      kind: "resume",
+      chatId: body.chatId,
+      continuation: { turnId: grant.turnId, limit: grant.limit },
+    };
   }
   if (body.kind === "read-link") {
     return Object.keys(body).length === 4 &&
-      typeof body.chatId === "string" && cloudBrowserId.test(body.chatId) &&
-      typeof body.linkId === "string" && cloudBrowserId.test(body.linkId) &&
-      typeof body.turnId === "string" && cloudBrowserId.test(body.turnId)
+      typeof body.chatId === "string" &&
+      cloudBrowserId.test(body.chatId) &&
+      typeof body.linkId === "string" &&
+      cloudBrowserId.test(body.linkId) &&
+      typeof body.turnId === "string" &&
+      cloudBrowserId.test(body.turnId)
       ? { kind: "read-link", chatId: body.chatId, linkId: body.linkId, turnId: body.turnId }
       : null;
   }

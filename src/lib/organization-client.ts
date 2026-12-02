@@ -75,7 +75,11 @@ export async function organizationRequest<T>(
   timeoutMs = 15_000,
   maxResponseBytes = 1_048_576,
 ): Promise<T> {
-  if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > 12 * 1024 * 1024)
+  if (
+    !Number.isSafeInteger(maxResponseBytes) ||
+    maxResponseBytes < 1 ||
+    maxResponseBytes > 12 * 1024 * 1024
+  )
     throw new OrganizationRequestError(503, "organization_response_limit_invalid");
   signal.throwIfAborted();
   const { data, error } = await supabase.auth.getSession();

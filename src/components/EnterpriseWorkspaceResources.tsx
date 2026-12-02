@@ -132,7 +132,11 @@ function ResourceCollection({
     setBusy(true);
     setError("");
     try {
-      if (file.size < 1 || file.size > 48000 || !/\.(?:txt|md|csv|json|log|xml|yaml|yml)$/i.test(file.name))
+      if (
+        file.size < 1 ||
+        file.size > 48000 ||
+        !/\.(?:txt|md|csv|json|log|xml|yaml|yml)$/i.test(file.name)
+      )
         throw new Error("Choose a supported UTF-8 text file no larger than 48 KB.");
       const content = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
       if (!content.trim() || [...content].length > 12000 || content.includes("\0"))
@@ -151,8 +155,13 @@ function ResourceCollection({
       await read(result.id);
     } catch (cause) {
       if (!active.aborted)
-        setError(cause instanceof OrganizationRequestError ? message(cause) :
-          cause instanceof Error ? cause.message : "The upload could not be confirmed.");
+        setError(
+          cause instanceof OrganizationRequestError
+            ? message(cause)
+            : cause instanceof Error
+              ? cause.message
+              : "The upload could not be confirmed.",
+        );
     } finally {
       if (!active.aborted) setBusy(false);
     }

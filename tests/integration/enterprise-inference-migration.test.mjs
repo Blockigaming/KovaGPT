@@ -266,10 +266,14 @@ test("accepted paid overages reserve against the spending cap and invoice only s
   await assert.rejects(claim(otherNote), { code: "P0002" });
   await assert.rejects(claim(), { code: "40001" });
   const reconcile = (lead = note, input = 0) =>
-    db.query(
-      "select reconcile_enterprise_overage_usage($1,$2,$3,$4,$5,0,0,$6)",
-      [lead, period.id, another, owner, input, "Verified provider receipt: no tokens charged"],
-    );
+    db.query("select reconcile_enterprise_overage_usage($1,$2,$3,$4,$5,0,0,$6)", [
+      lead,
+      period.id,
+      another,
+      owner,
+      input,
+      "Verified provider receipt: no tokens charged",
+    ]);
   await assert.rejects(reconcile(otherNote), { code: "P0002" });
   await assert.rejects(reconcile(note, 5), { code: "22023" });
   await reconcile();
@@ -313,9 +317,12 @@ test("feature and token reservations share one negotiated cap and closed invoice
       request_id uuid, action text, actor uuid, private_note text
     );
   `);
-  await db.exec(readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"));
+  await db.exec(
+    readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"),
+  );
   const plan = {
-    interval: "month", currency: "usd",
+    interval: "month",
+    currency: "usd",
     overages: [
       { allowance: "workspaceTokens", unitSize: 10, amountCents: 2, invoiceDueDays: 14 },
       { allowance: "uploadCount", unitSize: 1, amountCents: 3, invoiceDueDays: 14 },
@@ -324,37 +331,84 @@ test("feature and token reservations share one negotiated cap and closed invoice
     entitlements: {
       features: { fileUploads: true },
       limits: { uploadCount: 1, uploadBytes: 10 },
-      models: { "kova-argon-4.6": 5 }, reasoning: ["lite"],
-      workspaceCredits: 40, spendCapCents: 10, creditReset: "monthly",
+      models: { "kova-argon-4.6": 5 },
+      reasoning: ["lite"],
+      workspaceCredits: 40,
+      spendCapCents: 10,
+      creditReset: "monthly",
     },
   };
-  await db.query("update enterprise_workspace_contracts set plan=$2,valid_until=now()+interval '1 day' where organization_id=$1", [org, JSON.stringify(plan)]);
-  const feature = (actor, id, units, revision = 1) => db.query(
-    "select reserve_enterprise_feature_usage($1,$2,$3,$4,'fileUploads',$5,0)",
-    [actor, org, id, revision, JSON.stringify(units)],
+  await db.query(
+    "update enterprise_workspace_contracts set plan=$2,valid_until=now()+interval '1 day' where organization_id=$1",
+    [org, JSON.stringify(plan)],
   );
-  await assert.rejects(feature(outsider, request, {uploadCount: 1, uploadBytes: 1}), {code:"42501"});
-  await assert.rejects(feature(owner, request, {uploadCount: 1}), {code:"22023"});
-  await assert.rejects(feature(owner, request, {uploadCount: 2, uploadBytes: 10}), {code:"54000"});
-  await db.query(`
+  const feature = (actor, id, units, revision = 1) =>
+    db.query("select reserve_enterprise_feature_usage($1,$2,$3,$4,'fileUploads',$5,0)", [
+      actor,
+      org,
+      id,
+      revision,
+      JSON.stringify(units),
+    ]);
+  await assert.rejects(feature(outsider, request, { uploadCount: 1, uploadBytes: 1 }), {
+    code: "42501",
+  });
+  await assert.rejects(feature(owner, request, { uploadCount: 1 }), { code: "22023" });
+  await assert.rejects(feature(owner, request, { uploadCount: 2, uploadBytes: 10 }), {
+    code: "54000",
+  });
+  await db.query(
+    `
     insert into kova_enterprise_sales select $2,organization_id,'active',$3,plan,valid_until,'sub_test','cus_test','sandbox'
     from enterprise_workspace_contracts where organization_id=$1
-  `, [org,note,owner]);
-  await feature(owner,request,{uploadCount:2,uploadBytes:25});
-  await assert.rejects(feature(owner,request,{uploadCount:1,uploadBytes:1}),{code:"23505"});
-  await assert.rejects(db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',60,10,1)",[owner,org,another]),{code:"54000"});
-  await db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',45,5,1)",[owner,org,another]);
-  const finish = await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done",[owner,org,request,JSON.stringify({uploadCount:2,uploadBytes:20})]);
-  assert.equal(finish.rows[0].done,true);
-  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done",[owner,org,request,JSON.stringify({uploadCount:0,uploadBytes:0})])).rows[0].done,false);
-  await db.query("select finish_enterprise_inference($1,$2,$3,45,5,1)",[owner,org,another]);
+  `,
+    [org, note, owner],
+  );
+  await feature(owner, request, { uploadCount: 2, uploadBytes: 25 });
+  await assert.rejects(feature(owner, request, { uploadCount: 1, uploadBytes: 1 }), {
+    code: "23505",
+  });
+  await assert.rejects(
+    db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',60,10,1)", [
+      owner,
+      org,
+      another,
+    ]),
+    { code: "54000" },
+  );
+  await db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',45,5,1)", [
+    owner,
+    org,
+    another,
+  ]);
+  const finish = await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done", [
+    owner,
+    org,
+    request,
+    JSON.stringify({ uploadCount: 2, uploadBytes: 20 }),
+  ]);
+  assert.equal(finish.rows[0].done, true);
+  assert.equal(
+    (
+      await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done", [
+        owner,
+        org,
+        request,
+        JSON.stringify({ uploadCount: 0, uploadBytes: 0 }),
+      ])
+    ).rows[0].done,
+    false,
+  );
+  await db.query("select finish_enterprise_inference($1,$2,$3,45,5,1)", [owner, org, another]);
   const period = (await db.query("select id from enterprise_overage_periods")).rows[0];
   await db.query("update enterprise_overage_periods set period_end=now()-interval '1 second'");
-  const invoice = (await db.query("select claim_enterprise_overage_invoice($1,$2) as invoice",[note,period.id])).rows[0].invoice;
-  assert.equal(invoice.invoice_amount_cents,6);
-  assert.equal(invoice.invoice_breakdown.workspaceTokens.chargeCents,2);
-  assert.equal(invoice.invoice_breakdown.uploadCount.chargeCents,3);
-  assert.equal(invoice.invoice_breakdown.uploadBytes.chargeCents,1);
+  const invoice = (
+    await db.query("select claim_enterprise_overage_invoice($1,$2) as invoice", [note, period.id])
+  ).rows[0].invoice;
+  assert.equal(invoice.invoice_amount_cents, 6);
+  assert.equal(invoice.invoice_breakdown.workspaceTokens.chargeCents, 2);
+  assert.equal(invoice.invoice_breakdown.uploadCount.chargeCents, 3);
+  assert.equal(invoice.invoice_breakdown.uploadBytes.chargeCents, 1);
 });
 
 test("image admission requires the negotiated entitlement and enforces the image limit", async (t) => {
@@ -368,19 +422,50 @@ test("image admission requires the negotiated entitlement and enforces the image
       request_id uuid, action text, actor uuid, private_note text
     );
   `);
-  await db.exec(readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"));
-  const reserve = (actor, id) => db.query(
-    "select reserve_enterprise_feature_usage($1,$2,$3,1,'imageGeneration','{\"images\":1}',500)",
-    [actor,org,id],
+  await db.exec(
+    readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"),
   );
-  await assert.rejects(reserve(owner,request),{code:"42501"});
-  await db.query("update enterprise_workspace_contracts set plan=jsonb_set(jsonb_set(plan,'{entitlements,features,imageGeneration}','true'),'{entitlements,limits}','{\"images\":1}') where organization_id=$1",[org]);
-  await assert.rejects(reserve(outsider,request),{code:"42501"});
-  await reserve(owner,request);
-  await assert.rejects(reserve(owner,another),{code:"54000"});
-  await assert.rejects(reserve(owner,request),{code:"23505"});
-  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",[member,org,request])).rows[0].ok,false);
-  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",[owner,org,request])).rows[0].ok,true);
-  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":0}',0) as ok",[owner,org,request])).rows[0].ok,false);
-  await assert.rejects(reserve(owner,another),{code:"54000"});
+  const reserve = (actor, id) =>
+    db.query(
+      "select reserve_enterprise_feature_usage($1,$2,$3,1,'imageGeneration','{\"images\":1}',500)",
+      [actor, org, id],
+    );
+  await assert.rejects(reserve(owner, request), { code: "42501" });
+  await db.query(
+    "update enterprise_workspace_contracts set plan=jsonb_set(jsonb_set(plan,'{entitlements,features,imageGeneration}','true'),'{entitlements,limits}','{\"images\":1}') where organization_id=$1",
+    [org],
+  );
+  await assert.rejects(reserve(outsider, request), { code: "42501" });
+  await reserve(owner, request);
+  await assert.rejects(reserve(owner, another), { code: "54000" });
+  await assert.rejects(reserve(owner, request), { code: "23505" });
+  assert.equal(
+    (
+      await db.query(
+        "select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",
+        [member, org, request],
+      )
+    ).rows[0].ok,
+    false,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",
+        [owner, org, request],
+      )
+    ).rows[0].ok,
+    true,
+  );
+  assert.equal(
+    (
+      await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":0}',0) as ok", [
+        owner,
+        org,
+        request,
+      ])
+    ).rows[0].ok,
+    false,
+  );
+  await assert.rejects(reserve(owner, another), { code: "54000" });
 });

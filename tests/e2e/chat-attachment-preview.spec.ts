@@ -136,17 +136,20 @@ test("chat attachments open in the workspace preview without downloading", async
   const tapDownload = page.waitForEvent("download");
   await annotation.getByRole("button", { name: "Save edited PNG" }).click();
   const tapPng = await readFile((await (await tapDownload).path())!);
-  expect(await page.evaluate(async (encoded) => {
-    const image = new Image();
-    image.src = "data:image/png;base64," + encoded;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    return context.getImageData(Math.floor(image.width / 2), Math.floor(image.height / 2), 1, 1).data[3];
-  }, tapPng.toString("base64"))).toBe(0);
+  expect(
+    await page.evaluate(async (encoded) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + encoded;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(Math.floor(image.width / 2), Math.floor(image.height / 2), 1, 1)
+        .data[3];
+    }, tapPng.toString("base64")),
+  ).toBe(0);
   await annotation.getByRole("button", { name: "Undo edit" }).click();
   await annotation.getByRole("button", { name: "Remove background" }).click();
   await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible();

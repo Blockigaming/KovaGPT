@@ -26,7 +26,14 @@ export function reviewBrowserRedirect(input: {
     return null;
   try {
     const url = new URL(input.location, input.source);
-    if (url.protocol !== "https:" || url.username || url.password || url.port || url.href.length > 4096) return null;
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.href.length > 4096
+    )
+      return null;
     cloudBrowserOrigin(url.origin);
     return url;
   } catch {

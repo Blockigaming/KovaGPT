@@ -247,7 +247,7 @@ grant execute on function public.access_enterprise_workspace_resources(uuid,uuid
 -- knowledge, agent, and shared-text collections. The organization lock makes
 -- concurrent insert/update decisions atomic with contract amendments.
 create function kova_private.enforce_enterprise_resource_storage()
-returns trigger language plpgsql security invoker set search_path='' as $
+returns trigger language plpgsql security invoker set search_path='' as $$
 declare
   v_contract public.enterprise_workspace_contracts%rowtype;
   v_limit jsonb;
@@ -293,8 +293,8 @@ begin
     raise exception 'enterprise_resource_storage_limit' using errcode='54000';
   end if;
   return new;
-end
-$;
+end;
+$$;
 create trigger enforce_enterprise_resource_storage
 before insert or update of organization_id,kind,title,content on public.enterprise_workspace_resources
 for each row execute function kova_private.enforce_enterprise_resource_storage();

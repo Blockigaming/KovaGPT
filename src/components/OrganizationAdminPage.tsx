@@ -612,7 +612,11 @@ function OrganizationContent({ userId }: { userId: string }) {
                 <EnterpriseWorkspaceChat key={enterprise.id} userId={userId} scope={enterprise} />
               )}
               {enterprise?.active && enterprise.canImages && (
-                <EnterpriseWorkspaceImages key={enterprise.id} userId={userId} organizationId={enterprise.id} />
+                <EnterpriseWorkspaceImages
+                  key={enterprise.id}
+                  userId={userId}
+                  organizationId={enterprise.id}
+                />
               )}
               {admin && canManageMembers && (
                 <section className={"kova-tool-panel " + "rounded-xl border p-4"}>

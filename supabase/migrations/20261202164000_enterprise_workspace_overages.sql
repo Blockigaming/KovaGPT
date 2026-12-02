@@ -314,7 +314,7 @@ declare
   contract public.enterprise_workspace_contracts%rowtype;
   meter public.enterprise_overage_periods%rowtype;
   entitlements jsonb;
-  period_start timestamptz;
+  v_period_start timestamptz;
   reserved_cost numeric;
 begin
   if p_actor is null or p_org is null or p_req is null or p_revision is null or p_cost is null
@@ -342,12 +342,12 @@ begin
   if exists(select 1 from public.enterprise_workspace_usage u where u.organization_id=p_org and u.request_id=p_req) then
     raise exception 'enterprise_request_already_admitted' using errcode='23505';
   end if;
-  period_start:=kova_private.enterprise_usage_period(entitlements->>'creditReset',contract.started_at);
+  v_period_start:=kova_private.enterprise_usage_period(entitlements->>'creditReset',contract.started_at);
   meter:=kova_private.open_enterprise_overage_period(contract);
   perform kova_private.enterprise_enforce_quantities(entitlements,meter.meter_terms,
-    kova_private.enterprise_usage_quantities(p_org,period_start,meter.id,false),p_units);
+    kova_private.enterprise_usage_quantities(p_org,v_period_start,meter.id,false),p_units);
   select coalesce(sum(u.cost_micros::numeric),0) into reserved_cost from public.enterprise_workspace_usage u
-    where u.organization_id=p_org and (case when meter.id is null then u.created_at>=period_start
+    where u.organization_id=p_org and (case when meter.id is null then u.created_at>=v_period_start
       else u.overage_period_id=meter.id end);
   if reserved_cost+p_cost>coalesce((entitlements->>'spendCapCents')::numeric,0)*10000 then
     raise exception 'enterprise_allowance_exhausted' using errcode='54000';
@@ -355,7 +355,7 @@ begin
   insert into public.enterprise_workspace_usage
     (organization_id,request_id,member_id,period_start,model,reasoning,input_tokens,output_tokens,cost_micros,
      overage_period_id,feature_units)
-  values(p_org,p_req,p_actor,period_start,'enterprise-feature:'||p_feature,'feature',0,0,p_cost,meter.id,p_units);
+  values(p_org,p_req,p_actor,v_period_start,'enterprise-feature:'||p_feature,'feature',0,0,p_cost,meter.id,p_units);
 end;
 $$;
 

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canResumeBrowserPage, readableBrowserLink, issueBrowserLinkGrant, consumeBrowserLinkGrant } from "../../src/lib/chat-browser-resume.ts";
+import {
+  canResumeBrowserPage,
+  readableBrowserLink,
+  issueBrowserLinkGrant,
+  consumeBrowserLinkGrant,
+} from "../../src/lib/chat-browser-resume.ts";
 import {
   parseCloudBrowserControl,
   parseCloudBrowserRelayAction,
@@ -47,16 +52,31 @@ test("the private relay action is unavailable through the public browser parser"
 });
 
 test("one-step continuation rejects arbitrary destinations, credential paths and query data", () => {
-  assert.equal(readableBrowserLink("https://example.com", "https://example.com/docs/chapter-2"), "https://example.com/docs/chapter-2");
-  for (const url of ["https://other.example/docs", "http://example.com/docs", "https://example.com/docs?secret=1", "https://example.com/logout", "https://example.com/account/delete", "https://example.com/%6cogin", "https://example.com/docs#token", "https://user:pass@example.com/docs"])
+  assert.equal(
+    readableBrowserLink("https://example.com", "https://example.com/docs/chapter-2"),
+    "https://example.com/docs/chapter-2",
+  );
+  for (const url of [
+    "https://other.example/docs",
+    "http://example.com/docs",
+    "https://example.com/docs?secret=1",
+    "https://example.com/logout",
+    "https://example.com/account/delete",
+    "https://example.com/%6cogin",
+    "https://example.com/docs#token",
+    "https://user:pass@example.com/docs",
+  ])
     assert.equal(readableBrowserLink("https://example.com", url), null);
-  const action = {kind: "read-link", chatId, linkId: chatId, turnId: chatId};
+  const action = { kind: "read-link", chatId, linkId: chatId, turnId: chatId };
   assert.deepEqual(parseCloudBrowserRelayAction(action), action);
   assert.equal(parseCloudBrowserControl(action), null);
-  assert.equal(parseCloudBrowserRelayAction({...action, url: "https://example.com/docs"}), null);
+  assert.equal(parseCloudBrowserRelayAction({ ...action, url: "https://example.com/docs" }), null);
   const resume = { kind: "resume", chatId, continuation: { turnId: chatId, limit: 3 } };
   assert.deepEqual(parseCloudBrowserRelayAction(resume), resume);
-  assert.equal(parseCloudBrowserRelayAction({ ...resume, continuation: { turnId: chatId, limit: 4 } }), null);
+  assert.equal(
+    parseCloudBrowserRelayAction({ ...resume, continuation: { turnId: chatId, limit: 4 } }),
+    null,
+  );
   assert.equal(parseCloudBrowserRelayAction({ kind: "read-link", chatId, linkId: chatId }), null);
 });
 
@@ -64,7 +84,11 @@ test("sequential browser capabilities bind to the authorized turn, page and expi
   const origin = "https://example.com";
   let n = 0;
   const base = { turnId: chatId, origin, expiresAt: 100, now: 1, nextId: () => String(++n) };
-  const a = issueBrowserLinkGrant({ ...base, source: origin + "/a", remaining: 3, visited: new Set(),
+  const a = issueBrowserLinkGrant({
+    ...base,
+    source: origin + "/a",
+    remaining: 3,
+    visited: new Set(),
     candidates: [
       { href: origin + "/b", label: "B" },
       { href: origin + "/b", label: "duplicate" },
@@ -79,13 +103,28 @@ test("sequential browser capabilities bind to the authorized turn, page and expi
   assert.equal(consumeBrowserLinkGrant(a.grant, chatId, origin + "/a", id, 100), null);
   const step = consumeBrowserLinkGrant(a.grant, chatId, origin + "/a", id, 2);
   assert.equal(step.remaining, 2);
-  const b = issueBrowserLinkGrant({ ...base, source: step.target, remaining: step.remaining,
-    visited: step.visited, candidates: [{ href: origin + "/a", label: "Back" }, { href: origin + "/c", label: "C" }],
+  const b = issueBrowserLinkGrant({
+    ...base,
+    source: step.target,
+    remaining: step.remaining,
+    visited: step.visited,
+    candidates: [
+      { href: origin + "/a", label: "Back" },
+      { href: origin + "/c", label: "C" },
+    ],
   });
   assert.equal(b.links.length, 1);
   assert.equal(consumeBrowserLinkGrant(b.grant, chatId, step.target, id, 3), null);
   const second = consumeBrowserLinkGrant(b.grant, chatId, step.target, b.links[0].id, 3);
   assert.equal(second.remaining, 1);
-  assert.equal(issueBrowserLinkGrant({ ...base, source: second.target, remaining: 0, visited: second.visited,
-    candidates: [{ href: origin + "/d", label: "D" }] }).grant, undefined);
+  assert.equal(
+    issueBrowserLinkGrant({
+      ...base,
+      source: second.target,
+      remaining: 0,
+      visited: second.visited,
+      candidates: [{ href: origin + "/d", label: "D" }],
+    }).grant,
+    undefined,
+  );
 });

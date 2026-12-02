@@ -292,7 +292,9 @@ test("browser resumption shares evidence through authenticated generation, not b
     new URL("../../src/routes/api/browser/preview/$sessionId.ts", import.meta.url),
     "utf8",
   );
-  assert.ok(chat.indexOf("acquireGeneration({") < chat.indexOf("return readChatBrowserResumePage("));
+  assert.ok(
+    chat.indexOf("acquireGeneration({") < chat.indexOf("return readChatBrowserResumePage("),
+  );
   assert.match(server, /live.descriptor.chatId !== chatId/);
   assert.match(server, /current.takeover = false;\s*current.controls.abort\(\)/);
   assert.doesNotMatch(route, /readChatBrowserResumePage|parseCloudBrowserRelayAction/);

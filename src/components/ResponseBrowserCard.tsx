@@ -228,7 +228,9 @@ export function ResponseBrowserCard({
             ownerId={ownerId}
             description={activity?.label ?? "Cloud Browser"}
             onResume={
-              chatId && onResumeBrowser ? (followLinks) => onResumeBrowser(browser.sessionId, followLinks) : undefined
+              chatId && onResumeBrowser
+                ? (followLinks) => onResumeBrowser(browser.sessionId, followLinks)
+                : undefined
             }
             onClose={() => setOpenSession(null)}
             onCloseAutoFocus={(event) => {

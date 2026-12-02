@@ -379,7 +379,9 @@ function ReconcileUsage({
         {labelText(usage.state)} usage · {usage.request_id}
       </summary>
       {pending ? (
-        <p>Waiting for provider settlement. A reserved request cannot be reconciled for 24 hours.</p>
+        <p>
+          Waiting for provider settlement. A reserved request cannot be reconciled for 24 hours.
+        </p>
       ) : (
         <form
           className="grid gap-2"
@@ -390,7 +392,9 @@ function ReconcileUsage({
               featureKeys.some((metric) => !featureUnits[metric]) ||
               !cost ||
               evidence.trim().length < 10 ||
-              !window.confirm("Record these provider-verified usage amounts for this invoice period?")
+              !window.confirm(
+                "Record these provider-verified usage amounts for this invoice period?",
+              )
             )
               return;
             submit({
@@ -400,7 +404,11 @@ function ReconcileUsage({
               costMicros: Number(cost),
               evidence: evidence.trim(),
               ...(featureKeys.length
-                ? { featureUnits: Object.fromEntries(featureKeys.map((metric) => [metric, Number(featureUnits[metric])])) }
+                ? {
+                    featureUnits: Object.fromEntries(
+                      featureKeys.map((metric) => [metric, Number(featureUnits[metric])]),
+                    ),
+                  }
                 : {}),
             });
           }}
@@ -453,13 +461,25 @@ function ReconcileUsage({
           )}
           <label>
             Provider cost in microdollars (reserved: {usage.cost_micros})
-            <Input type="number" required min={0} max={usage.cost_micros} step={1} value={cost}
-              onChange={(event) => setCost(event.target.value)} />
+            <Input
+              type="number"
+              required
+              min={0}
+              max={usage.cost_micros}
+              step={1}
+              value={cost}
+              onChange={(event) => setCost(event.target.value)}
+            />
           </label>
           <label>
             Provider receipt reference and reconciliation evidence
-            <Textarea required minLength={10} maxLength={2500} value={evidence}
-              onChange={(event) => setEvidence(event.target.value)} />
+            <Textarea
+              required
+              minLength={10}
+              maxLength={2500}
+              value={evidence}
+              onChange={(event) => setEvidence(event.target.value)}
+            />
           </label>
           <Button type="submit" variant="outline" disabled={busy}>
             Reconcile verified usage
@@ -829,19 +849,23 @@ function SalesDesk({ owner }: { owner: string }) {
                         Finalize invoice for manual payment
                       </Button>
                     )}
-                    {period.stripe_send_accepted_at && (
-                      <span>Invoice send accepted by Stripe</span>
-                    )}
+                    {period.stripe_send_accepted_at && <span>Invoice send accepted by Stripe</span>}
                     {period.stripe_invoice_status === "open" && !period.stripe_send_accepted_at && (
                       <Button
                         variant="outline"
                         disabled={busy}
                         onClick={() => {
-                          if (window.confirm("Send this finalized invoice to the customer for manual payment?"))
+                          if (
+                            window.confirm(
+                              "Send this finalized invoice to the customer for manual payment?",
+                            )
+                          )
                             void mutate("send_overage_invoice", period.id);
                         }}
                       >
-                        {period.invoice_send_requested_at ? "Retry invoice delivery" : "Send invoice"}
+                        {period.invoice_send_requested_at
+                          ? "Retry invoice delivery"
+                          : "Send invoice"}
                       </Button>
                     )}
                     {detail.unresolvedUsage
@@ -851,7 +875,9 @@ function SalesDesk({ owner }: { owner: string }) {
                           <ReconcileUsage
                             usage={usage}
                             busy={busy}
-                            submit={(value) => void mutate("reconcile_overage_usage", period.id, value)}
+                            submit={(value) =>
+                              void mutate("reconcile_overage_usage", period.id, value)
+                            }
                           />
                         </div>
                       ))}
@@ -860,7 +886,9 @@ function SalesDesk({ owner }: { owner: string }) {
                         variant="outline"
                         disabled={
                           busy ||
-                          detail.unresolvedUsage?.some((usage) => usage.overage_period_id === period.id)
+                          detail.unresolvedUsage?.some(
+                            (usage) => usage.overage_period_id === period.id,
+                          )
                         }
                         onClick={() => void mutate("draft_overage_invoice", period.id)}
                       >
@@ -1206,8 +1234,8 @@ function PlanFields({
       <fieldset className="space-y-2">
         <legend className="font-medium">Additional usage charges</legend>
         <p className="text-sm text-muted-foreground">
-          Verified usage above each included monthly allowance is rounded up to the next unit.
-          All usage charges share the negotiated spending cap and invoice due date.
+          Verified usage above each included monthly allowance is rounded up to the next unit. All
+          usage charges share the negotiated spending cap and invoice due date.
         </p>
         {plan.overages.map((overage, index) => {
           const revise = (value: Partial<typeof overage>) =>
@@ -1233,7 +1261,9 @@ function PlanFields({
                     <option
                       key={metric}
                       value={metric}
-                      disabled={plan.overages.some((rate, i) => i !== index && rate.allowance === metric)}
+                      disabled={plan.overages.some(
+                        (rate, i) => i !== index && rate.allowance === metric,
+                      )}
                     >
                       {labelText(metric)}
                     </option>

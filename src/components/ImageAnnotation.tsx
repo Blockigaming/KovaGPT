@@ -113,7 +113,12 @@ export function ImageAnnotation({
           {removing ? "Removing…" : "Remove background"}
         </button>
         {cutout && (
-          <button type="button" className="kova-preview-action" disabled={removing || saving} onClick={() => setCutout(null)}>
+          <button
+            type="button"
+            className="kova-preview-action"
+            disabled={removing || saving}
+            onClick={() => setCutout(null)}
+          >
             Restore background
           </button>
         )}
@@ -281,8 +286,15 @@ export function ImageAnnotation({
                     height="100"
                   >
                     <rect width="100" height="100" fill="white" />
-                    {stroke.points.every(({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y) ? (
-                      <circle cx={stroke.points[0].x} cy={stroke.points[0].y} r={stroke.width / 2} fill="black" />
+                    {stroke.points.every(
+                      ({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y,
+                    ) ? (
+                      <circle
+                        cx={stroke.points[0].x}
+                        cy={stroke.points[0].y}
+                        r={stroke.width / 2}
+                        fill="black"
+                      />
                     ) : (
                       <path
                         d={strokePath(stroke.points)}
@@ -304,8 +316,15 @@ export function ImageAnnotation({
               ) : (
                 <g>
                   {image}
-                  {stroke.points.every(({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y) ? (
-                    <circle cx={stroke.points[0].x} cy={stroke.points[0].y} r={stroke.width / 2} fill={stroke.color} />
+                  {stroke.points.every(
+                    ({ x, y }) => x === stroke.points[0].x && y === stroke.points[0].y,
+                  ) ? (
+                    <circle
+                      cx={stroke.points[0].x}
+                      cy={stroke.points[0].y}
+                      r={stroke.width / 2}
+                      fill={stroke.color}
+                    />
                   ) : (
                     <path
                       d={strokePath(stroke.points)}

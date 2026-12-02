@@ -243,7 +243,10 @@ export function CloudBrowserTakeover({
       ) : frame && holding ? (
         <>
           {identityRedirect && (
-            <section className="space-y-2 border-b p-3 text-sm" aria-label="Review sign-in destination">
+            <section
+              className="space-y-2 border-b p-3 text-sm"
+              aria-label="Review sign-in destination"
+            >
               <p className="font-medium">This website wants to continue on another origin.</p>
               <p className="break-all font-mono">{identityRedirect.origin}</p>
               <p className="text-muted-foreground">
@@ -308,7 +311,9 @@ export function CloudBrowserTakeover({
                 type="button"
                 aria-label="New tab"
                 title="Open another tab on this site"
-                disabled={navigating || Boolean(identityRedirect) || tabIds.length >= cloudBrowserTabLimit}
+                disabled={
+                  navigating || Boolean(identityRedirect) || tabIds.length >= cloudBrowserTabLimit
+                }
                 onClick={() => void navigate({ kind: "new-tab" })}
               >
                 <Plus aria-hidden="true" />
@@ -381,14 +386,23 @@ export function CloudBrowserTakeover({
           {onResume && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
               <p className="text-muted-foreground">
-                Share the current page's visible text with Kova to continue your request.
-                Finish signing in first.
+                Share the current page's visible text with Kova to continue your request. Finish
+                signing in first.
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" disabled={navigating || Boolean(identityRedirect)} onClick={() => resume(false)}>
+                <Button
+                  type="button"
+                  disabled={navigating || Boolean(identityRedirect)}
+                  onClick={() => resume(false)}
+                >
                   Share page and continue
                 </Button>
-                <Button type="button" variant="outline" disabled={navigating || Boolean(identityRedirect)} onClick={() => resume(true)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={navigating || Boolean(identityRedirect)}
+                  onClick={() => resume(true)}
+                >
                   Share page and allow up to 3 same-site links
                 </Button>
               </div>

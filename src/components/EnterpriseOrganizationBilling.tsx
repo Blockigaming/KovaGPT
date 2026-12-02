@@ -78,11 +78,17 @@ export function EnterpriseOrganizationBilling({
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-muted-foreground">Contract price</dt>
-              <dd>{money(summary.amountCents, summary.currency)} / {summary.interval}</dd>
+              <dd>
+                {money(summary.amountCents, summary.currency)} / {summary.interval}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Current contract through</dt>
-              <dd>{summary.validUntil ? new Date(summary.validUntil).toLocaleDateString() : "No recorded end date"}</dd>
+              <dd>
+                {summary.validUntil
+                  ? new Date(summary.validUntil).toLocaleDateString()
+                  : "No recorded end date"}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Monthly included API credits</dt>
@@ -116,7 +122,9 @@ export function EnterpriseOrganizationBilling({
                 <tbody className="divide-y">
                   {summary.overages.map((period) => (
                     <tr key={period.periodEnd}>
-                      <td className="py-2 pr-4">{new Date(period.periodEnd).toLocaleDateString()}</td>
+                      <td className="py-2 pr-4">
+                        {new Date(period.periodEnd).toLocaleDateString()}
+                      </td>
                       <td className="py-2 pr-4">
                         {period.amountCents === null
                           ? "Not finalized"
@@ -126,7 +134,11 @@ export function EnterpriseOrganizationBilling({
                             {Object.entries(period.breakdown).map(([metric, item]) => (
                               <div key={metric}>
                                 <dt>{metric.replace(/([A-Z])/g, " $1")}</dt>
-                                <dd>{item.used.toLocaleString()} used / {item.included.toLocaleString()} included · {money(item.chargeCents, "usd")}</dd>
+                                <dd>
+                                  {item.used.toLocaleString()} used /{" "}
+                                  {item.included.toLocaleString()} included ·{" "}
+                                  {money(item.chargeCents, "usd")}
+                                </dd>
                               </div>
                             ))}
                           </dl>

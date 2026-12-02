@@ -1,28 +1,28 @@
 // Pure invoice binding and payment-period checks. Never performs Stripe writes.
 function idOf(value) {
-  return typeof value === "string" ? value : value?.id ?? null;
+  return typeof value === "string" ? value : (value?.id ?? null);
 }
 
 export function overageInvoiceMatches(invoice, period, environment) {
   const line = invoice?.lines?.data?.[0];
   return Boolean(
     invoice &&
-      period &&
-      invoice.id === period.stripe_invoice_id &&
-      invoice.metadata?.kovaEnterpriseOveragePeriod === period.id &&
-      invoice.metadata?.kovaEnterpriseRequest === period.request_id &&
-      idOf(invoice.customer) === period.stripe_customer_id &&
-      invoice.livemode === (environment === "live") &&
-      period.stripe_environment === environment &&
-      invoice.currency === "usd" &&
-      invoice.collection_method === "send_invoice" &&
-      invoice.total === period.invoice_amount_cents &&
-      Number.isSafeInteger(period.invoice_amount_cents) &&
-      period.invoice_amount_cents > 0 &&
-      invoice.lines?.has_more === false &&
-      invoice.lines.data.length === 1 &&
-      line?.metadata?.kovaEnterpriseOveragePeriod === period.id &&
-      line.amount === period.invoice_amount_cents,
+    period &&
+    invoice.id === period.stripe_invoice_id &&
+    invoice.metadata?.kovaEnterpriseOveragePeriod === period.id &&
+    invoice.metadata?.kovaEnterpriseRequest === period.request_id &&
+    idOf(invoice.customer) === period.stripe_customer_id &&
+    invoice.livemode === (environment === "live") &&
+    period.stripe_environment === environment &&
+    invoice.currency === "usd" &&
+    invoice.collection_method === "send_invoice" &&
+    invoice.total === period.invoice_amount_cents &&
+    Number.isSafeInteger(period.invoice_amount_cents) &&
+    period.invoice_amount_cents > 0 &&
+    invoice.lines?.has_more === false &&
+    invoice.lines.data.length === 1 &&
+    line?.metadata?.kovaEnterpriseOveragePeriod === period.id &&
+    line.amount === period.invoice_amount_cents,
   );
 }
 

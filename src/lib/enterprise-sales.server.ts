@@ -19,7 +19,10 @@ import {
   overageSendAllowed,
   paidEnterprisePeriod,
 } from "./enterprise-invoice-policy.mjs";
-import { enterpriseBillingAllowed, type EnterpriseBillingSummary } from "./enterprise-billing-access";
+import {
+  enterpriseBillingAllowed,
+  type EnterpriseBillingSummary,
+} from "./enterprise-billing-access";
 
 const responses = () => loose(supabaseAdmin);
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu;
@@ -262,10 +265,7 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
   if (invoice.status !== "draft") {
     if (!overageInvoiceMatches(invoice, { ...period, stripe_invoice_id: invoice.id }, environment))
       throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
-    const prior =
-      invoice.status === "open"
-        ? ["draft", "open"]
-        : ["draft", "open", invoice.status];
+    const prior = invoice.status === "open" ? ["draft", "open"] : ["draft", "open", invoice.status];
     const saved = await responses()
       .from("enterprise_overage_periods")
       .update({ stripe_invoice_status: invoice.status })
@@ -387,8 +387,7 @@ async function sendOverageInvoice(requestId: string, periodId: string) {
     if (claim.data) period = claim.data;
     else {
       const current = await readPeriod();
-      if (current.error || !current.data)
-        throw statusError(503, "enterprise_overage_unavailable");
+      if (current.error || !current.data) throw statusError(503, "enterprise_overage_unavailable");
       period = current.data;
     }
   }
@@ -423,8 +422,7 @@ async function sendOverageInvoice(requestId: string, periodId: string) {
 }
 
 async function readOrganizationBilling(request: Request, organizationId: string) {
-  if (request.method !== "GET")
-    return reply({ error: "enterprise_billing_read_only" }, 405);
+  if (request.method !== "GET") return reply({ error: "enterprise_billing_read_only" }, 405);
   const caller = await requireVerifiedUser(request);
   if (caller instanceof Response) return caller;
   const allowance = await consumeApplicationRateLimit({
@@ -434,10 +432,7 @@ async function readOrganizationBilling(request: Request, organizationId: string)
     windowSeconds: 60,
   });
   if (!allowance.allowed)
-    return reply(
-      { error: "enterprise_rate_limited" },
-      allowance.status === "limited" ? 429 : 503,
-    );
+    return reply({ error: "enterprise_rate_limited" }, allowance.status === "limited" ? 429 : 503);
 
   const db = loose(caller.supabaseAdmin);
   const readScope = () =>
@@ -476,21 +471,21 @@ async function readOrganizationBilling(request: Request, organizationId: string)
 
   const sale = await db
     .from("kova_enterprise_sales")
-    .select("request_id,proposal_id,accepted_owner,state,amount_cents,stripe_environment,stripe_customer_id,stripe_subscription_id")
+    .select(
+      "request_id,proposal_id,accepted_owner,state,amount_cents,stripe_environment,stripe_customer_id,stripe_subscription_id",
+    )
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (sale.error) throw statusError(503, "enterprise_billing_unavailable");
   const row = sale.data;
-  if (
-    !row ||
-    row.state !== "active" ||
-    row.amount_cents !== enterprisePrice(plan.data)
-  )
+  if (!row || row.state !== "active" || row.amount_cents !== enterprisePrice(plan.data))
     throw statusError(409, "enterprise_billing_unavailable");
 
   const history = await db
     .from("enterprise_overage_periods")
-    .select("period_end,invoice_amount_cents,stripe_invoice_status,stripe_paid_at,invoice_breakdown")
+    .select(
+      "period_end,invoice_amount_cents,stripe_invoice_status,stripe_paid_at,invoice_breakdown",
+    )
     .eq("organization_id", organizationId)
     .eq("request_id", row.request_id)
     .lte("period_end", new Date().toISOString())
@@ -528,19 +523,21 @@ async function readOrganizationBilling(request: Request, organizationId: string)
     // Existing quote route verifies the original purchaser and email again.
     portalProposal: purchaser ? row.proposal_id : null,
     environment: row.stripe_environment,
-    overages: (history.data ?? []).map((period: {
-      period_end: string;
-      invoice_amount_cents: number | null;
-      stripe_invoice_status: EnterpriseBillingSummary["overages"][number]["status"];
-      stripe_paid_at: string | null;
-      invoice_breakdown: EnterpriseBillingSummary["overages"][number]["breakdown"];
-    }) => ({
-      periodEnd: period.period_end,
-      amountCents: period.invoice_amount_cents,
-      status: period.stripe_invoice_status,
-      paidAt: period.stripe_paid_at,
-      breakdown: period.invoice_breakdown,
-    })),
+    overages: (history.data ?? []).map(
+      (period: {
+        period_end: string;
+        invoice_amount_cents: number | null;
+        stripe_invoice_status: EnterpriseBillingSummary["overages"][number]["status"];
+        stripe_paid_at: string | null;
+        invoice_breakdown: EnterpriseBillingSummary["overages"][number]["breakdown"];
+      }) => ({
+        periodEnd: period.period_end,
+        amountCents: period.invoice_amount_cents,
+        status: period.stripe_invoice_status,
+        paidAt: period.stripe_paid_at,
+        breakdown: period.invoice_breakdown,
+      }),
+    ),
   };
   return reply(summary);
 }
@@ -553,7 +550,8 @@ export async function handleEnterpriseSales(request: Request) {
   if (
     (proposal && !uuid.test(proposal)) ||
     (requestId && !uuid.test(requestId)) ||
-    (organizationId !== null && (!uuid.test(organizationId) || proposal !== null || requestId !== null))
+    (organizationId !== null &&
+      (!uuid.test(organizationId) || proposal !== null || requestId !== null))
   )
     return reply({ error: "enterprise_invalid_identifier" }, 400);
   if (request.method === "POST" && isCrossSiteMutation(request))
@@ -646,7 +644,9 @@ export async function handleEnterpriseSales(request: Request) {
         const unresolved = periodIds.length
           ? await responses()
               .from("enterprise_workspace_usage")
-              .select("request_id,overage_period_id,state,input_tokens,output_tokens,cost_micros,created_at,feature_units")
+              .select(
+                "request_id,overage_period_id,state,input_tokens,output_tokens,cost_micros,created_at,feature_units",
+              )
               .in("overage_period_id", periodIds)
               .in("state", ["reserved", "uncertain"])
               .order("created_at", { ascending: true })
@@ -727,7 +727,8 @@ export async function handleEnterpriseSales(request: Request) {
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
     if (action === "reconcile_overage_usage") {
-      const { periodId, usageId, inputTokens, outputTokens, costMicros, evidence, featureUnits } = body;
+      const { periodId, usageId, inputTokens, outputTokens, costMicros, evidence, featureUnits } =
+        body;
       if (
         typeof periodId !== "string" ||
         !uuid.test(periodId) ||
@@ -749,10 +750,16 @@ export async function handleEnterpriseSales(request: Request) {
         evidence.trim().length < 10 ||
         evidence.trim().length > 2500 ||
         (featureUnits !== undefined &&
-          (!featureUnits || typeof featureUnits !== "object" || Array.isArray(featureUnits) ||
+          (!featureUnits ||
+            typeof featureUnits !== "object" ||
+            Array.isArray(featureUnits) ||
             Object.keys(featureUnits).length > 2 ||
-            Object.values(featureUnits).some((value) =>
-              typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 1_000_000_000_000,
+            Object.values(featureUnits).some(
+              (value) =>
+                typeof value !== "number" ||
+                !Number.isSafeInteger(value) ||
+                value < 0 ||
+                value > 1_000_000_000_000,
             )))
       )
         return reply({ error: "enterprise_reconciliation_invalid" }, 400);

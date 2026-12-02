@@ -127,19 +127,27 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
     { code: "54000" },
   );
   await assert.rejects(
-    db.query(
-      "update enterprise_workspace_resources set organization_id=$2 where id=$1",
-      [resource.id, otherOrg],
-    ),
+    db.query("update enterprise_workspace_resources set organization_id=$2 where id=$1", [
+      resource.id,
+      otherOrg,
+    ]),
     { code: "42501" },
   );
-  await db.query(
-    "delete from enterprise_workspace_resources where organization_id=$1 and id<>$2",
-    [org, resource.id],
-  );
+  await db.query("delete from enterprise_workspace_resources where organization_id=$1 and id<>$2", [
+    org,
+    resource.id,
+  ]);
   assert.equal((await access(owner, org, "list")).textStorageBytes, originalBytes);
 
-  await db.exec(readFileSync(new URL("../../supabase/migrations/20261124103000_enterprise_usage_policy.sql", import.meta.url), "utf8"));
+  await db.exec(
+    readFileSync(
+      new URL(
+        "../../supabase/migrations/20261124103000_enterprise_usage_policy.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   await db.exec(`
     create table public.kova_enterprise_sales (
       request_id uuid primary key, organization_id uuid, state text, accepted_owner uuid, plan jsonb,
@@ -149,23 +157,39 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
       request_id uuid, action text, actor uuid, private_note text
     );
   `);
-  await db.exec(readFileSync(new URL("../../supabase/migrations/20261202164000_enterprise_workspace_overages.sql", import.meta.url), "utf8"));
-  const uploadId = "33000000-0000-4000-8000-000000000001";
-  const upload = (actor, id = uploadId) => db.query(
-    "select upload_enterprise_workspace_text($1,$2,$3,'knowledge','x',$4) as value",
-    [actor,org,id,"\u00e9"],
+  await db.exec(
+    readFileSync(
+      new URL(
+        "../../supabase/migrations/20261202164000_enterprise_workspace_overages.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
   );
-  await assert.rejects(upload(owner), {code:"42501"});
-  await db.query("update enterprise_workspace_contracts set plan=jsonb_set(jsonb_set(plan,'{entitlements,features,fileUploads}','true'),'{entitlements,limits}',$2::jsonb) where organization_id=$1", [org,JSON.stringify({storageBytes:originalBytes+4,uploadCount:1,uploadBytes:2})]);
-  await assert.rejects(upload(member), {code:"42501"});
+  const uploadId = "33000000-0000-4000-8000-000000000001";
+  const upload = (actor, id = uploadId) =>
+    db.query("select upload_enterprise_workspace_text($1,$2,$3,'knowledge','x',$4) as value", [
+      actor,
+      org,
+      id,
+      "\u00e9",
+    ]);
+  await assert.rejects(upload(owner), { code: "42501" });
+  await db.query(
+    "update enterprise_workspace_contracts set plan=jsonb_set(jsonb_set(plan,'{entitlements,features,fileUploads}','true'),'{entitlements,limits}',$2::jsonb) where organization_id=$1",
+    [org, JSON.stringify({ storageBytes: originalBytes + 4, uploadCount: 1, uploadBytes: 2 })],
+  );
+  await assert.rejects(upload(member), { code: "42501" });
   const uploaded = (await upload(owner)).rows[0].value;
-  assert.equal((await access(owner,org,"read",uploaded.id)).content,"\u00e9");
-  await assert.rejects(upload(owner),{code:"23505"});
-  await assert.rejects(upload(owner,"33000000-0000-4000-8000-000000000002"),{code:"54000"});
-  const usage=(await db.query("select state,feature_units from enterprise_workspace_usage")).rows;
-  assert.deepEqual(usage,[{state:"settled",feature_units:{uploadCount:1,uploadBytes:2}}]);
-  await access(owner,org,"delete",uploaded.id,uploaded.revision);
-    await assert.rejects(access(otherOwner, org, "read", resource.id), { code: "42501" });
+  assert.equal((await access(owner, org, "read", uploaded.id)).content, "\u00e9");
+  await assert.rejects(upload(owner), { code: "23505" });
+  await assert.rejects(upload(owner, "33000000-0000-4000-8000-000000000002"), { code: "54000" });
+  const usage = (await db.query("select state,feature_units from enterprise_workspace_usage")).rows;
+  assert.deepEqual(usage, [
+    { state: "settled", feature_units: { uploadCount: 1, uploadBytes: 2 } },
+  ]);
+  await access(owner, org, "delete", uploaded.id, uploaded.revision);
+  await assert.rejects(access(otherOwner, org, "read", resource.id), { code: "42501" });
   await assert.rejects(access(otherOwner, otherOrg, "read", resource.id), { code: "P0002" });
   await assert.rejects(access(member, org, "update", resource.id, resource.revision), {
     code: "42501",

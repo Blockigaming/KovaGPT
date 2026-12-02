@@ -95,11 +95,14 @@ async function access(request: Request) {
         .abortSignal(signal);
       if (!uploaded.error && uploaded.data && typeof uploaded.data === "object")
         return json(uploaded.data);
-      if (uploaded.error?.code === "54000" &&
-          uploaded.error.message === "enterprise_allowance_exhausted")
+      if (
+        uploaded.error?.code === "54000" &&
+        uploaded.error.message === "enterprise_allowance_exhausted"
+      )
         return json({ error: "enterprise_upload_allowance_exhausted" }, 429);
       const [status, error] = codes[uploaded.error?.code ?? ""] ?? [
-        503, "enterprise_resource_unavailable",
+        503,
+        "enterprise_resource_unavailable",
       ];
       return json({ error }, status);
     }

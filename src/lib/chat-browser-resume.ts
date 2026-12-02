@@ -77,34 +77,55 @@ export function readableBrowserLink(origin: string, raw: string): string | null 
   try {
     const url = new URL(raw);
     if (
-      url.origin !== origin || url.protocol !== "https:" || url.username || url.password ||
-      url.port || url.search || url.hash || url.href.length > 2048 ||
+      url.origin !== origin ||
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.search ||
+      url.hash ||
+      url.href.length > 2048 ||
       !/^\/[A-Za-z0-9/_.~-]*$/.test(url.pathname) ||
-      /(?:^|[/_.~-])(?:auth|login|logout|log-in|log-out|signin|signout|sign-in|sign-out|oauth2?|authorize|callback|sso|mfa|verify|reset|delete|remove|cancel|unsubscribe|purchase|checkout|payment|submit|confirm|approve|revoke|download|export)(?:[/_.~-]|$)/i.test(url.pathname)
-    ) return null;
+      /(?:^|[/_.~-])(?:auth|login|logout|log-in|log-out|signin|signout|sign-in|sign-out|oauth2?|authorize|callback|sso|mfa|verify|reset|delete|remove|cancel|unsubscribe|purchase|checkout|payment|submit|confirm|approve|revoke|download|export)(?:[/_.~-]|$)/i.test(
+        url.pathname,
+      )
+    )
+      return null;
     return url.href;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Return visible anchors from the actual document, never values from form controls. */
 export function visibleBrowserPageLinks(body: Element): { href: string; label: string }[] {
   const root = body.querySelector("main, [role=main]") ?? body;
   const output: { href: string; label: string }[] = [];
-  for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[href]")).slice(0, 300)) {
-    if (anchor.closest("form,[hidden],[aria-hidden=true],[contenteditable]") || anchor.hasAttribute("download") || !anchor.getClientRects().length) continue;
+  for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[href]")).slice(
+    0,
+    300,
+  )) {
+    if (
+      anchor.closest("form,[hidden],[aria-hidden=true],[contenteditable]") ||
+      anchor.hasAttribute("download") ||
+      !anchor.getClientRects().length
+    )
+      continue;
     let visible = true;
     for (let element: Element | null = anchor; element; element = element.parentElement) {
       const style = getComputedStyle(element);
-      if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") { visible = false; break; }
+      if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") {
+        visible = false;
+        break;
+      }
     }
     if (!visible) continue;
     const label = anchor.innerText.trim().replace(/\s+/g, " ").slice(0, 80);
-    if (label && anchor.href.length <= 2048) output.push({href: anchor.href, label});
+    if (label && anchor.href.length <= 2048) output.push({ href: anchor.href, label });
     if (output.length >= 60) break;
   }
   return output;
 }
-
 
 export type BrowserLinkGrant = {
   turnId: string;
@@ -128,8 +149,13 @@ export function issueBrowserLinkGrant(input: {
   now: number;
 }): { grant?: BrowserLinkGrant; links: { id: string; label: string }[] } {
   const links: { id: string; label: string }[] = [];
-  if (!Number.isInteger(input.remaining) || input.remaining < 1 || input.remaining > 3 ||
-      input.expiresAt <= input.now || new URL(input.source).origin !== input.origin)
+  if (
+    !Number.isInteger(input.remaining) ||
+    input.remaining < 1 ||
+    input.remaining > 3 ||
+    input.expiresAt <= input.now ||
+    new URL(input.source).origin !== input.origin
+  )
     return { links };
   const visited = new Set(input.visited);
   visited.add(input.source);
@@ -148,20 +174,42 @@ export function issueBrowserLinkGrant(input: {
     if (links.length === 12) break;
   }
   return {
-    grant: targets.size ? { turnId: input.turnId, source: input.source,
-      expiresAt: input.expiresAt, remaining: input.remaining, visited, targets } : undefined,
+    grant: targets.size
+      ? {
+          turnId: input.turnId,
+          source: input.source,
+          expiresAt: input.expiresAt,
+          remaining: input.remaining,
+          visited,
+          targets,
+        }
+      : undefined,
     links,
   };
 }
 
 /** Caller discards the original grant before navigating, including on failure. */
 export function consumeBrowserLinkGrant(
-  grant: BrowserLinkGrant | undefined, turnId: string, source: string, id: string, now: number,
+  grant: BrowserLinkGrant | undefined,
+  turnId: string,
+  source: string,
+  id: string,
+  now: number,
 ) {
-  if (!grant || grant.turnId !== turnId || grant.source !== source ||
-      grant.expiresAt <= now || grant.remaining < 1) return null;
+  if (
+    !grant ||
+    grant.turnId !== turnId ||
+    grant.source !== source ||
+    grant.expiresAt <= now ||
+    grant.remaining < 1
+  )
+    return null;
   const target = grant.targets.get(id);
   if (!target || grant.visited.has(target)) return null;
-  return { target, remaining: grant.remaining - 1,
-    expiresAt: grant.expiresAt, visited: new Set([...grant.visited, target]) };
+  return {
+    target,
+    remaining: grant.remaining - 1,
+    expiresAt: grant.expiresAt,
+    visited: new Set([...grant.visited, target]),
+  };
 }
