@@ -9,10 +9,10 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
-  ListOrdered,
+  List,
   Maximize2,
   RefreshCw,
-  WrapText,
+  CornerDownRight,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -273,7 +273,7 @@ export function FilePreviewPane({
             title={t("Line numbers")}
             onClick={() => setNumbers((value) => !value)}
           >
-            <ListOrdered aria-hidden="true" />
+            <List aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -283,7 +283,7 @@ export function FilePreviewPane({
             title={t("Wrap lines")}
             onClick={() => setWrap((value) => !value)}
           >
-            <WrapText aria-hidden="true" />
+            <CornerDownRight aria-hidden="true" />
           </button>
           <button
             type="button"

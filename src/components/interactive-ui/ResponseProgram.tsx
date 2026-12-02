@@ -88,7 +88,7 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
       viewBox={`0 0 ${block.width} ${block.height}`}
       className="block h-auto max-h-[480px] w-full"
     >
-      {commands.map((command, index) => {
+      {commands.map((command) => {
         const color = programColor(command, [
           "var(--kova-message-accent, #3b82f6)",
           "var(--kova-message-accent-secondary, #f97316)",
@@ -96,7 +96,7 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
         const title = <title>{command.label}</title>;
         if (command.kind === "circle") {
           return (
-            <circle key={index} cx={command.x} cy={command.y} r={command.r} fill={color}>
+            <circle key={command.index} cx={command.x} cy={command.y} r={command.r} fill={color}>
               {title}
             </circle>
           );
@@ -104,7 +104,7 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
         if (command.kind === "rectangle") {
           return (
             <rect
-              key={index}
+              key={command.index}
               x={command.x}
               y={command.y}
               width={command.width}
@@ -119,7 +119,7 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
           .map((points) => points.map(([x, y], index) => `${index ? "L" : "M"}${x} ${y}`).join(""))
           .join("");
         return (
-          <path key={index} d={path} stroke={color} strokeWidth={2} fill="none">
+          <path key={command.index} d={path} stroke={color} strokeWidth={2} fill="none">
             {title}
           </path>
         );

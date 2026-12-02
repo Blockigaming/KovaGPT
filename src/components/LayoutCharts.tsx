@@ -1,5 +1,10 @@
 import { Figure, mark, scale } from "./SpecialtyChartFigure";
-import { numberLabel, specialtyChartKeys, type SpecialtyType } from "./specialty-chart-data";
+import {
+  numberLabel,
+  specialtyChartKeys,
+  windBearings,
+  type SpecialtyType,
+} from "./specialty-chart-data";
 import type { ChartSpec } from "./chat-chart-utils";
 
 const LAYOUT_TYPES = [
@@ -223,6 +228,7 @@ function Polar({ spec, colors }: Props) {
   const labels = names(spec);
   const point = type === "polar";
   const radial = type === "radial-bar";
+  const compass = type === "wind-rose" ? windBearings(spec) : null;
   const total = (row: ChartSpec["data"][number]) =>
     keys.reduce((sum, key) => sum + Number(row[key]), 0);
   const maximum = Math.max(1, ...spec.data.map((row) => (point ? Number(row.radius) : total(row))));
@@ -230,8 +236,19 @@ function Polar({ spec, colors }: Props) {
     <Figure name={type.replaceAll("-", " ") + " chart"} height={355}>
       {[0.25, 0.5, 0.75, 1].map((part) => (
         <g key={part}>
-          <circle cx={center[0]} cy={center[1]} r={135 * part} fill="none" stroke="var(--border)" />
-          <text x={center[0] + 6} y={center[1] - 135 * part + 13} fill={ink} fontSize="11">
+          <circle
+            cx={center[0]}
+            cy={center[1]}
+            r={135 * (compass ? Math.sqrt(part) : part)}
+            fill="none"
+            stroke="var(--border)"
+          />
+          <text
+            x={center[0] + 6}
+            y={center[1] - 135 * (compass ? Math.sqrt(part) : part) + 13}
+            fill={ink}
+            fontSize="11"
+          >
             {fmt(part * maximum)}
           </text>
         </g>
@@ -248,8 +265,10 @@ function Polar({ spec, colors }: Props) {
             index,
           );
         }
-        const span = (Math.PI * 2) / spec.data.length;
-        const angle = index * span - Math.PI / 2;
+        const span = compass ? (compass.span * Math.PI) / 180 : (Math.PI * 2) / spec.data.length;
+        const angle = compass
+          ? (compass.bearings[index] * Math.PI) / 180 - Math.PI / 2 - span / 2
+          : index * span - Math.PI / 2;
         const start = radial ? -Math.PI / 2 : angle + Math.min(0.035, span * 0.1);
         const end = radial
           ? start + Math.min(Math.PI * 2 - 0.001, (total(row) / maximum) * Math.PI * 2)

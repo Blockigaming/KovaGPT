@@ -69,6 +69,7 @@ import {
   imageSheetKind,
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
+import { createSearchProgressStream } from "@/lib/ai/search-progress-stream.server";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
 import {
   chatBrowserDestination,
@@ -587,6 +588,11 @@ export const Route = createFileRoute("/api/chat")({
         const requestId = newRequestId();
         const startedAt = Date.now();
         const logContext: SafeLogContext = { requestId, startedAt };
+        const searchProgress =
+          request.headers.get("X-Kova-Search-Progress") === "1"
+            ? createSearchProgressStream(request.signal, requestId, sseEvent)
+            : undefined;
+        if (searchProgress) request = new Request(request, { signal: searchProgress.signal });
         const withRequestId = async (res: Response): Promise<Response> => {
           try {
             const h = new Headers(res.headers);
@@ -1437,17 +1443,22 @@ export const Route = createFileRoute("/api/chat")({
                     wantsNews: NEWS_TRIGGER.test(lastText),
                     signal,
                     requestId,
+                    onStart: !capture && !ingress.voice ? searchProgress?.start : undefined,
                   });
                 };
-                const result = explicitWebSearch
-                  ? await preflight.run("web_search", search, {
-                      required: true,
-                      timeoutMs: 20_000,
-                    })
-                  : await preflight.run("web_search", search, {
-                      required: false,
-                      timeoutMs: 8_000,
-                    });
+                const pendingSearch = explicitWebSearch
+                  ? preflight.run("web_search", search, { timeoutMs: 20_000 })
+                  : preflight.run("web_search", search, { required: false, timeoutMs: 8_000 });
+                const result = await pendingSearch.then(
+                  (value) => {
+                    searchProgress?.complete(value);
+                    return value;
+                  },
+                  (error) => {
+                    searchProgress?.complete(undefined);
+                    throw error;
+                  },
+                );
                 if (explicitWebSearch && result?.status !== "ok")
                   return Response.json(
                     {
@@ -2575,6 +2586,7 @@ export const Route = createFileRoute("/api/chat")({
                           );
                         }
                         for (const a of activityEvents) {
+                          if (searchProgress?.reported && a.tool === "search_web") continue;
                           controller.enqueue(
                             enc.encode(
                               sseEvent({
@@ -3245,6 +3257,7 @@ export const Route = createFileRoute("/api/chat")({
                   controller.enqueue(enc.encode(sseEvent(activityToSseDelta(browserActivity))));
                 }
                 for (const a of activityEvents) {
+                  if (searchProgress?.reported && a.tool === "search_web") continue;
                   controller.enqueue(
                     enc.encode(
                       sseEvent({
@@ -3438,7 +3451,8 @@ export const Route = createFileRoute("/api/chat")({
             preflight.close();
           }
         };
-        return await withRequestId(await run());
+        const pending = run();
+        return await withRequestId(await (searchProgress?.attach(pending) ?? pending));
       },
     },
   },

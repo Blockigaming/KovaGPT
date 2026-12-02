@@ -265,3 +265,21 @@ test("customer journey charts preserve ordered stage scores", async () => {
     { name: "Try", score: 4, details: "Compare options" },
   ]);
 });
+
+test("wind rose bearings use the compass rather than input order", async () => {
+  const { specialtyChartKeys, windBearings } =
+    await import("../../src/components/specialty-chart-data.ts");
+  const spec = parseChartSpec(
+    JSON.stringify({
+      type: "wind-rose",
+      data: [
+        { name: "Southwest", calm: 3 },
+        { name: "N", calm: 4 },
+        { name: "East", angle: 90, calm: 2 },
+      ],
+    }),
+  );
+  assert.ok(spec);
+  assert.deepEqual(windBearings(spec), { bearings: [225, 0, 90], span: 90 });
+  assert.deepEqual(specialtyChartKeys(spec), ["calm"]);
+});

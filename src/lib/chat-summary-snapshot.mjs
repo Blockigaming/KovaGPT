@@ -442,5 +442,6 @@ export function chatRequestHeaders(requestId, messageId) {
     "Content-Type": "application/json",
     "Idempotency-Key": requestId,
     "X-Kova-Assistant-Message-Id": messageId,
+    "X-Kova-Search-Progress": "1",
   };
 }

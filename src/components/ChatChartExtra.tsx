@@ -1183,7 +1183,23 @@ function ThreeD({ spec, type, colors }: Props) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [inspection, setInspection] = useState<string>();
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pointers = useRef(new Map<number, { x: number; y: number; dragging: boolean }>());
+  const plot = useRef<SVGSVGElement>(null);
+  const interactionHint = useId();
+  const inspectedIndex = useRef(-1);
+  useEffect(() => {
+    const element = plot.current;
+    if (!element) return;
+    function wheel(event: WheelEvent) {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      const delta = event.deltaMode === 1 ? event.deltaY * 12 : event.deltaY;
+      const factor = Math.exp(-Math.max(-120, Math.min(120, delta)) / 400);
+      setZoom((previous) => Math.min(3, Math.max(0.5, previous * factor)));
+    }
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, []);
   const zoomId = useId();
   const bufferZoom = (factor: number) =>
     setZoom((previous) => Math.min(3, Math.max(0.5, previous * factor)));
@@ -1357,14 +1373,50 @@ function ThreeD({ spec, type, colors }: Props) {
   }
   return (
     <div dir="ltr" className="kova-chart-extra">
+      <span id={interactionHint} className="sr-only">
+        Arrow keys rotate, Shift plus arrow keys pan, plus and minus zoom, and Enter inspects data
+        points.
+      </span>
       <svg
+        ref={plot}
         viewBox="0 0 620 340"
         className="block h-auto w-full touch-none"
         role="img"
         aria-label={`Interactive 3-D plot: ${type}`}
+        aria-describedby={interactionHint}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const dx = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+          const dy = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+          if (dx || dy) {
+            if (event.shiftKey) {
+              setPan((offset) => ({
+                x: Math.max(-270, Math.min(270, offset.x + dx * 15)),
+                y: Math.max(-140, Math.min(140, offset.y + dy * 15)),
+              }));
+            } else {
+              if (dx) rotate(dx * 0.12);
+              if (dy) setPitch((angle) => Math.max(0, Math.min(1.4, angle + dy * 0.08)));
+            }
+          } else if (["+", "=", "-"].includes(event.key)) {
+            bufferZoom(event.key === "-" ? 1 / 1.2 : 1.2);
+          } else if (event.key === "Enter" && rows.length) {
+            const index = (inspectedIndex.current + 1) % rows.length;
+            inspectedIndex.current = index;
+            const row = rows[index];
+            setInspection(
+              `x ${row.x}, y ${row.y}, z ${row.z}${volume ? `, value ${row.value}` : ""}`,
+            );
+          } else return;
+          event.preventDefault();
+        }}
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (event.button !== 0 || pointers.current.size >= 2) return;
+          pointers.current.set(event.pointerId, {
+            x: event.clientX,
+            y: event.clientY,
+            dragging: false,
+          });
         }}
         onPointerMove={(event) => {
           const previous = pointers.current.get(event.pointerId);
@@ -1376,9 +1428,15 @@ function ThreeD({ spec, type, colors }: Props) {
             pointers.current.delete(event.pointerId);
             return;
           }
-          event.currentTarget.setPointerCapture(event.pointerId);
           const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
-          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (!previous.dragging && !other && Math.hypot(dx, dy) < 5) return;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId))
+            event.currentTarget.setPointerCapture(event.pointerId);
+          pointers.current.set(event.pointerId, {
+            x: event.clientX,
+            y: event.clientY,
+            dragging: true,
+          });
           if (other || event.shiftKey) {
             const scale = 620 / Math.max(1, event.currentTarget.clientWidth);
             const distance = other ? Math.hypot(previous.x - other.x, previous.y - other.y) : 0;
@@ -1393,6 +1451,10 @@ function ThreeD({ spec, type, colors }: Props) {
             rotate(dx * 0.012);
             setPitch((angle) => Math.max(0, Math.min(1.4, angle + dy * 0.01)));
           }
+        }}
+        onPointerLeave={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId))
+            pointers.current.delete(event.pointerId);
         }}
         onPointerUp={(event) => pointers.current.delete(event.pointerId)}
         onPointerCancel={(event) => pointers.current.delete(event.pointerId)}
@@ -1471,6 +1533,7 @@ function ThreeD({ spec, type, colors }: Props) {
             setPitch(0.45);
             setZoom(1);
             setPan({ x: 0, y: 0 });
+            inspectedIndex.current = -1;
             setInspection(undefined);
           }}
         >

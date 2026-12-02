@@ -1,7 +1,7 @@
 import { evaluateInteractiveCalculation, type VisualProgramBlock } from "@/lib/interactive-ui.mjs";
 
 type Point = [number, number];
-type Paint = { label: string; color?: string; palette: 0 | 1 } & (
+type Paint = { index: number; label: string; color?: string; palette: 0 | 1 } & (
   | { kind: "circle"; x: number; y: number; r: number }
   | { kind: "rectangle"; x: number; y: number; width: number; height: number }
   | { kind: "lines"; paths: Point[][] }
@@ -16,6 +16,7 @@ export function drawCommands(block: VisualProgramBlock, values: Record<string, n
   for (const [index, mark] of block.marks.entries()) {
     if (mark.when && !evaluateInteractiveCalculation(mark.when, values)) continue;
     const style = {
+      index,
       color: mark.color,
       label: mark.label,
       palette: index % 2 ? (1 as const) : (0 as const),

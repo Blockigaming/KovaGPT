@@ -1,7 +1,7 @@
 import { FINANCIAL_SPECIALTIES } from "./specialty-chart-data";
 import { useId, useMemo, useRef, useState } from "react";
 import { Copy, Download, Pin, PinOff, RotateCcw, Table2 } from "lucide-react";
-import { serializeChartSvg } from "@/lib/chart-svg-export";
+import { serializeChartSvg, serializeHeatmap } from "@/lib/chart-svg-export";
 import { safeResponseFilename } from "@/lib/response-files.mjs";
 import { useLayout } from "@/hooks/use-mobile";
 import { toast } from "sonner";
@@ -63,7 +63,11 @@ const chartNames = {
 } as const;
 
 const BLUE_ORANGE = ["#3b82f6", "#f97316", "#2563eb", "#fb923c", "#60a5fa", "#c2410c"];
-const DEFAULT_COLORS = ["var(--kova-message-accent, #3b82f6)", ...BLUE_ORANGE.slice(1)];
+const DEFAULT_COLORS = [
+  "var(--kova-message-accent, #3b82f6)",
+  "var(--kova-message-accent-secondary, #f97316)",
+  ...BLUE_ORANGE.slice(2),
+];
 const CHART_PALETTES = {
   blue: BLUE_ORANGE,
   teal: ["#14b8a6", "#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#ef4444"],
@@ -87,7 +91,7 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
       tabIndex={0}
       className="max-h-96 overflow-auto"
     >
-      <table className="w-full text-left text-sm">
+      <table data-chart-heatmap className="w-full text-left text-sm">
         <caption className="sr-only">{spec.title ?? "Chart"} heatmap</caption>
         <thead>
           <tr>
@@ -121,7 +125,7 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
                     title={`${row[xKey] ?? index + 1} · ${key}: ${value ?? "No value"}`}
                     className="border-b border-border/50 p-2 tabular-nums"
                     style={{
-                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 32)}%, var(--background))`,
+                      backgroundColor: `color-mix(in srgb, var(--kova-message-accent, var(--primary)) ${Math.round(ratio * 32)}%, var(--background))`,
                     }}
                   >
                     {typeof value === "number" ? value : "—"}
@@ -222,6 +226,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       "control",
     ].includes(type) &&
     spec.data.every((row) => /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(String(row[xKey] ?? "")));
+  const dateValues = spec.data.map((row) => String(row[xKey] ?? "").slice(0, 10));
+  const chronological = dateValues.every(
+    (date, index) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(Date.parse(date)) &&
+      (index === 0 || date >= dateValues[index - 1]),
+  );
   const financial = ["candlestick", "ohlc", "volume", ...FINANCIAL_SPECIALTIES].includes(type);
   const end = Math.min(rangeEnd ?? spec.data.length - 1, spec.data.length - 1);
   const start = Math.min(rangeStart, end);
@@ -508,10 +519,16 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-          {type !== "heatmap" && (extra || !noCompatibleSeries) && (
+          {(extra || !noCompatibleSeries) && (
             <button
               type="button"
               onClick={() => {
+                const heatmap =
+                  figure.current?.querySelector<HTMLTableElement>("[data-chart-heatmap]");
+                if (heatmap) {
+                  save(serializeHeatmap(heatmap), "image/svg+xml;charset=utf-8", "svg");
+                  return;
+                }
                 const svg = figure.current?.querySelector<SVGSVGElement>(
                   ".kova-chart-layout svg.recharts-surface, .kova-chart-extra svg, :scope > svg, :scope > [role='img'] svg",
                 );
@@ -562,7 +579,70 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               />
               <span>{String(spec.data[end][xKey] ?? end + 1)}</span>
             </label>
+            {chronological && (
+              <div className="flex flex-wrap gap-2">
+                <label className="grid gap-1 text-sm">
+                  Start date
+                  <input
+                    type="date"
+                    min={dateValues[0]}
+                    max={dateValues[end]}
+                    value={dateValues[start]}
+                    className="min-h-10 min-w-0 rounded-md bg-muted px-2"
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (!date) return;
+                      const index = dateValues.findIndex((label) => label >= date);
+                      if (index >= 0) setRangeStart(Math.min(index, end));
+                    }}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  End date
+                  <input
+                    type="date"
+                    min={dateValues[start]}
+                    max={dateValues.at(-1)}
+                    value={dateValues[end]}
+                    className="min-h-10 min-w-0 rounded-md bg-muted px-2"
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (!date) return;
+                      const after = dateValues.findIndex((label) => label > date);
+                      const index = after < 0 ? dateValues.length - 1 : after - 1;
+                      if (index >= 0) setRangeEnd(Math.max(start, index));
+                    }}
+                  />
+                </label>
+              </div>
+            )}
             <div className="flex gap-1">
+              <button
+                type="button"
+                aria-label="Zoom in on range"
+                disabled={end - start < 2}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  const step = Math.max(1, Math.floor((end - start) / 4));
+                  setRangeStart(start + step);
+                  setRangeEnd(end - step);
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out of range"
+                disabled={start === 0 && end === spec.data.length - 1}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  const step = Math.max(1, Math.floor((end - start) / 2));
+                  setRangeStart(Math.max(0, start - step));
+                  setRangeEnd(Math.min(spec.data.length - 1, end + step));
+                }}
+              >
+                −
+              </button>
               <button
                 type="button"
                 aria-label="Pan range earlier"

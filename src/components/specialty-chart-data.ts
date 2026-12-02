@@ -84,11 +84,71 @@ const NUMERIC_PAIR_TYPES = [
   "semilog",
 ];
 
+const COMPASS_BEARINGS = [
+  "N",
+  "NNE",
+  "NE",
+  "ENE",
+  "E",
+  "ESE",
+  "SE",
+  "SSE",
+  "S",
+  "SSW",
+  "SW",
+  "WSW",
+  "W",
+  "WNW",
+  "NW",
+  "NNW",
+];
+const COMPASS_NAMES: Record<string, string> = {
+  NORTH: "N",
+  NORTHEAST: "NE",
+  EAST: "E",
+  SOUTHEAST: "SE",
+  SOUTH: "S",
+  SOUTHWEST: "SW",
+  WEST: "W",
+  NORTHWEST: "NW",
+};
+
+export function windBearings(spec: ChartSpec) {
+  const bearings = spec.data.map((row, index) => {
+    const direction = row.angle ?? row[spec.xKey ?? "name"];
+    const label = String(direction ?? "")
+      .toUpperCase()
+      .replace(/[ -]/g, "");
+    const compass = COMPASS_BEARINGS.indexOf(COMPASS_NAMES[label] ?? label);
+    if (compass >= 0) return compass * 22.5;
+    if (/^\d+(?:\.\d+)?°?$/.test(label)) {
+      const degrees = Number(label.replace("°", ""));
+      if (degrees <= 360) return degrees % 360;
+    }
+    return (index * 360) / spec.data.length;
+  });
+  const sorted = [...new Set(bearings)].sort((a, b) => a - b);
+  const span =
+    sorted.length === 1
+      ? 360
+      : Math.min(
+          ...sorted.map(
+            (angle, index) => (sorted[(index + 1) % sorted.length] - angle + 360) % 360,
+          ),
+        );
+  return { bearings, span };
+}
+
 export function specialtyChartKeys(spec: ChartSpec) {
   const { xKey = "name", data, keys } = spec;
   return keys?.length
     ? keys
-    : Object.keys(data[0]).filter((key) => key !== xKey && typeof data[0][key] === "number");
+    : Object.keys(data[0]).filter(
+        (key) =>
+          key !== xKey &&
+          (spec.type !== "wind-rose" || key !== "angle") &&
+          typeof data[0][key] === "number",
+      );
 }
 
 function numeric(value: unknown): value is number {
@@ -332,4 +392,4 @@ export function drawdown(values: number[]) {
   });
 }
 
-export const SPECIALTY_CHART_INSTRUCTIONS = `More native kova-chart types: dumbbell uses low/high; bullet uses nonnegative value/target/low/high; forest uses low/value/high. Pareto sorts values and computes cumulative percent. Spline, seasonal, moving-average (optional integer window), cumulative-distribution, Lorenz, survival, drawdown, Kagi and stem-and-leaf use xKey and numeric keys; moving-average and distribution transforms use the first key. Supply integer observations for stem-and-leaf and nonnegative values for Lorenz. Control uses value/mean/lower/upper and fan uses value/innerLow/innerHigh/outerLow/outerHigh. For quadrant, frequency-polygon, q-q, p-p, residual, hexbin, regression, log and semilog supply numeric xKey and one numeric y key. For q-q and p-p supply actual quantiles or probabilities. For log use positive x/y, for semilog positive y. Raincloud and swarm take raw observations in each key. Ternary needs three nonnegative keys, parallel-coordinates at least two numeric keys. For semicircular-pie, waffle, pictogram and nested-donut supply nonnegative values; nested-donut also requires each row's group. Gauge takes one value/max row. Renko uses precomputed open/close bricks. Heikin-Ashi transforms raw open/high/low/close. Network, directed-graph, force-directed and arc-diagram use source and target labels with optional value. Packed-bubble, mosaic, marimekko, radial-bar, rose and wind-rose use nonnegative series. UpSet takes sets labels separated by | and an intersection count in value. Polar uses angle in degrees and radius. Dendrogram and circular-dendrogram take complete A/B/C paths in xKey. Venn and Euler use accurate circle layouts with x/y/radius on a 0–100 coordinate system and labels in xKey. Pair-plot takes 2–6 numeric keys; joint-plot takes numeric xKey and one numeric y key. Also accepted: multi-line, cleveland-dot, error-band, box-and-whisker, correlation-matrix, confusion-matrix, adjacency-matrix, clustered-heatmap, cohort, correlogram, spectrogram, conversion-funnel, retention-curve, burnup, burndown, milestone, resource-allocation, roc-curve, precision-recall, waveform, quiver, phase-portrait, undirected-graph, dependency-graph, proportional-symbol, geographic-heatmap, population-pyramid and tornado. For conversion-funnel supply ordered, nonincreasing stage counts. Supply verified values for named matrices, chronological event dates for milestone and numeric start/end or dates for resource-allocation. For population-pyramid and tornado supply two numeric keys. For dot-density-map and cartogram use lat/lon and a nonnegative value key; geographic-flow uses lat/lon/toLat/toLon/value; geographic-contour uses a complete lat/lon/value grid. For customer-journey use ordered name/value rows with optional details. For critical-path and pert use id/name rows with optional dependsOn containing pipe-separated task IDs; critical-path needs duration, pert needs optimistic/likely/pessimistic estimates, all in matching time units. Never invent measurements or finance data.`;
+export const SPECIALTY_CHART_INSTRUCTIONS = `More native kova-chart types: dumbbell uses low/high; bullet uses nonnegative value/target/low/high; forest uses low/value/high. Pareto sorts values and computes cumulative percent. Spline, seasonal, moving-average (optional integer window), cumulative-distribution, Lorenz, survival, drawdown, Kagi and stem-and-leaf use xKey and numeric keys; moving-average and distribution transforms use the first key. Supply integer observations for stem-and-leaf and nonnegative values for Lorenz. Control uses value/mean/lower/upper and fan uses value/innerLow/innerHigh/outerLow/outerHigh. For quadrant, frequency-polygon, q-q, p-p, residual, hexbin, regression, log and semilog supply numeric xKey and one numeric y key. For q-q and p-p supply actual quantiles or probabilities. For log use positive x/y, for semilog positive y. Raincloud and swarm take raw observations in each key. Ternary needs three nonnegative keys, parallel-coordinates at least two numeric keys. For semicircular-pie, waffle, pictogram and nested-donut supply nonnegative values; nested-donut also requires each row's group. Gauge takes one value/max row. Renko uses precomputed open/close bricks. Heikin-Ashi transforms raw open/high/low/close. Network, directed-graph, force-directed and arc-diagram use source and target labels with optional value. Packed-bubble, mosaic, marimekko, radial-bar, rose and wind-rose use nonnegative series. For wind-rose use compass labels (N, NNE, NE, etc.) in xKey or supply angle in degrees. Keys are frequency by speed band. UpSet takes sets labels separated by | and an intersection count in value. Polar uses angle in degrees and radius. Dendrogram and circular-dendrogram take complete A/B/C paths in xKey. Venn and Euler use accurate circle layouts with x/y/radius on a 0–100 coordinate system and labels in xKey. Pair-plot takes 2–6 numeric keys; joint-plot takes numeric xKey and one numeric y key. Also accepted: multi-line, cleveland-dot, error-band, box-and-whisker, correlation-matrix, confusion-matrix, adjacency-matrix, clustered-heatmap, cohort, correlogram, spectrogram, conversion-funnel, retention-curve, burnup, burndown, milestone, resource-allocation, roc-curve, precision-recall, waveform, quiver, phase-portrait, undirected-graph, dependency-graph, proportional-symbol, geographic-heatmap, population-pyramid and tornado. For conversion-funnel supply ordered, nonincreasing stage counts. Supply verified values for named matrices, chronological event dates for milestone and numeric start/end or dates for resource-allocation. For population-pyramid and tornado supply two numeric keys. For dot-density-map and cartogram use lat/lon and a nonnegative value key; geographic-flow uses lat/lon/toLat/toLon/value; geographic-contour uses a complete lat/lon/value grid. For customer-journey use ordered name/value rows with optional details. For critical-path and pert use id/name rows with optional dependsOn containing pipe-separated task IDs; critical-path needs duration, pert needs optimistic/likely/pessimistic estimates, all in matching time units. Never invent measurements or finance data.`;
