@@ -394,53 +394,59 @@ test("transient history failures retry quietly without a reconnect banner", asyn
 });
 
 test("browser sign-in handoff opens the public site in a separate tab", async ({ page }) => {
-  const now = Date.now();
-  const browserReply = (id: string, sessionId: string, expiresAt: number) => ({
-    id,
-    role: "assistant" as const,
-    content: "The site requests sign-in.",
-    activities: [
-      {
-        tool: "browser_interact",
-        label: "Opened example.com",
-        status: "done" as const,
-        browser: {
-          sessionId,
-          observedAt: expiresAt - 300_000,
-          expiresAt,
-          hostname: "example.com",
-          previewPath: `/api/browser/preview/${sessionId}`,
-          requiresSignIn: true,
-          url: "https://example.com/login?device_code=private",
-          tabCount: 1,
-        },
-      },
-    ],
-  });
-  await coreFixture(page, "dark", "free", {
-    preserveStorageOnReload: true,
-    savedMessages: [
-      { id: "browser-prompt-one", role: "user", content: "Open the site in Cloud Browser." },
-      browserReply("browser-active", "00000000-0000-4000-8000-000000000001", now + 180_000),
-      { id: "browser-prompt-two", role: "user", content: "Open it again." },
-      browserReply("browser-expired", "00000000-0000-4000-8000-000000000002", now - 180_000),
-    ],
+  await coreFixture(page, "dark");
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    let uses = 0;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : input;
+      if (new URL(url, window.location.href).pathname !== "/api/chat") return original(input, init);
+      const expired = ++uses > 1;
+      const expiresAt = Date.now() + (expired ? -180_000 : 180_000);
+      const sessionId = `00000000-0000-4000-8000-00000000000${uses}`;
+      const frame = (delta: object) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+      return Promise.resolve(
+        new Response(
+          frame({
+            kind: "activity",
+            activity_id: sessionId,
+            tool: "browser_interact",
+            label: "Opened example.com",
+            status: expired ? "done" : "running",
+            browser: {
+              sessionId,
+              observedAt: expiresAt - 300_000,
+              expiresAt,
+              hostname: "example.com",
+              previewPath: `/api/browser/preview/${sessionId}`,
+              requiresSignIn: true,
+              url: "https://example.com/login?device_code=private",
+              tabCount: 1,
+            },
+          }) +
+            frame({ content: "The site requests sign-in." }) +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+      );
+    };
   });
   await page.goto("/");
   await waitForKovaHydration(page);
-  const sidebar = await revealSidebar(page);
-  await sidebar
-    .getByRole("button", { name: "Open chat Composer review chat", exact: true })
-    .press("Enter");
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await composer.fill("Open the site in Cloud Browser.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
 
-  const active = page.locator('[data-message-id="browser-active"]');
+  const active = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
   await expect(active.getByRole("button", { name: "Open cloud browser" })).toBeVisible();
   const activeLink = active.getByRole("link", { name: "Open example.com in your browser" });
   await expect(activeLink).toHaveAttribute("href", "https://example.com");
   await expect(activeLink).toHaveAttribute("target", "_blank");
   await expect(activeLink).toHaveAttribute("rel", "noopener noreferrer");
 
-  const expired = page.locator('[data-message-id="browser-expired"]');
+  await composer.fill("Open it again.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const expired = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
   await expect(expired.getByText(/Cloud Browser session has ended/)).toBeVisible();
   await expect(expired.getByRole("button", { name: "Open cloud browser" })).toHaveCount(0);
   await expect(
