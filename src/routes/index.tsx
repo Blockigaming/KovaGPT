@@ -22,6 +22,7 @@ import {
   holdNextPrompt,
   settleNextPrompt,
   snapshotNextPrompt,
+  replacementHistory,
   matchesNextPromptDraft,
   type NextPrompt,
   type NextPromptScope,
@@ -2836,21 +2837,15 @@ function KovaGPT() {
         onSendNow={() => {
           const target = inFlightTargetRef.current;
           const next = nextPromptRef.current;
-          if (
-            !target ||
-            next !== visibleNextPrompt ||
-            next.status !== "queued" ||
-            next.waitingFor !== target.assistantMessageId ||
-            !sameNextPromptScope(next.scope, nextPromptScopeRef.current) ||
-            !canSendChatHistory(userKey)
-          )
-            return;
-          const chat = conversations.find((item) => item.id === target.conversationId);
-          if (!chat) return;
-          const history = chat.messages.filter(
-            (message) =>
-              message.id !== target.userMessageId && message.id !== target.assistantMessageId,
+          if (!target || !next || !canSendChatHistory(userKey)) return;
+          const history = replacementHistory(
+            conversations.find((item) => item.id === target.conversationId)?.messages,
+            next,
+            visibleNextPrompt,
+            nextPromptScopeRef.current,
+            target,
           );
+          if (!history) return;
           stop();
           const ready: NextPrompt = { ...next, status: "ready" };
           updateNextPrompt(ready);

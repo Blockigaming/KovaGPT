@@ -128,6 +128,8 @@ export default defineConfig(({ mode }) => {
               path.resolve(configDir, "src/lib/appearance-preferences.mjs").replaceAll("\\", "/")
             )
               return "appearance-preferences";
+            // Share the pure queue state transitions between the chat bundles.
+            if (normalizedId.endsWith("/src/lib/chat-send-next.ts")) return "chat-queue";
             if (!id.includes("node_modules")) return;
             if (
               id.includes("/react-markdown/") ||

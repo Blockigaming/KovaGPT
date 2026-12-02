@@ -154,7 +154,7 @@ export async function readChatImage(src: string, allowed: () => boolean): Promis
   }
 }
 
-async function imageCanvas(blob: Blob, maximumEdge: number): Promise<HTMLCanvasElement> {
+async function imageCanvas(blob: Blob, maximumEdge: number, ratio = 1): Promise<HTMLCanvasElement> {
   const image = new Image();
   const url = URL.createObjectURL(blob);
   try {
@@ -166,7 +166,7 @@ async function imageCanvas(blob: Blob, maximumEdge: number): Promise<HTMLCanvasE
       image.naturalWidth * image.naturalHeight > 16_777_216
     )
       throw new Error("This image is too large to copy or attach.");
-    const scale = Math.min(1, maximumEdge / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(ratio, maximumEdge / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -241,8 +241,9 @@ function clickImageLink(href: string, download?: string) {
   link.remove();
 }
 
-export async function downloadChatImage(src: string, allowed: () => boolean) {
-  const blob = await readChatImage(src, allowed);
+export async function downloadChatImage(src: string, allowed: () => boolean, ratio = 1) {
+  const original = await readChatImage(src, allowed);
+  const blob = ratio === 1 ? original : await pngBlob(await imageCanvas(original, 4096, ratio));
   current(allowed);
   const url = URL.createObjectURL(blob);
   const extension = blob.type === "image/jpeg" ? "jpg" : blob.type.slice(6);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Copy,
   Download,
@@ -49,6 +49,9 @@ export type ChatImageActions = {
   temporary: boolean;
   prepareAdd: () => ChatImageAttachmentHandler;
 };
+const ImageAnnotation = lazy(() =>
+  import("./ImageAnnotation").then(({ ImageAnnotation }) => ({ default: ImageAnnotation })),
+);
 const HIDDEN_CHANGED = "kova:hidden-chat-images-changed";
 const HIDDEN_BASE = "kova-hidden-chat-images";
 function hiddenMarkers(key: string | null): string[] {
@@ -85,6 +88,7 @@ export function ChatImage({
   onHide?: () => void;
   enablePreview?: boolean;
 }) {
+  const [annotating, setAnnotating] = useState(false);
   const fingerprint = useMemo(() => chatImageFingerprint(src), [src]);
   const marker = `${chatImageFingerprint(JSON.stringify([actions?.ownerId, actions?.scope ?? "preview"]))}:${fingerprint}`;
   const key =
@@ -340,6 +344,7 @@ export function ChatImage({
         onOpenChange={(open) => {
           if (!open) {
             setPreviewMarker(null);
+            setAnnotating(false);
             setActualSize(false);
             setSidePanel(false);
             setZoom(null);
@@ -379,6 +384,23 @@ export function ChatImage({
               <Image aria-hidden="true" /> Image
             </span>
             <div className="kova-image-viewer-tools">
+              <select
+                className="kova-preview-action"
+                aria-label="Download resized image"
+                disabled={busy}
+                value=""
+                onChange={(event) => {
+                  const ratio = Number(event.target.value);
+                  if (ratio > 0 && ratio < 1)
+                    void run((allowed) => downloadChatImage(src, allowed, ratio));
+                }}
+              >
+                <option value="">Resize</option>
+                <option value="0.75">Download at 75%</option>
+                <option value="0.5">Download at 50%</option>
+                <option value="0.25">Download at 25%</option>
+              </select>
+
               <select
                 className="kova-preview-action"
                 aria-label="Image zoom"
@@ -426,8 +448,22 @@ export function ChatImage({
               Copy image
             </button>
           </div>
+          <button
+            type="button"
+            className="kova-preview-action self-center"
+            aria-pressed={annotating}
+            onClick={() => setAnnotating((value) => !value)}
+          >
+            {annotating ? "Back to preview" : "Annotate image"}
+          </button>
+          {annotating && (
+            <Suspense fallback={<p role="status">Loading annotation tools…</p>}>
+              <ImageAnnotation key={marker} src={src} alt={alt} />
+            </Suspense>
+          )}
           <div
-            className="kova-preview-image-stage"
+            className={annotating ? "hidden" : "kova-preview-image-stage"}
+            hidden={annotating}
             {...(isMobile ? gestures : {})}
             data-touch-image-viewer={isMobile || undefined}
             data-actual-size={actualSize || undefined}

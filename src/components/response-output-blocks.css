@@ -644,7 +644,10 @@ body .prose-chat .kova-table-scroll:focus-visible {
   }
 }
 
-body:has([data-kova-response-image-view]) [data-slot="dialog-overlay"] {
+body:has(
+    :is([data-kova-response-image-view], .kova-preview-mobile-image[data-attachment-preview="full"])
+  )
+  [data-slot="dialog-overlay"] {
   backdrop-filter: blur(12px);
 }
 
@@ -659,5 +662,18 @@ body:has([data-kova-response-image-view]) [data-slot="dialog-overlay"] {
   }
   .prose-chat :is([role="slider"], input[type="range"]):active {
     filter: brightness(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-kova-motion="reduced"]) [data-interactive-program] svg :is(circle, rect) {
+    transition:
+      cx 120ms ease-out,
+      cy 120ms ease-out,
+      r 120ms ease-out,
+      x 120ms ease-out,
+      y 120ms ease-out,
+      width 120ms ease-out,
+      height 120ms ease-out;
   }
 }

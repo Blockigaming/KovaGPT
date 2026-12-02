@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { png } from "../helpers/image-fixture.mjs";
 import { fixture } from "./actual-app-fixture";
@@ -93,8 +94,26 @@ test("chat attachments open in the workspace preview without downloading", async
   const imagePreview = await checkGeometry("Image preview", false);
   await expect(imagePreview.getByRole("img")).toBeVisible();
   await expect(imagePreview.getByRole("button", { name: "Download image" })).toBeVisible();
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCSS(
+    "backdrop-filter",
+    "blur(12px)",
+  );
+  await imagePreview.getByRole("button", { name: "Annotate image" }).click();
+  const annotation = imagePreview.getByRole("region", { name: "Image annotation" });
+  await annotation.getByRole("button", { name: "Comment", exact: true }).click();
+  await annotation.getByRole("textbox", { name: "Image comment" }).fill("Review this image.");
+  await annotation.getByRole("button", { name: "Add comment" }).click();
+  await expect(annotation.getByText("Review this image.")).toBeVisible();
+  await imagePreview.getByRole("button", { name: "Back to preview" }).click();
+
   if (wide) {
     await expect(imagePreview.getByText("Image", { exact: true })).toBeVisible();
+    const pendingDownload = page.waitForEvent("download");
+    await imagePreview.getByLabel("Download resized image").selectOption("0.5");
+    const downloaded = await pendingDownload;
+    const image = await readFile((await downloaded.path())!);
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([60, 40]);
+
     await imagePreview.getByRole("button", { name: "Open in side panel" }).click();
     await expect(imagePreview).toHaveAttribute("data-attachment-preview", "docked");
   }
