@@ -295,10 +295,12 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
     const link = main.locator('a[href="' + href + '"]').nth(index);
     await hover("link-" + id, link);
     await link.click();
-    await expect.poll(() => {
-      const url = new URL(page.url());
-      return url.pathname + url.hash;
-    }).toBe(href);
+    await expect
+      .poll(() => {
+        const url = new URL(page.url());
+        return url.pathname + url.hash;
+      })
+      .toBe(href);
     await waitForKovaHydration(page);
     const target = href === "/help#support-form" ? page.locator("#support-email") : undefined;
     if (target) await expect(target).toBeVisible();
@@ -917,7 +919,15 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
       12,
       0,
     );
-    const destinations = ["About", "Features", "Learn", "Business", "Pricing", "Download", "Review"];
+    const destinations = [
+      "About",
+      "Features",
+      "Learn",
+      "Business",
+      "Pricing",
+      "Download",
+      "Review",
+    ];
     for (const name of destinations) {
       await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
     }
@@ -1226,8 +1236,9 @@ for (const width of [320, 430, 768, 1023]) {
             bottomHit: hit(bounds.bottom + 4),
             menuVisible: menuBounds.right <= innerWidth && menuBounds.width > 0,
             sameRow:
-              Math.abs((menuBounds.top + menuBounds.bottom) / 2 - (bounds.top + bounds.bottom) / 2) <
-              2,
+              Math.abs(
+                (menuBounds.top + menuBounds.bottom) / 2 - (bounds.top + bounds.bottom) / 2,
+              ) < 2,
           };
         });
         expect(geometry).toMatchObject({
