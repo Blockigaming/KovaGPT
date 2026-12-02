@@ -5,6 +5,8 @@ import { PublicAction } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
 import { OverviewProductDemo, OverviewReplay, overviewExamples as examples, useOverviewAtmosphere } from "./OverviewDemos";
 import "./overview-story.css";
+import "./overview-editorial.css";
+import { OverviewArtwork } from "./OverviewArtwork";
 
 const products = [
   {
@@ -155,11 +157,8 @@ export function ProductOverview() {
     const color = palette[product.visual as keyof typeof palette];
     return (
       <article className="public-product-card" data-product={product.visual} data-overview-atmosphere={color} key={product.name}>
-        <div className="public-product-preview" data-chromatic-stage={product.visual}>
-          <div className="overview-stage-light" aria-hidden="true" />
-          <div className="public-product-window">
-            <OverviewProductDemo product={product.visual} />
-          </div>
+        <div className="public-product-preview">
+          <OverviewArtwork subject={product.visual} />
         </div>
         <div className="public-product-copy">
           <p className="public-product-name">{product.name}</p>
@@ -170,6 +169,12 @@ export function ProductOverview() {
               <PublicAction key={to} to={to} secondary>{label}</PublicAction>
             ))}
           </div>
+          <details className="overview-demo-disclosure">
+            <summary>Try {product.name.toLowerCase()} examples</summary>
+            <div className="public-product-window">
+              <OverviewProductDemo product={product.visual} />
+            </div>
+          </details>
         </div>
       </article>
     );
@@ -181,7 +186,7 @@ export function ProductOverview() {
         id="main-content"
         tabIndex={-1}
         ref={atmosphere}
-        className="public-overview public-overview-story"
+        className="public-overview public-overview-story public-overview-editorial"
         data-overview-motion={motion ? "on" : "off"}
         data-ui-reference="grok-product-overview"
       >
@@ -201,6 +206,11 @@ export function ProductOverview() {
                 </div>
               </div>
             </div>
+            <div className="overview-hero-art">
+              <OverviewArtwork subject="hero" />
+            </div>
+            <details className="overview-example-disclosure">
+              <summary>Try a conversation example</summary>
             <div className="overview-application-stage" data-scenario={selected}>
               <div className="overview-stage-light" aria-hidden="true" />
 
@@ -254,13 +264,14 @@ export function ProductOverview() {
               <span>Explore KovaGPT at your own pace.</span>
               <Button type="button" variant="ghost" aria-pressed={!motion} onClick={() => setMotion((value) => !value)}>{motion ? "Pause visual effects" : "Resume visual effects"}</Button>
             </div>
+            </details>
           </div>
         </div>
 
         <section className="public-use-cases public-product-suite" aria-labelledby="use-cases-title">
           <div className="public-section-heading overview-editorial-heading">
-            <div><p className="overview-chapter-label">Intelligence in action</p><h2 id="use-cases-title">Ideas in motion.</h2></div>
-            <p>Explore the products and capabilities behind your everyday conversations. Try the controls in each example.</p>
+            <div><p className="overview-chapter-label">Intelligence in action</p><h2 id="use-cases-title">Explore what Kova can do.</h2></div>
+            <p>Explore the products and capabilities behind your everyday conversations. Explore a product or open an interactive example.</p>
           </div>
           <div className="public-product-grid public-product-story">
             {products.slice(0, 4).map(renderProduct)}

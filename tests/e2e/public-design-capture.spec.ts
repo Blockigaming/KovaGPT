@@ -1977,9 +1977,9 @@ for (const theme of ["light", "dark"] as const) {
     [1440, 900],
     [390, 844],
   ] as const) {
-    test("Page 009 product overview " + theme + " " + width, async ({ browser }) => {
+    test("Page 010 product overview " + theme + " " + width, async ({ browser }) => {
       test.setTimeout(480_000);
-      const folder = "artifacts/public-design/page-009/" + theme + "-" + width;
+      const folder = "artifacts/public-design/page-010/" + theme + "-" + width;
       await mkdir(folder, { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
@@ -2036,6 +2036,11 @@ for (const theme of ["light", "dark"] as const) {
             await captureHover(page, "header-" + (await link.innerText()), link, capture);
           }
         }
+        await expect(main.locator("#overview-closing-title")).toHaveCSS("font-family", /Kova DM Sans/);
+        await expect(main.locator(".overview-artwork")).toHaveCount(9);
+        await expect(main.locator(".overview-example-disclosure")).not.toHaveAttribute("open", "");
+        await activate(main.locator(".overview-example-disclosure > summary"));
+        await expect(main.locator(".overview-example-disclosure")).toHaveAttribute("open", "");
         const choices = main.getByRole("group", { name: "Choose an example" });
         for (const [label, heading] of [
           ["Write", "Give your idea a voice."],
@@ -2069,6 +2074,16 @@ for (const theme of ["light", "dark"] as const) {
         await expect(replay.getByRole("button", { name: "Replay example", exact: true })).toBeVisible();
         await expect(replay.locator(".kova-response-output")).toBeVisible({ timeout: 10000 });
         await page.emulateMedia({ reducedMotion: "reduce" });
+        const openDemo = async (name: string) => {
+          const disclosure = main.locator('[data-product="' + name + '"] .overview-demo-disclosure');
+          if (!(await disclosure.getAttribute("open"))) {
+            if (!(await disclosure.evaluate((node) => (node as HTMLDetailsElement).open))) {
+              await activate(disclosure.locator("summary"));
+            }
+          }
+          await expect(disclosure).toHaveAttribute("open", "");
+        };
+        await openDemo("models");
         const plot = main.locator('[data-overview-demo="simulation"]');
         await expect(plot.locator("output")).toHaveText("y = 7");
         await plot.locator('input[type="range"]').first().fill("3");
@@ -2076,6 +2091,7 @@ for (const theme of ["light", "dark"] as const) {
         await capture("interactive-plot", plot, "actual-browser", "element");
         await activate(plot.getByRole("button", { name: "Reset", exact: true }));
         await expect(plot.locator("output")).toHaveText("y = 7");
+        await openDemo("research");
         const research = main.locator('[data-overview-demo="research"]');
         await activate(research.locator("summary"));
         await expect(research.getByRole("link", { name: /KovaGPT documentation/ })).toBeVisible();
@@ -2085,6 +2101,7 @@ for (const theme of ["light", "dark"] as const) {
         await activate(research.getByRole("button", { name: "Check answer" }));
         await expect(research.getByText("Correct", { exact: true })).toBeVisible();
         await activate(research.getByRole("button", { name: "Inspect sources" }));
+        await openDemo("create");
         const images = main.locator('[data-overview-demo="images"]');
         await activate(images.getByRole("button", { name: "Watercolor", exact: true }));
         await expect(images.locator(".overview-image-stage img")).toHaveAttribute("alt", /watercolor/i);
@@ -2128,8 +2145,9 @@ for (const theme of ["light", "dark"] as const) {
         const products = main.locator(".public-product-card");
         await expect(products).toHaveCount(8);
         for (const product of await products.all()) {
-          await expect(product.locator("[data-overview-demo]")).toBeVisible();
           const name = await product.getAttribute("data-product");
+          await openDemo(name!);
+          await expect(product.locator("[data-overview-demo]").first()).toBeVisible();
           await capture("product-" + name, product, "actual-browser", "element");
         }
         await capture(
