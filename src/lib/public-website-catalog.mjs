@@ -988,7 +988,7 @@ const resourcePages = [
         "Contact KovaGPT through the published support channel for product questions and asset requests. No customer numbers, funding, awards, or partnerships are asserted here.",
       ),
     ],
-    [link("Contact", "/contact-support"), link("About KovaGPT", "/company")],
+    [link("Contact", "/contact-support"), link("About KovaGPT", "/about")],
   ),
   page(
     "/resources",
@@ -1544,7 +1544,7 @@ export const PUBLIC_WEBSITE_FOOTER = Object.freeze(
     {
       label: "Company",
       links: [
-        ["About", "/company"],
+        ["About", "/about"],
         ["Mission", "/company/mission"],
         ["News", "/company/news"],
         ["Careers", "/company/careers"],

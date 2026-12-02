@@ -2084,10 +2084,20 @@ for (const theme of ["light", "dark"] as const) {
           expect(cardBounds!.x + cardBounds!.width).toBeLessThanOrEqual(width - 23);
           if (width === 390) {
             expect(artBounds!.width).toBeCloseTo(cardBounds!.width, 0);
-            expect(artBounds!.y).toBeLessThan((await card.locator("h3").boundingBox())!.y);
+            const heading = card.locator(".public-product-copy > h3");
+            await expect(heading).toHaveCount(1);
+            expect(artBounds!.y).toBeLessThan((await heading.boundingBox())!.y);
           }
+          // Check the visible editorial copy, not the hidden contents of the
+          // separate interactive examples (whose behavior is exercised below).
+          await expect(card.locator(".overview-demo-disclosure")).not.toHaveAttribute(
+            "open",
+            "",
+          );
           const overflow = await card
-            .locator(".public-product-copy :is(h3,p,a,summary)")
+            .locator(
+              ".public-product-copy > :is(h3,p), .public-product-links > a, .overview-demo-disclosure > summary",
+            )
             .evaluateAll((nodes) =>
               nodes.flatMap((node) => {
                 const box = node.getBoundingClientRect();
@@ -2137,7 +2147,7 @@ for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ reducedMotion: "no-preference" });
         const rail = main.locator(".public-product-gallery");
         // Normal-motion scrolling must not mask or translate editorial text.
-        for (const heading of await story.locator("h3").all()) {
+        for (const heading of await story.locator(".public-product-copy > h3").all()) {
           for (const offset of [height - 20, height / 2, 160]) {
             await heading.evaluate((node, y) => {
               window.scrollTo(0, node.getBoundingClientRect().top + scrollY - y);

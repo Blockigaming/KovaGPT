@@ -27,9 +27,9 @@ const e2eUser = {
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(!projects.has(testInfo.project.name));
   await page.addInitScript(
-    ({ storageKeyPatternSource, observedStorageKey, user }) => {
+    ({ storageKeyPatternSource, observedStorageKey, user, theme }) => {
       localStorage.clear();
-      localStorage.setItem("kova-theme-mode", "light");
+      localStorage.setItem("kova-theme-mode", theme);
       if (new URLSearchParams(location.search).get("e2e-settings-auth") !== "1") return;
 
       const base64Url = (value: unknown) =>
@@ -68,6 +68,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       storageKeyPatternSource: supabaseAuthStorageKeyPattern.source,
       observedStorageKey: observedAuthStorageKey,
       user: e2eUser,
+      theme: testInfo.title.endsWith("in dark mode") ? "dark" : "light",
     },
   );
 });
@@ -98,28 +99,34 @@ async function mockAuthenticatedBackend(page: Page) {
   return mockedBackendOrigins;
 }
 
-test("guest Settings URLs require an account with a consistent first-paint surface", async ({
-  page,
-}) => {
-  await page.goto("/settings/appearance", { waitUntil: "domcontentloaded" });
-  await waitForKovaHydration(page);
-  const surface = page.locator(".public-website");
-  await expect(surface).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Continue with email", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveCount(0);
-  const frames = await surface.evaluate(async (node) => {
-    const colors: string[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      colors.push(getComputedStyle(node).backgroundColor);
-    }
-    return colors;
+// Page 008 explicitly honors the selected theme on the shared guest entry.
+// Exercise both themes instead of requiring a dark surface even in light mode.
+for (const theme of ["light", "dark"] as const) {
+  test(`guest Settings URLs require an account with a consistent first-paint surface in ${theme} mode`, async ({
+    page,
+  }) => {
+    await page.goto("/settings/appearance", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const surface = page.locator(".public-website");
+    await expect(surface).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with email", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveCount(0);
+    const frames = await surface.evaluate(async (node) => {
+      const colors: string[] = [];
+      for (let i = 0; i < 12; i += 1) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        colors.push(getComputedStyle(node).backgroundColor);
+      }
+      return colors;
+    });
+    expect(frames).toHaveLength(12);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+    const expected = theme === "dark" ? "rgb(25, 25, 25)" : "rgb(255, 255, 255)";
+    expect(new Set(frames)).toEqual(new Set([expected]));
   });
-  expect(frames).toHaveLength(12);
-  expect(new Set(frames)).toEqual(new Set(["rgb(25, 25, 25)"]));
-});
+}
 
 test("signed-in mobile settings list keeps every option at least 44px tall", async ({
   page,

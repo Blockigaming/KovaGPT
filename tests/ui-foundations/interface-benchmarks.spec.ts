@@ -17,10 +17,10 @@ for (const width of [390, 1440]) {
         "font-family",
         /Kova DM Sans/,
       );
-      await expect(page.locator('a[href="/overview"]').first()).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      // Overview is a separate page, not the About navigation destination.
+      const aboutHeader = page.locator('.kova-public-desktop-links a[href="/about"]');
+      await expect(aboutHeader).toHaveCount(1);
+      await expect(aboutHeader).not.toHaveAttribute("aria-current", "page");
       const headingColor = await hero.evaluate((el) => getComputedStyle(el).color);
       await expect(page.locator(".overview-hero-heading .public-action").first()).toHaveCSS(
         "background-color",
@@ -89,10 +89,7 @@ for (const width of [390, 1440]) {
       );
       await page.getByRole("link", { name: "Products", exact: true }).click();
       await expect(hero).toBeVisible();
-      await expect(page.locator('a[href="/overview"]').first()).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      await expect(aboutHeader).not.toHaveAttribute("aria-current", "page");
       const openKova = page
         .locator(".overview-hero-heading")
         .getByRole("link", { name: "Open KovaGPT" });
@@ -134,6 +131,15 @@ for (const width of [320, 390, 768, 1440]) {
         /Kova DM Sans/,
       );
       await page.locator(".overview-example-disclosure > summary").click();
+      const artwork = page.locator(".overview-artwork img");
+      await expect(artwork).toHaveCount(8);
+      for (const image of await artwork.all()) {
+        await expect
+          .poll(() =>
+            image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0),
+          )
+          .toBe(true);
+      }
       const choices = page.getByRole("group", { name: "Choose an example" });
       const answer = page.locator("#workflow-example-content");
       for (const [label, heading] of [

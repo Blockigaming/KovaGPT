@@ -136,10 +136,9 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
 
   const menu = page.getByRole("navigation", { name: "Mobile public navigation" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("link", { name: "About", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  const about = menu.getByRole("link", { name: "About", exact: true });
+  await expect(about).toHaveAttribute("href", "/about");
+  await expect(about).not.toHaveAttribute("aria-current", "page");
   await expect(menu.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
 
   await page.keyboard.press("Escape");
@@ -147,6 +146,13 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
 
   await page.getByRole("button", { name: "Open navigation" }).click();
+  await about.click();
+  await expect(page).toHaveURL(/\/about$/);
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "About", level: 1 })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(about).toHaveAttribute("aria-current", "page");
   await menu.getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await expect(menu).toBeHidden();
