@@ -350,19 +350,23 @@ export async function refreshExpiringConnection(
   }
 }
 
-export async function getConnectedToolContext(ownerId: string): Promise<ConnectedToolContext> {
+export async function getConnectedToolContext(
+  ownerId: string,
+  selected?: { accountId: string; providerId: string },
+): Promise<ConnectedToolContext> {
   await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
   const configured = new Set<string>(configuredOAuthProviders().map((provider) => provider.id));
   for (const { id } of configuredKeyProviders()) configured.add(id);
-  const { data, error } = await db
+  const query = db
     .from("integration_linked_accounts")
     .select(accountColumns)
     .eq("owner_id", ownerId)
     .is("workspace_id", null)
     .is("deleted_at", null)
-    .eq("status", "connected")
-    .order("created_at")
-    .limit(100);
+    .eq("status", "connected");
+  const { data, error } = await (selected
+    ? query.eq("id", selected.accountId).eq("provider_id", selected.providerId).limit(1)
+    : query.order("created_at").limit(100));
   if (error) throw new Error("connection_status_unavailable");
   const accounts = (data ?? []) as BoundAccount[];
   let refreshes = 0;
@@ -407,7 +411,9 @@ export async function getConnectedToolContext(ownerId: string): Promise<Connecte
     ];
   });
   // An unavailable GitHub binding must not hide other providers' usable tools.
-  const github = await githubChatTools.getContext(ownerId).catch(() => undefined);
+  const github = selected
+    ? undefined
+    : await githubChatTools.getContext(ownerId).catch(() => undefined);
   return { accounts, tools: [...tools, ...(github?.tools ?? [])], github };
 }
 
