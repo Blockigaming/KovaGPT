@@ -4902,7 +4902,7 @@
       "order": 236,
       "filename": "20261202164000_enterprise_workspace_overages.sql",
       "timestamp": "20261202164000",
-      "sha256": "3f9defa43b9b2fcf4f425542706a30eb8979ae38fee4ae2de5cf1c47f005e538",
+      "sha256": "ee494e4e9d91602e68be85d590502c6afbc5c4146e7d042524305cd83c362f0e",
       "tables": ["enterprise_overage_periods"],
       "functions": [
         "enterprise_feature_metrics",

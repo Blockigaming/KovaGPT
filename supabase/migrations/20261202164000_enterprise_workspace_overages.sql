@@ -39,7 +39,7 @@ create index enterprise_workspace_usage_overage_period
 -- consumptive allowance. Capacity (stored bytes and assistant count) remains
 -- an instantaneous hard cap, not an accumulating usage counter.
 create function kova_private.enterprise_feature_metrics(p_feature text)
-returns text[] language sql immutable security invoker set search_path='' as $
+returns text[] language sql immutable security invoker set search_path='' as $$
   select case p_feature
     when 'work' then array['workRuns']
     when 'autonomousCoding' then array['codingRuns']
@@ -53,10 +53,10 @@ returns text[] language sql immutable security invoker set search_path='' as $
     when 'plugins' then array['pluginCalls']
     when 'scheduledTasks' then array['scheduledTaskRuns']
     else null end
-$;
+$$;
 
 create function kova_private.enterprise_units_valid(p_units jsonb,p_keys text[],p_min bigint)
-returns boolean language plpgsql immutable security invoker set search_path='' as $
+returns boolean language plpgsql immutable security invoker set search_path='' as $$
 begin
   if p_keys is null or p_units is null or jsonb_typeof(p_units)<>'object' then return false; end if;
   return (select count(*)=cardinality(p_keys) and
@@ -65,11 +65,11 @@ begin
         (e.value#>>'{}')::numeric between p_min and 1000000000000
         and scale((e.value#>>'{}')::numeric)=0 else false end),false)
     from jsonb_each(p_units) e);
-end
-$;
+end;
+$$;
 
 create function kova_private.enterprise_meter_terms(p_plan jsonb)
-returns jsonb language plpgsql immutable security invoker set search_path='' as $
+returns jsonb language plpgsql immutable security invoker set search_path='' as $$
 declare
   rates jsonb:=p_plan->'overages';
   entitlements jsonb:=p_plan->'entitlements';
@@ -120,13 +120,13 @@ begin
       'unitSize',units,'amountCents',rate,'invoiceDueDays',due));
   end loop;
   return terms;
-end
-$;
+end;
+$$;
 
 -- Caller holds the same contract row lock used for token inference. A period
 -- is created only for an accepted, paid Stripe subscription with identical terms.
 create function kova_private.open_enterprise_overage_period(p_contract public.enterprise_workspace_contracts)
-returns public.enterprise_overage_periods language plpgsql security invoker set search_path='' as $
+returns public.enterprise_overage_periods language plpgsql security invoker set search_path='' as $$
 declare
   terms jsonb:=kova_private.enterprise_meter_terms(p_contract.plan);
   sale public.kova_enterprise_sales%rowtype;
@@ -167,12 +167,12 @@ begin
     raise exception 'enterprise_meter_terms_changed' using errcode='40001';
   end if;
   return meter;
-end
-$;
+end;
+$$;
 
 create function kova_private.enterprise_usage_quantities(
   p_org uuid,p_period timestamptz,p_meter uuid,p_settled_only boolean
-) returns jsonb language sql stable security invoker set search_path='' as $
+) returns jsonb language sql stable security invoker set search_path='' as $$
   with rows as (
     select u.input_tokens,u.output_tokens,u.feature_units
     from public.enterprise_workspace_usage u
@@ -185,31 +185,31 @@ create function kova_private.enterprise_usage_quantities(
     select e.key,sum(e.value::numeric) from rows r cross join lateral jsonb_each_text(r.feature_units) e group by e.key
   )
   select coalesce(jsonb_object_agg(metric,amount),'{}'::jsonb) from quantities
-$;
+$$;
 
 create function kova_private.enterprise_overage_breakdown(p_terms jsonb,p_quantities jsonb)
-returns jsonb language sql immutable security invoker set search_path='' as $
+returns jsonb language sql immutable security invoker set search_path='' as $$
   select coalesce(jsonb_object_agg(e.key,jsonb_build_object(
     'used',coalesce((p_quantities->>e.key)::numeric,0),'included',(e.value->>'included')::numeric,
     'unitSize',(e.value->>'unitSize')::numeric,'rateCents',(e.value->>'amountCents')::numeric,
     'chargeCents',ceil(greatest(coalesce((p_quantities->>e.key)::numeric,0)-
       (e.value->>'included')::numeric,0)/(e.value->>'unitSize')::numeric)*(e.value->>'amountCents')::numeric
   )),'{}'::jsonb) from jsonb_each(coalesce(p_terms,'{}'::jsonb)) e
-$;
+$$;
 
 create function kova_private.enterprise_projected_quantities(p_existing jsonb,p_delta jsonb)
-returns jsonb language sql immutable security invoker set search_path='' as $
+returns jsonb language sql immutable security invoker set search_path='' as $$
   select coalesce(jsonb_object_agg(metric,amount),'{}'::jsonb) from (
     select metric,sum(amount) amount from (
       select e.key metric,e.value::numeric amount from jsonb_each_text(p_existing) e
       union all select e.key,e.value::numeric from jsonb_each_text(p_delta) e
     ) all_units group by metric
   ) totals
-$;
+$$;
 
 create function kova_private.enterprise_enforce_quantities(
   p_entitlements jsonb,p_terms jsonb,p_existing jsonb,p_delta jsonb
-) returns void language plpgsql security invoker set search_path='' as $
+) returns void language plpgsql security invoker set search_path='' as $$
 declare
   totals jsonb:=kova_private.enterprise_projected_quantities(p_existing,p_delta);
   item record;
@@ -231,8 +231,8 @@ begin
   if due>coalesce((p_entitlements->>'spendCapCents')::numeric,0) then
     raise exception 'enterprise_allowance_exhausted' using errcode='54000';
   end if;
-end
-$;
+end;
+$$;
 
 create or replace function public.reserve_enterprise_inference(
   p_actor uuid,p_org uuid,p_req uuid,p_revision bigint,p_model text,p_reasoning text,
@@ -309,7 +309,7 @@ $$;
 -- its full reservation until an authoritative receipt can settle it.
 create function public.reserve_enterprise_feature_usage(
   p_actor uuid,p_org uuid,p_req uuid,p_revision bigint,p_feature text,p_units jsonb,p_cost bigint
-) returns void language plpgsql security invoker set search_path='' as $
+) returns void language plpgsql security invoker set search_path='' as $$
 declare
   contract public.enterprise_workspace_contracts%rowtype;
   meter public.enterprise_overage_periods%rowtype;
@@ -356,12 +356,12 @@ begin
     (organization_id,request_id,member_id,period_start,model,reasoning,input_tokens,output_tokens,cost_micros,
      overage_period_id,feature_units)
   values(p_org,p_req,p_actor,period_start,'enterprise-feature:'||p_feature,'feature',0,0,p_cost,meter.id,p_units);
-end
-$;
+end;
+$$;
 
 create function public.finish_enterprise_feature_usage(
   p_actor uuid,p_org uuid,p_req uuid,p_units jsonb,p_cost bigint
-) returns boolean language plpgsql security invoker set search_path='' as $
+) returns boolean language plpgsql security invoker set search_path='' as $$
 declare
   usage public.enterprise_workspace_usage%rowtype;
   verified boolean:=false;
@@ -384,14 +384,14 @@ begin
     finished_at=transaction_timestamp()
     where u.organization_id=p_org and u.member_id=p_actor and u.request_id=p_req;
   return verified;
-end
-$;
+end;
+$$;
 
 -- The upload path writes only to this organization's shared text collection.
 -- Resource authorization, storage cap, consumption admission and settlement
 -- are one transaction: a denied or failed upload cannot consume an allowance.
 create function public.read_enterprise_upload_available(p_actor uuid,p_org uuid,p_kind text)
-returns boolean language sql stable security invoker set search_path='' as $
+returns boolean language sql stable security invoker set search_path='' as $$
   select p_kind in ('knowledge','resource') and exists (
     select 1 from public.enterprise_workspace_contracts c
       join public.organizations o on o.id=c.organization_id and o.state='active'
@@ -407,11 +407,11 @@ returns boolean language sql stable security invoker set search_path='' as $
       and jsonb_typeof(c.plan#>'{entitlements,limits,uploadCount}')='number'
       and jsonb_typeof(c.plan#>'{entitlements,limits,uploadBytes}')='number'
   )
-$;
+$$;
 
 create function public.upload_enterprise_workspace_text(
   p_actor uuid,p_org uuid,p_req uuid,p_kind text,p_title text,p_content text
-) returns jsonb language plpgsql security invoker set search_path='' as $
+) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
   contract public.enterprise_workspace_contracts%rowtype;
   units jsonb;
@@ -437,8 +437,8 @@ begin
     raise exception 'enterprise_upload_settlement_failed' using errcode='40001';
   end if;
   return result;
-end
-$;
+end;
+$$;
 
 revoke all on function kova_private.enterprise_feature_metrics(text),
   kova_private.enterprise_units_valid(jsonb,text[],bigint),kova_private.enterprise_meter_terms(jsonb),
@@ -496,7 +496,7 @@ grant execute on function public.claim_enterprise_overage_invoice(uuid,uuid) to 
 create function public.reconcile_enterprise_overage_usage(
   p_request uuid,p_period uuid,p_usage uuid,p_actor uuid,
   p_input integer,p_output integer,p_cost bigint,p_evidence text,p_feature_units jsonb default null
-) returns void language plpgsql security invoker set search_path='' as $
+) returns void language plpgsql security invoker set search_path='' as $$
 declare
   v_period public.enterprise_overage_periods%rowtype;
   v_usage public.enterprise_workspace_usage%rowtype;
@@ -544,7 +544,7 @@ begin
         p_period,p_usage,v_usage.input_tokens,v_usage.output_tokens,v_usage.cost_micros,
         p_input,p_output,p_cost,v_usage.feature_units,coalesce(p_feature_units,v_usage.feature_units),btrim(p_evidence)));
 end;
-$;
+$$;
 revoke all on function public.reconcile_enterprise_overage_usage(uuid,uuid,uuid,uuid,integer,integer,bigint,text,jsonb) from public,anon,authenticated;
 grant execute on function public.reconcile_enterprise_overage_usage(uuid,uuid,uuid,uuid,integer,integer,bigint,text,jsonb) to service_role;
 
