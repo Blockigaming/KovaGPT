@@ -27,13 +27,25 @@ self.addEventListener(
           values[channel * pixels + i] =
             (data[i * 4 + channel] / max - mean[channel]) / deviation[channel];
       }
-      session = await InferenceSession.create(
-        new URL("./u2netp-309c8469.onnx", import.meta.url).href,
-        {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        },
-      );
+      // Static hosts can serve WASM with a generic MIME type. Use one bounded
+      // fetch and give the bytes to ORT to avoid a failed streaming download.
+      const signal = AbortSignal.timeout(50_000);
+      const [runtimeResponse, modelResponse] = await Promise.all([
+        fetch(new URL("ort-wasm-simd-threaded.wasm", runtime), { signal }),
+        fetch(new URL("./u2netp-309c8469.onnx", import.meta.url), { signal }),
+      ]);
+      if (!runtimeResponse.ok || !modelResponse.ok) throw new Error("Image model unavailable");
+      const [runtimeBytes, modelBytes] = await Promise.all([
+        runtimeResponse.arrayBuffer(),
+        modelResponse.arrayBuffer(),
+      ]);
+      if (runtimeBytes.byteLength !== 14_848_852 || modelBytes.byteLength !== 4_574_861)
+        throw new Error("Unexpected image model asset size");
+      env.wasm.wasmBinary = runtimeBytes;
+      session = await InferenceSession.create(new Uint8Array(modelBytes), {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+      });
       input = new Tensor("float32", values, [1, 3, size, size]);
       const output = session.outputNames[0];
       result = await session.run({ [session.inputNames[0]]: input }, [output]);

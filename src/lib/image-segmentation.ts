@@ -15,7 +15,7 @@ function predictAlpha(pixels: Uint8ClampedArray, allowed: () => boolean) {
       worker.terminate();
       resolve(alpha);
     };
-    const deadline = window.setTimeout(() => finish(null), 40_000);
+    const deadline = window.setTimeout(() => finish(null), 65_000);
     const watch = window.setInterval(() => {
       if (!allowed()) finish(null);
     }, 250);

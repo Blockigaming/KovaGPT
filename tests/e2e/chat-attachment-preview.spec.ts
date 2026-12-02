@@ -160,6 +160,7 @@ test("background removal segments a subject from a varied backdrop on device", a
   browserName,
 }, testInfo) => {
   test.skip(browserName !== "chromium" || testInfo.project.name !== "desktop-1440x900");
+  test.setTimeout(80_000);
   const patterned = png(320, 320, false, (x, y) => {
     const subject = ((x - 160) / 66) ** 2 + ((y - 160) / 93) ** 2 < 1;
     const tile = (Math.floor(x / 14) + Math.floor(y / 14)) % 2;
@@ -188,7 +189,7 @@ test("background removal segments a subject from a varied backdrop on device", a
   await annotation.getByRole("button", { name: "Remove background" }).click();
   expect((await modelRequest).ok()).toBe(true);
   await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible({
-    timeout: 40_000,
+    timeout: 65_000,
   });
 
   const url = await annotation.locator("svg image").getAttribute("href");
