@@ -30,14 +30,15 @@ import {
 import { sameReviewedMemoryConversation } from "@/lib/reviewed-memory-conversation.mjs";
 import { appendFollowupToDraft } from "@/lib/response-followups.mjs";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
-import { splitGenerativeContent } from "@/lib/generative-ui.mjs";
 import type { ComposerVoiceTurn, VoiceTurnEvents } from "@/lib/composer-voice-turn";
 import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
-import { latestFileResult, notifyResponseReady } from "@/lib/response-completion";
-import { goalForRequest } from "@/lib/chat-goal";
-import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
+import {
+  restoreDialogFocus,
+  scheduleDialogFocusReturn,
+  scheduleUninterruptedFocus,
+} from "@/lib/dialog-return-focus";
 import {
   beginChatEdit,
   restoreChatEditDraft,
@@ -56,13 +57,10 @@ import {
 } from "@/lib/chat-history-bridge";
 import { chatRequestMessages, chatRequestLocale as safeLocale } from "@/lib/chat-store";
 import {
-  chatBrowserDestination,
-  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
   CLOUD_BROWSER_RESUME_PROMPT,
   CLOUD_BROWSER_RESUME_LINK_PROMPT,
 } from "@/lib/chat-browser-policy.mjs";
 import { MAPS_RELEASE_APPROVED } from "@/lib/maps-release-gate";
-import { createMemorySourceUpdater } from "@/lib/memory-sources.mjs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { cloudBrowserErrorKind } from "@/lib/chat-sse-client.mjs";
 import {
@@ -813,26 +811,9 @@ function KovaGPT() {
   ) => {
     resultFocusCleanupRef.current?.();
     const previousFocus = document.activeElement;
-    let interrupted = false;
-    const onInteraction = () => {
-      interrupted = true;
-    };
-    for (const type of ["pointerdown", "keydown", "focusin"])
-      document.addEventListener(type, onInteraction, true);
-    window.addEventListener("blur", onInteraction);
-    const cleanup = () => {
-      window.cancelAnimationFrame(frame);
-      for (const type of ["pointerdown", "keydown", "focusin"])
-        document.removeEventListener(type, onInteraction, true);
-      window.removeEventListener("blur", onInteraction);
-      if (resultFocusCleanupRef.current === cleanup) resultFocusCleanupRef.current = null;
-    };
-    const frame = window.requestAnimationFrame(() => {
-      const ownsFocus = resultFocusCleanupRef.current === cleanup;
-      cleanup();
+    resultFocusCleanupRef.current = scheduleUninterruptedFocus(() => {
+      resultFocusCleanupRef.current = null;
       if (
-        !ownsFocus ||
-        interrupted ||
         !nextPromptMountedRef.current ||
         resultReturnRef.current !== origin ||
         resultRef.current !== expectedResult ||
@@ -855,7 +836,6 @@ function KovaGPT() {
             : conversation;
       if (available(target)) restoreDialogFocus(target, origin.url);
     });
-    resultFocusCleanupRef.current = cleanup;
   };
   const openResult = (next: WorkspaceResultDescriptor, trigger?: HTMLElement) => {
     if (
@@ -1269,48 +1249,43 @@ function KovaGPT() {
     }
     const pending = pendingCanvasRef.current;
     pendingCanvasRef.current = null;
-    if (pending && typeof document !== "undefined" && document.hidden)
-      notifyResponseReady(pending.messageId);
-    if (
-      !principalReady ||
-      !pending ||
-      pending.scope !== scope ||
-      latest?.id !== pending.messageId ||
-      latest.role !== "assistant" ||
-      latest.generationStatus
-    )
-      return;
-    // A file the reply just made opens in the side preview, replacing an earlier file
-    // preview but never another kind of result. Narrow layouts keep the tap-to-open card.
+    if (!pending) return;
+    const notify = document.hidden;
     const previous = active?.messages.at(-2);
-    const fileResult = latestFileResult(
-      latest,
-      previous?.role === "user" ? previous.content : undefined,
-    );
-    if (fileResult) {
-      if (
-        (workspaceRef.current?.clientWidth ?? 0) >= 1000 &&
-        (!resultRef.current || resultRef.current.file)
-      )
-        openResultRef.current(fileResult);
-      return;
-    }
-    if (resultRef.current || resultDraftsRef.current.has(scope)) return;
-    const parts = splitGenerativeContent(latest.content);
-    const index = parts.findIndex((part) => part.kind === "widget");
-    const part = parts[index];
-    if (part?.kind !== "widget") return;
-    openResultRef.current({
-      title: part.widget.title,
-      initialContent: JSON.stringify(part.widget, null, 2),
-      kind: "writing",
-      initialMode: "edit",
-      widget: part.widget,
-      canvasSourceKey: `${latest.id}:${index}:${part.source}`,
-      chatId: null,
-      messageId: null,
-      projectId: null,
-    });
+    let current = true;
+    void import("@/lib/response-completion")
+      .then(({ completedReplyResult, notifyResponseReady }) => {
+        if (notify) notifyResponseReady(pending.messageId);
+        if (
+          !current ||
+          !principalReady ||
+          pending.scope !== scope ||
+          latest?.id !== pending.messageId ||
+          latest.role !== "assistant" ||
+          latest.generationStatus
+        )
+          return;
+        const result = completedReplyResult(
+          latest,
+          previous?.role === "user" ? previous.content : undefined,
+        );
+        if (!result) return;
+        if (result.file) {
+          if (
+            (workspaceRef.current?.clientWidth ?? 0) >= 1000 &&
+            (!resultRef.current || resultRef.current.file)
+          )
+            openResultRef.current(result);
+        } else if (!resultRef.current && !resultDraftsRef.current.has(scope)) {
+          openResultRef.current(result);
+        }
+      })
+      .catch(() => {
+        // The completed reply remains available in the transcript if the preview cannot load.
+      });
+    return () => {
+      current = false;
+    };
   }, [active, activeId, isStreaming, principalReady, storagePrincipal]);
   const [reviewedMemoryTarget, setReviewedMemoryTarget] = useState<{
     ownerId: string;
@@ -2174,7 +2149,7 @@ function KovaGPT() {
             hostedModel: requestHostedModel,
             clientTool: activeTool,
             projectId: tempChat ? undefined : projectContext?.id,
-            goal: goalForRequest(storagePrincipal, activeId, nextConvId),
+            goal: transport.goalForRequest(storagePrincipal, activeId, nextConvId),
             connectorIds:
               tempChat || resumeBrowserSessionId
                 ? undefined
@@ -2205,7 +2180,7 @@ function KovaGPT() {
           throw await chatResponseError(resp, "Request failed");
         }
 
-        const receiveMemorySources = createMemorySourceUpdater(
+        const receiveMemorySources = transport.createMemorySourceUpdater(
           userKey,
           tempChat,
           nextConvId,
@@ -2332,7 +2307,7 @@ function KovaGPT() {
         } else if (browserErrorKind || (e as Error).name === "AbortError") {
           const browserMessage =
             browserErrorKind === "browser_limit"
-              ? CLOUD_BROWSER_DAILY_LIMIT_MESSAGE
+              ? (transport?.CLOUD_BROWSER_DAILY_LIMIT_MESSAGE ?? (e as Error).message)
               : (e as Error).message;
           if (browserErrorKind && isCurrentRetryScope()) {
             setLimitDialog({
@@ -2341,7 +2316,7 @@ function KovaGPT() {
               message: browserMessage,
               browserUrl:
                 browserErrorKind === "browser_usage"
-                  ? chatBrowserDestination(trimmed)?.href
+                  ? transport?.chatBrowserDestination(trimmed)?.href
                   : undefined,
               scope: requestScope,
             });
@@ -2597,26 +2572,9 @@ function KovaGPT() {
       const scope = nextPromptScopeRef.current;
       const openedUrl = window.location.href;
       const previousFocus = document.activeElement;
-      let interrupted = false;
-      const onInteraction = () => {
-        interrupted = true;
-      };
-      for (const type of ["pointerdown", "keydown", "focusin"])
-        document.addEventListener(type, onInteraction, true);
-      window.addEventListener("blur", onInteraction);
-      const cleanup = () => {
-        window.cancelAnimationFrame(frame);
-        for (const type of ["pointerdown", "keydown", "focusin"])
-          document.removeEventListener(type, onInteraction, true);
-        window.removeEventListener("blur", onInteraction);
-        if (nextPromptFocusCleanupRef.current === cleanup) nextPromptFocusCleanupRef.current = null;
-      };
-      const frame = window.requestAnimationFrame(() => {
-        const ownsFocus = nextPromptFocusCleanupRef.current === cleanup;
-        cleanup();
+      nextPromptFocusCleanupRef.current = scheduleUninterruptedFocus(() => {
+        nextPromptFocusCleanupRef.current = null;
         if (
-          !ownsFocus ||
-          interrupted ||
           !nextPromptMountedRef.current ||
           !composer.isConnected ||
           nextPromptRef.current !== expectedNext ||
@@ -2633,7 +2591,6 @@ function KovaGPT() {
         );
         restoreDialogFocus(target, openedUrl);
       });
-      nextPromptFocusCleanupRef.current = cleanup;
     },
     [],
   );

@@ -1,3 +1,9 @@
+export { createMemorySourceUpdater } from "./memory-sources.mjs";
+export { goalForRequest } from "./chat-goal.ts";
+export {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "./chat-browser-policy.mjs";
 import { withResponsePresentation } from "./spec400-response-preferences.mjs";
 import { deriveTitle } from "./chat-store.ts";
 import { boundedSummaryText } from "./chat-summary-text.mjs";

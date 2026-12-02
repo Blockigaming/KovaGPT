@@ -2594,11 +2594,11 @@ export function ChatInput({
             <textarea
               ref={ref}
               value={editor.text}
-              onChange={(event) => {
+              onInput={(event) => {
                 setSlashDismissed(false);
                 setSlashModels(false);
                 setSlashIndex(0);
-                updateComposerText(event.target.value, event.target.selectionStart);
+                updateComposerText(event.currentTarget.value, event.currentTarget.selectionStart);
               }}
               onKeyDown={handleKey}
               disabled={disabled}
