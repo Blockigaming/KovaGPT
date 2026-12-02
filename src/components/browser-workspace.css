@@ -448,3 +448,62 @@
     font-size: 16px;
   }
 }
+
+.kova-browser-tabstrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 6px 12px;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+}
+.kova-browser-tab {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 10px;
+}
+.kova-browser-tab[data-active] {
+  background: var(--accent);
+}
+.kova-browser-tabstrip button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.kova-browser-tabstrip button svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.kova-browser-tabstrip button:hover:not(:disabled) {
+  background: var(--muted);
+}
+.kova-browser-tabstrip button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.kova-browser-tabstrip button:disabled {
+  opacity: 0.45;
+}
+.kova-browser-action-error {
+  flex: none;
+  padding: 8px 12px;
+  color: var(--destructive);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .kova-browser-tabstrip button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

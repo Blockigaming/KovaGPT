@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Plus, RefreshCw, X } from "lucide-react";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
 import { CloudBrowserViewport } from "./CloudBrowserViewport";
@@ -10,6 +10,7 @@ import {
   type BrowserActivityMetadata,
 } from "@/lib/browser-activity-contract.mjs";
 import {
+  cloudBrowserTabLimit,
   resolveCloudBrowserPath,
   type CloudBrowserControl,
   type CloudBrowserFrame,
@@ -172,6 +173,8 @@ export function CloudBrowserTakeover({
     onClose();
   }
 
+  const tabIds = frame?.tabIds ?? [];
+  const activeTabId = frame?.activeTabId;
   return (
     <BrowserWorkspace
       title="Cloud browser"
@@ -200,6 +203,43 @@ export function CloudBrowserTakeover({
     >
       {frame && holding ? (
         <>
+          {tabIds.length > 0 && (
+            <div className="kova-browser-tabstrip" role="group" aria-label="Browser tabs">
+              {tabIds.map((id, index) => (
+                <div
+                  key={id}
+                  className="kova-browser-tab"
+                  data-active={id === activeTabId || undefined}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={id === activeTabId}
+                    disabled={navigating}
+                    onClick={() => void navigate({ kind: "switch-tab", tabId: id })}
+                  >
+                    Tab {index + 1}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Close tab ${index + 1}`}
+                    disabled={navigating || tabIds.length <= 1}
+                    onClick={() => void navigate({ kind: "close-tab", tabId: id })}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                aria-label="New tab"
+                title="Open another tab on this site"
+                disabled={navigating || tabIds.length >= cloudBrowserTabLimit}
+                onClick={() => void navigate({ kind: "new-tab" })}
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <form
             className="kova-browser-navigation"
             onSubmit={(event) => {
@@ -276,9 +316,9 @@ export function CloudBrowserTakeover({
         </p>
       )}
       {frame && message && (
-        <span className="sr-only" role="alert">
+        <p className="kova-browser-action-error" role="alert">
           {message}
-        </span>
+        </p>
       )}
     </BrowserWorkspace>
   );

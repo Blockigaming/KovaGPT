@@ -1,7 +1,17 @@
 export type CloudBrowserSize = { width: number; height: number };
-export type CloudBrowserFrame = CloudBrowserSize & { id: string; jpeg: string };
+export type CloudBrowserFrame = CloudBrowserSize & {
+  id: string;
+  jpeg: string;
+  tabIds?: string[];
+  activeTabId?: string;
+};
+
+export type CloudBrowserTabAction =
+  | { kind: "new-tab" }
+  | { kind: "switch-tab" | "close-tab"; tabId: string };
 
 export type CloudBrowserControl =
+  | CloudBrowserTabAction
   | { kind: "takeover" | "release" }
   | { kind: "back" | "forward" | "reload" }
   | { kind: "navigate"; path: string }
@@ -14,6 +24,43 @@ export type CloudBrowserControl =
 export const cloudBrowserId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const cloudBrowserWidth = 1600;
 export const cloudBrowserHeight = 1200;
+export const cloudBrowserTabLimit = 5;
+
+type TabState = { tabIds: string[]; activeTabId: string };
+type TabAdapter = {
+  state: () => TabState;
+  create: () => Promise<string>;
+  openHome: (id: string) => Promise<void>;
+  select: (id: string) => void;
+  close: (id: string) => Promise<void>;
+};
+
+/** Only operate on tabs belonging to the already authenticated session. */
+export async function manageCloudBrowserTabs(action: CloudBrowserTabAction, tabs: TabAdapter) {
+  const before = tabs.state();
+  if (!before.tabIds.includes(before.activeTabId)) throw new Error("cloud_browser_tab_unavailable");
+  if (action.kind === "new-tab") {
+    if (before.tabIds.length >= cloudBrowserTabLimit) throw new Error("cloud_browser_tab_limit");
+    const id = await tabs.create();
+    try {
+      await tabs.openHome(id);
+    } catch (error) {
+      await tabs.close(id);
+      tabs.select(before.activeTabId);
+      throw error;
+    }
+  } else {
+    if (!before.tabIds.includes(action.tabId)) throw new Error("cloud_browser_tab_unavailable");
+    if (action.kind === "switch-tab") tabs.select(action.tabId);
+    else {
+      if (before.tabIds.length <= 1) throw new Error("cloud_browser_last_tab");
+      await tabs.close(action.tabId);
+    }
+  }
+  const after = tabs.state();
+  if (!after.tabIds.includes(after.activeTabId)) throw new Error("cloud_browser_tab_unavailable");
+  return after;
+}
 const keys = new Set([
   "Enter",
   "Tab",
@@ -40,10 +87,15 @@ export function resolveCloudBrowserPath(origin: string, path: string): URL | nul
   if (
     !path.startsWith("/") ||
     path.startsWith("//") ||
-    /[\\\s\u0000-\u001f\u007f]/u.test(path) ||
+    path.includes("\\") ||
+    /\s/u.test(path) ||
     new TextEncoder().encode(path).length > 2048
   )
     return null;
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i);
+    if (code < 32 || code === 127) return null;
+  }
   try {
     const base = new URL(origin);
     const url = new URL(path, base);
@@ -67,6 +119,13 @@ export function parseCloudBrowserControl(
   if (kind === "takeover" || kind === "release") return count === 1 ? { kind } : null;
   if (kind === "back" || kind === "forward" || kind === "reload")
     return count === 1 ? { kind } : null;
+  if (kind === "new-tab") return count === 1 ? { kind } : null;
+  if (kind === "switch-tab" || kind === "close-tab") {
+    const { tabId } = body;
+    return count === 2 && typeof tabId === "string" && cloudBrowserId.test(tabId)
+      ? { kind, tabId }
+      : null;
+  }
   if (kind === "navigate") {
     const { path } = body;
     return count === 2 &&

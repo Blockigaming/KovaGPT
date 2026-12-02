@@ -14,6 +14,7 @@ import { CLOUD_BROWSER_DAILY_LIMIT_MESSAGE } from "@/lib/chat-browser-policy.mjs
 import { ChatPreflightError } from "@/lib/chat-preflight.server.mjs";
 import { ChatBrowserRelay, maxBrowserFrameBytes } from "@/lib/chat-browser-relay.server";
 import {
+  manageCloudBrowserTabs,
   resolveCloudBrowserPath,
   type CloudBrowserControl,
   type CloudBrowserFrame,
@@ -437,7 +438,7 @@ async function controlLocalChatBrowser(
   if (action.kind !== "takeover" && !current.takeover)
     throw chatBrowserFailure("cloud_browser_not_in_control", "Take over the browser first.", 409);
   current.busy = true;
-  const { page } = current;
+  let page = current.page;
   try {
     if (action.kind === "takeover") {
       const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
@@ -461,8 +462,69 @@ async function controlLocalChatBrowser(
       )
         await page.setViewportSize({ width: action.width, height: action.height });
     } else {
-      getSession(true);
+      const session = getSession(true);
       if (
+        action.kind === "new-tab" ||
+        action.kind === "switch-tab" ||
+        action.kind === "close-tab"
+      ) {
+        const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+        try {
+          assertCloudBrowserDestination(rules, current.origin);
+        } catch {
+          throw chatBrowserFailure(
+            "cloud_browser_site_denied",
+            "This site is blocked in your Cloud Browser settings.",
+            403,
+          );
+        }
+        const select = (id: string) => {
+          const selected = session.tabs.get(id);
+          if (!selected || new URL(selected.page.url()).origin !== current.origin)
+            throw new Error("cloud_browser_tab_unavailable");
+          runtime.switchTab(current.sessionId, ownerId, id);
+        };
+        try {
+          const state = await manageCloudBrowserTabs(action, {
+            state: () => ({
+              tabIds: [...session.tabs.keys()],
+              activeTabId: session.descriptor.activeTabId ?? "",
+            }),
+            create: async () => (await runtime.createTab(current.sessionId, ownerId)).id,
+            openHome: async (id) => {
+              await runtime.openUrl(current.sessionId, ownerId, id, current.origin, 4500);
+              select(id);
+            },
+            select,
+            close: (id) => runtime.closeTab(current.sessionId, ownerId, id),
+          });
+          const selected = session.tabs.get(state.activeTabId);
+          if (!selected) throw browserExpired();
+          page = selected.page;
+          current.page = page;
+          current.frame = undefined;
+        } catch (error) {
+          if (error instanceof Error && error.message === "cloud_browser_tab_limit")
+            throw chatBrowserFailure(
+              "cloud_browser_tab_limit",
+              "Close a browser tab before opening another.",
+              409,
+            );
+          if (error instanceof Error && error.message === "cloud_browser_last_tab")
+            throw chatBrowserFailure(
+              "cloud_browser_last_tab",
+              "Close the browser workspace to close its last tab.",
+              409,
+            );
+          if (error instanceof Error && error.message === "cloud_browser_tab_unavailable")
+            throw chatBrowserFailure(
+              "cloud_browser_tab_unavailable",
+              "That browser tab is no longer available.",
+              409,
+            );
+          throw error;
+        }
+      } else if (
         action.kind === "navigate" ||
         action.kind === "back" ||
         action.kind === "forward" ||
@@ -535,14 +597,19 @@ async function controlLocalChatBrowser(
     for (const quality of [55, 32, 16]) {
       const bytes = await page.screenshot({ type: "jpeg", quality, timeout: 3500 });
       if (bytes.length > maxBrowserFrameBytes) continue;
-      getSession();
+      const live = getSession();
+      const activeTabId = live.descriptor.activeTabId;
+      const tabIds = [...live.tabs.keys()];
+      if (!activeTabId || live.tabs.get(activeTabId)?.page !== page) throw browserExpired();
       const jpeg = bytes.toString("base64");
       if (
         current.frame?.jpeg !== jpeg ||
         current.frame.width !== viewport.width ||
-        current.frame.height !== viewport.height
+        current.frame.height !== viewport.height ||
+        current.frame.activeTabId !== activeTabId ||
+        current.frame.tabIds?.join(",") !== tabIds.join(",")
       )
-        current.frame = { id: randomUUID(), jpeg, ...viewport };
+        current.frame = { id: randomUUID(), jpeg, ...viewport, tabIds, activeTabId };
       return current.frame;
     }
     throw chatBrowserFailure(
