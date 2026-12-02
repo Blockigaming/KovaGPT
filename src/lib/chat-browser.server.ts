@@ -331,6 +331,22 @@ async function openChatBrowser(
       return { browser, frame };
     }
 
+    const authenticationFields =
+      'input[type="password"]:visible, input[autocomplete~="one-time-code"]:visible, input[autocomplete~="current-password"]:visible, input[autocomplete~="new-password"]:visible';
+    const requiresSignIn = (await page.locator(authenticationFields).count()) > 0;
+    if (requiresSignIn) {
+      // The handoff only carries session metadata. Never snapshot the sign-in
+      // form or include surrounding text (which can contain account identifiers).
+      signal.throwIfAborted();
+      runtime.sessions.get(sessionId, userId, false);
+      loading = false;
+      return {
+        browser: { ...browser, requiresSignIn: true },
+        title: "Sign-in required",
+        content: "The website requests authentication. Use the Cloud Browser handoff.",
+      };
+    }
+
     const content = await page
       .locator("main, [role=main], body")
       .last()
@@ -339,8 +355,7 @@ async function openChatBrowser(
         undefined,
         { timeout: 2500 },
       );
-    const requiresSignIn = (await page.locator('input[type="password"]:visible').count()) > 0;
-    if (!content && !requiresSignIn)
+    if (!content)
       throw chatBrowserFailure(
         "cloud_browser_empty_page",
         "Cloud Browser could not read text from that page.",
@@ -364,7 +379,7 @@ async function openChatBrowser(
     runtime.sessions.get(sessionId, userId, false);
     loading = false;
     return {
-      browser: { ...browser, ...(requiresSignIn ? { requiresSignIn: true } : {}) },
+      browser,
       title,
       content,
     };
