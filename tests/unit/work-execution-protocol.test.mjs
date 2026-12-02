@@ -56,6 +56,40 @@ const policy = () => ({
   runtimeMs: 900000,
 });
 const fresh = () => admitWorkRun(submission(), policy(), heartbeat(), now);
+
+test("Enterprise Work scope is explicit, server-issued, and bound into every step", async () => {
+  const organizationId = "77777777-7777-4777-8777-777777777777";
+  const request = { ...submission(), organizationId };
+  await assert.rejects(
+    admitWorkRun(request, policy(), heartbeat(), now),
+    /work_enterprise_scope_invalid/,
+  );
+  await assert.rejects(
+    admitWorkRun(
+      submission(),
+      { ...policy(), enterpriseScope: { organizationId, revision: 1 } },
+      heartbeat(),
+      now,
+    ),
+    /work_enterprise_scope_invalid/,
+  );
+  const scoped = await admitWorkRun(
+    request,
+    { ...policy(), enterpriseScope: { organizationId, revision: 1 } },
+    heartbeat(),
+    now,
+  );
+  assert.equal(scoped.request.organizationId, organizationId);
+  assert.deepEqual(
+    workStepInput(scoped, ID, { id: RES, tokens: 100, outputTokens: 50, costMicros: 1000 })
+      .enterpriseScope,
+    { organizationId, revision: 1 },
+  );
+  assert.throws(
+    () => parseWorkSubmission({ ...submission(), organizationId: "personal" }),
+    /work_id_invalid/,
+  );
+});
 const owner = (run) => ({ actor: "owner", ownerId: OWNER, expectedRevision: run.revision });
 const worker = (run, at = now) => ({
   actor: "runner",

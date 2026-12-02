@@ -5,7 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Building2, Download, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
@@ -16,6 +16,11 @@ import { EnterpriseWorkspaceImages } from "@/components/EnterpriseWorkspaceImage
 import { EnterpriseOrganizationBilling } from "@/components/EnterpriseOrganizationBilling";
 import { EnterpriseWorkspaceResources } from "@/components/EnterpriseWorkspaceResources";
 import { OrganizationScimControls } from "@/components/OrganizationScimControls";
+const EnterpriseWorkspaceTools = lazy(() =>
+  import("@/components/EnterpriseWorkspaceTools").then((module) => ({
+    default: module.EnterpriseWorkspaceTools,
+  })),
+);
 import { Input } from "@/components/ui/input";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import {
@@ -617,6 +622,15 @@ function OrganizationContent({ userId }: { userId: string }) {
                   userId={userId}
                   organizationId={enterprise.id}
                 />
+              )}
+              {enterprise?.active && (
+                <Suspense fallback={<p role="status">Loading workspace tools…</p>}>
+                  <EnterpriseWorkspaceTools
+                    key={`${userId}:${enterprise.id}`}
+                    userId={userId}
+                    scope={enterprise}
+                  />
+                </Suspense>
               )}
               {admin && canManageMembers && (
                 <section className={"kova-tool-panel " + "rounded-xl border p-4"}>

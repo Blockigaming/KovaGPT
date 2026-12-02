@@ -55,6 +55,7 @@ export function EnterpriseWorkspaceChat({
   const [reply, setReply] = useState("");
   const [working, setWorking] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [contextVersion, setContextVersion] = useState(0);
   const [resources, setResources] = useState<ResourceOption[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [report, setReport] = useState<Report | null>(null);
@@ -71,10 +72,11 @@ export function EnterpriseWorkspaceChat({
       scope.canKnowledge ? "knowledge" : "",
       scope.canAgents ? "agent" : "",
       scope.canResources ? "resource" : "",
+      scope.canAssistants ? "assistant" : "",
     ].filter(Boolean);
-    if (canChat && kinds.length)
-      void Promise.allSettled(
-        kinds.map(async (kind) => {
+    if (canChat && (kinds.length || scope.features?.fileUploads))
+      void Promise.allSettled([
+        ...kinds.map(async (kind) => {
           const result = await organizationRequest<{ resources: ResourceOption[] }>(
             userId,
             `/api/enterprise/resources?organizationId=${scope.id}&kind=${kind}`,
@@ -82,12 +84,35 @@ export function EnterpriseWorkspaceChat({
           );
           return result.resources;
         }),
-      ).then((results) => {
+        ...(scope.features?.fileUploads
+          ? [
+              organizationRequest<{ files: { id: string; file_name: string; state: string }[] }>(
+                userId,
+                `/api/enterprise/resources?kind=file&organizationId=${scope.id}&operation=list`,
+                active.signal,
+              ).then((result) =>
+                result.files
+                  .filter((file) => file.state === "ready")
+                  .map((file) => ({ id: file.id, title: file.file_name })),
+              ),
+            ]
+          : []),
+      ]).then((results) => {
         if (!active.signal.aborted)
           setResources(results.flatMap((item) => (item.status === "fulfilled" ? item.value : [])));
       });
     return () => active.abort();
-  }, [userId, scope.id, scope.canKnowledge, scope.canAgents, scope.canResources, canChat]);
+  }, [
+    userId,
+    scope.id,
+    scope.canKnowledge,
+    scope.canAgents,
+    scope.canResources,
+    scope.canAssistants,
+    scope.features?.fileUploads,
+    contextVersion,
+    canChat,
+  ]);
 
   async function loadUsage(nextCursor: string | null = null) {
     const { signal } = controller.current;
@@ -187,6 +212,15 @@ export function EnterpriseWorkspaceChat({
                 </select>
               </label>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="justify-self-start"
+              disabled={working}
+              onClick={() => setContextVersion((value) => value + 1)}
+            >
+              Refresh workspace context
+            </Button>
             {!!resources.length && (
               <fieldset className="grid max-h-44 gap-2 overflow-auto rounded-md border p-2">
                 <legend className="text-sm">Workspace context (up to 3)</legend>

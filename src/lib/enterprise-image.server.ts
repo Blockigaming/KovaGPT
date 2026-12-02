@@ -20,6 +20,8 @@ import {
 } from "@/lib/pricing/developer-metering.mjs";
 import { pricingRegistryIds } from "@/lib/pricing/pricing-administration.mjs";
 import { enterpriseCostMicros, runEnterpriseFeature } from "@/lib/enterprise-feature-execution.mjs";
+import { prepareEnterpriseFeature } from "@/lib/enterprise-feature-metering.server";
+import { recheckEnterprisePrincipal } from "@/lib/enterprise-principal.server";
 
 const inputSchema = z.strictObject({
   organizationId: z.uuid(),
@@ -95,10 +97,10 @@ export async function handleEnterpriseImage(request: Request) {
       );
     const db = auth.supabaseAdmin as unknown as SupabaseClient;
     const scope = { p_actor: auth.userId, p_org: input.organizationId };
-    const receipt = { ...scope, p_req: input.requestId };
     const shortSignal = () => AbortSignal.any([signal, AbortSignal.timeout(6000)]);
 
     const authorize = async () => {
+      await recheckEnterprisePrincipal(request, auth, "images");
       const [banned, disabled, context, organization] = await Promise.all([
         assertNotBanned(auth),
         assertFeatureEnabled(auth, "images"),
@@ -225,22 +227,27 @@ export async function handleEnterpriseImage(request: Request) {
       )
         throw denied();
     };
+    let metering: Awaited<ReturnType<typeof prepareEnterpriseFeature>>;
     const result = await runEnterpriseFeature({
       signal,
       units: { images: 1 },
       reserve: async () => {
-        const reserved = await db
-          .rpc("reserve_enterprise_feature_usage", {
-            ...receipt,
-            p_revision: revision,
-            p_feature: "imageGeneration",
-            p_units: { images: 1 },
-            p_cost: reservedCost,
-          })
-          .abortSignal(shortSignal());
-        if (reserved.error) throw denied(reserved.error.code);
+        metering = await prepareEnterpriseFeature({
+          db,
+          actorId: auth.userId,
+          organizationId: input.organizationId,
+          requestId: input.requestId,
+          feature: "imageGeneration",
+          units: { images: 1 },
+          costMicros: reservedCost,
+          signal,
+        });
       },
-      recheck,
+      recheck: async () => {
+        await recheck();
+        await metering.recheck();
+      },
+      dispatch: () => metering.dispatch(),
       execute: async () => {
         const response = await fetch("https://api.openai.com/v1/images/generations", {
           method: "POST",
@@ -285,16 +292,7 @@ export async function handleEnterpriseImage(request: Request) {
           value: { requestId: input.requestId, imageUrl: image.imageUrl, model },
         };
       },
-      finish: async (units, costMicros) => {
-        const done = await db
-          .rpc("finish_enterprise_feature_usage", {
-            ...receipt,
-            p_units: units,
-            p_cost: costMicros,
-          })
-          .abortSignal(AbortSignal.timeout(6000));
-        return !done.error && done.data === true;
-      },
+      finish: (units, costMicros) => metering.finish(units, costMicros),
     });
     return json(result);
   } catch (error) {

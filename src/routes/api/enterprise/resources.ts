@@ -6,7 +6,7 @@ import { BoundedJsonError, readBoundedJsonObject } from "@/lib/bounded-json.serv
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 
 const organizationId = z.string().uuid();
-const base = { organizationId, kind: z.enum(["knowledge", "agent", "resource"]) };
+const base = { organizationId, kind: z.enum(["knowledge", "agent", "resource", "assistant"]) };
 const text = {
   title: z.string().trim().min(1).max(120),
   content: z.string().trim().min(1).max(12000),
@@ -52,6 +52,10 @@ const codes: Record<string, [number, string]> = {
 };
 
 async function access(request: Request) {
+  if (new URL(request.url).searchParams.get("kind") === "file") {
+    const { handleEnterpriseFiles } = await import("@/lib/enterprise-files.server");
+    return handleEnterpriseFiles(request);
+  }
   const write = request.method === "POST";
   if (write && isCrossSiteMutation(request))
     return json({ error: "cross_site_request_blocked" }, 403);

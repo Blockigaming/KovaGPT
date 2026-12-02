@@ -5,6 +5,7 @@ import {
   parseWorkSpecialistResult,
 } from "../src/lib/work-execution-protocol.mjs";
 import { createHash, randomUUID } from "node:crypto";
+import { withEnterpriseWorkFeatures } from "./enterprise-features.mjs";
 import { validateWorkCsv } from "./csv-safety.mjs";
 import { compileTerminalPlan, TERMINAL_COMMANDS } from "./terminal.mjs";
 import { compileWorkSiteBundle } from "../src/lib/work-sites-output.mjs";
@@ -18,7 +19,17 @@ import {
 
 /** Pinned operator endpoints only. Model output never becomes a host command or URL. */
 export function configuredProvider(
-  { responsesUrl, providerKey, models, modelCapabilities, actionBroker, sandbox },
+  {
+    responsesUrl,
+    providerKey,
+    models,
+    modelCapabilities,
+    actionBroker,
+    sandbox,
+    enterpriseProviderKey,
+    enterpriseNoTrainingVerified = false,
+    authorizeFeature,
+  },
   fetcher = fetch,
 ) {
   const responses = new URL(responsesUrl),
@@ -57,7 +68,16 @@ export function configuredProvider(
     )
   )
     throw new Error("work_provider_configuration_invalid");
-  async function post(payload, signal) {
+  async function post(payload, signal, enterpriseScope) {
+    const key = enterpriseScope ? enterpriseProviderKey : providerKey;
+    if (
+      enterpriseScope &&
+      (!hosted ||
+        enterpriseNoTrainingVerified !== true ||
+        typeof key !== "string" ||
+        key.length < 16)
+    )
+      throw new Error("work_enterprise_provider_unavailable");
     const response = hosted
       ? await requestKovaHostedChat({
           request: {
@@ -68,7 +88,7 @@ export function configuredProvider(
             response_format: { type: "json_object" },
           },
           effort: payload.reasoning?.effort,
-          token: providerKey,
+          token: key,
           signal,
           fetchImpl: fetcher,
         })
@@ -79,8 +99,8 @@ export function configuredProvider(
           signal,
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${providerKey}`,
-            "api-key": providerKey,
+            Authorization: `Bearer ${key}`,
+            "api-key": key,
           },
           body: JSON.stringify(payload),
         });
@@ -135,6 +155,13 @@ export function configuredProvider(
   return {
     modelCapabilities: capabilities,
     async reason(input, { signal, render }) {
+      if (
+        input.enterpriseScope &&
+        (enterpriseNoTrainingVerified !== true ||
+          typeof enterpriseProviderKey !== "string" ||
+          enterpriseProviderKey.length < 16)
+      )
+        throw new Error("work_enterprise_provider_unavailable");
       if (input.approval) {
         if (!actionBroker) throw new Error("work_action_provider_unavailable");
         const outcome = await actionBroker.execute(input, { signal });
@@ -211,6 +238,7 @@ export function configuredProvider(
           ],
         },
         signal,
+        input.enterpriseScope,
       );
       const usage = data.usage;
       if (
@@ -288,6 +316,8 @@ export function configuredProvider(
             };
           });
           const specialists = parseWorkSpecialistPlan({ kind: "specialists", tasks });
+          // Specialist delegation uses the same sequential, provider-default
+          // service as ordinary Work. It is never an acceleration surcharge.
           return {
             status: "delegated",
             receipt: {
@@ -350,21 +380,29 @@ export function configuredProvider(
               throw new Error("invalid");
             return { name: item.name, bytes: new TextEncoder().encode(item.text) };
           });
-          const outcome = await sandbox.run(
-            {
-              jobId: input.stepId,
-              code:
-                result.kind === "terminal"
-                  ? compileTerminalPlan(
-                      result.commands,
-                      inputFiles.map((file) => file.name),
-                    )
-                  : result.code,
-              inputFiles,
-              timeoutMs: Math.min(10000, Math.max(1, 25000 - (Date.now() - started))),
-              maxOutputBytes: 4 * 1024 * 1024,
-            },
-            { signal },
+          const code =
+            result.kind === "terminal"
+              ? compileTerminalPlan(
+                  result.commands,
+                  inputFiles.map((file) => file.name),
+                )
+              : result.code;
+          const outcome = await withEnterpriseWorkFeatures(
+            authorizeFeature,
+            input,
+            [{ feature: "autonomousCoding", units: { codingRuns: 1 } }],
+            () =>
+              sandbox.run(
+                {
+                  jobId: input.stepId,
+                  code,
+                  inputFiles,
+                  timeoutMs: Math.min(10000, Math.max(1, 25000 - (Date.now() - started))),
+                  maxOutputBytes: 4 * 1024 * 1024,
+                },
+                { signal },
+              ),
+            signal,
           );
           artifacts.push(
             artifact(
@@ -390,7 +428,15 @@ export function configuredProvider(
             artifacts.push(artifact(output.bytes, mime));
           }
         } else if (result.kind === "site") {
-          artifacts.push(artifact(compileWorkSiteBundle(result), "application/json"));
+          const compiled = compileWorkSiteBundle(result);
+          const site = await withEnterpriseWorkFeatures(
+            authorizeFeature,
+            input,
+            [{ feature: "autonomousCoding", units: { codingRuns: 1 } }],
+            async () => compiled,
+            signal,
+          );
+          artifacts.push(artifact(site, "application/json"));
         } else {
           if (
             result.kind !== "outputs" ||

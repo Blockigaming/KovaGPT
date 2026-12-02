@@ -274,6 +274,7 @@ export function createWorkRunnerService({
             "coordinatorObjective",
             "specialist",
             "specialistResults",
+            "enterpriseScope",
           ];
           if (
             Object.keys(unsigned).some((name) => !fields.includes(name)) ||
@@ -293,6 +294,19 @@ export function createWorkRunnerService({
           )
             throw new Error("input_invalid");
           workUuid(input.reservationId);
+          if (input.enterpriseScope !== undefined) {
+            const scope = input.enterpriseScope;
+            if (
+              !scope ||
+              typeof scope !== "object" ||
+              Array.isArray(scope) ||
+              Object.keys(scope).some((name) => !["organizationId", "revision"].includes(name)) ||
+              !Number.isSafeInteger(scope.revision) ||
+              scope.revision < 1
+            )
+              throw new Error("enterprise_scope_invalid");
+            workUuid(scope.organizationId);
+          }
           if (
             !["coordinator", "specialist", "synthesis"].includes(input.phase) ||
             typeof input.coordinatorObjective !== "string" ||

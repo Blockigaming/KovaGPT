@@ -119,7 +119,7 @@ export function validatePricingProposal(raw, now = Date.now()) {
         "expires_at",
         "evidence",
       ]) ||
-      !["azure_openai", "openai"].includes(row.provider) ||
+      !["azure_openai", "openai", "elevenlabs"].includes(row.provider) ||
       !text(row.upstream_model) ||
       !text(row.billing_dimension, 80) ||
       !text(row.unit, 80) ||

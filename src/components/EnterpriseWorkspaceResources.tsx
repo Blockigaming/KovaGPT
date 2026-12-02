@@ -7,7 +7,7 @@ import {
   type EnterpriseOrganizationScope,
 } from "@/lib/organization-client";
 
-type ResourceKind = "knowledge" | "agent" | "resource";
+type ResourceKind = "knowledge" | "agent" | "resource" | "assistant";
 type ResourceSummary = { id: string; title: string; revision: number };
 type Resource = ResourceSummary & { content: string };
 type Collection = {
@@ -21,6 +21,7 @@ const labels: Record<ResourceKind, string> = {
   knowledge: "Company knowledge",
   agent: "Workspace agents",
   resource: "Shared resources",
+  assistant: "Custom assistants",
 };
 
 function message(error: unknown) {
@@ -127,7 +128,7 @@ function ResourceCollection({
   }
 
   async function upload(file: File) {
-    if (busy || !collection?.canUpload || kind === "agent") return;
+    if (busy || !collection?.canUpload || kind === "agent" || kind === "assistant") return;
     const active = scope.current.signal;
     setBusy(true);
     setError("");
@@ -183,7 +184,7 @@ function ResourceCollection({
           >
             Reload
           </Button>
-          {collection?.canUpload && kind !== "agent" && (
+          {collection?.canUpload && kind !== "agent" && kind !== "assistant" && (
             <label className="grid gap-1 text-xs">
               Upload text file
               <Input
@@ -300,7 +301,7 @@ function ResourceCollection({
             disabled={busy}
           />
           <label htmlFor={`${fieldId}-content`} className="text-sm">
-            {kind === "agent" ? "Agent instructions" : "Content"}
+            {kind === "agent" || kind === "assistant" ? "Assistant instructions" : "Content"}
           </label>
           <textarea
             id={`${fieldId}-content`}
@@ -349,6 +350,7 @@ export function EnterpriseWorkspaceResources({
   if (scope.canKnowledge) kinds.push("knowledge");
   if (scope.canAgents) kinds.push("agent");
   if (scope.canResources) kinds.push("resource");
+  if (scope.canAssistants) kinds.push("assistant");
   return kinds.map((kind) => (
     <ResourceCollection
       key={`${scope.id}:${kind}`}

@@ -34,6 +34,7 @@ export type WorkRunner = {
   modelCapabilities?: WorkModelCapability[];
 };
 export type WorkSubmission = {
+  organizationId?: string;
   mode: WorkModelMode;
   reasoningEffort: WorkReasoningEffort | null;
   mutationId: string;
@@ -43,7 +44,9 @@ export type WorkSubmission = {
   projectId: string | null;
   sessionRevision: number | null;
 };
+export type WorkOutputRef = { kind: "library" | "enterpriseFile"; id: string };
 export type WorkRun = {
+  enterpriseScope?: { organizationId: string; revision: number };
   protocol: string;
   id: string;
   ownerId: string;
@@ -97,7 +100,7 @@ export type WorkRun = {
   reservationIds: string[];
   reconciling: boolean;
   stepIds: string[];
-  outputRefs: { kind: "library"; id: string }[];
+  outputRefs: WorkOutputRef[];
   evidence: string[];
   specialists: WorkSpecialist[];
   event: { kind: string; at: number; detail: Record<string, unknown> };
@@ -143,6 +146,7 @@ export function admitWorkRun(
     modelSelection?: WorkModelSelection;
     premium?: boolean;
     sessionContext?: Record<string, unknown> | null;
+    enterpriseScope?: { organizationId: string; revision: number };
     plan: "plus" | "pro";
     accountActive: boolean;
     lockdownAllowed: boolean;

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 239,
-  "latest": "20261202200940_enterprise_execution_metering.sql",
+  "count": 243,
+  "latest": "20261202204500_enterprise_work_output_storage.sql",
   "migrations": [
     {
       "order": 1,
@@ -4985,6 +4985,107 @@
       "rls": [],
       "policies": [],
       "indexes": []
+    },
+    {
+      "order": 240,
+      "filename": "20261202201354_enterprise_durable_execution_scope.sql",
+      "timestamp": "20261202201354",
+      "sha256": "70ae6ad75da4af0d8ea0f4988577309d8c9eaca29ea57e7efec6c417833ffd40",
+      "tables": [],
+      "functions": [
+        "guard_scheduled_enterprise_scope",
+        "guard_work_enterprise_scope",
+        "reserve_enterprise_composite_execution",
+        "dispatch_enterprise_composite_execution",
+        "finish_enterprise_composite_execution",
+        "release_enterprise_composite_execution",
+        "reserve_enterprise_work_step",
+        "dispatch_enterprise_work_step",
+        "release_undispatched_enterprise_work_run",
+        "release_terminal_enterprise_work_run",
+        "release_enterprise_work_step",
+        "finish_enterprise_work_step"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [
+        "scheduled_enterprise_server_read",
+        "scheduled_enterprise_runs_server_read",
+        "scheduled_enterprise_events_server_read",
+        "work_enterprise_server_read",
+        "work_enterprise_events_server_read"
+      ],
+      "indexes": []
+    },
+    {
+      "order": 241,
+      "filename": "20261202202000_enterprise_storage_and_assistants.sql",
+      "timestamp": "20261202202000",
+      "sha256": "a584186bfb37c98b13cc0a7ba757f90f8d7e4bbea3fa11e2f1c0c94c314e1cb9",
+      "tables": ["enterprise_workspace_files"],
+      "functions": [
+        "claim_enterprise_storage_write",
+        "finish_enterprise_storage_write",
+        "claim_enterprise_file_write",
+        "finish_enterprise_file_write",
+        "reserve_enterprise_file_upload",
+        "access_enterprise_file",
+        "enforce_enterprise_assistant_capacity",
+        "read_enterprise_organization_scope",
+        "access_enterprise_workspace_resources",
+        "enforce_enterprise_resource_storage",
+        "read_enterprise_inference_context"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_workspace_files"],
+      "policies": [],
+      "indexes": ["enterprise_workspace_files_list"]
+    },
+    {
+      "order": 242,
+      "filename": "20261202203000_enterprise_work_features.sql",
+      "timestamp": "20261202203000",
+      "sha256": "c46af7ef56a9defba66be29b347563a31c99b9c6f4a97ce11980325b9247373e",
+      "tables": [],
+      "functions": [
+        "enterprise_execution_request_id",
+        "enterprise_work_feature",
+        "admit_enterprise_work_browser_owner",
+        "check_enterprise_work_browser_owner",
+        "finish_enterprise_work_browser_owner"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": ["enterprise_usage_work_feature"]
+    },
+    {
+      "order": 243,
+      "filename": "20261202204500_enterprise_work_output_storage.sql",
+      "timestamp": "20261202204500",
+      "sha256": "b936c60a35a5f0aec25921eb9c5bfd2016be190420cb7ec98d44da1a5e01bcd2",
+      "tables": ["enterprise_work_outputs"],
+      "functions": [
+        "enterprise_work_output_scope",
+        "reserve_enterprise_work_output",
+        "claim_enterprise_work_output_write",
+        "finish_enterprise_work_output_write",
+        "publish_enterprise_work_output",
+        "access_enterprise_work_output",
+        "list_enterprise_work_outputs"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_work_outputs"],
+      "policies": [],
+      "indexes": ["enterprise_work_output_owner"]
     }
   ]
 }

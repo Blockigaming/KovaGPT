@@ -67,7 +67,7 @@ function fixture() {
   const Page = loadUiModule(
     "src/components/OrganizationAdminPage.tsx",
     {
-      react: hooks.react,
+      react: { ...hooks.react, lazy: () => "EnterpriseWorkspaceTools", Suspense: "Suspense" },
       "lucide-react": { Building2: "Building2", Download: "Download", RefreshCw: "RefreshCw" },
       "@/components/AppShell": { AppShell: "AppShell" },
       "@/components/WorkspacePageHeader": { WorkspacePageHeader: "WorkspacePageHeader" },
@@ -84,6 +84,15 @@ function fixture() {
       "@/components/OrganizationScimControls": { OrganizationScimControls: "ScimControls" },
       "@/components/EnterpriseWorkspaceChat": {
         EnterpriseWorkspaceChat: "EnterpriseWorkspaceChat",
+      },
+      "@/components/EnterpriseWorkspaceImages": {
+        EnterpriseWorkspaceImages: "EnterpriseWorkspaceImages",
+      },
+      "@/components/EnterpriseOrganizationBilling": {
+        EnterpriseOrganizationBilling: "EnterpriseOrganizationBilling",
+      },
+      "@/components/EnterpriseWorkspaceTools": {
+        EnterpriseWorkspaceTools: "EnterpriseWorkspaceTools",
       },
       "@/components/EnterpriseWorkspaceResources": {
         EnterpriseWorkspaceResources: "EnterpriseWorkspaceResources",

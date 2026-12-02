@@ -55,7 +55,6 @@ export const ENTERPRISE_SETTLED_METRICS = [
   "workspaceTokens",
   "workRuns",
   "codingRuns",
-  "acceleratedRuns",
   "researchRuns",
   "uploadCount",
   "uploadBytes",

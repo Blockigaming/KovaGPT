@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { workUuid } from "../../src/lib/work-execution-protocol.mjs";
 
 const migration = readFileSync(
   "supabase/migrations/20261124103000_enterprise_usage_policy.sql",
@@ -716,5 +717,268 @@ test("contract revisions and expired periods cannot dispatch old reservations", 
   await assert.rejects(
     db.query("select dispatch_enterprise_inference($1,$2,$3)", [owner, org, another]),
     { code: "40001" },
+  );
+});
+
+async function workFeatureFixture(t) {
+  const db = await executionFixture(t);
+  await db.exec(
+    "create table public.work_execution_runs(id uuid primary key,owner_id uuid,status text,state jsonb)",
+  );
+  await db.exec(`create table public.banned_users(user_id uuid); create table public.account_deletion_fences(user_id uuid);
+    create table public.user_preferences(user_id uuid,settings jsonb); create table public.feature_flags(name text,enabled boolean);
+    create table public.work_browser_sessions(id uuid primary key, owner_id uuid,run_id uuid,sequence bigint,mode text,operation text,expires_at timestamptz);
+    create function public.admit_work_browser_owner(p_owner uuid,p_run uuid,p_session uuid,p_revision bigint,p_sequence bigint,p_operation text)
+      returns jsonb language plpgsql as $$ declare s public.work_browser_sessions; begin
+      if p_operation='open' then insert into public.work_browser_sessions values(p_session,p_owner,p_run,0,'takeover',p_operation,now()+interval '1 hour'); end if;
+      update public.work_browser_sessions set sequence=sequence+1,operation=p_operation
+        where id=p_session and owner_id=p_owner and run_id=p_run and sequence=p_sequence returning * into s;
+      if not found then raise exception 'sequence' using errcode='40001'; end if;
+      return jsonb_build_object('sessionId',s.id,'runId',s.run_id,'sequence',s.sequence,'expiresAt',floor(extract(epoch from s.expires_at)*1000)); end $$;`);
+  await db.exec(
+    readFileSync("supabase/migrations/20261202203000_enterprise_work_features.sql", "utf8"),
+  );
+  const state = {
+    runnerId: otherOrg,
+    runnerBuild: "b".repeat(40),
+    epoch: 1,
+    request: { organizationId: org },
+    enterpriseScope: { organizationId: org, revision: 1 },
+    deadline: Date.now() + 60000,
+    lease: { expiresAt: Date.now() + 60000 },
+    step: {
+      id: request,
+      epoch: 1,
+      inputHash: "a".repeat(64),
+      input: { enterpriseScope: { organizationId: org, revision: 1 } },
+    },
+  };
+  await db.query("insert into work_execution_runs values($1,$2,'running',$3)", [
+    note,
+    owner,
+    state,
+  ]);
+  const callback = (feature, phase = "admit", reservation = null, units = null, patch = {}) =>
+    db.query("select enterprise_work_feature($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) value", [
+      patch.runner ?? otherOrg,
+      "b".repeat(40),
+      patch.owner ?? owner,
+      note,
+      patch.step ?? request,
+      patch.epoch ?? 1,
+      patch.hash ?? "a".repeat(64),
+      feature,
+      patch.operation ?? null,
+      phase,
+      reservation,
+      units,
+    ]);
+  return { db, state, callback };
+}
+
+test("Work feature callbacks bind the durable runner and count coding once for the complete run", async (t) => {
+  const { db, callback, state } = await workFeatureFixture(t);
+  for (const patch of [
+    { owner: outsider },
+    { runner: org },
+    { epoch: 2 },
+    { hash: "c".repeat(64) },
+  ])
+    await assert.rejects(callback("autonomousCoding", "admit", null, null, patch), {
+      code: "42501",
+    });
+  const grant = (await callback("autonomousCoding")).rows[0].value;
+  assert.equal(workUuid(grant.reservationId), grant.reservationId);
+  assert.equal(grant.allowed, true);
+  assert.deepEqual(grant.units, { codingRuns: 1 });
+  await assert.rejects(callback("autonomousCoding"), { code: "40001" });
+  assert.equal(
+    (await callback("autonomousCoding", "check", grant.reservationId)).rows[0].value.allowed,
+    true,
+  );
+  assert.equal(
+    (await callback("autonomousCoding", "finish", grant.reservationId, { codingRuns: 1 })).rows[0]
+      .value.settled,
+    true,
+  );
+  state.step.id = another;
+  state.step.inputHash = "c".repeat(64);
+  await db.query("update work_execution_runs set state=$2 where id=$1", [note, state]);
+  const again = (
+    await callback("autonomousCoding", "admit", null, null, { step: another, hash: "c".repeat(64) })
+  ).rows[0].value;
+  assert.equal(again.alreadyCounted, true);
+  assert.equal(again.reservationId, grant.reservationId);
+  assert.equal(
+    (
+      await db.query(
+        "select sum((feature_units->>'codingRuns')::int)::int n from enterprise_workspace_usage",
+      )
+    ).rows[0].n,
+    1,
+  );
+  await db.query("update enterprise_workspace_contracts set revision=2 where organization_id=$1", [
+    org,
+  ]);
+  await assert.rejects(
+    callback("autonomousCoding", "admit", null, null, { step: another, hash: "c".repeat(64) }),
+    { code: "40001" },
+  );
+});
+
+test("Work plugin receipts require the approved operation and remain settleable after revocation", async (t) => {
+  const { db, callback, state } = await workFeatureFixture(t);
+  const approved = JSON.stringify({
+    operationId: "approved-plugin",
+    method: "GET",
+    url: "https://example.com/data",
+    body: null,
+  });
+  state.approval = {
+    id: another,
+    status: "consumed",
+    action: "read",
+    canonicalInput: approved,
+    expiresAt: Date.now() + 60000,
+  };
+  state.effect = { id: another, status: "started" };
+  state.step.input.approval = { ...state.approval, status: "approved" };
+  await db.query("update work_execution_runs set state=$2 where id=$1", [note, state]);
+  await assert.rejects(callback("plugins"), { code: "42501" });
+  await assert.rejects(callback("plugins", "admit", null, null, { operation: "wrong-plugin" }), {
+    code: "42501",
+  });
+  const grant = (await callback("plugins", "admit", null, null, { operation: "approved-plugin" }))
+    .rows[0].value;
+  await db.query("update organization_members set revoked_at=now() where user_id=$1", [owner]);
+  await assert.rejects(
+    callback("plugins", "check", grant.reservationId, null, { operation: "approved-plugin" }),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    callback(
+      "plugins",
+      "finish",
+      grant.reservationId,
+      { pluginCalls: 1 },
+      { operation: "wrong-plugin" },
+    ),
+    { code: "42501" },
+  );
+  for (let replay = 0; replay < 2; replay++)
+    assert.equal(
+      (
+        await callback(
+          "plugins",
+          "finish",
+          grant.reservationId,
+          { pluginCalls: 1 },
+          { operation: "approved-plugin" },
+        )
+      ).rows[0].value.settled,
+      true,
+    );
+  assert.equal(
+    (
+      await callback(
+        "plugins",
+        "finish",
+        grant.reservationId,
+        { pluginCalls: 0 },
+        { operation: "approved-plugin" },
+      )
+    ).rows[0].value.settled,
+    false,
+  );
+  await db.exec("set role authenticated");
+  await assert.rejects(callback("autonomousCoding"), { code: "42501" });
+});
+
+test("known-unused coding attempts can be retried on a new step without double charging the run", async (t) => {
+  const { db, callback, state } = await workFeatureFixture(t);
+  const unused = (await callback("autonomousCoding")).rows[0].value;
+  assert.equal(
+    (await callback("autonomousCoding", "finish", unused.reservationId, { codingRuns: 0 })).rows[0]
+      .value.settled,
+    true,
+  );
+  state.step.id = another;
+  state.step.inputHash = "c".repeat(64);
+  await db.query("update work_execution_runs set state=$2 where id=$1", [note, state]);
+  const patch = { step: another, hash: "c".repeat(64) };
+  const used = (await callback("autonomousCoding", "admit", null, null, patch)).rows[0].value;
+  assert.notEqual(used.reservationId, unused.reservationId);
+  assert.equal(used.alreadyCounted, false);
+  assert.equal(
+    (await callback("autonomousCoding", "finish", used.reservationId, { codingRuns: 1 }, patch))
+      .rows[0].value.settled,
+    true,
+  );
+  const rows = (await db.query("select feature_units,state from enterprise_workspace_usage")).rows;
+  assert.equal(rows.length, 2);
+  assert.equal(
+    rows.reduce((total, row) => total + row.feature_units.codingRuns, 0),
+    1,
+  );
+});
+
+test("owner browser commands atomically meter bounded seconds and retain settlement after closure", async (t) => {
+  const { db, state } = await workFeatureFixture(t);
+  state.step = null;
+  await db.query("update work_execution_runs set status='paused',state=$2 where id=$1", [
+    note,
+    state,
+  ]);
+  const admit = (operation, sequence, actor = owner) =>
+    db.query("select admit_enterprise_work_browser_owner($1,$2,$3,1,$4,$5) value", [
+      actor,
+      note,
+      otherNote,
+      sequence,
+      operation,
+    ]);
+  const check = (sequence) =>
+    db.query("select check_enterprise_work_browser_owner($1,$2,$3,$4) ok", [
+      owner,
+      note,
+      otherNote,
+      sequence,
+    ]);
+  const finish = (sequence, seconds) =>
+    db.query("select finish_enterprise_work_browser_owner($1,$2,$3,$4,$5) ok", [
+      owner,
+      note,
+      otherNote,
+      sequence,
+      seconds,
+    ]);
+  await assert.rejects(admit("open", 0, outsider), { code: "42501" });
+  assert.equal((await admit("open", 0)).rows[0].value.sequence, 1);
+  assert.equal((await check(1)).rows[0].ok, true);
+  assert.equal((await finish(1, 3)).rows[0].ok, true);
+  await assert.rejects(admit("navigate", 0), { code: "40001" });
+  assert.equal((await admit("click", 1)).rows[0].value.sequence, 2);
+  const usage = (
+    await db.query("select feature_units from enterprise_workspace_usage where state='reserved'")
+  ).rows;
+  assert.deepEqual(usage.map((row) => Object.keys(row.feature_units)[0]).sort(), [
+    "cloudBrowserSeconds",
+    "computerUseSeconds",
+  ]);
+  await db.query("update organization_members set revoked_at=now() where user_id=$1", [owner]);
+  await assert.rejects(check(2), { code: "42501" });
+  await assert.rejects(finish(2, 31), { code: "22023" });
+  assert.equal((await finish(2, 2)).rows[0].ok, true);
+  assert.equal((await finish(2, 2)).rows[0].ok, true);
+  assert.equal((await finish(2, 0)).rows[0].ok, false);
+  await db.exec("update work_browser_sessions set operation='close'");
+  assert.equal((await check(2)).rows[0].ok, true);
+  assert.equal(
+    (
+      await db.query(
+        "select sum((feature_units->>'cloudBrowserSeconds')::int)::int n from enterprise_workspace_usage",
+      )
+    ).rows[0].n,
+    5,
   );
 });

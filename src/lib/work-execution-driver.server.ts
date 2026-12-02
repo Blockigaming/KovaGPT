@@ -9,6 +9,7 @@ import {
   configuredWorkRunnerAdapter,
   reserveWorkStepCost,
   settleWorkStepCost,
+  releaseEnterpriseWorkStep,
 } from "@/lib/work-runner.server";
 import { createWorkExecutionRepository } from "@/lib/work-execution.server";
 import { executeIsolatedWorkStep } from "@/lib/work-runner-protocol.mjs";
@@ -94,6 +95,10 @@ export async function executeConfiguredWorkRun(caller: AuthedCaller, runId: stri
             return reserveWorkStepCost(current, stepId, estimatedInputTokens, outputTokens);
           },
           async releaseUnused(reservation) {
+            if (run.request.organizationId) {
+              await releaseEnterpriseWorkStep(run.ownerId, run.id, reservation.id);
+              return;
+            }
             const model = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (item) => item.id === reservation.model,
             );

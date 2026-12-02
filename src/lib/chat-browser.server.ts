@@ -296,7 +296,8 @@ async function openChatBrowser(
     // the public-address/DNS-pinned broker. Initial and resumed pages are read-only.
     const identity = createBrowserIdentityScope(url.origin);
     let loading = true;
-    let interactive: ActiveChatBrowser | undefined;
+    // Initial page requests reach these callbacks before the active session exists.
+    let interactive: ActiveChatBrowser | undefined = undefined;
     const controls = new AbortController();
     const browserSignal = () => {
       if (loading) return signal;

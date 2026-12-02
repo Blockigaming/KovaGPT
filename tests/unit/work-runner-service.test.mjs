@@ -147,6 +147,44 @@ test("real signed service requires current readiness and preserves private durab
   );
 });
 
+test("the signed service preserves exact Enterprise scope and rejects malformed authority fields", async (t) => {
+  const seen = [];
+  const f = await fixture(t, {
+    provider: {
+      reason: async (request) => {
+        seen.push(request.enterpriseScope);
+        return {
+          status: "completed",
+          receipt: {
+            reservationId: request.reservationId,
+            inputTokens: 1,
+            outputTokens: 1,
+            cachedInputTokens: 0,
+            reasoningTokens: 0,
+            latencyMs: 0,
+            costMicros: 0,
+            outputs: [],
+          },
+        };
+      },
+    },
+  });
+  const scope = { organizationId: uuid(), revision: 3 };
+  assert.equal(
+    (await terminal(f.transport, { ...input(), enterpriseScope: scope })).status,
+    "completed",
+  );
+  assert.deepEqual(seen, [scope]);
+  for (const invalid of [
+    null,
+    { organizationId: uuid(), revision: 0 },
+    { organizationId: "forged", revision: 3 },
+    { ...scope, pluginIds: ["forged"] },
+  ])
+    await assert.rejects(f.transport.submit({ ...input(), enterpriseScope: invalid }));
+  assert.equal(seen.length, 1);
+});
+
 test("provider delegates bounded specialists, withholds tools, and accepts synthesis only afterward", async (t) => {
   const f = await fixture(t, {
     results: [

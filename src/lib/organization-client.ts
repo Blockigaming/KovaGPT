@@ -27,6 +27,8 @@ export type EnterpriseOrganizationScope = {
   canAgents?: boolean | null;
   canResources?: boolean | null;
   canImages?: boolean | null;
+  canAssistants?: boolean | null;
+  features?: Record<string, boolean>;
   canSso?: boolean | null;
   canSecure?: boolean | null;
   canAnalyze?: boolean | null;

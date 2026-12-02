@@ -232,3 +232,87 @@ test("background removal segments a subject from a varied backdrop on device", a
   }, url);
   expect(pixels).toEqual([0, 0, 255]);
 });
+
+test("a real photograph keeps its subject through background removal, PNG export and reversible manual erasure", async ({
+  page,
+  browserName,
+}, testInfo) => {
+  test.skip(browserName !== "chromium" || testInfo.project.name !== "desktop-1440x900");
+  test.setTimeout(90_000);
+  const photograph = await readFile(
+    new URL("../fixtures/segmentation-astronaut.png", import.meta.url),
+  );
+  await fixture(page, "light", true, true, "free", {
+    preserveStorageOnReload: true,
+    savedMessages: [
+      {
+        id: "photographic-attachment",
+        role: "user",
+        content: "Review this photograph.",
+        attachments: [
+          { kind: "image", dataUrl: `data:image/png;base64,${photograph.toString("base64")}` },
+        ],
+      },
+    ],
+  });
+  let generationRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/chat") generationRequests++;
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await page.locator('[data-message-id="photographic-attachment"] [data-chat-image] > img').click();
+  const preview = page.getByRole("dialog", { name: "Image preview", exact: true });
+  await preview.getByRole("button", { name: "Annotate image" }).click();
+  const annotation = preview.getByRole("region", { name: "Image annotation" });
+  const model = page.waitForResponse("**/segmentation/u2netp-309c8469.onnx");
+  await annotation.getByRole("button", { name: "Remove background" }).click();
+  expect((await model).ok()).toBe(true);
+  await expect(annotation.getByRole("button", { name: "Restore background" })).toBeVisible({
+    timeout: 65_000,
+  });
+  const exportPng = async () => {
+    const download = page.waitForEvent("download");
+    await annotation.getByRole("button", { name: "Save edited PNG" }).click();
+    return readFile((await (await download).path())!);
+  };
+  const alpha = (image: Buffer) =>
+    page.evaluate(async (encoded) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + encoded;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return [
+        [490, 20],
+        [350, 90],
+        [215, 110],
+        [185, 340],
+      ].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+    }, image.toString("base64"));
+  const cutout = await exportPng();
+  expect([cutout.readUInt32BE(16), cutout.readUInt32BE(20)]).toEqual([512, 512]);
+  const removed = await alpha(cutout);
+  expect(removed[0]).toBeLessThan(32);
+  expect(removed[1]).toBeLessThan(32);
+  expect(removed[2]).toBeGreaterThan(220);
+  expect(removed[3]).toBeGreaterThan(220);
+  await testInfo.attach("photographic-cutout.png", { body: cutout, contentType: "image/png" });
+  await annotation.getByRole("button", { name: "Erase", exact: true }).click();
+  const canvas = (await annotation.getByLabel("Annotation canvas").boundingBox())!;
+  await page.mouse.click(
+    canvas.x + (canvas.width * 215) / 512,
+    canvas.y + (canvas.height * 110) / 512,
+  );
+  const erased = await alpha(await exportPng());
+  expect(erased[2]).toBe(0);
+  expect(erased[3]).toBeGreaterThan(220);
+  await annotation.getByRole("button", { name: "Undo edit" }).click();
+  expect(await alpha(await exportPng())).toEqual(removed);
+  await annotation.getByRole("button", { name: "Redo edit" }).click();
+  expect((await alpha(await exportPng()))[2]).toBe(0);
+  expect(generationRequests).toBe(0);
+});

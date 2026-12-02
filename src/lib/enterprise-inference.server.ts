@@ -5,7 +5,11 @@ import { requireVerifiedUser } from "@/lib/api-auth.server";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
 import { readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
-import { runtimeEnv } from "@/lib/runtime-env.server";
+import {
+  enterpriseOpenAiKey,
+  enterpriseErrorResponse,
+  recheckEnterprisePrincipal,
+} from "@/lib/enterprise-principal.server";
 import {
   prepareKovaHostedRequest,
   requestKovaHostedChat,
@@ -37,7 +41,7 @@ const contextSchema = z.object({
   resources: z
     .array(
       z.object({
-        kind: z.enum(["knowledge", "agent", "resource"]),
+        kind: z.enum(["knowledge", "agent", "resource", "assistant", "file"]),
         title: z.string(),
         content: z.string(),
       }),
@@ -143,14 +147,8 @@ export async function handleEnterpriseInference(request: Request) {
     // Product authorization neither activates a provider nor consents to training.
     // Keep this transport disabled until its dedicated credential's contract and
     // project configuration have been confirmed for Enterprise data.
-    const token = runtimeEnv("KOVA_ENTERPRISE_OPENAI_API_KEY");
-    if (
-      runtimeEnv("KOVA_ENTERPRISE_OPENAI_APIS_NO_TRAINING_VERIFIED") !== "true" ||
-      runtimeEnv("KOVA_GENERATION_DISABLED") === "true" ||
-      !token ||
-      token.length < 16
-    )
-      return json({ error: "The verified Enterprise inference provider is unavailable." }, 503);
+    const token = enterpriseOpenAiKey();
+    await recheckEnterprisePrincipal(request, auth, "chat");
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(6000)]);
     const contextResult = await db
       .rpc("read_enterprise_inference_context", {
@@ -213,11 +211,31 @@ export async function handleEnterpriseInference(request: Request) {
           p_cost: costMicros,
         })
         .abortSignal(AbortSignal.timeout(6000));
+    let dispatched = false;
+    const recheck = async () => {
+      await recheckEnterprisePrincipal(request, auth, "chat");
+      if (enterpriseOpenAiKey() !== token) throw new Error("enterprise_provider_changed");
+      const current = await db
+        .rpc("read_enterprise_inference_context", {
+          ...scope,
+          p_resources: input.resourceIds,
+        })
+        .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(6000)]));
+      if (current.error || contextSchema.parse(current.data).revision !== context.revision)
+        throw new Error("enterprise_contract_changed");
+    };
     try {
+      await recheck();
+      // A lost dispatch acknowledgement must retain the reservation.
+      dispatched = true;
+      const dispatch = await db
+        .rpc("dispatch_enterprise_inference", receipt)
+        .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(6000)]));
+      if (dispatch.error || dispatch.data !== true) throw new Error("enterprise_dispatch_rejected");
       const response = await requestKovaHostedChat({
         request: providerRequest,
         token,
-        signal: request.signal,
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(100_000)]),
         effort,
       });
       const result = responseSchema.parse(await response.json());
@@ -236,6 +254,7 @@ export async function handleEnterpriseInference(request: Request) {
       );
       const settlement = await settle(inputTokens, outputTokens, costMicros);
       if (settlement.error || settlement.data !== true) return failure();
+      await recheck();
       return json({
         requestId: input.requestId,
         text: result.choices[0].message.content,
@@ -249,13 +268,13 @@ export async function handleEnterpriseInference(request: Request) {
     } catch {
       // The provider may have executed despite an interrupted response. Preserve
       // the full reservation until verified settlement instead of reopening spend.
-      await settle(null, null, null).then(
+      await settle(dispatched ? null : 0, dispatched ? null : 0, dispatched ? null : 0).then(
         () => undefined,
         () => undefined,
       );
       return failure();
     }
-  } catch {
-    return failure();
+  } catch (error) {
+    return enterpriseErrorResponse(error);
   }
 }

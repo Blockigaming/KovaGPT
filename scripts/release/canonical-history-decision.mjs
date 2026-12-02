@@ -22,8 +22,28 @@ const mergedMainMigration = "20260925000821_e0b50040-d849-438d-a4c4-b87a01f9c1b4
 // exception to its exact body instead of admitting arbitrary non-Kova files.
 const reviewedForwardMigrations = new Map([
   [
+    "20261202204500_enterprise_work_output_storage.sql",
+    "b936c60a35a5f0aec25921eb9c5bfd2016be190420cb7ec98d44da1a5e01bcd2",
+  ],
+  [
+    "20261202203000_enterprise_work_features.sql",
+    "c46af7ef56a9defba66be29b347563a31c99b9c6f4a97ce11980325b9247373e",
+  ],
+  [
+    "20261202202000_enterprise_storage_and_assistants.sql",
+    "a584186bfb37c98b13cc0a7ba757f90f8d7e4bbea3fa11e2f1c0c94c314e1cb9",
+  ],
+  [
+    "20261202201354_enterprise_durable_execution_scope.sql",
+    "70ae6ad75da4af0d8ea0f4988577309d8c9eaca29ea57e7efec6c417833ffd40",
+  ],
+  [
+    "20261202200940_enterprise_execution_metering.sql",
+    "d436c634653cb92accc3cf496ec47b121300d69ee165f4fb14adaf13d44847ea",
+  ],
+  [
     "20261202164000_enterprise_workspace_overages.sql",
-    "cd3a3d36162278bcc9bffacab1a2923c8d50f3b5cd1a0394b0a43ab763061816",
+    "1711a05493d72c7601077bb4064c01e8ed91419b16e39fe054b5ed6464197c0f",
   ],
   [
     "20261202164500_enterprise_scim_and_agent_entitlements.sql",
@@ -41,7 +61,7 @@ const reviewedForwardMigrations = new Map([
   ],
   [
     "20261124102000_enterprise_workspace.sql",
-    "9bbe1d9b3001cc42e81a7ff60ea4701e3d25f4b9cdf9dcb9b4b2571fae399e8d",
+    "44b226c9dc62d3152a5574e2f24a62b2c7069df1e57298f9ba1383075905bc6f",
   ],
   [
     "20261124103000_enterprise_usage_policy.sql",

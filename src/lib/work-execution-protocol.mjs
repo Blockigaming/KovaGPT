@@ -168,6 +168,7 @@ function buildWorkStepInput(run, stepId, cost, phase, specialist) {
     epoch: run.epoch,
     stepId,
     reservationId: cost.id,
+    ...(run.enterpriseScope ? { enterpriseScope: structuredClone(run.enterpriseScope) } : {}),
     model: run.model,
     ...(run.modelSelection ? { reasoningEffort: run.modelSelection.reasoningEffort } : {}),
     phase,
@@ -362,6 +363,7 @@ export function parseWorkSubmission(input) {
           "projectId",
           "mode",
           "reasoningEffort",
+          "organizationId",
         ].includes(key),
     )
   )
@@ -377,10 +379,18 @@ export function parseWorkSubmission(input) {
     sessionRevision: sessionId ? integer(input.sessionRevision, 1, Number.MAX_SAFE_INTEGER) : null,
     source: input.source,
     projectId: input.projectId == null ? null : workUuid(input.projectId),
+    ...(input.organizationId == null
+      ? {}
+      : { organizationId: workUuid(input.organizationId).toLowerCase() }),
   };
 }
 export async function admitWorkRun(input, policy, runner, now = Date.now()) {
   const request = parseWorkSubmission(input);
+  if (request.organizationId) {
+    if (policy.enterpriseScope?.organizationId !== request.organizationId)
+      fail("work_enterprise_scope_invalid");
+    integer(policy.enterpriseScope.revision, 1, Number.MAX_SAFE_INTEGER);
+  } else if (policy.enterpriseScope) fail("work_enterprise_scope_invalid");
   if (!runnerReady(runner, now)) fail("work_runner_unavailable");
   if (
     policy.accountActive !== true ||
@@ -418,6 +428,7 @@ export async function admitWorkRun(input, policy, runner, now = Date.now()) {
     ...(policy.modelSelection ? { modelSelection: structuredClone(policy.modelSelection) } : {}),
     premium: policy.premium === true,
     plan: policy.plan,
+    ...(policy.enterpriseScope ? { enterpriseScope: structuredClone(policy.enterpriseScope) } : {}),
     limits,
     runnerId: runner.id,
     runnerBuild: runner.build,
@@ -910,7 +921,10 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
       if (run.specialists.length && run.step.input.phase !== "synthesis")
         fail("work_specialist_result_invalid");
       run.outputRefs = command.outputRefs.map((output) => ({
-        kind: output.kind === "library" ? "library" : fail("work_output_kind_invalid"),
+        kind:
+          output.kind === (run.request.organizationId ? "enterpriseFile" : "library")
+            ? output.kind
+            : fail("work_output_kind_invalid"),
         id: workUuid(output.id),
       }));
     }
@@ -1031,7 +1045,10 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
       )
         fail("work_outputs_unverified");
       run.outputRefs = command.outputRefs.map((output) => ({
-        kind: output.kind === "library" ? "library" : fail("work_output_kind_invalid"),
+        kind:
+          output.kind === (run.request.organizationId ? "enterpriseFile" : "library")
+            ? output.kind
+            : fail("work_output_kind_invalid"),
         id: workUuid(output.id),
       }));
       run.evidence = (command.evidence ?? []).slice(0, 20).map((item) => bounded(item, 2000));

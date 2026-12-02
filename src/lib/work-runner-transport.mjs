@@ -127,8 +127,62 @@ export async function verifyRunnerInvocation(configuration, raw, signature) {
     input.build !== config.build ||
     !Number.isSafeInteger(input.at) ||
     Math.abs(Date.now() - input.at) > 15000 ||
-    !["dispatch", "recover", "drain", "probe"].includes(input.operation) ||
+    !["dispatch", "recover", "drain", "probe", "enterprise_feature"].includes(input.operation) ||
     !input.payload ||
+    typeof input.payload !== "object" ||
+    Array.isArray(input.payload)
+  )
+    fail("work_runner_invocation_invalid");
+  if (input.operation === "enterprise_feature") {
+    const payload = input.payload;
+    attemptBinding(payload);
+    if (
+      !["admit", "check", "finish"].includes(payload.phase) ||
+      !["autonomousCoding", "plugins", "cloudBrowser", "computerUse"].includes(payload.feature) ||
+      Object.keys(payload).some(
+        (name) =>
+          ![
+            "runId",
+            "ownerId",
+            "epoch",
+            "stepId",
+            "inputHash",
+            "phase",
+            "feature",
+            "operationId",
+            "reservationId",
+            "units",
+          ].includes(name),
+      ) ||
+      (payload.operationId !== undefined &&
+        (typeof payload.operationId !== "string" ||
+          !/^[a-z0-9_-]{1,64}$/.test(payload.operationId))) ||
+      (payload.phase === "admit" &&
+        (payload.reservationId !== undefined || payload.units !== undefined)) ||
+      (payload.phase === "check" && payload.units !== undefined)
+    )
+      fail("work_runner_invocation_invalid");
+    if (payload.phase !== "admit") workUuid(payload.reservationId);
+    if (
+      payload.phase === "finish" &&
+      payload.units !== null &&
+      (!payload.units ||
+        typeof payload.units !== "object" ||
+        Array.isArray(payload.units) ||
+        Object.keys(payload.units).length !== 1 ||
+        Object.values(payload.units).some(
+          (value) => !Number.isSafeInteger(value) || value < 0 || value > 30,
+        ))
+    )
+      fail("work_runner_invocation_invalid");
+    return {
+      operation: input.operation,
+      runId: payload.runId,
+      requestId: workUuid(input.requestId),
+      payload,
+    };
+  }
+  if (
     Object.keys(input.payload).some(
       (name) => ["drain", "probe"].includes(input.operation) || name !== "runId",
     )
@@ -139,6 +193,26 @@ export async function verifyRunnerInvocation(configuration, raw, signature) {
     runId: ["drain", "probe"].includes(input.operation) ? null : workUuid(input.payload.runId),
     requestId: workUuid(input.requestId),
   };
+}
+
+export async function verifyRunnerResponse(configuration, raw, signature, requestId) {
+  if (
+    typeof raw !== "string" ||
+    new TextEncoder().encode(raw).length > 4096 ||
+    !(await verified(configuration.signingKey, signature, raw))
+  )
+    fail("work_runner_signature_invalid");
+  const result = JSON.parse(raw);
+  if (
+    result.protocol !== WORK_EXECUTION_PROTOCOL ||
+    result.runnerId !== configuration.id ||
+    result.build !== configuration.build ||
+    result.requestId !== requestId ||
+    !Number.isSafeInteger(result.at) ||
+    Math.abs(Date.now() - result.at) > 30000
+  )
+    fail("work_runner_response_binding_invalid");
+  return result.payload;
 }
 async function boundedText(response, maximum) {
   if (!response.body) fail("work_runner_response_invalid");
@@ -453,6 +527,7 @@ export function createWorkRunnerTransport(configuration, fetcher = fetch) {
               "effectResult",
               "maxCostMicros",
               "reservationId",
+              "enterpriseScope",
             ].includes(name),
         )
       )
