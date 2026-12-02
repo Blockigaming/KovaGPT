@@ -1512,7 +1512,12 @@ function AppsPage() {
   };
 
   const stateOf = (id: string): ConnState => {
-    if (id === "plaid") return "available";
+    if (id === "plaid") {
+      if (otherConnections.loading && isSignedIn) return "syncing";
+      if (otherConnections.error || readinessOf(id) === "deployment_setup_required")
+        return "temporarily_unavailable";
+      return "available";
+    }
     if (id === "excalidraw") return "local_files";
     if (NATIVE_HEALTH_IDS.has(id)) return "native_app";
     if (!isSignedIn) return "idle";
@@ -1917,8 +1922,7 @@ function AppsPage() {
                         </h2>
                         {readinessOf(visibleSelectedApp.id) === "deployment_setup_required" && (
                           <p role="status" className="spec400-plugin-notice">
-                            This connector needs administrator setup before authorization.
-                            Existing accounts can still be managed.
+                            Administrator setup is required before authorization.
                           </p>
                         )}
                         {["gmail", "google-docs"].includes(visibleSelectedApp.id) &&

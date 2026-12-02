@@ -63,7 +63,10 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
     if (data.connectionId === "salesforce" && !data.recordType)
       return { error: "Choose the Salesforce record type to search." };
     try {
-      const binding = await getConnectedToolContext(context.userId);
+      const binding = await getConnectedToolContext(context.userId, {
+        accountId: data.accountId,
+        providerId: flow.provider,
+      });
       return await runConnectionAccountSearch(
         context.userId,
         flow.tool,

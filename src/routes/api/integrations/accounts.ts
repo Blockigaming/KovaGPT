@@ -58,7 +58,10 @@ export const Route = createFileRoute("/api/integrations/accounts")({
           );
         return Response.json(
           {
-            readiness: connectorDeploymentReadiness(request).map(({ id, state }) => ({ id, state })),
+            readiness: connectorDeploymentReadiness(request).map(({ id, state }) => ({
+              id,
+              state,
+            })),
             configuredProviders: [
               ...oauthProviders.map(({ id, name, requiredScopes, optionalScopes }) => ({
                 id,
