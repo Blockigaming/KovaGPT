@@ -2,17 +2,18 @@
 
 Single pull request: #806 (continuation of the restored website branch from #798). Approval here records the owner's design decision only; production release still requires passing checks and verification.
 
-| Page                         | Route            | Prior design approval            | Final interaction review | Production |
-| ---------------------------- | ---------------- | -------------------------------- | ------------------------ | ---------- |
-| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                 | Pending    |
-| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                 | Pending    |
-| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                 | Pending    |
-| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                 | Pending    |
-| 005 — Terms of Service       | /terms           | Approved                         | Approved                 | Pending    |
-| 006 — Refund Policy          | /refund          | Approved                         | Approved                 | Pending    |
-| 007 — Legal and policies     | /legal           | Approved                         | Approved                 | Pending    |
-| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)   | Pending    |
-| 009 — Product overview       | /overview        | Pending                          | Pending — current        | Pending    |
+| Page                         | Route            | Prior design approval            | Final interaction review      | Production |
+| ---------------------------- | ---------------- | -------------------------------- | ----------------------------- | ---------- |
+| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                      | Pending    |
+| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                      | Pending    |
+| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                      | Pending    |
+| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                      | Pending    |
+| 005 — Terms of Service       | /terms           | Approved                         | Approved                      | Pending    |
+| 006 — Refund Policy          | /refund          | Approved                         | Approved                      | Pending    |
+| 007 — Legal and policies     | /legal           | Approved                         | Approved                      | Pending    |
+| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)        | Pending    |
+| 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed | Pending    |
+| 010 — Product overview       | /overview        | Pending                          | Pending — current             | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -252,3 +253,9 @@ The owner has changed the About direction to a restrained editorial company page
 ## Page 009 — borderless editorial cards and artwork refinement
 
 Owner requested implementation in PR #806 rather than generated page mockups. Change the eyebrow to Our Company, render the two responsibility panels and three publication entries as matching borderless muted-gray rounded cards, and use balanced alternating artwork and text. Keep the existing header, footer, all sixteen About link destinations, safety and privacy statements, and separate /overview product showcase. Condense the structure paragraph and move its responsibility statement into the vision section. Three distinct local WebP assets are included: vision uses the existing Kova watercolor preset; future and structure are text-free crops of distinct artworks from the earlier owner review concepts. No new artwork was generated, and none of the mockup text or page chrome is included in these assets. The latter two crops have limited source resolution; replacement with higher-resolution artwork may be requested during visual review. Source-based isolated Chromium preview tests passed in light and dark at desktop and mobile sizes, including image loading, five borderless cards, two equal-column desktop editorial layouts, all 64 local navigation handoffs and zero browser errors. Integrated CI, actual destination rendering and production verification remain pending. Pages 001–008 retain their approvals; Page 009 remains under review. No merge or deployment authorized.
+
+## Page 009 approval and Page 010 sequential review
+
+On 2026-12-02 the owner explicitly approved the About page at /about, conditional on every separate destination and all remaining master-sitemap entries retaining their own review. Record Page 009 as approved for appearance and its page-specific browser verification. Candidate 311a87bdde27e1e65a9b7f03623a85c613657bff passed all four integrated About Chromium cases in [Public design captures](https://github.com/Blockigaming/KovaGPT/actions/runs/46977773136): desktop 1440 and mobile 390 in both themes, including all 16 content navigation handoffs per case, settled destination checks, and shared navigation. This is not production verification. The original separate /overview product showcase, including its 47 action links and interactive demonstrations, becomes Page 010, pending owner approval. Its four candidate browser cases also passed in that run; the full PR workflow has other failures, which remain open. Use the genuine captures from this same revision as the initial Page 010 evidence and preserve its distinct interactive states.
+
+The owner requires page-by-page visual and functional acceptance rather than deferring verification until the end. A separate destination is verified as a link handoff on the current page and receives its own full page review later; same-page controls, loading, error, success, accessibility, hover, touch, scrolling and persistence states where applicable require review and actual functional tests on the current page. No simulated backend success counts as a live integration. Preserve approvals for Pages 001–008, but close previously disclosed missing interaction evidence and applicable functional gaps incrementally; keep them outstanding until verified. No new page is complete without page-specific functional evidence and explicit owner approval. Preserve the entire 25-section sitemap, excluding Maps and Deep Research; the original list has approximately 708 named page, screen, flow and category entries (including overlapping and open-ended entries) plus 445 dedicated help articles, or 1,153 planning entries before deduplication or expansion, not a final unique URL count. The 1,000 searchable help answers are not automatically 1,000 separate pages. Keep all website and article work in PR #806, coordinate separately owned application dependencies, and do not merge, publish articles, or deploy to kovagpt.com before final release verification and explicit authorization. No paid services or live transactions are authorized by design approval.
