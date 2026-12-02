@@ -1951,18 +1951,18 @@ export const Route = createFileRoute("/api/chat")({
               ? []
               : scheduleRequest
                 ? [chatScheduledTaskTool]
-              : connectorId
-                ? permittedTools.filter(({ function: { name } }) =>
-                    selectedConnectorIds.some(
-                      (id) =>
-                        READ_ONLY_PLUGIN_TOOLS[name] === id ||
-                        CONNECTION_FLOWS[id]?.tool === name ||
-                        (id === "hubspot" && CONNECTION_FLOWS["hubspot-contacts"].tool === name) ||
-                        (id === "notion" && CONNECTION_FLOWS["notion-private"].tool === name) ||
-                        (id === "ms-teams" && CONNECTION_FLOWS["ms-teams-messages"].tool === name),
-                    ),
-                  )
-                : permittedTools;
+                : connectorId
+                  ? permittedTools.filter(({ function: { name } }) =>
+                      selectedConnectorIds.some(
+                        (id) =>
+                          READ_ONLY_PLUGIN_TOOLS[name] === id ||
+                          CONNECTION_FLOWS[id]?.tool === name ||
+                          (id === "hubspot" && CONNECTION_FLOWS["hubspot-contacts"].tool === name) ||
+                          (id === "notion" && CONNECTION_FLOWS["notion-private"].tool === name) ||
+                          (id === "ms-teams" && CONNECTION_FLOWS["ms-teams-messages"].tool === name),
+                      ),
+                    )
+                  : permittedTools;
             const googleBinding = googleContext?.binding ?? undefined;
             let enableTools = availableTools.length > 0;
 

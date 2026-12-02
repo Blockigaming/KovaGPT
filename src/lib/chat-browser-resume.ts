@@ -55,11 +55,7 @@ export function visibleBrowserPageText(body: HTMLElement): string {
     let visible = true;
     for (let element: Element | null = parent; element; element = element.parentElement) {
       const style = getComputedStyle(element);
-      if (
-        style.display === "none" ||
-        style.visibility !== "visible" ||
-        style.opacity === "0"
-      ) {
+      if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") {
         visible = false;
         break;
       }

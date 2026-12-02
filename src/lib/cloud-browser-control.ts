@@ -5,6 +5,8 @@ export type CloudBrowserFrame = CloudBrowserSize & {
   tabIds?: string[];
   activeTabId?: string;
   sleeping?: true;
+  siteOrigin?: string;
+  identityRedirect?: { id: string; origin: string };
 };
 
 export type CloudBrowserTabAction =
@@ -16,6 +18,7 @@ export type CloudBrowserControl =
   | { kind: "sleep" | "wake" }
   | { kind: "back" | "forward" | "reload" }
   | { kind: "navigate"; path: string }
+  | { kind: "approve-identity-redirect" | "dismiss-identity-redirect"; redirectId: string }
   | ({ kind: "frame" } & Partial<CloudBrowserSize>)
   | { kind: "click"; frame: string; x: number; y: number }
   | { kind: "scroll"; frame: string; x: number; y: number; deltaX: number; deltaY: number }
@@ -197,6 +200,12 @@ export function parseCloudBrowserControl(
       return null;
     }
     return { kind, tabId };
+  }
+  if (kind === "approve-identity-redirect" || kind === "dismiss-identity-redirect") {
+    const { redirectId } = body;
+    if (count !== 2 || typeof redirectId !== "string" || !cloudBrowserId.test(redirectId))
+      return null;
+    return { kind, redirectId };
   }
   if (kind === "navigate") {
     const { path } = body;

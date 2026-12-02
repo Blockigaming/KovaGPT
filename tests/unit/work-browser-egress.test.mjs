@@ -22,6 +22,7 @@ function fixture({
   body = Buffer.from("hello"),
   authority = async () => {},
   publicWeb = false,
+  reviewExternalRedirects = false,
 } = {}) {
   const calls = [];
   const request = (options, callback) => {
@@ -41,7 +42,7 @@ function fixture({
   return {
     calls,
     execute: createBrowserEgress(
-      { origins: [origin], assertAuthority: authority, publicWeb },
+      { origins: [origin], assertAuthority: authority, publicWeb, reviewExternalRedirects },
       { resolve: async () => addresses, request },
     ),
   };
@@ -172,4 +173,28 @@ test("owner form submission carries cookie state through a same-origin redirect"
   assert.equal(f.calls[0].headers.cookie, "session=ephemeral");
   const denied = fixture({ status: 303, headers: { location: "https://outside.invalid/" } });
   await assert.rejects(denied.execute(post, { allowWrites: true }));
+});
+
+test("redirect review never contacts an unapproved origin or permits private redirect destinations", async () => {
+  const f = fixture({
+    reviewExternalRedirects: true,
+    status: 302,
+    headers: { location: "https://identity-provider.net/signin?state=private" },
+  });
+  const result = await f.execute(input);
+  assert.equal(result.status, 302);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].hostname, "browser-fixture.net");
+  await assert.rejects(f.execute({ ...input, url: result.headers.location }));
+  assert.equal(f.calls.length, 1);
+  for (const location of [
+    "http://identity-provider.net/",
+    "https://127.0.0.1/",
+    "https://metadata.internal/",
+    "https://user:pass@identity-provider.net/",
+  ]) {
+    const denied = fixture({ reviewExternalRedirects: true, status: 302, headers: { location } });
+    await assert.rejects(denied.execute(input));
+    assert.equal(denied.calls.length, 1);
+  }
 });

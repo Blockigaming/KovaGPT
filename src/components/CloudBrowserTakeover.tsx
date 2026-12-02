@@ -160,9 +160,12 @@ export function CloudBrowserTakeover({
     if (!leaving.current) setNavigating(false);
   }
 
+  const hostname = frame?.siteOrigin ? new URL(frame.siteOrigin).hostname : browser.hostname;
+  const identityRedirect = frame?.identityRedirect;
+
   function submitAddress() {
-    if (!browser.hostname) return;
-    const destination = resolveCloudBrowserAddress(browser.hostname, address);
+    if (!hostname || identityRedirect) return;
+    const destination = resolveCloudBrowserAddress(hostname, address);
     if (!destination) {
       setAddressError("Enter an address on this site or a path beginning with /.");
       return;
@@ -180,7 +183,7 @@ export function CloudBrowserTakeover({
   }
 
   function resume() {
-    if (!onResume || !holding || navigating || pending.current > 0) {
+    if (!onResume || !holding || navigating || identityRedirect || pending.current > 0) {
       setMessage("Finish the current browser action before continuing.");
       return;
     }
@@ -239,6 +242,42 @@ export function CloudBrowserTakeover({
         />
       ) : frame && holding ? (
         <>
+          {identityRedirect && (
+            <section className="space-y-2 border-b p-3 text-sm" aria-label="Review sign-in destination">
+              <p className="font-medium">This website wants to continue on another origin.</p>
+              <p className="break-all font-mono">{identityRedirect.origin}</p>
+              <p className="text-muted-foreground">
+                Approve only if you recognize this sign-in provider. No request has been sent there.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={navigating}
+                  onClick={() =>
+                    void navigate({
+                      kind: "approve-identity-redirect",
+                      redirectId: identityRedirect.id,
+                    })
+                  }
+                >
+                  Continue to this site
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={navigating}
+                  onClick={() =>
+                    void navigate({
+                      kind: "dismiss-identity-redirect",
+                      redirectId: identityRedirect.id,
+                    })
+                  }
+                >
+                  Stay here
+                </Button>
+              </div>
+            </section>
+          )}
           {tabIds.length > 0 && (
             <div className="kova-browser-tabstrip" role="group" aria-label="Browser tabs">
               {tabIds.map((id, index) => (
@@ -250,7 +289,7 @@ export function CloudBrowserTakeover({
                   <button
                     type="button"
                     aria-pressed={id === activeTabId}
-                    disabled={navigating}
+                    disabled={navigating || Boolean(identityRedirect)}
                     onClick={() => void navigate({ kind: "switch-tab", tabId: id })}
                   >
                     Tab {index + 1}
@@ -258,7 +297,7 @@ export function CloudBrowserTakeover({
                   <button
                     type="button"
                     aria-label={`Close tab ${index + 1}`}
-                    disabled={navigating || tabIds.length <= 1}
+                    disabled={navigating || Boolean(identityRedirect) || tabIds.length <= 1}
                     onClick={() => void navigate({ kind: "close-tab", tabId: id })}
                   >
                     <X aria-hidden="true" />
@@ -269,7 +308,7 @@ export function CloudBrowserTakeover({
                 type="button"
                 aria-label="New tab"
                 title="Open another tab on this site"
-                disabled={navigating || tabIds.length >= cloudBrowserTabLimit}
+                disabled={navigating || Boolean(identityRedirect) || tabIds.length >= cloudBrowserTabLimit}
                 onClick={() => void navigate({ kind: "new-tab" })}
               >
                 <Plus aria-hidden="true" />
@@ -287,7 +326,7 @@ export function CloudBrowserTakeover({
               <button
                 type="button"
                 aria-label="Go back"
-                disabled={navigating}
+                disabled={navigating || Boolean(identityRedirect)}
                 onClick={() => void navigate({ kind: "back" })}
               >
                 <ArrowLeft aria-hidden="true" />
@@ -295,7 +334,7 @@ export function CloudBrowserTakeover({
               <button
                 type="button"
                 aria-label="Go forward"
-                disabled={navigating}
+                disabled={navigating || Boolean(identityRedirect)}
                 onClick={() => void navigate({ kind: "forward" })}
               >
                 <ArrowRight aria-hidden="true" />
@@ -303,7 +342,7 @@ export function CloudBrowserTakeover({
               <button
                 type="button"
                 aria-label="Reload page"
-                disabled={navigating}
+                disabled={navigating || Boolean(identityRedirect)}
                 onClick={() => void navigate({ kind: "reload" })}
               >
                 <RefreshCw aria-hidden="true" />
@@ -318,21 +357,21 @@ export function CloudBrowserTakeover({
                 autoCapitalize="none"
                 spellCheck={false}
                 placeholder={
-                  browser.hostname === "www.google.com"
+                  hostname === "www.google.com"
                     ? "? Search Google, or enter an address"
-                    : browser.hostname || "Site address"
+                    : hostname || "Site address"
                 }
                 value={address}
                 onChange={(event) => {
                   setAddress(event.target.value);
                   setAddressError("");
                 }}
-                disabled={!browser.hostname || navigating}
+                disabled={!hostname || navigating || Boolean(identityRedirect)}
               />
               <button
                 type="submit"
                 aria-label="Navigate to address"
-                disabled={!address.trim() || !browser.hostname || navigating}
+                disabled={!address.trim() || !hostname || navigating || Boolean(identityRedirect)}
               >
                 <ArrowUpRight aria-hidden="true" />
               </button>
@@ -345,14 +384,14 @@ export function CloudBrowserTakeover({
                 Share the current page's visible text with Kova to continue your request.
                 Finish signing in first.
               </p>
-              <Button type="button" disabled={navigating} onClick={resume}>
+              <Button type="button" disabled={navigating || Boolean(identityRedirect)} onClick={resume}>
                 Share page and continue
               </Button>
             </div>
           )}
           <CloudBrowserViewport
             frame={frame}
-            enabled={!navigating}
+            enabled={!navigating && !identityRedirect}
             onInput={(action) => void send(action)}
             onSizeChange={setSize}
           />

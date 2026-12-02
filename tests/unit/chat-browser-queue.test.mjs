@@ -270,9 +270,13 @@ test("private sign-in allows only an owned same-origin form submission and keeps
     /interactive.privateInputPending && request.isNavigationRequest\(\) && method !== "POST"/,
   );
   assert.match(source, /request.frame\(\) !== interactive.page.mainFrame\(\)/);
-  assert.match(source, /requestHeaders.origin !== url.origin/);
+  assert.match(source, /requestHeaders.origin !== requestUrl.origin/);
+  assert.match(source, /new URL\(interactive.page.url\(\)\).origin !== requestUrl.origin/);
   assert.match(source, /allowWrites: Boolean\(ownerAuth && method === "POST"\)/);
-  assert.match(source, /redirectTarget\?\.origin === url.origin/);
+  assert.match(source, /identity\.stage\(/);
+  assert.match(source, /identity\.allows\(requestUrl.origin\)/);
+  assert.match(source, /request.frame\(\).parentFrame\(\) !== null/);
+  assert.match(source, /current.identity.approve\(action.redirectId\)/);
   assert.match(source, /continuation \? 200 : result.status/);
   assert.doesNotMatch(source, /location: result.headers.location/);
   assert.match(source, /ownerAuth && result.headers\["set-cookie"\]/);

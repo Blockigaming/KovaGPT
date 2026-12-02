@@ -18,6 +18,7 @@ import {
   type BrowserResumeEvidence,
 } from "@/lib/chat-browser-relay.server";
 import { canResumeBrowserPage, visibleBrowserPageText } from "@/lib/chat-browser-resume";
+import { createBrowserIdentityScope, reviewBrowserRedirect } from "@/lib/chat-browser-identity";
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
@@ -66,6 +67,7 @@ type ActiveChatBrowser = {
   sessionId: string;
   page: Page;
   origin: string;
+  identity: ReturnType<typeof createBrowserIdentityScope>;
   takeover: boolean;
   privateAuth?: boolean;
   privateInputPending?: boolean;
@@ -268,7 +270,9 @@ async function openChatBrowser(
     signal.throwIfAborted();
     const { context } = runtime.sessions.get(sessionId, userId, false);
     // Browserbase renders behind the same DNS-pinned broker as isolated Work.
-    // Credential traffic is available only in the owner's same-origin handoff.
+    // Only explicitly reviewed origins can receive traffic; credential POSTs
+    // remain same-origin and owner-controlled even inside an identity flow.
+    const identity = createBrowserIdentityScope(url.origin);
     let remaining = 40;
     let loading = true;
     const controls = new AbortController();
@@ -278,10 +282,6 @@ async function openChatBrowser(
         return interactive.controls.signal;
       throw new Error("browser_request_denied");
     };
-    const fetchPage = createBrowserEgress({
-      origins: [url.origin],
-      assertAuthority: () => browserSignal().throwIfAborted(),
-    });
     await context.route("**/*", async (route) => {
       try {
         if (--remaining < 0) throw new Error("browser_request_budget");
@@ -289,6 +289,23 @@ async function openChatBrowser(
         const signal = browserSignal();
         const ownerAuth = !loading && interactive.privateAuth && interactive.busy;
         const method = request.method();
+        const requestUrl = new URL(request.url());
+        if (
+          identity.pending ||
+          !identity.allows(requestUrl.origin) ||
+          (requestUrl.origin !== url.origin && !ownerAuth)
+        )
+          throw new Error("browser_request_denied");
+        if (ownerAuth && (method === "POST" || requestUrl.origin !== url.origin)) {
+          const rules = await readCloudBrowserRules(caller.supabaseAdmin, userId);
+          assertCloudBrowserDestination(rules, requestUrl.href);
+          signal.throwIfAborted();
+        }
+        const fetchPage = createBrowserEgress({
+          origins: identity.origins(),
+          assertAuthority: () => browserSignal().throwIfAborted(),
+          reviewExternalRedirects: true,
+        });
         const headers: Record<string, string> = {
           "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",
         };
@@ -302,13 +319,14 @@ async function openChatBrowser(
             if (
               !request.isNavigationRequest() ||
               request.frame() !== interactive.page.mainFrame() ||
-              requestHeaders.origin !== url.origin ||
+              requestHeaders.origin !== requestUrl.origin ||
+              new URL(interactive.page.url()).origin !== requestUrl.origin ||
               !/^application\/x-www-form-urlencoded(?:;|$)/i.test(
                 requestHeaders["content-type"] ?? "",
               )
             )
               throw new Error("browser_request_denied");
-            headers.origin = url.origin;
+            headers.origin = requestUrl.origin;
             headers["content-type"] = requestHeaders["content-type"];
             bodyBase64 = request.postDataBuffer()?.toString("base64") ?? "";
           }
@@ -319,21 +337,46 @@ async function openChatBrowser(
         );
         signal.throwIfAborted();
         if (ownerAuth && method === "POST") interactive.privateInputPending = false;
-        const redirectTarget = result.headers.location
-          ? new URL(result.headers.location, request.url())
-          : null;
-        const redirected =
-          (method === "GET" || method === "HEAD" || ownerAuth) &&
-          [301, 302, 303, 307, 308].includes(result.status) &&
-          redirectTarget?.origin === url.origin &&
-          !(method === "POST" && [307, 308].includes(result.status));
-        if (!redirected && (result.status < 200 || result.status >= 300))
+        const redirectTarget = reviewBrowserRedirect({
+          source: request.url(),
+          location: result.headers.location,
+          status: result.status,
+          method,
+          ownerAuth: Boolean(ownerAuth),
+        });
+        let continuation: string | null = null;
+        if (redirectTarget) {
+          const external = redirectTarget.origin !== requestUrl.origin;
+          if (external) {
+            // A redirect from an image, iframe or other background request
+            // can never acquire new origin authority.
+            if (
+              !request.isNavigationRequest() ||
+              request.frame().parentFrame() !== null ||
+              (!loading && request.frame() !== interactive.page.mainFrame())
+            )
+              throw new Error("browser_request_denied");
+          }
+          if (!identity.allows(redirectTarget.origin)) {
+            identity.stage({
+              id: randomUUID(),
+              sourceOrigin: requestUrl.origin,
+              target: redirectTarget,
+            });
+            // No destination URL, query or credential appears in page evidence.
+            continuation =
+              "<main><p>This site requests an external sign-in destination. Review it in the browser workspace.</p></main>";
+          } else {
+            const href = redirectTarget.href
+              .replaceAll("&", "&amp;")
+              .replaceAll('"', "&quot;")
+              .replaceAll("<", "&lt;");
+            // No native Location response: the next request is intercepted and pinned again.
+            continuation = `<main><p>This site is redirecting you.</p><a href="${href}">Continue on this site</a></main>`;
+          }
+        }
+        if (!continuation && (result.status < 200 || result.status >= 300))
           throw new Error("browser_request_denied");
-        // Browser routing can skip the second request in a native redirect.
-        // A same-tab continuation is a new top-level request and must be pinned again.
-        const continuation = redirected
-          ? `<main><p>This site is redirecting you.</p><a href="${redirectTarget.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;")}">Continue on this site</a></main>`
-          : null;
         await route.fulfill({
           status: continuation ? 200 : result.status,
           contentType: continuation ? "text/html; charset=utf-8" : result.headers["content-type"],
@@ -364,6 +407,7 @@ async function openChatBrowser(
       sessionId,
       page,
       origin: url.origin,
+      identity,
       takeover: false,
       busy: false,
       controls,
@@ -388,7 +432,7 @@ async function openChatBrowser(
     }
 
     const authenticationFields = page.locator(privateBrowserInput).filter({ visible: true });
-    const requiresSignIn = (await authenticationFields.count()) > 0;
+    const requiresSignIn = Boolean(identity.pending) || (await authenticationFields.count()) > 0;
     if (requiresSignIn) {
       // The handoff only carries session metadata. Never snapshot the sign-in
       // form or include surrounding text (which can contain account identifiers).
@@ -539,6 +583,7 @@ async function resumeLocalChatBrowser(
       409,
     );
   if (
+    current.identity.pending ||
     !canResumeBrowserPage({
       actualChatId: session.descriptor.chatId,
       chatId,
@@ -633,12 +678,14 @@ async function controlLocalChatBrowser(
   async function enterPrivateSignIn() {
     if (
       current.privateAuth ||
-      !(await page.locator(privateBrowserInput).filter({ visible: true }).count())
+      (!current.identity.pending &&
+        !(await page.locator(privateBrowserInput).filter({ visible: true }).count()))
     )
       return;
     current.privateAuth = true;
-    // Fetch a fresh form through the private lane so its session cookie
-    // matches any CSRF value in the form originally rendered read-only.
+    // Recreate the first redirect or form in the owner lane so the original
+    // website can establish a session cookie before its identity provider is contacted.
+    current.identity.clear();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 4500 });
   }
   try {
@@ -659,6 +706,7 @@ async function controlLocalChatBrowser(
         const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
         try {
           assertCloudBrowserDestination(rules, current.origin);
+          assertCloudBrowserDestination(rules, current.page.url());
         } catch {
           current.controls.abort();
           await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
@@ -723,6 +771,49 @@ async function controlLocalChatBrowser(
       if (current.controls.signal.aborted) current.controls = new AbortController();
       current.takeover = true;
       await enterPrivateSignIn();
+    } else if (
+      action.kind === "approve-identity-redirect" ||
+      action.kind === "dismiss-identity-redirect"
+    ) {
+      const pending = current.identity.pending;
+      if (
+        !pending ||
+        pending.id !== action.redirectId ||
+        pending.sourceOrigin !== new URL(page.url()).origin ||
+        current.privateInputPending
+      )
+        throw chatBrowserFailure(
+          "cloud_browser_identity_changed",
+          "The sign-in destination changed. Review the current page again.",
+          409,
+        );
+      if (action.kind === "dismiss-identity-redirect") {
+        current.identity.clear();
+      } else {
+        const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+        try {
+          assertCloudBrowserDestination(rules, pending.sourceOrigin);
+          assertCloudBrowserDestination(rules, pending.target.href);
+          current.identity.approve(action.redirectId);
+        } catch {
+          throw chatBrowserFailure(
+            "cloud_browser_site_denied",
+            "This sign-in destination is blocked or unavailable.",
+            409,
+          );
+        }
+        current.privateAuth = true;
+        getSession(true);
+        try {
+          await page.goto(pending.target.href, { waitUntil: "domcontentloaded", timeout: 4500 });
+        } catch {
+          // Ambiguous cross-site navigation must not automatically replay.
+          current.controls.abort();
+          await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
+          throw browserExpired();
+        }
+      }
+      current.frame = undefined;
     } else if (action.kind === "frame") {
       const viewport = page.viewportSize();
       if (
@@ -732,6 +823,12 @@ async function controlLocalChatBrowser(
       )
         await page.setViewportSize({ width: action.width, height: action.height });
     } else {
+      if (current.identity.pending)
+        throw chatBrowserFailure(
+          "cloud_browser_identity_pending",
+          "Approve or dismiss the sign-in destination first.",
+          409,
+        );
       const session = getSession(true);
       if (
         action.kind === "new-tab" ||
@@ -750,7 +847,7 @@ async function controlLocalChatBrowser(
         }
         const select = (id: string) => {
           const selected = session.tabs.get(id);
-          if (!selected || new URL(selected.page.url()).origin !== current.origin)
+          if (!selected || !current.identity.allows(new URL(selected.page.url()).origin))
             throw new Error("cloud_browser_tab_unavailable");
           runtime.switchTab(current.sessionId, ownerId, id);
         };
@@ -800,13 +897,14 @@ async function controlLocalChatBrowser(
         action.kind === "forward" ||
         action.kind === "reload"
       ) {
-        // Navigation remains inside this session's DNS-pinned, read-only
-        // egress origin. Recheck current site preferences before each action.
+        // Typed addresses stay on the current, explicitly authorized origin.
+        // Additional identity origins can only be granted by the review action.
+        const pageOrigin = new URL(page.url()).origin;
         const destination =
           action.kind === "navigate"
-            ? resolveCloudBrowserPath(current.origin, action.path)
+            ? resolveCloudBrowserPath(pageOrigin, action.path)
             : new URL(page.url());
-        if (!destination || destination.origin !== current.origin)
+        if (!destination || !current.identity.allows(destination.origin))
           throw chatBrowserFailure(
             "cloud_browser_site_denied",
             "Cloud Browser stays on the site opened in this chat.",
@@ -857,7 +955,7 @@ async function controlLocalChatBrowser(
               form.enctype === "application/x-www-form-urlencoded" &&
               new URL(form.action).origin === origin
             );
-          }, current.origin);
+          }, new URL(page.url()).origin);
           if (!current.privateAuth || !acceptsPrivateInput)
             throw chatBrowserFailure(
               "cloud_browser_private_input_unavailable",
@@ -873,7 +971,7 @@ async function controlLocalChatBrowser(
           await page.waitForLoadState("domcontentloaded", { timeout: 3500 }).catch(() => undefined);
       }
     }
-    if (new URL(page.url()).origin !== current.origin)
+    if (!current.identity.allows(new URL(page.url()).origin))
       throw chatBrowserFailure(
         "cloud_browser_site_denied",
         "Cloud Browser stays on the site opened in this chat.",
@@ -896,14 +994,26 @@ async function controlLocalChatBrowser(
       const tabIds = [...live.tabs.keys()];
       if (!activeTabId || live.tabs.get(activeTabId)?.page !== page) throw browserExpired();
       const jpeg = bytes.toString("base64");
+      const siteOrigin = new URL(page.url()).origin;
+      const identityRedirect = current.identity.summary();
       if (
         current.frame?.jpeg !== jpeg ||
+        current.frame.siteOrigin !== siteOrigin ||
+        current.frame.identityRedirect?.id !== identityRedirect?.id ||
         current.frame.width !== viewport.width ||
         current.frame.height !== viewport.height ||
         current.frame.activeTabId !== activeTabId ||
         current.frame.tabIds?.join(",") !== tabIds.join(",")
       )
-        current.frame = { id: randomUUID(), jpeg, ...viewport, tabIds, activeTabId };
+        current.frame = {
+          id: randomUUID(),
+          jpeg,
+          ...viewport,
+          tabIds,
+          activeTabId,
+          siteOrigin,
+          identityRedirect,
+        };
       return current.frame;
     }
     throw chatBrowserFailure(
