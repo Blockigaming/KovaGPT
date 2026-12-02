@@ -179,3 +179,23 @@ test("sleep and wake require acknowledgement from every page in the retained ses
     /cloud_browser_lifecycle_timeout/,
   );
 });
+
+test("browser address accepts same-site shorthand and explicit Google searches", async () => {
+  const { resolveCloudBrowserAddress } = await import("../../src/lib/cloud-browser-control.ts");
+  assert.equal(
+    resolveCloudBrowserAddress("example.com", "example.com/docs")?.href,
+    "https://example.com/docs",
+  );
+  assert.equal(
+    resolveCloudBrowserAddress("www.google.com", "? cloud browser")?.href,
+    "https://www.google.com/search?q=cloud+browser",
+  );
+  for (const input of [
+    "https://not-google.com/",
+    "//example.com/",
+    "javascript:alert(1)",
+    "example.com@other.com",
+  ])
+    assert.equal(resolveCloudBrowserAddress("www.google.com", input), null);
+  assert.equal(resolveCloudBrowserAddress("example.com", "? send nothing"), null);
+});

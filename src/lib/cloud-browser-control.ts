@@ -8,8 +8,7 @@ export type CloudBrowserFrame = CloudBrowserSize & {
 };
 
 export type CloudBrowserTabAction =
-  | { kind: "new-tab" }
-  | { kind: "switch-tab" | "close-tab"; tabId: string };
+  { kind: "new-tab" } | { kind: "switch-tab" | "close-tab"; tabId: string };
 
 export type CloudBrowserControl =
   | CloudBrowserTabAction
@@ -136,6 +135,29 @@ export function resolveCloudBrowserPath(origin: string, path: string): URL | nul
       url.origin === base.origin
       ? url
       : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveCloudBrowserAddress(hostname: string, text: string): URL | null {
+  try {
+    const origin = new URL(`https://${hostname}`).origin;
+    const input = text.trim();
+    if (!input) return null;
+    if (input.startsWith("/")) return resolveCloudBrowserPath(origin, input);
+
+    // Search is an explicit choice on a Google-pinned session. Never send a
+    // rejected URL, path, or user-supplied scheme to a search service.
+    if (hostname === "www.google.com" && input.startsWith("? ")) {
+      const query = input.slice(2).trim();
+      if (!query) return null;
+      const params = new URLSearchParams({ q: query });
+      return resolveCloudBrowserPath(origin, `/search?${params}`);
+    }
+    const url = new URL(input.includes("://") ? input : `https://${input}`);
+    if (url.origin !== origin || url.username || url.password || url.port) return null;
+    return resolveCloudBrowserPath(origin, url.pathname + url.search + url.hash);
   } catch {
     return null;
   }

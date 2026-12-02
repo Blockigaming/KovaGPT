@@ -36,6 +36,7 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
   const [input, setInput] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const fallback = useRef<HTMLButtonElement>(null);
   const destination = chatBrowserDestination(input.trim());
   return (
     <div className="my-3">
@@ -43,7 +44,10 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
         className="kova-browser-destination-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (destination) setUrl(destination.href);
+          if (destination) {
+            fallback.current = trigger.current;
+            setUrl(destination.href);
+          }
         }}
       >
         <label className="text-sm font-medium">
@@ -64,6 +68,15 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
         <button ref={trigger} type="submit" disabled={!destination}>
           Open browser
         </button>
+        <button
+          type="button"
+          onClick={(event) => {
+            fallback.current = event.currentTarget;
+            setUrl("https://www.google.com/");
+          }}
+        >
+          Start on Google
+        </button>
       </form>
       {url && (
         <Suspense fallback={<p role="status">Opening browser…</p>}>
@@ -72,7 +85,7 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
             url={url}
             onClose={() => {
               setUrl(null);
-              requestAnimationFrame(() => trigger.current?.focus());
+              requestAnimationFrame(() => fallback.current?.focus());
             }}
           />
         </Suspense>

@@ -12,7 +12,7 @@ import {
 } from "@/lib/browser-activity-contract.mjs";
 import {
   cloudBrowserTabLimit,
-  resolveCloudBrowserPath,
+  resolveCloudBrowserAddress,
   type CloudBrowserControl,
   type CloudBrowserFrame,
   type CloudBrowserSize,
@@ -160,22 +160,15 @@ export function CloudBrowserTakeover({
 
   function submitAddress() {
     if (!browser.hostname) return;
-    try {
-      const origin = new URL(`https://${browser.hostname}`).origin;
-      const typed = address.trim();
-      let path = typed;
-      if (!typed.startsWith("/")) {
-        const url = new URL(typed);
-        if (url.origin !== origin || url.username || url.password || url.port)
-          throw new Error("different origin");
-        path = url.pathname + url.search + url.hash;
-      }
-      const destination = resolveCloudBrowserPath(origin, path);
-      if (!destination) throw new Error("invalid address");
-      void navigate({ kind: "navigate", path });
-    } catch {
-      setAddressError("Enter an HTTPS address on this site, or a path beginning with /.");
+    const destination = resolveCloudBrowserAddress(browser.hostname, address);
+    if (!destination) {
+      setAddressError("Enter an address on this site or a path beginning with /.");
+      return;
     }
+    void navigate({
+      kind: "navigate",
+      path: destination.pathname + destination.search + destination.hash,
+    });
   }
 
   function close(release: boolean) {
@@ -313,7 +306,11 @@ export function CloudBrowserTakeover({
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder={browser.hostname ? `https://${browser.hostname}/` : "Site address"}
+                placeholder={
+                  browser.hostname === "www.google.com"
+                    ? "? Search Google, or enter an address"
+                    : browser.hostname || "Site address"
+                }
                 value={address}
                 onChange={(event) => {
                   setAddress(event.target.value);
