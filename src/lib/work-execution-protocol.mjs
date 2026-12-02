@@ -765,6 +765,7 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
     const input = workStepInput(run, command.id, cost);
     const actionCount = input.specialistWave?.length ?? 1;
     if (
+      cost.outputTokens < actionCount ||
       run.usage.actions + actionCount > run.limits.maxActions ||
       run.usage.tokens + cost.tokens > run.limits.maxTokens ||
       run.usage.costMicros + cost.costMicros > run.limits.maxCostMicros

@@ -81,7 +81,8 @@ const metricFeature = {
   scheduledTaskRuns: "scheduledTasks",
 } as const;
 
-export const ENTERPRISE_MAX_SEATS = 100;
+// Match the largest organization size accepted by the Enterprise intake.
+export const ENTERPRISE_MAX_SEATS = 100_000;
 export const ENTERPRISE_REASONING = ["lite", "medium", "high", "max", "ultra"] as const;
 const money = z.number().int().min(0).max(100_000_000);
 const allowance = z.number().int().min(0).max(1_000_000_000_000);

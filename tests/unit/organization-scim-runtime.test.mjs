@@ -354,14 +354,18 @@ test("deleting a SCIM User removes group references and invalidates the old Grou
 });
 
 test("Enterprise SCIM and agent creation enforce negotiated permissions at the database boundary", async () => {
-  const { db, admin, rpc, service } = await fixture();
+  const { db, admin, rpc, service, identity, create } = await fixture();
   try {
     // The isolated legacy SCIM fixture does not install the owned directory.
     await db.exec(`create function kova_private.auth_account_available(uuid,boolean)
       returns boolean language sql stable as $$select kova_private.organization_scim_actor_current($1)$$;
-      grant execute on function kova_private.auth_account_available(uuid,boolean) to service_role;`);
+      grant execute on function kova_private.auth_account_available(uuid,boolean) to service_role;
+      create table public.kova_enterprise_requests(id uuid primary key,email text);`);
     for (const name of [
       "20261124102000_enterprise_workspace.sql",
+      "20261124110000_kova_enterprise_sales.sql",
+      "20261202205100_enterprise_negotiated_seat_capacity.sql",
+      "20261202205200_enterprise_membership_seat_capacity.sql",
       "20261202164500_enterprise_scim_and_agent_entitlements.sql",
       "20261202164600_enterprise_member_invitation_entitlement.sql",
     ])
@@ -436,6 +440,50 @@ test("Enterprise SCIM and agent creation enforce negotiated permissions at the d
       ]);
     await assert.rejects(change("accepted"), /enterprise_member_invitations_not_entitled/);
     assert.equal(await change("revoked"), "revoked");
+    await db.query(
+      "update enterprise_workspace_contracts set seat_count=102,plan=jsonb_set(plan,'{entitlements,features,memberInvitations}','true') where organization_id=$1",
+      [org],
+    );
+    await db.query(
+      `with generated as (
+        insert into auth.users(id,email)
+        select gen_random_uuid(),i::text||'@example.com' from generate_series(1,99) i returning id
+      ) insert into organization_members(organization_id,user_id,role)
+        select $1,id,'member' from generated`,
+      [org],
+    );
+    const nextInvite = await invite();
+    const revision = (await db.query("select revision from organizations where id=$1", [org]))
+      .rows[0].revision;
+    await service("select mutate_organization($1,$2,$3,$4,'acceptInvite',$5,'enterprise') value", [
+      member,
+      crypto.randomUUID(),
+      org,
+      revision,
+      JSON.stringify({ invitationId: nextInvite }),
+    ]);
+    await admin("rotate", { expectedRevision: 2, tokenHash: token });
+    await identity(other, "subject-2");
+    assert.ok((await create("subject-2")).id);
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::integer as count from organization_members where organization_id=$1 and revoked_at is null",
+          [org],
+        )
+      ).rows[0].count,
+      102,
+    );
+    await db.query(
+      "insert into auth.users(id,email) values(gen_random_uuid(),'excess@example.com')",
+    );
+    await assert.rejects(
+      db.query(
+        "insert into organization_members(organization_id,user_id,role) values($1,(select id from auth.users where email='excess@example.com'),'member')",
+        [org],
+      ),
+      /enterprise_workspace_seat_limit/,
+    );
   } finally {
     await db.close();
   }

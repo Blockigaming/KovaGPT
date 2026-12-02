@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 244,
-  "latest": "20261202205000_enterprise_security_policy_entitlements.sql",
+  "count": 246,
+  "latest": "20261202205200_enterprise_membership_seat_capacity.sql",
   "migrations": [
     {
       "order": 1,
@@ -5094,6 +5094,34 @@
       "sha256": "93ef96a7c40dd02f310a56e63ce242cc14ed394bbdf6e2ece53bb5453aa5d0a1",
       "tables": [],
       "functions": ["enforce_enterprise_security_policy"],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 245,
+      "filename": "20261202205100_enterprise_negotiated_seat_capacity.sql",
+      "timestamp": "20261202205100",
+      "sha256": "6d82a6946122b0e03825ffe797790e1999c4e4d14e1345dac8fac9440978b3bd",
+      "tables": [],
+      "functions": [],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 246,
+      "filename": "20261202205200_enterprise_membership_seat_capacity.sql",
+      "timestamp": "20261202205200",
+      "sha256": "b62747a78417020c50d483be4ac91ef59a9dad4cd45b3bee44de12281af9c216",
+      "tables": [],
+      "functions": [],
       "destructive": false,
       "dataBackfill": false,
       "reversible": false,

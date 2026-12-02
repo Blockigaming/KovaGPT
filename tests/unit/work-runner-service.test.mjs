@@ -995,6 +995,7 @@ test(
       specialist: tasks[0],
       specialistWave: tasks,
       reasoningEffort: "max",
+      maxTokens: 300,
       maxOutputTokens: 101,
     });
     assert.equal(attempt.status, "specialist_completed");

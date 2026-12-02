@@ -13,7 +13,7 @@ const online = "55555555-5555-4555-8555-555555555555";
 const plan = {
   name: "Enterprise custom",
   organizationName: "Buyer organization",
-  seatCount: 4,
+  seatCount: 1001,
   contractMonths: 12,
   entitlements: { features: { workspaceAdministration: true } },
 };
@@ -46,6 +46,7 @@ test("Enterprise sales locks exact quotes and gates access on an accepted signed
   `);
   await db.exec(readMigration("20261124102000_enterprise_workspace.sql"));
   await db.exec(readMigration("20261124110000_kova_enterprise_sales.sql"));
+  await db.exec(readMigration("20261202205100_enterprise_negotiated_seat_capacity.sql"));
   await db.query(
     "insert into auth.users values ($1,'admin@example.com'),($2,'buyer@example.com'),($3,'outsider@example.com')",
     [administrator, purchaser, outsider],
