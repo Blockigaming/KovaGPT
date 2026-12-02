@@ -17,125 +17,114 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useEffect, useRef, useState } from "react";
-import { fetchJsonWithTimeout } from "@/lib/fetch-with-timeout";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  BILLING_PREFERENCES,
+  ORGANIZATION_SIZES,
+  enterpriseRequestSchema,
+} from "@/lib/enterprise-request";
 
-type InquiryStatus = "idle" | "sending" | "accepted" | "rejected" | "uncertain";
+const fields = [
+  { name: "contactName", label: "Your name", autoComplete: "name", maxLength: 120 },
+  { name: "email", label: "Work email", autoComplete: "email", type: "email", maxLength: 254 },
+  { name: "organizationName", label: "Company name", autoComplete: "organization", maxLength: 160 },
+  { name: "website", label: "Company website", autoComplete: "url", maxLength: 253 },
+] as const;
+const details = [
+  { name: "useCases", label: "Intended use cases", limit: 3000, required: true },
+  { name: "expectedUsage", label: "Expected usage", limit: 1800 },
+  { name: "requestedCapabilities", label: "Requested capabilities", limit: 1800 },
+  {
+    name: "securityRequirements",
+    label: "Security, compliance, and SSO requirements",
+    limit: 1800,
+  },
+  { name: "customization", label: "Additional customization requests", limit: 1800 },
+] as const;
 
 export function EnterpriseContactDialog({
   open,
   onOpenChange,
 }: {
   open: boolean;
-  onOpenChange: (v: boolean) => void;
+  onOpenChange: (value: boolean) => void;
 }) {
-  const openerRef = useRef<HTMLElement | null>(null);
-  const [company, setCompany] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [teamSize, setTeamSize] = useState("");
-  const [needs, setNeeds] = useState("");
-  const [status, setStatus] = useState<InquiryStatus>("idle");
-  const [feedback, setFeedback] = useState("");
-  const [website, setWebsite] = useState("");
-  const mounted = useRef(false);
-  const inFlight = useRef(false);
+  const fieldPrefix = useId();
+  const opener = useRef<HTMLElement | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const [organizationSize, setOrganizationSize] = useState("");
+  const [requestId, setRequestId] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+    if (open) return;
+    request.current?.abort();
+    request.current = null;
+    setOrganizationSize("");
+    setRequestId("");
+    setError("");
+    setSubmitting(false);
+  }, [open]);
+  useEffect(() => () => request.current?.abort(), []);
 
-  const submit = async (event: React.FormEvent) => {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (
-      inFlight.current ||
-      status === "accepted" ||
-      status === "uncertain" ||
-      !name.trim() ||
-      !email.trim() ||
-      !company.trim() ||
-      !teamSize ||
-      !needs.trim()
-    ) {
+    if (request.current) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const input = enterpriseRequestSchema.safeParse({
+      ...fields,
+      requestedSeats: Number(fields.requestedSeats),
+    });
+    if (!input.success) {
+      setError(
+        input.error.issues[0]?.path[0] === "website"
+          ? "Enter a valid company website."
+          : "Check the required fields and try again. Describe the intended use in at least 10 characters.",
+      );
       return;
     }
-    inFlight.current = true;
-    setStatus("sending");
-    setFeedback("Sending your inquiry…");
+
+    const controller = new AbortController();
+    request.current = controller;
+    setError("");
+    setSubmitting(true);
     try {
-      const { response, body } = await fetchJsonWithTimeout<{ success?: unknown }>(
-        "/api/public/help-submit",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            variant: "enterprise",
-            name: name.trim(),
-            email: email.trim(),
-            company: company.trim(),
-            teamSize,
-            topic: "Enterprise subscription",
-            message: needs.trim(),
-            website,
-          }),
-        },
-        20_000,
-      );
-      if (!mounted.current) return;
-      if (response.ok && body?.success === true) {
-        setStatus("accepted");
-        setFeedback("Your inquiry was accepted for delivery. We’ll reply to your work email.");
-      } else if (response.status >= 400 && response.status < 500) {
-        setStatus("rejected");
-        setFeedback(
-          response.status === 429
-            ? "Too many requests. Wait before sending again."
-            : "Your inquiry was not accepted. Check your details and try again.",
-        );
-      } else {
-        setStatus("uncertain");
-        setFeedback(
-          "We couldn’t confirm acceptance. Check for a reply before sending another inquiry.",
-        );
-      }
+      const reply = await fetch("/api/public/enterprise-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input.data),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      });
+      const body = await reply.json();
+      if (controller.signal.aborted) return;
+      if (reply.ok && typeof body.requestId === "string") setRequestId(body.requestId);
+      else setError(typeof body.error === "string" ? body.error : "We could not save the request.");
     } catch {
-      if (!mounted.current) return;
-      setStatus("uncertain");
-      setFeedback(
-        "The connection ended before acceptance could be confirmed. Check for a reply before sending again.",
-      );
+      if (!controller.signal.aborted)
+        setError("We could not confirm submission. Try again using the same details.");
     } finally {
-      inFlight.current = false;
+      if (request.current === controller) {
+        request.current = null;
+        setSubmitting(false);
+      }
     }
-  };
+  }
 
-  const reset = () => {
-    setCompany("");
-    setName("");
-    setEmail("");
-    setTeamSize("");
-    setNeeds("");
-    setWebsite("");
-    setFeedback("");
-    setStatus("idle");
-  };
-
+  const id = (name: string) => `${fieldPrefix}-${name}`;
+  const selectClass = "min-h-11 w-full rounded-xl border border-input bg-background px-3";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-xl rounded-[28px] border-border/70 p-7 shadow-2xl"
+        className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-[28px] border-border/70 p-5 shadow-2xl sm:p-7"
         onOpenAutoFocus={() => {
-          openerRef.current =
+          opener.current =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}
         onCloseAutoFocus={(event) => {
-          if (openerRef.current?.isConnected) {
-            event.preventDefault();
-            openerRef.current.focus();
-          }
+          if (!opener.current?.isConnected) return;
+          event.preventDefault();
+          opener.current.focus();
         }}
       >
         <DialogHeader>
@@ -143,129 +132,153 @@ export function EnterpriseContactDialog({
             Build your Kova Enterprise workspace
           </DialogTitle>
           <DialogDescription>
-            Send your organization’s requirements directly to KovaGPT. We’ll use your work email to
-            respond. This does not start a subscription or charge you.
+            Tell us about your organization and the subscription you need.
           </DialogDescription>
         </DialogHeader>
-
-        <form onSubmit={submit} className="space-y-3 text-sm">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="enterprise-name">Your name</Label>
-              <Input
-                id="enterprise-name"
-                maxLength={120}
-                autoComplete="name"
-                className="h-11 rounded-xl"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
+        {requestId ? (
+          <div className="space-y-4 text-sm">
+            <div role="status" className="space-y-2">
+              <p className="font-medium">Your Enterprise request was received.</p>
+              <p className="break-all text-muted-foreground">Request ID {requestId}</p>
+              <p className="text-muted-foreground">
+                Keep this ID for your records. The sales team will review your request before any
+                subscription or payment is arranged.
+              </p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="enterprise-email">Work email</Label>
-              <Input
-                id="enterprise-email"
-                maxLength={254}
-                type="email"
-                autoComplete="email"
-                required
-                className="h-11 rounded-xl"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="enterprise-company">Company</Label>
-              <Input
-                id="enterprise-company"
-                maxLength={200}
-                autoComplete="organization"
-                required
-                className="h-11 rounded-xl"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="enterprise-team-size">Team size</Label>
-              <Select
-                required
-                value={teamSize}
-                onValueChange={(value) =>
-                  setTeamSize(value === "__choose_team_size__" ? "" : value)
-                }
-              >
-                <SelectTrigger id="enterprise-team-size" className="min-h-11 w-full">
-                  <SelectValue placeholder="Select a range" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__choose_team_size__">Select a range</SelectItem>
-                  <SelectItem value="2-49">2-49</SelectItem>
-                  <SelectItem value="50-249">50-249</SelectItem>
-                  <SelectItem value="250-999">250-999</SelectItem>
-                  <SelectItem value="1000+">1,000+</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="enterprise-needs">What are you looking for?</Label>
-            <Textarea
-              id="enterprise-needs"
-              maxLength={4000}
-              required
-              className="min-h-32 rounded-xl"
-              placeholder="Use cases, volume, integrations, and security needs"
-              rows={5}
-              value={needs}
-              onChange={(e) => setNeeds(e.target.value)}
-            />
-          </div>
-          <input
-            type="text"
-            tabIndex={-1}
-            autoComplete="off"
-            value={website}
-            onChange={(event) => setWebsite(event.target.value)}
-            className="absolute -left-[9999px] size-px"
-            aria-hidden="true"
-          />
-          {feedback && (
-            <p
-              className="text-sm text-muted-foreground"
-              role={status === "rejected" || status === "uncertain" ? "alert" : "status"}
-              aria-live="polite"
-            >
-              {feedback}
-            </p>
-          )}
-          <DialogFooter className="pt-1">
-            <Button
-              className="rounded-full px-5"
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            {status === "accepted" ? (
-              <Button className="rounded-full px-5" type="button" onClick={reset}>
-                Send another inquiry
+            <DialogFooter>
+              <Button type="button" onClick={() => onOpenChange(false)}>
+                Done
               </Button>
-            ) : (
+            </DialogFooter>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-4 text-sm">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {fields.map((field) => (
+                <div key={field.name} className="min-w-0 space-y-1.5">
+                  <Label htmlFor={id(field.name)}>{field.label}</Label>
+                  <Input
+                    id={id(field.name)}
+                    name={field.name}
+                    type={"type" in field ? field.type : "text"}
+                    required
+                    autoComplete={field.autoComplete}
+                    maxLength={field.maxLength}
+                    className="h-11 rounded-xl"
+                  />
+                </div>
+              ))}
+              <div className="space-y-1.5">
+                <Label htmlFor={id("organizationSize")}>Organization size</Label>
+                <Select
+                  name="organizationSize"
+                  required
+                  value={organizationSize}
+                  onValueChange={(value) =>
+                    setOrganizationSize(value === "choose-size" ? "" : value)
+                  }
+                >
+                  <SelectTrigger id={id("organizationSize")} className="min-h-11 w-full">
+                    <SelectValue placeholder="Select a range" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="choose-size">Select a range</SelectItem>
+                    {ORGANIZATION_SIZES.map((size) => (
+                      <SelectItem key={size} value={size}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={id("requestedSeats")}>Requested seats</Label>
+                <Input
+                  id={id("requestedSeats")}
+                  name="requestedSeats"
+                  required
+                  type="number"
+                  min={1}
+                  max={100000}
+                  className="h-11 rounded-xl"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={id("billingPreference")}>Preferred billing</Label>
+                <select
+                  id={id("billingPreference")}
+                  name="billingPreference"
+                  required
+                  className={selectClass}
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    Select an arrangement
+                  </option>
+                  {BILLING_PREFERENCES.map((value) => (
+                    <option key={value} value={value}>
+                      {value === "monthly" ? "Monthly" : value === "annual" ? "Annual" : "Flexible"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={id("estimatedBudget")}>
+                  Estimated budget <span className="text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id={id("estimatedBudget")}
+                  name="estimatedBudget"
+                  maxLength={180}
+                  className="h-11 rounded-xl"
+                  placeholder="Include currency and period"
+                />
+              </div>
+            </div>
+            {details.map((field) => {
+              const required = "required" in field;
+              return (
+                <div key={field.name} className="space-y-1.5">
+                  <Label htmlFor={id(field.name)}>
+                    {field.label}{" "}
+                    {!required && <span className="text-muted-foreground">(optional)</span>}
+                  </Label>
+                  <Textarea
+                    id={id(field.name)}
+                    name={field.name}
+                    required={required}
+                    minLength={required ? 10 : undefined}
+                    maxLength={field.limit}
+                    rows={2}
+                    className="rounded-xl"
+                  />
+                </div>
+              );
+            })}
+            <div hidden aria-hidden="true">
+              <label htmlFor={id("addressLine2")}>Address line 2</label>
+              <input id={id("addressLine2")} name="addressLine2" autoComplete="off" tabIndex={-1} />
+            </div>
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
               <Button
                 className="rounded-full px-5"
-                type="submit"
-                disabled={status === "sending" || status === "uncertain"}
+                type="button"
+                variant="ghost"
+                onClick={() => onOpenChange(false)}
               >
-                {status === "sending" ? "Sending…" : "Contact sales"}
+                Cancel
               </Button>
-            )}
-          </DialogFooter>
-        </form>
+              <Button className="rounded-full px-5" type="submit" disabled={submitting}>
+                {submitting ? "Submitting…" : "Submit request"}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

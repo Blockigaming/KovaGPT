@@ -97,26 +97,17 @@ test("install metadata is complete and support identity is consistent", () => {
   assert.doesNotMatch(help, /Settings → Subscription/);
 });
 
-test("enterprise inquiry form is labeled and describes direct submission truthfully", () => {
+test("enterprise inquiry form confirms only a persisted request and preserves the queue boundary", () => {
   const dialog = read("src/components/EnterpriseContactDialog.tsx");
-  const submit = dialog.slice(dialog.indexOf("const submit"), dialog.indexOf("return ("));
-
-  for (const id of [
-    "enterprise-name",
-    "enterprise-email",
-    "enterprise-company",
-    "enterprise-team-size",
-    "enterprise-needs",
-  ]) {
-    assert.match(dialog, new RegExp(`htmlFor="${id}"`));
-    assert.match(dialog, new RegExp(`id="${id}"`));
-  }
-  assert.match(dialog, /This does not start a subscription or charge you/);
-  assert.match(dialog, /accepted for delivery/);
-  assert.match(dialog, /grid-cols-1.*sm:grid-cols-2/);
-  assert.match(dialog, /"\/api\/public\/help-submit"/);
-  assert.match(dialog, /variant: "enterprise"/);
-  assert.match(dialog, /inFlight\.current/);
-  assert.doesNotMatch(dialog, /mailto:|window\.location\.href\s*=/);
-  assert.doesNotMatch(submit, /onOpenChange\(false\)/);
+  const endpoint = read("src/lib/enterprise-request.server.ts");
+  assert.match(dialog, /fetch\("\/api\/public\/enterprise-request"/u);
+  assert.match(dialog, /reply\.ok && typeof body\.requestId === "string"/u);
+  assert.doesNotMatch(dialog, /mailto:|Your email was sent/u);
+  assert.match(dialog, /grid gap-3 sm:grid-cols-2/u);
+  assert.match(dialog, /onCloseAutoFocus/u);
+  assert.match(endpoint, /consumeApplicationRateLimit/u);
+  assert.match(endpoint, /submit_kova_enterprise_request/u);
+  assert.match(endpoint, /Idempotency-Key/u);
+  assert.match(endpoint, /verified|provider_accepted/u);
+  assert.match(endpoint, /developer@kovagpt\.com/u);
 });
