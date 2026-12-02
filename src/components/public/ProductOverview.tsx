@@ -3,7 +3,6 @@ import { useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { PublicAction, PublicHero } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
-import { ArrowUp, FileText, MessageSquare, Plus, Search } from "lucide-react";
 
 const examples = [
   {
@@ -29,6 +28,21 @@ const examples = [
   },
 ] as const;
 
+const featureLinks = [
+  ["Chat", "/features/chat"],
+  ["Search", "/features/search"],
+  ["Thinking", "/features/reasoning"],
+  ["Images", "/features/images"],
+  ["Files", "/features/files"],
+  ["Projects", "/features/projects"],
+  ["Library", "/features/library"],
+  ["Voice", "/features/voice"],
+  ["Agents", "/features/agents"],
+  ["Cloud Browser", "/features/cloud-browser"],
+  ["Scheduled Tasks", "/features/scheduled-tasks"],
+  ["Connections", "/connections"],
+] as const;
+
 export function ProductOverview() {
   const [selected, setSelected] = useState(0);
   const example = examples[selected];
@@ -40,10 +54,14 @@ export function ProductOverview() {
         className="public-overview"
         data-ui-reference="grok-product-overview"
       >
-        <PublicHero eyebrow="" title={<>Chat, learn and create in KovaGPT.</>} description="">
+        <PublicHero
+          eyebrow=""
+          title="Chat, learn and create in KovaGPT."
+          description="Ask a question, shape an idea, or organize a project. Explore what KovaGPT can help you do, then start your own conversation."
+        >
           <PublicAction to="/">Open KovaGPT</PublicAction>
-          <PublicAction to="/download" secondary>
-            Use KovaGPT on the web
+          <PublicAction to="/features" secondary>
+            Explore features
           </PublicAction>
         </PublicHero>
 
@@ -52,44 +70,29 @@ export function ProductOverview() {
           data-ui-reference="chatgpt-conversation-example"
           aria-labelledby="workflow-example-title"
         >
-          <aside className="public-example-sidebar" aria-hidden="true">
+          <aside className="public-example-sidebar">
             <span className="public-example-sidebar-brand">
               <NovaLogo decorative className="h-6 w-6" /> KovaGPT
             </span>
-            <span>
-              <Plus size={15} /> New chat
-            </span>
-            <span>
-              <Search size={15} /> Search chats
-            </span>
-            <span>
-              <FileText size={15} /> Library
-            </span>
-            <small>Conversations</small>
-            <span className="is-current">
-              <MessageSquare size={15} /> A fresh perspective
-            </span>
-            <span>Making a plan</span>
-            <span>Working through an idea</span>
+            <small>Example conversations</small>
+            <div className="public-example-options" role="group" aria-label="Choose an example">
+              {examples.map((item, index) => (
+                <Button
+                  key={item.label}
+                  type="button"
+                  variant={selected === index ? "secondary" : "ghost"}
+                  aria-pressed={selected === index}
+                  aria-controls="workflow-example-content"
+                  onClick={() => setSelected(index)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
           </aside>
           <div className="public-example-main">
             <div className="public-example-toolbar">
               <h2 id="workflow-example-title">One conversation. Many possibilities.</h2>
-              <div className="public-example-options" role="group" aria-label="Choose an example">
-                {examples.map((item, index) => (
-                  <Button
-                    key={item.label}
-                    type="button"
-                    variant={selected === index ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-pressed={selected === index}
-                    aria-controls="workflow-example-content"
-                    onClick={() => setSelected(index)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
             </div>
             <div
               id="workflow-example-content"
@@ -108,18 +111,12 @@ export function ProductOverview() {
                 </ol>
               </div>
             </div>
-            <div className="public-example-composer" aria-hidden="true">
-              <span>
-                <Plus size={20} />
-              </span>
-              <span>Ask a follow-up…</span>
-              <span>
-                <ArrowUp size={20} />
-              </span>
+            <div className="public-example-start">
+              <p className="public-example-caption">
+                Illustrative conversation. Select an example to change the sample response.
+              </p>
+              <PublicAction to="/">Start your own conversation</PublicAction>
             </div>
-            <p className="public-example-caption">
-              Illustrative conversation. Open KovaGPT to start your own.
-            </p>
           </div>
         </section>
 
@@ -192,10 +189,27 @@ export function ProductOverview() {
           </div>
         </section>
 
+        <section className="public-overview-features" aria-labelledby="overview-features-title">
+          <div className="public-section-heading">
+            <h2 id="overview-features-title">Explore more of KovaGPT.</h2>
+            <p>Discover the tools, their requirements, and how to get started.</p>
+          </div>
+          <div className="public-overview-feature-links">
+            {featureLinks.map(([label, to]) => (
+              <PublicAction key={to} to={to} secondary>
+                {label}
+              </PublicAction>
+            ))}
+          </div>
+        </section>
+
         <section className="public-plan-band" aria-labelledby="overview-plans-title">
           <div>
             <h2 id="overview-plans-title">A plan for the way you work.</h2>
-            <p>Compare Free, Plus, and Pro, with the modes and allowances included in each.</p>
+            <p>
+              Compare Free, Plus, Pro, Business and Enterprise, including published allowances and
+              workspace options.
+            </p>
           </div>
           <PublicAction to="/pricing">Explore plans</PublicAction>
         </section>

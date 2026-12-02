@@ -1971,3 +1971,120 @@ for (const theme of ["light", "dark"] as const) {
     }
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 009 product overview " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(480_000);
+      const folder = "artifacts/public-design/page-009/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(
+          (value) => localStorage.setItem("kova-theme-mode", value),
+          theme,
+        );
+        const open = () => openReviewedPage(page, "/overview");
+        const capture: Capture = async (name, target, _kind, scope) => {
+          if (target) await target.scrollIntoViewIfNeeded();
+          const options = { path: folder + "/" + name + ".png", animations: "disabled" as const };
+          if (target && scope === "element") await target.screenshot(options);
+          else await page.screenshot({ ...options, fullPage: scope === "full-page" });
+        };
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        await open();
+        const main = page.getByRole("main");
+        await expect(main).toHaveClass(/public-overview/);
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+          "font-family",
+          /Kova DM Sans/,
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+        await capture("01-full", undefined, "actual-browser", "full-page");
+        const choices = main.getByRole("group", { name: "Choose an example" });
+        for (const [label, heading] of [
+          ["Write", "Find the thread in your ideas."],
+          ["Learn", "Make room for the next question."],
+          ["Plan", "Give the work a place to start."],
+        ] as const) {
+          const target = choices.getByRole("button", { name: label, exact: true });
+          if (width === 1440) await captureHover(page, "example-" + label, target, capture);
+          await target.focus();
+          await capture("example-" + label + "-focus", target);
+          await activate(target);
+          await expect(choices.locator('[aria-pressed="true"]')).toHaveText(label);
+          await expect(main.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+          await capture(
+            "example-" + label + "-selected",
+            main.locator(".public-workflow-example"),
+            "actual-browser",
+            "element",
+          );
+        }
+        const actions = main.locator("a.public-action");
+        const hrefs = await actions.evaluateAll((nodes) =>
+          nodes.map((node) => (node as HTMLAnchorElement).getAttribute("href") ?? ""),
+        );
+        expect(hrefs).toHaveLength(19);
+        for (const [index, href] of hrefs.entries()) {
+          expect(href.startsWith("/") && !href.startsWith("//")).toBe(true);
+          const target = actions.nth(index);
+          await expect(target).toBeVisible();
+          if (width === 1440) await captureHover(page, "action-" + index, target, capture);
+          await activate(target);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+          await waitForKovaHydration(page);
+          await expect(page.locator("main").first()).toBeVisible();
+          await capture("action-" + index + "-destination");
+          await open();
+        }
+        const footer = await assertPublicFooter(page);
+        const nav = footer.getByRole("navigation", { name: "Footer navigation" });
+        await expect(nav.getByRole("link", { includeHidden: true })).toHaveCount(61);
+        if (width === 390) {
+          for (const name of [
+            "Products",
+            "Developers",
+            "Resources",
+            "Security and legal",
+            "Company",
+            "Connections",
+          ]) {
+            const toggle = nav.getByRole("button", { name, exact: true });
+            await activate(toggle);
+            await expect(toggle).toHaveAttribute("aria-expanded", "true");
+            await expect(toggle.locator("svg")).toBeHidden();
+            await capture("footer-" + name + "-expanded", footer, "actual-browser", "element");
+            await activate(toggle);
+            await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          }
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (let y = 0; y < scrollHeight; y += Math.floor(height * 0.8)) {
+          await page.evaluate((top) => window.scrollTo(0, top), y);
+          await capture("scroll-" + String(y).padStart(5, "0"));
+        }
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await capture("scroll-bottom");
+        await sharedNavigationEvidence(page, width, capture);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

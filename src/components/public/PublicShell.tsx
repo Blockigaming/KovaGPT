@@ -18,7 +18,7 @@ const navigation = [
   { label: "Review", to: "/review" },
 ] as const;
 
-// All seven owner-reviewed routes share one compact launch control.
+// Owner-reviewed public routes share one compact launch control.
 const compactLaunchRoutes = new Set([
   "/contact-support",
   "/help",
@@ -27,6 +27,7 @@ const compactLaunchRoutes = new Set([
   "/terms",
   "/refund",
   "/legal",
+  "/overview",
 ]);
 
 function isCurrentPath(pathname: string, to: string) {

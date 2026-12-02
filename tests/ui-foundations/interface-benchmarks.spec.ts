@@ -15,10 +15,10 @@ for (const width of [390, 1440]) {
         "data-ui-reference",
         "grok-editorial-hero",
       );
-      await expect(hero).toHaveCSS("font-family", /^(?:ui-sans-serif|system-ui)(?:,|$)/);
+      await expect(hero).toHaveCSS("font-family", /Kova DM Sans/);
       await expect(page.locator(".public-hero .public-action").first()).toHaveCSS(
         "font-family",
-        /ui-sans-serif|system-ui/,
+        /Kova DM Sans/,
       );
       await expect(page.locator('a[href="/overview"]').first()).toHaveAttribute(
         "aria-current",
@@ -121,10 +121,10 @@ for (const width of [320, 390, 768, 1440]) {
         "data-ui-reference",
         "grok-editorial-hero",
       );
-      await expect(hero).toHaveCSS("font-family", /^(?:ui-sans-serif|system-ui)(?:,|$)/);
+      await expect(hero).toHaveCSS("font-family", /Kova DM Sans/);
       await expect(page.locator(".public-hero .public-action").first()).toHaveCSS(
         "font-family",
-        /ui-sans-serif|system-ui/,
+        /Kova DM Sans/,
       );
       const choices = page.getByRole("group", { name: "Choose an example" });
       const answer = page.locator("#workflow-example-content");

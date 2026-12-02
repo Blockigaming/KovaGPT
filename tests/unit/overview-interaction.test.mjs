@@ -36,6 +36,20 @@ test("overview example selection updates the response and exposes a single selec
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
   assert.match(text(tree), /Illustrative conversation/);
   assert.match(text(tree), /Find the thread in your ideas/);
+  assert.equal(options().length, 3);
+  const actions = elements(tree, (node) => node.type === "PublicAction");
+  assert.ok(actions.some((action) => action.props.to === "/features"));
+  assert.ok(
+    actions.some(
+      (action) => action.props.to === "/" && text(action) === "Start your own conversation",
+    ),
+  );
+  assert.equal(actions.filter((action) => action.props.to.startsWith("/features/")).length, 11);
+  assert.ok(actions.some((action) => action.props.to === "/connections"));
+  assert.equal(
+    elements(tree, (node) => node.props.className === "public-example-composer").length,
+    0,
+  );
   options()
     .find((node) => text(node) === "Learn")
     .props.onClick();

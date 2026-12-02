@@ -529,3 +529,215 @@
     line-height: 24px;
   }
 }
+
+/* Page 009: product overview. Keep these rules local to the overview route. */
+[data-public-shell] .public-overview {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  --public-page-gutter: clamp(24px, 4vw, 56px);
+  font-family: var(--font-ui);
+}
+
+[data-public-shell] .public-overview .public-hero {
+  padding-block: clamp(48px, 6vw, 84px) 40px;
+}
+
+[data-public-shell] .public-overview .public-hero-description {
+  max-width: 580px;
+  margin: 20px 0 0;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+[data-public-shell] .public-overview .public-action {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+[data-public-shell] .public-overview .public-action svg {
+  display: none;
+}
+
+[data-public-shell] .public-overview .public-action.is-secondary {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+[data-public-shell] .public-overview .public-workflow-example {
+  grid-template-columns: minmax(168px, 210px) minmax(0, 1fr);
+  border: 0;
+  border-radius: 24px;
+  background: var(--muted);
+  overflow: hidden;
+}
+
+[data-public-shell] .public-overview .public-example-sidebar {
+  border: 0;
+  padding: 20px 14px;
+}
+
+[data-public-shell] .public-overview .public-example-sidebar > small {
+  margin: 16px 8px 6px;
+  font-size: 12px;
+}
+
+[data-public-shell] .public-overview .public-example-options {
+  display: grid;
+  gap: 6px;
+}
+
+[data-public-shell] .public-overview .public-example-options button {
+  justify-content: flex-start;
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+[data-public-shell] .public-overview .public-example-options button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+[data-public-shell] .public-overview .public-example-main {
+  min-width: 0;
+  background: var(--card);
+  border-radius: 20px;
+  margin: 8px;
+}
+
+[data-public-shell] .public-overview .public-example-toolbar {
+  padding: 24px 24px 0;
+}
+
+[data-public-shell] .public-overview .public-example-toolbar h2 {
+  font-size: 20px;
+}
+
+[data-public-shell] .public-overview .public-example-conversation {
+  min-height: 330px;
+  max-width: 100%;
+  padding: 24px;
+}
+
+[data-public-shell] .public-overview .public-example-prompt {
+  max-width: 90%;
+  border-radius: 20px;
+  background: var(--muted);
+}
+
+[data-public-shell] .public-overview .public-example-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+[data-public-shell] .public-overview .public-example-caption {
+  flex: 1 1 230px;
+  border: 0;
+  padding: 0;
+  text-align: start;
+}
+
+[data-public-shell] .public-overview .public-overview-features {
+  padding-block: 0 var(--public-section-space);
+}
+
+[data-public-shell] .public-overview .public-overview-feature-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+[data-public-shell] .public-overview .public-overview-feature-links .public-action {
+  width: 100%;
+  min-height: 54px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+[data-public-shell] .public-overview .public-control-grid article {
+  border: 0;
+  background: var(--muted);
+}
+
+[data-public-shell]:has(.public-overview) .kova-public-header {
+  border-bottom: 0;
+}
+
+[data-public-shell]:has(.public-overview) .kova-footer-group-toggle svg {
+  display: none;
+}
+
+[data-public-shell]:has(.public-overview) .kova-footer-group-toggle[aria-expanded="true"] {
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview .public-hero {
+    padding-block: 40px 28px;
+  }
+
+  [data-public-shell] .public-overview .public-hero-description {
+    font-size: 15px;
+  }
+
+  [data-public-shell] .public-overview .public-workflow-example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-public-shell] .public-overview .public-example-sidebar {
+    display: flex;
+    padding: 12px;
+  }
+
+  [data-public-shell] .public-overview .public-example-sidebar-brand {
+    margin: 0;
+  }
+
+  [data-public-shell] .public-overview .public-example-sidebar > small {
+    margin: 4px 8px;
+  }
+
+  [data-public-shell] .public-overview .public-example-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  [data-public-shell] .public-overview .public-example-options button {
+    justify-content: center;
+    padding-inline: 8px;
+  }
+
+  [data-public-shell] .public-overview .public-example-toolbar {
+    padding: 18px 16px 0;
+  }
+
+  [data-public-shell] .public-overview .public-example-toolbar h2 {
+    font-size: 18px;
+  }
+
+  [data-public-shell] .public-overview .public-example-conversation {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-example-start {
+    padding: 0 16px 16px;
+  }
+
+  [data-public-shell] .public-overview .public-example-start .public-action {
+    width: 100%;
+  }
+
+  [data-public-shell] .public-overview .public-overview-feature-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
