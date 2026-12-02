@@ -93,16 +93,16 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
 });
 test("Pricing offers direct Team entry and left-aligned seat prices", async ({ page }) => {
   await visit(page, "/pricing");
-  const organizationTab = page.getByRole("button", { name: "Teams & Enterprise", exact: true });
+  const organizationTab = page.getByRole("button", { name: "Business & Enterprise", exact: true });
   await organizationTab.click();
-  await expect(page.getByRole("link", { name: "Get Team", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Get Business", exact: true })).toHaveAttribute(
     "href",
     "/team",
   );
   await expect(page.getByText("Contact sales about Team", { exact: true })).toHaveCount(0);
   expect(
     await page
-      .getByText("Seat price + usage at API rates", { exact: true })
+      .getByText("Custom pricing", { exact: true })
       .evaluate((el) => getComputedStyle(el).textAlign),
   ).toBe("left");
   await contained(page);

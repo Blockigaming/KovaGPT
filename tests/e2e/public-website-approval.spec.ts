@@ -54,9 +54,17 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
   await page.screenshot({ path: `${evidence}/desktop-hero.png` });
   await page.screenshot({ path: `${evidence}/desktop-full.png`, fullPage: true });
   await page.locator(".public-plans").screenshot({ path: `${evidence}/pricing-individual.png` });
-  await page.getByRole("button", { name: "Team and Enterprise", exact: true }).click();
-  await expect(page.locator(".public-business-plans")).toBeVisible();
-  await expect(page.locator(".public-plan-badge")).toHaveText(["Coming soon", "Coming soon"]);
+  await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+  const workplacePlans = page.locator(".public-business-plans");
+  await expect(workplacePlans).toBeVisible();
+  await expect(workplacePlans.getByRole("heading", { name: "Business", exact: true })).toBeVisible();
+  await expect(workplacePlans.getByRole("link", { name: "Get Business" })).toHaveAttribute(
+    "href",
+    "/team",
+  );
+  await expect(workplacePlans).toContainText("$20");
+  await expect(workplacePlans).toContainText("$100–$10,000");
+  await expect(workplacePlans).toContainText("do not roll over");
   await page
     .locator(".public-plans")
     .screenshot({ path: `${evidence}/pricing-team-enterprise.png` });

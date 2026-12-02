@@ -5,6 +5,12 @@ import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
 import { PlanComparison } from "@/components/public/PlanComparison";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { TEAM_PRICES } from "@/lib/team-billing-policy.mjs";
+import {
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+} from "@/lib/workplace-offerings.mjs";
 
 const PRICING_TIERS = ["free", "plus", "pro"] as const;
 
@@ -154,7 +160,7 @@ function PricingPage() {
             {(
               [
                 ["individual", "Individual"],
-                ["organizations", "Teams & Enterprise"],
+                ["organizations", "Business & Enterprise"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -354,22 +360,8 @@ function PlanCard({
   );
 }
 
-const teamTopics = [
-  "Central billing and administration",
-  "Single sign-on",
-  "Organization-wide search",
-  "Microsoft 365 and connector controls",
-  "Managed desktop deployment",
-  "Mixing standard and premium seats",
-];
-const enterpriseTopics = [
-  "User and organization spend limits",
-  "Role-based permissions and SCIM",
-  "Audit logs and compliance reporting",
-  "Custom data retention",
-  "Network access controls and IP allowlisting",
-  "Security and healthcare compliance requirements",
-];
+const teamTopics = WORKPLACE_REQUIREMENTS;
+const enterpriseTopics = ENTERPRISE_REQUIREMENTS;
 
 function OrganizationPlans({ onContact }: { onContact: () => void }) {
   return (
@@ -378,27 +370,27 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
         Plans that grow with you
       </h2>
       <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
-        Choose Team seats directly, or contact sales for Enterprise.
+        Choose Business seats, or contact sales for a custom Enterprise agreement.
       </p>
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6">
           <div>
             <p className="text-sm text-muted-foreground">2–150 users</p>
-            <h3 className="mt-1 text-2xl font-semibold">Team</h3>
+            <h3 className="mt-1 text-2xl font-semibold">Business</h3>
             <p className="mt-1 text-muted-foreground">Predictable usage per seat</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               {
                 name: "Standard seat",
-                annual: 20,
-                monthly: 25,
+                annual: TEAM_PRICES.standard_year.amount / 1200,
+                monthly: TEAM_PRICES.standard_month.amount / 100,
                 description: "All Kova models with shared team billing",
               },
               {
                 name: "Premium seat",
-                annual: 100,
-                monthly: 125,
+                annual: TEAM_PRICES.premium_year.amount / 1200,
+                monthly: TEAM_PRICES.premium_month.amount / 100,
                 description: "5× Standard metered usage",
               },
             ].map(({ name, annual, monthly, description }) => (
@@ -414,13 +406,15 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             ))}
           </div>
           <p className="text-left text-sm text-muted-foreground">
-            Buy seats, invite verified accounts, and manage billing in your Team workspace.
+            Buy seats, invite verified accounts, and manage billing in your Business workspace.
+            The new Standard monthly price requires billing configuration before checkout.
           </p>
+          <OrganizationTopics topics={teamTopics} />
           <Link
             to="/team"
             className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border border-border px-5 font-medium hover:bg-accent"
           >
-            Get Team
+            Get Business
           </Link>
         </article>
         <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6">
@@ -430,9 +424,10 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             <p className="mt-1 text-muted-foreground">Flexible pooled usage</p>
           </div>
           <div className="rounded-2xl bg-muted p-4 text-left">
-            <p className="text-lg font-semibold">Seat price + usage at API rates</p>
+            <p className="text-lg font-semibold">Custom pricing</p>
+            <p className="mt-2 text-sm text-muted-foreground">{ENTERPRISE_API_CREDIT_COPY}</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              $20 per seat per month plus tax, billed annually. Usage costs vary by model and task.
+              Everything planned for Business, plus the Enterprise scope below.
             </p>
           </div>
           <OrganizationTopics topics={enterpriseTopics} />
@@ -452,7 +447,7 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
 function OrganizationTopics({ topics }: { topics: readonly string[] }) {
   return (
     <div>
-      <h4 className="text-sm font-semibold">Discuss with sales</h4>
+      <h4 className="text-sm font-semibold">Planned capabilities — subject to verification</h4>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
         {topics.map((topic) => (
           <li key={topic}>{topic}</li>

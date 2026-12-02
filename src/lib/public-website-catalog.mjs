@@ -1138,7 +1138,7 @@ const resourcePages = [
       ),
       section(
         "Organization inquiries",
-        "Describe your workflow, expected users, and access requirements. Team and Enterprise subscriptions are not available for direct purchase from this website.",
+        "Describe your workflow, expected users, and access requirements. Business seat setup uses the existing workspace billing flow when configured. Enterprise requires a custom agreement.",
       ),
     ],
     [link("Support details", "/contact-support"), link("Billing help", "/help/billing")],
