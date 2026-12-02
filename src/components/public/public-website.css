@@ -1253,3 +1253,47 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     line-height: 20px;
   }
 }
+
+/* Signed-out homepage only: use the real bundled Kova typography instead of
+   the legacy serif display family. Preserve all other approved public routes. */
+.public-website[data-kova-account-entry] {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+}
+
+.public-website[data-kova-account-entry]
+  :is(h1, h2, h3, .public-website-brand, .public-website-subtitle) {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+  font-kerning: normal;
+  font-synthesis: none;
+}
+
+.public-website[data-kova-account-entry] .public-website-hero h1 {
+  white-space: normal;
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+
+/* Keep the normal label and icon in place during the provider probe. */
+.public-sign-in > button[data-provider-state] {
+  transition: opacity 160ms ease, background-color 160ms ease;
+}
+
+.public-sign-in > button[data-provider-state="pending"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.public-sign-in > button[data-provider-state="available"]:enabled {
+  opacity: 1;
+}
+
+.public-sign-in > button[data-provider-state] + button[data-provider-state],
+.public-sign-in > .sr-only + button[data-provider-state] {
+  margin-block-start: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-sign-in > button[data-provider-state] {
+    transition: none;
+  }
+}

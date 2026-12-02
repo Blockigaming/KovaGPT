@@ -52,7 +52,7 @@ export function WebsiteBrand() {
 
 export function PublicWebsiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="public-website">
+    <div className="public-website" data-kova-account-entry>
       <header className="public-website-header">
         <nav aria-label="Public navigation">
           <WebsiteBrand />
