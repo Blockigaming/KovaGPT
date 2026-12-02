@@ -1,4 +1,7 @@
-import { findTeamSubscriptionPrice, validateTeamSubscriptionPrice } from "./team-billing-policy.mjs";
+import {
+  findTeamSubscriptionPrice,
+  validateTeamSubscriptionPrice,
+} from "./team-billing-policy.mjs";
 
 export function teamSubscriptionSnapshot(subscription, customer) {
   if (

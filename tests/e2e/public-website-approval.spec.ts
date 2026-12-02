@@ -57,7 +57,9 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
   await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
   const workplacePlans = page.locator(".public-business-plans");
   await expect(workplacePlans).toBeVisible();
-  await expect(workplacePlans.getByRole("heading", { name: "Business", exact: true })).toBeVisible();
+  await expect(
+    workplacePlans.getByRole("heading", { name: "Business", exact: true }),
+  ).toBeVisible();
   await expect(workplacePlans.getByRole("link", { name: "Get Business" })).toHaveAttribute(
     "href",
     "/team",

@@ -50,9 +50,7 @@ export async function reconcileTeam(
   });
   if (subscriptions.has_more) throw new Error("Team billing requires reconciliation.");
   const matches = subscriptions.data.filter((sub) =>
-    sub.items.data.some((item) =>
-      Boolean(findTeamSubscriptionPrice(item.price.lookup_key)),
-    ),
+    sub.items.data.some((item) => Boolean(findTeamSubscriptionPrice(item.price.lookup_key))),
   );
   const active = matches.filter((sub) =>
     ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"].includes(sub.status),

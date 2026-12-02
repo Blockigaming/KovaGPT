@@ -658,9 +658,8 @@ function StartTeam({
               )}
             </span>
             <span className="mt-2 block text-sm text-muted-foreground">
-              $
-              {TEAM_PRICES[`${kind}_${interval}`].amount / (interval === "year" ? 1200 : 100)}{" "}
-              / seat / month{interval === "year" ? ", billed annually" : ""}
+              ${TEAM_PRICES[`${kind}_${interval}`].amount / (interval === "year" ? 1200 : 100)} /
+              seat / month{interval === "year" ? ", billed annually" : ""}
             </span>
             <Input
               aria-label={`${kind === "standard" ? "Standard" : "Premium"} seats`}

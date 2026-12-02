@@ -143,10 +143,10 @@ function TermsPage() {
             <p>
               If an Enterprise agreement includes monthly API credits, the agreed allocation is
               between $100 and $10,000 per paid monthly billing period, as stated in the agreement.
-              Unused included API credits expire at the end of that billing period and do not
-              roll over. They are not cash balances and cannot be transferred or exchanged for cash.
-              No included credits are granted solely by requesting a subscription or a quote.
-              Purchased credits and any rights required by applicable law are governed separately.
+              Unused included API credits expire at the end of that billing period and do not roll
+              over. They are not cash balances and cannot be transferred or exchanged for cash. No
+              included credits are granted solely by requesting a subscription or a quote. Purchased
+              credits and any rights required by applicable law are governed separately.
             </p>
           </section>
 

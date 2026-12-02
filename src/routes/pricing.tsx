@@ -406,8 +406,8 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             ))}
           </div>
           <p className="text-left text-sm text-muted-foreground">
-            Buy seats, invite verified accounts, and manage billing in your Business workspace.
-            The new Standard monthly price requires billing configuration before checkout.
+            Buy seats, invite verified accounts, and manage billing in your Business workspace. The
+            new Standard monthly price requires billing configuration before checkout.
           </p>
           <OrganizationTopics topics={teamTopics} />
           <Link

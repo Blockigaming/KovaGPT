@@ -156,7 +156,9 @@ test("Business purchase offers the exact annual and monthly prices with a concre
     return route.fallback();
   });
   await visit(page, "/team");
-  await expect(page.getByRole("heading", { name: "Start a Business workspace", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Start a Business workspace", exact: true }),
+  ).toBeVisible();
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("year");
   await page.getByRole("spinbutton", { name: "Premium seats", exact: true }).fill("1");
   const total = page.getByText("3 seats · Total before tax", { exact: true }).locator("..");

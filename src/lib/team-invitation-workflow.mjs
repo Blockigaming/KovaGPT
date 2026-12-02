@@ -1,5 +1,8 @@
 import { teamInvitationUpdate, teamInvoicePaymentUrl } from "./team-invitation-policy.mjs";
-import { findTeamSubscriptionPrice, validateTeamSubscriptionPrice } from "./team-billing-policy.mjs";
+import {
+  findTeamSubscriptionPrice,
+  validateTeamSubscriptionPrice,
+} from "./team-billing-policy.mjs";
 
 /** Never called by GET/webhooks with dispatch=true. Retrying uses the same persisted Stripe key. */
 export async function settleTeamInvitation(

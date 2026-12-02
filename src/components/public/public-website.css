@@ -1275,7 +1275,9 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
 
 /* Keep the normal label and icon in place during the provider probe. */
 .public-sign-in > button[data-provider-state] {
-  transition: opacity 160ms ease, background-color 160ms ease;
+  transition:
+    opacity 160ms ease,
+    background-color 160ms ease;
 }
 
 .public-sign-in > button[data-provider-state="pending"] {

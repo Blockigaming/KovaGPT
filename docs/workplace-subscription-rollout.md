@@ -8,29 +8,29 @@ Enterprise: custom written agreement. Proposed recurring API-credit allocation i
 
 ## Implementation ledger
 
-| Requirement | Current source status and release gate |
-| --- | --- |
-| Business billing, seat tiers, invitations | Existing workspace checkout, reconciliation and invitation services reused. New monthly price and legacy recognition implemented; provision and verify actual price before sale. |
-| Private-by-default training exclusion | Requires enforceable organization data-use policy and verified provider terms; not established. |
-| Shared Kovas, projects and templates | Project and sharing foundations exist; unified organization ownership, authorization and isolation need completion. |
-| Company Knowledge | Existing connected-file and search foundations; approved tenant knowledge index, permissions refresh and retrieval isolation not established. |
-| Admin, seat allocation, usage and spend | Team and organization administration foundations; unified entitlement and usage administration requires integration. |
-| Shared usage credits and invoicing | Existing seat billing and separate developer funding; shared workspace budgets and reconciliation need integration. |
-| Domain verification and SAML SSO | Domain and SSO configuration foundation; actual IdP login, membership and paid-plan gating require verification. |
-| DPAs, SOC 2 Type II, ISO | Actual signed agreements and independent certification required; source code cannot establish certification. |
-| Higher limits and Premium | Existing seat tier handling; requested per-seat limits and agent capacities must be enforced and verified. |
-| SCIM | Existing bounded adapter, disabled by default; verify IdP mapping, entitlement and isolation before activation. |
-| Granular RBAC | Owner/admin/member foundation; custom role/model/tool restrictions not verified. |
-| Compliance API and audit logs | Existing audit metadata; complete export, monitoring, access and retention not verified. |
-| EKM | Customer key lifecycle, isolation, rotation, revocation and recovery required. |
-| Custom retention and ZDR | Retention drafts do not enforce deletion. Require data-flow, legal-hold, backup, provider and deletion verification. |
-| Regional residency | Verify actual infrastructure and data paths before making any regional commitment. |
-| IP allowlisting and mobile management | Requires server-side enforcement and verified device-management integration. |
-| Healthcare and BAA | Actual legal agreements and technical/provider readiness required. |
-| Dedicated compute, 128K Instant, Ultrafast | Verify capacity, routing, context and contractual rights. |
-| Coding-only seats | Separate entitlement, metering, revocation and checkout integration required. |
-| Onboarding and 24/7 SLAs | Actual staffing, escalation, measurement and signed commitments required. |
-| Monthly Enterprise API credits | Quote validation and conditional public/Terms copy implemented. Durable paid-cycle grants, atomic reservation/spend and expiry, refund handling and tenant isolation not implemented by this change. |
+| Requirement                                | Current source status and release gate                                                                                                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Business billing, seat tiers, invitations  | Existing workspace checkout, reconciliation and invitation services reused. New monthly price and legacy recognition implemented; provision and verify actual price before sale.                     |
+| Private-by-default training exclusion      | Requires enforceable organization data-use policy and verified provider terms; not established.                                                                                                      |
+| Shared Kovas, projects and templates       | Project and sharing foundations exist; unified organization ownership, authorization and isolation need completion.                                                                                  |
+| Company Knowledge                          | Existing connected-file and search foundations; approved tenant knowledge index, permissions refresh and retrieval isolation not established.                                                        |
+| Admin, seat allocation, usage and spend    | Team and organization administration foundations; unified entitlement and usage administration requires integration.                                                                                 |
+| Shared usage credits and invoicing         | Existing seat billing and separate developer funding; shared workspace budgets and reconciliation need integration.                                                                                  |
+| Domain verification and SAML SSO           | Domain and SSO configuration foundation; actual IdP login, membership and paid-plan gating require verification.                                                                                     |
+| DPAs, SOC 2 Type II, ISO                   | Actual signed agreements and independent certification required; source code cannot establish certification.                                                                                         |
+| Higher limits and Premium                  | Existing seat tier handling; requested per-seat limits and agent capacities must be enforced and verified.                                                                                           |
+| SCIM                                       | Existing bounded adapter, disabled by default; verify IdP mapping, entitlement and isolation before activation.                                                                                      |
+| Granular RBAC                              | Owner/admin/member foundation; custom role/model/tool restrictions not verified.                                                                                                                     |
+| Compliance API and audit logs              | Existing audit metadata; complete export, monitoring, access and retention not verified.                                                                                                             |
+| EKM                                        | Customer key lifecycle, isolation, rotation, revocation and recovery required.                                                                                                                       |
+| Custom retention and ZDR                   | Retention drafts do not enforce deletion. Require data-flow, legal-hold, backup, provider and deletion verification.                                                                                 |
+| Regional residency                         | Verify actual infrastructure and data paths before making any regional commitment.                                                                                                                   |
+| IP allowlisting and mobile management      | Requires server-side enforcement and verified device-management integration.                                                                                                                         |
+| Healthcare and BAA                         | Actual legal agreements and technical/provider readiness required.                                                                                                                                   |
+| Dedicated compute, 128K Instant, Ultrafast | Verify capacity, routing, context and contractual rights.                                                                                                                                            |
+| Coding-only seats                          | Separate entitlement, metering, revocation and checkout integration required.                                                                                                                        |
+| Onboarding and 24/7 SLAs                   | Actual staffing, escalation, measurement and signed commitments required.                                                                                                                            |
+| Monthly Enterprise API credits             | Quote validation and conditional public/Terms copy implemented. Durable paid-cycle grants, atomic reservation/spend and expiry, refund handling and tenant isolation not implemented by this change. |
 
 ## Credit runtime acceptance
 
