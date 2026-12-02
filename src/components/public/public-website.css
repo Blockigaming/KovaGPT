@@ -1297,3 +1297,26 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     transition: none;
   }
 }
+
+.public-business-plans .public-workplace-scope {
+  margin-block: 20px 0;
+  color: var(--public-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.public-business-plans .public-workplace-scope summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 44px;
+  padding-block: 10px;
+}
+
+.public-business-plans .public-workplace-scope ul {
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+
+.public-business-plans .public-workplace-scope li {
+  display: list-item;
+}

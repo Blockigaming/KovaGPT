@@ -45,7 +45,7 @@ export function TeamPage() {
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Your workspace
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">KovaGPT Team</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">KovaGPT Business</h1>
           <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
             One place for your people, invitations, and shared billing.
           </p>
@@ -61,7 +61,7 @@ export function TeamPage() {
         <p role="status">Loading your account…</p>
       ) : !owner ? (
         <SignInButton mode="modal">
-          <Button className={pill}>Sign in to manage your team</Button>
+          <Button className={pill}>Sign in to manage your Business workspace</Button>
         </SignInButton>
       ) : (
         <TeamWorkspace key={owner} owner={owner} />
@@ -690,7 +690,7 @@ function StartTeam({
           </p>
         </div>
         <Button className={pill} type="submit" disabled={busy}>
-          {busy ? "Opening…" : "Continue to Team payment"}
+          {busy ? "Opening…" : "Continue to Business payment"}
           <ArrowUpRight aria-hidden className="ml-2 size-4" />
         </Button>
       </div>

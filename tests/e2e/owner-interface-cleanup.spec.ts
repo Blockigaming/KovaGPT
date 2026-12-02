@@ -146,7 +146,7 @@ test("Settings fits the viewport and has no Archived chats destination", async (
     );
   expect(oversized).toBe(0);
 });
-test("Team purchase offers the exact annual and monthly prices with a concrete total", async ({
+test("Business purchase offers the exact annual and monthly prices with a concrete total", async ({
   page,
 }) => {
   await page.route("**/_serverFn/**", async (route) => {
@@ -156,16 +156,16 @@ test("Team purchase offers the exact annual and monthly prices with a concrete t
     return route.fallback();
   });
   await visit(page, "/team");
-  await expect(page.getByRole("heading", { name: "Start a team", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a Business workspace", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("year");
   await page.getByRole("spinbutton", { name: "Premium seats", exact: true }).fill("1");
   const total = page.getByText("3 seats · Total before tax", { exact: true }).locator("..");
   await expect(total).toBeVisible();
   await expect(total).toContainText(/\$1,680(?:\.00)?\s*\/ year/);
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("month");
-  await expect(total).toContainText(/\$175(?:\.00)?\s*\/ month/);
+  await expect(total).toContainText(/\$165(?:\.00)?\s*\/ month/);
   await expect(
-    page.getByRole("button", { name: "Continue to Team payment", exact: true }),
+    page.getByRole("button", { name: "Continue to Business payment", exact: true }),
   ).toBeEnabled();
   await contained(page);
 });
