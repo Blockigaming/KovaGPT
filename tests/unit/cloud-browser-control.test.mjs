@@ -41,6 +41,12 @@ test("Browserbase input rejects URLs, unknown actions, and oversized or malforme
     { kind: "new-tab", url: "https://other.example" },
     { kind: "switch-tab", tabId: "not-a-tab" },
     { kind: "close-tab" },
+    {
+      kind: "switch-tab",
+      tabId: "75361397-312d-4be8-8123-9f6de919b17a",
+      ownerId: "another-principal",
+    },
+    { kind: "close-tab", tabId: 42 },
     { kind: "takeover", ownerId: "another-principal" },
     { kind: "frame", width: 1601, height: 644 },
     { kind: "frame", width: 320 },

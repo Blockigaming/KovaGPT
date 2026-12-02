@@ -122,9 +122,10 @@ export function parseCloudBrowserControl(
   if (kind === "new-tab") return count === 1 ? { kind } : null;
   if (kind === "switch-tab" || kind === "close-tab") {
     const { tabId } = body;
-    return count === 2 && typeof tabId === "string" && cloudBrowserId.test(tabId)
-      ? { kind, tabId }
-      : null;
+    if (count !== 2 || typeof tabId !== "string" || !cloudBrowserId.test(tabId)) {
+      return null;
+    }
+    return { kind, tabId };
   }
   if (kind === "navigate") {
     const { path } = body;
