@@ -276,3 +276,39 @@ export async function shareChatImage(src: string, allowed: () => boolean) {
     if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
   }
 }
+
+export type ImageEditPoint = { x: number; y: number };
+export type ImageEditStroke = { mode: "draw" | "erase"; points: ImageEditPoint[] };
+
+export async function downloadEditedChatImage(
+  src: string,
+  strokes: ImageEditStroke[],
+  accent: string,
+  allowed: () => boolean,
+) {
+  const canvas = await imageCanvas(await readChatImage(src, allowed), 4096);
+  current(allowed);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare the image.");
+  context.scale(canvas.width / 100, canvas.height / 100);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = "#3b82f6";
+  if (accent) context.strokeStyle = accent;
+  for (const { mode, points } of strokes) {
+    const first = points[0];
+    if (!first) continue;
+    context.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
+    context.lineWidth = mode === "erase" ? 6 : 1;
+    context.beginPath();
+    context.moveTo(first.x, first.y);
+    for (const { x, y } of points.slice(1)) context.lineTo(x, y);
+    if (points.length === 1) context.lineTo(first.x + 0.001, first.y);
+    context.stroke();
+  }
+  const blob = await pngBlob(canvas);
+  current(allowed);
+  const url = URL.createObjectURL(blob);
+  clickImageLink(url, "kova-image-edited.png");
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
