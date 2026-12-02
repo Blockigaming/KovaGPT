@@ -24,6 +24,12 @@ type ConsoleData = {
   limits: Row[];
   usage: Row[];
   balances: Row[];
+  enterpriseCredits?: {
+    accountId: string;
+    organizationId: string;
+    periodEnd: string | null;
+    available: number;
+  }[];
   limitsPage: number;
   limitsHasMore: boolean;
 };
@@ -67,6 +73,7 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
     [project, setProject] = useState(""),
     [name, setName] = useState(""),
     [currency, setCurrency] = useState("");
+  const [enterpriseOrganization, setEnterpriseOrganization] = useState("");
   const [requestLimit, setRequestLimit] = useState(""),
     [daily, setDaily] = useState(""),
     [monthly, setMonthly] = useState(""),
@@ -124,6 +131,7 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
       if (owner === ownerRef.current) setBusy(false);
     }
   };
+  const included = data?.enterpriseCredits?.find((credit) => credit.accountId === account);
   const limits = () => ({
     request: Number(requestLimit),
     daily: Number(daily),
@@ -411,6 +419,43 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
               accountId={account}
               onBalanceChanged={load}
             />
+          )}
+          {account && (
+            <section className="space-y-3 rounded-xl border p-5">
+              <h2 className="text-lg font-semibold">Included Enterprise API credits</h2>
+              {included ? (
+                <p>
+                  ${Number(included.available).toFixed(2)} available
+                  {included.periodEnd &&
+                    ` · Current period ends ${new Date(included.periodEnd).toLocaleDateString()}`}
+                </p>
+              ) : (
+                <form
+                  className="flex flex-wrap items-end gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void mutate({
+                      operation: "link_enterprise_credits",
+                      accountId: account,
+                      organizationId: enterpriseOrganization.trim(),
+                    });
+                  }}
+                >
+                  <div className="space-y-1">
+                    <label htmlFor="enterprise-credit-org">Enterprise workspace ID</label>
+                    <Input
+                      id="enterprise-credit-org"
+                      required
+                      value={enterpriseOrganization}
+                      onChange={(e) => setEnterpriseOrganization(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" disabled={busy || !enterpriseOrganization.trim()}>
+                    Link credits to this account
+                  </Button>
+                </form>
+              )}
+            </section>
           )}
           <section className="space-y-3 rounded-xl border p-5">
             <h2 className="text-lg font-semibold">Stored spending limits</h2>

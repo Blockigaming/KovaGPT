@@ -26,6 +26,32 @@ async function fixture() {
  set role service_role;`);
   return db;
 }
+const enterprise = id(7);
+async function enterpriseFixture() {
+  const db = await fixture();
+  await db.exec(`reset role;
+    create schema kova_private; grant usage on schema kova_private to service_role;
+    create table public.enterprise_workspace_contracts(organization_id uuid primary key,state text,valid_until timestamptz,plan jsonb);
+    create table public.organizations(id uuid primary key,state text);
+    create table public.organization_members(organization_id uuid,user_id uuid,role text,revoked_at timestamptz);
+    create table public.developer_account_owners(account_id uuid,owner_id uuid);
+    create table public.kova_enterprise_sales(organization_id uuid,state text,active_until timestamptz,stripe_subscription_id text);
+    grant select on public.enterprise_workspace_contracts, public.organization_members,
+      public.developer_account_owners, public.kova_enterprise_sales,public.organizations to service_role;
+    grant update on public.enterprise_workspace_contracts,public.organizations,public.organization_members to service_role;
+    insert into enterprise_workspace_contracts values('${enterprise}','active',now()+interval '1 day',
+      '{"entitlements":{"apiCredits":3000,"creditReset":"monthly"}}');
+    insert into organizations values('${enterprise}','active');
+    insert into organization_members values('${enterprise}','${owner}','owner',null);
+    insert into developer_account_owners values('${account}','${owner}');
+    insert into kova_enterprise_sales select organization_id,state,valid_until,'sub_fixture' from enterprise_workspace_contracts;
+    update developer_credit_accounts set available_amount=0;`);
+  await db.exec(
+    await readFile("supabase/migrations/20261202151000_enterprise_developer_credits.sql", "utf8"),
+  );
+  await db.exec("set role service_role");
+  return db;
+}
 async function admit(db, name = "request", charge = 20, hash = "a".repeat(64)) {
   const quote = {
     pricingVersionId: version,
@@ -248,6 +274,47 @@ test("multiple provider calls cannot bypass the complete outer-request budget", 
     const second = await admit(db, "group:1", 20);
     assert.equal(second.decision, "admitted");
     await assert.rejects(admit(db, "group:2", 1), /budget_exceeded/);
+  } finally {
+    await db.close();
+  }
+});
+
+test("paid Enterprise developer credits are owner bound, consumed once, and do not carry over", async () => {
+  const db = await enterpriseFixture();
+  try {
+    const link = (who) =>
+      db.query("select link_enterprise_developer_credits($1,$2,$3)", [who, enterprise, account]);
+    await assert.rejects(link(id(8)), /enterprise_developer_credit_link_forbidden/);
+    await link(owner);
+    await link(owner);
+    const readIncluded = async () =>
+      (await db.query("select read_enterprise_developer_credits($1) as credits", [owner])).rows[0]
+        .credits[0].available;
+    assert.equal(await readIncluded(), 30);
+    const r = await admit(db, "included", 20);
+    assert.equal((await admit(db, "included", 20)).decision, "duplicate");
+    assert.deepEqual(await balance(db), { available: 0, reserved: 20 });
+    assert.equal(await readIncluded(), 10);
+    assert.equal(await dispatch(db, r), true);
+    assert.equal(await finish(db, r), true);
+    assert.equal(await finish(db, r), true);
+    assert.deepEqual(await balance(db), { available: 0, reserved: 0 });
+    assert.equal(await readIncluded(), 20);
+    const r2 = await admit(db, "expires-before-dispatch", 20);
+    await db.exec(`reset role;
+      update enterprise_workspace_contracts set valid_until=now()-interval '1 second';
+      update kova_enterprise_sales set active_until=(select valid_until from enterprise_workspace_contracts);
+      set role service_role;`);
+    assert.equal(await readIncluded(), 0);
+    assert.equal(await dispatch(db, r2), false);
+    assert.equal(await finish(db, r2, "released"), true);
+    assert.deepEqual(await balance(db), { available: 0, reserved: 0 });
+    await assert.rejects(admit(db, "expired", 5), /developer_credit_insufficient/);
+    await db.exec(`reset role;
+      update enterprise_workspace_contracts set valid_until=now()+interval '1 month';
+      update kova_enterprise_sales set active_until=(select valid_until from enterprise_workspace_contracts);
+      set role service_role;`);
+    assert.equal(await readIncluded(), 30);
   } finally {
     await db.close();
   }

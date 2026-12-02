@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 234,
-  "latest": "20261124110000_kova_enterprise_sales.sql",
+  "count": 235,
+  "latest": "20261202151000_enterprise_developer_credits.sql",
   "migrations": [
     {
       "order": 1,
@@ -4876,6 +4876,26 @@
       ],
       "policies": [],
       "indexes": ["kova_enterprise_sales_history_request", "kova_enterprise_quote_emails_due"]
+    },
+    {
+      "order": 235,
+      "filename": "20261202151000_enterprise_developer_credits.sql",
+      "timestamp": "20261202151000",
+      "sha256": "7ed5ad5a28f962ab372bc965656ff098834d32fce362ad9eb913a4828c89b5cd",
+      "tables": ["enterprise_developer_credit_links", "enterprise_developer_credit_allocations"],
+      "functions": [
+        "link_enterprise_developer_credits",
+        "admit_developer_billing",
+        "dispatch_developer_billing",
+        "read_enterprise_developer_credits",
+        "settle_enterprise_developer_credit"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["enterprise_developer_credit_links", "enterprise_developer_credit_allocations"],
+      "policies": [],
+      "indexes": ["enterprise_developer_credit_period_idx"]
     }
   ]
 }
