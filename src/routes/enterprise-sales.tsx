@@ -335,8 +335,101 @@ function CustomerOffer({ owner, proposal }: { owner: string; proposal: string })
   );
 }
 
+type UnresolvedUsage = {
+  request_id: string;
+  overage_period_id: string;
+  state: "reserved" | "uncertain";
+  input_tokens: number;
+  output_tokens: number;
+  cost_micros: number;
+  created_at: string;
+};
+
+type Reconciliation = {
+  usageId: string;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  evidence: string;
+};
+
+function ReconcileUsage({
+  usage,
+  busy,
+  submit,
+}: {
+  usage: UnresolvedUsage;
+  busy: boolean;
+  submit: (value: Reconciliation) => void;
+}) {
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [cost, setCost] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const pending =
+    usage.state === "reserved" && Date.now() - Date.parse(usage.created_at) < 86_400_000;
+  return (
+    <details className="space-y-2">
+      <summary className="cursor-pointer">
+        {labelText(usage.state)} usage · {usage.request_id}
+      </summary>
+      {pending ? (
+        <p>Waiting for provider settlement. A reserved request cannot be reconciled for 24 hours.</p>
+      ) : (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              !input ||
+              !output ||
+              !cost ||
+              evidence.trim().length < 10 ||
+              !window.confirm("Record these provider-verified usage amounts for this invoice period?")
+            )
+              return;
+            submit({
+              usageId: usage.request_id,
+              inputTokens: Number(input),
+              outputTokens: Number(output),
+              costMicros: Number(cost),
+              evidence: evidence.trim(),
+            });
+          }}
+        >
+          <p>Enter actual provider-reported amounts, never estimates or unverified charges.</p>
+          <label>
+            Input tokens (reserved: {usage.input_tokens})
+            <Input type="number" required min={0} max={usage.input_tokens} step={1} value={input}
+              onChange={(event) => setInput(event.target.value)} />
+          </label>
+          <label>
+            Output tokens (reserved: {usage.output_tokens})
+            <Input type="number" required min={0} max={usage.output_tokens} step={1} value={output}
+              onChange={(event) => setOutput(event.target.value)} />
+          </label>
+          <label>
+            Provider cost in microdollars (reserved: {usage.cost_micros})
+            <Input type="number" required min={0} max={usage.cost_micros} step={1} value={cost}
+              onChange={(event) => setCost(event.target.value)} />
+          </label>
+          <label>
+            Provider receipt reference and reconciliation evidence
+            <Textarea required minLength={10} maxLength={2500} value={evidence}
+              onChange={(event) => setEvidence(event.target.value)} />
+          </label>
+          <Button type="submit" variant="outline" disabled={busy}>
+            Reconcile verified usage
+          </Button>
+        </form>
+      )}
+    </details>
+  );
+}
+
 type SalesDetail = {
   request: Lead;
+  unresolvedUsage?: UnresolvedUsage[];
   history: Note[];
   overages: Array<{
     id: string;
@@ -407,7 +500,7 @@ function SalesDesk({ owner }: { owner: string }) {
       setBusy(false);
     }
   }
-  async function mutate(action: string, periodId?: string) {
+  async function mutate(action: string, periodId?: string, reconciliation?: Reconciliation) {
     if (!detail || busy) return;
     setBusy(true);
     setError("");
@@ -424,6 +517,7 @@ function SalesDesk({ owner }: { owner: string }) {
             : {}),
           ...(note.trim() ? { note } : {}),
           ...(periodId ? { periodId } : {}),
+          ...reconciliation,
         },
       );
       await select(selected);
@@ -707,10 +801,24 @@ function SalesDesk({ owner }: { owner: string }) {
                         {period.invoice_send_requested_at ? "Retry invoice delivery" : "Send invoice"}
                       </Button>
                     )}
+                    {detail.unresolvedUsage
+                      ?.filter((usage) => usage.overage_period_id === period.id)
+                      .map((usage) => (
+                        <div className="w-full" key={usage.request_id}>
+                          <ReconcileUsage
+                            usage={usage}
+                            busy={busy}
+                            submit={(value) => void mutate("reconcile_overage_usage", period.id, value)}
+                          />
+                        </div>
+                      ))}
                     {period.invoice_amount_cents !== 0 && (
                       <Button
                         variant="outline"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          detail.unresolvedUsage?.some((usage) => usage.overage_period_id === period.id)
+                        }
                         onClick={() => void mutate("draft_overage_invoice", period.id)}
                       >
                         {period.stripe_invoice_id ? "Verify Stripe draft" : "Prepare Stripe draft"}

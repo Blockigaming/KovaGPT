@@ -189,6 +189,9 @@ test("accepted paid overages reserve against the spending cap and invoice only s
       active_until timestamptz, stripe_subscription_id text, stripe_customer_id text,
       stripe_environment text
     );
+    create table public.kova_enterprise_sales_history (
+      request_id uuid, action text, actor uuid, private_note text
+    );
   `);
   await db.exec(
     readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"),
@@ -228,6 +231,20 @@ test("accepted paid overages reserve against the spending cap and invoice only s
   );
   await reserve(request, 70, 20);
   await assert.rejects(reserve(another, 20, 5), { code: "54000" });
+  await db.query("update enterprise_overage_periods set stripe_customer_id='wrong'");
+  await assert.rejects(reserve(another, 1, 1), { code: "40001" });
+  await db.query("update enterprise_overage_periods set stripe_customer_id='cus_test'");
+  await reserve(another, 4, 1);
+  assert.equal(
+    (
+      await db.query("select finish_enterprise_inference($1,$2,$3,null,null,null) as done", [
+        owner,
+        org,
+        another,
+      ])
+    ).rows[0].done,
+    false,
+  );
   const {
     rows: [period],
   } = await db.query("select id from enterprise_overage_periods");
@@ -247,6 +264,20 @@ test("accepted paid overages reserve against the spending cap and invoice only s
     true,
   );
   await assert.rejects(claim(otherNote), { code: "P0002" });
+  await assert.rejects(claim(), { code: "40001" });
+  const reconcile = (lead = note, input = 0) =>
+    db.query(
+      "select reconcile_enterprise_overage_usage($1,$2,$3,$4,$5,0,0,$6)",
+      [lead, period.id, another, owner, input, "Verified provider receipt: no tokens charged"],
+    );
+  await assert.rejects(reconcile(otherNote), { code: "P0002" });
+  await assert.rejects(reconcile(note, 5), { code: "22023" });
+  await reconcile();
+  await assert.rejects(reconcile(), { code: "40001" });
+  const history = (await db.query("select * from kova_enterprise_sales_history")).rows;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].actor, owner);
+  assert.match(history[0].private_note, /Verified provider receipt/);
   const first = (await claim()).rows[0].invoice;
   assert.equal(first.invoice_amount_cents, 4);
   assert.equal(first.stripe_environment, "sandbox");

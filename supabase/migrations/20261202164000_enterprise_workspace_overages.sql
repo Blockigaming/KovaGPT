@@ -105,8 +105,15 @@ begin
            coalesce((v_entitlements->>'spendCapCents')::integer,0))
           on conflict (organization_id,period_end) do nothing;
         select * into v_meter from public.enterprise_overage_periods
-          where organization_id=p_org and period_end=v_sale.active_until;
-        if v_meter.included_tokens is distinct from v_included
+          where organization_id=p_org and period_end=v_sale.active_until for update;
+        if not found or v_meter.period_end<=clock_timestamp()
+          or v_meter.invoice_requested_at is not null or v_meter.invoice_amount_cents is not null then
+          raise exception 'enterprise_meter_period_closed' using errcode='40001';
+        end if;
+        if v_meter.request_id is distinct from v_sale.request_id
+          or v_meter.stripe_environment is distinct from v_sale.stripe_environment
+          or v_meter.stripe_customer_id is distinct from v_sale.stripe_customer_id
+          or v_meter.included_tokens is distinct from v_included
           or v_meter.unit_size is distinct from (v_rate->>'unitSize')::integer
           or v_meter.invoice_due_days is distinct from (v_rate->>'invoiceDueDays')::integer
           or v_meter.rate_cents is distinct from (v_rate->>'amountCents')::integer
@@ -153,7 +160,7 @@ begin
    where p.id=p_period and p.request_id=p_request and p.period_end<=transaction_timestamp() for update;
   if not found then raise exception 'enterprise_overage_period_unavailable' using errcode='P0002'; end if;
   if v_period.invoice_amount_cents is null then
-    if exists(select 1 from public.enterprise_workspace_usage u where u.overage_period_id=p_period and u.state='reserved') then
+    if exists(select 1 from public.enterprise_workspace_usage u where u.overage_period_id=p_period and u.state in ('reserved','uncertain')) then
       raise exception 'enterprise_overage_pending_usage' using errcode='40001';
     end if;
     select coalesce(sum(u.input_tokens+u.output_tokens),0) into v_settled
@@ -170,5 +177,52 @@ end;
 $$;
 revoke all on function public.claim_enterprise_overage_invoice(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.claim_enterprise_overage_invoice(uuid,uuid) to service_role;
+
+-- A verified platform administrator may reconcile a provider receipt before an
+-- invoice is claimed. This never sends an invoice or takes payment.
+create function public.reconcile_enterprise_overage_usage(
+  p_request uuid,p_period uuid,p_usage uuid,p_actor uuid,
+  p_input integer,p_output integer,p_cost bigint,p_evidence text
+) returns void language plpgsql security invoker set search_path='' as $
+declare
+  v_period public.enterprise_overage_periods%rowtype;
+  v_usage public.enterprise_workspace_usage%rowtype;
+begin
+  if p_actor is null or not kova_private.auth_account_available(p_actor,true)
+    or p_input is null or p_output is null or p_cost is null
+    or p_input<0 or p_output<0 or p_cost<0 or p_evidence is null
+    or length(btrim(p_evidence)) not between 10 and 2500 then
+    raise exception 'enterprise_reconciliation_invalid' using errcode='22023';
+  end if;
+  select * into v_period from public.enterprise_overage_periods p
+    where p.id=p_period and p.request_id=p_request for update;
+  if not found then raise exception 'enterprise_overage_period_unavailable' using errcode='P0002'; end if;
+  if v_period.period_end>clock_timestamp() or v_period.invoice_requested_at is not null
+    or v_period.invoice_amount_cents is not null or v_period.stripe_invoice_id is not null then
+    raise exception 'enterprise_reconciliation_period_unavailable' using errcode='40001';
+  end if;
+  select * into v_usage from public.enterprise_workspace_usage u
+    where u.organization_id=v_period.organization_id and u.overage_period_id=p_period
+      and u.request_id=p_usage for update;
+  if not found then raise exception 'enterprise_reconciliation_usage_unavailable' using errcode='P0002'; end if;
+  if v_usage.state not in ('uncertain','reserved') or
+    (v_usage.state='reserved' and v_usage.created_at>clock_timestamp()-interval '24 hours') then
+    raise exception 'enterprise_reconciliation_usage_pending' using errcode='40001';
+  end if;
+  if p_input>v_usage.input_tokens or p_output>v_usage.output_tokens or p_cost>v_usage.cost_micros then
+    raise exception 'enterprise_reconciliation_exceeds_reservation' using errcode='22023';
+  end if;
+  update public.enterprise_workspace_usage set state='settled',input_tokens=p_input,
+    output_tokens=p_output,cost_micros=p_cost,finished_at=transaction_timestamp()
+    where organization_id=v_period.organization_id and request_id=p_usage;
+  insert into public.kova_enterprise_sales_history(request_id,action,actor,private_note)
+    values(p_request,'reconcile_overage_usage',p_actor,
+      format('Period %s; usage %s; reserved input/output/cost %s/%s/%s; verified %s/%s/%s; evidence: %s',
+        p_period,p_usage,v_usage.input_tokens,v_usage.output_tokens,v_usage.cost_micros,
+        p_input,p_output,p_cost,btrim(p_evidence)));
+end;
+$;
+revoke all on function public.reconcile_enterprise_overage_usage(uuid,uuid,uuid,uuid,integer,integer,bigint,text) from public,anon,authenticated;
+grant execute on function public.reconcile_enterprise_overage_usage(uuid,uuid,uuid,uuid,integer,integer,bigint,text) to service_role;
 
 commit;

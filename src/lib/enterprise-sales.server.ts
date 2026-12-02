@@ -640,7 +640,23 @@ export async function handleEnterpriseSales(request: Request) {
         if (details.error || history.error || overages.error)
           throw statusError(503, "enterprise_sales_unavailable");
         if (!details.data) throw statusError(404, "enterprise_request_unavailable");
-        return reply({ request: details.data, history: history.data, overages: overages.data });
+        const periodIds = (overages.data ?? []).map((period: { id: string }) => period.id);
+        const unresolved = periodIds.length
+          ? await responses()
+              .from("enterprise_workspace_usage")
+              .select("request_id,overage_period_id,state,input_tokens,output_tokens,cost_micros,created_at")
+              .in("overage_period_id", periodIds)
+              .in("state", ["reserved", "uncertain"])
+              .order("created_at", { ascending: true })
+              .limit(100)
+          : { data: [], error: null };
+        if (unresolved.error) throw statusError(503, "enterprise_sales_unavailable");
+        return reply({
+          request: details.data,
+          history: history.data,
+          overages: overages.data,
+          unresolvedUsage: unresolved.data,
+        });
       }
       const query = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       const state = url.searchParams.get("state");
@@ -694,6 +710,7 @@ export async function handleEnterpriseSales(request: Request) {
         "draft_overage_invoice",
         "finalize_overage_invoice",
         "send_overage_invoice",
+        "reconcile_overage_usage",
         "note",
         "offer",
         "send_quote",
@@ -707,6 +724,49 @@ export async function handleEnterpriseSales(request: Request) {
       ].includes(action)
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
+    if (action === "reconcile_overage_usage") {
+      const { periodId, usageId, inputTokens, outputTokens, costMicros, evidence } = body;
+      if (
+        typeof periodId !== "string" ||
+        !uuid.test(periodId) ||
+        typeof usageId !== "string" ||
+        !uuid.test(usageId) ||
+        typeof inputTokens !== "number" ||
+        !Number.isSafeInteger(inputTokens) ||
+        inputTokens < 0 ||
+        inputTokens > 250000 ||
+        typeof outputTokens !== "number" ||
+        !Number.isSafeInteger(outputTokens) ||
+        outputTokens < 0 ||
+        outputTokens > 16384 ||
+        typeof costMicros !== "number" ||
+        !Number.isSafeInteger(costMicros) ||
+        costMicros < 0 ||
+        costMicros > 100000000 ||
+        typeof evidence !== "string" ||
+        evidence.trim().length < 10 ||
+        evidence.trim().length > 2500
+      )
+        return reply({ error: "enterprise_reconciliation_invalid" }, 400);
+      const settled = await responses().rpc("reconcile_enterprise_overage_usage", {
+        p_request: requestId,
+        p_period: periodId,
+        p_usage: usageId,
+        p_actor: owner.userId,
+        p_input: inputTokens,
+        p_output: outputTokens,
+        p_cost: costMicros,
+        p_evidence: evidence.trim(),
+      });
+      if (settled.error) {
+        if (settled.error.code === "22023")
+          throw statusError(400, "enterprise_reconciliation_invalid");
+        if (["40001", "P0002"].includes(settled.error.code))
+          throw statusError(409, "enterprise_reconciliation_unavailable");
+        throw statusError(503, "enterprise_sales_unavailable");
+      }
+      return reply({ reconciled: true });
+    }
     if (
       action === "draft_overage_invoice" ||
       action === "finalize_overage_invoice" ||
