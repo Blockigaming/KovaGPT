@@ -37,6 +37,16 @@ test("overview example selection updates the response and exposes a single selec
   assert.match(text(tree), /Illustrative conversation/);
   assert.match(text(tree), /Find the thread in your ideas/);
   assert.equal(options().length, 3);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "public-flagship-hero").length,
+    1,
+  );
+  const tour = () => elements(tree, (node) => node.props.className === "public-tour-stage")[0];
+  assert.equal(tour().props["data-tour-chapter"], 0);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "public-hero-art")[0].props["aria-hidden"],
+    "true",
+  );
   const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
   assert.equal(gallery.props.tabIndex, 0);
   assert.equal(typeof gallery.props.onScroll, "function");
@@ -119,11 +129,17 @@ test("overview example selection updates the response and exposes a single selec
   assert.match(text(tree), /Make room for the next question/);
   assert.doesNotMatch(text(tree), /Find the thread in your ideas/);
   assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Learn");
+  assert.equal(tour().props["data-tour-chapter"], 1);
+  assert.equal(
+    elements(tree, (node) => node.props.id === "workflow-example-content")[0].props["aria-live"],
+    "polite",
+  );
   options()
     .find((node) => text(node) === "Plan")
     .props.onClick();
   tree = hooks.render(ProductOverview);
   assert.match(text(tree), /Give the work a place to start/);
+  assert.equal(tour().props["data-tour-chapter"], 2);
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });

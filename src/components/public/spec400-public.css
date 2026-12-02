@@ -1609,3 +1609,484 @@
     min-height: 280px;
   }
 }
+
+/* Flagship overview only: an atmospheric brand stage, large product scenes,
+   and a scroll-guided conversation tour that remains fully operable. */
+[data-public-shell] .public-overview {
+  --font-reading: var(--font-ui);
+  --flagship-aqua: #56b9be;
+  --flagship-blue: #628fdf;
+  --flagship-stage: color-mix(in srgb, var(--flagship-blue) 8%, var(--background));
+  --flagship-glass: color-mix(in srgb, var(--background) 92%, transparent);
+}
+
+[data-public-shell] .public-overview .public-flagship-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  min-height: min(760px, calc(100svh - 64px));
+  gap: 28px;
+  margin-inline: calc(-1 * var(--public-page-gutter));
+  padding: clamp(40px, 5vw, 80px) var(--public-page-gutter);
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 79% 54%, color-mix(in srgb, var(--flagship-aqua) 30%, transparent), transparent 44%),
+    radial-gradient(ellipse at 56% 12%, color-mix(in srgb, var(--flagship-blue) 24%, transparent), transparent 55%),
+    var(--flagship-stage);
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-hero {
+  position: relative;
+  z-index: 2;
+  padding: 0;
+  text-align: start;
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-hero h1 {
+  max-width: 710px;
+  margin: 0;
+  font-size: clamp(45px, 5.6vw, 88px);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-eyebrow {
+  margin-bottom: 22px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-hero-description {
+  max-width: 490px;
+  margin: 26px 0 0;
+  font-size: 18px;
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-actions {
+  justify-content: start;
+  gap: 10px;
+}
+
+[data-public-shell] .public-overview .public-flagship-hero .public-action.is-secondary {
+  background: var(--flagship-glass);
+}
+
+[data-public-shell] .public-overview .public-hero-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: clamp(420px, 43vw, 660px);
+  perspective: 1000px;
+}
+
+[data-public-shell] .public-overview .public-hero-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(65%, 390px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 24%, #e6faff 0%, #9fd9ee 12%, #4e99ad 38%, #345d9b 65%, #142c48 92%);
+  box-shadow: inset -22px -26px 70px #0b233b99, inset 12px 12px 44px #ffffff88,
+    0 38px 100px color-mix(in srgb, var(--flagship-blue) 30%, transparent);
+}
+
+[data-public-shell] .public-overview .public-hero-core .public-hero-mark {
+  width: 38%;
+  height: auto;
+  filter: drop-shadow(0 8px 18px #0b233b40);
+}
+
+[data-public-shell] .public-overview .public-hero-orbit {
+  position: absolute;
+  inset: auto;
+  width: 91%;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--flagship-blue) 32%, transparent);
+  border-radius: 50%;
+  transform: rotate(-30deg) scaleY(0.68);
+}
+
+[data-public-shell] .public-overview .public-hero-orbit-inner {
+  width: 78%;
+  transform: rotate(35deg) scaleY(0.86);
+}
+
+[data-public-shell] .public-overview .public-hero-float {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  width: clamp(150px, 43%, 290px);
+  padding: clamp(14px, 2vw, 22px);
+  border-radius: 24px;
+  background: var(--flagship-glass);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px #0b233b24;
+  backdrop-filter: blur(20px);
+}
+
+[data-public-shell] .public-overview .public-hero-float > span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-hero-float > strong {
+  font-size: clamp(15px, 1.5vw, 21px);
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-hero-float-top {
+  top: 7%;
+  right: 0;
+  transform: rotate(5deg);
+}
+
+[data-public-shell] .public-overview .public-hero-float-bottom {
+  bottom: 7%;
+  left: 0;
+  transform: rotate(-6deg);
+}
+
+[data-public-shell] .public-overview .public-hero-float-side {
+  bottom: 13%;
+  right: 2%;
+  width: clamp(130px, 32%, 220px);
+  transform: rotate(3deg);
+}
+
+[data-public-shell] .public-overview .public-hero-art-line {
+  height: 5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+[data-public-shell] .public-overview .public-hero-art-line.is-short {
+  width: 62%;
+}
+
+[data-public-shell] .public-overview :is(.public-hero-art-landscape, .public-creative-study) {
+  position: relative;
+  display: block;
+  min-height: 114px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #82adcb 0%, #bce0dd 57%, #f7d49f 100%);
+}
+
+[data-public-shell] .public-overview :is(.public-hero-art-landscape, .public-creative-study) span {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  inset: 0;
+  border-radius: 0;
+  transform: none;
+  background: #648d9d;
+  clip-path: polygon(0 76%, 30% 22%, 62% 79%, 80% 45%, 100% 70%, 100% 100%, 0 100%);
+}
+
+[data-public-shell] .public-overview :is(.public-hero-art-landscape, .public-creative-study) span:nth-child(2) {
+  background: #315d67;
+  clip-path: polygon(0 87%, 35% 67%, 68% 38%, 100% 85%, 100% 100%, 0 100%);
+}
+
+[data-public-shell] .public-overview :is(.public-hero-art-landscape, .public-creative-study) span:nth-child(3) {
+  inset: 14% 16% auto auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  clip-path: none;
+  background: #fff2ca;
+}
+
+[data-public-shell] .public-overview .public-hero-art-caption {
+  position: absolute;
+  right: var(--public-page-gutter);
+  bottom: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+[data-public-shell] .public-overview .public-tour-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr);
+  align-items: end;
+  gap: 32px;
+  padding-block: clamp(64px, 8vw, 112px) 36px;
+}
+
+[data-public-shell] .public-overview .public-tour-intro h2 {
+  margin-top: 16px;
+  max-width: 850px;
+  font-size: clamp(34px, 4.6vw, 66px);
+  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+[data-public-shell] .public-overview .public-tour-intro > p {
+  max-width: 410px;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+[data-public-shell] .public-overview .public-tour-stage {
+  position: relative;
+}
+
+[data-public-shell] .public-overview .public-tour-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-public-shell] .public-overview .public-tour-progress {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+
+[data-public-shell] .public-overview .public-tour-progress span {
+  height: 4px;
+  width: 32px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 180ms ease;
+}
+
+[data-public-shell] .public-overview .public-tour-progress span[data-current="true"] {
+  background: var(--foreground);
+}
+
+[data-public-shell] .public-overview .public-tour-scroll-hint {
+  display: none;
+}
+
+[data-public-shell] .public-overview .public-cinematic-journey[data-scroll-tour="true"] {
+  min-height: calc(100svh + 480px);
+}
+
+[data-public-shell] .public-overview .public-cinematic-journey[data-scroll-tour="true"] .public-tour-stage {
+  position: sticky;
+  top: calc(var(--kova-public-header-height, 64px) + 16px);
+}
+
+[data-public-shell] .public-overview .public-cinematic-journey[data-scroll-tour="true"] .public-tour-scroll-hint {
+  display: inline;
+}
+
+[data-public-shell] .public-overview .public-tour-stage .public-workflow-example {
+  min-height: 0;
+  padding: clamp(12px, 2.4vw, 30px);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--flagship-blue) 27%, var(--background)), color-mix(in srgb, var(--flagship-aqua) 24%, var(--background)));
+  border-radius: 32px;
+}
+
+[data-public-shell] .public-overview .public-tour-stage .public-example-main {
+  animation: none;
+}
+
+[data-public-shell] .public-overview .public-tour-stage .public-example-conversation {
+  min-height: 320px;
+  gap: 18px;
+}
+
+[data-public-shell] .public-overview .public-example-answer :is(h3, p, li) {
+  font-family: var(--font-ui);
+}
+
+[data-public-shell] .public-overview .public-example-answer h3 {
+  font-size: clamp(23px, 2.6vw, 34px);
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-example-toolbar h2 {
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-card {
+  gap: clamp(28px, 5vw, 80px);
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-preview {
+  min-height: clamp(390px, 43vw, 620px);
+  background: radial-gradient(ellipse at 20% 20%, color-mix(in srgb, var(--flagship-blue) 38%, transparent), transparent 76%), var(--flagship-stage);
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-card:nth-child(2) .public-product-preview {
+  background: radial-gradient(ellipse at 80% 18%, color-mix(in srgb, #3aab99 36%, transparent), transparent 76%), var(--flagship-stage);
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-card:nth-child(3) .public-product-preview {
+  background: radial-gradient(ellipse at 26% 40%, color-mix(in srgb, #c89c65 42%, transparent), transparent 76%), var(--flagship-stage);
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-window {
+  box-shadow: 0 28px 80px #0b233b20;
+  border-radius: 24px;
+  padding: clamp(24px, 3.6vw, 48px);
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-window > strong {
+  font-size: clamp(24px, 2.5vw, 36px);
+  font-weight: 500;
+}
+
+[data-public-shell] .public-overview .public-product-story .public-product-preview-rows li {
+  padding: 13px 14px;
+  font-size: 15px;
+}
+
+[data-public-shell] .public-overview .public-product-story .public-creative-study {
+  min-height: 178px;
+}
+
+[data-public-shell] .public-overview .public-organization-suite .public-organization-grid article {
+  min-height: 340px;
+  justify-content: center;
+}
+
+[data-public-shell] .public-overview .public-closing {
+  min-height: 360px;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-public-shell] .public-overview .public-example-answer {
+    animation: kova-tour-response 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes kova-tour-response {
+  from { opacity: 0.4; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-public-shell] .public-overview .public-hero-art {
+      animation: kova-hero-parallax linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+
+    [data-public-shell] .public-overview .public-product-story .public-product-preview {
+      animation-range: entry 0% cover 42%;
+    }
+  }
+}
+
+@keyframes kova-hero-parallax {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(80px) scale(1.08); }
+}
+
+@media (max-width: 1023px) {
+  [data-public-shell] .public-overview .public-flagship-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 8px;
+    padding-block: 44px 40px;
+  }
+
+  [data-public-shell] .public-overview .public-flagship-hero .public-hero {
+    text-align: center;
+  }
+
+  [data-public-shell] .public-overview .public-flagship-hero .public-hero h1,
+  [data-public-shell] .public-overview .public-flagship-hero .public-hero-description {
+    margin-inline: auto;
+  }
+
+  [data-public-shell] .public-overview .public-flagship-hero .public-actions {
+    justify-content: center;
+  }
+
+  [data-public-shell] .public-overview .public-hero-art {
+    width: min(100%, 600px);
+    height: clamp(270px, 74vw, 480px);
+    margin-inline: auto;
+  }
+
+  [data-public-shell] .public-overview .public-tour-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview .public-flagship-hero .public-hero h1 {
+    font-size: clamp(36px, 10vw, 48px);
+  }
+
+  [data-public-shell] .public-overview .public-flagship-hero .public-eyebrow {
+    margin-bottom: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-flagship-hero .public-hero-description {
+    margin-top: 18px;
+    font-size: 16px;
+  }
+
+  [data-public-shell] .public-overview .public-hero-float {
+    border-radius: 15px;
+    gap: 7px;
+    width: min(47%, 220px);
+    padding: 12px;
+  }
+
+  [data-public-shell] .public-overview .public-hero-float-side {
+    display: none;
+  }
+
+  [data-public-shell] .public-overview .public-hero-float-top {
+    top: 5%;
+  }
+
+  [data-public-shell] .public-overview .public-hero-float-bottom {
+    bottom: 5%;
+  }
+
+  [data-public-shell] .public-overview .public-hero-art-landscape {
+    min-height: 72px;
+  }
+
+  [data-public-shell] .public-overview .public-tour-stage .public-workflow-example {
+    padding: 8px;
+    border-radius: 24px;
+  }
+
+  [data-public-shell] .public-overview .public-tour-stage .public-example-conversation {
+    min-height: 0;
+  }
+
+  [data-public-shell] .public-overview .public-product-story .public-product-preview {
+    min-height: 300px;
+  }
+
+  [data-public-shell] .public-overview .public-product-story .public-product-window {
+    padding: 22px;
+  }
+
+  [data-public-shell] .public-overview .public-product-story .public-product-preview-rows li {
+    font-size: 13px;
+  }
+}

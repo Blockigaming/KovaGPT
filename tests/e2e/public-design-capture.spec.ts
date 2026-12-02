@@ -2138,3 +2138,61 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test("Page 009 cinematic conversation tour " + theme, async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:4189",
+      viewport: { width: 1440, height: 900 },
+      colorScheme: theme,
+      reducedMotion: "no-preference",
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+      await openReviewedPage(page, "/overview");
+      await page.evaluate(() => document.fonts.ready);
+      const main = page.locator("main.public-overview");
+      const tour = main.locator(".public-cinematic-journey");
+      const stage = tour.locator(".public-tour-stage");
+      const choices = main.getByRole("group", { name: "Choose an example" });
+      await expect(tour).toHaveAttribute("data-scroll-tour", "true");
+      const positions: number[] = [];
+      for (const index of [0, 1, 2, 1, 0]) {
+        await tour.evaluate((node, chapter) => {
+          const stage = node.querySelector<HTMLElement>(".public-tour-stage")!;
+          const inset = (node.closest("[data-public-shell]")!
+            .querySelector("header")!.getBoundingClientRect().height) + 16;
+          const top = node.getBoundingClientRect().top + window.scrollY;
+          const travel = node.clientHeight - stage.offsetHeight;
+          window.scrollTo({
+            top: top - inset + (travel * (chapter + 0.4)) / 3,
+            behavior: "instant",
+          });
+        }, index);
+        await expect(stage).toHaveAttribute("data-tour-chapter", String(index));
+        await expect(stage).toHaveCSS("position", "sticky");
+        positions.push((await stage.boundingBox())!.y);
+      }
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(3);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(tour).not.toHaveAttribute("data-scroll-tour", "true");
+      await expect(stage).toHaveCSS("position", "relative");
+      await expect(stage.locator(".public-example-answer")).toHaveCSS("animation-name", "none");
+      for (const [index, label] of ["Write", "Learn", "Plan"].entries()) {
+        await choices.getByRole("button", { name: label, exact: true }).click();
+        await expect(stage).toHaveAttribute("data-tour-chapter", String(index));
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(tour).not.toHaveAttribute("data-scroll-tour", "true");
+      await choices.getByRole("button", { name: "Write", exact: true }).click();
+      await expect(stage).toHaveAttribute("data-tour-chapter", "0");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        391,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+}
