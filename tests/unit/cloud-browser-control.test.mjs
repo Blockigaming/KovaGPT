@@ -46,8 +46,16 @@ test("Browserbase input rejects URLs, unknown actions, and oversized or malforme
 
 test("address controls cannot change the authorized origin", () => {
   const origin = "https://example.com";
-  assert.equal(resolveCloudBrowserPath(origin, "/docs?q=test")?.href, "https://example.com/docs?q=test");
-  for (const path of ["//other.example", "/\\other.example", "https://other.example/", "javascript:alert(1)"])
+  assert.equal(
+    resolveCloudBrowserPath(origin, "/docs?q=test")?.href,
+    "https://example.com/docs?q=test",
+  );
+  for (const path of [
+    "//other.example",
+    "/\\other.example",
+    "https://other.example/",
+    "javascript:alert(1)",
+  ])
     assert.equal(resolveCloudBrowserPath(origin, path), null);
   assert.equal(resolveCloudBrowserPath("http://example.com", "/"), null);
   assert.equal(resolveCloudBrowserPath("https://user:secret@example.com", "/"), null);

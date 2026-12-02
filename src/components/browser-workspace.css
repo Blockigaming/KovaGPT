@@ -218,8 +218,14 @@
 }
 
 @keyframes kova-browser-panel-in {
-  from { opacity: 0; transform: translateX(12px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .kova-browser-workspace-title h2 {
@@ -242,7 +248,7 @@
   pointer-events: auto;
 }
 
-.kova-assistant > .kova-browser-workspace-slot [data-overlay-header] > .kova-browser-workspace-header
+.kova-assistant .kova-browser-workspace[data-overlay-header] > .kova-browser-workspace-header
   :is(.kova-browser-workspace-title, .kova-browser-workspace-actions) {
   padding: 0;
   border: 0;
@@ -322,12 +328,24 @@
   opacity: 0;
   animation: kova-browser-dormant-z 3s ease-in-out infinite;
 }
-.kova-browser-dormant-mark span:nth-of-type(2) { animation-delay: -1s; }
-.kova-browser-dormant-mark span:nth-of-type(3) { animation-delay: -2s; }
+.kova-browser-dormant-mark span:nth-of-type(2) {
+  animation-delay: -1s;
+}
+.kova-browser-dormant-mark span:nth-of-type(3) {
+  animation-delay: -2s;
+}
 @keyframes kova-browser-dormant-z {
-  0% { opacity: 0; transform: translate(0, 0) scale(1); }
-  18% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate(20px, -70px) scale(0.55); }
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20px, -70px) scale(0.55);
+  }
 }
 .kova-browser-wake {
   min-block-size: 44px;
@@ -335,21 +353,31 @@
   font-weight: 600;
   border-radius: 999px;
 }
-.kova-browser-wake:hover { background: var(--accent); }
+.kova-browser-wake:hover {
+  background: var(--accent);
+}
 .kova-browser-wake:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .kova-assistant > .kova-browser-workspace-slot { transition: none; }
-  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace { animation: none; }
+  .kova-assistant > .kova-browser-workspace-slot {
+    transition: none;
+  }
+  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+    animation: none;
+  }
   .kova-browser-dormant-mark span {
     animation: none;
     opacity: 0.8;
     transform: translate(4px, -8px);
   }
-  .kova-browser-dormant-mark span:nth-of-type(2) { transform: translate(10px, -24px) scale(0.8); }
-  .kova-browser-dormant-mark span:nth-of-type(3) { transform: translate(17px, -40px) scale(0.6); }
+  .kova-browser-dormant-mark span:nth-of-type(2) {
+    transform: translate(10px, -24px) scale(0.8);
+  }
+  .kova-browser-dormant-mark span:nth-of-type(3) {
+    transform: translate(17px, -40px) scale(0.6);
+  }
 }
 
 .kova-browser-navigation {
@@ -395,8 +423,12 @@
   inline-size: 18px;
   block-size: 18px;
 }
-.kova-browser-navigation button:hover:not(:disabled) { background: var(--accent); }
-.kova-browser-navigation button:disabled { opacity: 0.45; }
+.kova-browser-navigation button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.kova-browser-navigation button:disabled {
+  opacity: 0.45;
+}
 .kova-browser-navigation :is(button, input):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;

@@ -82,7 +82,9 @@ function fixture() {
       },
       "@/components/ui/input": { Input: "Input" },
       "@/components/OrganizationScimControls": { OrganizationScimControls: "ScimControls" },
-      "@/components/EnterpriseWorkspaceChat": { EnterpriseWorkspaceChat: "EnterpriseWorkspaceChat" },
+      "@/components/EnterpriseWorkspaceChat": {
+        EnterpriseWorkspaceChat: "EnterpriseWorkspaceChat",
+      },
       "@/components/EnterpriseWorkspaceResources": {
         EnterpriseWorkspaceResources: "EnterpriseWorkspaceResources",
       },

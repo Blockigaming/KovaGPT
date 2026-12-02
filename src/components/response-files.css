@@ -295,7 +295,9 @@
   flex: 1;
   min-inline-size: 0;
 }
-.kova-response-browser-title { font-weight: 600; }
+.kova-response-browser-title {
+  font-weight: 600;
+}
 .kova-response-browser-subtitle {
   color: var(--muted-foreground);
   font-size: 13px;
@@ -331,5 +333,7 @@
   color: var(--foreground);
 }
 @media (prefers-reduced-motion: reduce) {
-  .kova-response-browser-card { transition: none; }
+  .kova-response-browser-card {
+    transition: none;
+  }
 }

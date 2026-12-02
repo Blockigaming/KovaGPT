@@ -497,8 +497,7 @@ async function controlLocalChatBrowser(
         else await page.goForward(options);
         // History can include the initial blank tab. Restore the authorized
         // page rather than issuing an unrelated network request.
-        if (page.url() === "about:blank" && action.kind === "back")
-          await page.goForward(options);
+        if (page.url() === "about:blank" && action.kind === "back") await page.goForward(options);
       } else if (action.kind === "click" || action.kind === "scroll") {
         const frame = current.frame;
         if (

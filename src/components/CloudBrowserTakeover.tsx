@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, RefreshCw } from "lucide-react";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
 import { CloudBrowserViewport } from "./CloudBrowserViewport";
@@ -151,14 +151,13 @@ export function CloudBrowserTakeover({
     try {
       const origin = new URL(`https://${browser.hostname}`).origin;
       const typed = address.trim();
-      const path = typed.startsWith("/")
-        ? typed
-        : (() => {
-            const url = new URL(typed);
-            if (url.origin !== origin || url.username || url.password || url.port)
-              throw new Error("different origin");
-            return url.pathname + url.search + url.hash;
-          })();
+      let path = typed;
+      if (!typed.startsWith("/")) {
+        const url = new URL(typed);
+        if (url.origin !== origin || url.username || url.password || url.port)
+          throw new Error("different origin");
+        path = url.pathname + url.search + url.hash;
+      }
       const destination = resolveCloudBrowserPath(origin, path);
       if (!destination) throw new Error("invalid address");
       void navigate({ kind: "navigate", path });
@@ -209,14 +208,29 @@ export function CloudBrowserTakeover({
             }}
           >
             <div className="kova-browser-navigation-buttons">
-              <button type="button" aria-label="Go back" disabled={navigating} onClick={() => void navigate({ kind: "back" })}>
+              <button
+                type="button"
+                aria-label="Go back"
+                disabled={navigating}
+                onClick={() => void navigate({ kind: "back" })}
+              >
                 <ArrowLeft aria-hidden="true" />
               </button>
-              <button type="button" aria-label="Go forward" disabled={navigating} onClick={() => void navigate({ kind: "forward" })}>
+              <button
+                type="button"
+                aria-label="Go forward"
+                disabled={navigating}
+                onClick={() => void navigate({ kind: "forward" })}
+              >
                 <ArrowRight aria-hidden="true" />
               </button>
-              <button type="button" aria-label="Reload page" disabled={navigating} onClick={() => void navigate({ kind: "reload" })}>
-                <RotateCw aria-hidden="true" />
+              <button
+                type="button"
+                aria-label="Reload page"
+                disabled={navigating}
+                onClick={() => void navigate({ kind: "reload" })}
+              >
+                <RefreshCw aria-hidden="true" />
               </button>
             </div>
             <div className="kova-browser-address">
@@ -235,7 +249,11 @@ export function CloudBrowserTakeover({
                 }}
                 disabled={!browser.hostname || navigating}
               />
-              <button type="submit" aria-label="Navigate to address" disabled={!address.trim() || !browser.hostname || navigating}>
+              <button
+                type="submit"
+                aria-label="Navigate to address"
+                disabled={!address.trim() || !browser.hostname || navigating}
+              >
                 <ArrowUpRight aria-hidden="true" />
               </button>
             </div>

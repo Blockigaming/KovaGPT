@@ -651,9 +651,7 @@ test("browser handoff docks on desktop and covers the mobile workspace", async (
   await expect(card).toHaveAccessibleName("Take control");
   await expect(card).toContainText("Ready for you");
   await expect(card).toContainText("Kova's browser");
-  await expect(
-    page.getByText("Click Take control to open the browser workspace."),
-  ).toBeVisible();
+  await expect(page.getByText("Click Take control to open the browser workspace.")).toBeVisible();
   const geometry = await card.evaluate((element) => {
     const root = element.getBoundingClientRect();
     return {

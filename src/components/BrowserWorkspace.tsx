@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, PanelRightOpen } from "lucide-react";
 import { X } from "@/components/ui/reference-icons";
 import "./browser-workspace.css";
 
@@ -92,7 +92,11 @@ export function BrowserWorkspace({
                 aria-pressed={expanded}
                 onClick={() => setExpanded((value) => !value)}
               >
-                {expanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                {expanded ? (
+                  <PanelRightOpen aria-hidden="true" />
+                ) : (
+                  <Maximize2 aria-hidden="true" />
+                )}
               </button>
               <Dialog.Close
                 type="button"
