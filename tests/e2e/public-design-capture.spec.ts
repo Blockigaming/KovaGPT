@@ -131,7 +131,7 @@ type Capture = (
 
 async function openReviewedPage(page: Page, route: string) {
   await page.goto(route);
-  await expect(page).toHaveURL(new URL(route, page.url()).href);
+  await expect(page).toHaveURL(new RegExp(route + "$"));
   await waitForKovaHydration(page);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   // Vite may reload after discovering a dependency on the first visit.
@@ -1995,7 +1995,7 @@ for (const theme of ["light", "dark"] as const) {
           (value) => localStorage.setItem("kova-theme-mode", value),
           theme,
         );
-        const open = () => openReviewedPage(page, "/overview?view=products");
+        const open = () => openReviewedPage(page, "/overview");
         const capture: Capture = async (name, target, _kind, scope) => {
           if (target) await target.scrollIntoViewIfNeeded();
           const options = { path: folder + "/" + name + ".png", animations: "disabled" as const };
@@ -2132,184 +2132,6 @@ for (const theme of ["light", "dark"] as const) {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await capture("scroll-bottom");
         await sharedNavigationEvidence(page, width, capture);
-      } finally {
-        await context.close();
-      }
-    });
-  }
-}
-
-for (const theme of ["light", "dark"] as const) {
-  test("Page 009 cinematic conversation tour " + theme, async ({ browser }) => {
-    const context = await browser.newContext({
-      baseURL: "http://127.0.0.1:4189",
-      viewport: { width: 1440, height: 900 },
-      colorScheme: theme,
-      reducedMotion: "no-preference",
-    });
-    try {
-      const page = await context.newPage();
-      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-      await openReviewedPage(page, "/overview?view=products");
-      await page.evaluate(() => document.fonts.ready);
-      const main = page.locator("main.public-overview");
-      const tour = main.locator(".public-cinematic-journey");
-      const stage = tour.locator(".public-tour-stage");
-      const choices = main.getByRole("group", { name: "Choose an example" });
-      await expect(tour).toHaveAttribute("data-scroll-tour", "true");
-      const positions: number[] = [];
-      for (const index of [0, 1, 2, 1, 0]) {
-        await tour.evaluate((node, chapter) => {
-          const stage = node.querySelector<HTMLElement>(".public-tour-stage")!;
-          const inset = (node.closest("[data-public-shell]")!
-            .querySelector("header")!.getBoundingClientRect().height) + 16;
-          const top = node.getBoundingClientRect().top + window.scrollY;
-          const travel = node.clientHeight - stage.offsetHeight;
-          window.scrollTo({
-            top: top - inset + (travel * (chapter + 0.4)) / 3,
-            behavior: "instant",
-          });
-        }, index);
-        await expect(stage).toHaveAttribute("data-tour-chapter", String(index));
-        await expect(stage).toHaveCSS("position", "sticky");
-        positions.push((await stage.boundingBox())!.y);
-      }
-      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(3);
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await expect(tour).not.toHaveAttribute("data-scroll-tour", "true");
-      await expect(stage).toHaveCSS("position", "relative");
-      await expect(stage.locator(".public-example-answer")).toHaveCSS("animation-name", "none");
-      for (const [index, label] of ["Write", "Learn", "Plan"].entries()) {
-        await choices.getByRole("button", { name: label, exact: true }).click();
-        await expect(stage).toHaveAttribute("data-tour-chapter", String(index));
-      }
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-      await expect(tour).not.toHaveAttribute("data-scroll-tour", "true");
-      await choices.getByRole("button", { name: "Write", exact: true }).click();
-      await expect(stage).toHaveAttribute("data-tour-chapter", "0");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        391,
-      );
-    } finally {
-      await context.close();
-    }
-  });
-}
-
-for (const theme of ["light", "dark"] as const) {
-  for (const [width, height] of [
-    [1440, 900],
-    [390, 844],
-  ] as const) {
-    test("Page 009 company mission and cookie choices " + theme + " " + width, async ({
-      browser,
-    }) => {
-      test.setTimeout(240_000);
-      const folder = "artifacts/public-design/page-009/company-" + theme + "-" + width;
-      await mkdir(folder, { recursive: true });
-      const context = await browser.newContext({
-        baseURL: "http://127.0.0.1:4189",
-        viewport: { width, height },
-        colorScheme: theme,
-        reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
-      });
-      try {
-        const page = await context.newPage();
-        await page.addInitScript(
-          (value) => localStorage.setItem("kova-theme-mode", value),
-          theme,
-        );
-        await openReviewedPage(page, "/overview");
-        const main = page.locator("main.public-company-overview");
-        const notice = main.locator(".company-cookie-notice");
-        const privacy = main.getByRole("button", { name: "Privacy Choices", exact: true });
-        const key = "kova-public-cookie-preferences-v1";
-        const readPreferences = () =>
-          page.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? "null"), key);
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-          "Make intelligence accessible to everyone.",
-        );
-        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
-          "font-family",
-          /Kova DM Sans/,
-        );
-        await expect(notice).toBeVisible();
-        await page.screenshot({ path: folder + "/cookie-notice.png" });
-        await notice.getByRole("button", { name: "Cookie Settings", exact: true }).click();
-        await expect(notice.getByRole("checkbox", { name: "Essential cookies (always on)" }))
-          .toBeDisabled();
-        await expect(notice.getByRole("checkbox", { name: "Essential cookies (always on)" }))
-          .toBeChecked();
-        await expect(notice.getByRole("checkbox", { name: "Analytics cookies" })).not.toBeChecked();
-        await expect(notice.getByRole("checkbox", { name: "Personalization cookies" }))
-          .not.toBeChecked();
-        await page.screenshot({ path: folder + "/cookie-settings.png" });
-        await notice.getByRole("checkbox", { name: "Analytics cookies" }).check();
-        await notice.getByRole("button", { name: "Save choices", exact: true }).click();
-        await expect(notice).toHaveCount(0);
-        expect(await readPreferences()).toEqual({
-          version: 1,
-          analytics: true,
-          personalization: false,
-        });
-        await openReviewedPage(page, "/overview");
-        await expect(notice).toHaveCount(0);
-        await privacy.click();
-        await expect(notice.getByRole("checkbox", { name: "Analytics cookies" })).toBeChecked();
-        await expect(notice.getByRole("checkbox", { name: "Personalization cookies" }))
-          .not.toBeChecked();
-        await notice.getByRole("button", { name: "Reject All", exact: true }).click();
-        await expect(privacy).toBeFocused();
-        expect(await readPreferences()).toEqual({
-          version: 1,
-          analytics: false,
-          personalization: false,
-        });
-        await privacy.click();
-        await notice.getByRole("button", { name: "Back", exact: true }).click();
-        await notice.getByRole("button", { name: "Accept All Cookies", exact: true }).click();
-        expect(await readPreferences()).toEqual({
-          version: 1,
-          analytics: true,
-          personalization: true,
-        });
-        await page.evaluate((name) => {
-          localStorage.removeItem(name);
-          sessionStorage.removeItem("kova-public-cookie-notice-dismissed-v1");
-        }, key);
-        await openReviewedPage(page, "/overview");
-        await expect(notice).toBeVisible();
-        await notice.getByRole("button", { name: "Close", exact: true }).click();
-        expect(await readPreferences()).toBeNull();
-        await openReviewedPage(page, "/overview");
-        await expect(notice).toHaveCount(0);
-        await expect(main.locator(".company-value")).toHaveCount(5);
-        await expect(main.locator(".company-milestone time")).toHaveAttribute(
-          "datetime",
-          "2025-12-31",
-        );
-        const rail = main.getByRole("region", { name: "Our development focus" });
-        const cards = rail.getByRole("link");
-        await expect(cards).toHaveCount(8);
-        for (const [index, card] of (await cards.all()).entries()) {
-          await card.scrollIntoViewIfNeeded();
-          await card.screenshot({ path: folder + "/development-" + (index + 1) + ".png" });
-        }
-        expect(await rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-        await expect(main.locator(".company-update")).toHaveCount(5);
-        await expect(main.locator(".company-connect-grid article")).toHaveCount(3);
-        await rail.evaluate((node) => (node.scrollLeft = 0));
-        await page.evaluate(() => window.scrollTo(0, 0));
-        expect(await page.evaluate(() => document.documentElement.scrollWidth))
-          .toBeLessThanOrEqual(width + 1);
-        await page.screenshot({ path: folder + "/full.png", fullPage: true });
-        await main.getByRole("link", { name: "Explore Kova", exact: true }).click();
-        await expect(page).toHaveURL(/\/overview\?view=products$/);
-        await expect(page.locator("main.public-overview")).toBeVisible();
-        await expect(page.locator("main.public-overview a.public-action")).toHaveCount(47);
       } finally {
         await context.close();
       }

@@ -1,5 +1,5 @@
 import { NovaLogo } from "@/components/NovaLogo";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { PublicAction, PublicHero } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
@@ -176,60 +176,6 @@ const productPreviews: Record<string, { title: string; rows: readonly string[]; 
 export function ProductOverview() {
   const [selected, setSelected] = useState(0);
   const example = examples[selected];
-  const [announceExample, setAnnounceExample] = useState(true);
-  const journey = useRef<HTMLDivElement>(null);
-  const scrollChapter = useRef(-1);
-
-  useEffect(() => {
-    const tour = journey.current;
-    const stage = tour?.querySelector<HTMLElement>(".public-tour-stage");
-    if (!tour || !stage || typeof window === "undefined") return;
-    const media = window.matchMedia(
-      "(min-width: 1024px) and (min-height: 740px) and (prefers-reduced-motion: no-preference)",
-    );
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const header = tour.closest("[data-public-shell]")?.querySelector("header");
-      const inset = (header?.getBoundingClientRect().height ?? 64) + 16;
-      if (!media.matches || stage.offsetHeight + inset + 24 > window.innerHeight) {
-        delete tour.dataset.scrollTour;
-        scrollChapter.current = -1;
-        return;
-      }
-      tour.dataset.scrollTour = "true";
-      const bounds = tour.getBoundingClientRect();
-      const travel = Math.max(1, tour.offsetHeight - stage.offsetHeight);
-      if (bounds.top > inset || bounds.bottom < inset + stage.offsetHeight) return;
-      const progress = Math.max(0, Math.min(1, (inset - bounds.top) / travel));
-      const next = Math.min(examples.length - 1, Math.floor(progress * examples.length));
-      if (scrollChapter.current === next) return;
-      scrollChapter.current = next;
-      if (stage.contains(document.activeElement) && document.activeElement?.matches(":focus-visible")) {
-        return;
-      }
-      setAnnounceExample(false);
-      setSelected(next);
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-    observer?.observe(stage);
-    media.addEventListener("change", schedule);
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
-    schedule();
-    return () => {
-      observer?.disconnect();
-      media.removeEventListener("change", schedule);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (frame) window.cancelAnimationFrame(frame);
-      delete tour.dataset.scrollTour;
-    };
-  }, []);
-
   const gallery = useRef<HTMLDivElement>(null);
   const [chapter, setChapter] = useState(0);
   const galleryProducts = products.slice(4);
@@ -313,124 +259,71 @@ export function ProductOverview() {
         className="public-overview"
         data-ui-reference="grok-product-overview"
       >
-        <div className="public-flagship-hero">
-          <PublicHero
-            eyebrow="The KovaGPT platform"
-            title="One AI workspace. Endless possibilities."
-            description="Think, create, learn and get work done. Explore the intelligence and tools that bring your ideas to life."
-          >
-            <PublicAction to="/">Open KovaGPT</PublicAction>
-            <PublicAction to="/features" secondary>
-              Explore features
-            </PublicAction>
-          </PublicHero>
-          <div className="public-hero-art" aria-hidden="true">
-            <div className="public-hero-orbit public-hero-orbit-outer" />
-            <div className="public-hero-orbit public-hero-orbit-inner" />
-            <div className="public-hero-core">
-              <NovaLogo decorative className="public-hero-mark" />
-            </div>
-            <div className="public-hero-float public-hero-float-top">
-              <span>Think</span>
-              <strong>What if we looked at it another way?</strong>
-              <div className="public-hero-art-line" />
-              <div className="public-hero-art-line is-short" />
-            </div>
-            <div className="public-hero-float public-hero-float-bottom">
-              <span>Create</span>
-              <div className="public-hero-art-landscape">
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
-            <div className="public-hero-float public-hero-float-side">
-              <span>Work</span>
-              <strong>From idea to action.</strong>
-              <div className="public-hero-art-line" />
-            </div>
-          </div>
-          <p className="public-hero-art-caption">Illustrative product composition</p>
-        </div>
+        <PublicHero
+          eyebrow=""
+          title="One AI workspace. Endless possibilities."
+          description="Think, create, learn and get work done with KovaGPT. Explore the models, tools and workspaces designed around the way you use AI."
+        >
+          <PublicAction to="/">Open KovaGPT</PublicAction>
+          <PublicAction to="/features" secondary>
+            Explore features
+          </PublicAction>
+        </PublicHero>
 
-        <div className="public-tour-intro">
-          <div>
-            <p className="public-product-name">Experience KovaGPT</p>
-            <h2>See what one conversation can do.</h2>
-          </div>
-          <p>Write something new. Understand something difficult. Give a big idea a clear plan.</p>
-        </div>
-        <div className="public-cinematic-journey" ref={journey}>
-          <div className="public-tour-stage" data-tour-chapter={selected}>
-            <div className="public-tour-heading">
-              <span className="public-tour-index">0{selected + 1} / 0{examples.length}</span>
-              <div className="public-tour-progress" aria-hidden="true">
-                {examples.map((item, index) => (
-                  <span key={item.label} data-current={selected === index ? "true" : undefined} />
-                ))}
-              </div>
-              <span className="public-tour-scroll-hint">Scroll to change chapters</span>
-            </div>
-
-            <section
-              className="public-workflow-example"
-              data-ui-reference="chatgpt-conversation-example"
-              aria-labelledby="workflow-example-title"
-            >
-              <aside className="public-example-sidebar">
-                <span className="public-example-sidebar-brand">
-                  <NovaLogo decorative className="h-6 w-6" /> KovaGPT
-                </span>
-                <small>Example conversations</small>
-                <div className="public-example-options" role="group" aria-label="Choose an example">
-                  {examples.map((item, index) => (
-                    <Button
-                      key={item.label}
-                      type="button"
-                      variant={selected === index ? "secondary" : "ghost"}
-                      aria-pressed={selected === index}
-                      aria-controls="workflow-example-content"
-                      onClick={() => {
-                        setAnnounceExample(true);
-                        setSelected(index);
-                      }}
-                    >
-                      {item.label}
-                    </Button>
-                  ))}
-                </div>
-              </aside>
-              <div className="public-example-main">
-                <div className="public-example-toolbar">
-                  <h2 id="workflow-example-title">One conversation. Many possibilities.</h2>
-                </div>
-                <div
-                  id="workflow-example-content"
-                  className="public-example-conversation"
-                  aria-live={announceExample ? "polite" : "off"}
+        <section
+          className="public-workflow-example"
+          data-ui-reference="chatgpt-conversation-example"
+          aria-labelledby="workflow-example-title"
+        >
+          <aside className="public-example-sidebar">
+            <span className="public-example-sidebar-brand">
+              <NovaLogo decorative className="h-6 w-6" /> KovaGPT
+            </span>
+            <small>Example conversations</small>
+            <div className="public-example-options" role="group" aria-label="Choose an example">
+              {examples.map((item, index) => (
+                <Button
+                  key={item.label}
+                  type="button"
+                  variant={selected === index ? "secondary" : "ghost"}
+                  aria-pressed={selected === index}
+                  aria-controls="workflow-example-content"
+                  onClick={() => setSelected(index)}
                 >
-                  <p className="public-example-prompt">{example.prompt}</p>
-                  <div className="public-example-answer" key={example.label}>
-                    <p className="public-eyebrow">KovaGPT · Example response</p>
-                    <h3>{example.title}</h3>
-                    <p>{example.body}</p>
-                    <ol>
-                      {example.steps.map((step) => (
-                        <li key={step}>{step}</li>
-                      ))}
-                    </ol>
-                  </div>
-                </div>
-                <div className="public-example-start">
-                  <p className="public-example-caption">
-                    Illustrative conversation. Select an example to change the sample response.
-                  </p>
-                  <PublicAction to="/">Start your own conversation</PublicAction>
-                </div>
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          </aside>
+          <div className="public-example-main">
+            <div className="public-example-toolbar">
+              <h2 id="workflow-example-title">One conversation. Many possibilities.</h2>
+            </div>
+            <div
+              id="workflow-example-content"
+              className="public-example-conversation"
+              aria-live="polite"
+            >
+              <p className="public-example-prompt">{example.prompt}</p>
+              <div className="public-example-answer">
+                <p className="public-eyebrow">KovaGPT · Example response</p>
+                <h3>{example.title}</h3>
+                <p>{example.body}</p>
+                <ol>
+                  {example.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
               </div>
-            </section>
+            </div>
+            <div className="public-example-start">
+              <p className="public-example-caption">
+                Illustrative conversation. Select an example to change the sample response.
+              </p>
+              <PublicAction to="/">Start your own conversation</PublicAction>
+            </div>
           </div>
-        </div>
+        </section>
 
         <section className="public-use-cases public-product-suite" aria-labelledby="use-cases-title">
           <div className="public-section-heading">
