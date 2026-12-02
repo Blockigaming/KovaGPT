@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 243,
-  "latest": "20261202204500_enterprise_work_output_storage.sql",
+  "count": 244,
+  "latest": "20261202205000_enterprise_security_policy_entitlements.sql",
   "migrations": [
     {
       "order": 1,
@@ -5086,6 +5086,20 @@
       "rls": ["enterprise_work_outputs"],
       "policies": [],
       "indexes": ["enterprise_work_output_owner"]
+    },
+    {
+      "order": 244,
+      "filename": "20261202205000_enterprise_security_policy_entitlements.sql",
+      "timestamp": "20261202205000",
+      "sha256": "93ef96a7c40dd02f310a56e63ce242cc14ed394bbdf6e2ece53bb5453aa5d0a1",
+      "tables": [],
+      "functions": ["enforce_enterprise_security_policy"],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
     }
   ]
 }

@@ -61,7 +61,7 @@ export async function startEnterpriseSso(request: Request) {
         .eq("organization_id", verified.organization_id)
         .eq("state", "active")
         .or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`)
-        .filter("plan->entitlements->features->>sso", "eq", "true")
+        .contains("plan", { entitlements: { features: { sso: true } } })
         .abortSignal(signal)
         .maybeSingle(),
       db

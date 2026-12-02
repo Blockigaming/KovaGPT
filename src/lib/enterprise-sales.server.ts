@@ -16,10 +16,11 @@ import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./
 import { loose } from "./supabase-loose";
 import {
   overageInvoiceMatches,
-  recoverOverageInvoice,
+  overageInvoicePaymentAt,
   overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
+  recoverOverageInvoice,
 } from "./enterprise-invoice-policy.mjs";
 import {
   enterpriseBillingAllowed,
@@ -256,6 +257,15 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
           { idempotencyKey: `kova-enterprise-overage-invoice:${periodId}` },
         );
   if (!invoice) throw statusError(409, "enterprise_overage_reconciliation_required");
+  const paidAt = overageInvoicePaymentAt(invoice, amount);
+  if (!invoice.status || (invoice.status === "paid" && !paidAt))
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+  if (
+    invoice.status !== "draft" &&
+    !overageInvoiceMatches(invoice, { ...period, stripe_invoice_id: invoice.id }, environment)
+  )
+    throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+
   if (
     invoice.metadata?.kovaEnterpriseOveragePeriod !== periodId ||
     invoice.metadata?.kovaEnterpriseRequest !== requestId ||
@@ -266,7 +276,11 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
   if (!period.stripe_invoice_id) {
     const saved = await responses()
       .from("enterprise_overage_periods")
-      .update({ stripe_invoice_id: invoice.id, stripe_invoice_status: invoice.status })
+      .update({
+        stripe_invoice_id: invoice.id,
+        stripe_invoice_status: invoice.status,
+        stripe_paid_at: paidAt,
+      })
       .eq("id", periodId)
       .is("stripe_invoice_id", null)
       .select("stripe_invoice_id")
@@ -283,12 +297,11 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
     }
   }
   if (invoice.status !== "draft") {
-    if (!overageInvoiceMatches(invoice, { ...period, stripe_invoice_id: invoice.id }, environment))
-      throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
-    const prior = invoice.status === "open" ? ["draft", "open"] : ["draft", "open", invoice.status];
+    const prior = overageInvoicePriorStates(invoice.status);
+    if (!prior.length) throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
     const saved = await responses()
       .from("enterprise_overage_periods")
-      .update({ stripe_invoice_status: invoice.status })
+      .update({ stripe_invoice_status: invoice.status, stripe_paid_at: paidAt })
       .eq("id", periodId)
       .eq("stripe_invoice_id", invoice.id)
       .in("stripe_invoice_status", prior);
@@ -346,11 +359,16 @@ async function finalizeOverageInvoice(requestId: string, periodId: string) {
           },
         )
       : invoice;
-  if (!overageInvoiceMatches(result, period, environment))
+  const paidAt = overageInvoicePaymentAt(result, invoice.total);
+  if (
+    !result.status ||
+    (result.status === "paid" && !paidAt) ||
+    !overageInvoiceMatches(result, period, environment)
+  )
     throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
   const saved = await responses()
     .from("enterprise_overage_periods")
-    .update({ stripe_invoice_status: result.status })
+    .update({ stripe_invoice_status: result.status, stripe_paid_at: paidAt })
     .eq("id", periodId)
     .eq("stripe_invoice_id", result.id)
     .eq("stripe_invoice_status", "draft");
@@ -910,11 +928,10 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
     return true;
   // Retrieve current provider state rather than applying potentially stale webhook snapshots.
   const invoice = await createStripeClient(environment).invoices.retrieve(object.id);
+  const paidAt = overageInvoicePaymentAt(invoice, period.invoice_amount_cents);
   if (
     !overageInvoiceMatches(invoice, period, environment) ||
-    (invoice.status === "paid" &&
-      (!Number.isSafeInteger(invoice.amount_paid) ||
-        invoice.amount_paid < period.invoice_amount_cents))
+    (invoice.status === "paid" && !paidAt)
   )
     return true;
   if (event.type === "invoice.sent" && period.invoice_send_requested_at) {
@@ -930,13 +947,11 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
   if (!state) return true;
   const priorStates = overageInvoicePriorStates(state);
   if (!priorStates.length) return true;
-  const paidAt = invoice.status_transitions?.paid_at;
   const saved = await responses()
     .from("enterprise_overage_periods")
     .update({
       stripe_invoice_status: invoice.status,
-      stripe_paid_at:
-        invoice.status === "paid" && paidAt ? new Date(paidAt * 1000).toISOString() : null,
+      stripe_paid_at: paidAt,
     })
     .eq("id", periodId)
     .eq("stripe_invoice_id", invoice.id)

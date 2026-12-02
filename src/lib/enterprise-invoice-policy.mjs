@@ -27,6 +27,22 @@ export function overageInvoiceMatches(invoice, period, environment) {
   );
 }
 
+export function overageInvoicePaymentAt(invoice, amount) {
+  const paidAt = invoice?.status_transitions?.paid_at;
+  if (
+    invoice?.status !== "paid" ||
+    !Number.isSafeInteger(amount) ||
+    amount < 1 ||
+    !Number.isSafeInteger(invoice.amount_paid) ||
+    invoice.amount_paid < amount ||
+    !Number.isSafeInteger(paidAt) ||
+    paidAt <= 0 ||
+    paidAt > 8_640_000_000_000
+  )
+    return null;
+  return new Date(paidAt * 1000).toISOString();
+}
+
 /** Recover a known invoice only from a complete, unambiguous Stripe response. */
 export function recoverOverageInvoice(page, period, environment) {
   if (page?.has_more !== false || !Array.isArray(page.data)) return null;

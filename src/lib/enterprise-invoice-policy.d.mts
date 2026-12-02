@@ -3,6 +3,7 @@ export function overageInvoiceMatches(
   period: unknown,
   environment: "sandbox" | "live",
 ): boolean;
+export function overageInvoicePaymentAt(invoice: unknown, amount: number): string | null;
 export function recoverOverageInvoice<T>(
   page: { data: T[]; has_more: boolean },
   period: unknown,

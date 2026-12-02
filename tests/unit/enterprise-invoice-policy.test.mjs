@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   overageInvoiceMatches,
+  overageInvoicePaymentAt,
   overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
@@ -193,6 +194,21 @@ test("an uncertain invoice claim can recover only a single complete Stripe match
       },
       pending,
       "sandbox",
+    ),
+    null,
+  );
+});
+
+test("paid overage status requires the full amount and a valid Stripe payment timestamp", () => {
+  const settled = { status: "paid", amount_paid: 500, status_transitions: { paid_at: 100 } };
+  assert.equal(overageInvoicePaymentAt(settled, 500), "1970-01-01T00:01:40.000Z");
+  assert.equal(overageInvoicePaymentAt({ ...settled, amount_paid: 499 }, 500), null);
+  assert.equal(overageInvoicePaymentAt({ ...settled, status: "open" }, 500), null);
+  assert.equal(overageInvoicePaymentAt({ ...settled, status_transitions: {} }, 500), null);
+  assert.equal(
+    overageInvoicePaymentAt(
+      { ...settled, status_transitions: { paid_at: Number.MAX_SAFE_INTEGER } },
+      500,
     ),
     null,
   );
