@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { privateBrowserInput } from "../../src/lib/chat-browser-network.ts";
 import {
   browserActivityIsFresh,
   normalizeBrowserActivity,
@@ -250,7 +251,7 @@ test("initial authentication handoff exits before page evidence or a retained pr
   const end = source.indexOf("const content = await page", start);
   assert.ok(start >= 0 && end > start);
   const handoff = source.slice(start, end);
-  assert.match(source, /one-time-code/);
+  assert.match(privateBrowserInput, /one-time-code/);
   assert.match(source, /mask: \[page.locator\(privateBrowserInput\)/);
   assert.match(source, /privateBrowserInput\).and\(page.locator\(":focus"\)\)/);
   assert.match(handoff, /if \(requiresSignIn\)/);
@@ -258,28 +259,29 @@ test("initial authentication handoff exits before page evidence or a retained pr
   assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
 });
 
-test("private sign-in allows only an owned same-origin form submission and keeps credentials out of URLs", async () => {
+test("every chat browser request uses the private broker and scripts stop before evidence is shared", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(
     new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
     "utf8",
   );
-  assert.match(source, /const ownerAuth = !loading && interactive.privateAuth && interactive.busy/);
-  assert.match(
-    source,
-    /interactive.privateInputPending && request.isNavigationRequest\(\) && method !== "POST"/,
-  );
-  assert.match(source, /request.frame\(\) !== interactive.page.mainFrame\(\)/);
-  assert.match(source, /requestHeaders.origin !== requestUrl.origin/);
-  assert.match(source, /new URL\(interactive.page.url\(\)\).origin !== requestUrl.origin/);
-  assert.match(source, /allowWrites: Boolean\(ownerAuth && method === "POST"\)/);
-  assert.match(source, /identity\.stage\(/);
-  assert.match(source, /identity\.allows\(requestUrl.origin\)/);
-  assert.match(source, /request.frame\(\).parentFrame\(\) !== null/);
+  // Request admission, credentials, redirects and egress are exercised by
+  // chat-browser-network.test and the real Chromium authentication fixture.
+  // This check protects their registration at the production entry point.
+  assert.match(source, /context\.route\(\s*"\*\*\/\*",\s*createChatBrowserNetwork\(/);
+  assert.match(source, /context\.addInitScript\(restrictChatBrowserTransports\)/);
+  assert.match(source, /authorizeDestination: async \(destination\)/);
+  assert.match(source, /assertCloudBrowserDestination\(rules, destination\)/);
+  assert.match(source, /await sealChatBrowserNetwork\(/);
   assert.match(source, /current.identity.approve\(action.redirectId\)/);
-  assert.match(source, /continuation \? 200 : result.status/);
-  assert.doesNotMatch(source, /location: result.headers.location/);
-  assert.match(source, /ownerAuth && result.headers\["set-cookie"\]/);
+  const resume = source.slice(source.indexOf("async function resumeLocalChatBrowser("));
+  assert.ok(
+    resume.indexOf("current.controls.abort()") < resume.indexOf("evaluate(visibleBrowserPageText"),
+  );
+  assert.ok(
+    resume.indexOf("setChatBrowserScripts(tab.page, false)") <
+      resume.indexOf("evaluate(visibleBrowserPageText"),
+  );
 });
 
 test("browser resumption shares evidence through authenticated generation, not browser previews", async () => {

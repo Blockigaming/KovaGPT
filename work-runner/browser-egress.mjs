@@ -85,6 +85,9 @@ const requestHeaders = new Set([
   "sec-fetch-dest",
   "sec-fetch-mode",
   "sec-fetch-site",
+  "x-csrf-token",
+  "x-xsrf-token",
+  "x-requested-with",
 ]);
 const responseHeaders = new Set([
   "content-type",

@@ -13,6 +13,7 @@ export type BrowserResumeEvidence = {
   title: string;
   content: string;
   links?: { id: string; label: string }[];
+  controls?: { id: string; label: string }[];
 };
 
 type Command = {

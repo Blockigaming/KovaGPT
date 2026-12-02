@@ -58,6 +58,9 @@ export function createBrowserIdentityScope(originalOrigin: string) {
         !approved.has(value.sourceOrigin) ||
         approved.has(value.target.origin) ||
         approved.size >= 20 ||
+        value.target.protocol !== "https:" ||
+        value.target.port ||
+        value.target.href.length > 4096 ||
         value.target.username ||
         value.target.password
       )

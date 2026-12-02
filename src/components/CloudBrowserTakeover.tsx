@@ -252,7 +252,7 @@ export function CloudBrowserTakeover({
               <p className="text-muted-foreground">
                 Approve only if you recognize this sign-in provider. No request has been sent there.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="kova-browser-share-actions">
                 <Button
                   type="button"
                   disabled={navigating}
@@ -389,7 +389,7 @@ export function CloudBrowserTakeover({
                 Share the current page's visible text with Kova to continue your request. Finish
                 signing in first.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="kova-browser-share-actions">
                 <Button
                   type="button"
                   disabled={navigating || Boolean(identityRedirect)}
@@ -403,7 +403,7 @@ export function CloudBrowserTakeover({
                   disabled={navigating || Boolean(identityRedirect)}
                   onClick={() => resume(true)}
                 >
-                  Share page and allow up to 3 same-site links
+                  Share page and allow up to 3 reading steps
                 </Button>
               </div>
             </div>

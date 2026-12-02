@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright";
 import { RealtimeClient, type SupabaseClient } from "@supabase/supabase-js";
-import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
 import { BrowserRuntime } from "@/browser-runtime/runtime";
 import type { AuthedCaller } from "@/lib/api-auth.server";
 import { readBrowserCapacity } from "@/lib/browserbase-capacity.server.mjs";
@@ -20,13 +19,23 @@ import {
 import {
   canResumeBrowserPage,
   consumeBrowserLinkGrant,
+  consumeBrowserDisclosureGrant,
   issueBrowserLinkGrant,
+  openBrowserDisclosure,
   readableBrowserLink,
   visibleBrowserPageLinks,
+  visibleBrowserPageDisclosures,
   visibleBrowserPageText,
   type BrowserLinkGrant,
 } from "@/lib/chat-browser-resume";
-import { createBrowserIdentityScope, reviewBrowserRedirect } from "@/lib/chat-browser-identity";
+import { createBrowserIdentityScope } from "@/lib/chat-browser-identity";
+import {
+  createChatBrowserNetwork,
+  privateBrowserInput,
+  restrictChatBrowserTransports,
+  sealChatBrowserNetwork,
+  setChatBrowserScripts,
+} from "@/lib/chat-browser-network";
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
@@ -88,8 +97,6 @@ type ActiveChatBrowser = {
   controls: AbortController;
   supabaseAdmin: AuthedCaller["supabaseAdmin"];
 };
-const privateBrowserInput =
-  'input[type="password"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
 
 const active = new Map<string, ActiveChatBrowser>();
 let browserRelay: ChatBrowserRelay | undefined;
@@ -110,7 +117,11 @@ function getBrowserRelay() {
     if (session?.requestId !== requestId) return undefined;
     return async (action) => {
       try {
-        if (action.kind === "resume" || action.kind === "read-link") {
+        if (
+          action.kind === "resume" ||
+          action.kind === "read-link" ||
+          action.kind === "read-control"
+        ) {
           return { evidence: await readLocalBrowserEvidence(ownerId, session, action) };
         }
         return { frame: await controlLocalChatBrowser(ownerId, session, action) };
@@ -269,6 +280,7 @@ async function openChatBrowser(
       workspaceId: chatId ?? requestId,
       chatId,
       readOnly: true,
+      ownerControlledScripts: true,
       hardExpiresAt,
       permissions: {
         grants: ["navigate", "dom_snapshot", "screenshot"],
@@ -280,16 +292,16 @@ async function openChatBrowser(
     opened = true;
     signal.throwIfAborted();
     const { context } = runtime.sessions.get(sessionId, userId, false);
-    // Browserbase renders behind the same DNS-pinned broker as isolated Work.
-    // Only explicitly reviewed origins can receive traffic; credential POSTs
-    // remain same-origin and owner-controlled even inside an identity flow.
+    // Owner sign-in keeps its cookie context while every request still crosses
+    // the public-address/DNS-pinned broker. Initial and resumed pages are read-only.
     const identity = createBrowserIdentityScope(url.origin);
-    let remaining = 40;
     let loading = true;
+    let interactive: ActiveChatBrowser | undefined;
     const controls = new AbortController();
     const browserSignal = () => {
       if (loading) return signal;
       if (
+        interactive &&
         (interactive.takeover || interactive.readNavigation) &&
         !interactive.sleeping &&
         active.get(userId) === interactive
@@ -297,146 +309,40 @@ async function openChatBrowser(
         return interactive.controls.signal;
       throw new Error("browser_request_denied");
     };
-    await context.route("**/*", async (route) => {
-      try {
-        if (--remaining < 0) throw new Error("browser_request_budget");
-        const request = route.request();
-        const signal = browserSignal();
-        const readNavigation = !loading && interactive.readNavigation;
-        const ownerAuth =
-          !loading &&
-          !readNavigation &&
-          interactive.takeover &&
-          interactive.privateAuth &&
-          interactive.busy;
-        const method = request.method();
-        const requestUrl = new URL(request.url());
-        if (
-          identity.pending ||
-          !identity.allows(requestUrl.origin) ||
-          (requestUrl.origin !== url.origin && !ownerAuth)
-        )
-          throw new Error("browser_request_denied");
-        if (
-          readNavigation &&
-          (requestUrl.origin !== url.origin ||
-            !["GET", "HEAD"].includes(method) ||
-            !["document", "stylesheet", "image", "font"].includes(request.resourceType()) ||
-            request.frame() !== interactive.page.mainFrame() ||
-            (request.isNavigationRequest() && requestUrl.href !== readNavigation))
-        )
-          throw new Error("browser_request_denied");
-        if (
-          readNavigation ||
-          (ownerAuth && (method === "POST" || requestUrl.origin !== url.origin))
-        ) {
+    await context.addInitScript(restrictChatBrowserTransports);
+    await context.route(
+      "**/*",
+      createChatBrowserNetwork({
+        state: () => ({
+          loading,
+          origin: url.origin,
+          identity,
+          takeover: false,
+          busy: false,
+          ...interactive,
+        }),
+        signal: browserSignal,
+        authorizeDestination: async (destination) => {
           const rules = await readCloudBrowserRules(caller.supabaseAdmin, userId);
-          assertCloudBrowserDestination(rules, requestUrl.href);
-          signal.throwIfAborted();
-        }
-        const fetchPage = createBrowserEgress({
-          origins: identity.origins(),
-          assertAuthority: () => browserSignal().throwIfAborted(),
-          reviewExternalRedirects: true,
-        });
-        const headers: Record<string, string> = {
-          "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",
-        };
-        let bodyBase64 = "";
-        if (ownerAuth || readNavigation) {
-          if (interactive.privateInputPending && request.isNavigationRequest() && method !== "POST")
-            throw new Error("browser_request_denied");
-          const requestHeaders = await request.allHeaders();
-          if (requestHeaders.cookie) headers.cookie = requestHeaders.cookie;
-          if (method === "POST") {
-            if (
-              !request.isNavigationRequest() ||
-              request.frame() !== interactive.page.mainFrame() ||
-              requestHeaders.origin !== requestUrl.origin ||
-              new URL(interactive.page.url()).origin !== requestUrl.origin ||
-              !/^application\/x-www-form-urlencoded(?:;|$)/i.test(
-                requestHeaders["content-type"] ?? "",
-              )
-            )
-              throw new Error("browser_request_denied");
-            headers.origin = requestUrl.origin;
-            headers["content-type"] = requestHeaders["content-type"];
-            bodyBase64 = request.postDataBuffer()?.toString("base64") ?? "";
-          }
-        }
-        const result = await fetchPage(
-          { url: request.url(), method, headers, bodyBase64 },
-          { signal, allowWrites: Boolean(ownerAuth && method === "POST") },
-        );
-        signal.throwIfAborted();
-        if (ownerAuth && method === "POST") interactive.privateInputPending = false;
-        const redirectTarget = reviewBrowserRedirect({
-          source: request.url(),
-          location: result.headers.location,
-          status: result.status,
-          method,
-          ownerAuth: Boolean(ownerAuth),
-        });
-        let continuation: string | null = null;
-        if (redirectTarget) {
-          if (readNavigation) throw new Error("browser_request_denied");
-          const external = redirectTarget.origin !== requestUrl.origin;
-          if (external) {
-            // A redirect from an image, iframe or other background request
-            // can never acquire new origin authority.
-            if (
-              !request.isNavigationRequest() ||
-              request.frame().parentFrame() !== null ||
-              (!loading && request.frame() !== interactive.page.mainFrame())
-            )
-              throw new Error("browser_request_denied");
-          }
-          if (!identity.allows(redirectTarget.origin)) {
-            identity.stage({
-              id: randomUUID(),
-              sourceOrigin: requestUrl.origin,
-              target: redirectTarget,
-            });
-            // No destination URL, query or credential appears in page evidence.
-            continuation =
-              "<main><p>This site requests an external sign-in destination. Review it in the browser workspace.</p></main>";
-          } else {
-            const href = redirectTarget.href
-              .replaceAll("&", "&amp;")
-              .replaceAll('"', "&quot;")
-              .replaceAll("<", "&lt;");
-            // No native Location response: the next request is intercepted and pinned again.
-            continuation = `<main><p>This site is redirecting you.</p><a href="${href}">Continue on this site</a></main>`;
-          }
-        }
-        if (!continuation && (result.status < 200 || result.status >= 300))
-          throw new Error("browser_request_denied");
-        await route.fulfill({
-          status: continuation ? 200 : result.status,
-          contentType: continuation ? "text/html; charset=utf-8" : result.headers["content-type"],
-          headers: {
-            "x-dns-prefetch-control": "off",
-            "referrer-policy": "no-referrer",
-            "cache-control": "no-store",
-            ...((ownerAuth || readNavigation) && result.headers["set-cookie"]
-              ? { "set-cookie": result.headers["set-cookie"] }
-              : {}),
-            "content-security-policy":
-              "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'self'; base-uri 'none'",
-          },
-          body: continuation ?? Buffer.from(result.bodyBase64, "base64"),
-        });
-      } catch {
-        await route.abort().catch(() => undefined);
-      }
-    });
+          assertCloudBrowserDestination(rules, destination);
+          if (!loading && interactive) runtime.sessions.get(interactive.sessionId, userId, false);
+        },
+        didSubmit: () => {
+          if (interactive) interactive.privateInputPending = false;
+        },
+      }),
+    );
     await context.routeWebSocket("**/*", (socket) => socket.close());
     const tab = await runtime.createTab(sessionId, userId);
+    await sealChatBrowserNetwork(
+      runtime.sessions.get(sessionId, userId, false).tabs.get(tab.id)!.page,
+    );
     await runtime.openUrl(sessionId, userId, tab.id, url.href, 12_000);
     const session = runtime.sessions.get(sessionId, userId);
     const page = session.tabs.get(tab.id)!.page;
+    await page.waitForLoadState("networkidle", { timeout: 1500 }).catch(() => undefined);
     const { expiresAt } = session.descriptor;
-    const interactive: ActiveChatBrowser = {
+    interactive = {
       requestId,
       sessionId,
       page,
@@ -466,7 +372,12 @@ async function openChatBrowser(
     }
 
     const authenticationFields = page.locator(privateBrowserInput).filter({ visible: true });
-    const requiresSignIn = Boolean(identity.pending) || (await authenticationFields.count()) > 0;
+    const requiresSignIn =
+      Boolean(identity.pending) ||
+      (await authenticationFields.count()) > 0 ||
+      (await page.locator('form input[type="email"], input[autocomplete="username"]').count()) >
+        0 ||
+      /(?:^|\/)(?:auth|login|signin|sign-in|sso)(?:\/|$)/i.test(new URL(page.url()).pathname);
     if (requiresSignIn) {
       // The handoff only carries session metadata. Never snapshot the sign-in
       // form or include surrounding text (which can contain account identifiers).
@@ -480,14 +391,19 @@ async function openChatBrowser(
       };
     }
 
-    const content = await page
-      .locator("main, [role=main], body")
-      .last()
-      .evaluate(
-        (element) => (element as HTMLElement).innerText.trim().slice(0, 10_000),
-        undefined,
-        { timeout: 2500 },
-      );
+    const content = await page.locator("body").evaluate(visibleBrowserPageText, undefined, {
+      timeout: 2500,
+    });
+    if (!content && (await page.locator("script").count()) > 0) {
+      signal.throwIfAborted();
+      loading = false;
+      return {
+        browser: { ...browser, requiresSignIn: true },
+        title: "Interaction required",
+        content:
+          "This website needs interactive access. Use Take control to load it and sign in if needed.",
+      };
+    }
     if (!content)
       throw chatBrowserFailure(
         "cloud_browser_empty_page",
@@ -594,6 +510,22 @@ export async function readChatBrowserLinkedPage(
   );
 }
 
+export async function readChatBrowserControlPage(
+  caller: AuthedCaller,
+  chatId: string,
+  requestId: string,
+  controlId: string,
+  turnId: string,
+  signal: AbortSignal,
+) {
+  return readChatBrowserEvidence(
+    caller,
+    requestId,
+    { kind: "read-control", chatId, controlId, turnId },
+    signal,
+  );
+}
+
 async function readChatBrowserEvidence(
   caller: AuthedCaller,
   requestId: string,
@@ -639,6 +571,15 @@ async function readLocalBrowserEvidence(
 ): Promise<BrowserResumeEvidence> {
   if (action.kind === "resume")
     return resumeLocalChatBrowser(ownerId, current, action.chatId, action.continuation);
+  if (action.kind === "read-control")
+    return readLocalBrowserLink(
+      ownerId,
+      current,
+      action.chatId,
+      action.controlId,
+      action.turnId,
+      true,
+    );
   return readLocalBrowserLink(ownerId, current, action.chatId, action.linkId, action.turnId);
 }
 
@@ -648,10 +589,11 @@ async function readLocalBrowserLink(
   chatId: string,
   linkId: string,
   turnId: string,
+  disclosure = false,
 ): Promise<BrowserResumeEvidence> {
   const runtime = getBrowserRuntime();
   const session = runtime.sessions.get(current.sessionId, ownerId, false);
-  const authorization = consumeBrowserLinkGrant(
+  const authorization = (disclosure ? consumeBrowserDisclosureGrant : consumeBrowserLinkGrant)(
     current.sharedLinks,
     turnId,
     current.page.url(),
@@ -662,7 +604,7 @@ async function readLocalBrowserLink(
   if (
     !authorization ||
     !target ||
-    readableBrowserLink(current.origin, target) !== target ||
+    (!disclosure && readableBrowserLink(current.origin, target) !== target) ||
     current.takeover ||
     current.busy ||
     current.sleeping ||
@@ -683,7 +625,7 @@ async function readLocalBrowserLink(
   )
     throw chatBrowserFailure(
       "cloud_browser_link_unavailable",
-      "This shared link is unavailable. Take control and share again.",
+      "This shared page action is unavailable. Take control and share again.",
       409,
     );
   // Consume the entire grant before any network request. Never repeat an uncertain navigation.
@@ -698,16 +640,35 @@ async function readLocalBrowserLink(
       (await current.page.locator(privateBrowserInput).filter({ visible: true }).count())
     )
       throw new Error("browser_request_denied");
-    current.controls = new AbortController();
-    current.readNavigation = target;
-    const response = await current.page.goto(target, {
-      waitUntil: "domcontentloaded",
-      timeout: 4500,
-    });
-    current.controls.abort();
-    current.readNavigation = undefined;
+    if (authorization.kind === "disclosure") {
+      current.controls.abort();
+      await setChatBrowserScripts(current.page, false);
+      const control = authorization.disclosure;
+      const visible = await current.page.locator("body").evaluate(visibleBrowserPageDisclosures);
+      if (!visible.some((item) => item.index === control.index && item.label === control.label))
+        throw new Error("browser_request_denied");
+      if (
+        !(await current.page
+          .locator("body details")
+          .nth(control.index)
+          .evaluate(openBrowserDisclosure, control.label))
+      )
+        throw new Error("browser_request_denied");
+    } else {
+      // The new reader document has a script-free CSP. A later owner takeover
+      // must reload it privately to restore its interactive UI with the same cookies.
+      current.privateAuth = false;
+      current.controls = new AbortController();
+      current.readNavigation = target;
+      const response = await current.page.goto(target, {
+        waitUntil: "domcontentloaded",
+        timeout: 4500,
+      });
+      current.controls.abort();
+      current.readNavigation = undefined;
+      if (!response?.ok()) throw new Error("browser_request_denied");
+    }
     if (
-      !response?.ok() ||
       current.page.url() !== target ||
       current.page.frames().length !== 1 ||
       (await current.page.locator(privateBrowserInput).filter({ visible: true }).count())
@@ -726,6 +687,7 @@ async function readLocalBrowserLink(
       throw new Error("browser_request_denied");
     const hostname = new URL(current.origin).hostname;
     let links: { id: string; label: string }[] = [];
+    let controls: { id: string; label: string }[] = [];
     if (authorization.remaining > 0) {
       const issued = await collectSharedLinks(
         current,
@@ -738,6 +700,7 @@ async function readLocalBrowserLink(
       if (active.get(ownerId) !== current) throw new Error("browser_request_denied");
       current.sharedLinks = issued.grant;
       links = issued.links;
+      controls = issued.controls;
     }
     return {
       browser: {
@@ -751,11 +714,12 @@ async function readLocalBrowserLink(
       title: hostname,
       content,
       links,
+      controls,
     };
   } catch {
     throw chatBrowserFailure(
       "cloud_browser_link_unavailable",
-      "Kova could not read the shared link. Take control to continue.",
+      "Kova could not inspect the shared page. Take control to continue.",
       409,
     );
   } finally {
@@ -777,6 +741,9 @@ async function collectSharedLinks(
   const candidates = await current.page
     .locator("body")
     .evaluate(visibleBrowserPageLinks, undefined, { timeout: 1500 });
+  const disclosures = await current.page
+    .locator("body")
+    .evaluate(visibleBrowserPageDisclosures, undefined, { timeout: 1500 });
   if (
     current.page.url() !== source ||
     current.page.frames().length !== 1 ||
@@ -791,6 +758,7 @@ async function collectSharedLinks(
     expiresAt,
     visited,
     candidates,
+    disclosures,
     nextId: randomUUID,
     now: Date.now(),
   });
@@ -845,9 +813,18 @@ async function resumeLocalChatBrowser(
     )
       throw cannotResume();
 
-    // Stop the owner-only network lane before reading evidence. No page scripts,
-    // form values, cookies, URLs containing queries, screenshots or HTML are sent.
-    // A later explicit takeover can reacquire this same session.
+    // Stop all site scripts and the private network lane before evidence escapes
+    // the browser. Cookie/storage state stays in this same isolated context.
+    current.controls.abort();
+    for (const tab of session.tabs.values()) {
+      await setChatBrowserScripts(tab.page, false);
+      await tab.page.locator("input,textarea,[contenteditable]").evaluateAll((nodes) => {
+        for (const node of nodes) {
+          if ("value" in node) (node as HTMLInputElement).value = "";
+          else node.textContent = "";
+        }
+      });
+    }
     current.takeover = false;
     current.controls.abort();
     current.frame = undefined;
@@ -865,6 +842,7 @@ async function resumeLocalChatBrowser(
       throw browserExpired();
     current.sharedLinks = undefined;
     let links: { id: string; label: string }[] = [];
+    let controls: { id: string; label: string }[] = [];
     if (continuation) {
       const issued = await collectSharedLinks(
         current,
@@ -877,6 +855,7 @@ async function resumeLocalChatBrowser(
       if (active.get(ownerId) !== current) throw cannotResume();
       current.sharedLinks = issued.grant;
       links = issued.links;
+      controls = issued.controls;
     }
     const hostname = new URL(current.origin).hostname;
     return {
@@ -890,7 +869,7 @@ async function resumeLocalChatBrowser(
       },
       title: hostname,
       content,
-      ...(continuation ? { links } : {}),
+      ...(continuation ? { links, controls } : {}),
     };
   } finally {
     current.busy = false;
@@ -928,18 +907,15 @@ async function controlLocalChatBrowser(
   current.busy = true;
   let page = current.page;
   async function enterPrivateSignIn() {
-    if (
-      current.privateAuth ||
-      (!current.identity.pending &&
-        !(await page.locator(privateBrowserInput).filter({ visible: true }).count()))
-    )
-      return;
+    if (current.privateAuth) return;
     current.privateAuth = true;
-    // Recreate the first redirect or form in the owner lane so the original
-    // website can establish a session cookie before its identity provider is contacted.
+    // JavaScript forms and username-first flows require the private owner lane
+    // before a password field exists. Reload only before any owner input.
     current.identity.clear();
+    await setChatBrowserScripts(page, true);
     await page.reload({ waitUntil: "domcontentloaded", timeout: 4500 });
   }
+
   try {
     if (current.sleeping && action.kind !== "wake") {
       if (action.kind === "frame" || action.kind === "takeover" || action.kind === "sleep")
@@ -1023,6 +999,7 @@ async function controlLocalChatBrowser(
       if (current.controls.signal.aborted) current.controls = new AbortController();
       current.sharedLinks = undefined;
       current.takeover = true;
+      await setChatBrowserScripts(page, true);
       await enterPrivateSignIn();
     } else if (
       action.kind === "approve-identity-redirect" ||
@@ -1103,6 +1080,8 @@ async function controlLocalChatBrowser(
           if (!selected || !current.identity.allows(new URL(selected.page.url()).origin))
             throw new Error("cloud_browser_tab_unavailable");
           runtime.switchTab(current.sessionId, ownerId, id);
+          page = selected.page;
+          current.page = page;
         };
         try {
           const state = await manageCloudBrowserTabs(action, {
@@ -1112,6 +1091,10 @@ async function controlLocalChatBrowser(
             }),
             create: async () => (await runtime.createTab(current.sessionId, ownerId)).id,
             openHome: async (id) => {
+              const created = session.tabs.get(id);
+              if (!created) throw browserExpired();
+              current.page = created.page;
+              await sealChatBrowserNetwork(created.page);
               await runtime.openUrl(current.sessionId, ownerId, id, current.origin, 4500);
               select(id);
             },
@@ -1122,6 +1105,7 @@ async function controlLocalChatBrowser(
           if (!selected) throw browserExpired();
           page = selected.page;
           current.page = page;
+          await setChatBrowserScripts(page, true);
           current.frame = undefined;
         } catch (error) {
           if (error instanceof Error && error.message === "cloud_browser_tab_limit")
@@ -1201,18 +1185,12 @@ async function controlLocalChatBrowser(
       } else if (action.kind === "input") {
         const focused = page.locator(privateBrowserInput).and(page.locator(":focus"));
         if (await focused.count()) {
-          const acceptsPrivateInput = await focused.evaluate((node, origin) => {
-            const form = (node as HTMLInputElement).form;
-            return (
-              form?.method === "post" &&
-              form.enctype === "application/x-www-form-urlencoded" &&
-              new URL(form.action).origin === origin
-            );
-          }, new URL(page.url()).origin);
-          if (!current.privateAuth || !acceptsPrivateInput)
+          // JS authentication may have no HTML form at all. The network broker
+          // still permits a private body only to this page's reviewed origin.
+          if (!current.privateAuth || !current.identity.allows(new URL(page.url()).origin))
             throw chatBrowserFailure(
               "cloud_browser_private_input_unavailable",
-              "This browser supports private sign-in through same-site forms.",
+              "Take control of the sign-in page before entering private information.",
               422,
             );
           current.privateInputPending = true;
@@ -1224,6 +1202,8 @@ async function controlLocalChatBrowser(
           await page.waitForLoadState("domcontentloaded", { timeout: 3500 }).catch(() => undefined);
       }
     }
+    if (action.kind !== "frame" && action.kind !== "scroll" && action.kind !== "input")
+      await page.waitForLoadState("networkidle", { timeout: 1500 }).catch(() => undefined);
     if (!current.identity.allows(new URL(page.url()).origin))
       throw chatBrowserFailure(
         "cloud_browser_site_denied",

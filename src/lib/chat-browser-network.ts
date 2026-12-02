@@ -1,0 +1,369 @@
+import { randomUUID } from "node:crypto";
+import type { CDPSession, Page, Route } from "playwright";
+import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
+import { createBrowserIdentityScope, reviewBrowserRedirect } from "./chat-browser-identity.ts";
+
+export const privateBrowserInput =
+  'input[type="password"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
+
+export type BrowserNetworkState = {
+  loading: boolean;
+  origin: string;
+  page?: Page;
+  identity: ReturnType<typeof createBrowserIdentityScope>;
+  takeover: boolean;
+  privateAuth?: boolean;
+  privateInputPending?: boolean;
+  busy: boolean;
+  sleeping?: boolean;
+  readNavigation?: string;
+};
+
+const denied = () => {
+  throw new Error("browser_request_denied");
+};
+const methods = new Set(["GET", "HEAD"]);
+const staticTypes = new Set(["document", "stylesheet", "image", "font"]);
+const ownerTypes = new Set([...staticTypes, "script", "xhr", "fetch"]);
+
+/** Same-origin requests from the owner page may carry credentials in their body.
+ * The caller obtains this metadata from Chromium, never from a model/tool argument. */
+export function authorizeChatBrowserRequest(input: {
+  lane: "initial" | "owner" | "reader";
+  origin: string;
+  pageUrl: string;
+  url: string;
+  method: string;
+  resourceType: string;
+  mainFrame: boolean;
+  navigation: boolean;
+  privateInputPending: boolean;
+  readNavigation?: string;
+  headers: Record<string, string>;
+  body: Buffer;
+}) {
+  const url = new URL(input.url);
+  const page = new URL(input.pageUrl);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.href.length > 4096 ||
+    !input.mainFrame ||
+    input.body.length > 65536 ||
+    (methods.has(input.method) && input.body.length)
+  )
+    denied();
+  const owner = input.lane === "owner";
+  const write = !methods.has(input.method);
+  if (!owner) {
+    if (
+      write ||
+      url.origin !== input.origin ||
+      !staticTypes.has(input.resourceType) ||
+      (input.lane === "reader" && input.navigation && url.href !== input.readNavigation)
+    )
+      denied();
+  } else {
+    if (!ownerTypes.has(input.resourceType) || (write && input.method !== "POST")) denied();
+    // Top-level GET navigation to an already reviewed identity origin is allowed.
+    // Scripts, images and requests can never export the current page's credentials.
+    if (url.origin !== page.origin && (!input.navigation || write)) denied();
+    if (write) {
+      // Chromium sends Origin:null for an HTML form under no-referrer. The
+      // browser-owned main-frame and page URL still bind this submission to
+      // the exact target origin; never accept null-origin background requests.
+      const privateFormOrigin =
+        input.navigation && input.resourceType === "document" && input.headers.origin === "null";
+      if (
+        (input.headers.origin !== url.origin && !privateFormOrigin) ||
+        page.origin !== url.origin ||
+        !/^(?:application\/(?:x-www-form-urlencoded|json)(?:;|$)|text\/plain(?:;|$)|multipart\/form-data;\s*boundary=)/i.test(
+          input.headers["content-type"] ?? "",
+        )
+      )
+        denied();
+    }
+    // A credential form's GET submission is never converted to a URL request.
+    if (
+      input.privateInputPending &&
+      input.method !== "POST" &&
+      (input.navigation || input.resourceType === "xhr" || input.resourceType === "fetch")
+    )
+      denied();
+  }
+  const headers: Record<string, string> = {
+    "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",
+  };
+  if (input.lane !== "initial") {
+    // Authentication providers can bind their session to the browser agent.
+    // Keep that identity consistent when the same cookie context resumes reads.
+    for (const name of ["accept", "accept-language", "cookie", "user-agent"])
+      if (input.headers[name]) headers[name] = input.headers[name];
+    if (owner && url.origin === page.origin) {
+      for (const name of ["authorization", "x-csrf-token", "x-xsrf-token", "x-requested-with"])
+        if (input.headers[name]) headers[name] = input.headers[name];
+    }
+    if (write) {
+      headers.origin = url.origin;
+      headers["content-type"] = input.headers["content-type"];
+    }
+  }
+  return { headers, bodyBase64: input.body.toString("base64"), allowWrites: owner && write };
+}
+
+export function chatBrowserContentPolicy(ownerScripts: boolean, origins: string[]) {
+  // CSP sandbox also denies popups, downloads, device access and frames. Only the
+  // existing private takeover page executes scripts; the model receives text.
+  const common =
+    "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'";
+  return ownerScripts
+    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action ${origins.join(" ")}`
+    : `${common}; form-action 'self'`;
+}
+
+/** A fresh document navigation crosses interception again. Native HTTP redirects
+ * can bypass Playwright's route callback on subsequent hops, so never relay them. */
+export function chatBrowserRedirectDocument(target: URL) {
+  const href = target.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return `<!doctype html><meta http-equiv="refresh" content="0;url=${href}"><title>Continuing sign-in</title><a href="${href}">Continue</a>`;
+}
+
+/** No page-owned network transport can bypass the pinned HTTP request broker.
+ * Installed before the first document and in every frame. CSP independently
+ * denies workers/frames; WebSocket interception is also registered on context. */
+export function restrictChatBrowserTransports() {
+  for (const name of [
+    "RTCPeerConnection",
+    "webkitRTCPeerConnection",
+    "WebTransport",
+    "WebSocket",
+    "Worker",
+    "SharedWorker",
+  ]) {
+    Object.defineProperty(globalThis, name, {
+      configurable: false,
+      writable: false,
+      value: undefined,
+    });
+  }
+  Object.defineProperty(navigator, "sendBeacon", {
+    configurable: false,
+    writable: false,
+    value: () => false,
+  });
+  // HTTP is available through the host broker even though Chromium's own
+  // network is deliberately offline. Keep ordinary sign-in UI operational.
+  Object.defineProperty(navigator, "onLine", {
+    configurable: false,
+    get: () => true,
+  });
+}
+
+const sealedPages = new WeakMap<Page, CDPSession>();
+
+/** A browser-level backstop for traffic outside Playwright HTTP interception,
+ * including WebRTC transports obtained from another JavaScript realm. Allowed
+ * requests are fulfilled by the server broker and work while Chromium is offline.
+ * Retain this CDP session until page close; detaching would reset the restriction. */
+export async function sealChatBrowserNetwork(page: Page) {
+  if (sealedPages.has(page)) return;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: true,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+      packetLoss: 100,
+    });
+    sealedPages.set(page, cdp);
+    page.once("close", () => sealedPages.delete(page));
+  } catch (error) {
+    await cdp.detach().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Bound the shared context for its entire lifetime, including owner sign-in.
+ * No request/response data or provider error is logged or retained here. */
+export function createChatBrowserNetwork(options: {
+  state: () => BrowserNetworkState;
+  signal: () => AbortSignal;
+  authorizeDestination: (url: string) => Promise<void>;
+  didSubmit: () => void;
+  exchange?: ReturnType<typeof createBrowserEgress>;
+}) {
+  let requests = 0;
+  let inflight = 0;
+  let bytes = 0;
+  return async (route: Route) => {
+    let admitted = false;
+    try {
+      if (++requests > 500 || inflight >= 8 || bytes > 20 * 1024 * 1024) denied();
+      inflight++;
+      admitted = true;
+      const state = options.state();
+      const initial = state.loading;
+      const readNavigation = state.readNavigation;
+      const signal = options.signal();
+      signal.throwIfAborted();
+      const request = route.request();
+      const frame = request.frame();
+      const page = state.page ?? frame.page();
+      const mainFrame = frame === page.mainFrame();
+      const navigation = request.isNavigationRequest();
+      const url = new URL(request.url());
+      const owner = !state.loading && !state.readNavigation && state.takeover && state.privateAuth;
+      if (state.identity.pending || (url.origin !== state.origin && !owner)) denied();
+      if (!state.identity.allows(url.origin)) {
+        // JS location changes and ordinary identity links have the same review
+        // boundary as HTTP redirects. No unapproved request is dispatched.
+        const sourceOrigin = new URL(page.url()).origin;
+        if (
+          owner &&
+          state.busy &&
+          !state.privateInputPending &&
+          navigation &&
+          mainFrame &&
+          request.method() === "GET" &&
+          state.identity.allows(sourceOrigin)
+        )
+          state.identity.stage({ id: randomUUID(), sourceOrigin, target: url });
+        denied();
+      }
+      if (owner && !state.busy) denied();
+      const authorized = authorizeChatBrowserRequest({
+        lane: state.loading ? "initial" : owner ? "owner" : "reader",
+        origin: state.origin,
+        pageUrl: page.url() === "about:blank" ? state.origin : page.url(),
+        url: request.url(),
+        method: request.method(),
+        resourceType: request.resourceType(),
+        mainFrame,
+        navigation,
+        privateInputPending: Boolean(state.privateInputPending),
+        readNavigation: state.readNavigation,
+        headers: await request.allHeaders(),
+        body: request.postDataBuffer() ?? Buffer.alloc(0),
+      });
+      const assertAuthority = async () => {
+        signal.throwIfAborted();
+        if (options.signal() !== signal) denied();
+        await options.authorizeDestination(request.url());
+        signal.throwIfAborted();
+        const live = options.state();
+        if (
+          live.identity.pending ||
+          live.loading !== initial ||
+          live.readNavigation !== readNavigation ||
+          (owner && (!live.takeover || !live.privateAuth || !live.busy))
+        )
+          denied();
+      };
+      await assertAuthority();
+      const fetchPage =
+        options.exchange ??
+        createBrowserEgress({
+          origins: state.identity.origins(),
+          assertAuthority,
+          reviewExternalRedirects: true,
+        });
+      const result = await fetchPage(
+        { url: request.url(), method: request.method(), ...authorized },
+        { signal, allowWrites: authorized.allowWrites },
+      );
+      await assertAuthority();
+      const body = Buffer.from(result.bodyBase64, "base64");
+      bytes += body.length;
+      if (body.length > 2 * 1024 * 1024 || bytes > 20 * 1024 * 1024) denied();
+      if (authorized.allowWrites) options.didSubmit();
+      const target = reviewBrowserRedirect({
+        source: request.url(),
+        location: result.headers.location,
+        status: result.status,
+        method: request.method(),
+        ownerAuth: Boolean(owner),
+      });
+      const headers: Record<string, string> = {
+        "x-dns-prefetch-control": "off",
+        "referrer-policy": "no-referrer",
+        "cache-control": "no-store",
+        "permissions-policy":
+          "camera=(), microphone=(), geolocation=(), usb=(), serial=(), bluetooth=(), publickey-credentials-create=(), publickey-credentials-get=()",
+        "content-security-policy": chatBrowserContentPolicy(
+          Boolean(owner),
+          state.identity.origins(),
+        ),
+        ...(result.headers["content-type"]
+          ? { "content-type": result.headers["content-type"] }
+          : {}),
+        ...(!state.loading && result.headers["set-cookie"]
+          ? { "set-cookie": result.headers["set-cookie"] }
+          : {}),
+      };
+      if (target) {
+        if (state.readNavigation) denied();
+        // Background redirects cannot be handed back to Chromium, which could
+        // follow later redirects without interception. JS auth uses same-origin
+        // JSON responses and a reviewed top-level navigation instead.
+        if (!navigation || !mainFrame) denied();
+        if (!state.identity.allows(target.origin)) {
+          state.identity.stage({ id: randomUUID(), sourceOrigin: url.origin, target });
+          await route.fulfill({
+            status: 200,
+            headers: { ...headers, "content-type": "text/html; charset=utf-8" },
+            body: "<main><p>Review the sign-in destination in the browser workspace.</p></main>",
+          });
+          return;
+        }
+        // Every hop becomes a fresh intercepted GET with no credential body.
+        // Replay-preserving 307/308 POST responses were rejected by review.
+        await route.fulfill({
+          status: 200,
+          headers: { ...headers, "content-type": "text/html; charset=utf-8" },
+          body: chatBrowserRedirectDocument(target),
+        });
+        return;
+      }
+      if (result.status < 200 || result.status >= 300) {
+        // JS sign-in must receive ordinary 4xx validation failures to render an
+        // error; neither errors nor response text leave the owner context.
+        if (!owner || navigation || result.status < 400 || result.status > 499) denied();
+      }
+      await route.fulfill({ status: result.status, headers, body });
+    } catch {
+      // ERR_ABORTED keeps the source page visible. ERR_FAILED replaces it with
+      // chrome-error://, losing the source binding needed for identity review.
+      await route.abort("aborted").catch(() => undefined);
+    } finally {
+      if (admitted) inflight--;
+    }
+  };
+}
+
+const disabledPages = new WeakMap<Page, CDPSession>();
+
+/** Keep the CDP session attached while scripts are disabled: detaching resets the
+ * Chromium emulation override and would silently restart page-owned JavaScript. */
+export async function setChatBrowserScripts(page: Page, enabled: boolean) {
+  const existing = disabledPages.get(page);
+  if (enabled) {
+    if (!existing) return;
+    await existing.send("Emulation.setScriptExecutionDisabled", { value: false });
+    disabledPages.delete(page);
+    await existing.detach();
+  } else if (!existing) {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+      disabledPages.set(page, cdp);
+      page.once("close", () => disabledPages.delete(page));
+    } catch (error) {
+      await cdp.detach().catch(() => undefined);
+      throw error;
+    }
+  }
+}

@@ -36,7 +36,7 @@ assert.ok(assignment);
 const compiled = ts.transpileModule(assignment, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function fixture({ current = true, quickAnswer = false } = {}) {
+function fixture({ current = true, quickAnswer = false, resumeBrowserSessionId } = {}) {
   const controller = new AbortController();
   const skipThinkingRef = { current: null };
   const retryGenerationRef = { current: 1 };
@@ -49,6 +49,7 @@ function fixture({ current = true, quickAnswer = false } = {}) {
     inFlightRef,
     quickAnswer,
     voiceRequest: undefined,
+    resumeBrowserSessionId,
     isCurrentRequest: () => current,
     inFlightTargetRef: { current: { assistantMessageId: "reply" } },
     assistantMsg: { id: "reply" },
@@ -81,6 +82,9 @@ test("Skip cannot restart a stale account request or a second quick attempt", ()
   assert.equal(stale.calls.length, 0);
   assert.equal(stale.controller.signal.aborted, false);
   assert.equal(fixture({ quickAnswer: true }).skipThinkingRef.current, null);
+  const resumed = fixture({ resumeBrowserSessionId: "shared-browser-session" });
+  assert.equal(resumed.skipThinkingRef.current, null);
+  assert.equal(resumed.calls.length, 0);
 });
 test("imported interface preferences are bounded and cannot inject arbitrary CSS", () => {
   const values = appearanceValues({

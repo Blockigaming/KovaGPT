@@ -27,7 +27,8 @@ export type CloudBrowserControl =
 
 export type CloudBrowserResumeAction =
   | { kind: "resume"; chatId: string; continuation?: { turnId: string; limit: number } }
-  | { kind: "read-link"; chatId: string; linkId: string; turnId: string };
+  | { kind: "read-link"; chatId: string; linkId: string; turnId: string }
+  | { kind: "read-control"; chatId: string; controlId: string; turnId: string };
 export type CloudBrowserRelayAction = CloudBrowserControl | CloudBrowserResumeAction;
 
 export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayAction | null {
@@ -69,6 +70,22 @@ export function parseCloudBrowserRelayAction(value: unknown): CloudBrowserRelayA
       typeof body.turnId === "string" &&
       cloudBrowserId.test(body.turnId)
       ? { kind: "read-link", chatId: body.chatId, linkId: body.linkId, turnId: body.turnId }
+      : null;
+  }
+  if (body.kind === "read-control") {
+    return Object.keys(body).length === 4 &&
+      typeof body.chatId === "string" &&
+      cloudBrowserId.test(body.chatId) &&
+      typeof body.controlId === "string" &&
+      cloudBrowserId.test(body.controlId) &&
+      typeof body.turnId === "string" &&
+      cloudBrowserId.test(body.turnId)
+      ? {
+          kind: "read-control",
+          chatId: body.chatId,
+          controlId: body.controlId,
+          turnId: body.turnId,
+        }
       : null;
   }
   return parseCloudBrowserControl(body);

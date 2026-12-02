@@ -54,6 +54,14 @@ export function visibleBrowserPageText(body: Element): string {
     if (!parent || !value || parent.closest(skip)) continue;
     let visible = true;
     for (let element: Element | null = parent; element; element = element.parentElement) {
+      if (
+        element.tagName === "DETAILS" &&
+        !element.hasAttribute("open") &&
+        !element.querySelector(":scope > summary")?.contains(parent)
+      ) {
+        visible = false;
+        break;
+      }
       const style = getComputedStyle(element);
       if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") {
         visible = false;
@@ -113,6 +121,14 @@ export function visibleBrowserPageLinks(body: Element): { href: string; label: s
       continue;
     let visible = true;
     for (let element: Element | null = anchor; element; element = element.parentElement) {
+      if (
+        element.tagName === "DETAILS" &&
+        !element.hasAttribute("open") &&
+        !element.querySelector(":scope > summary")?.contains(anchor)
+      ) {
+        visible = false;
+        break;
+      }
       const style = getComputedStyle(element);
       if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") {
         visible = false;
@@ -127,6 +143,61 @@ export function visibleBrowserPageLinks(body: Element): { href: string; label: s
   return output;
 }
 
+export type BrowserDisclosure = { index: number; label: string };
+
+/** Only native disclosures can be inspected autonomously. Opening a details
+ * element with site scripts and network disabled changes local presentation,
+ * never clicks a website button, runs a handler, or submits a form. */
+export function visibleBrowserPageDisclosures(body: Element): BrowserDisclosure[] {
+  const output: BrowserDisclosure[] = [];
+  const details = Array.from(body.querySelectorAll<HTMLDetailsElement>("details")).slice(0, 100);
+  for (const [index, element] of details.entries()) {
+    const summary = element.querySelector<HTMLElement>(":scope > summary");
+    if (
+      element.open ||
+      !summary ||
+      element.closest("form,[hidden],[aria-hidden=true],[contenteditable]") ||
+      !summary.getClientRects().length
+    )
+      continue;
+    let visible = true;
+    for (let node: Element | null = summary; node; node = node.parentElement) {
+      if (
+        node.tagName === "DETAILS" &&
+        !node.hasAttribute("open") &&
+        !node.querySelector(":scope > summary")?.contains(summary)
+      ) {
+        visible = false;
+        break;
+      }
+      const style = getComputedStyle(node);
+      if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") {
+        visible = false;
+        break;
+      }
+    }
+    const label = summary.innerText.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (visible && label) output.push({ index, label });
+    if (output.length === 12) break;
+  }
+  return output;
+}
+
+/** Evaluate only on the server-selected element from a current issued grant. */
+export function openBrowserDisclosure(element: Element, label: string): boolean {
+  if (!(element instanceof HTMLDetailsElement) || element.open) return false;
+  const summary = element.querySelector<HTMLElement>(":scope > summary");
+  if (
+    !summary ||
+    !summary.getClientRects().length ||
+    element.closest("form,[hidden],[aria-hidden=true],[contenteditable]") ||
+    summary.innerText.trim().replace(/\s+/g, " ").slice(0, 80) !== label
+  )
+    return false;
+  element.open = true;
+  return true;
+}
+
 export type BrowserLinkGrant = {
   turnId: string;
   source: string;
@@ -134,6 +205,7 @@ export type BrowserLinkGrant = {
   remaining: number;
   visited: ReadonlySet<string>;
   targets: ReadonlyMap<string, string>;
+  disclosures?: ReadonlyMap<string, BrowserDisclosure>;
 };
 
 /** Issue opaque, page-bound capabilities for only visible same-site links. */
@@ -145,10 +217,16 @@ export function issueBrowserLinkGrant(input: {
   remaining: number;
   visited: ReadonlySet<string>;
   candidates: { href: string; label: string }[];
+  disclosures?: BrowserDisclosure[];
   nextId: () => string;
   now: number;
-}): { grant?: BrowserLinkGrant; links: { id: string; label: string }[] } {
+}): {
+  grant?: BrowserLinkGrant;
+  links: { id: string; label: string }[];
+  controls: { id: string; label: string }[];
+} {
   const links: { id: string; label: string }[] = [];
+  const controls: { id: string; label: string }[] = [];
   if (
     !Number.isInteger(input.remaining) ||
     input.remaining < 1 ||
@@ -156,11 +234,12 @@ export function issueBrowserLinkGrant(input: {
     input.expiresAt <= input.now ||
     new URL(input.source).origin !== input.origin
   )
-    return { links };
+    return { links, controls };
   const visited = new Set(input.visited);
   visited.add(input.source);
   const destinations = new Set<string>();
   const targets = new Map<string, string>();
+  const disclosures = new Map<string, BrowserDisclosure>();
   for (const candidate of input.candidates) {
     const href = readableBrowserLink(input.origin, candidate.href);
     if (!href || visited.has(href) || destinations.has(href)) continue;
@@ -173,18 +252,65 @@ export function issueBrowserLinkGrant(input: {
     links.push({ id, label });
     if (links.length === 12) break;
   }
+  for (const candidate of input.disclosures ?? []) {
+    const label = candidate.label.trim().slice(0, 80);
+    if (
+      !label ||
+      !Number.isInteger(candidate.index) ||
+      candidate.index < 0 ||
+      candidate.index >= 100
+    )
+      continue;
+    const id = input.nextId();
+    if (targets.has(id) || disclosures.has(id)) continue;
+    disclosures.set(id, { index: candidate.index, label });
+    controls.push({ id, label });
+    if (controls.length === 12) break;
+  }
   return {
-    grant: targets.size
-      ? {
-          turnId: input.turnId,
-          source: input.source,
-          expiresAt: input.expiresAt,
-          remaining: input.remaining,
-          visited,
-          targets,
-        }
-      : undefined,
+    grant:
+      targets.size || disclosures.size
+        ? {
+            turnId: input.turnId,
+            source: input.source,
+            expiresAt: input.expiresAt,
+            remaining: input.remaining,
+            visited,
+            targets,
+            disclosures,
+          }
+        : undefined,
     links,
+    controls,
+  };
+}
+
+/** A disclosure uses the same turn/page/expiry and remaining-step authority as
+ * links. Callers discard the entire grant before applying either operation. */
+export function consumeBrowserDisclosureGrant(
+  grant: BrowserLinkGrant | undefined,
+  turnId: string,
+  source: string,
+  id: string,
+  now: number,
+) {
+  if (
+    !grant ||
+    grant.turnId !== turnId ||
+    grant.source !== source ||
+    grant.expiresAt <= now ||
+    grant.remaining < 1
+  )
+    return null;
+  const disclosure = grant.disclosures?.get(id);
+  if (!disclosure) return null;
+  return {
+    kind: "disclosure" as const,
+    target: source,
+    disclosure,
+    remaining: grant.remaining - 1,
+    expiresAt: grant.expiresAt,
+    visited: new Set(grant.visited),
   };
 }
 
@@ -207,6 +333,7 @@ export function consumeBrowserLinkGrant(
   const target = grant.targets.get(id);
   if (!target || grant.visited.has(target)) return null;
   return {
+    kind: "link" as const,
     target,
     remaining: grant.remaining - 1,
     expiresAt: grant.expiresAt,

@@ -5,6 +5,7 @@ import {
   readableBrowserLink,
   issueBrowserLinkGrant,
   consumeBrowserLinkGrant,
+  consumeBrowserDisclosureGrant,
 } from "../../src/lib/chat-browser-resume.ts";
 import {
   parseCloudBrowserControl,
@@ -37,6 +38,63 @@ test("same-session evidence requires the original chat and website and no privat
     { pageUrl: "https://user:password@example.com/account" },
   ])
     assert.equal(canResumeBrowserPage({ ...state, ...change }), false);
+});
+
+test("native disclosure inspection uses an opaque page-bound grant and shares the navigation budget", () => {
+  const origin = "https://application.net";
+  let next = 0;
+  const issued = issueBrowserLinkGrant({
+    turnId: chatId,
+    origin,
+    source: origin + "/account",
+    expiresAt: 50,
+    now: 1,
+    remaining: 2,
+    visited: new Set(),
+    candidates: [{ href: origin + "/reports", label: "Reports" }],
+    disclosures: [
+      { index: 1, label: "Order details" },
+      { index: -1, label: "Invalid" },
+    ],
+    nextId: () => String(++next),
+  });
+  assert.equal(issued.controls.length, 1);
+  const id = issued.controls[0].id;
+  assert.equal(consumeBrowserLinkGrant(issued.grant, chatId, origin + "/account", id, 2), null);
+  for (const [turn, page, now] of [
+    ["other", origin + "/account", 2],
+    [chatId, origin + "/reports", 2],
+    [chatId, origin + "/account", 50],
+  ])
+    assert.equal(consumeBrowserDisclosureGrant(issued.grant, turn, page, id, now), null);
+  const selected = consumeBrowserDisclosureGrant(issued.grant, chatId, origin + "/account", id, 2);
+  assert.deepEqual(selected.disclosure, { index: 1, label: "Order details" });
+  assert.equal(selected.remaining, 1);
+  const nextPage = issueBrowserLinkGrant({
+    turnId: chatId,
+    origin,
+    source: selected.target,
+    expiresAt: selected.expiresAt,
+    now: 3,
+    remaining: selected.remaining,
+    visited: selected.visited,
+    candidates: [{ href: origin + "/reports", label: "Reports" }],
+    disclosures: [],
+    nextId: () => String(++next),
+  });
+  const final = consumeBrowserLinkGrant(
+    nextPage.grant,
+    chatId,
+    selected.target,
+    nextPage.links[0].id,
+    4,
+  );
+  assert.equal(final.remaining, 0);
+  const action = { kind: "read-control", chatId, controlId: chatId, turnId: chatId };
+  assert.deepEqual(parseCloudBrowserRelayAction(action), action);
+  assert.equal(parseCloudBrowserControl(action), null);
+  assert.equal(parseCloudBrowserRelayAction({ ...action, selector: "button" }), null);
+  assert.equal(parseCloudBrowserRelayAction({ ...action, controlId: "details" }), null);
 });
 test("the private relay action is unavailable through the public browser parser", () => {
   const action = { kind: "resume", chatId };

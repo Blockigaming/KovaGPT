@@ -869,7 +869,7 @@ test("Kova usage exhaustion offers manual Cloud Browser without retrying generat
   await expect(browser.getByRole("img", { name: "Live browser page" })).toBeVisible();
   expect(requests.filter((request) => request === "wake")).toEqual(["wake"]);
   expect(requests.filter((request) => request === "manual")).toEqual(["manual"]);
-  await browser.getByRole("button", { name: "Close browser", exact: true }).click();
+  await browser.getByRole("button", { name: "End browser session", exact: true }).click();
   await expect.poll(() => requests.includes("release")).toBe(true);
   expect(requests.filter((request) => request === "chat")).toEqual(["chat"]);
 });
