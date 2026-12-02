@@ -3,7 +3,12 @@ import { loose } from "./supabase-loose";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createStripeClient } from "./stripe.server";
 import { readTeam, reconcileTeam, teamRpc, type TeamRow } from "./team-billing.server";
-import { TEAM_PRICES, validateTeamPrice } from "./team-billing-policy.mjs";
+import {
+  TEAM_PRICES,
+  findTeamSubscriptionPrice,
+  validateTeamPrice,
+  validateTeamSubscriptionPrice,
+} from "./team-billing-policy.mjs";
 import {
   teamSubscriptionSnapshot,
   teamInvitationUpdate,
@@ -79,15 +84,27 @@ export async function quoteTeamEmailInvitation(
   if (snapshot.standard !== invite.base_standard || snapshot.premium !== invite.base_premium)
     throw new Error("Billing changed. Cancel the pending invitation review and try again.");
   const interval = snapshot.interval as "month" | "year";
-  const definition = TEAM_PRICES[`${seat}_${interval}`];
-  const prices = await stripe.prices.list({
-    lookup_keys: [definition.key],
-    active: true,
-    limit: 2,
-  });
-  if (prices.data.length !== 1)
-    throw new Error("Seat pricing is unavailable. No payment was started.");
-  const priceId = validateTeamPrice(prices.data[0], definition);
+  // Adding quantity to an existing line uses its actual contracted price,
+  // including grandfathered Standard seats. Never quote a different price.
+  const existingItem = snapshot.items.find((item) => item.kind === seat);
+  const existingPrice = subscription.items.data.find((item) => item.id === existingItem?.id)?.price;
+  const existingDefinition = findTeamSubscriptionPrice(existingPrice?.lookup_key)?.definition;
+  if (existingItem && (!existingPrice || !existingDefinition))
+    throw new Error("Existing seat pricing could not be verified.");
+  const definition = existingDefinition ?? TEAM_PRICES[`${seat}_${interval}`];
+  let priceId: string;
+  if (existingPrice) {
+    priceId = validateTeamSubscriptionPrice(existingPrice, definition);
+  } else {
+    const prices = await stripe.prices.list({
+      lookup_keys: [definition.key],
+      active: true,
+      limit: 2,
+    });
+    if (prices.data.length !== 1 || prices.has_more)
+      throw new Error("Seat pricing is unavailable. No payment was started.");
+    priceId = validateTeamPrice(prices.data[0], definition);
+  }
   const quote: InvitationQuote = {
     items: snapshot.items,
     priceId,

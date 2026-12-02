@@ -1,4 +1,4 @@
-import { TEAM_PRICES, validateTeamPrice } from "./team-billing-policy.mjs";
+import { findTeamSubscriptionPrice, validateTeamSubscriptionPrice } from "./team-billing-policy.mjs";
 
 export function teamSubscriptionSnapshot(subscription, customer) {
   if (
@@ -14,19 +14,19 @@ export function teamSubscriptionSnapshot(subscription, customer) {
     throw new Error("Resolve pending billing changes before inviting members.");
   const snapshot = { standard: 0, premium: 0, interval: null, items: [] };
   for (const item of subscription.items.data) {
-    const entry = Object.entries(TEAM_PRICES).find(([, p]) => p.key === item.price.lookup_key);
+    const entry = findTeamSubscriptionPrice(item.price.lookup_key);
     if (!entry) throw new Error("Team subscription pricing could not be verified.");
-    const kind = entry[0].split("_")[0];
-    validateTeamPrice(item.price, entry[1]);
+    const { kind, definition } = entry;
+    validateTeamSubscriptionPrice(item.price, definition);
     if (
       snapshot[kind] ||
       !Number.isInteger(item.quantity) ||
       item.quantity < 1 ||
       item.quantity > 150 ||
-      (snapshot.interval && snapshot.interval !== entry[1].interval)
+      (snapshot.interval && snapshot.interval !== definition.interval)
     )
       throw new Error("Team subscription quantities could not be verified.");
-    snapshot.interval = entry[1].interval;
+    snapshot.interval = definition.interval;
     snapshot[kind] = item.quantity;
     snapshot.items.push({ id: item.id, price: item.price.id, quantity: item.quantity, kind });
   }

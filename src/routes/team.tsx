@@ -17,7 +17,7 @@ import {
   type TeamWorkspaceView,
   type TeamInvitationReview,
 } from "@/lib/team-billing.functions";
-import { validateTeamSelection, teamCheckoutUrl } from "@/lib/team-billing-policy.mjs";
+import { TEAM_PRICES, validateTeamSelection, teamCheckoutUrl } from "@/lib/team-billing-policy.mjs";
 import { teamInvoicePaymentUrl } from "@/lib/team-invitation-policy.mjs";
 import { parseAllowedBillingPortalUrl } from "@/lib/billing-portal-url.mjs";
 
@@ -599,8 +599,8 @@ function StartTeam({
     [interval, setInterval] = useState<"month" | "year">("month");
   const checkout = useServerFn(createTeamCheckout),
     total =
-      standard * (interval === "year" ? 24000 : 2500) +
-      premium * (interval === "year" ? 120000 : 12500);
+      standard * TEAM_PRICES[`standard_${interval}`].amount +
+      premium * TEAM_PRICES[`premium_${interval}`].amount;
   return (
     <form
       className="space-y-6 rounded-[28px] border border-border p-5 sm:p-7"
@@ -618,7 +618,7 @@ function StartTeam({
           <Sparkles aria-hidden className="size-5" />
         </span>
         <div>
-          <h2 className="text-xl font-semibold">Start a team</h2>
+          <h2 className="text-xl font-semibold">Start a Business workspace</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Choose your seats. Invite your people after checkout.
           </p>
@@ -659,13 +659,7 @@ function StartTeam({
             </span>
             <span className="mt-2 block text-sm text-muted-foreground">
               $
-              {kind === "standard"
-                ? interval === "year"
-                  ? 20
-                  : 25
-                : interval === "year"
-                  ? 100
-                  : 125}{" "}
+              {TEAM_PRICES[`${kind}_${interval}`].amount / (interval === "year" ? 1200 : 100)}{" "}
               / seat / month{interval === "year" ? ", billed annually" : ""}
             </span>
             <Input
