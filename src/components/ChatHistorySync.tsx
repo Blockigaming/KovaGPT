@@ -43,6 +43,7 @@ function chatHistoryPresentation(
     "offline",
     "rate_limited",
     "device_error",
+    "device_recovery_delayed",
     "blocked",
     "auth_required",
   ].includes(next.phase);
@@ -333,20 +334,17 @@ export function ChatHistorySyncRuntime() {
         if (writerSignal.aborted || initializing) return;
         initializing = true;
         try {
-          // Safari can transiently reject IndexedDB initialization after navigation
-          // or wake. Keep ownership and retry the same guarded initialization
-          // before requiring the user to intervene. Never bypass the durable save.
-          const retryDelays = [250, 750, 1500];
+          // Storage can stay unavailable across several attempts after navigation
+          // or wake. Keep retrying with a capped delay, without stealing the
+          // owner lock or claiming that an unsaved draft has been persisted.
+          const retryDelays = [250, 750, 1500, 3000, 5000, 10000];
           for (let attempt = 0; !writerSignal.aborted; attempt++) {
             try {
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              const delay = retryDelays[attempt];
-              if (delay === undefined) {
-                event("device_error");
-                return;
-              }
+              event(attempt >= 7 ? "device_recovery_delayed" : "recovering_device");
+              const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
               await new Promise<void>((resolve) => {
                 const finish = () => {
                   clearTimeout(retryTimer);
@@ -457,21 +455,31 @@ export function ChatHistorySyncStatus() {
       "Your session needs verification before chat sync can resume. Sign in again, then retry.",
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
-    device_error:
-      "Chat history could not be saved on this device. Keep this page open and export important drafts.",
+    device_error: "Saving is paused. Keep this page open to preserve unsaved changes.",
+    device_recovery_delayed:
+      "Saving is paused. Reconnecting automatically; keep this page open.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",
   };
-  // Preserve persistent recovery for blocked/auth/device-save failures even
-  // when the automatic controller enters a temporary pending state. Routine
-  // offline/rate-limited retries remain silent.
-  const criticalRecovery = ["device_error", "blocked", "auth_required"].includes(
-    state.recoveryPhase ?? "",
-  );
+  // Routine storage and network recovery remain silent. A prolonged inability
+  // to save must still be truthful, without requiring a retry click.
+  const criticalRecovery = [
+    "device_error",
+    "device_recovery_delayed",
+    "blocked",
+    "auth_required",
+  ].includes(state.recoveryPhase ?? "");
   const critical =
     criticalRecovery ||
     state.conflicts.length > 0 ||
-    ["device_error", "blocked", "auth_required", "cleared", "conflict"].includes(state.phase);
+    [
+      "device_error",
+      "device_recovery_delayed",
+      "blocked",
+      "auth_required",
+      "cleared",
+      "conflict",
+    ].includes(state.phase);
   // Keep a pending migration decision in place while background sync runs.
   // Collapsing it during a pointer press moves the transcript's native controls.
   // Routine sync and passive multi-tab lock handoffs are silent. Real conflicts,
