@@ -55,9 +55,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install chromium
-      - name: Capture Page 007 phone review first
-        env:
-          KOVA_PUBLIC_DESIGN_DEV_MODULES: "1"
+      - name: Build candidate for settled interaction evidence
+        run: npm run build
+      - name: Capture Page 007 phone review against the built candidate
         run: npx playwright test --config playwright.public-design.config.ts --grep "Page 007 mobile review"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
@@ -71,9 +71,6 @@ jobs:
         env:
           KOVA_PUBLIC_DESIGN_DEV_MODULES: "1"
         run: npx playwright test --config playwright.public-design.config.ts --grep "held Open app startup|held Contact support navigation"
-      - name: Build candidate for settled interaction evidence
-        if: ${{ !cancelled() }}
-        run: npm run build
       - name: Capture remaining public interactions
         if: ${{ !cancelled() }}
         run: npx playwright test --config playwright.public-design.config.ts --grep-invert "Page 007 mobile review|held Open app startup|held Contact support navigation"
