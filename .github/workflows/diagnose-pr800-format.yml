@@ -79,3 +79,4 @@ jobs:
         run: npm run typecheck
       - name: Test focused browser, image and Enterprise paths
         run: node --experimental-strip-types --test tests/unit/chat-browser-resume.test.mjs tests/unit/enterprise-feature-execution.test.mjs tests/unit/enterprise-invoice-policy.test.mjs tests/unit/chat-image-actions.test.mjs tests/integration/enterprise-inference-migration.test.mjs tests/integration/enterprise-workspace-migration.test.mjs
+# Run once for the immutable candidate above.
