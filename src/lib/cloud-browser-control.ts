@@ -3,6 +3,8 @@ export type CloudBrowserFrame = CloudBrowserSize & { id: string; jpeg: string };
 
 export type CloudBrowserControl =
   | { kind: "takeover" | "release" }
+  | { kind: "back" | "forward" | "reload" }
+  | { kind: "navigate"; path: string }
   | ({ kind: "frame" } & Partial<CloudBrowserSize>)
   | { kind: "click"; frame: string; x: number; y: number }
   | { kind: "scroll"; frame: string; x: number; y: number; deltaX: number; deltaY: number }
@@ -32,12 +34,47 @@ const keys = new Set([
 const integer = (value: unknown, low: number, high: number): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= low && value <= high;
 
+/** A control can navigate inside the already authorized HTTPS origin only.
+ * Never accept a second origin, scheme, userinfo, or raw control character. */
+export function resolveCloudBrowserPath(origin: string, path: string): URL | null {
+  if (
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    /[\\\s\u0000-\u001f\u007f]/u.test(path) ||
+    new TextEncoder().encode(path).length > 2048
+  )
+    return null;
+  try {
+    const base = new URL(origin);
+    const url = new URL(path, base);
+    return base.protocol === "https:" &&
+      !base.username &&
+      !base.password &&
+      !base.port &&
+      url.origin === base.origin
+      ? url
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseCloudBrowserControl(
   body: Record<string, unknown>,
 ): CloudBrowserControl | null {
   const { kind } = body;
   const count = Object.keys(body).length;
   if (kind === "takeover" || kind === "release") return count === 1 ? { kind } : null;
+  if (kind === "back" || kind === "forward" || kind === "reload")
+    return count === 1 ? { kind } : null;
+  if (kind === "navigate") {
+    const { path } = body;
+    return count === 2 &&
+      typeof path === "string" &&
+      resolveCloudBrowserPath("https://example.com", path)
+      ? { kind, path }
+      : null;
+  }
   if (kind === "frame") {
     if (count === 1) return { kind };
     const { width, height } = body;

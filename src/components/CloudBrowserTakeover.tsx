@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCw } from "lucide-react";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
 import { CloudBrowserViewport } from "./CloudBrowserViewport";
@@ -8,10 +9,11 @@ import {
   browserActivityIsFresh,
   type BrowserActivityMetadata,
 } from "@/lib/browser-activity-contract.mjs";
-import type {
-  CloudBrowserControl,
-  CloudBrowserFrame,
-  CloudBrowserSize,
+import {
+  resolveCloudBrowserPath,
+  type CloudBrowserControl,
+  type CloudBrowserFrame,
+  type CloudBrowserSize,
 } from "@/lib/cloud-browser-control";
 
 export function CloudBrowserTakeover({
@@ -34,6 +36,9 @@ export function CloudBrowserTakeover({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [holding, setHolding] = useState(Boolean(initialFrame));
+  const [address, setAddress] = useState("");
+  const [addressError, setAddressError] = useState("");
+  const [navigating, setNavigating] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const controller = useRef<AbortController | null>(null);
   const leaving = useRef(false);
@@ -133,6 +138,35 @@ export function CloudBrowserTakeover({
     setBusy(false);
   }
 
+  async function navigate(action: CloudBrowserControl) {
+    if (navigating || !holding) return;
+    setAddressError("");
+    setNavigating(true);
+    await send(action);
+    if (!leaving.current) setNavigating(false);
+  }
+
+  function submitAddress() {
+    if (!browser.hostname) return;
+    try {
+      const origin = new URL(`https://${browser.hostname}`).origin;
+      const typed = address.trim();
+      const path = typed.startsWith("/")
+        ? typed
+        : (() => {
+            const url = new URL(typed);
+            if (url.origin !== origin || url.username || url.password || url.port)
+              throw new Error("different origin");
+            return url.pathname + url.search + url.hash;
+          })();
+      const destination = resolveCloudBrowserPath(origin, path);
+      if (!destination) throw new Error("invalid address");
+      void navigate({ kind: "navigate", path });
+    } catch {
+      setAddressError("Enter an HTTPS address on this site, or a path beginning with /.");
+    }
+  }
+
   function close() {
     leaving.current = true;
     if (acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
@@ -166,12 +200,54 @@ export function CloudBrowserTakeover({
       }
     >
       {frame && holding ? (
-        <CloudBrowserViewport
-          frame={frame}
-          enabled
-          onInput={(action) => void send(action)}
-          onSizeChange={setSize}
-        />
+        <>
+          <form
+            className="kova-browser-navigation"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitAddress();
+            }}
+          >
+            <div className="kova-browser-navigation-buttons">
+              <button type="button" aria-label="Go back" disabled={navigating} onClick={() => void navigate({ kind: "back" })}>
+                <ArrowLeft aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Go forward" disabled={navigating} onClick={() => void navigate({ kind: "forward" })}>
+                <ArrowRight aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Reload page" disabled={navigating} onClick={() => void navigate({ kind: "reload" })}>
+                <RotateCw aria-hidden="true" />
+              </button>
+            </div>
+            <div className="kova-browser-address">
+              <input
+                type="text"
+                inputMode="url"
+                aria-label="Browser address"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={browser.hostname ? `https://${browser.hostname}/` : "Site address"}
+                value={address}
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  setAddressError("");
+                }}
+                disabled={!browser.hostname || navigating}
+              />
+              <button type="submit" aria-label="Navigate to address" disabled={!address.trim() || !browser.hostname || navigating}>
+                <ArrowUpRight aria-hidden="true" />
+              </button>
+            </div>
+            {addressError && <p role="alert">{addressError}</p>}
+          </form>
+          <CloudBrowserViewport
+            frame={frame}
+            enabled={!navigating}
+            onInput={(action) => void send(action)}
+            onSizeChange={setSize}
+          />
+        </>
       ) : browserActivityIsFresh(browser) && !message ? (
         <div className="kova-browser-workspace-page">
           <CloudBrowserPreview browser={browser} ownerId={ownerId} />

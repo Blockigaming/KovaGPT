@@ -738,6 +738,14 @@ test("a browser request without a URL keeps its address form within the chat", a
   await expect(button).toBeDisabled();
   await input.fill("https://example.com");
   await expect(button).toBeEnabled();
+  let opens = 0;
+  await page.route("**/api/browser/open", (route) => {
+    opens += 1;
+    return route.fulfill({
+      status: 503,
+      json: { error: "Synthetic provider unavailable" },
+    });
+  });
   const dimensions = await form.evaluate((element) => ({
     overflow: element.scrollWidth - element.clientWidth,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -747,6 +755,16 @@ test("a browser request without a URL keeps its address form within the chat", a
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await button.click();
+  const browser = page.getByRole("dialog", { name: "Cloud browser", exact: true });
+  await expect(browser.getByText("Computer is idle", { exact: true })).toBeVisible();
+  await expect(browser.getByRole("button", { name: "Click to wake", exact: true })).toBeVisible();
+  expect(opens).toBe(0);
+  await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
+  await expect(browser.getByRole("status")).toHaveText("Synthetic provider unavailable");
+  expect(opens).toBe(1);
+  await browser.getByRole("button", { name: "Close browser workspace" }).click();
+  await expect(browser).toBeHidden();
 });
 
 test("a generated blank PDF renders its real page without distorting the mobile preview", async ({

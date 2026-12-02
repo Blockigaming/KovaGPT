@@ -13,7 +13,11 @@ import { assertCloudBrowserDestination } from "@/lib/cloud-browser-rules.mjs";
 import { CLOUD_BROWSER_DAILY_LIMIT_MESSAGE } from "@/lib/chat-browser-policy.mjs";
 import { ChatPreflightError } from "@/lib/chat-preflight.server.mjs";
 import { ChatBrowserRelay, maxBrowserFrameBytes } from "@/lib/chat-browser-relay.server";
-import type { CloudBrowserControl, CloudBrowserFrame } from "@/lib/cloud-browser-control";
+import {
+  resolveCloudBrowserPath,
+  type CloudBrowserControl,
+  type CloudBrowserFrame,
+} from "@/lib/cloud-browser-control";
 
 type BrowserTier = "free" | "plus" | "pro";
 type BrowserClaim =
@@ -458,7 +462,44 @@ async function controlLocalChatBrowser(
         await page.setViewportSize({ width: action.width, height: action.height });
     } else {
       getSession(true);
-      if (action.kind === "click" || action.kind === "scroll") {
+      if (
+        action.kind === "navigate" ||
+        action.kind === "back" ||
+        action.kind === "forward" ||
+        action.kind === "reload"
+      ) {
+        // Navigation remains inside this session's DNS-pinned, read-only
+        // egress origin. Recheck current site preferences before each action.
+        const destination =
+          action.kind === "navigate"
+            ? resolveCloudBrowserPath(current.origin, action.path)
+            : new URL(page.url());
+        if (!destination || destination.origin !== current.origin)
+          throw chatBrowserFailure(
+            "cloud_browser_site_denied",
+            "Cloud Browser stays on the site opened in this chat.",
+            403,
+          );
+        const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+        try {
+          assertCloudBrowserDestination(rules, destination.href);
+        } catch {
+          throw chatBrowserFailure(
+            "cloud_browser_site_denied",
+            "This site is blocked in your Cloud Browser settings.",
+            403,
+          );
+        }
+        const options = { waitUntil: "domcontentloaded" as const, timeout: 4500 };
+        if (action.kind === "navigate") await page.goto(destination.href, options);
+        else if (action.kind === "reload") await page.reload(options);
+        else if (action.kind === "back") await page.goBack(options);
+        else await page.goForward(options);
+        // History can include the initial blank tab. Restore the authorized
+        // page rather than issuing an unrelated network request.
+        if (page.url() === "about:blank" && action.kind === "back")
+          await page.goForward(options);
+      } else if (action.kind === "click" || action.kind === "scroll") {
         const frame = current.frame;
         if (
           !frame ||
