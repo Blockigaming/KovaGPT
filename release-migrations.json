@@ -4819,7 +4819,7 @@
       "order": 232,
       "filename": "20261124102000_enterprise_workspace.sql",
       "timestamp": "20261124102000",
-      "sha256": "265ecb0afb3abe8305da00212ded43568b0ead7f1b9b1de3dc394a1d419c5f69",
+      "sha256": "1b4e9d6a573f964a83bf31623c061c86bd6f09ca6b52b1af8eab6e68e0bb914b",
       "tables": ["enterprise_workspace_contracts", "enterprise_workspace_resources"],
       "functions": [
         "activate_enterprise_workspace",

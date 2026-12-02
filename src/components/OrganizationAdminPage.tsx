@@ -12,6 +12,7 @@ import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
 import { EnterpriseWorkspaceChat } from "@/components/EnterpriseWorkspaceChat";
+import { EnterpriseWorkspaceImages } from "@/components/EnterpriseWorkspaceImages";
 import { EnterpriseOrganizationBilling } from "@/components/EnterpriseOrganizationBilling";
 import { EnterpriseWorkspaceResources } from "@/components/EnterpriseWorkspaceResources";
 import { OrganizationScimControls } from "@/components/OrganizationScimControls";
@@ -609,6 +610,9 @@ function OrganizationContent({ userId }: { userId: string }) {
               )}
               {enterprise && (
                 <EnterpriseWorkspaceChat key={enterprise.id} userId={userId} scope={enterprise} />
+              )}
+              {enterprise?.active && enterprise.canImages && (
+                <EnterpriseWorkspaceImages key={enterprise.id} userId={userId} organizationId={enterprise.id} />
               )}
               {admin && canManageMembers && (
                 <section className={"kova-tool-panel " + "rounded-xl border p-4"}>

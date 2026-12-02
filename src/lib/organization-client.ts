@@ -26,6 +26,7 @@ export type EnterpriseOrganizationScope = {
   canKnowledge?: boolean | null;
   canAgents?: boolean | null;
   canResources?: boolean | null;
+  canImages?: boolean | null;
   canSso?: boolean | null;
   canSecure?: boolean | null;
   canAnalyze?: boolean | null;
@@ -72,7 +73,10 @@ export async function organizationRequest<T>(
   signal: AbortSignal,
   body?: OrganizationMutation | Record<string, unknown>,
   timeoutMs = 15_000,
+  maxResponseBytes = 1_048_576,
 ): Promise<T> {
+  if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > 12 * 1024 * 1024)
+    throw new OrganizationRequestError(503, "organization_response_limit_invalid");
   signal.throwIfAborted();
   const { data, error } = await supabase.auth.getSession();
   signal.throwIfAborted();
@@ -108,7 +112,7 @@ export async function organizationRequest<T>(
         const { done, value } = await reader.read();
         if (done) break;
         length += value.byteLength;
-        if (length > 1_048_576)
+        if (length > maxResponseBytes)
           throw new OrganizationRequestError(503, "organization_response_too_large");
         chunks.push(value);
       }

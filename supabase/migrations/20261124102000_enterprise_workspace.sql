@@ -132,6 +132,7 @@ returns jsonb language sql stable security invoker set search_path='' as $$
     'canKnowledge',c.plan#>'{entitlements,features,companyKnowledge}'='true'::jsonb,
     'canAgents',c.plan#>'{entitlements,features,workspaceAgents}'='true'::jsonb,
     'canResources',c.plan#>'{entitlements,features,sharedResources}'='true'::jsonb,
+    'canImages',coalesce(c.plan#>'{entitlements,features,imageGeneration}'='true'::jsonb,false),
     'canManageMembers',coalesce((c.plan#>'{entitlements,administration}') ? 'members',false),
     'canSso',c.plan#>'{entitlements,features,sso}'='true'::jsonb,
     'canAnalyze',c.plan#>'{entitlements,features,usageAnalytics}'='true'::jsonb,

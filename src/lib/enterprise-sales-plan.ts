@@ -51,7 +51,7 @@ export const ENTERPRISE_OVERAGE_METRICS = [...ENTERPRISE_LIMITS, "workspaceToken
 
 // These metrics have an actual organization-scoped execution and settlement
 // path. Do not publish a contractual charge for a personal-only route.
-export const ENTERPRISE_SETTLED_METRICS = ["workspaceTokens", "uploadCount", "uploadBytes"] as const;
+export const ENTERPRISE_SETTLED_METRICS = ["workspaceTokens", "uploadCount", "uploadBytes", "images"] as const;
 
 export const ENTERPRISE_MAX_SEATS = 100;
 export const ENTERPRISE_REASONING = ["lite", "medium", "high", "max", "ultra"] as const;
@@ -153,9 +153,12 @@ export function supportsEnterpriseOverage(plan: EnterprisePlan) {
       rate.invoiceDueDays === due &&
       plan.entitlements.spendCapCents >= rate.amountCents &&
       (rate.allowance === "workspaceTokens" ||
-        (plan.entitlements.features.fileUploads === true &&
-          plan.entitlements.limits.uploadCount !== undefined &&
-          plan.entitlements.limits.uploadBytes !== undefined)),
+        (rate.allowance === "images"
+          ? plan.entitlements.features.imageGeneration === true &&
+            plan.entitlements.limits.images !== undefined
+          : plan.entitlements.features.fileUploads === true &&
+            plan.entitlements.limits.uploadCount !== undefined &&
+            plan.entitlements.limits.uploadBytes !== undefined)),
   );
 }
 

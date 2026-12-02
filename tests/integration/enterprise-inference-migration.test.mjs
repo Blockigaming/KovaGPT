@@ -356,3 +356,31 @@ test("feature and token reservations share one negotiated cap and closed invoice
   assert.equal(invoice.invoice_breakdown.uploadCount.chargeCents,3);
   assert.equal(invoice.invoice_breakdown.uploadBytes.chargeCents,1);
 });
+
+test("image admission requires the negotiated entitlement and enforces the image limit", async (t) => {
+  const db = await fixture(t);
+  await db.exec(`
+    create table public.kova_enterprise_sales (
+      request_id uuid primary key, organization_id uuid, state text, accepted_owner uuid, plan jsonb,
+      active_until timestamptz, stripe_subscription_id text, stripe_customer_id text, stripe_environment text
+    );
+    create table public.kova_enterprise_sales_history (
+      request_id uuid, action text, actor uuid, private_note text
+    );
+  `);
+  await db.exec(readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"));
+  const reserve = (actor, id) => db.query(
+    "select reserve_enterprise_feature_usage($1,$2,$3,1,'imageGeneration','{\"images\":1}',500)",
+    [actor,org,id],
+  );
+  await assert.rejects(reserve(owner,request),{code:"42501"});
+  await db.query("update enterprise_workspace_contracts set plan=jsonb_set(jsonb_set(plan,'{entitlements,features,imageGeneration}','true'),'{entitlements,limits}','{\"images\":1}') where organization_id=$1",[org]);
+  await assert.rejects(reserve(outsider,request),{code:"42501"});
+  await reserve(owner,request);
+  await assert.rejects(reserve(owner,another),{code:"54000"});
+  await assert.rejects(reserve(owner,request),{code:"23505"});
+  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",[member,org,request])).rows[0].ok,false);
+  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":1}',200) as ok",[owner,org,request])).rows[0].ok,true);
+  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,'{\"images\":0}',0) as ok",[owner,org,request])).rows[0].ok,false);
+  await assert.rejects(reserve(owner,another),{code:"54000"});
+});
