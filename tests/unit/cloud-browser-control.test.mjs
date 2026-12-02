@@ -5,6 +5,7 @@ import {
   manageCloudBrowserTabs,
   parseCloudBrowserControl as parse,
   resolveCloudBrowserPath,
+  transitionCloudBrowserPages,
 } from "../../src/lib/cloud-browser-control.ts";
 
 test("Browserbase control accepts bounded viewport changes and same-frame pointer input", () => {
@@ -16,6 +17,8 @@ test("Browserbase control accepts bounded viewport changes and same-frame pointe
     { kind: "forward" },
     { kind: "reload" },
     { kind: "new-tab" },
+    { kind: "sleep" },
+    { kind: "wake" },
     { kind: "switch-tab", tabId: frame },
     { kind: "close-tab", tabId: frame },
     { kind: "navigate", path: "/docs?view=guide" },
@@ -39,6 +42,8 @@ test("Browserbase input rejects URLs, unknown actions, and oversized or malforme
     { kind: "navigate", path: "/" + "x".repeat(2048) },
     { kind: "reload", ownerId: "another-principal" },
     { kind: "new-tab", url: "https://other.example" },
+    { kind: "sleep", ownerId: "another-principal" },
+    { kind: "wake", sessionId: "another-session" },
     { kind: "switch-tab", tabId: "not-a-tab" },
     { kind: "close-tab" },
     {
@@ -144,4 +149,33 @@ test("tab capacity is enforced and a failed new page restores the previous tab",
   const failed = tabFixture(true).adapter;
   await assert.rejects(manageCloudBrowserTabs({ kind: "new-tab" }, failed), /provider_unavailable/);
   assert.deepEqual(failed.state(), { tabIds: ["tab-1"], activeTabId: "tab-1" });
+});
+
+test("sleep and wake require acknowledgement from every page in the retained session", async () => {
+  const calls = [];
+  const transition = async (page, state) => {
+    calls.push([page, state]);
+  };
+  await transitionCloudBrowserPages(["one", "two"], "frozen", transition);
+  await transitionCloudBrowserPages(["one", "two"], "active", transition);
+  assert.deepEqual(calls, [
+    ["one", "frozen"],
+    ["two", "frozen"],
+    ["one", "active"],
+    ["two", "active"],
+  ]);
+  await assert.rejects(
+    transitionCloudBrowserPages([], "frozen", transition),
+    /cloud_browser_lifecycle_unavailable/,
+  );
+  await assert.rejects(
+    transitionCloudBrowserPages(["one", "two"], "frozen", async (page) => {
+      if (page === "two") throw new Error("provider_rejected");
+    }),
+    /cloud_browser_lifecycle_unavailable/,
+  );
+  await assert.rejects(
+    transitionCloudBrowserPages(["one"], "frozen", () => new Promise(() => {}), 10),
+    /cloud_browser_lifecycle_timeout/,
+  );
 });

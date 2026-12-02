@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Plus, RefreshCw, X } from "lucide-react";
 import { BrowserWorkspace } from "./BrowserWorkspace";
+import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
 import { CloudBrowserViewport } from "./CloudBrowserViewport";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ export function CloudBrowserTakeover({
   }
 
   useEffect(() => {
-    if (!frame || !holding) return;
+    if (!frame || !holding || frame.sleeping || navigating) return;
     const needsResize = size && (size.width !== frame.width || size.height !== frame.height);
     const refreshFrame = () => {
       if (document.visibilityState === "visible") void send({ kind: "frame", ...size });
@@ -127,7 +128,7 @@ export function CloudBrowserTakeover({
     };
     // The next rendered frame schedules a fresh passive refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, holding, size, message]);
+  }, [frame, holding, size, message, navigating]);
 
   async function takeOver() {
     if (busy || holding) return;
@@ -175,11 +176,12 @@ export function CloudBrowserTakeover({
 
   const tabIds = frame?.tabIds ?? [];
   const activeTabId = frame?.activeTabId;
+  const sleeping = frame?.sleeping === true;
   return (
     <BrowserWorkspace
       title="Cloud browser"
       description={frame ? undefined : description}
-      overlayHeader={Boolean(frame)}
+      overlayHeader={Boolean(frame && !sleeping)}
       onClose={close}
       onCloseAutoFocus={onCloseAutoFocus}
       onEscapeKeyDown={(event) => {
@@ -191,9 +193,23 @@ export function CloudBrowserTakeover({
       }}
       actions={
         holding ? (
-          <Button type="button" variant="ghost" onClick={close}>
-            {initialFrame ? "Close browser" : "Return control"}
-          </Button>
+          <>
+            {!sleeping && (
+              <button
+                type="button"
+                className="kova-browser-workspace-close"
+                aria-label="Pause browser"
+                title="Pause browser"
+                disabled={navigating}
+                onClick={() => void navigate({ kind: "sleep" })}
+              >
+                <Pause aria-hidden="true" />
+              </button>
+            )}
+            <Button type="button" variant="ghost" onClick={close}>
+              {initialFrame ? "Close browser" : "Return control"}
+            </Button>
+          </>
         ) : browserActivityIsFresh(browser) ? (
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void takeOver()}>
             {busy ? "Opening…" : "Take over"}
@@ -201,7 +217,13 @@ export function CloudBrowserTakeover({
         ) : null
       }
     >
-      {frame && holding ? (
+      {frame && holding && sleeping ? (
+        <BrowserDormantScreen
+          sleeping
+          busy={navigating}
+          onWake={() => void navigate({ kind: "wake" })}
+        />
+      ) : frame && holding ? (
         <>
           {tabIds.length > 0 && (
             <div className="kova-browser-tabstrip" role="group" aria-label="Browser tabs">

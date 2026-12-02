@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BrowserWorkspace } from "./BrowserWorkspace";
+import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserTakeover } from "./CloudBrowserTakeover";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import {
@@ -76,21 +77,7 @@ export function ManualCloudBrowser({
   return (
     <BrowserWorkspace title="Cloud browser" onClose={onClose}>
       {!started ? (
-        <div className="kova-browser-dormant">
-          <div className="kova-browser-dormant-preview" aria-hidden="true">
-            <div className="kova-browser-dormant-mark">
-              <img src="/kova-logo.png" alt="" />
-              <span>Z</span>
-              <span>Z</span>
-              <span>Z</span>
-            </div>
-          </div>
-          <p>Computer is idle</p>
-          <p className="text-sm text-muted-foreground">No browser session is running yet.</p>
-          <button type="button" className="kova-browser-wake" onClick={() => setStarted(true)}>
-            Click to wake
-          </button>
-        </div>
+        <BrowserDormantScreen onWake={() => setStarted(true)} />
       ) : (
         <div className="kova-browser-dormant">
           <p role="status" className="text-muted-foreground">

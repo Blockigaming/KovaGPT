@@ -829,9 +829,15 @@ test("Kova usage exhaustion offers manual Cloud Browser without retrying generat
   await page.route(`**${previewPath}`, (route) => {
     const command = route.request().postDataJSON();
     requests.push(command.kind);
+    const activeFrame = { id: sessionId, width: 390, height: 844, jpeg };
     return route.fulfill({
       json: {
-        frame: command.kind === "release" ? null : { id: sessionId, width: 390, height: 844, jpeg },
+        frame:
+          command.kind === "release"
+            ? null
+            : command.kind === "sleep"
+              ? { ...activeFrame, jpeg: "", sleeping: true }
+              : activeFrame,
       },
     });
   });
@@ -854,6 +860,14 @@ test("Kova usage exhaustion offers manual Cloud Browser without retrying generat
   expect(requests).toEqual(["chat"]);
   await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
   await expect(browser.getByRole("img", { name: "Live browser page" })).toBeVisible();
+  expect(requests.filter((request) => request === "manual")).toEqual(["manual"]);
+  await browser.getByRole("button", { name: "Pause browser", exact: true }).click();
+  await expect(browser.getByText("Computer is sleeping", { exact: true })).toBeVisible();
+  await expect(browser.getByRole("img", { name: "Live browser page" })).toHaveCount(0);
+  expect(requests.filter((request) => request === "sleep")).toEqual(["sleep"]);
+  await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
+  await expect(browser.getByRole("img", { name: "Live browser page" })).toBeVisible();
+  expect(requests.filter((request) => request === "wake")).toEqual(["wake"]);
   expect(requests.filter((request) => request === "manual")).toEqual(["manual"]);
   await browser.getByRole("button", { name: "Close browser", exact: true }).click();
   await expect.poll(() => requests.includes("release")).toBe(true);

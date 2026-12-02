@@ -4,6 +4,7 @@ export type CloudBrowserFrame = CloudBrowserSize & {
   jpeg: string;
   tabIds?: string[];
   activeTabId?: string;
+  sleeping?: true;
 };
 
 export type CloudBrowserTabAction =
@@ -13,6 +14,7 @@ export type CloudBrowserTabAction =
 export type CloudBrowserControl =
   | CloudBrowserTabAction
   | { kind: "takeover" | "release" }
+  | { kind: "sleep" | "wake" }
   | { kind: "back" | "forward" | "reload" }
   | { kind: "navigate"; path: string }
   | ({ kind: "frame" } & Partial<CloudBrowserSize>)
@@ -61,6 +63,34 @@ export async function manageCloudBrowserTabs(action: CloudBrowserTabAction, tabs
   if (!after.tabIds.includes(after.activeTabId)) throw new Error("cloud_browser_tab_unavailable");
   return after;
 }
+
+// The caller closes the entire remote session if any page fails to transition.
+// Never acknowledge a sleeping state after a partial or timed-out freeze.
+export async function transitionCloudBrowserPages<T>(
+  pages: readonly T[],
+  state: "active" | "frozen",
+  transition: (page: T, state: "active" | "frozen") => Promise<void>,
+  timeoutMs = 3500,
+): Promise<void> {
+  if (!pages.length || pages.length > cloudBrowserTabLimit) {
+    throw new Error("cloud_browser_lifecycle_unavailable");
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const results = await Promise.race([
+      Promise.allSettled(pages.map((page) => transition(page, state))),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("cloud_browser_lifecycle_timeout")), timeoutMs);
+      }),
+    ]);
+    if (results.some((result) => result.status === "rejected")) {
+      throw new Error("cloud_browser_lifecycle_unavailable");
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const keys = new Set([
   "Enter",
   "Tab",
@@ -119,7 +149,8 @@ export function parseCloudBrowserControl(
   if (kind === "takeover" || kind === "release") return count === 1 ? { kind } : null;
   if (kind === "back" || kind === "forward" || kind === "reload")
     return count === 1 ? { kind } : null;
-  if (kind === "new-tab") return count === 1 ? { kind } : null;
+  if (kind === "new-tab" || kind === "sleep" || kind === "wake")
+    return count === 1 ? { kind } : null;
   if (kind === "switch-tab" || kind === "close-tab") {
     const { tabId } = body;
     if (count !== 2 || typeof tabId !== "string" || !cloudBrowserId.test(tabId)) {

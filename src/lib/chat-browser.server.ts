@@ -16,6 +16,7 @@ import { ChatBrowserRelay, maxBrowserFrameBytes } from "@/lib/chat-browser-relay
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
+  transitionCloudBrowserPages,
   type CloudBrowserControl,
   type CloudBrowserFrame,
 } from "@/lib/cloud-browser-control";
@@ -62,6 +63,7 @@ type ActiveChatBrowser = {
   origin: string;
   takeover: boolean;
   busy: boolean;
+  sleeping?: boolean;
   frame?: CloudBrowserFrame;
   controls: AbortController;
   supabaseAdmin: AuthedCaller["supabaseAdmin"];
@@ -259,7 +261,7 @@ async function openChatBrowser(
     const controls = new AbortController();
     const browserSignal = () => {
       if (loading) return signal;
-      if (interactive.takeover && active.get(userId) === interactive)
+      if (interactive.takeover && !interactive.sleeping && active.get(userId) === interactive)
         return interactive.controls.signal;
       throw new Error("browser_request_denied");
     };
@@ -440,7 +442,73 @@ async function controlLocalChatBrowser(
   current.busy = true;
   let page = current.page;
   try {
-    if (action.kind === "takeover") {
+    if (current.sleeping && action.kind !== "wake") {
+      if (action.kind === "frame" || action.kind === "takeover" || action.kind === "sleep")
+        return current.frame ?? null;
+      throw chatBrowserFailure(
+        "cloud_browser_sleeping",
+        "Wake the Cloud Browser before interacting with it.",
+        409,
+      );
+    }
+    if (action.kind === "sleep" || (action.kind === "wake" && current.sleeping)) {
+      const session = getSession();
+      const sleeping = action.kind === "sleep";
+      if (!current.frame) throw browserExpired();
+      if (!sleeping) {
+        const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+        try {
+          assertCloudBrowserDestination(rules, current.origin);
+        } catch {
+          current.controls.abort();
+          await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
+          throw chatBrowserFailure(
+            "cloud_browser_site_denied",
+            "This site is blocked in your Cloud Browser settings.",
+            403,
+          );
+        }
+      }
+      // Block egress during the entire transition. The remote session keeps its
+      // existing owner, tab state, capacity reservation, and hard expiration.
+      current.sleeping = true;
+      current.controls.abort();
+      try {
+        await transitionCloudBrowserPages(
+          session.context.pages(),
+          sleeping ? "frozen" : "active",
+          async (target, state) => {
+            const cdp = await session.context.newCDPSession(target);
+            try {
+              await cdp.send("Page.setWebLifecycleState", { state });
+            } finally {
+              await cdp.detach().catch(() => undefined);
+            }
+          },
+        );
+        getSession();
+      } catch {
+        await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
+        throw chatBrowserFailure(
+          "cloud_browser_lifecycle_failed",
+          "Cloud Browser could not safely change its sleep state. This session has ended.",
+          404,
+        );
+      }
+      if (sleeping) {
+        current.frame = {
+          ...current.frame,
+          id: randomUUID(),
+          jpeg: "",
+          sleeping: true,
+        };
+        return current.frame;
+      }
+      current.controls = new AbortController();
+      current.sleeping = false;
+      current.frame = undefined;
+      getSession(true);
+    } else if (action.kind === "takeover") {
       const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
       try {
         assertCloudBrowserDestination(rules, page.url());
