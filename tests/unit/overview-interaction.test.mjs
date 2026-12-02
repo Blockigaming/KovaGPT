@@ -6,6 +6,13 @@ test("overview example selection updates the response and exposes a single selec
   const hooks = createHookHarness();
   const { ProductOverview } = loadUiModule("src/components/public/ProductOverview.tsx", {
     react: hooks.react,
+    "./overview-story.css": {},
+    "./OverviewDemos": {
+      OverviewProductDemo: "OverviewProductDemo",
+      OverviewReplay: "OverviewReplay",
+      overviewExamples: [{ label: "Write" }, { label: "Learn" }, { label: "Plan" }],
+      useOverviewAtmosphere: () => hooks.react.useRef(null),
+    },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
     "lucide-react": Object.fromEntries(
       [
@@ -34,8 +41,15 @@ test("overview example selection updates the response and exposes a single selec
   let tree = hooks.render(ProductOverview);
   const options = () => elements(tree, (node) => node.type === "button" && node.props["aria-controls"] === "workflow-example-content");
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
-  assert.match(text(tree), /Illustrative conversation/);
-  assert.match(text(tree), /Find the thread in your ideas/);
+  const replay = () => elements(tree, (node) => node.type === "OverviewReplay")[0];
+  assert.equal(replay().props.selected, 0);
+  assert.equal(replay().props.motion, true);
+  assert.match(text(tree), /Interactive local examples/);
+  const pause = elements(tree, (node) => node.type === "button" && text(node) === "Pause visual effects")[0];
+  pause.props.onClick();
+  tree = hooks.render(ProductOverview);
+  assert.equal(replay().props.motion, false);
+  assert.equal(elements(tree, (node) => node.type === "main")[0].props["data-overview-motion"], "off");
   assert.equal(options().length, 3);
   const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
   assert.equal(gallery.props.tabIndex, 0);
@@ -105,9 +119,7 @@ test("overview example selection updates the response and exposes a single selec
   ]) {
     assert.ok(actions.some((action) => action.props.to === destination), destination);
   }
-  assert.match(text(tree), /Not a live request/);
-  assert.match(text(tree), /No actions executed/);
-  assert.match(text(tree), /No audio playing/);
+  assert.equal(elements(tree, (node) => node.type === "OverviewProductDemo").length, 8);
   assert.equal(
     elements(tree, (node) => node.props.className === "public-example-composer").length,
     0,
@@ -116,14 +128,13 @@ test("overview example selection updates the response and exposes a single selec
     .find((node) => text(node) === "Learn")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Make room for the next question/);
-  assert.doesNotMatch(text(tree), /Find the thread in your ideas/);
+  assert.equal(replay().props.selected, 1);
   assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Learn");
   options()
     .find((node) => text(node) === "Plan")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Give the work a place to start/);
+  assert.equal(replay().props.selected, 2);
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });

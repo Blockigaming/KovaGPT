@@ -3,30 +3,8 @@ import { useRef, useState } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
 import { PublicAction, PublicHero } from "@/components/public/PublicSections";
 import { Button } from "@/components/ui/button";
-
-const examples = [
-  {
-    label: "Write",
-    prompt: "Write a short introduction for a community science fair.",
-    title: "Find the thread in your ideas.",
-    body: "Bring your curiosity to the community science fair. Meet young inventors, explore experiments, and discover how small ideas can solve real problems.",
-    steps: ["A clear opening", "The details that matter", "A next step your reader can take"],
-  },
-  {
-    label: "Learn",
-    prompt: "Why does a heavier object not always fall faster?",
-    title: "Make room for the next question.",
-    body: "In a vacuum, gravity accelerates objects at the same rate regardless of mass. Air resistance changes what we observe in everyday life. Try comparing a flat sheet of paper with the same sheet crumpled.",
-    steps: ["Understand the idea", "Work through an example", "Try it for yourself"],
-  },
-  {
-    label: "Plan",
-    prompt: "Help me organize a two-week school newspaper project.",
-    title: "Give the work a place to start.",
-    body: "Start with the story list and assign interviews, writing and photography. Use the first week to collect material and the second week to edit, verify and assemble the pages.",
-    steps: ["Define the outcome", "Set a few milestones", "Choose the first task"],
-  },
-] as const;
+import { OverviewProductDemo, OverviewReplay, overviewExamples as examples, useOverviewAtmosphere } from "./OverviewDemos";
+import "./overview-story.css";
 
 const products = [
   {
@@ -130,52 +108,10 @@ const products = [
   },
 ] as const;
 
-const productPreviews: Record<string, { title: string; rows: readonly string[]; note: string }> = {
-  models: {
-    title: "Find your approach",
-    rows: ["Argon · Quick everyday questions", "Neon · Balanced work", "Xenon · Demanding tasks"],
-    note: "Model and effort options depend on your plan.",
-  },
-  research: {
-    title: "Research outline",
-    rows: ["Define a question", "Compare evidence", "Check original sources"],
-    note: "Example research workflow",
-  },
-  create: {
-    title: "Creative direction",
-    rows: ["Describe a visual", "Refine color and composition", "Review the result"],
-    note: "Illustrative design study, not a generated image",
-  },
-  work: {
-    title: "Project brief",
-    rows: ["Gather approved context", "Prepare a draft", "Review before an external action"],
-    note: "Example task plan · No actions executed",
-  },
-  voice: {
-    title: "Talk it through",
-    rows: ["Can we organize my ideas?", "Let's start with your main goal."],
-    note: "Example transcript · No audio playing",
-  },
-  workspace: {
-    title: "Design project",
-    rows: ["Project instructions", "Research notes.pdf", "Draft ideas"],
-    note: "Example project contents",
-  },
-  connections: {
-    title: "Connect with permission",
-    rows: ["Google Drive · Files", "Gmail · Messages", "GitHub · Repositories"],
-    note: "Availability and granted permissions apply.",
-  },
-  api: {
-    title: "A documented request flow",
-    rows: ["1. Scoped developer key", "2. Signed quote", "3. Authorized request", "4. Usage settlement"],
-    note: "Contract illustration · Not a live request",
-  },
-};
-
 export function ProductOverview() {
   const [selected, setSelected] = useState(0);
-  const example = examples[selected];
+  const [motion, setMotion] = useState(true);
+  const atmosphere = useOverviewAtmosphere(motion);
   const gallery = useRef<HTMLDivElement>(null);
   const [chapter, setChapter] = useState(0);
   const galleryProducts = products.slice(4);
@@ -184,7 +120,7 @@ export function ProductOverview() {
     const rail = gallery.current;
     if (!rail) return;
     const cards = Array.from(rail.querySelectorAll<HTMLElement>(".public-product-card"));
-    const left = rail.getBoundingClientRect().left;
+    const left = rail.getBoundingClientRect().left + (parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0);
     const end = rail.scrollWidth - rail.clientWidth;
     if (end > 0 && rail.scrollLeft >= end - 2) {
       setChapter(cards.length - 1);
@@ -206,35 +142,21 @@ export function ProductOverview() {
     const rail = gallery.current;
     const target = rail?.querySelectorAll<HTMLElement>(".public-product-card")[index];
     if (!rail || !target) return;
-    const left = rail.scrollLeft + target.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    const left = rail.scrollLeft + target.getBoundingClientRect().left - rail.getBoundingClientRect().left - (parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0);
     rail.scrollTo({
       left,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      behavior: !motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
   }
 
   function renderProduct(product: (typeof products)[number]) {
-    const preview = productPreviews[product.visual];
+    const palette = { models: "cobalt", research: "sage", create: "coral", work: "violet" } as const;
+    const color = palette[product.visual as keyof typeof palette];
     return (
-      <article className="public-product-card" data-product={product.visual} key={product.name}>
+      <article className="public-product-card" data-product={product.visual} data-overview-atmosphere={color} key={product.name}>
         <div className="public-product-preview">
           <div className="public-product-window">
-            <span className="public-product-window-label">Illustrative preview</span>
-            <strong>{preview.title}</strong>
-            {product.visual === "create" && (
-              <div className="public-creative-study" aria-hidden="true"><span /><span /><span /></div>
-            )}
-            {product.visual === "voice" && (
-              <div className="public-voice-wave" aria-hidden="true">
-                {[18, 34, 58, 28, 72, 42, 62, 22, 48, 72, 40, 24, 52, 30, 16].map((height, index) => (
-                  <span key={index} style={{ height }} />
-                ))}
-              </div>
-            )}
-            <ul className="public-product-preview-rows">
-              {preview.rows.map((row) => <li key={row}>{row}</li>)}
-            </ul>
-            <p>{preview.note}</p>
+            <OverviewProductDemo product={product.visual} />
           </div>
         </div>
         <div className="public-product-copy">
@@ -256,13 +178,18 @@ export function ProductOverview() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="public-overview"
+        ref={atmosphere}
+        className="public-overview public-overview-story"
+        data-overview-motion={motion ? "on" : "off"}
         data-ui-reference="grok-product-overview"
       >
+        <div className="overview-atmosphere" aria-hidden="true"><div /><div /><div /></div>
+        <div className="overview-hero-stage" data-overview-atmosphere="amber">
+          <div className="overview-motion-bar"><Button type="button" variant="ghost" aria-pressed={!motion} onClick={() => setMotion((value) => !value)}>{motion ? "Pause visual effects" : "Resume visual effects"}</Button></div>
         <PublicHero
           eyebrow=""
           title="One AI workspace. Endless possibilities."
-          description="Think, create, learn and get work done with KovaGPT. Explore the models, tools and workspaces designed around the way you use AI."
+          description="Think, create, learn and get things done. Discover a more connected way to work with intelligence."
         >
           <PublicAction to="/">Open KovaGPT</PublicAction>
           <PublicAction to="/features" secondary>
@@ -272,14 +199,14 @@ export function ProductOverview() {
 
         <section
           className="public-workflow-example"
-          data-ui-reference="chatgpt-conversation-example"
+          data-ui-reference="kova-interactive-product-demonstration"
           aria-labelledby="workflow-example-title"
         >
           <aside className="public-example-sidebar">
             <span className="public-example-sidebar-brand">
               <NovaLogo decorative className="h-6 w-6" /> KovaGPT
             </span>
-            <small>Example conversations</small>
+            <small>Try an example</small>
             <div className="public-example-options" role="group" aria-label="Choose an example">
               {examples.map((item, index) => (
                 <Button
@@ -297,42 +224,34 @@ export function ProductOverview() {
           </aside>
           <div className="public-example-main">
             <div className="public-example-toolbar">
-              <h2 id="workflow-example-title">One conversation. Many possibilities.</h2>
+              <h2 id="workflow-example-title">Start with a conversation.</h2>
             </div>
             <div
               id="workflow-example-content"
               className="public-example-conversation"
               aria-live="polite"
             >
-              <p className="public-example-prompt">{example.prompt}</p>
-              <div className="public-example-answer">
-                <p className="public-eyebrow">KovaGPT · Example response</p>
-                <h3>{example.title}</h3>
-                <p>{example.body}</p>
-                <ol>
-                  {example.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </div>
+              <OverviewReplay key={selected} selected={selected} motion={motion} />
             </div>
             <div className="public-example-start">
               <p className="public-example-caption">
-                Illustrative conversation. Select an example to change the sample response.
+                Interactive local examples. Explore the actual response controls, without connecting an account.
               </p>
               <PublicAction to="/">Start your own conversation</PublicAction>
             </div>
           </div>
         </section>
+        </div>
 
         <section className="public-use-cases public-product-suite" aria-labelledby="use-cases-title">
           <div className="public-section-heading">
-            <h2 id="use-cases-title">The KovaGPT platform.</h2>
+            <h2 id="use-cases-title">Ideas in motion.</h2>
             <p>Explore the products and capabilities behind your everyday conversations.</p>
           </div>
           <div className="public-product-grid public-product-story">
             {products.slice(0, 4).map(renderProduct)}
           </div>
+          <div className="overview-gallery-chapter" data-overview-atmosphere="violet">
           <div className="public-gallery-heading">
             <div>
               <h2>Explore even more.</h2>
@@ -360,9 +279,10 @@ export function ProductOverview() {
           <div id="overview-product-gallery" ref={gallery} role="region" aria-label="More KovaGPT products" tabIndex={0} className="public-product-gallery" onScroll={syncChapter}>
             {galleryProducts.map(renderProduct)}
           </div>
+          </div>
         </section>
 
-        <section className="public-overview-features public-organization-suite" aria-labelledby="overview-features-title">
+        <section className="public-overview-features public-organization-suite" data-overview-atmosphere="midnight" aria-labelledby="overview-features-title">
           <div className="public-section-heading">
             <h2 id="overview-features-title">Built for the way organizations work.</h2>
             <p>Explore individual subscriptions, collaborative workplaces and contract-specific enterprise options.</p>
@@ -384,7 +304,7 @@ export function ProductOverview() {
           </div>
         </section>
 
-        <section className="public-plan-band" aria-labelledby="overview-plans-title">
+        <section className="public-plan-band" data-overview-atmosphere="cobalt" aria-labelledby="overview-plans-title">
           <div>
             <h2 id="overview-plans-title">A plan for the way you work.</h2>
             <p>
@@ -395,7 +315,7 @@ export function ProductOverview() {
           <PublicAction to="/pricing">Explore plans</PublicAction>
         </section>
 
-        <section className="public-control-section" aria-labelledby="overview-control-title">
+        <section className="public-control-section" data-overview-atmosphere="sage" aria-labelledby="overview-control-title">
           <div className="public-section-heading">
             <h2 id="overview-control-title">Your work. Your choices.</h2>
             <p>Understand your settings and take a thoughtful approach to every answer.</p>
@@ -425,7 +345,7 @@ export function ProductOverview() {
             </article>
           </div>
         </section>
-        <section className="public-closing" aria-labelledby="overview-closing-title">
+        <section className="public-closing" data-overview-atmosphere="midnight" aria-labelledby="overview-closing-title">
           <h2 id="overview-closing-title">Start with KovaGPT.</h2>
           <PublicAction to="/">Open KovaGPT</PublicAction>
         </section>

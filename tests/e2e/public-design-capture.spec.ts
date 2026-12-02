@@ -2038,9 +2038,9 @@ for (const theme of ["light", "dark"] as const) {
         }
         const choices = main.getByRole("group", { name: "Choose an example" });
         for (const [label, heading] of [
-          ["Write", "Find the thread in your ideas."],
-          ["Learn", "Make room for the next question."],
-          ["Plan", "Give the work a place to start."],
+          ["Write", "Give your idea a voice."],
+          ["Learn", "Make an idea click."],
+          ["Plan", "Make a plan you can use."],
         ] as const) {
           const target = choices.getByRole("button", { name: label, exact: true });
           if (width === 1440) await captureHover(page, "example-" + label, target, capture);
@@ -2056,6 +2056,41 @@ for (const theme of ["light", "dark"] as const) {
             "element",
           );
         }
+        const plot = main.locator('[data-overview-demo="simulation"]');
+        await expect(plot.locator("output")).toHaveText("y = 7");
+        await plot.locator('input[type="range"]').first().fill("3");
+        await expect(plot.locator("output")).toHaveText("y = 10");
+        await capture("interactive-plot", plot, "actual-browser", "element");
+        await activate(plot.getByRole("button", { name: "Reset", exact: true }));
+        await expect(plot.locator("output")).toHaveText("y = 7");
+        const research = main.locator('[data-overview-demo="research"]');
+        await activate(research.locator("summary"));
+        await expect(research.getByRole("link", { name: /KovaGPT documentation/ })).toBeVisible();
+        await capture("source-inspection", research, "actual-browser", "element");
+        await activate(research.getByRole("button", { name: "Try a quiz" }));
+        await research.getByRole("radio", { name: "Photosynthesis", exact: true }).check();
+        await activate(research.getByRole("button", { name: "Check answer" }));
+        await expect(research.getByText("Correct", { exact: true })).toBeVisible();
+        await activate(research.getByRole("button", { name: "Inspect sources" }));
+        const images = main.locator('[data-overview-demo="images"]');
+        await activate(images.getByRole("button", { name: "Watercolor", exact: true }));
+        await expect(images.locator(".overview-image-stage img")).toHaveAttribute("alt", /watercolor/i);
+        const editor = main.locator('[data-overview-demo="document"]');
+        const draft = editor.locator("textarea");
+        const original = await draft.inputValue();
+        await draft.fill(original + "\nBring a notebook.");
+        await activate(editor.getByRole("button", { name: "Compare versions" }));
+        await expect(editor.getByRole("region", { name: "Changes from original" })).toContainText("Bring a notebook.");
+        await capture("editable-draft-comparison", editor, "actual-browser", "element");
+        await activate(editor.getByRole("button", { name: "Apply draft" }));
+        await expect(editor.getByRole("status")).toHaveText("Draft applied in this tab.");
+        await draft.fill("Unapplied edit");
+        await activate(editor.getByRole("button", { name: "Discard changes" }));
+        await expect(draft).toHaveValue(original + "\nBring a notebook.");
+        await activate(main.getByRole("button", { name: "Pause visual effects" }));
+        await expect(main).toHaveAttribute("data-overview-motion", "off");
+        await expect(main.locator(".overview-atmosphere > div").first()).toHaveCSS("animation-name", "none");
+        await activate(main.getByRole("button", { name: "Resume visual effects" }));
         const actions = main.locator("a.public-action");
         const hrefs = await actions.evaluateAll((nodes) =>
           nodes.map((node) => (node as HTMLAnchorElement).getAttribute("href") ?? ""),
@@ -2080,7 +2115,7 @@ for (const theme of ["light", "dark"] as const) {
         const products = main.locator(".public-product-card");
         await expect(products).toHaveCount(8);
         for (const product of await products.all()) {
-          await expect(product.getByText("Illustrative preview", { exact: true })).toBeVisible();
+          await expect(product.locator("[data-overview-demo]")).toBeVisible();
           const name = await product.getAttribute("data-product");
           await capture("product-" + name, product, "actual-browser", "element");
         }

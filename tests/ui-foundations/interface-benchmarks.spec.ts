@@ -129,9 +129,9 @@ for (const width of [320, 390, 768, 1440]) {
       const choices = page.getByRole("group", { name: "Choose an example" });
       const answer = page.locator("#workflow-example-content");
       for (const [label, heading] of [
-        ["Learn", "Make room for the next question."],
-        ["Plan", "Give the work a place to start."],
-        ["Write", "Find the thread in your ideas."],
+        ["Learn", "Make an idea click."],
+        ["Plan", "Make a plan you can use."],
+        ["Write", "Give your idea a voice."],
       ]) {
         await choices.getByRole("button", { name: label, exact: true }).focus();
         await page.keyboard.press("Enter");
