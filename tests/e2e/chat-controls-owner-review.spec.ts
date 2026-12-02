@@ -392,3 +392,58 @@ test("transient history failures retry quietly without a reconnect banner", asyn
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry chat sync", exact: true })).toHaveCount(0);
 });
+
+test("browser sign-in handoff opens the public site in a separate tab", async ({ page }) => {
+  const now = Date.now();
+  const browserReply = (id: string, sessionId: string, expiresAt: number) => ({
+    id,
+    role: "assistant" as const,
+    content: "The site requests sign-in.",
+    activities: [
+      {
+        tool: "browser_interact",
+        label: "Opened example.com",
+        status: "done" as const,
+        browser: {
+          sessionId,
+          observedAt: expiresAt - 300_000,
+          expiresAt,
+          hostname: "example.com",
+          previewPath: `/api/browser/preview/${sessionId}`,
+          requiresSignIn: true,
+          url: "https://example.com/login?device_code=private",
+          tabCount: 1,
+        },
+      },
+    ],
+  });
+  await coreFixture(page, "dark", "free", {
+    preserveStorageOnReload: true,
+    savedMessages: [
+      { id: "browser-prompt-one", role: "user", content: "Open the site in Cloud Browser." },
+      browserReply("browser-active", "00000000-0000-4000-8000-000000000001", now + 180_000),
+      { id: "browser-prompt-two", role: "user", content: "Open it again." },
+      browserReply("browser-expired", "00000000-0000-4000-8000-000000000002", now - 180_000),
+    ],
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const sidebar = await revealSidebar(page);
+  await sidebar
+    .getByRole("button", { name: "Open chat Composer review chat", exact: true })
+    .press("Enter");
+
+  const active = page.locator('[data-message-id="browser-active"]');
+  await expect(active.getByRole("button", { name: "Open cloud browser" })).toBeVisible();
+  const activeLink = active.getByRole("link", { name: "Open example.com in your browser" });
+  await expect(activeLink).toHaveAttribute("href", "https://example.com");
+  await expect(activeLink).toHaveAttribute("target", "_blank");
+  await expect(activeLink).toHaveAttribute("rel", "noopener noreferrer");
+
+  const expired = page.locator('[data-message-id="browser-expired"]');
+  await expect(expired.getByText(/Cloud Browser session has ended/)).toBeVisible();
+  await expect(expired.getByRole("button", { name: "Open cloud browser" })).toHaveCount(0);
+  await expect(
+    expired.getByRole("link", { name: "Open example.com in your browser" }),
+  ).toBeVisible();
+});

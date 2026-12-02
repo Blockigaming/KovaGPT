@@ -15,6 +15,8 @@ import {
   normalizeBrowserActivity,
 } from "@/lib/browser-activity-contract.mjs";
 import { chatBrowserDestination } from "@/lib/chat-browser-policy.mjs";
+import { cloudBrowserOrigin } from "@/lib/cloud-browser-rules.mjs";
+import { cloudBrowserId } from "@/lib/cloud-browser-control";
 import {
   getLiveBrowserActivity,
   subscribeToLiveBrowserActivity,
@@ -78,6 +80,19 @@ function BrowserDestinationCard({ ownerId }: { ownerId: string }) {
   );
 }
 
+function BrowserSignInLink({ destination }: { destination: string }) {
+  return (
+    <a
+      className="mt-2 inline-flex max-w-full items-center gap-2 break-all text-sm font-medium underline underline-offset-4"
+      href={destination}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Open {new URL(destination).hostname} in your browser
+    </a>
+  );
+}
+
 export function ResponseBrowserCard({
   activities,
   ownerId,
@@ -125,12 +140,30 @@ export function ResponseBrowserCard({
 
   if (
     !browser ||
-    !/^[0-9a-f-]{36}$/iu.test(browser.sessionId) ||
-    browser.previewPath !== `/api/browser/preview/${browser.sessionId}` ||
-    !browserActivityIsFresh(browser, now)
+    !cloudBrowserId.test(browser.sessionId) ||
+    browser.previewPath !== `/api/browser/preview/${browser.sessionId}`
   ) {
     return activities?.some((row) => row.tool === "browser_open_request") ? (
       <BrowserDestinationCard ownerId={ownerId} />
+    ) : null;
+  }
+
+  let signInDestination: string | undefined;
+  if (browser.requiresSignIn && browser.hostname) {
+    try {
+      // Use only the validated public site origin. Paths and query parameters
+      // can contain credentials or session state and are never transferred.
+      signInDestination = cloudBrowserOrigin(browser.hostname);
+    } catch {
+      // A malformed or non-public host cannot offer a separate-tab link.
+    }
+  }
+  if (!browserActivityIsFresh(browser, now)) {
+    return signInDestination ? (
+      <div className="my-3 text-sm">
+        <p>The Cloud Browser session has ended. You can still open the site in a separate tab.</p>
+        <BrowserSignInLink destination={signInDestination} />
+      </div>
     ) : null;
   }
 
@@ -138,8 +171,7 @@ export function ResponseBrowserCard({
     <div className="my-3">
       {browser.requiresSignIn ? (
         <p className="mb-2 text-sm" id={handoffDescriptionId}>
-          This page has a sign-in form. Open the cloud browser to review it or continue in your own
-          browser if the site requires a password.
+          This page has a sign-in form. Use your browser to sign in directly on the site.
         </p>
       ) : handoff ? (
         <p className="mb-2 text-sm" id={handoffDescriptionId}>
@@ -158,6 +190,7 @@ export function ResponseBrowserCard({
         <span className="kova-response-browser-action">Open cloud browser</span>
         <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
       </button>
+      {signInDestination && <BrowserSignInLink destination={signInDestination} />}
       {openSession === browser.sessionId && (
         <Suspense fallback={<p role="status">Opening browser…</p>}>
           <CloudBrowserTakeover

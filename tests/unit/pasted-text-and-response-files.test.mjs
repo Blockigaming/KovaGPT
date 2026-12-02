@@ -143,6 +143,8 @@ test("named fences are files; unclosed ones are still being written", () => {
   assert.equal(summarizeCreatedFiles(files), "Created a file");
   assert.equal(summarizeCreatedFiles([]), null);
   assert.equal(fenceFilename('md filename="../../etc/passwd"'), "passwd");
+  assert.equal(fenceFilename('md filename=".."'), "output.txt");
+  assert.equal(fenceFilename(`ts filename="${"a".repeat(200)}.ts"`), `${"a".repeat(157)}.ts`);
   assert.equal(describeFile("notes.md", "markdown", "# Hi").category, "Document");
 });
 
@@ -196,6 +198,8 @@ test("generic named code files use the requested topic and retain their source a
 test("named source files infer conventional, uncommon and custom languages independently of fences", () => {
   const samples = [
     ["Dockerfile", "dockerfile"],
+    [".gitignore", "gitignore"],
+    [".env.example", "dotenv"],
     ["CMakeLists.txt", "cmake"],
     ["transform.fs", "fsharp"],
     ["filter.unknownformat", "unknownformat"],

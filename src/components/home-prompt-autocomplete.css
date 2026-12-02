@@ -1,4 +1,4 @@
-.kova-empty-chat-content:has(> .kova-home-autocomplete) {
+.kova-empty-composer:has(> .kova-home-autocomplete) {
   position: relative;
 }
 .kova-home-autocomplete {
@@ -55,7 +55,8 @@
   }
 }
 @media (width >= 1024px) and (pointer: fine) and (hover: hover) {
-  .kova-empty-chat-content:has(> .kova-home-autocomplete) > .kova-desktop-recent-work {
+  .kova-empty-chat-content:has(.kova-home-autocomplete[data-has-suggestions])
+    > .kova-desktop-recent-work {
     display: none;
   }
 }

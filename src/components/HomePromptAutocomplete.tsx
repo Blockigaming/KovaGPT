@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CornerDownRight } from "@/components/ui/product-icons";
 import type { Conversation } from "@/lib/chat-store";
 import { homePromptSuggestions } from "@/lib/home-prompt-autocomplete.mjs";
@@ -22,6 +22,8 @@ export default function HomePromptAutocomplete({
   const [desktop, setDesktop] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const [fit, setFit] = useState(0);
+  const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
+  const listId = useId();
   type MemoryTitles = { owner: string; titles: { title: string }[] };
   const [memory, setMemory] = useState<MemoryTitles | null>(null);
   useEffect(() => {
@@ -87,12 +89,16 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  const visible = desktop && suggestions.length > 0;
+  const visible = desktop && suggestions.length > 0 && dismissedDraft !== draft;
+  const shown = visible ? suggestions.slice(0, fit) : [];
+  useEffect(() => {
+    if (dismissedDraft !== null && dismissedDraft !== draft) setDismissedDraft(null);
+  }, [dismissedDraft, draft]);
   useEffect(() => {
     const list = listRef.current;
     const home = list?.closest(".kova-empty-chat");
-    const column = list?.parentElement;
-    if (!visible || !list || !home || !column) return;
+    const composer = list?.parentElement;
+    if (!visible || !list || !home || !composer) return;
     const measure = () => {
       const bottom = Math.min(home.getBoundingClientRect().bottom, window.innerHeight);
       const rowHeight = Number.parseFloat(getComputedStyle(list).getPropertyValue("--row-height"));
@@ -101,7 +107,7 @@ export default function HomePromptAutocomplete({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(home);
-    observer.observe(column);
+    observer.observe(composer);
     window.addEventListener("resize", measure);
     home.addEventListener("scroll", measure, { passive: true });
     return () => {
@@ -110,22 +116,64 @@ export default function HomePromptAutocomplete({
       home.removeEventListener("scroll", measure);
     };
   }, [visible]);
+  const hasRows = shown.length > 0;
+  useEffect(() => {
+    const list = listRef.current;
+    const input =
+      list?.parentElement?.querySelector<HTMLTextAreaElement>(".spec400-composer-input");
+    if (!hasRows || !input || !list) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      const buttons = Array.from(list.querySelectorAll("button"));
+      const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === "Escape") {
+        setDismissedDraft(draft);
+        input.focus({ preventScroll: true });
+      } else if (
+        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+        (currentIndex !== -1 || !draft.includes("\n")) &&
+        buttons.length
+      ) {
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const next = currentIndex < 0 ? (step > 0 ? 0 : buttons.length - 1) : currentIndex + step;
+        (buttons[next] ?? input).focus({ preventScroll: true });
+      } else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    input.setAttribute("aria-controls", listId);
+    input.addEventListener("keydown", onKeyDown);
+    list.addEventListener("keydown", onKeyDown);
+    return () => {
+      input.removeAttribute("aria-controls");
+      input.removeEventListener("keydown", onKeyDown);
+      list.removeEventListener("keydown", onKeyDown);
+    };
+  }, [draft, hasRows, listId]);
   if (!visible) return null;
   return (
-    <ul ref={listRef} className="kova-home-autocomplete" aria-label="Prompt suggestions">
-      {suggestions.slice(0, fit).map((suggestion) => (
+    <ul
+      ref={listRef}
+      id={listId}
+      className="kova-home-autocomplete"
+      aria-label="Prompt suggestions"
+      aria-hidden={!hasRows || undefined}
+      data-has-suggestions={hasRows || undefined}
+    >
+      {shown.map((suggestion) => (
         <li key={suggestion}>
           <button
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              onPick(suggestion);
-              requestAnimationFrame(() => {
-                const composer = document.querySelector<HTMLTextAreaElement>(
-                  '.kova-empty-chat textarea[aria-label="Message KovaGPT"]',
+              const input =
+                listRef.current?.parentElement?.querySelector<HTMLTextAreaElement>(
+                  ".spec400-composer-input",
                 );
-                composer?.focus();
-              });
+              setDismissedDraft(suggestion);
+              onPick(suggestion);
+              input?.focus({ preventScroll: true });
             }}
           >
             <span className="kova-home-autocomplete-label">

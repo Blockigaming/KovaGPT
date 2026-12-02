@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildFilePreviewDocument, type ResponseFile } from "@/lib/response-files.mjs";
+import { parseCsv, PREVIEW_LIMITS } from "@/lib/deliverable-content.mjs";
 import { highlightLines } from "@/lib/code-highlight";
 import { downloadResponseFile } from "@/lib/response-file-actions";
 import {
@@ -28,6 +29,10 @@ import {
 import "./response-file-pane.css";
 import "./response-enhanced/response-enhanced.css";
 
+const DefaultMarkdownPreview = lazy(() =>
+  import("./ResponseMarkdown").then((module) => ({ default: module.ResponseMarkdown })),
+);
+
 const GeneratedPdfPreview = lazy(() =>
   import("./generative-ui/GeneratedPdfPreview").then((module) => ({
     default: module.GeneratedPdfPreview,
@@ -35,6 +40,53 @@ const GeneratedPdfPreview = lazy(() =>
 );
 
 type View = "preview" | "code";
+const TABLE_LIMITS = { ...PREVIEW_LIMITS, csvRows: 200, csvColumns: 40, cellChars: 500 };
+
+function DelimitedFilePreview({ file }: { file: ResponseFile }) {
+  const table = useMemo(
+    () => parseCsv(file.content, TABLE_LIMITS, file.language === "tsv" ? "\t" : undefined),
+    [file.content, file.language],
+  );
+  const columns = Math.max(table.headers.length, ...table.rows.map((row) => row.length));
+  return (
+    <div
+      className="kova-file-pane-document"
+      tabIndex={0}
+      aria-label={`Data preview of ${file.name}`}
+    >
+      {table.truncated && (
+        <p>Showing the first {TABLE_LIMITS.csvRows} rows. Download for the full file.</p>
+      )}
+      {table.malformed > 0 && (
+        <p>Some rows have different columns. Open Code to inspect the original data.</p>
+      )}
+      {columns > 0 ? (
+        <table className="kova-file-pane-table">
+          <thead>
+            <tr>
+              {Array.from({ length: columns }, (_, index) => (
+                <th key={index} scope="col">
+                  {table.headers[index] || `Column ${index + 1}`}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, index) => (
+              <tr key={index}>
+                {Array.from({ length: columns }, (_, column) => (
+                  <td key={column}>{row[column] ?? ""}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>No data rows could be read. Open Code to inspect the original file.</p>
+      )}
+    </div>
+  );
+}
 
 // Kept local (not shared with the chat bundle) so opening the pane adds no shared chunk.
 function paneIcon(file: ResponseFile) {
@@ -59,11 +111,11 @@ export function FilePreviewPane({
 }: {
   file: ResponseFile;
   onClose: () => void;
-  /** Supplied by the chat when available; Markdown otherwise opens as source. */
+  /** The chat can supply an existing Markdown renderer. */
   renderMarkdown?: (text: string) => ReactNode;
 }) {
   const markdownPreview = ["markdown", "docx", "pptx", "xlsx"].includes(file.language);
-  const previewable = file.preview && (!markdownPreview || Boolean(renderMarkdown));
+  const previewable = file.preview;
   const [view, setView] = useState<View>(previewable ? "preview" : "code");
   const [fullscreen, setFullscreen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>("idle");
@@ -281,9 +333,17 @@ export function FilePreviewPane({
               />
             </Suspense>
           </div>
-        ) : view === "preview" && markdownPreview && renderMarkdown ? (
+        ) : view === "preview" && (file.language === "csv" || file.language === "tsv") ? (
+          <DelimitedFilePreview file={file} />
+        ) : view === "preview" && markdownPreview ? (
           <div className="kova-file-pane-document prose-chat" tabIndex={0}>
-            {renderMarkdown?.(file.content)}
+            {renderMarkdown ? (
+              renderMarkdown(file.content)
+            ) : (
+              <Suspense fallback={<p role="status">Preparing document preview…</p>}>
+                <DefaultMarkdownPreview boxLongProse={false}>{file.content}</DefaultMarkdownPreview>
+              </Suspense>
+            )}
           </div>
         ) : (
           <pre

@@ -62,6 +62,8 @@ export type NormalizedChatPayload = {
   user?: ChatUserContext;
   timezone?: string;
   locale?: string;
+  visualAccent?: string;
+  visualAccentSecondary?: string;
   chatId?: string;
   memoryStartIndex?: number;
   historyOffset?: number;

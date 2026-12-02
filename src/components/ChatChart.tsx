@@ -1,6 +1,6 @@
 import { FINANCIAL_SPECIALTIES } from "./specialty-chart-data";
 import { useId, useMemo, useRef, useState } from "react";
-import { BarChart3, Copy, Download, Pin, PinOff, Table2 } from "lucide-react";
+import { Copy, Download, Pin, PinOff, RotateCcw, Table2 } from "lucide-react";
 import { serializeChartSvg } from "@/lib/chart-svg-export";
 import { safeResponseFilename } from "@/lib/response-files.mjs";
 import { useLayout } from "@/hooks/use-mobile";
@@ -205,6 +205,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     spec.type === "scatter" && !numericX ? "line" : spec.type,
   );
   const [table, setTable] = useState(false);
+  const [tableQuery, setTableQuery] = useState("");
   const [hidden, setHidden] = useState<string[]>([]);
   const [rangeStart, setRangeStart] = useState(0);
   const [rangeEnd, setRangeEnd] = useState<number>();
@@ -240,12 +241,27 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     ].includes(type) && keys.length > 1;
   const selected = keys.filter((key) => !hidden.includes(key));
   const activeKeys = toggleable && selected.length ? selected : keys;
+  const originalType = spec.type === "scatter" && !numericX ? "line" : spec.type;
   const seriesColor = (key: string) => colors[keys.indexOf(key) % colors.length];
   // Picture-in-picture: the chart floats in a corner while the chat scrolls, then returns.
   const [pinned, setPinned] = useState(false);
   const chartTypeId = useId();
   const paletteId = useId();
   const [palette, setPalette] = useState<ChartPalette>("original");
+  const resettable =
+    type !== originalType ||
+    palette !== "original" ||
+    hidden.length > 0 ||
+    start > 0 ||
+    end < spec.data.length - 1 ||
+    tableQuery !== "";
+  const tableColumns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
+  const query = tableQuery.trim().toLocaleLowerCase();
+  const tableRows = query
+    ? plotSpec.data.filter((row) =>
+        Object.values(row).some((value) => String(value).toLocaleLowerCase().includes(query)),
+      )
+    : plotSpec.data;
   const colors =
     palette === "original"
       ? spec.colors?.length
@@ -474,6 +490,24 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
           >
             <Download className="h-4 w-4" /> CSV
           </button>
+          {resettable && (
+            <button
+              type="button"
+              onClick={() => {
+                setType(originalType);
+                setPalette("original");
+                setHidden([]);
+                setRangeStart(0);
+                setRangeEnd(undefined);
+                setTableQuery("");
+              }}
+              aria-label="Reset chart"
+              title="Reset chart"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 hover:bg-accent"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
           {type !== "heatmap" && (extra || !noCompatibleSeries) && (
             <button
               type="button"
@@ -830,11 +864,20 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         )}
         {(table || (!extra && noCompatibleSeries) || type === "sankey") && (
           <div className="mt-3 overflow-x-auto">
+            <label className="mb-2 grid w-full max-w-64 gap-1 text-sm">
+              Filter chart data
+              <input
+                type="search"
+                value={tableQuery}
+                onChange={(event) => setTableQuery(event.target.value)}
+                className="min-h-10 min-w-0 rounded-md bg-muted px-2 outline-ring"
+              />
+            </label>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Data used in {spec.title ?? "chart"}</caption>
               <thead>
                 <tr>
-                  {Object.keys(spec.data[0] ?? {}).map((column) => (
+                  {tableColumns.map((column) => (
                     <th key={column} scope="col" className="border-b px-2 py-2 font-medium">
                       {column}
                     </th>
@@ -842,9 +885,9 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 </tr>
               </thead>
               <tbody>
-                {spec.data.map((row, index) => (
+                {tableRows.map((row, index) => (
                   <tr key={index} tabIndex={0} className="focus-within:bg-accent hover:bg-muted/50">
-                    {Object.keys(spec.data[0] ?? {}).map((column) => (
+                    {tableColumns.map((column) => (
                       <td key={column} className="border-b px-2 py-2">
                         {row[column]}
                       </td>
@@ -853,12 +896,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 ))}
               </tbody>
             </table>
+            {!tableRows.length && (
+              <p role="status" className="mt-2 text-sm">
+                No matching rows.
+              </p>
+            )}
           </div>
         )}
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <BarChart3 className="h-3.5 w-3.5" /> Generated only from the structured data in this
-          response.
-        </p>
       </figure>
     </>
   );

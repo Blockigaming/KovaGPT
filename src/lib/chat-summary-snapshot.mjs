@@ -420,7 +420,13 @@ export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, o
   }
   return {
     voice: voice || undefined,
+    ...(/^#[0-9a-f]{6}$/i.test(settings.interfaceAccent ?? "")
+      ? { visualAccent: settings.interfaceAccent }
+      : {}),
     ...(timezone ? { timezone } : {}),
+    ...(/^#[0-9a-f]{6}$/i.test(settings.interfaceAccentSecondary ?? "")
+      ? { visualAccentSecondary: settings.interfaceAccentSecondary }
+      : {}),
     user: withResponsePresentation(
       chatRequestProfile(webSearch === undefined ? settings : { ...settings, webSearch }),
       settings,

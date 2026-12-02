@@ -1,3 +1,5 @@
+import { ProjectChart } from "./ProjectCharts";
+import { isProjectChart } from "./project-chart-data";
 import { useLayout } from "@/hooks/use-mobile";
 import { Figure, mark, scale, WIDTH } from "./SpecialtyChartFigure";
 import { LayoutChart, isLayoutType } from "./LayoutCharts";
@@ -963,6 +965,7 @@ function CartesianSpecialty({ spec, colors }: Props) {
 export function SpecialtyChart(props: Props) {
   const { type } = props.spec;
   const content = useMemo(() => {
+    if (isProjectChart(type)) return <ProjectChart {...props} />;
     if (isLayoutType(type)) return <LayoutChart {...props} />;
     if (INTERVAL_TYPES.includes(type)) return <IntervalComparison {...props} />;
     if (RADIAL_TYPES.includes(type)) return <RadialComposition {...props} />;

@@ -95,6 +95,8 @@ export function chatRequestUser(
   user?: Record<string, unknown>;
   personality?: string;
   timezone?: string;
+  visualAccent?: string;
+  visualAccentSecondary?: string;
 }>;
 
 export { completedChatReply } from "./response-followups.mjs";

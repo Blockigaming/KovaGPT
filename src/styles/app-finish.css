@@ -1583,15 +1583,18 @@
   font-size: 0.875rem;
 }
 :root {
-  --kova-default-reading-accent: #245eaf;
-  --kova-reading-accent: var(--kova-message-accent, var(--kova-default-reading-accent));
+  --kova-reading-accent: var(--kova-reading-accent-light, #245eaf);
 }
 :root.dark {
-  --kova-default-reading-accent: #7cc4ff;
+  --kova-reading-accent: var(--kova-reading-accent-dark, #7cc4ff);
+}
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  :root.dark {
+    --kova-reading-accent: var(--kova-reading-accent-phone-dark, #7cc4ff);
+  }
 }
 .prose-chat strong.kova-response-emphasis {
   color: var(--kova-reading-accent);
-  font-weight: inherit;
 }
 @media (max-width: 1023px), (max-height: 679px) {
   .spec400-recent-work li:nth-child(n + 3) {

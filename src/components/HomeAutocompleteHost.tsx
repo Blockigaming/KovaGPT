@@ -4,7 +4,7 @@ import type { Conversation } from "@/lib/chat-store";
 
 const HomePromptAutocomplete = lazy(() => import("./HomePromptAutocomplete"));
 
-/** Renders prompt suggestions at the end of the empty-chat home column once the user types. */
+/** Renders prompt suggestions directly below the empty-chat composer once the user types. */
 export default function HomeAutocompleteHost({
   anchor,
   owner,
@@ -23,7 +23,7 @@ export default function HomeAutocompleteHost({
   const [host, setHost] = useState<Element | null>(null);
   const active = Boolean(draft.trim());
   useEffect(() => {
-    setHost(active ? (anchor.current?.closest(".kova-empty-chat-content") ?? null) : null);
+    setHost(active ? (anchor.current?.closest(".kova-empty-composer") ?? null) : null);
   }, [active, anchor]);
   if (!host) return null;
   return createPortal(

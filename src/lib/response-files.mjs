@@ -11,19 +11,22 @@ export function safeResponseFilename(value) {
   const name = String(value ?? "")
     .split(/[\\/]/)
     .pop();
-  return (
-    Array.from(name ?? "")
-      .filter(
-        (character) =>
-          character.charCodeAt(0) >= 32 &&
-          character.charCodeAt(0) !== 127 &&
-          !'<>:"|?*'.includes(character),
-      )
-      .join("")
-      .replace(/^\.+/, "")
-      .trim()
-      .slice(0, 160) || "output.txt"
-  );
+  const cleaned = Array.from(name ?? "")
+    .filter(
+      (character) =>
+        character.charCodeAt(0) >= 32 &&
+        character.charCodeAt(0) !== 127 &&
+        !'<>:"|?*'.includes(character),
+    )
+    .join("")
+    .trim()
+    .replace(/^\.{2,}/u, "")
+    .replace(/[. ]+$/u, "");
+  if (!cleaned) return "output.txt";
+  // Keep conventional dotfiles and the suffix of long names.
+  if (cleaned.length <= 160) return cleaned;
+  const suffix = /\.[a-z0-9]{1,24}$/iu.exec(cleaned)?.[0] ?? "";
+  return cleaned.slice(0, 160 - suffix.length).trimEnd() + suffix;
 }
 
 /** Filename named on a fence's opening line, if any. */
@@ -78,6 +81,10 @@ const BASENAME_LANGUAGE = {
   Jenkinsfile: "groovy",
   Vagrantfile: "ruby",
   Procfile: "text",
+  ".gitignore": "gitignore",
+  ".gitattributes": "gitattributes",
+  ".env": "dotenv",
+  ".editorconfig": "ini",
 };
 
 const EXTENSION_LANGUAGE = {
@@ -226,6 +233,7 @@ const MIME = {
   javascript: "text/javascript",
   json: "application/json",
   csv: "text/csv",
+  tsv: "text/tab-separated-values",
   xml: "application/xml",
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -257,7 +265,7 @@ export function describeFile(name, fenceLanguage, content, complete = true, requ
     else if (subject) name = safeResponseFilename(subject.slice(0, 90) + generic[1]);
   }
   const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? "";
-  const basename = name.split(".")[0];
+  const basename = /^\.?[^.]+/u.exec(name)?.[0] ?? name;
   const language =
     (Object.hasOwn(BASENAME_LANGUAGE, basename) ? BASENAME_LANGUAGE[basename] : undefined) ??
     (Object.hasOwn(EXTENSION_LANGUAGE, extension) ? EXTENSION_LANGUAGE[extension] : undefined) ??
@@ -276,7 +284,7 @@ export function describeFile(name, fenceLanguage, content, complete = true, requ
   const preview =
     language === "pdf" ||
     (Boolean(content.trim()) &&
-      ["html", "svg", "markdown", "docx", "pptx", "xlsx"].includes(language));
+      ["html", "svg", "markdown", "docx", "pptx", "xlsx", "csv", "tsv"].includes(language));
   const stem =
     name
       .replace(/\.[^.]+$/u, "")

@@ -209,3 +209,59 @@ test("conversion funnels accept ordered cohorts and reject increasing stage coun
   assert.deepEqual(spec?.keys, ["count"]);
   assert.equal(parseCatalogChart("conversion-funnel", [...data].reverse()), null);
 });
+
+test("PERT and critical path charts compute dependency order and critical slack", async () => {
+  const { projectSchedule } = await import("../../src/components/project-chart-data.ts");
+  const data = [
+    { id: "delivery", name: "Delivery", duration: 1, dependsOn: "review|build" },
+    { id: "review", name: "Review", duration: 2, dependsOn: "design" },
+    { id: "design", name: "Design", duration: 2 },
+    { id: "build", name: "Build", duration: 4, dependsOn: "design" },
+  ];
+  const spec = parseChartSpec(JSON.stringify({ type: "critical-path", data }));
+  assert.ok(spec);
+  const schedule = projectSchedule(spec);
+  assert.equal(schedule.duration, 7);
+  assert.deepEqual(
+    schedule.tasks.map(({ id, start, slack, critical }) => [id, start, slack, critical]),
+    [
+      ["design", 0, 0, true],
+      ["review", 2, 2, false],
+      ["build", 2, 0, true],
+      ["delivery", 6, 0, true],
+    ],
+  );
+  assert.equal(
+    parseChartSpec(
+      JSON.stringify({
+        type: "critical-path",
+        data: data.map((row) => (row.id === "design" ? { ...row, dependsOn: "delivery" } : row)),
+      }),
+    ),
+    null,
+  );
+  const pert = parseChartSpec(
+    JSON.stringify({
+      type: "pert",
+      data: [{ id: "build", name: "Build", optimistic: 2, likely: 3, pessimistic: 10 }],
+    }),
+  );
+  assert.equal(projectSchedule(pert).duration, 4);
+});
+
+test("customer journey charts preserve ordered stage scores", async () => {
+  const { journeyStages } = await import("../../src/components/project-chart-data.ts");
+  const spec = parseChartSpec(
+    JSON.stringify({
+      type: "customer-journey",
+      data: [
+        { name: "Explore", value: 2 },
+        { name: "Try", value: 4, details: "Compare options" },
+      ],
+    }),
+  );
+  assert.deepEqual(journeyStages(spec), [
+    { name: "Explore", score: 2, details: "" },
+    { name: "Try", score: 4, details: "Compare options" },
+  ]);
+});

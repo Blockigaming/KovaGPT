@@ -48,6 +48,7 @@ export type ChatImageActions = {
   scope: string;
   temporary: boolean;
   prepareAdd: () => ChatImageAttachmentHandler;
+  prepareComment?: () => { attach: ChatImageAttachmentHandler; appendText: (text: string) => void };
 };
 const ImageAnnotation = lazy(() =>
   import("./ImageAnnotation").then(({ ImageAnnotation }) => ({ default: ImageAnnotation })),
@@ -458,7 +459,13 @@ export function ChatImage({
           </button>
           {annotating && (
             <Suspense fallback={<p role="status">Loading annotation tools…</p>}>
-              <ImageAnnotation key={marker} src={src} alt={alt} />
+              <ImageAnnotation
+                key={marker}
+                src={src}
+                alt={alt}
+                prepareComment={actions?.prepareComment}
+                onCommentAdded={() => setPreviewMarker(null)}
+              />
             </Suspense>
           )}
           <div

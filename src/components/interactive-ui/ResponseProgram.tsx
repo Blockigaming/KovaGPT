@@ -6,7 +6,13 @@ import {
   type VisualProgramBlock,
 } from "@/lib/interactive-ui.mjs";
 
-import { canvasRenderer, drawCommands, webglRenderer } from "./program-drawing";
+import {
+  canvasRenderer,
+  drawCommands,
+  programPalette,
+  programColor,
+  webglRenderer,
+} from "./program-drawing";
 
 type Values = Record<string, number>;
 type Action = VisualProgramBlock["actions"][number];
@@ -48,7 +54,19 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
     };
   }, [renderer, fallback]);
 
-  useEffect(() => engine.current?.draw(commands), [commands]);
+  useEffect(() => {
+    if (renderer === "svg" || fallback) return;
+    let palette = programPalette();
+    engine.current?.draw(commands, palette);
+    const observer = new MutationObserver(() => {
+      const next = programPalette();
+      if (next[0] === palette[0] && next[1] === palette[1]) return;
+      palette = next;
+      engine.current?.draw(commands, palette);
+    });
+    observer.observe(document.documentElement, { attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, [commands, fallback, renderer]);
 
   if (renderer !== "svg" && !fallback) {
     return (
@@ -71,7 +89,10 @@ function ProgramDrawing({ block, values }: { block: VisualProgramBlock; values: 
       className="block h-auto max-h-[480px] w-full"
     >
       {commands.map((command, index) => {
-        const color = command.color ?? "var(--primary)";
+        const color = programColor(command, [
+          "var(--kova-message-accent, #3b82f6)",
+          "var(--kova-message-accent-secondary, #f97316)",
+        ]);
         const title = <title>{command.label}</title>;
         if (command.kind === "circle") {
           return (

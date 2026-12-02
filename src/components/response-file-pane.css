@@ -237,3 +237,23 @@
     width: 32px;
   }
 }
+
+.kova-file-pane-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 13px;
+}
+.kova-file-pane-table th,
+.kova-file-pane-table td {
+  max-width: 40ch;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kova-file-pane-table th {
+  background: var(--muted);
+}

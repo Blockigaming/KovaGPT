@@ -19,7 +19,7 @@ import { TaskCreatedBubble } from "./TaskCreatedBubble";
 import { ChatTextAttachment } from "./ChatTextAttachment";
 import { HistoricalLibraryAttachment } from "./HistoricalLibraryAttachment";
 import { ChatImage, type ChatImageActions } from "./ChatImage";
-import { prepareChatImageAttachment } from "@/lib/chat-image-actions";
+import { prepareChatComposer, prepareChatImageAttachment } from "@/lib/chat-image-actions";
 import type { ResultDescriptor } from "./ArtifactEditor";
 import { splitGenerativeContent, type GenerativeWidget } from "@/lib/generative-ui.mjs";
 import { GenerativeCanvas } from "./generative-ui/GenerativeCanvas";
@@ -266,6 +266,7 @@ function ChatMessageInner({
             scope: JSON.stringify([principal, chatId, message.id]),
             temporary,
             prepareAdd: () => prepareChatImageAttachment(principal, chatId),
+            prepareComment: () => prepareChatComposer(principal, chatId),
           }
         : undefined,
     [chatId, isSignedIn, message.id, principal, principalResolved, temporary, userKey],

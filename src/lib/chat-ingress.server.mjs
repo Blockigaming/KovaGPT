@@ -426,6 +426,13 @@ export function normalizeChatPayload(value) {
   if (user !== undefined) payload.user = user;
   if (timezone !== undefined) payload.timezone = timezone;
   if (locale !== undefined) payload.locale = locale;
+  if (typeof value.visualAccent === "string" && /^#[0-9a-f]{6}$/i.test(value.visualAccent))
+    payload.visualAccent = value.visualAccent;
+  if (
+    typeof value.visualAccentSecondary === "string" &&
+    /^#[0-9a-f]{6}$/i.test(value.visualAccentSecondary)
+  )
+    payload.visualAccentSecondary = value.visualAccentSecondary;
   if (chatId !== undefined) payload.chatId = chatId;
   if (memoryStartIndex !== undefined) payload.memoryStartIndex = memoryStartIndex;
   if (value.historyOffset !== undefined) payload.historyOffset = historyOffset;

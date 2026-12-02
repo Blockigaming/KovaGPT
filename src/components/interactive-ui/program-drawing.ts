@@ -1,7 +1,7 @@
 import { evaluateInteractiveCalculation, type VisualProgramBlock } from "@/lib/interactive-ui.mjs";
 
 type Point = [number, number];
-type Paint = { label: string; color?: string } & (
+type Paint = { label: string; color?: string; palette: 0 | 1 } & (
   | { kind: "circle"; x: number; y: number; r: number }
   | { kind: "rectangle"; x: number; y: number; width: number; height: number }
   | { kind: "lines"; paths: Point[][] }
@@ -13,9 +13,13 @@ export function drawCommands(block: VisualProgramBlock, values: Record<string, n
     return result !== null && Math.abs(result) <= 100_000 ? result : null;
   };
   const commands: Paint[] = [];
-  for (const mark of block.marks) {
+  for (const [index, mark] of block.marks.entries()) {
     if (mark.when && !evaluateInteractiveCalculation(mark.when, values)) continue;
-    const style = { color: mark.color, label: mark.label };
+    const style = {
+      color: mark.color,
+      label: mark.label,
+      palette: index % 2 ? (1 as const) : (0 as const),
+    };
     if (mark.kind === "plot") {
       const paths: Point[][] = [];
       let path: Point[] = [];
@@ -62,18 +66,34 @@ export function drawCommands(block: VisualProgramBlock, values: Record<string, n
   return commands;
 }
 
-const defaultColor = "#397fda";
+const defaultColors = ["#3b82f6", "#f97316"] as const;
+
+export function programColor(command: Paint, palette: readonly [string, string]) {
+  return command.color ?? palette[command.palette];
+}
+
+export function programPalette(): [string, string] {
+  const style = document.documentElement.style;
+  const read = (token: string, fallback: string) => {
+    const accent = style.getPropertyValue(token).trim();
+    return /^#[0-9a-f]{6}$/i.test(accent) ? accent : fallback;
+  };
+  return [
+    read("--kova-message-accent", defaultColors[0]),
+    read("--kova-message-accent-secondary", defaultColors[1]),
+  ];
+}
 
 export function canvasRenderer(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("2d");
   if (!context) return null;
   return {
     clear: () => context.clearRect(0, 0, canvas.width, canvas.height),
-    draw(commands: Paint[]) {
+    draw(commands: Paint[], palette: [string, string]) {
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.lineWidth = 2;
       for (const command of commands) {
-        context.fillStyle = context.strokeStyle = command.color ?? defaultColor;
+        context.fillStyle = context.strokeStyle = programColor(command, palette);
         if (command.kind === "circle") {
           context.beginPath();
           context.arc(command.x, command.y, command.r, 0, Math.PI * 2);
@@ -148,7 +168,7 @@ export function webglRenderer(canvas: HTMLCanvasElement) {
 
   return {
     clear,
-    draw(commands: Paint[]) {
+    draw(commands: Paint[], palette: [string, string]) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -162,7 +182,7 @@ export function webglRenderer(canvas: HTMLCanvasElement) {
         gl.drawArrays(mode, 0, points.length);
       };
       for (const command of commands) {
-        const hex = command.color ?? defaultColor;
+        const hex = programColor(command, palette);
         const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
         gl.uniform3fv(ink, rgb);
         if (command.kind === "circle") {

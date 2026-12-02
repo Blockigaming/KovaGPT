@@ -1,7 +1,9 @@
 import { useEffect, useId, useState, type ReactNode, type PointerEvent } from "react";
 
 import {
+  chatImageFile,
   cutOutChatImage,
+  type ChatImageAttachmentHandler,
   downloadEditedChatImage,
   type ImageEditPoint,
   type ImageEditStroke,
@@ -15,7 +17,17 @@ function strokePath(points: Point[]) {
 }
 type Note = Point & { text: string };
 
-export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
+export function ImageAnnotation({
+  src,
+  alt,
+  prepareComment,
+  onCommentAdded,
+}: {
+  src: string;
+  alt: string;
+  prepareComment?: () => { attach: ChatImageAttachmentHandler; appendText: (text: string) => void };
+  onCommentAdded?: () => void;
+}) {
   const [mode, setMode] = useState<"draw" | "erase" | "comment">("draw");
   const [paths, setPaths] = useState<ImageEditStroke[]>([]);
   const [undone, setUndone] = useState<ImageEditStroke[]>([]);
@@ -27,6 +39,7 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
   const [error, setError] = useState("");
   const [tolerance, setTolerance] = useState(42);
   const [removing, setRemoving] = useState(false);
+  const [addingComments, setAddingComments] = useState(false);
   const [cutout, setCutout] = useState<{ blob: Blob; url: string } | null>(null);
   useEffect(
     () => () => {
@@ -338,6 +351,43 @@ export function ImageAnnotation({ src, alt }: { src: string; alt: string }) {
             Add comment
           </button>
         </form>
+      )}
+      {notes.length > 0 && prepareComment && (
+        <button
+          type="button"
+          className="kova-preview-action justify-self-start"
+          disabled={addingComments}
+          onClick={async (event) => {
+            const button = event.currentTarget;
+            const allowed = () => button.isConnected;
+            setAddingComments(true);
+            setError("");
+            try {
+              const composer = prepareComment();
+              const file = await chatImageFile(src, allowed);
+              await composer.attach(file, allowed);
+              if (allowed()) {
+                composer.appendText(
+                  [
+                    "Comments on the attached image (positions measured from the upper left):",
+                    ...notes.map(
+                      ({ x, y, text }, index) =>
+                        `${index + 1}. At ${Math.round(x)}% across, ${Math.round(y)}% down: ${text}`,
+                    ),
+                  ].join("\n"),
+                );
+                onCommentAdded?.();
+              }
+            } catch (cause) {
+              if (allowed())
+                setError(cause instanceof Error ? cause.message : "Could not add image comments.");
+            } finally {
+              if (allowed()) setAddingComments(false);
+            }
+          }}
+        >
+          {addingComments ? "Adding comments…" : "Add image and comments to message"}
+        </button>
       )}
       {notes.length > 0 && (
         <ol className="list-decimal pl-6 text-sm">
