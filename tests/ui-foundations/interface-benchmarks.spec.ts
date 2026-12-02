@@ -264,7 +264,40 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
       await expect(main.getByRole("heading", { name: "Safety by design" })).toBeVisible();
       await expect(main.getByRole("heading", { name: "Privacy and user control" })).toBeVisible();
+      await expect(main.locator(".about-intro .about-kicker")).toHaveText("Our Company");
       await expect(main.locator(".about-publication")).toHaveCount(3);
+      const cards = main.locator(".about-principle-grid article, .about-publication");
+      await expect(cards).toHaveCount(5);
+      for (const card of await cards.all()) {
+        await expect(card).toHaveCSS("border-top-width", "0px");
+        await expect(card).toHaveCSS("border-radius", width < 768 ? "18px" : "20px");
+        await expect(card).toHaveCSS("box-shadow", "none");
+      }
+      const colors = await cards.evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).backgroundColor),
+      );
+      expect(new Set(colors).size).toBe(1);
+      expect(colors[0]).not.toBe("rgba(0, 0, 0, 0)");
+      const images = main.locator("img");
+      await expect(images).toHaveCount(3);
+      const sources = await images.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("src")),
+      );
+      expect(new Set(sources).size).toBe(3);
+      for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((node: HTMLImageElement) =>
+          node.complete && node.naturalWidth > 0,
+        )).toBe(true);
+      }
+      if (width >= 768) {
+        for (const section of [".about-vision", ".about-structure"]) {
+          const art = (await main.locator(section + " img").boundingBox())!;
+          const copy = (await main.locator(section + " .about-editorial-copy").boundingBox())!;
+          expect(Math.abs(art.width - copy.width)).toBeLessThan(2);
+          expect(art.x + art.width <= copy.x + 1 || copy.x + copy.width <= art.x + 1).toBe(true);
+        }
+      }
       await expect(main.locator("a")).toHaveCount(16);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
       await page.screenshot({ path: info.outputPath("about.png"), fullPage: true });

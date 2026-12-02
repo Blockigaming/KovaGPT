@@ -9,16 +9,16 @@ export function AboutPage() {
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="public-about">
         <section className="about-intro" aria-labelledby="about-title">
-          <p className="about-kicker">Company</p>
+          <p className="about-kicker">Our Company</p>
           <h1 id="about-title">About</h1>
           <p className="about-lead">
             KovaGPT is an independent AI product. Our mission is to make artificial intelligence
             accessible, useful and responsible for the long-term benefit of humanity.
           </p>
         </section>
-        <section className="about-editorial" aria-labelledby="about-vision">
-          <h2 id="about-vision">Our vision for the future of AI</h2>
-          <div>
+        <section className="about-editorial about-vision" aria-labelledby="about-vision">
+          <div className="about-editorial-copy">
+            <h2 id="about-vision">Our vision for the future of AI</h2>
             <p>
               We believe AI should expand what people can learn, create and accomplish. As these
               systems become more capable, their development should be guided by human wellbeing,
@@ -27,18 +27,38 @@ export function AboutPage() {
             <p>
               We aim to make progress responsibly, with meaningful safeguards, honest communication
               about limitations and human oversight when decisions have important consequences.
+              Our responsibilities extend to the people and communities affected by our products.
             </p>
             <div className="about-actions">
               <PublicAction to="/mission">Our mission</PublicAction>
               <PublicAction to="/charter" secondary>Our charter</PublicAction>
             </div>
           </div>
+          <img
+            className="about-editorial-art about-vision-art"
+            src="/images/about/vision.webp"
+            alt="Watercolor mountain forms in soft blue, gold and rose."
+            width={512}
+            height={580}
+            decoding="async"
+          />
         </section>
         <section className="about-statement" aria-labelledby="about-long-term">
-          <h2 id="about-long-term">
-            The future of intelligence should be shaped by the people it serves.
-          </h2>
-          <p>Useful innovation. Responsible development. Lasting human benefit.</p>
+          <div className="about-statement-copy">
+            <h2 id="about-long-term">
+              The future of intelligence should be shaped by the people it serves.
+            </h2>
+            <p>Useful innovation. Responsible development. Lasting human benefit.</p>
+          </div>
+          <img
+            className="about-statement-art"
+            src="/images/about/future.webp"
+            alt="Luminous rose and gold forms flowing into blue shadows."
+            width={503}
+            height={77}
+            loading="lazy"
+            decoding="async"
+          />
         </section>
         <section className="about-principles" aria-labelledby="about-responsibility">
           <h2 id="about-responsibility">Building with responsibility</h2>
@@ -90,20 +110,26 @@ export function AboutPage() {
           </div>
           <PublicAction to="/company/news" secondary>Read more</PublicAction>
         </section>
-        <section className="about-editorial" aria-labelledby="about-structure">
-          <h2 id="about-structure">Our structure</h2>
-          <div>
+        <section className="about-editorial about-structure" aria-labelledby="about-structure">
+          <img
+            className="about-editorial-art about-structure-art"
+            src="/images/about/structure.webp"
+            alt="A sweeping abstract blue wave with a luminous golden center."
+            width={221}
+            height={96}
+            loading="lazy"
+            decoding="async"
+          />
+          <div className="about-editorial-copy">
+            <h2 id="about-structure">Our structure</h2>
             <p>
-              Founded on December 31, 2025, KovaGPT is an independent product that brings AI tools
-              together in one workspace. We develop our application and use external technology
-              providers where appropriate.
-            </p>
-            <p>
-              We believe our responsibilities extend beyond the immediate usefulness of our products
-              to the people and communities affected by them.
+              Founded on December 31, 2025, KovaGPT is an independent AI product. We develop our
+              application and work with external technology providers where appropriate.
             </p>
             <div className="about-actions">
-              <PublicAction to="/our-structure" secondary>Our structure</PublicAction>
+              <PublicAction to="/our-structure" secondary>
+                Our structure
+              </PublicAction>
             </div>
           </div>
         </section>

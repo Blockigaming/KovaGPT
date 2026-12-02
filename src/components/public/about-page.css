@@ -193,3 +193,107 @@
 @media (prefers-reduced-motion: reduce) {
   [data-public-shell] .public-about * { transition: none; animation: none; }
 }
+
+/* Restrained Kova surfaces and alternating editorial artwork, scoped to About. */
+[data-public-shell] .public-about .about-vision,
+[data-public-shell] .public-about .about-structure {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+}
+[data-public-shell] .public-about .about-editorial-copy {
+  gap: 24px;
+}
+[data-public-shell] .public-about .about-editorial-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 20px;
+  background: var(--muted);
+}
+[data-public-shell] .public-about .about-vision-art {
+  object-position: center 50%;
+}
+[data-public-shell] .public-about .about-structure-art {
+  aspect-ratio: 2 / 1;
+  object-position: center;
+}
+[data-public-shell] .public-about .about-statement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--muted);
+  color: var(--foreground);
+  text-align: center;
+}
+[data-public-shell] .public-about .about-statement-copy {
+  padding: clamp(36px, 5vw, 72px) clamp(24px, 4vw, 56px);
+}
+[data-public-shell] .public-about .about-statement h2 {
+  font-size: clamp(31px, 4vw, 55px);
+  max-width: 850px;
+}
+[data-public-shell] .public-about .about-statement p {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+[data-public-shell] .public-about .about-statement-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 1;
+  object-fit: cover;
+}
+[data-public-shell] .public-about .about-principle-grid,
+[data-public-shell] .public-about .about-publication-grid {
+  gap: 16px;
+  align-items: stretch;
+}
+[data-public-shell] .public-about .about-principle-grid article,
+[data-public-shell] .public-about .about-publication {
+  min-width: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--muted);
+  padding: clamp(24px, 3vw, 36px);
+  box-shadow: none;
+}
+[data-public-shell] .public-about .about-principle-grid article .about-actions {
+  margin-top: auto;
+}
+[data-public-shell] .public-about .about-principle-grid .public-action.is-secondary {
+  background: var(--background);
+}
+[data-public-shell] .public-about .about-publication:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-about .about-vision,
+  [data-public-shell] .public-about .about-structure {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  [data-public-shell] .public-about .about-structure .about-editorial-copy {
+    grid-row: 1;
+  }
+  [data-public-shell] .public-about .about-vision-art {
+    aspect-ratio: 5 / 4;
+  }
+  [data-public-shell] .public-about .about-statement-art {
+    aspect-ratio: 3 / 1;
+  }
+  [data-public-shell] .public-about .about-principle-grid,
+  [data-public-shell] .public-about .about-publication-grid {
+    gap: 12px;
+  }
+  [data-public-shell] .public-about .about-principle-grid article,
+  [data-public-shell] .public-about .about-publication {
+    padding: 24px;
+    border-radius: 18px;
+  }
+}
