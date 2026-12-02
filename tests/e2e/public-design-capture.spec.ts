@@ -1492,11 +1492,7 @@ for (const theme of ["light", "dark"] as const) {
 
 // Page 008 has a dedicated capture job. Its evidence is independent of the
 // seven approved pages and never completes a purchase or sends a real inquiry.
-async function reviewHomepage(
-  page: Page,
-  capture: Capture,
-  mobile: boolean,
-) {
+async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   const activate = (target: Locator) => (mobile ? target.tap() : target.click());
   const review = async (name: string, target: Locator) => {
     await expect(target).toBeVisible();
@@ -1529,7 +1525,11 @@ async function reviewHomepage(
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await capture("header-brand-activated");
   if (mobile) {
-    await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
+    await visit(
+      "header-explore",
+      header.getByRole("link", { name: "Explore KovaGPT" }),
+      "/overview",
+    );
   }
   const signIn = page.locator(".public-sign-in");
   const email = signIn.getByRole("textbox", { name: "Email address" });
@@ -1602,7 +1602,10 @@ async function reviewHomepage(
   for (let index = 0; index < 3; index++) {
     await visit(
       "plan-" + index + "-details",
-      plans.locator(".public-plan-card").nth(index).getByRole("link", { name: "View plan details" }),
+      plans
+        .locator(".public-plan-card")
+        .nth(index)
+        .getByRole("link", { name: "View plan details" }),
       "/help/plans",
     );
   }
@@ -1613,7 +1616,12 @@ async function reviewHomepage(
     await review("capabilities-" + name.toLowerCase(), summary);
     await activate(summary);
     await expect(details).toHaveAttribute("open", "");
-    await capture("capabilities-" + name.toLowerCase() + "-expanded", details, "actual-browser", "element");
+    await capture(
+      "capabilities-" + name.toLowerCase() + "-expanded",
+      details,
+      "actual-browser",
+      "element",
+    );
     await activate(summary);
     await expect(details).not.toHaveAttribute("open", "");
     await capture("capabilities-" + name.toLowerCase() + "-collapsed", summary);
@@ -1644,12 +1652,17 @@ async function reviewHomepage(
     await activate(select);
     await activate(page.getByRole("option", { name: size, exact: true }));
     await expect(select).toContainText(size);
-    await capture("enterprise-team-size-" + size.replaceAll(",", "").replaceAll("+", "-plus"), select);
+    await capture(
+      "enterprise-team-size-" + size.replaceAll(",", "").replaceAll("+", "-plus"),
+      select,
+    );
   }
   await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
   await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
   await dialog.getByLabel("Company", { exact: true }).fill("Review fixture organization");
-  await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Local browser evidence");
+  await dialog
+    .getByLabel("What are you looking for?", { exact: true })
+    .fill("Local browser evidence");
   await capture("enterprise-completed-form");
   let responseStatus = 400;
   let requests = 0;
@@ -1684,6 +1697,20 @@ async function reviewHomepage(
   await expect(dialog.getByLabel("Your name", { exact: true })).toHaveValue("");
   await capture("enterprise-reset");
   expect(requests).toBe(3);
+  responseStatus = 503;
+  await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
+  await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
+  await dialog.getByLabel("Company", { exact: true }).fill("Review fixture organization");
+  await dialog
+    .getByLabel("What are you looking for?", { exact: true })
+    .fill("Local browser evidence");
+  await activate(select);
+  await activate(page.getByRole("option", { name: "2-49", exact: true }));
+  await activate(submit);
+  await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm acceptance");
+  await expect(submit).toBeDisabled();
+  await capture("enterprise-uncertain", undefined, "controlled-response");
+  expect(requests).toBe(4);
   const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
   await review("enterprise-cancel", cancel);
   await activate(cancel);
@@ -1711,7 +1738,12 @@ async function reviewHomepage(
   await activate(faqs.nth(0).locator("summary"));
   await activate(faqs.nth(1).locator("summary"));
   await expect(page.locator(".public-website-faq details[open]")).toHaveCount(2);
-  await capture("faq-multiple-open", page.locator(".public-website-faq"), "actual-browser", "element");
+  await capture(
+    "faq-multiple-open",
+    page.locator(".public-website-faq"),
+    "actual-browser",
+    "element",
+  );
   await home();
   const height = page.viewportSize()!.height;
   const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -1769,9 +1801,99 @@ async function reviewHomepageFooter(page: Page, capture: Capture, mobile: boolea
   }
 }
 
+// The settings fixture exercises real UI state transitions, not live OAuth.
+// External authentication is blocked by the surrounding browser context.
+async function reviewHomepageProviders(page: Page, capture: Capture, mobile: boolean) {
+  let outcome: "available" | "unavailable" | "error" = "available";
+  let pending = true;
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/auth/v1/settings", async (route) => {
+    const headers = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "apikey, accept",
+      "access-control-allow-methods": "GET, OPTIONS",
+    };
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
+    if (pending) await gate;
+    if (outcome === "error") {
+      await route.fulfill({ status: 503, headers, body: "" });
+      return;
+    }
+    const available = outcome === "available";
+    await route.fulfill({
+      status: 200,
+      headers,
+      json: { external: { google: available, github: available, email: true } },
+    });
+  });
+  const fixtureCapture: Capture = (name, target, _kind, scope) =>
+    capture(name, target, "controlled-response", scope);
+  const signIn = page.locator(".public-sign-in");
+  const google = signIn.getByRole("button", { name: "Continue with Google" });
+  const github = signIn.getByRole("button", { name: "Continue with GitHub" });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(google).toHaveAttribute("data-provider-state", "pending");
+    await expect(github).toHaveAttribute("data-provider-state", "pending");
+    await expect(google).toBeDisabled();
+    await expect(github).toBeDisabled();
+    const opacity = Number(await google.evaluate((node) => getComputedStyle(node).opacity));
+    await fixtureCapture("providers-checking");
+    pending = false;
+    release();
+    await expect(google).toHaveAttribute("data-provider-state", "available");
+    await expect(github).toHaveAttribute("data-provider-state", "available");
+    await expect(google).toBeEnabled();
+    await expect(github).toBeEnabled();
+    expect(Number(await google.evaluate((node) => getComputedStyle(node).opacity))).toBeGreaterThan(
+      opacity,
+    );
+    await fixtureCapture("providers-available");
+    for (const [name, button] of [
+      ["google", google],
+      ["github", github],
+    ] as const) {
+      if (!mobile) await captureHover(page, "available-" + name, button, fixtureCapture);
+      await fixtureCapture(name + "-before-activation", button);
+      if (mobile) await button.tap();
+      else await button.click();
+      await capture(name + "-after-activation", undefined, "controlled-external-handoff");
+      await openReviewedPage(page, "/");
+      await expect(google).toBeEnabled();
+      await expect(github).toBeEnabled();
+    }
+    outcome = "unavailable";
+    await openReviewedPage(page, "/");
+    await expect(google).toHaveAttribute("data-provider-state", "unavailable");
+    await expect(github).toHaveAttribute("data-provider-state", "unavailable");
+    await expect(google).toBeDisabled();
+    await expect(github).toBeDisabled();
+    await fixtureCapture("providers-unavailable");
+    outcome = "error";
+    await openReviewedPage(page, "/");
+    await expect(google).toHaveAttribute("data-provider-state", "unavailable");
+    await expect(github).toHaveAttribute("data-provider-state", "unavailable");
+    await expect(google).toBeDisabled();
+    await expect(github).toBeDisabled();
+    await fixtureCapture("providers-probe-failed");
+  } finally {
+    pending = false;
+    release();
+  }
+}
+
 for (const theme of ["light", "dark"] as const) {
-  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-    for (const group of ["controls", "footer"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    for (const group of ["controls", "footer", "providers"] as const) {
       test("Page 008 " + group + " " + theme + " " + width, async ({ browser }) => {
         test.setTimeout(group === "footer" ? 900_000 : 480_000);
         const folder = "artifacts/public-design/page-008/" + theme + "-" + width + "/" + group;
@@ -1784,7 +1906,15 @@ for (const theme of ["light", "dark"] as const) {
           hasTouch: width === 390,
           isMobile: width === 390,
         });
-        const evidence: { state: string; file: string; url: string; kind: EvidenceKind; theme: string; width: number; height: number }[] = [];
+        const evidence: {
+          state: string;
+          file: string;
+          url: string;
+          kind: EvidenceKind;
+          theme: string;
+          width: number;
+          height: number;
+        }[] = [];
         try {
           // No external auth, billing or email traffic leaves this review context.
           await context.route("**/*", async (route) => {
@@ -1794,7 +1924,10 @@ for (const theme of ["light", "dark"] as const) {
             else await route.abort("blockedbyclient");
           });
           const page = await context.newPage();
-          await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+          await page.addInitScript(
+            (value) => localStorage.setItem("kova-theme-mode", value),
+            theme,
+          );
           const capture: Capture = async (name, target, kind = "actual-browser", scope) => {
             const file = name + ".png";
             const options = { path: folder + "/" + file, animations: "disabled" as const };
@@ -1804,7 +1937,8 @@ for (const theme of ["light", "dark"] as const) {
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
           if (group === "controls") await reviewHomepage(page, capture, width === 390);
-          else await reviewHomepageFooter(page, capture, width === 390);
+          else if (group === "footer") await reviewHomepageFooter(page, capture, width === 390);
+          else await reviewHomepageProviders(page, capture, width === 390);
         } finally {
           await writeFile(folder + "/manifest.json", JSON.stringify(evidence, null, 2));
           await context.close();
