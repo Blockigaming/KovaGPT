@@ -290,7 +290,7 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
         invoice: invoice.id,
         currency: "usd",
         amount,
-        description: "Enterprise workspace token overage",
+        description: "Enterprise workspace usage overage",
         metadata: { kovaEnterpriseOveragePeriod: periodId },
       },
       { idempotencyKey: `kova-enterprise-overage-line:${periodId}` },
@@ -490,7 +490,7 @@ async function readOrganizationBilling(request: Request, organizationId: string)
 
   const history = await db
     .from("enterprise_overage_periods")
-    .select("period_end,invoice_amount_cents,stripe_invoice_status,stripe_paid_at")
+    .select("period_end,invoice_amount_cents,stripe_invoice_status,stripe_paid_at,invoice_breakdown")
     .eq("organization_id", organizationId)
     .eq("request_id", row.request_id)
     .lte("period_end", new Date().toISOString())
@@ -533,11 +533,13 @@ async function readOrganizationBilling(request: Request, organizationId: string)
       invoice_amount_cents: number | null;
       stripe_invoice_status: EnterpriseBillingSummary["overages"][number]["status"];
       stripe_paid_at: string | null;
+      invoice_breakdown: EnterpriseBillingSummary["overages"][number]["breakdown"];
     }) => ({
       periodEnd: period.period_end,
       amountCents: period.invoice_amount_cents,
       status: period.stripe_invoice_status,
       paidAt: period.stripe_paid_at,
+      breakdown: period.invoice_breakdown,
     })),
   };
   return reply(summary);
@@ -644,7 +646,7 @@ export async function handleEnterpriseSales(request: Request) {
         const unresolved = periodIds.length
           ? await responses()
               .from("enterprise_workspace_usage")
-              .select("request_id,overage_period_id,state,input_tokens,output_tokens,cost_micros,created_at")
+              .select("request_id,overage_period_id,state,input_tokens,output_tokens,cost_micros,created_at,feature_units")
               .in("overage_period_id", periodIds)
               .in("state", ["reserved", "uncertain"])
               .order("created_at", { ascending: true })
@@ -725,7 +727,7 @@ export async function handleEnterpriseSales(request: Request) {
     )
       return reply({ error: "enterprise_invalid_mutation" }, 400);
     if (action === "reconcile_overage_usage") {
-      const { periodId, usageId, inputTokens, outputTokens, costMicros, evidence } = body;
+      const { periodId, usageId, inputTokens, outputTokens, costMicros, evidence, featureUnits } = body;
       if (
         typeof periodId !== "string" ||
         !uuid.test(periodId) ||
@@ -745,7 +747,13 @@ export async function handleEnterpriseSales(request: Request) {
         costMicros > 100000000 ||
         typeof evidence !== "string" ||
         evidence.trim().length < 10 ||
-        evidence.trim().length > 2500
+        evidence.trim().length > 2500 ||
+        (featureUnits !== undefined &&
+          (!featureUnits || typeof featureUnits !== "object" || Array.isArray(featureUnits) ||
+            Object.keys(featureUnits).length > 2 ||
+            Object.values(featureUnits).some((value) =>
+              typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 1_000_000_000_000,
+            )))
       )
         return reply({ error: "enterprise_reconciliation_invalid" }, 400);
       const settled = await responses().rpc("reconcile_enterprise_overage_usage", {
@@ -757,6 +765,7 @@ export async function handleEnterpriseSales(request: Request) {
         p_output: outputTokens,
         p_cost: costMicros,
         p_evidence: evidence.trim(),
+        p_feature_units: featureUnits ?? null,
       });
       if (settled.error) {
         if (settled.error.code === "22023")

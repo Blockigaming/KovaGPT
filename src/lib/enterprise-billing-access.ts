@@ -32,5 +32,12 @@ export type EnterpriseBillingSummary = {
     amountCents: number | null;
     status: "draft" | "open" | "paid" | "void" | "uncollectible" | null;
     paidAt: string | null;
+    breakdown?: Record<string, {
+      used: number;
+      included: number;
+      unitSize: number;
+      rateCents: number;
+      chargeCents: number;
+    }> | null;
   }[];
 };

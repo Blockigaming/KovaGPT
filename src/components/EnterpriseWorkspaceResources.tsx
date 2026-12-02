@@ -13,6 +13,7 @@ type Resource = ResourceSummary & { content: string };
 type Collection = {
   resources: ResourceSummary[];
   canEdit: boolean;
+  canUpload?: boolean;
   textStorageBytes?: number;
   storageLimitBytes?: number | null;
 };
@@ -24,6 +25,8 @@ const labels: Record<ResourceKind, string> = {
 
 function message(error: unknown) {
   if (error instanceof OrganizationRequestError) {
+    if (error.code === "enterprise_upload_allowance_exhausted")
+      return "The workspace has reached its negotiated upload allowance.";
     if (error.code === "enterprise_workspace_agent_limit")
       return "This workspace has reached its negotiated agent limit.";
     if (error.code === "enterprise_resource_storage_limit")
@@ -123,6 +126,38 @@ function ResourceCollection({
     }
   }
 
+  async function upload(file: File) {
+    if (busy || !collection?.canUpload || kind === "agent") return;
+    const active = scope.current.signal;
+    setBusy(true);
+    setError("");
+    try {
+      if (file.size < 1 || file.size > 48000 || !/\.(?:txt|md|csv|json|log|xml|yaml|yml)$/i.test(file.name))
+        throw new Error("Choose a supported UTF-8 text file no larger than 48 KB.");
+      const content = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      if (!content.trim() || [...content].length > 12000 || content.includes("\0"))
+        throw new Error("The text file must contain 1–12,000 characters.");
+      active.throwIfAborted();
+      const result = await organizationRequest<{ id: string }>(userId, path, active, {
+        organizationId,
+        kind,
+        operation: "upload",
+        requestId: crypto.randomUUID(),
+        title: [...file.name.trim()].slice(0, 120).join(""),
+        content,
+      });
+      if (active.aborted) return;
+      await load(active);
+      await read(result.id);
+    } catch (cause) {
+      if (!active.aborted)
+        setError(cause instanceof OrganizationRequestError ? message(cause) :
+          cause instanceof Error ? cause.message : "The upload could not be confirmed.");
+    } finally {
+      if (!active.aborted) setBusy(false);
+    }
+  }
+
   return (
     <section aria-label={labels[kind]} className="kova-tool-panel space-y-3 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -139,6 +174,21 @@ function ResourceCollection({
           >
             Reload
           </Button>
+          {collection?.canUpload && kind !== "agent" && (
+            <label className="grid gap-1 text-xs">
+              Upload text file
+              <Input
+                type="file"
+                accept=".txt,.md,.csv,.json,.log,.xml,.yaml,.yml"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void upload(file);
+                }}
+              />
+            </label>
+          )}
           {collection?.canEdit && (
             <Button
               variant="outline"

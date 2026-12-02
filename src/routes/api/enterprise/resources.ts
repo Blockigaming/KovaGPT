@@ -18,6 +18,13 @@ const identity = {
 const readInput = z.strictObject({ ...base, id: organizationId.optional() });
 const writeInput = z.discriminatedUnion("operation", [
   z.strictObject({ ...base, ...text, operation: z.literal("create") }),
+  z.strictObject({
+    ...base,
+    kind: z.enum(["knowledge", "resource"]),
+    ...text,
+    operation: z.literal("upload"),
+    requestId: organizationId,
+  }),
   z.strictObject({ ...base, ...identity, ...text, operation: z.literal("update") }),
   z.strictObject({ ...base, ...identity, operation: z.literal("delete") }),
 ]);
@@ -40,6 +47,7 @@ const codes: Record<string, [number, string]> = {
   P0002: [404, "enterprise_resource_missing"],
   "40001": [409, "enterprise_resource_conflict"],
   "54000": [409, "enterprise_resource_capacity"],
+  "23505": [409, "enterprise_request_already_admitted"],
   "22023": [400, "enterprise_resource_invalid"],
 };
 
@@ -73,6 +81,28 @@ async function access(request: Request) {
       : readInput.parse(Object.fromEntries(new URL(request.url).searchParams));
     const operation = "operation" in input ? input.operation : input.id ? "read" : "list";
     const db = auth.supabaseAdmin as unknown as WorkspaceRpc;
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10000)]);
+    if ("operation" in input && input.operation === "upload") {
+      const uploaded = await db
+        .rpc("upload_enterprise_workspace_text", {
+          p_actor: auth.userId,
+          p_org: input.organizationId,
+          p_req: input.requestId,
+          p_kind: input.kind,
+          p_title: input.title,
+          p_content: input.content,
+        })
+        .abortSignal(signal);
+      if (!uploaded.error && uploaded.data && typeof uploaded.data === "object")
+        return json(uploaded.data);
+      if (uploaded.error?.code === "54000" &&
+          uploaded.error.message === "enterprise_allowance_exhausted")
+        return json({ error: "enterprise_upload_allowance_exhausted" }, 429);
+      const [status, error] = codes[uploaded.error?.code ?? ""] ?? [
+        503, "enterprise_resource_unavailable",
+      ];
+      return json({ error }, status);
+    }
     const result = await db
       .rpc("access_enterprise_workspace_resources", {
         p_actor: auth.userId,
@@ -84,8 +114,19 @@ async function access(request: Request) {
         p_title: "title" in input ? input.title : null,
         p_content: "content" in input ? input.content : null,
       })
-      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
-    if (!result.error && result.data && typeof result.data === "object") return json(result.data);
+      .abortSignal(signal);
+    if (!result.error && result.data && typeof result.data === "object") {
+      if (operation !== "list") return json(result.data);
+      const upload = await db
+        .rpc("read_enterprise_upload_available", {
+          p_actor: auth.userId,
+          p_org: input.organizationId,
+          p_kind: input.kind,
+        })
+        .abortSignal(signal);
+      // Never advertise upload when its negotiated authority cannot be confirmed.
+      return json({ ...result.data, canUpload: !upload.error && upload.data === true });
+    }
     if (
       result.error?.code === "54000" &&
       result.error.message === "enterprise_workspace_agent_limit"

@@ -49,6 +49,10 @@ export const ENTERPRISE_LIMITS = [
 
 export const ENTERPRISE_OVERAGE_METRICS = [...ENTERPRISE_LIMITS, "workspaceTokens"] as const;
 
+// These metrics have an actual organization-scoped execution and settlement
+// path. Do not publish a contractual charge for a personal-only route.
+export const ENTERPRISE_SETTLED_METRICS = ["workspaceTokens", "uploadCount", "uploadBytes"] as const;
+
 export const ENTERPRISE_MAX_SEATS = 100;
 export const ENTERPRISE_REASONING = ["lite", "medium", "high", "max", "ultra"] as const;
 const money = z.number().int().min(0).max(100_000_000);
@@ -132,14 +136,26 @@ export function enterprisePrice(
 // Keep historical accepted agreements readable. Enforce the current commercial
 // model on all new proposals, published offers, and negotiated amendments.
 export function supportsEnterpriseOverage(plan: EnterprisePlan) {
-  return (
-    plan.overages.length === 1 &&
-    plan.overages[0].allowance === "workspaceTokens" &&
-    plan.overages[0].amountCents > 0 &&
-    plan.overages[0].invoiceDueDays !== undefined &&
-    plan.entitlements.spendCapCents >= plan.overages[0].amountCents &&
-    plan.interval === "month" &&
-    plan.currency === "usd"
+  if (
+    !plan.overages.length ||
+    plan.interval !== "month" ||
+    plan.currency !== "usd" ||
+    plan.entitlements.creditReset !== "monthly" ||
+    new Set(plan.overages.map((rate) => rate.allowance)).size !== plan.overages.length
+  )
+    return false;
+  const due = plan.overages[0].invoiceDueDays;
+  return plan.overages.every(
+    (rate) =>
+      ENTERPRISE_SETTLED_METRICS.some((metric) => metric === rate.allowance) &&
+      rate.amountCents > 0 &&
+      due !== undefined &&
+      rate.invoiceDueDays === due &&
+      plan.entitlements.spendCapCents >= rate.amountCents &&
+      (rate.allowance === "workspaceTokens" ||
+        (plan.entitlements.features.fileUploads === true &&
+          plan.entitlements.limits.uploadCount !== undefined &&
+          plan.entitlements.limits.uploadBytes !== undefined)),
   );
 }
 
@@ -149,7 +165,7 @@ export const enterpriseOfferSchema = enterprisePlanSchema.superRefine((plan, con
       code: "custom",
       path: ["overages"],
       message:
-        "Use a single positive workspace token rate within the negotiated monthly spending cap.",
+        "Use unique supported usage rates, with explicit allowances, one invoice due date and the negotiated monthly spending cap.",
     });
   }
   for (const [field, message] of enterpriseCommercialErrors(plan, enterprisePrice(plan))) {

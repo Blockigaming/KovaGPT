@@ -121,6 +121,16 @@ export function EnterpriseOrganizationBilling({
                         {period.amountCents === null
                           ? "Not finalized"
                           : money(period.amountCents, "usd")}
+                        {period.breakdown && (
+                          <dl className="mt-2 text-xs text-muted-foreground">
+                            {Object.entries(period.breakdown).map(([metric, item]) => (
+                              <div key={metric}>
+                                <dt>{metric.replace(/([A-Z])/g, " $1")}</dt>
+                                <dd>{item.used.toLocaleString()} used / {item.included.toLocaleString()} included · {money(item.chargeCents, "usd")}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
                       </td>
                       <td className="py-2">{period.status ?? "Not invoiced"}</td>
                     </tr>

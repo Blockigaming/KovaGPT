@@ -280,6 +280,7 @@ test("accepted paid overages reserve against the spending cap and invoice only s
   assert.match(history[0].private_note, /Verified provider receipt/);
   const first = (await claim()).rows[0].invoice;
   assert.equal(first.invoice_amount_cents, 4);
+  assert.equal(first.invoice_breakdown.workspaceTokens.chargeCents, 4);
   assert.equal(first.stripe_environment, "sandbox");
   assert.deepEqual((await claim()).rows[0].invoice, first);
   assert.equal(first.invoice_send_requested_at, null);
@@ -298,4 +299,60 @@ test("accepted paid overages reserve against the spending cap and invoice only s
     "update enterprise_overage_periods set stripe_send_accepted_at=now() where id=$1",
     [period.id],
   );
+});
+
+test("feature and token reservations share one negotiated cap and closed invoice", async (t) => {
+  const db = await fixture(t);
+  await db.exec(`
+    create table public.kova_enterprise_sales (
+      request_id uuid primary key, organization_id uuid, state text, accepted_owner uuid, plan jsonb,
+      active_until timestamptz, stripe_subscription_id text, stripe_customer_id text,
+      stripe_environment text
+    );
+    create table public.kova_enterprise_sales_history (
+      request_id uuid, action text, actor uuid, private_note text
+    );
+  `);
+  await db.exec(readFileSync("supabase/migrations/20261202164000_enterprise_workspace_overages.sql", "utf8"));
+  const plan = {
+    interval: "month", currency: "usd",
+    overages: [
+      { allowance: "workspaceTokens", unitSize: 10, amountCents: 2, invoiceDueDays: 14 },
+      { allowance: "uploadCount", unitSize: 1, amountCents: 3, invoiceDueDays: 14 },
+      { allowance: "uploadBytes", unitSize: 10, amountCents: 1, invoiceDueDays: 14 },
+    ],
+    entitlements: {
+      features: { fileUploads: true },
+      limits: { uploadCount: 1, uploadBytes: 10 },
+      models: { "kova-argon-4.6": 5 }, reasoning: ["lite"],
+      workspaceCredits: 40, spendCapCents: 10, creditReset: "monthly",
+    },
+  };
+  await db.query("update enterprise_workspace_contracts set plan=$2,valid_until=now()+interval '1 day' where organization_id=$1", [org, JSON.stringify(plan)]);
+  const feature = (actor, id, units, revision = 1) => db.query(
+    "select reserve_enterprise_feature_usage($1,$2,$3,$4,'fileUploads',$5,0)",
+    [actor, org, id, revision, JSON.stringify(units)],
+  );
+  await assert.rejects(feature(outsider, request, {uploadCount: 1, uploadBytes: 1}), {code:"42501"});
+  await assert.rejects(feature(owner, request, {uploadCount: 1}), {code:"22023"});
+  await assert.rejects(feature(owner, request, {uploadCount: 2, uploadBytes: 10}), {code:"54000"});
+  await db.query(`
+    insert into kova_enterprise_sales select $2,organization_id,'active',$3,plan,valid_until,'sub_test','cus_test','sandbox'
+    from enterprise_workspace_contracts where organization_id=$1
+  `, [org,note,owner]);
+  await feature(owner,request,{uploadCount:2,uploadBytes:25});
+  await assert.rejects(feature(owner,request,{uploadCount:1,uploadBytes:1}),{code:"23505"});
+  await assert.rejects(db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',60,10,1)",[owner,org,another]),{code:"54000"});
+  await db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',45,5,1)",[owner,org,another]);
+  const finish = await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done",[owner,org,request,JSON.stringify({uploadCount:2,uploadBytes:20})]);
+  assert.equal(finish.rows[0].done,true);
+  assert.equal((await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) as done",[owner,org,request,JSON.stringify({uploadCount:0,uploadBytes:0})])).rows[0].done,false);
+  await db.query("select finish_enterprise_inference($1,$2,$3,45,5,1)",[owner,org,another]);
+  const period = (await db.query("select id from enterprise_overage_periods")).rows[0];
+  await db.query("update enterprise_overage_periods set period_end=now()-interval '1 second'");
+  const invoice = (await db.query("select claim_enterprise_overage_invoice($1,$2) as invoice",[note,period.id])).rows[0].invoice;
+  assert.equal(invoice.invoice_amount_cents,6);
+  assert.equal(invoice.invoice_breakdown.workspaceTokens.chargeCents,2);
+  assert.equal(invoice.invoice_breakdown.uploadCount.chargeCents,3);
+  assert.equal(invoice.invoice_breakdown.uploadBytes.chargeCents,1);
 });

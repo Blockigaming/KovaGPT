@@ -12,6 +12,7 @@ import {
   ENTERPRISE_LIMITS,
   ENTERPRISE_MAX_SEATS,
   ENTERPRISE_REASONING,
+  ENTERPRISE_SETTLED_METRICS,
   enterprisePrice,
   type EnterprisePlan,
 } from "@/lib/enterprise-sales-plan";
@@ -238,8 +239,8 @@ function Terms({ plan }: { plan: EnterprisePlan }) {
           <li key={index}>
             {labelText(overage.allowance)} {price(overage.amountCents, plan.currency)} per{" "}
             {overage.unitSize.toLocaleString()} units
-            {overage.allowance === "workspaceTokens" &&
-              `, rounding each month's total excess up to the next unit, capped at ${price(plan.entitlements.spendCapCents, plan.currency)}`}
+            {ENTERPRISE_SETTLED_METRICS.some((metric) => metric === overage.allowance) &&
+              `, rounding each month's total excess up to the next unit, within the combined cap of ${price(plan.entitlements.spendCapCents, plan.currency)}`}
             {overage.invoiceDueDays ? `; invoices due in ${overage.invoiceDueDays} days` : ""}
           </li>
         ))}
@@ -343,6 +344,7 @@ type UnresolvedUsage = {
   output_tokens: number;
   cost_micros: number;
   created_at: string;
+  feature_units?: Record<string, number>;
 };
 
 type Reconciliation = {
@@ -351,6 +353,7 @@ type Reconciliation = {
   outputTokens: number;
   costMicros: number;
   evidence: string;
+  featureUnits?: Record<string, number>;
 };
 
 function ReconcileUsage({
@@ -366,6 +369,8 @@ function ReconcileUsage({
   const [output, setOutput] = useState("");
   const [cost, setCost] = useState("");
   const [evidence, setEvidence] = useState("");
+  const [featureUnits, setFeatureUnits] = useState<Record<string, string>>({});
+  const featureKeys = Object.keys(usage.feature_units ?? {});
   const pending =
     usage.state === "reserved" && Date.now() - Date.parse(usage.created_at) < 86_400_000;
   return (
@@ -381,8 +386,8 @@ function ReconcileUsage({
           onSubmit={(event) => {
             event.preventDefault();
             if (
-              !input ||
-              !output ||
+              (!featureKeys.length && (!input || !output)) ||
+              featureKeys.some((metric) => !featureUnits[metric]) ||
               !cost ||
               evidence.trim().length < 10 ||
               !window.confirm("Record these provider-verified usage amounts for this invoice period?")
@@ -390,24 +395,62 @@ function ReconcileUsage({
               return;
             submit({
               usageId: usage.request_id,
-              inputTokens: Number(input),
-              outputTokens: Number(output),
+              inputTokens: featureKeys.length ? 0 : Number(input),
+              outputTokens: featureKeys.length ? 0 : Number(output),
               costMicros: Number(cost),
               evidence: evidence.trim(),
+              ...(featureKeys.length
+                ? { featureUnits: Object.fromEntries(featureKeys.map((metric) => [metric, Number(featureUnits[metric])])) }
+                : {}),
             });
           }}
         >
           <p>Enter actual provider-reported amounts, never estimates or unverified charges.</p>
-          <label>
-            Input tokens (reserved: {usage.input_tokens})
-            <Input type="number" required min={0} max={usage.input_tokens} step={1} value={input}
-              onChange={(event) => setInput(event.target.value)} />
-          </label>
-          <label>
-            Output tokens (reserved: {usage.output_tokens})
-            <Input type="number" required min={0} max={usage.output_tokens} step={1} value={output}
-              onChange={(event) => setOutput(event.target.value)} />
-          </label>
+          {featureKeys.length ? (
+            featureKeys.map((metric) => (
+              <label key={metric}>
+                {labelText(metric)} (reserved: {usage.feature_units?.[metric]})
+                <Input
+                  type="number"
+                  required
+                  min={0}
+                  max={usage.feature_units?.[metric]}
+                  step={1}
+                  value={featureUnits[metric] ?? ""}
+                  onChange={(event) =>
+                    setFeatureUnits({ ...featureUnits, [metric]: event.target.value })
+                  }
+                />
+              </label>
+            ))
+          ) : (
+            <>
+              <label>
+                Input tokens (reserved: {usage.input_tokens})
+                <Input
+                  type="number"
+                  required
+                  min={0}
+                  max={usage.input_tokens}
+                  step={1}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                />
+              </label>
+              <label>
+                Output tokens (reserved: {usage.output_tokens})
+                <Input
+                  type="number"
+                  required
+                  min={0}
+                  max={usage.output_tokens}
+                  step={1}
+                  value={output}
+                  onChange={(event) => setOutput(event.target.value)}
+                />
+              </label>
+            </>
+          )}
           <label>
             Provider cost in microdollars (reserved: {usage.cost_micros})
             <Input type="number" required min={0} max={usage.cost_micros} step={1} value={cost}
@@ -1163,8 +1206,8 @@ function PlanFields({
       <fieldset className="space-y-2">
         <legend className="font-medium">Additional usage charges</legend>
         <p className="text-sm text-muted-foreground">
-          Verified workspace tokens above the included monthly allowance are charged per whole or
-          partial unit, up to the negotiated spending cap.
+          Verified usage above each included monthly allowance is rounded up to the next unit.
+          All usage charges share the negotiated spending cap and invoice due date.
         </p>
         {plan.overages.map((overage, index) => {
           const revise = (value: Partial<typeof overage>) =>
@@ -1183,10 +1226,18 @@ function PlanFields({
                     revise({ allowance: event.currentTarget.value as typeof overage.allowance })
                   }
                 >
-                  {overage.allowance !== "workspaceTokens" && (
+                  {!ENTERPRISE_SETTLED_METRICS.some((metric) => metric === overage.allowance) && (
                     <option value={overage.allowance}>{labelText(overage.allowance)}</option>
                   )}
-                  <option value="workspaceTokens">Workspace tokens</option>
+                  {ENTERPRISE_SETTLED_METRICS.map((metric) => (
+                    <option
+                      key={metric}
+                      value={metric}
+                      disabled={plan.overages.some((rate, i) => i !== index && rate.allowance === metric)}
+                    >
+                      {labelText(metric)}
+                    </option>
+                  ))}
                 </select>
               </Field>
               {number("Charge in minor units", overage.amountCents, (amountCents) =>
@@ -1209,15 +1260,26 @@ function PlanFields({
         <Button
           type="button"
           variant="outline"
-          disabled={plan.overages.length > 0}
-          onClick={() =>
+          disabled={ENTERPRISE_SETTLED_METRICS.every((metric) =>
+            plan.overages.some((rate) => rate.allowance === metric),
+          )}
+          onClick={() => {
+            const allowance = ENTERPRISE_SETTLED_METRICS.find(
+              (metric) => !plan.overages.some((rate) => rate.allowance === metric),
+            );
+            if (!allowance) return;
             save({
               overages: [
                 ...plan.overages,
-                { allowance: "workspaceTokens", unitSize: 1_000, amountCents: 0 },
+                {
+                  allowance,
+                  unitSize: allowance === "uploadCount" ? 1 : 1_000,
+                  amountCents: 0,
+                  invoiceDueDays: plan.overages[0]?.invoiceDueDays,
+                },
               ],
-            })
-          }
+            });
+          }}
         >
           Add usage charge
         </Button>
