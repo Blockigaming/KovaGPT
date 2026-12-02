@@ -1,4 +1,4 @@
-name: PR 800 offline dependency transfer
+name: PR 800 essential offline dependency transfer
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
           cache: npm
       - name: Install locked public dependencies without lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Package only dependency files for offline validation
+      - name: Package formatter and local test dependencies
         shell: bash
         run: |
           set -euo pipefail
@@ -34,10 +34,8 @@ jobs:
           sha256sum package-lock.json > "$out/LOCK-SHA256"
           node --version > "$out/NODE-VERSION"
           tar -czf "$out/essential.tar.gz" node_modules/prettier node_modules/@electric-sql/pglite node_modules/zod node_modules/typescript
-          tar -cf - node_modules | gzip -1 | split -b 40M -d -a 2 - "$out/dependencies.part-"
           cd "$out"
-          sha256sum essential.tar.gz dependencies.part-* > SHA256SUMS
-          test "$(find . -name 'dependencies.part-*' | wc -l)" -le 12
+          sha256sum essential.tar.gz > SHA256SUMS
       - name: Retain formatter and SQL test engine first
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -55,99 +53,3 @@ jobs:
             ${{ runner.temp }}/pr800-dependencies/NODE-VERSION
           retention-days: 1
           if-no-files-found: error
-      - name: Retain dependency segment 00
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-00
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-00
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 01
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-01
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-01
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 02
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-02
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-02
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 03
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-03
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-03
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 04
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-04
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-04
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 05
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-05
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-05
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 06
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-06
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-06
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 07
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-07
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-07
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 08
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-08
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-08
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 09
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-09
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-09
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 10
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-10
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-10
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
-      - name: Retain dependency segment 11
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: pr800-dependency-11
-          path: ${{ runner.temp }}/pr800-dependencies/dependencies.part-11
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: ignore
