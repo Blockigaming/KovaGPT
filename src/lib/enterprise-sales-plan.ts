@@ -53,10 +53,34 @@ export const ENTERPRISE_OVERAGE_METRICS = [...ENTERPRISE_LIMITS, "workspaceToken
 // path. Do not publish a contractual charge for a personal-only route.
 export const ENTERPRISE_SETTLED_METRICS = [
   "workspaceTokens",
+  "workRuns",
+  "codingRuns",
+  "acceleratedRuns",
+  "researchRuns",
   "uploadCount",
   "uploadBytes",
   "images",
+  "voiceSeconds",
+  "cloudBrowserSeconds",
+  "computerUseSeconds",
+  "pluginCalls",
+  "scheduledTaskRuns",
 ] as const;
+
+const metricFeature = {
+  workRuns: "work",
+  codingRuns: "autonomousCoding",
+  acceleratedRuns: "acceleratedExecution",
+  researchRuns: "deepResearch",
+  uploadCount: "fileUploads",
+  uploadBytes: "fileUploads",
+  images: "imageGeneration",
+  voiceSeconds: "voice",
+  cloudBrowserSeconds: "cloudBrowser",
+  computerUseSeconds: "computerUse",
+  pluginCalls: "plugins",
+  scheduledTaskRuns: "scheduledTasks",
+} as const;
 
 export const ENTERPRISE_MAX_SEATS = 100;
 export const ENTERPRISE_REASONING = ["lite", "medium", "high", "max", "ultra"] as const;
@@ -150,21 +174,20 @@ export function supportsEnterpriseOverage(plan: EnterprisePlan) {
   )
     return false;
   const due = plan.overages[0].invoiceDueDays;
-  return plan.overages.every(
-    (rate) =>
+  return plan.overages.every((rate) => {
+    const feature = metricFeature[rate.allowance as keyof typeof metricFeature];
+    return (
       ENTERPRISE_SETTLED_METRICS.some((metric) => metric === rate.allowance) &&
       rate.amountCents > 0 &&
       due !== undefined &&
       rate.invoiceDueDays === due &&
       plan.entitlements.spendCapCents >= rate.amountCents &&
       (rate.allowance === "workspaceTokens" ||
-        (rate.allowance === "images"
-          ? plan.entitlements.features.imageGeneration === true &&
-            plan.entitlements.limits.images !== undefined
-          : plan.entitlements.features.fileUploads === true &&
-            plan.entitlements.limits.uploadCount !== undefined &&
-            plan.entitlements.limits.uploadBytes !== undefined)),
-  );
+        (feature !== undefined &&
+          plan.entitlements.features[feature] === true &&
+          plan.entitlements.limits[rate.allowance] !== undefined))
+    );
+  });
 }
 
 export const enterpriseOfferSchema = enterprisePlanSchema.superRefine((plan, context) => {

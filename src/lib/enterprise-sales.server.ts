@@ -16,6 +16,7 @@ import { createStripeClient, type StripeEnv, type VerifiedStripeEvent } from "./
 import { loose } from "./supabase-loose";
 import {
   overageInvoiceMatches,
+  overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
 } from "./enterprise-invoice-policy.mjs";
@@ -872,16 +873,20 @@ export async function handleEnterpriseSales(request: Request) {
 
 async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, environment: StripeEnv) {
   const object = event.data.object as { id?: string; metadata?: Record<string, string> };
-  const periodId = object.metadata?.kovaEnterpriseOveragePeriod;
-  if (!event.type.startsWith("invoice.") || !periodId || !uuid.test(periodId)) return false;
-  if (!object.id) return true;
-  const result = await responses()
-    .from("enterprise_overage_periods")
-    .select("*")
-    .eq("id", periodId)
-    .maybeSingle();
+  const marker = object.metadata?.kovaEnterpriseOveragePeriod;
+  if (!event.type.startsWith("invoice.") || !object.id) return false;
+  // Stripe invoice IDs are persisted before finalization. Metadata in an event
+  // is a discovery hint, never the sole ownership proof.
+  const lookup = responses().from("enterprise_overage_periods").select("*");
+  const result = await (
+    marker && uuid.test(marker)
+      ? lookup.eq("id", marker)
+      : lookup.eq("stripe_invoice_id", object.id)
+  ).maybeSingle();
   if (result.error) throw new Error("enterprise_overage_lookup");
   const period = result.data;
+  if (!period) return Boolean(marker);
+  const periodId = period.id;
   if (
     !period ||
     period.stripe_environment !== environment ||
@@ -892,7 +897,9 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
   const invoice = await createStripeClient(environment).invoices.retrieve(object.id);
   if (
     !overageInvoiceMatches(invoice, period, environment) ||
-    (invoice.status === "paid" && invoice.amount_paid < period.invoice_amount_cents)
+    (invoice.status === "paid" &&
+      (!Number.isSafeInteger(invoice.amount_paid) ||
+        invoice.amount_paid < period.invoice_amount_cents))
   )
     return true;
   if (event.type === "invoice.sent" && period.invoice_send_requested_at) {
@@ -906,8 +913,8 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
   }
   const state = invoice.status;
   if (!state) return true;
-  const priorStates =
-    state === "draft" ? ["draft"] : state === "open" ? ["draft", "open"] : ["draft", "open", state];
+  const priorStates = overageInvoicePriorStates(state);
+  if (!priorStates.length) return true;
   const paidAt = invoice.status_transitions?.paid_at;
   const saved = await responses()
     .from("enterprise_overage_periods")
@@ -928,30 +935,46 @@ export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, e
   const object = event.data.object as {
     id?: string;
     metadata?: Record<string, string>;
-    parent?: { subscription_details?: { metadata?: Record<string, string> } };
+    parent?: {
+      subscription_details?: { metadata?: Record<string, string>; subscription?: unknown };
+    };
   };
-  const proposal =
+  const proposalHint =
     object?.metadata?.kovaEnterpriseProposal ??
     object?.parent?.subscription_details?.metadata?.kovaEnterpriseProposal;
-  if (!proposal || !uuid.test(proposal)) return false;
+  const subscriptionHint = event.type.startsWith("customer.subscription.")
+    ? object.id
+    : identityOf(object.parent?.subscription_details?.subscription);
+  const checkoutHint = event.type.startsWith("checkout.session.") ? object.id : null;
+  const proposalBound = typeof proposalHint === "string" && uuid.test(proposalHint);
+  if (!proposalBound && typeof subscriptionHint !== "string" && !checkoutHint) return false;
   if (
     ![
       "checkout.session.completed",
       "checkout.session.async_payment_succeeded",
       "invoice.paid",
       "invoice.payment_failed",
+      "invoice.payment_succeeded",
+      "invoice.marked_uncollectible",
+      "invoice.voided",
       "customer.subscription.updated",
       "customer.subscription.deleted",
+      "customer.subscription.paused",
+      "customer.subscription.resumed",
     ].includes(event.type)
   )
-    return true;
-  const result = await responses()
-    .from("kova_enterprise_sales")
-    .select("*")
-    .eq("proposal_id", proposal)
-    .maybeSingle();
+    return Boolean(proposalBound);
+  let lookup = responses().from("kova_enterprise_sales").select("*");
+  lookup = proposalBound
+    ? lookup.eq("proposal_id", proposalHint)
+    : typeof subscriptionHint === "string"
+      ? lookup.eq("stripe_subscription_id", subscriptionHint)
+      : lookup.eq("checkout_id", checkoutHint);
+  const result = await lookup.maybeSingle();
   if (result.error) throw new Error("enterprise_webhook_lookup");
   const row = result.data;
+  if (!row) return Boolean(proposalBound);
+  const proposal = row.proposal_id;
   if (
     !row ||
     row.stripe_environment !== env ||
@@ -991,7 +1014,9 @@ export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, e
   if (
     row.stripe_subscription_id === subscriptionId &&
     ["active", "suspended"].includes(row.state) &&
-    ["past_due", "unpaid", "paused", "canceled", "incomplete_expired"].includes(subscription.status)
+    ["past_due", "unpaid", "paused", "incomplete", "canceled", "incomplete_expired"].includes(
+      subscription.status,
+    )
   ) {
     const state = ["canceled", "incomplete_expired"].includes(subscription.status)
       ? "canceled"
@@ -1036,13 +1061,18 @@ export async function projectEnterpriseStripeEvent(event: VerifiedStripeEvent, e
       { idempotencyKey: `kova-enterprise-term:${proposal}` },
     );
   }
+  // An unrelated or replayed webhook for the already-paid period must not
+  // invalidate every in-flight request by incrementing the contract revision.
+  const activeUntil = new Date(items[0].current_period_end * 1000).toISOString();
+  if (row.state === "active" && Date.parse(row.active_until) >= Date.parse(activeUntil))
+    return true;
   await transition(row.request_id, row.revision, "stripe_paid", null, {
     eventId: event.id,
     checkoutId: session.id,
     environment: env,
     subscriptionId,
     customerId,
-    activeUntil: new Date(items[0].current_period_end * 1000).toISOString(),
+    activeUntil,
   });
   return true;
 }

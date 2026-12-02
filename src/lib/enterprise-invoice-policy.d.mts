@@ -11,6 +11,7 @@ export function overageSendAllowed(
   },
   now?: number,
 ): boolean;
+export function overageInvoicePriorStates(state: string): string[];
 export function paidEnterprisePeriod(
   invoice: unknown,
   item: unknown,

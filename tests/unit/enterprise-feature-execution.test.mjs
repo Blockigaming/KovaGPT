@@ -106,3 +106,34 @@ test("minor-unit conversion is bounded and rounds upward", () => {
   for (const value of [-1, NaN, Infinity, 10001, "5"])
     assert.throws(() => enterpriseCostMicros(value), /pricing_invalid/);
 });
+
+test("losing or ambiguous dispatch never refunds the worker that owns it", async () => {
+  for (const dispatch of [
+    async () => false,
+    async () => {
+      throw new Error("dispatch response lost");
+    },
+  ]) {
+    const { input, calls } = fixture({ dispatch });
+    await assert.rejects(runEnterpriseFeature(input), /dispatch/);
+    assert.deepEqual(calls, ["reserve", "recheck"]);
+  }
+});
+
+test("duration receipts settle actual units and reject fabricated or excessive units", async () => {
+  const { input, calls } = fixture({
+    units: { voiceSeconds: 60 },
+    execute: async () => ({ value: "audio", costMicros: 10, units: { voiceSeconds: 23 } }),
+  });
+  assert.equal(await runEnterpriseFeature(input), "audio");
+  assert.deepEqual(calls, ["reserve", "recheck", [{ voiceSeconds: 23 }, 10], "recheck"]);
+  for (const units of [{ voiceSeconds: 61 }, { voiceSeconds: -1 }, { images: 1 }, {}, null]) {
+    const f = fixture({
+      units: { voiceSeconds: 60 },
+      execute: async () => ({ value: "audio", costMicros: 10, units }),
+    });
+    if (units === null) continue;
+    await assert.rejects(runEnterpriseFeature(f.input), /receipt_invalid/);
+    assert.deepEqual(f.calls, ["reserve", "recheck", [null, null]]);
+  }
+});

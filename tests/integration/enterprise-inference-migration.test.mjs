@@ -469,3 +469,252 @@ test("image admission requires the negotiated entitlement and enforces the image
   );
   await assert.rejects(reserve(owner, another), { code: "54000" });
 });
+
+const meteredFeatures = {
+  work: ["workRuns"],
+  autonomousCoding: ["codingRuns"],
+  acceleratedExecution: ["acceleratedRuns"],
+  deepResearch: ["researchRuns"],
+  imageGeneration: ["images"],
+  fileUploads: ["uploadCount", "uploadBytes"],
+  voice: ["voiceSeconds"],
+  cloudBrowser: ["cloudBrowserSeconds"],
+  computerUse: ["computerUseSeconds"],
+  plugins: ["pluginCalls"],
+  scheduledTasks: ["scheduledTaskRuns"],
+};
+
+async function executionFixture(t) {
+  const db = await fixture(t);
+  await db.exec(`
+    create table public.kova_enterprise_sales (
+      request_id uuid primary key, organization_id uuid, state text, accepted_owner uuid, plan jsonb,
+      active_until timestamptz, stripe_subscription_id text, stripe_customer_id text, stripe_environment text
+    );
+    create table public.kova_enterprise_sales_history (request_id uuid, action text, actor uuid, private_note text);
+  `);
+  for (const name of [
+    "20261202164000_enterprise_workspace_overages.sql",
+    "20261202200940_enterprise_execution_metering.sql",
+  ])
+    await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
+  const metrics = [...Object.values(meteredFeatures).flat(), "workspaceTokens"];
+  const plan = {
+    interval: "month",
+    currency: "usd",
+    overages: metrics.map((allowance) => ({
+      allowance,
+      unitSize: 1,
+      amountCents: 1,
+      invoiceDueDays: 14,
+    })),
+    entitlements: {
+      features: {
+        ...Object.fromEntries(Object.keys(meteredFeatures).map((key) => [key, true])),
+        experimentalFeatures: true,
+      },
+      limits: Object.fromEntries(
+        metrics.filter((key) => key !== "workspaceTokens").map((key) => [key, 0]),
+      ),
+      models: { "kova-argon-4.6": 100 },
+      reasoning: ["lite"],
+      workspaceCredits: 0,
+      spendCapCents: 100,
+      creditReset: "monthly",
+      pluginIds: ["approved-plugin"],
+      experimentalKeys: ["approved-experiment"],
+    },
+  };
+  await db.query(
+    "update enterprise_workspace_contracts set plan=$2,valid_until=now()+interval '1 day' where organization_id=$1",
+    [org, JSON.stringify(plan)],
+  );
+  await db.query(
+    `insert into kova_enterprise_sales
+    select $2,organization_id,'active',$3,plan,valid_until,'sub_test','cus_test','sandbox'
+      from enterprise_workspace_contracts where organization_id=$1`,
+    [org, note, owner],
+  );
+  return db;
+}
+
+test("every consumptive feature is dispatched once and settles into one exact invoice", async (t) => {
+  const db = await executionFixture(t);
+  for (const [feature, metrics] of Object.entries(meteredFeatures)) {
+    const id = (await db.query("select gen_random_uuid() id")).rows[0].id;
+    const units = JSON.stringify(Object.fromEntries(metrics.map((key) => [key, 1])));
+    await db.query("select reserve_enterprise_execution($1,$2,$3,1,$4,$5,0,$6,null)", [
+      owner,
+      org,
+      id,
+      feature,
+      units,
+      feature === "plugins" ? "approved-plugin" : null,
+    ]);
+    const attempts = await Promise.all(
+      [1, 2].map(() =>
+        db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1) ok", [owner, org, id]),
+      ),
+    );
+    assert.deepEqual(attempts.map((result) => result.rows[0].ok).sort(), [false, true]);
+    assert.equal(
+      (await db.query("select release_enterprise_execution($1,$2,$3) ok", [owner, org, id])).rows[0]
+        .ok,
+      false,
+    );
+    for (let repeat = 0; repeat < 2; repeat++)
+      assert.equal(
+        (
+          await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) ok", [
+            owner,
+            org,
+            id,
+            units,
+          ])
+        ).rows[0].ok,
+        true,
+      );
+    assert.equal(
+      (
+        await db.query("select finish_enterprise_feature_usage($1,$2,$3,$4,0) ok", [
+          member,
+          org,
+          id,
+          units,
+        ])
+      ).rows[0].ok,
+      false,
+    );
+  }
+  await db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',1,1,1)", [
+    owner,
+    org,
+    request,
+  ]);
+  assert.equal(
+    (await db.query("select dispatch_enterprise_inference($1,$2,$3) ok", [owner, org, request]))
+      .rows[0].ok,
+    true,
+  );
+  assert.equal(
+    (await db.query("select dispatch_enterprise_inference($1,$2,$3) ok", [owner, org, request]))
+      .rows[0].ok,
+    false,
+  );
+  for (let repeat = 0; repeat < 2; repeat++)
+    assert.equal(
+      (
+        await db.query("select finish_enterprise_inference($1,$2,$3,1,1,1) ok", [
+          owner,
+          org,
+          request,
+        ])
+      ).rows[0].ok,
+      true,
+    );
+  await db.exec("update enterprise_overage_periods set period_end=now()-interval '1 second'");
+  const period = (await db.query("select id from enterprise_overage_periods")).rows[0];
+  const invoice = (
+    await db.query("select claim_enterprise_overage_invoice($1,$2) value", [note, period.id])
+  ).rows[0].value;
+  assert.equal(Object.keys(invoice.invoice_breakdown).length, 13);
+  assert.equal(invoice.invoice_amount_cents, 14);
+  assert.equal(invoice.invoice_breakdown.workspaceTokens.chargeCents, 2);
+});
+
+test("scope revocation blocks dispatch but cannot erase provider settlement", async (t) => {
+  const db = await executionFixture(t);
+  const reserve = (id, plugin) =>
+    db.query(
+      "select reserve_enterprise_execution($1,$2,$3,1,'plugins','{\"pluginCalls\":1}',1,$4,null)",
+      [owner, org, id, plugin],
+    );
+  await assert.rejects(reserve(request, null), { code: "42501" });
+  await assert.rejects(reserve(request, "unapproved"), { code: "42501" });
+  assert.equal(
+    (await db.query("select count(*)::int n from enterprise_workspace_usage")).rows[0].n,
+    0,
+  );
+  await reserve(request, "approved-plugin");
+  await reserve(another, "approved-plugin");
+  assert.equal(
+    (
+      await db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1) ok", [
+        owner,
+        org,
+        request,
+      ])
+    ).rows[0].ok,
+    true,
+  );
+  await db.query("update organization_members set revoked_at=now() where user_id=$1", [owner]);
+  await assert.rejects(
+    db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1)", [owner, org, another]),
+    { code: "42501" },
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select finish_enterprise_feature_usage($1,$2,$3,'{\"pluginCalls\":1}',1) ok",
+        [owner, org, request],
+      )
+    ).rows[0].ok,
+    true,
+  );
+  assert.equal(
+    (await db.query("select release_enterprise_execution($1,$2,$3) ok", [owner, org, another]))
+      .rows[0].ok,
+    true,
+  );
+  assert.equal(
+    (await db.query("select release_enterprise_execution($1,$2,$3) ok", [owner, org, another]))
+      .rows[0].ok,
+    true,
+  );
+  await db.exec("set role authenticated");
+  await assert.rejects(
+    db.query("select read_enterprise_execution_scope($1,$2,'work')", [owner, org]),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1)", [owner, org, request]),
+    { code: "42501" },
+  );
+});
+
+test("contract revisions and expired periods cannot dispatch old reservations", async (t) => {
+  const db = await executionFixture(t);
+  await db.query("select reserve_enterprise_execution($1,$2,$3,1,'work','{\"workRuns\":1}',0)", [
+    owner,
+    org,
+    request,
+  ]);
+  await db.query("select reserve_enterprise_inference($1,$2,$3,1,'kova-argon-4.6','lite',1,1,1)", [
+    owner,
+    org,
+    another,
+  ]);
+  await db.query("update enterprise_workspace_contracts set revision=2 where organization_id=$1", [
+    org,
+  ]);
+  await assert.rejects(
+    db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1)", [owner, org, request]),
+    { code: "40001" },
+  );
+  await assert.rejects(
+    db.query("select dispatch_enterprise_inference($1,$2,$3)", [owner, org, another]),
+    { code: "40001" },
+  );
+  await db.query("update enterprise_workspace_contracts set revision=1 where organization_id=$1", [
+    org,
+  ]);
+  await db.exec("update enterprise_overage_periods set period_end=now()-interval '1 second'");
+  await assert.rejects(
+    db.query("select dispatch_enterprise_feature_usage($1,$2,$3,1)", [owner, org, request]),
+    { code: "40001" },
+  );
+  await assert.rejects(
+    db.query("select dispatch_enterprise_inference($1,$2,$3)", [owner, org, another]),
+    { code: "40001" },
+  );
+});

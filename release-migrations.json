@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 238,
-  "latest": "20261202164600_enterprise_member_invitation_entitlement.sql",
+  "count": 239,
+  "latest": "20261202200940_enterprise_execution_metering.sql",
   "migrations": [
     {
       "order": 1,
@@ -4956,6 +4956,31 @@
       "functions": ["enforce_enterprise_member_invitation"],
       "destructive": false,
       "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 239,
+      "filename": "20261202200940_enterprise_execution_metering.sql",
+      "timestamp": "20261202200940",
+      "sha256": "d436c634653cb92accc3cf496ec47b121300d69ee165f4fb14adaf13d44847ea",
+      "tables": [],
+      "functions": [
+        "bind_enterprise_usage_revision",
+        "read_enterprise_execution_scope",
+        "reserve_enterprise_execution",
+        "dispatch_enterprise_feature_usage",
+        "release_enterprise_execution",
+        "dispatch_enterprise_inference",
+        "finish_enterprise_inference",
+        "finish_enterprise_feature_usage",
+        "enterprise_meter_terms",
+        "reserve_enterprise_feature_usage"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
       "reversible": false,
       "rls": [],
       "policies": [],

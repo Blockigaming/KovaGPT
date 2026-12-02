@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   overageInvoiceMatches,
+  overageInvoicePriorStates,
   overageSendAllowed,
   paidEnterprisePeriod,
 } from "../../src/lib/enterprise-invoice-policy.mjs";
@@ -123,4 +124,40 @@ test("renewal requires a paid line for the exact subscription item and current p
   ])
     assert.equal(paidEnterprisePeriod({ ...paid, ...patch }, item, expected, 150000), false);
   assert.equal(paidEnterprisePeriod(paid, item, expected, 200000), false);
+  assert.equal(paidEnterprisePeriod(paid, item, expected, 99000), false);
+  assert.equal(
+    paidEnterprisePeriod(
+      { ...paid, lines: { has_more: false, data: null } },
+      item,
+      expected,
+      150000,
+    ),
+    false,
+  );
+  assert.equal(
+    paidEnterprisePeriod(
+      { ...paid, lines: { has_more: false, data: [null] } },
+      item,
+      expected,
+      150000,
+    ),
+    false,
+  );
+  assert.equal(
+    paidEnterprisePeriod(
+      { ...paid, lines: { has_more: false, data: [{ ...paid.lines.data[0], amount: "500" }] } },
+      item,
+      expected,
+      150000,
+    ),
+    false,
+  );
+});
+
+test("current paid invoices recover uncollectible debt without regressing terminal states", () => {
+  assert.ok(overageInvoicePriorStates("paid").includes("uncollectible"));
+  assert.ok(!overageInvoicePriorStates("open").includes("paid"));
+  assert.ok(!overageInvoicePriorStates("uncollectible").includes("paid"));
+  assert.ok(!overageInvoicePriorStates("paid").includes("void"));
+  assert.deepEqual(overageInvoicePriorStates("unknown"), []);
 });
