@@ -260,8 +260,19 @@ async function draftOverageInvoice(requestId: string, periodId: string) {
     }
   }
   if (invoice.status !== "draft") {
-    if (invoice.total !== amount)
+    if (!overageInvoiceMatches(invoice, { ...period, stripe_invoice_id: invoice.id }, environment))
       throw statusError(409, "enterprise_overage_invoice_binding_mismatch");
+    const prior =
+      invoice.status === "open"
+        ? ["draft", "open"]
+        : ["draft", "open", invoice.status];
+    const saved = await responses()
+      .from("enterprise_overage_periods")
+      .update({ stripe_invoice_status: invoice.status })
+      .eq("id", periodId)
+      .eq("stripe_invoice_id", invoice.id)
+      .in("stripe_invoice_status", prior);
+    if (saved.error) throw statusError(503, "enterprise_overage_unavailable");
     return { state: invoice.status, invoiceId: invoice.id };
   }
   const alreadyBilled =
@@ -804,12 +815,7 @@ async function projectEnterpriseOverageInvoice(event: VerifiedStripeEvent, envir
   // Retrieve current provider state rather than applying potentially stale webhook snapshots.
   const invoice = await createStripeClient(environment).invoices.retrieve(object.id);
   if (
-    invoice.metadata?.kovaEnterpriseOveragePeriod !== periodId ||
-    invoice.metadata?.kovaEnterpriseRequest !== period.request_id ||
-    identityOf(invoice.customer) !== period.stripe_customer_id ||
-    invoice.livemode !== (environment === "live") ||
-    invoice.currency !== "usd" ||
-    invoice.total !== period.invoice_amount_cents ||
+    !overageInvoiceMatches(invoice, period, environment) ||
     (invoice.status === "paid" && invoice.amount_paid < period.invoice_amount_cents)
   )
     return true;

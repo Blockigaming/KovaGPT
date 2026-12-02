@@ -10,7 +10,12 @@ import {
 type ResourceKind = "knowledge" | "agent" | "resource";
 type ResourceSummary = { id: string; title: string; revision: number };
 type Resource = ResourceSummary & { content: string };
-type Collection = { resources: ResourceSummary[]; canEdit: boolean };
+type Collection = {
+  resources: ResourceSummary[];
+  canEdit: boolean;
+  textStorageBytes?: number;
+  storageLimitBytes?: number | null;
+};
 const labels: Record<ResourceKind, string> = {
   knowledge: "Company knowledge",
   agent: "Workspace agents",
@@ -21,6 +26,8 @@ function message(error: unknown) {
   if (error instanceof OrganizationRequestError) {
     if (error.code === "enterprise_workspace_agent_limit")
       return "This workspace has reached its negotiated agent limit.";
+    if (error.code === "enterprise_resource_storage_limit")
+      return "The workspace has reached its negotiated storage limit. Remove or shorten an entry.";
     if (error.status === 409)
       return "The collection is full or this resource has changed. Reload before editing.";
     if (error.status === 403) return "This workspace no longer permits access to this resource.";
@@ -159,6 +166,14 @@ function ResourceCollection({
           Loading resources…
         </p>
       )}
+      {collection &&
+        typeof collection.textStorageBytes === "number" &&
+        typeof collection.storageLimitBytes === "number" && (
+          <p className="text-sm text-muted-foreground">
+            Workspace text storage: {collection.textStorageBytes.toLocaleString()} of{" "}
+            {collection.storageLimitBytes.toLocaleString()} bytes used
+          </p>
+        )}
       {collection && !collection.resources.length && (
         <p className="text-sm text-muted-foreground">No entries yet.</p>
       )}

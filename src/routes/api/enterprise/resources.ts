@@ -91,6 +91,11 @@ async function access(request: Request) {
       result.error.message === "enterprise_workspace_agent_limit"
     )
       return json({ error: "enterprise_workspace_agent_limit" }, 409);
+    if (
+      result.error?.code === "54000" &&
+      result.error.message === "enterprise_resource_storage_limit"
+    )
+      return json({ error: "enterprise_resource_storage_limit" }, 409);
     const [status, error] = codes[result.error?.code ?? ""] ?? [
       503,
       "enterprise_resource_unavailable",

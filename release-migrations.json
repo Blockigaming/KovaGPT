@@ -4819,14 +4819,15 @@
       "order": 232,
       "filename": "20261124102000_enterprise_workspace.sql",
       "timestamp": "20261124102000",
-      "sha256": "9bbe1d9b3001cc42e81a7ff60ea4701e3d25f4b9cdf9dcb9b4b2571fae399e8d",
+      "sha256": "265ecb0afb3abe8305da00212ded43568b0ead7f1b9b1de3dc394a1d419c5f69",
       "tables": ["enterprise_workspace_contracts", "enterprise_workspace_resources"],
       "functions": [
         "activate_enterprise_workspace",
         "enforce_enterprise_workspace_seats",
         "enforce_enterprise_contract_seat_reduction",
         "read_enterprise_organization_scope",
-        "access_enterprise_workspace_resources"
+        "access_enterprise_workspace_resources",
+        "enforce_enterprise_resource_storage"
       ],
       "destructive": true,
       "dataBackfill": true,

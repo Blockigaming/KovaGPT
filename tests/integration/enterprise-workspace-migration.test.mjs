@@ -103,6 +103,42 @@ test("Enterprise workspace activation, seat enforcement and shared resources sta
   assert.equal(listed.seatsUsed, 2);
   assert.equal(listed.canEdit, false);
   assert.equal((await access(member, org, "read", resource.id)).content, "Private workspace text");
+  const originalBytes = Buffer.byteLength("HandbookPrivate workspace text", "utf8");
+  assert.equal(listed.textStorageBytes, originalBytes);
+  assert.equal(listed.storageLimitBytes, null);
+  await db.query(
+    "update enterprise_workspace_contracts set plan=jsonb_set(plan,'{entitlements,limits}',$2::jsonb) where organization_id=$1",
+    [org, JSON.stringify({ storageBytes: originalBytes + 4 })],
+  );
+  const capped = await access(owner, org, "list");
+  assert.equal(capped.storageLimitBytes, originalBytes + 4);
+  await assert.rejects(access(owner, org, "create"), { code: "54000" });
+  // UTF-8, not the number of characters, is the authoritative quantity.
+  await db.query(
+    "insert into enterprise_workspace_resources(organization_id,kind,title,content) values($1,'knowledge','x',$2)",
+    [org, "\u00e9"],
+  );
+  assert.equal((await access(owner, org, "list")).textStorageBytes, originalBytes + 3);
+  await assert.rejects(
+    db.query(
+      "insert into enterprise_workspace_resources(organization_id,kind,title,content) values($1,'knowledge','x',$2)",
+      [org, "\u00e9"],
+    ),
+    { code: "54000" },
+  );
+  await assert.rejects(
+    db.query(
+      "update enterprise_workspace_resources set organization_id=$2 where id=$1",
+      [resource.id, otherOrg],
+    ),
+    { code: "42501" },
+  );
+  await db.query(
+    "delete from enterprise_workspace_resources where organization_id=$1 and id<>$2",
+    [org, resource.id],
+  );
+  assert.equal((await access(owner, org, "list")).textStorageBytes, originalBytes);
+
   await assert.rejects(access(otherOwner, org, "read", resource.id), { code: "42501" });
   await assert.rejects(access(otherOwner, otherOrg, "read", resource.id), { code: "P0002" });
   await assert.rejects(access(member, org, "update", resource.id, resource.revision), {

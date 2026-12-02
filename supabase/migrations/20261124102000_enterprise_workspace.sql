@@ -158,6 +158,7 @@ declare
   v_contract public.enterprise_workspace_contracts%rowtype; v_role text;
   v_resource public.enterprise_workspace_resources%rowtype; v_features jsonb;
   v_event text; v_seats_used integer; v_resources jsonb;
+  v_storage_used bigint; v_storage_limit jsonb;
 begin
   if p_org is null or p_kind not in ('knowledge','agent','resource') or p_kind is null
     or p_operation not in ('list','read','create','update','delete') or p_operation is null then
@@ -190,7 +191,12 @@ begin
       select id,title,revision,updated_at from public.enterprise_workspace_resources
       where organization_id=p_org and kind=p_kind order by updated_at desc,id
     ) x;
+    select coalesce(sum(octet_length(title)::bigint+octet_length(content)),0) into v_storage_used
+      from public.enterprise_workspace_resources where organization_id=p_org;
+    v_storage_limit:=v_contract.plan#>'{entitlements,limits,storageBytes}';
     return jsonb_build_object('resources',v_resources,'seats',v_contract.seat_count,'seatsUsed',v_seats_used,
+      'textStorageBytes',v_storage_used,'storageLimitBytes',
+      case when jsonb_typeof(v_storage_limit)='number' then v_storage_limit else null end,
       'canEdit',v_role in ('owner','admin') and v_features->'workspaceAdministration'='true'::jsonb
       and coalesce((v_contract.plan#>'{entitlements,administration}') ? 'resources',false));
   end if;
@@ -235,5 +241,63 @@ begin
 end$$;
 revoke all on function public.access_enterprise_workspace_resources(uuid,uuid,text,text,uuid,bigint,text,text) from public,anon,authenticated;
 grant execute on function public.access_enterprise_workspace_resources(uuid,uuid,text,text,uuid,bigint,text,text) to service_role;
+
+-- Enterprise resource storage is measured in actual UTF-8 bytes across all
+-- knowledge, agent, and shared-text collections. The organization lock makes
+-- concurrent insert/update decisions atomic with contract amendments.
+create function kova_private.enforce_enterprise_resource_storage()
+returns trigger language plpgsql security invoker set search_path='' as $
+declare
+  v_contract public.enterprise_workspace_contracts%rowtype;
+  v_limit jsonb;
+  v_used bigint;
+  v_added bigint;
+  v_previous bigint:=0;
+begin
+  if tg_op='UPDATE' then
+    if new.organization_id is distinct from old.organization_id then
+      raise exception 'enterprise_resource_tenant_changed' using errcode='42501';
+    end if;
+    v_previous:=octet_length(old.title)::bigint+octet_length(old.content);
+  end if;
+  perform 1 from public.organizations where id=new.organization_id and state='active' for update;
+  if not found then raise exception 'enterprise_workspace_forbidden' using errcode='42501'; end if;
+  select * into v_contract from public.enterprise_workspace_contracts
+    where organization_id=new.organization_id and state='active'
+      and (valid_until is null or valid_until>now()) for share;
+  if not found then raise exception 'enterprise_workspace_forbidden' using errcode='42501'; end if;
+  if v_contract.plan#>array['entitlements','features',
+      case new.kind when 'knowledge' then 'companyKnowledge'
+        when 'agent' then 'workspaceAgents' when 'resource' then 'sharedResources' end]
+      is distinct from 'true'::jsonb then
+    raise exception 'enterprise_resource_not_entitled' using errcode='42501';
+  end if;
+  v_limit:=v_contract.plan#>'{entitlements,limits,storageBytes}';
+  -- Legacy agreements without this optional limit retain the existing
+  -- resource-count caps. An explicit zero-byte agreement permits no growth.
+  if v_limit is null then return new; end if;
+  if jsonb_typeof(v_limit) is distinct from 'number' then
+    raise exception 'enterprise_resource_storage_invalid' using errcode='22023';
+  end if;
+  if (v_limit#>>'{}')::numeric not between 0 and 1000000000000
+    or scale((v_limit#>>'{}')::numeric)<>0 then
+    raise exception 'enterprise_resource_storage_invalid' using errcode='22023';
+  end if;
+  v_added:=octet_length(new.title)::bigint+octet_length(new.content);
+  -- Allow shrinking an existing resource even after a contract reduces its cap.
+  if tg_op='UPDATE' and v_added<=v_previous then return new; end if;
+  select coalesce(sum(octet_length(title)::bigint+octet_length(content)),0) into v_used
+    from public.enterprise_workspace_resources where organization_id=new.organization_id;
+  if v_used-v_previous+v_added>(v_limit#>>'{}')::bigint then
+    raise exception 'enterprise_resource_storage_limit' using errcode='54000';
+  end if;
+  return new;
+end
+$;
+create trigger enforce_enterprise_resource_storage
+before insert or update of organization_id,kind,title,content on public.enterprise_workspace_resources
+for each row execute function kova_private.enforce_enterprise_resource_storage();
+revoke all on function kova_private.enforce_enterprise_resource_storage() from public,anon,authenticated;
+grant execute on function kova_private.enforce_enterprise_resource_storage() to service_role;
 
 commit;
