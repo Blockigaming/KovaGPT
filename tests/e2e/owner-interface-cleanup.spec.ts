@@ -170,9 +170,7 @@ test("Business purchase offers the exact annual and monthly prices with a concre
   await page
     .getByRole("textbox", { name: "Member 1 email", exact: true })
     .fill("member@example.invalid");
-  await page
-    .getByRole("combobox", { name: "Member 1 seat", exact: true })
-    .selectOption("standard");
+  await page.getByRole("combobox", { name: "Member 1 seat", exact: true }).selectOption("standard");
   await page.getByRole("button", { name: "Add member", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Member 2 email", exact: true })

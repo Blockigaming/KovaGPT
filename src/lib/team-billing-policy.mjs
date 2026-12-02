@@ -96,18 +96,18 @@ export function validateTeamCheckoutConfig(value, ownerEmail = "") {
 export function paidTeamCheckoutMatches(team, session, now = Date.now()) {
   return Boolean(
     team &&
-      session &&
-      !team.billing_hold &&
-      team.status === "active" &&
-      Date.parse(team.paid_until) > now &&
-      team.subscription_id &&
-      team.checkout_session === session.id &&
-      session.livemode === true &&
-      session.mode === "subscription" &&
-      session.status === "complete" &&
-      session.payment_status === "paid" &&
-      session.customer === team.customer_id &&
-      session.subscription === team.subscription_id &&
-      session.client_reference_id === team.checkout_generation,
+    session &&
+    !team.billing_hold &&
+    team.status === "active" &&
+    Date.parse(team.paid_until) > now &&
+    team.subscription_id &&
+    team.checkout_session === session.id &&
+    session.livemode === true &&
+    session.mode === "subscription" &&
+    session.status === "complete" &&
+    session.payment_status === "paid" &&
+    session.customer === team.customer_id &&
+    session.subscription === team.subscription_id &&
+    session.client_reference_id === team.checkout_generation,
   );
 }

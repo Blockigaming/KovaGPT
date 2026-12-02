@@ -258,8 +258,9 @@ export async function checkoutInviteeStatuses(team: TeamRow) {
   return invitees.map((invite) => ({
     ...invite,
     state:
-      result.data?.find((row: { email: string; seat: string; state: string }) =>
-        row.email === invite.email && row.seat === invite.seat,
+      result.data?.find(
+        (row: { email: string; seat: string; state: string }) =>
+          row.email === invite.email && row.seat === invite.seat,
       )?.state ?? "ready",
   }));
 }

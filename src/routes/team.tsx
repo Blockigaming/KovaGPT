@@ -263,8 +263,8 @@ function TeamWorkspace({ owner }: { owner: string }) {
                   <section className="space-y-3" aria-label="Invitations selected at checkout">
                     <h3 className="font-medium">Invitations selected at checkout</h3>
                     <p className="text-sm text-muted-foreground">
-                      Confirm delivery after your payment. These invitations use included seats only;
-                      sending them will not increase your subscription.
+                      Confirm delivery after your payment. These invitations use included seats
+                      only; sending them will not increase your subscription.
                     </p>
                     <ul className="divide-y divide-border rounded-2xl border border-border px-4">
                       {team.checkoutInvitations?.map((invite) => (
@@ -289,7 +289,9 @@ function TeamWorkspace({ owner }: { owner: string }) {
                                     data: { teamId: team.id, email: invite.email },
                                   });
                                   await refresh();
-                                  setNotice("Invitation processed. Check its delivery status below.");
+                                  setNotice(
+                                    "Invitation processed. Check its delivery status below.",
+                                  );
                                 })
                               }
                             >
@@ -730,8 +732,8 @@ function StartTeam({
           <div>
             <h3 className="font-medium">Invite members</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your own seat is included. Invitations are saved with checkout and released only
-              after payment, with your confirmation.
+              Your own seat is included. Invitations are saved with checkout and released only after
+              payment, with your confirmation.
             </p>
           </div>
           <Button

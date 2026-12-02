@@ -406,8 +406,8 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             ))}
           </div>
           <p className="text-left text-sm text-muted-foreground">
-            Choose seats and member email addresses at checkout, then manage invitations and
-            billing in your Business workspace.
+            Choose seats and member email addresses at checkout, then manage invitations and billing
+            in your Business workspace.
           </p>
           <OrganizationTopics topics={teamTopics} />
           <Link
