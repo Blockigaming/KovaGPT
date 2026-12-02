@@ -187,3 +187,167 @@
   padding: 16px;
   color: var(--muted-foreground);
 }
+
+/* The portal is a sibling of the conversation, so flex layout reflows the
+ * actual transcript, top bar and composer instead of covering them. */
+.kova-assistant > .kova-browser-workspace-slot {
+  position: relative;
+  flex: 0 0 0;
+  inline-size: 0;
+  block-size: 100%;
+  min-inline-size: 0;
+  z-index: 32;
+  transition: flex-grow 220ms ease;
+}
+
+.kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
+  flex: 1.65 1 0;
+  border-inline-start: 1px solid var(--border);
+}
+
+.kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) > .kova-chat-main {
+  min-inline-size: min(320px, 40vw);
+}
+
+.kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  animation: kova-browser-panel-in 220ms ease both;
+}
+
+@keyframes kova-browser-panel-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.kova-browser-workspace-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kova-browser-workspace-title h2 img {
+  inline-size: 20px;
+  block-size: 20px;
+  object-fit: contain;
+  flex: none;
+}
+
+.kova-assistant > .kova-browser-workspace-slot [data-overlay-header] > .kova-browser-workspace-header {
+  position: relative;
+  inset: auto;
+  min-block-size: 56px;
+  border-block-end: 1px solid var(--border);
+  pointer-events: auto;
+}
+
+.kova-assistant > .kova-browser-workspace-slot [data-overlay-header] > .kova-browser-workspace-header
+  :is(.kova-browser-workspace-title, .kova-browser-workspace-actions) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace[data-expanded]) {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: var(--kova-visible-height, 100dvh);
+  z-index: 60;
+  border: 0;
+  transition: none;
+}
+
+@media (width < 1024px) {
+  .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: var(--kova-visible-height, 100dvh);
+    z-index: 60;
+    border: 0;
+    transition: none;
+  }
+  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+    padding-block-start: env(safe-area-inset-top, 0px);
+  }
+  .kova-browser-workspace-expand {
+    display: none;
+  }
+}
+
+.kova-browser-dormant {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: clamp(12px, 2vw, 24px);
+  overflow: auto;
+  text-align: center;
+}
+.kova-browser-dormant-preview {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 160px;
+  max-block-size: 75%;
+  border: 1px solid #354763;
+  border-radius: 16px;
+  background: #19263e;
+  color: #fff;
+  overflow: hidden;
+}
+.kova-browser-dormant-mark {
+  position: relative;
+  inline-size: clamp(52px, 8vw, 92px);
+}
+.kova-browser-dormant-mark img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.kova-browser-dormant-mark span {
+  position: absolute;
+  inset-inline-start: 98%;
+  inset-block-start: -4px;
+  font-weight: 600;
+  opacity: 0;
+  animation: kova-browser-dormant-z 3s ease-in-out infinite;
+}
+.kova-browser-dormant-mark span:nth-of-type(2) { animation-delay: -1s; }
+.kova-browser-dormant-mark span:nth-of-type(3) { animation-delay: -2s; }
+@keyframes kova-browser-dormant-z {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  18% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(20px, -70px) scale(0.55); }
+}
+.kova-browser-wake {
+  min-block-size: 44px;
+  padding-inline: 16px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+.kova-browser-wake:hover { background: var(--accent); }
+.kova-browser-wake:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-assistant > .kova-browser-workspace-slot { transition: none; }
+  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace { animation: none; }
+  .kova-browser-dormant-mark span {
+    animation: none;
+    opacity: 0.8;
+    transform: translate(4px, -8px);
+  }
+  .kova-browser-dormant-mark span:nth-of-type(2) { transform: translate(10px, -24px) scale(0.8); }
+  .kova-browser-dormant-mark span:nth-of-type(3) { transform: translate(17px, -40px) scale(0.6); }
+}

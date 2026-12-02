@@ -3428,7 +3428,6 @@ function KovaGPT() {
         data-sidebar={showSidebar ? "open" : "closed"}
         className="kova-chat-main flex min-w-0 flex-1 flex-col bg-background"
       >
-        <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
         <MobileTopBar
           onOpenSidebar={() => {
             readingAnchorControllerRef.current?.capture();
@@ -3664,6 +3663,7 @@ function KovaGPT() {
           <div id="chat-attachment-preview-dock" className="kova-attachment-preview-dock" />
         </div>
       </main>
+      <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
 
       <Suspense fallback={null}>
         {settingsOpen && (

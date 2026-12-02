@@ -438,7 +438,7 @@ test("browser sign-in handoff opens the public site in a separate tab", async ({
   await page.getByRole("button", { name: "Send message", exact: true }).click();
 
   const active = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
-  await expect(active.getByRole("button", { name: "Open cloud browser" })).toBeVisible();
+  await expect(active.getByRole("button", { name: "Take control" })).toBeVisible();
   const activeLink = active.getByRole("link", { name: "Open example.com in your browser" });
   await expect(activeLink).toHaveAttribute("href", "https://example.com");
   await expect(activeLink).toHaveAttribute("target", "_blank");
@@ -448,7 +448,7 @@ test("browser sign-in handoff opens the public site in a separate tab", async ({
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   const expired = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
   await expect(expired.getByText(/Cloud Browser session has ended/)).toBeVisible();
-  await expect(expired.getByRole("button", { name: "Open cloud browser" })).toHaveCount(0);
+  await expect(expired.getByRole("button", { name: "Take control" })).toHaveCount(0);
   await expect(
     expired.getByRole("link", { name: "Open example.com in your browser" }),
   ).toBeVisible();

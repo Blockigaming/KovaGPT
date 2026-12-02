@@ -10,6 +10,8 @@ import {
 } from "react";
 import { ChevronRight, Globe } from "lucide-react";
 import type { Activity } from "@/lib/chat-store";
+import { useCloudBrowserPreview } from "@/hooks/use-cloud-browser-preview";
+import type { BrowserActivityMetadata } from "@/lib/browser-activity-contract.mjs";
 import {
   browserActivityIsFresh,
   normalizeBrowserActivity,
@@ -90,6 +92,33 @@ function BrowserSignInLink({ destination }: { destination: string }) {
     >
       Open {new URL(destination).hostname} in your browser
     </a>
+  );
+}
+
+function TakeoverPreview({
+  browser,
+  ownerId,
+  opened,
+}: {
+  browser: BrowserActivityMetadata;
+  ownerId: string;
+  opened: boolean;
+}) {
+  const url = useCloudBrowserPreview(
+    opened || browser.requiresSignIn ? null : browser,
+    opened || browser.requiresSignIn ? null : ownerId,
+  );
+  return (
+    <span className="kova-response-browser-preview">
+      {url ? (
+        <img src={url} alt="" />
+      ) : (
+        <span className="kova-response-browser-preview-message">
+          {opened ? "Browser open in workspace" : "No browser preview available"}
+        </span>
+      )}
+      <span className="kova-response-browser-action">Take control</span>
+    </span>
   );
 }
 
@@ -175,7 +204,7 @@ export function ResponseBrowserCard({
         </p>
       ) : handoff ? (
         <p className="mb-2 text-sm" id={handoffDescriptionId}>
-          Click <strong>Open cloud browser</strong> to take control of the tab.
+          Click <strong>Take control</strong> to open the browser workspace.
         </p>
       ) : null}
       <button
@@ -183,12 +212,27 @@ export function ResponseBrowserCard({
         type="button"
         className="kova-response-browser-card"
         title={browser.hostname ?? "Active browser session"}
+        aria-label="Take control"
+        aria-expanded={openSession === browser.sessionId}
         aria-describedby={handoff || browser.requiresSignIn ? handoffDescriptionId : undefined}
         onClick={() => setOpenSession(browser.sessionId)}
       >
-        <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span className="kova-response-browser-action">Open cloud browser</span>
-        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="kova-response-browser-card-header">
+          <span className="kova-response-browser-icon">
+            <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="kova-response-browser-availability" aria-hidden="true" />
+          </span>
+          <span className="kova-response-browser-details">
+            <span className="kova-response-browser-title">Ready for you</span>
+            <span className="kova-response-browser-subtitle">Kova's browser</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </span>
+        <TakeoverPreview
+          browser={browser}
+          ownerId={ownerId}
+          opened={openSession === browser.sessionId}
+        />
       </button>
       {signInDestination && <BrowserSignInLink destination={signInDestination} />}
       {openSession === browser.sessionId && (
