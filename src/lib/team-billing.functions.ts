@@ -185,7 +185,7 @@ export const createTeamCheckout = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const ownerEmail = data.invitees?.length
-      ? await teamRpc("kova_auth_directory_email", { p_user: context.userId })
+      ? await teamRpc("kova_auth_directory_email", { p_account_id: context.userId })
       : "";
     if (data.invitees?.length && (typeof ownerEmail !== "string" || !ownerEmail))
       throw new Error("Verify your email before inviting members.");
