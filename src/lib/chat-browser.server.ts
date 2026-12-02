@@ -62,6 +62,7 @@ type ActiveChatBrowser = {
   page: Page;
   origin: string;
   takeover: boolean;
+  privateAuth?: boolean;
   busy: boolean;
   sleeping?: boolean;
   frame?: CloudBrowserFrame;
@@ -257,8 +258,8 @@ async function openChatBrowser(
     opened = true;
     signal.throwIfAborted();
     const { context } = runtime.sessions.get(sessionId, userId, false);
-    // Browserbase renders the page. All network requests go through the existing
-    // DNS-pinned egress broker, with no credentials and no redirect passthrough.
+    // Browserbase renders behind the same DNS-pinned broker as isolated Work.
+    // Credential traffic is available only in the owner's same-origin handoff.
     let remaining = 40;
     let loading = true;
     const controls = new AbortController();
@@ -276,21 +277,54 @@ async function openChatBrowser(
       try {
         if (--remaining < 0) throw new Error("browser_request_budget");
         const request = route.request();
+        const signal = browserSignal();
+        const ownerAuth = !loading && interactive.privateAuth && interactive.busy;
+        const method = request.method();
+        const headers: Record<string, string> = {
+          "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)",
+        };
+        let bodyBase64 = "";
+        if (ownerAuth) {
+          const requestHeaders = await request.allHeaders();
+          if (requestHeaders.cookie) headers.cookie = requestHeaders.cookie;
+          if (method === "POST") {
+            if (
+              !request.isNavigationRequest() ||
+              request.frame() !== interactive.page.mainFrame() ||
+              requestHeaders.origin !== url.origin ||
+              !/^application\/x-www-form-urlencoded(?:;|$)/i.test(
+                requestHeaders["content-type"] ?? "",
+              )
+            )
+              throw new Error("browser_request_denied");
+            headers.origin = url.origin;
+            headers["content-type"] = requestHeaders["content-type"];
+            bodyBase64 = request.postDataBuffer()?.toString("base64") ?? "";
+          }
+        }
         const result = await fetchPage(
-          {
-            url: request.url(),
-            method: request.method(),
-            headers: { "user-agent": "KovaGPT/1.0 (https://kovagpt.com/help/contact)" },
-            bodyBase64: "",
-          },
-          { signal: browserSignal() },
+          { url: request.url(), method, headers, bodyBase64 },
+          { signal, allowWrites: Boolean(ownerAuth && method === "POST") },
         );
-        if (result.status < 200 || result.status >= 300) throw new Error("browser_request_denied");
+        signal.throwIfAborted();
+        const redirected =
+          ownerAuth &&
+          [301, 302, 303, 307, 308].includes(result.status) &&
+          result.headers.location &&
+          new URL(result.headers.location, request.url()).origin === url.origin;
+        if (!redirected && (result.status < 200 || result.status >= 300))
+          throw new Error("browser_request_denied");
         await route.fulfill({
           status: result.status,
           contentType: result.headers["content-type"],
           headers: {
             "x-dns-prefetch-control": "off",
+            "referrer-policy": "no-referrer",
+            "cache-control": "no-store",
+            ...(ownerAuth && result.headers["set-cookie"]
+              ? { "set-cookie": result.headers["set-cookie"] }
+              : {}),
+            ...(redirected ? { location: result.headers.location } : {}),
             "content-security-policy":
               "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'self'; base-uri 'none'",
           },
@@ -458,6 +492,17 @@ async function controlLocalChatBrowser(
     throw chatBrowserFailure("cloud_browser_not_in_control", "Take over the browser first.", 409);
   current.busy = true;
   let page = current.page;
+  async function enterPrivateSignIn() {
+    if (
+      current.privateAuth ||
+      !(await page.locator(privateBrowserInput).filter({ visible: true }).count())
+    )
+      return;
+    current.privateAuth = true;
+    // Fetch a fresh form through the private lane so its session cookie
+    // matches any CSRF value in the form originally rendered read-only.
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 4500 });
+  }
   try {
     if (current.sleeping && action.kind !== "wake") {
       if (action.kind === "frame" || action.kind === "takeover" || action.kind === "sleep")
@@ -538,6 +583,7 @@ async function controlLocalChatBrowser(
       }
       getSession(true);
       current.takeover = true;
+      await enterPrivateSignIn();
     } else if (action.kind === "frame") {
       const viewport = page.viewportSize();
       if (
@@ -662,12 +708,23 @@ async function controlLocalChatBrowser(
           await page.mouse.wheel(action.deltaX, action.deltaY);
         }
       } else if (action.kind === "input") {
-        if (await page.locator(privateBrowserInput).and(page.locator(":focus")).count())
-          throw chatBrowserFailure(
-            "cloud_browser_private_input_unavailable",
-            "This browser cannot submit passwords or verification codes on this site.",
-            403,
-          );
+        const focused = page.locator(privateBrowserInput).and(page.locator(":focus"));
+        if (await focused.count()) {
+          const acceptsPrivateInput = await focused.evaluate((node, origin) => {
+            const form = (node as HTMLInputElement).form;
+            return (
+              form?.method === "post" &&
+              form.enctype === "application/x-www-form-urlencoded" &&
+              new URL(form.action).origin === origin
+            );
+          }, current.origin);
+          if (!current.privateAuth || !acceptsPrivateInput)
+            throw chatBrowserFailure(
+              "cloud_browser_private_input_unavailable",
+              "This browser supports private sign-in through same-site forms.",
+              422,
+            );
+        }
         await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
         await page.keyboard.press(action.key);
@@ -681,6 +738,7 @@ async function controlLocalChatBrowser(
         "Cloud Browser stays on the site opened in this chat.",
         403,
       );
+    await enterPrivateSignIn();
     const viewport = page.viewportSize();
     if (!viewport) throw browserExpired();
     // Keep owner-entered page state in the browser. Never save these frames in Chat history.
