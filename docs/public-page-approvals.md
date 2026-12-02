@@ -1,6 +1,6 @@
 # Public website page approvals
 
-Single pull request: #798. Approval here records the owner's design decision only; production release still requires passing checks and verification.
+Single pull request: #806 (continuation of the restored website branch from #798). Approval here records the owner's design decision only; production release still requires passing checks and verification.
 
 | Page                         | Route            | Prior design approval            | Final interaction review | Production |
 | ---------------------------- | ---------------- | -------------------------------- | ------------------------ | ---------- |
@@ -49,7 +49,7 @@ Additional explicitly requested future scope: KovaGPT gift-card overview, purcha
 
 Design direction: OpenAI/ChatGPT first, Claude second, Grok/x.ai third, using original KovaGPT brand assets. Richer marketing pages and catalogs may use original product demonstrations and restrained, purposeful motion inspired by those references after individual owner approval. Keep ordinary legal, support, utility and documentation pages static except functional navigation and interaction feedback. Use reduced-motion alternatives. No copied competitor branding.
 
-Review one page at a time, in the same PR #798, starting with existing pages. Present genuine desktop light/dark and mobile light/dark captures for each; obtain owner design approval; separately require actual functional verification for interactive pages and production verification after release. No placeholder or simulated success may count as a functioning feature. Proposed offerings remain planned until the actual product exists and the required evidence is available.
+Review one page at a time, in the same website PR #806, starting with existing pages. Present genuine desktop light/dark and mobile light/dark captures for each; obtain owner design approval; separately require actual functional verification for interactive pages and production verification after release. No placeholder or simulated success may count as a functioning feature. Proposed offerings remain planned until the actual product exists and the required evidence is available.
 
 Refund Policy mobile review: use a noticeably shorter and wider Open app pill (34px high, at least 112px wide, with a 44px touch area). Desktop and other approved pages are unchanged. Require actual geometry checks and updated screenshots in both themes before approval. Use this compact, wide launch-button treatment for subsequent public page reviews where appropriate.
 
@@ -172,3 +172,7 @@ Rename public Team to Business. Treat the requested $20 per month as USD per Sta
 Show the requested Business and Enterprise requirements as planned scope until the actual entitlements, provider contracts, and controls are verified. Enterprise pricing and the Enterprise page describe planned monthly $100–$10,000 API credits. Proposed math: one dollar of included credits per dollar of the specifically allocated monthly API component, limited to the stated range and no more than the paid recurring fee. The quote helper validates integer cents; it does not issue funds. Terms adds the requested conditional non-rollover and expiry clause. Separately purchased credits remain distinct.
 
 Remaining implementation and production gates are tracked in docs/workplace-subscription-rollout.md. No expiring-credit ledger has been connected to paid Enterprise invoices; no full enterprise system completion is claimed. The previous Terms layout is preserved apart from the requested paragraph. New homepage visual baselines require actual candidate captures and owner review. Page 008 remains pending.
+
+## Page 008 full interaction review in the restored website PR
+
+All seven earlier page approvals remain recorded. Continue this review only in PR #806; #800 is a separately owned implementation workstream. The owner requires actual captures of every homepage control, desktop hover before/after, mobile touch activation, individual FAQ open/closed states, plan navigation, Enterprise form states, all six footer groups and every footer link, and continuous viewport coverage from top to bottom in desktop/mobile light/dark settings. The dedicated Page 008 browser job preserves all earlier capture jobs and labels controlled responses. No mock acceptance proves email delivery or payment. The existing homepage fixes its palette to dark in either theme setting; show both actual settings and flag this difference for the owner rather than silently claiming a light design. Provider pending, enabled, disabled and handoff proof require separately labeled fixtures or live verification. No approval is inferred; do not advance until the owner reviews the full evidence and explicitly approves.

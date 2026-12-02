@@ -73,11 +73,38 @@ jobs:
         run: npx playwright test --config playwright.public-design.config.ts --grep "held Open app startup|held Contact support navigation"
       - name: Capture remaining public interactions
         if: ${{ !cancelled() }}
-        run: npx playwright test --config playwright.public-design.config.ts --grep-invert "Page 007 mobile review|held Open app startup|held Contact support navigation"
+        run: npx playwright test --config playwright.public-design.config.ts --grep-invert "Page 007 mobile review|held Open app startup|held Contact support navigation|Page 008"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
           name: public-design-captures-${{ github.event.pull_request.head.sha }}
           path: artifacts/public-design
+          if-no-files-found: error
+          retention-days: 14
+
+  homepage-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Capture every Page 008 review group
+        run: npx playwright test --config playwright.public-design.config.ts --grep "Page 008" --workers=2
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: homepage-review-${{ github.event.pull_request.head.sha }}
+          path: artifacts/public-design/page-008
           if-no-files-found: error
           retention-days: 14

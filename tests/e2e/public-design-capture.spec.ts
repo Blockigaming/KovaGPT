@@ -1488,3 +1488,328 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+
+// Page 008 has a dedicated capture job. Its evidence is independent of the
+// seven approved pages and never completes a purchase or sends a real inquiry.
+async function reviewHomepage(
+  page: Page,
+  capture: Capture,
+  mobile: boolean,
+) {
+  const activate = (target: Locator) => (mobile ? target.tap() : target.click());
+  const review = async (name: string, target: Locator) => {
+    await expect(target).toBeVisible();
+    await capture(name + "-before", target);
+    if (!mobile && (await target.isEnabled())) {
+      await captureHover(page, name, target, capture);
+    }
+  };
+  const home = async () => {
+    await openReviewedPage(page, "/");
+    await expect(page.locator("#public-home-title")).toBeVisible();
+  };
+  const visit = async (name: string, target: Locator, path: string) => {
+    await review(name, target);
+    await activate(target);
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+    await waitForKovaHydration(page);
+    await expect(page.locator("main").first()).toBeVisible();
+    await capture(name + "-destination");
+    await home();
+  };
+
+  await home();
+  await capture("home-full", undefined, "actual-browser", "full-page");
+  await capture("home-top");
+  const header = page.locator(".public-website-header");
+  const brand = header.getByRole("link", { name: "KovaGPT home" });
+  await review("header-brand", brand);
+  await activate(brand);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await capture("header-brand-activated");
+  if (mobile) {
+    await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
+  }
+  const signIn = page.locator(".public-sign-in");
+  const email = signIn.getByRole("textbox", { name: "Email address" });
+  const next = signIn.getByRole("button", { name: "Continue with email" });
+  for (const provider of ["Google", "GitHub"]) {
+    const button = signIn.getByRole("button", { name: "Continue with " + provider });
+    await review("provider-" + provider.toLowerCase(), button);
+  }
+  await review("email-field", email);
+  await activate(email);
+  await capture("email-focused", email);
+  await email.fill("invalid");
+  await activate(next);
+  expect(await email.evaluate((node) => (node as HTMLInputElement).validity.valid)).toBe(false);
+  await email.blur();
+  await expect(signIn.getByRole("alert")).toBeVisible();
+  await capture("email-invalid", email);
+  await email.fill("page008@example.invalid");
+  await capture("email-valid", email);
+  const create = signIn.getByRole("button", { name: "Create an account" });
+  await review("switch-signup", create);
+  await activate(create);
+  await expect(signIn.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+  await capture("signup-mode", signIn);
+  const login = signIn.getByRole("button", { name: "Log in", exact: true });
+  await review("switch-login", login);
+  await activate(login);
+  await capture("login-mode", signIn);
+  await review("continue-email", next);
+  await activate(next);
+  await expect(page).toHaveURL(/\/auth\?email=page008%40example\.invalid/);
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await capture("email-auth-destination");
+  await home();
+
+  await visit("auth-terms", signIn.getByRole("link", { name: "Terms of Service" }), "/terms");
+  await visit("auth-privacy", signIn.getByRole("link", { name: "Privacy Policy" }), "/privacy");
+  await visit(
+    "desktop-availability",
+    page.getByRole("link", { name: "Desktop availability" }),
+    "/downloads",
+  );
+
+  const plans = page.locator(".public-plans");
+  const individual = plans.getByRole("button", { name: "Individual", exact: true });
+  const workplace = plans.getByRole("button", { name: "Business and Enterprise" });
+  let businessVisit = 0;
+  const business = async () => {
+    const name = "workplace-tab-" + ++businessVisit;
+    await review(name, workplace);
+    await activate(workplace);
+    await expect(workplace).toHaveAttribute("aria-pressed", "true");
+    await capture(name + "-selected", plans, "actual-browser", "element");
+  };
+  await expect(individual).toHaveAttribute("aria-pressed", "true");
+  await capture("individual-plans", plans, "actual-browser", "element");
+  await visit("free-plan", plans.getByRole("link", { name: "Try KovaGPT" }), "/signup");
+  for (const [index, tier] of ["Plus", "Pro"].entries()) {
+    const card = plans.locator(".public-plan-card").nth(index + 1);
+    const action = card.getByRole("button", { name: "Get Kova " + tier });
+    await expect(action).toBeEnabled();
+    await review("plan-" + tier.toLowerCase(), action);
+    await activate(action);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+    expect(new URL(page.url()).searchParams.get("return_to")).toContain("plan=");
+    await waitForKovaHydration(page);
+    await capture("plan-" + tier.toLowerCase() + "-login-destination");
+    await home();
+  }
+  for (let index = 0; index < 3; index++) {
+    await visit(
+      "plan-" + index + "-details",
+      plans.locator(".public-plan-card").nth(index).getByRole("link", { name: "View plan details" }),
+      "/help/plans",
+    );
+  }
+  await business();
+  for (const [index, name] of ["Business", "Enterprise"].entries()) {
+    const details = plans.locator(".public-workplace-scope").nth(index);
+    const summary = details.locator("summary");
+    await review("capabilities-" + name.toLowerCase(), summary);
+    await activate(summary);
+    await expect(details).toHaveAttribute("open", "");
+    await capture("capabilities-" + name.toLowerCase() + "-expanded", details, "actual-browser", "element");
+    await activate(summary);
+    await expect(details).not.toHaveAttribute("open", "");
+    await capture("capabilities-" + name.toLowerCase() + "-collapsed", summary);
+  }
+  await visit("business-plan", plans.getByRole("link", { name: "Get Business" }), "/team");
+  await business();
+  await visit(
+    "enterprise-plan",
+    plans.getByRole("link", { name: "View Enterprise plan" }),
+    "/business/enterprise",
+  );
+  await business();
+  const contact = plans.getByRole("button", { name: "Contact KovaGPT" });
+  await review("enterprise-contact", contact);
+  await activate(contact);
+  const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
+  await expect(dialog).toBeVisible();
+  await capture("enterprise-dialog-open");
+  const submit = dialog.getByRole("button", { name: "Contact sales", exact: true });
+  await activate(submit);
+  await expect(dialog.locator("input:invalid").first()).toBeFocused();
+  await capture("enterprise-required-validation");
+  const select = dialog.getByRole("combobox", { name: "Team size" });
+  await activate(select);
+  await capture("enterprise-team-size-menu");
+  await page.keyboard.press("Escape");
+  for (const size of ["2-49", "50-249", "250-999", "1,000+"]) {
+    await activate(select);
+    await activate(page.getByRole("option", { name: size, exact: true }));
+    await expect(select).toContainText(size);
+    await capture("enterprise-team-size-" + size.replaceAll(",", "").replaceAll("+", "-plus"), select);
+  }
+  await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
+  await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
+  await dialog.getByLabel("Company", { exact: true }).fill("Review fixture organization");
+  await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Local browser evidence");
+  await capture("enterprise-completed-form");
+  let responseStatus = 400;
+  let requests = 0;
+  let releaseResponse = () => {};
+  let responseGate = Promise.resolve();
+  await page.route("**/api/public/help-submit", async (route) => {
+    requests++;
+    await responseGate;
+    await route.fulfill({ status: responseStatus, json: { success: responseStatus === 200 } });
+  });
+  await review("enterprise-submit", submit);
+  responseGate = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  await activate(submit);
+  await expect(dialog.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  await capture("enterprise-sending", undefined, "controlled-response");
+  releaseResponse();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await capture("enterprise-rejected", undefined, "controlled-response");
+  responseStatus = 429;
+  await activate(submit);
+  await expect(dialog.getByRole("alert")).toContainText("Too many requests");
+  await capture("enterprise-rate-limited", undefined, "controlled-response");
+  responseStatus = 200;
+  await activate(submit);
+  await expect(dialog.getByRole("status")).toContainText("accepted for delivery");
+  await capture("enterprise-accepted", undefined, "controlled-response");
+  const another = dialog.getByRole("button", { name: "Send another inquiry" });
+  await review("enterprise-another", another);
+  await activate(another);
+  await expect(dialog.getByLabel("Your name", { exact: true })).toHaveValue("");
+  await capture("enterprise-reset");
+  expect(requests).toBe(3);
+  const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+  await review("enterprise-cancel", cancel);
+  await activate(cancel);
+  await expect(dialog).toHaveCount(0);
+  await capture("enterprise-dialog-closed", contact);
+  await review("individual-tab", individual);
+  await activate(individual);
+  await expect(individual).toHaveAttribute("aria-pressed", "true");
+  await capture("individual-restored", plans, "actual-browser", "element");
+
+  const faqs = page.locator(".public-website-faq details");
+  await expect(faqs).toHaveCount(8);
+  for (let index = 0; index < 8; index++) {
+    const faq = faqs.nth(index);
+    const summary = faq.locator("summary");
+    const name = "faq-" + (index + 1);
+    await review(name, summary);
+    await activate(summary);
+    await expect(faq).toHaveAttribute("open", "");
+    await capture(name + "-open", faq, "actual-browser", "element");
+    await activate(summary);
+    await expect(faq).not.toHaveAttribute("open", "");
+    await capture(name + "-closed", summary);
+  }
+  await activate(faqs.nth(0).locator("summary"));
+  await activate(faqs.nth(1).locator("summary"));
+  await expect(page.locator(".public-website-faq details[open]")).toHaveCount(2);
+  await capture("faq-multiple-open", page.locator(".public-website-faq"), "actual-browser", "element");
+  await home();
+  const height = page.viewportSize()!.height;
+  const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < scrollHeight; y += Math.floor(height * 0.8)) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    await capture("scroll-" + String(y).padStart(5, "0"));
+  }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await capture("scroll-bottom");
+}
+
+async function reviewHomepageFooter(page: Page, capture: Capture, mobile: boolean) {
+  const activate = (target: Locator) => (mobile ? target.tap() : target.click());
+  const home = () => openReviewedPage(page, "/");
+  await home();
+  const footer = page.locator(".kova-public-footer");
+  const nav = footer.getByRole("navigation", { name: "Footer navigation" });
+  await capture("footer-default", footer, "actual-browser", "element");
+  const groups = nav.locator(":scope > div");
+  await expect(groups).toHaveCount(6);
+  const destinations = await groups.evaluateAll((nodes) =>
+    nodes.flatMap((node, group) =>
+      Array.from(node.querySelectorAll<HTMLAnchorElement>("ul a"), (link, index) => ({
+        group,
+        index,
+        href: link.getAttribute("href") ?? "",
+      })),
+    ),
+  );
+  await expect(nav.locator("a")).toHaveCount(61);
+  for (let index = 0; index < 6; index++) {
+    if (!mobile) continue;
+    const toggle = groups.nth(index).locator("button");
+    await activate(toggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await capture("footer-group-" + index + "-open", footer, "actual-browser", "element");
+    await activate(toggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await capture("footer-group-" + index + "-closed", toggle);
+  }
+  for (const { group, index, href } of destinations) {
+    expect(href.startsWith("/") && !href.startsWith("//")).toBe(true);
+    const targetGroup = groups.nth(group);
+    if (mobile) await activate(targetGroup.locator("button"));
+    const target = targetGroup.locator("ul a").nth(index);
+    const name = "footer-link-" + group + "-" + index;
+    await capture(name + "-before", target);
+    if (!mobile) await captureHover(page, name, target, capture);
+    await activate(target);
+    await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+    await waitForKovaHydration(page);
+    await expect(page.locator("main").first()).toBeVisible();
+    await capture(name + "-destination");
+    await home();
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    for (const group of ["controls", "footer"] as const) {
+      test("Page 008 " + group + " " + theme + " " + width, async ({ browser }) => {
+        test.setTimeout(group === "footer" ? 900_000 : 480_000);
+        const folder = "artifacts/public-design/page-008/" + theme + "-" + width + "/" + group;
+        await mkdir(folder, { recursive: true });
+        const context = await browser.newContext({
+          baseURL: "http://127.0.0.1:4189",
+          viewport: { width, height },
+          colorScheme: theme,
+          reducedMotion: "reduce",
+          hasTouch: width === 390,
+          isMobile: width === 390,
+        });
+        const evidence: { state: string; file: string; url: string; kind: EvidenceKind; theme: string; width: number; height: number }[] = [];
+        try {
+          // No external auth, billing or email traffic leaves this review context.
+          await context.route("**/*", async (route) => {
+            const url = new URL(route.request().url());
+            if (url.origin === "http://127.0.0.1:4189" && route.request().method() === "GET")
+              await route.continue();
+            else await route.abort("blockedbyclient");
+          });
+          const page = await context.newPage();
+          await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+          const capture: Capture = async (name, target, kind = "actual-browser", scope) => {
+            const file = name + ".png";
+            const options = { path: folder + "/" + file, animations: "disabled" as const };
+            if (target) await target.scrollIntoViewIfNeeded();
+            if (target && scope === "element") await target.screenshot(options);
+            else await page.screenshot({ ...options, fullPage: scope === "full-page" });
+            evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
+          };
+          if (group === "controls") await reviewHomepage(page, capture, width === 390);
+          else await reviewHomepageFooter(page, capture, width === 390);
+        } finally {
+          await writeFile(folder + "/manifest.json", JSON.stringify(evidence, null, 2));
+          await context.close();
+        }
+      });
+    }
+  }
+}
