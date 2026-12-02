@@ -98,7 +98,7 @@ test("public header wraps without losing navigation destinations or bounded cont
   const links = elements(desktop, (node) => node.type === "Link");
   assert.deepEqual(
     links.map((node) => node.props.to),
-    ["/overview", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
+    ["/about", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
   );
   for (const link of links) {
     assert.ok(text(link).trim());
@@ -201,7 +201,7 @@ test("footer columns adapt to available text width while preserving legal and he
 
 test("main advertising destinations opt into the full-width header only", () => {
   const destinations = [
-    "/overview",
+    "/about",
     "/features",
     "/use-cases",
     "/business",
@@ -223,4 +223,12 @@ test("main advertising destinations opt into the full-width header only", () => 
   for (const pathname of ["/help", "/contact-support", "/status", "/privacy", "/terms", "/refund", "/legal"]) {
     assert.equal(fixture(pathname).header().props["data-marketing-header"], undefined);
   }
+});
+
+test("product overview retains the marketing header without marking About current", () => {
+  const tree = fixture("/overview").header();
+  assert.equal(tree.props["data-marketing-header"], "true");
+  const about = elements(tree, (node) => node.type === "Link" && node.props.to === "/about")[0];
+  assert.equal(about.props["aria-current"], undefined);
+  assert.equal(about.props["data-current-section"], undefined);
 });

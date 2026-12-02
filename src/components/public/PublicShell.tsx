@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
 
 const navigation = [
-  { label: "About", to: "/overview" },
+  { label: "About", to: "/about" },
   { label: "Features", to: "/features" },
   { label: "Learn", to: "/use-cases" },
   { label: "Business", to: "/business" },
@@ -23,6 +23,7 @@ const navigation = [
 const marketingHeaderRoutes = new Set<string>([
   ...navigation.map(({ to }) => to),
   "/downloads",
+  "/overview",
 ]);
 
 // Owner-reviewed public routes share one compact launch control.
@@ -34,6 +35,7 @@ const compactLaunchRoutes = new Set([
   "/terms",
   "/refund",
   "/legal",
+  "/about",
   "/overview",
 ]);
 

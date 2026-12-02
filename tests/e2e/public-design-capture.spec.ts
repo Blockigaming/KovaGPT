@@ -2186,3 +2186,76 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    test("Page 009 About company editorial " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const folder = "artifacts/public-design/page-009/about-" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        await context.route("**/*", async (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin === "http://127.0.0.1:4189") await route.continue();
+          else await route.abort();
+        });
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/about");
+        const main = page.locator("main.public-about");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("About");
+        await expect(main.locator(".about-lead")).toContainText("long-term benefit of humanity");
+        await expect(main.getByRole("heading", { name: "Safety by design" })).toBeVisible();
+        await expect(main.getByRole("heading", { name: "Privacy and user control" })).toBeVisible();
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        const links = main.locator("a");
+        await expect(links).toHaveCount(16);
+        const destinations = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")!));
+        for (const [index, destination] of destinations.entries()) {
+          expect(destination.startsWith("/") && !destination.startsWith("//")).toBe(true);
+          const link = links.nth(index);
+          await link.focus();
+          await expect(link).toBeFocused();
+          if (width === 390) await link.tap();
+          else await link.click();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await expect(page.getByRole("main")).not.toContainText("Page not found");
+          await page.screenshot({ path: folder + "/destination-" + (index + 1) + ".png" });
+          await openReviewedPage(page, "/about");
+        }
+        await page.goto("/company");
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/about");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("About");
+        await assertPublicFooter(page);
+        if (width === 390) {
+          const menu = page.getByRole("button", { name: "Open navigation" });
+          await menu.click();
+          const about = page.getByRole("navigation", { name: "Mobile public navigation" }).getByRole("link", { name: "About", exact: true });
+          await expect(about).toHaveAttribute("href", "/about");
+          await page.keyboard.press("Escape");
+          await expect(menu).toHaveAttribute("aria-expanded", "false");
+        } else {
+          await expect(page.locator(".kova-public-desktop-links").getByRole("link", { name: "About", exact: true })).toHaveAttribute("aria-current", "page");
+        }
+        await main.getByRole("link", { name: "Products", exact: true }).click();
+        await expect(page.locator("main.public-overview")).toBeVisible();
+        await expect(page.locator("main.public-overview a.public-action")).toHaveCount(47);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

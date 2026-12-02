@@ -241,6 +241,7 @@ function Fixture() {
 const rootRoute = createRootRoute({ component: Fixture });
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/" });
 const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/overview" });
+const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/about" });
 const pricingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/pricing" });
 const initialSurface = new URLSearchParams(location.search).get("surface");
 const initialRoute =
@@ -248,9 +249,11 @@ const initialRoute =
     ? "/pricing"
     : initialSurface === "public-overview"
       ? "/overview"
-      : "/";
+      : initialSurface === "public-about"
+        ? "/about"
+        : "/";
 const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, overviewRoute, pricingRoute]),
+  routeTree: rootRoute.addChildren([indexRoute, overviewRoute, aboutRoute, pricingRoute]),
   history: createMemoryHistory({ initialEntries: [initialRoute] }),
 });
 

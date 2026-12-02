@@ -41,6 +41,7 @@ for (const width of [390, 1440]) {
         await mobileNavigation.getByRole("link", { name: "About", exact: true }).click();
         await expect(menu).toHaveAttribute("aria-expanded", "false");
         await expect(page.locator("#main-content")).toBeFocused();
+        await expect(page.getByRole("heading", { name: "About", exact: true, level: 1 })).toBeVisible();
         await menu.click();
         await mobileNavigation.getByRole("link", { name: "Pricing", exact: true }).click();
         await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -77,6 +78,12 @@ for (const width of [390, 1440]) {
         await expect(overview).toBeFocused();
         await page.keyboard.press("Enter");
       }
+      await expect(page.getByRole("heading", { name: "About", exact: true, level: 1 })).toBeVisible();
+      await expect(page.locator('.kova-public-header a[href="/about"]').first()).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await page.getByRole("link", { name: "Products", exact: true }).click();
       await expect(hero).toBeVisible();
       await expect(page.locator('a[href="/overview"]').first()).toHaveAttribute(
         "aria-current",
@@ -87,7 +94,7 @@ for (const width of [390, 1440]) {
       await expect(openKova).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(dialog).toContainText(
-        "This download includes the overview and pricing comparison only",
+        "This download includes About, the product overview, and the pricing comparison only",
       );
       await dialog.getByRole("button", { name: "Return to preview" }).click();
       await expect(dialog).not.toBeVisible();
@@ -239,6 +246,28 @@ for (const width of [320, 390, 768, 1440]) {
         ),
       ).toBeLessThanOrEqual(1);
       expect(errors).toEqual([]);
+    });
+  }
+}
+
+for (const width of [320, 390, 768, 1440]) {
+  for (const theme of ["light", "dark"]) {
+    test("About editorial layout " + width + " " + theme, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/?surface=public-about");
+      await page.evaluate(
+        (value) => document.documentElement.classList.toggle("dark", value === "dark"),
+        theme,
+      );
+      const main = page.locator("main.public-about");
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText("About");
+      await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
+      await expect(main.getByRole("heading", { name: "Safety by design" })).toBeVisible();
+      await expect(main.getByRole("heading", { name: "Privacy and user control" })).toBeVisible();
+      await expect(main.locator(".about-publication")).toHaveCount(3);
+      await expect(main.locator("a")).toHaveCount(16);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      await page.screenshot({ path: info.outputPath("about.png"), fullPage: true });
     });
   }
 }
