@@ -103,6 +103,73 @@ test("denied scopes release unused units while ambiguous calls retain the full r
     0,
   );
 });
+test("combined actions settle every independent grant even when an earlier receipt is unconfirmed", async (t) => {
+  const features = [
+    { feature: "cloudBrowser", units: { cloudBrowserSeconds: 30 }, duration: true },
+    { feature: "computerUse", units: { computerUseSeconds: 30 }, duration: true },
+  ];
+  for (const mode of ["denied", "lost-response"]) {
+    await t.test(mode, async () => {
+      const receipts = [];
+      let checks = 0;
+      let executions = 0;
+      const authorize = async (_input, feature) => ({
+        recheck: async () => {
+          checks++;
+        },
+        finish: async (actual) => {
+          receipts.push([feature, actual]);
+          if (feature === "cloudBrowser") {
+            if (mode === "lost-response") throw new Error("receipt response lost");
+            return false;
+          }
+          return true;
+        },
+      });
+      await assert.rejects(
+        withEnterpriseWorkFeatures(authorize, input, features, async () => {
+          executions++;
+          return "private browser result";
+        }),
+        mode === "denied" ? /settlement_unconfirmed/ : /receipt response lost/,
+      );
+      assert.equal(executions, 1);
+      assert.equal(checks, 2);
+      assert.deepEqual(
+        receipts.map(([feature]) => feature),
+        ["cloudBrowser", "computerUse"],
+      );
+      assert.equal(receipts[0][1].cloudBrowserSeconds, receipts[1][1].computerUseSeconds);
+      assert.ok(receipts[1][1].computerUseSeconds >= 1 && receipts[1][1].computerUseSeconds <= 30);
+    });
+  }
+});
+
+test("a duration exceeding one grant preserves it without stranding other receipts", async () => {
+  const receipts = [];
+  const features = [
+    { feature: "cloudBrowser", units: { cloudBrowserSeconds: 1 }, duration: true },
+    { feature: "computerUse", units: { computerUseSeconds: 30 }, duration: true },
+  ];
+  const authorize = async (_input, feature) => ({
+    recheck: async () => {},
+    finish: async (actual) => {
+      receipts.push([feature, actual]);
+      return true;
+    },
+  });
+  await assert.rejects(
+    withEnterpriseWorkFeatures(authorize, input, features, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1050));
+      return "private result";
+    }),
+    /duration_exceeded/,
+  );
+  assert.deepEqual(receipts[0], ["cloudBrowser", null]);
+  assert.equal(receipts[1][0], "computerUse");
+  assert.ok(receipts[1][1].computerUseSeconds >= 2 && receipts[1][1].computerUseSeconds <= 30);
+});
+
 test("the signed callback authenticates every field and its response nonce", async () => {
   const seen = [];
   const reservation = crypto.randomUUID();

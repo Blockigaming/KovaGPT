@@ -25,16 +25,29 @@ export async function withEnterpriseWorkFeatures(authorize, input, features, exe
     const result = await execute();
     const seconds = Math.max(1, Math.ceil((performance.now() - began) / 1000));
     settlementAttempted = true;
+    let settlementError;
     for (const { grant, units, duration } of grants) {
       const actual = duration
         ? Object.fromEntries(Object.keys(units).map((key) => [key, seconds]))
         : units;
-      if (Object.keys(units).some((key) => actual[key] > units[key])) {
-        await grant.finish(null);
-        throw new Error("work_enterprise_duration_exceeded");
+      try {
+        if (Object.keys(units).some((key) => actual[key] > units[key])) {
+          // Never claim a shorter duration than the observed operation. Retain
+          // this reservation for reconciliation, but still settle other grants.
+          await grant.finish(null);
+          throw new Error("work_enterprise_duration_exceeded");
+        }
+        if (!(await grant.finish(actual)))
+          throw new Error("work_enterprise_settlement_unconfirmed");
+      } catch (error) {
+        // A combined browser/computer operation may have several immutable
+        // reservations. An ambiguous receipt for one must not strand the rest.
+        // Do not retry or refund a possibly committed settlement.
+        settlementError ??=
+          error instanceof Error ? error : new Error("work_enterprise_settlement_unconfirmed");
       }
-      if (!(await grant.finish(actual))) throw new Error("work_enterprise_settlement_unconfirmed");
     }
+    if (settlementError) throw settlementError;
     for (const { grant } of grants) await grant.recheck();
     signal?.throwIfAborted();
     return result;
