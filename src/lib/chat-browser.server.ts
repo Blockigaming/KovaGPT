@@ -68,6 +68,9 @@ type ActiveChatBrowser = {
   controls: AbortController;
   supabaseAdmin: AuthedCaller["supabaseAdmin"];
 };
+const privateBrowserInput =
+  'input[type="password"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
+
 const active = new Map<string, ActiveChatBrowser>();
 let browserRelay: ChatBrowserRelay | undefined;
 let browserRuntime: BrowserRuntime | undefined;
@@ -331,9 +334,8 @@ async function openChatBrowser(
       return { browser, frame };
     }
 
-    const authenticationFields =
-      'input[type="password"]:visible, input[autocomplete~="one-time-code"]:visible, input[autocomplete~="current-password"]:visible, input[autocomplete~="new-password"]:visible';
-    const requiresSignIn = (await page.locator(authenticationFields).count()) > 0;
+    const authenticationFields = page.locator(privateBrowserInput).filter({ visible: true });
+    const requiresSignIn = (await authenticationFields.count()) > 0;
     if (requiresSignIn) {
       // The handoff only carries session metadata. Never snapshot the sign-in
       // form or include surrounding text (which can contain account identifiers).
@@ -660,8 +662,13 @@ async function controlLocalChatBrowser(
           await page.mouse.wheel(action.deltaX, action.deltaY);
         }
       } else if (action.kind === "input") {
-        if (!(await page.locator("input[type=password]:focus").count()))
-          await page.keyboard.insertText(action.text);
+        if (await page.locator(privateBrowserInput).and(page.locator(":focus")).count())
+          throw chatBrowserFailure(
+            "cloud_browser_private_input_unavailable",
+            "This browser cannot submit passwords or verification codes on this site.",
+            403,
+          );
+        await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
         await page.keyboard.press(action.key);
         if (action.key === "Enter")
@@ -678,7 +685,12 @@ async function controlLocalChatBrowser(
     if (!viewport) throw browserExpired();
     // Keep owner-entered page state in the browser. Never save these frames in Chat history.
     for (const quality of [55, 32, 16]) {
-      const bytes = await page.screenshot({ type: "jpeg", quality, timeout: 3500 });
+      const bytes = await page.screenshot({
+        type: "jpeg",
+        quality,
+        timeout: 3500,
+        mask: [page.locator(privateBrowserInput).filter({ visible: true })],
+      });
       if (bytes.length > maxBrowserFrameBytes) continue;
       const live = getSession();
       const activeTabId = live.descriptor.activeTabId;
