@@ -2575,7 +2575,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(art).toHaveCount(3);
         for (const [index, name, imageWidth] of [
           [0, "ink-circle", 640],
-          [1, "color-field", 960],
+          [1, "ideas-in-motion", 1400],
           [2, "pigment-bloom", 640],
         ] as const) {
           const image = art.nth(index);

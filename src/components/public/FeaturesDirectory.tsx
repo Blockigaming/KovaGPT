@@ -293,10 +293,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           </div>
           <img
             className="feature-artwork feature-story-art"
-            src="/images/features/color-field.avif"
+            src="/images/features/ideas-in-motion.avif"
             alt=""
-            width={960}
-            height={275}
+            width={1400}
+            height={400}
             decoding="async"
             draggable={false}
             style={{ objectPosition: chapter.position }}
