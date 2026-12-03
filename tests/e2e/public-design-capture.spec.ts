@@ -1851,6 +1851,15 @@ async function reviewHomepageProviders(page: Page, capture: Capture, mobile: boo
       json: { external: { google: available, github: available, email: true } },
     });
   });
+  // A controlled 204 records the real hosted OAuth navigation without leaving
+  // the application document or contacting the external provider. Aborting a
+  // top-level navigation can leave mobile Chromium unable to take a screenshot.
+  const authorize = /\/auth\/v1\/authorize(?:\?|$)/;
+  await page.route(authorize, async (route) => {
+    expect(route.request().isNavigationRequest()).toBe(true);
+    expect(route.request().method()).toBe("GET");
+    await route.fulfill({ status: 204 });
+  });
   const fixtureCapture: Capture = (name, target, _kind, scope) =>
     capture(name, target, "controlled-response", scope);
   const signIn = page.locator(".public-sign-in");
@@ -1880,8 +1889,15 @@ async function reviewHomepageProviders(page: Page, capture: Capture, mobile: boo
     ] as const) {
       if (!mobile) await captureHover(page, "available-" + name, button, fixtureCapture);
       await fixtureCapture(name + "-before-activation", button);
-      if (mobile) await button.tap();
-      else await button.click();
+      const originalUrl = page.url();
+      const [response] = await Promise.all([
+        page.waitForResponse((candidate) => authorize.test(candidate.url())),
+        mobile ? button.tap() : button.click(),
+      ]);
+      expect(response.status()).toBe(204);
+      expect(new URL(response.url()).searchParams.get("provider")).toBe(name);
+      await expect(page).toHaveURL(originalUrl);
+      await expect(signIn).toBeVisible();
       await capture(name + "-after-activation", undefined, "controlled-external-handoff");
       await openReviewedPage(page, "/");
       await expect(google).toBeEnabled();
@@ -2289,10 +2305,9 @@ for (const theme of ["light", "dark"] as const) {
           const disclosure = main.locator(
             '[data-product="' + name + '"] .overview-demo-disclosure',
           );
-          if (!(await disclosure.getAttribute("open"))) {
-            if (!(await disclosure.evaluate((node) => (node as HTMLDetailsElement).open))) {
-              await activate(disclosure.locator("summary"));
-            }
+          await expect(disclosure).toHaveCount(1);
+          if (!(await disclosure.evaluate((node) => (node as HTMLDetailsElement).open))) {
+            await activate(disclosure.locator(":scope > summary"));
           }
           await expect(disclosure).toHaveAttribute("open", "");
         };
