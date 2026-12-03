@@ -2947,6 +2947,44 @@ for (const theme of ["light", "dark"] as const) {
         await checkOverflow();
         await assertPublicFooter(page);
         await page.screenshot({ path: folder + "/individual.png", fullPage: true });
+        const details = main.locator(".pricing-detailed-comparison");
+        const summary = details.locator("summary");
+        const detailContent = details.locator(".pricing-detail-content");
+        const features = details.locator(".pricing-detail-feature");
+        const search = details.getByRole("searchbox", { name: "Find a feature" });
+        const differences = details.getByRole("checkbox", { name: "Show only differences" });
+        const cardSizes = () =>
+          cards.evaluateAll((nodes) =>
+            nodes.map((node) => ({
+              width: node.getBoundingClientRect().width,
+              height: node.getBoundingClientRect().height,
+            })),
+          );
+        const originalSizes = await cardSizes();
+        await expect(detailContent).toBeHidden();
+        await activate(summary);
+        await expect(details).toHaveAttribute("open", "");
+        await expect(features).toHaveCount(16);
+        await expect(details.getByRole("status")).toHaveText("16 features");
+        expect(await cardSizes()).toEqual(originalSizes);
+        await checkOverflow();
+        await page.screenshot({ path: folder + "/detailed-comparison.png", fullPage: true });
+        await search.fill("memory");
+        await expect(features).toHaveCount(2);
+        await search.fill("");
+        await differences.check();
+        await expect(features).toHaveCount(3);
+        await differences.uncheck();
+        await search.fill("zz-no-such-feature-zz");
+        await expect(features).toHaveCount(0);
+        await expect(details.getByText("No matching features.")).toBeVisible();
+        await activate(details.getByRole("button", { name: "Clear filters" }));
+        await expect(search).toBeFocused();
+        await expect(features).toHaveCount(16);
+        await summary.focus();
+        await summary.press("Enter");
+        await expect(detailContent).toBeHidden();
+        expect(await cardSizes()).toEqual(originalSizes);
         const organizations = main.getByRole("button", {
           name: "Business & Enterprise",
           exact: true,

@@ -213,7 +213,7 @@ function PricingPage() {
               Stripe hosts checkout. Review your payment, renewal price, tax, and available payment
               methods before purchase.
             </p>
-            <PlanComparison />
+            <PlanComparison detailed />
           </>
         ) : (
           <OrganizationPlans onContact={() => setEnterpriseOpen(true)} />
