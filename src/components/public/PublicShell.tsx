@@ -39,6 +39,7 @@ const compactLaunchRoutes = new Set([
   "/overview",
   "/features",
   "/pricing",
+  "/download",
 ]);
 
 function isCurrentPath(pathname: string, to: string) {

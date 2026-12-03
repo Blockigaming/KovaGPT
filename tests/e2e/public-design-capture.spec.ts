@@ -3054,3 +3054,155 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 014 download " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-014/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        await context.route("**/*", (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (url.origin === "http://127.0.0.1:4189" && request.method() === "GET")
+            return route.continue();
+          return route.abort();
+        });
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/download");
+        const main = page.locator("main.download-review");
+        const capture = async (name: string) => {
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width + 1);
+          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+        };
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const devices = main.locator("[data-platform]");
+        const guide = main.locator(".download-guide");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+          "KovaGPT on your devices",
+        );
+        await expect(devices).toHaveCount(4);
+        await expect(main.getByRole("link", { name: "Open installed native app" })).toHaveAttribute(
+          "href",
+          "kovagpt://open",
+        );
+        await expect(main.getByRole("button", { name: "Install KovaGPT" })).toHaveCount(0);
+        await activate(main.getByRole("link", { name: "Installation instructions" }));
+        await expect.poll(() => new URL(page.url()).hash).toBe("#platforms");
+        for (const [id, name] of [
+          ["mac", "Mac"],
+          ["windows", "Windows"],
+          ["ios", "iPhone & iPad"],
+          ["android", "Android"],
+        ] as const) {
+          const device = devices.and(main.locator('[data-platform="' + id + '"]'));
+          if (width === 1440) {
+            await device.hover();
+            await page.screenshot({ path: folder + "/" + id + "-hover.png" });
+          }
+          await device.focus();
+          await expect(device).toBeFocused();
+          await page.screenshot({ path: folder + "/" + id + "-focus.png" });
+          await device.press("Enter");
+          await expect(device).toHaveAttribute("aria-pressed", "true");
+          await expect(devices.and(main.locator('[aria-pressed="true"]'))).toHaveCount(1);
+          await expect(device).toHaveCSS(
+            "background-color",
+            theme === "light" ? "rgb(212, 212, 212)" : "rgb(244, 244, 244)",
+          );
+          await expect(guide.getByRole("heading", { level: 2 })).toHaveText("Install on " + name);
+          await expect(guide.locator(".download-step")).toHaveCount(3);
+          await activate(device);
+          await capture(id);
+          await guide.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: folder + "/" + id + "-guide.png" });
+        }
+        const faq = main.locator(".download-faq details");
+        await expect(faq).toHaveCount(4);
+        for (let mask = 0; mask < 16; mask++) {
+          for (let index = 0; index < 4; index++) {
+            const item = faq.nth(index);
+            const open = (mask & (1 << index)) !== 0;
+            if ((await item.getAttribute("open")) !== null !== open) {
+              await activate(item.locator("summary"));
+            }
+            if (open) await expect(item.locator("p")).toBeVisible();
+            else await expect(item.locator("p")).toBeHidden();
+          }
+          await capture("faq-" + mask);
+        }
+        // Synthetic browser prompt events exercise the real install store without
+        // opening the OS installer, creating an installed app or invoking a provider.
+        const installButton = main.getByRole("button", { name: "Install KovaGPT" });
+        for (const outcome of ["accepted", "dismissed", "error"] as const) {
+          await page.evaluate((result) => {
+            const event = new Event("beforeinstallprompt", { cancelable: true });
+            const prompt = () => {
+              document.documentElement.dataset.reviewInstallPrompt = result;
+              if (result === "error") return Promise.reject(new Error("controlled failure"));
+              return new Promise<void>((resolve) =>
+                window.addEventListener("review-install-finish", () => resolve(), { once: true }),
+              );
+            };
+            Object.defineProperties(event, {
+              prompt: { value: prompt },
+              userChoice: { value: Promise.resolve({ outcome: result }) },
+            });
+            window.dispatchEvent(event);
+          }, outcome);
+          await expect(installButton).toBeVisible();
+          await capture("install-" + outcome + "-available");
+          await activate(installButton);
+          await expect(installButton).toHaveCount(0);
+          await expect(page.locator("html")).toHaveAttribute(
+            "data-review-install-prompt",
+            outcome,
+          );
+          if (outcome === "error") {
+            await expect(main.getByRole("status")).toHaveText(
+              "Use your browser’s install command to install KovaGPT.",
+            );
+          } else {
+            await capture("install-" + outcome + "-pending");
+            await page.evaluate(() => window.dispatchEvent(new Event("review-install-finish")));
+            if (outcome === "accepted") {
+              await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+            }
+          }
+          await capture("install-" + outcome + "-complete");
+        }
+        if (width === 390) {
+          const toggle = page.getByRole("button", { name: "Open navigation" });
+          await activate(toggle);
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
+          await page.screenshot({ path: folder + "/mobile-navigation.png" });
+          await page.keyboard.press("Escape");
+          await expect(toggle).toBeFocused();
+        }
+        await assertPublicFooter(page);
+        await activate(main.getByRole("link", { name: "Visit the Help Center" }));
+        await expect(page).toHaveURL(/\/help$/);
+        await waitForKovaHydration(page);
+        await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
