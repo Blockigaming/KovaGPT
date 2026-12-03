@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH, type WebsitePage } from "@/lib/public-website-catalog.mjs";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
@@ -10,23 +10,64 @@ import "./features-directory.css";
 const groups = [
   {
     title: "Think and learn",
+    shortLabel: "Think & learn",
     slugs: ["chat", "reasoning", "search", "research"],
   },
   {
     title: "Create and communicate",
+    shortLabel: "Create",
     slugs: ["images", "files", "code", "voice"],
   },
   {
     title: "Make it your workspace",
+    shortLabel: "Workspace",
     slugs: ["projects", "library", "memory", "personalization"],
   },
   {
     title: "Work and automation",
+    shortLabel: "Automation",
     slugs: ["agents", "cloud-browser", "scheduled-tasks", "connections"],
   },
   {
     title: "Access and control",
+    shortLabel: "Access & control",
     slugs: ["temporary-chats", "shared-chats", "security", "mobile"],
+  },
+] as const;
+
+const categories = [
+  { title: "All", shortLabel: "All" },
+  ...groups,
+] as const;
+
+const featureStories = [
+  {
+    label: "Explore",
+    title: "Intelligence that moves ideas forward.",
+    description: "Explore. Understand. Create. Keep going.",
+    category: "All",
+    position: "50% 50%",
+  },
+  {
+    label: "Understand",
+    title: "Make the unfamiliar feel clearer.",
+    description: "Ask questions, examine ideas and work through the details.",
+    category: "Think and learn",
+    position: "0% 50%",
+  },
+  {
+    label: "Create",
+    title: "Give your ideas somewhere to grow.",
+    description: "Explore images, writing, code and new ways to communicate.",
+    category: "Create and communicate",
+    position: "100% 50%",
+  },
+  {
+    label: "Keep going",
+    title: "Bring your work together.",
+    description: "Keep context, projects and recurring work organized as your ideas develop.",
+    category: "Make it your workspace",
+    position: "25% 50%",
   },
 ] as const;
 
@@ -44,6 +85,35 @@ const balancedDescriptions: Readonly<Record<string, string>> = {
 
 export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("All");
+  const [story, setStory] = useState<{ index: number; direction?: "forward" | "backward" }>({
+    index: 0,
+  });
+  const chapter = featureStories[story.index] ?? featureStories[0];
+  const storyTabs = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  const selectChapter = (index: number) => {
+    setStory((current) => {
+      if (index < 0 || index >= featureStories.length || index === current.index) return current;
+      return { index, direction: index > current.index ? "forward" : "backward" };
+    });
+  };
+
+  useEffect(() => {
+    const rail = storyTabs.current;
+    const active = rail?.querySelector('[aria-pressed="true"]');
+    if (!rail || !active) return;
+    const bounds = rail.getBoundingClientRect();
+    const selected = active.getBoundingClientRect();
+    if (selected.left < bounds.left) rail.scrollLeft += selected.left - bounds.left - 4;
+    else if (selected.right > bounds.right) rail.scrollLeft += selected.right - bounds.right + 4;
+  }, [story.index]);
+
+  const browseCategory = (value: string) => {
+    setCategory(value);
+    setQuery("");
+  };
   const search = useRef<HTMLInputElement>(null);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const entries = item.related.map((entry) => ({
@@ -56,12 +126,15 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const results = entries.filter((entry) =>
     terms.every((term) => (entry.label + " " + entry.description).toLowerCase().includes(term)),
   );
-  const matchingGroups = groups.map((group) => ({
-    ...group,
-    entries: group.slugs.flatMap((slug) =>
-      results.filter((entry) => entry.to === "/features/" + slug),
-    ),
-  }));
+  const matchingGroups = groups
+    .filter((group) => category === "All" || group.title === category)
+    .map((group) => ({
+      ...group,
+      entries: group.slugs.flatMap((slug) =>
+        results.filter((entry) => entry.to === "/features/" + slug),
+      ),
+    }));
+  const resultCount = matchingGroups.reduce((count, group) => count + group.entries.length, 0);
   const clear = () => {
     setQuery("");
     search.current?.focus();
@@ -90,7 +163,11 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
             </p>
             <div className="about-actions">
               <PublicAction to="/">Open KovaGPT</PublicAction>
-              <a className="public-action is-secondary" href="#feature-directory">
+              <a
+                className="public-action is-secondary"
+                href="#feature-directory"
+                onClick={() => browseCategory("All")}
+              >
                 Explore all features
               </a>
             </div>
@@ -106,16 +183,95 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         </section>
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
-            <h2 id="features-statement">Intelligence that moves ideas forward.</h2>
-            <p>Explore. Understand. Create. Keep going.</p>
+            <div aria-live="polite" aria-atomic="true">
+              <div
+                key={story.index}
+                className="feature-story-content"
+                data-direction={story.direction}
+              >
+                <h2 id="features-statement">{chapter.title}</h2>
+                <p>{chapter.description}</p>
+              </div>
+            </div>
+            <div className="feature-story-nav" role="group" aria-label="Story navigation">
+              <button
+                type="button"
+                className="feature-story-arrow"
+                aria-label="Previous chapter"
+                disabled={story.index === 0}
+                onClick={() => selectChapter(story.index - 1)}
+              >
+                <ChevronLeft aria-hidden="true" size={18} />
+              </button>
+              <div
+                ref={storyTabs}
+                className="feature-story-tabs"
+                role="group"
+                aria-label="Choose a chapter"
+              >
+                {featureStories.map((entry, index) => (
+                  <button
+                    key={entry.label}
+                    type="button"
+                    data-chapter={index}
+                    aria-pressed={story.index === index}
+                    onClick={() => selectChapter(index)}
+                  >
+                    {entry.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="feature-story-arrow"
+                aria-label="Next chapter"
+                disabled={story.index === featureStories.length - 1}
+                onClick={() => selectChapter(story.index + 1)}
+              >
+                <ChevronRight aria-hidden="true" size={18} />
+              </button>
+            </div>
+            <div className="feature-story-caption">
+              <span data-chapter-count>
+                {story.index + 1} / {featureStories.length}
+              </span>
+              <span>Swipe or drag the artwork</span>
+              <a
+                href="#feature-directory"
+                data-chapter-browse
+                onClick={() => browseCategory(chapter.category)}
+              >
+                Browse this chapter
+              </a>
+            </div>
           </div>
           <img
-            className="feature-artwork"
+            className="feature-artwork feature-story-art"
             src="/images/features/color-field.avif"
             alt=""
             width={960}
             height={275}
             decoding="async"
+            draggable={false}
+            style={{ objectPosition: chapter.position }}
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0) return;
+              swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerCancel={() => {
+              swipe.current = null;
+            }}
+            onPointerUp={(event) => {
+              const start = swipe.current;
+              swipe.current = null;
+              if (!start || start.id !== event.pointerId) return;
+              const dx = event.clientX - start.x;
+              const dy = event.clientY - start.y;
+              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                selectChapter(story.index + (dx < 0 ? 1 : -1));
+              }
+            }}
           />
         </section>
         <section
@@ -155,8 +311,25 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
               )}
             </div>
           </div>
+          <div
+            className="feature-category-rail"
+            role="group"
+            aria-label="Filter features by category"
+          >
+            {categories.map((entry) => (
+              <button
+                type="button"
+                key={entry.title}
+                aria-label={entry.title}
+                aria-pressed={category === entry.title}
+                onClick={() => setCategory(entry.title)}
+              >
+                {entry.shortLabel}
+              </button>
+            ))}
+          </div>
           <p className="feature-count" role="status" aria-live="polite">
-            {results.length} {results.length === 1 ? "feature" : "features"}
+            {resultCount} {resultCount === 1 ? "feature" : "features"}
           </p>
           <div className="feature-groups">
             {matchingGroups
@@ -175,7 +348,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
                 </section>
               ))}
           </div>
-          {!results.length && (
+          {!resultCount && (
             <div className="feature-empty">
               <h3>No matching features</h3>
               <p>Try another search or browse all capabilities.</p>

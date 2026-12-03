@@ -2689,6 +2689,100 @@ for (const theme of ["light", "dark"] as const) {
         for (const image of await art.all()) {
           await expect(image).toHaveCSS("animation-name", "none");
         }
+        const story = main.locator(".about-statement");
+        const previous = story.getByRole("button", { name: "Previous chapter", exact: true });
+        const next = story.getByRole("button", { name: "Next chapter", exact: true });
+        const counter = story.locator("[data-chapter-count]");
+        await expect(previous).toBeDisabled();
+        await expect(counter).toHaveText("1 / 4");
+        await activate(next);
+        await expect(counter).toHaveText("2 / 4");
+        await expect(story.getByRole("heading")).toHaveText("Make the unfamiliar feel clearer.");
+        await expect(story.locator(".feature-story-content")).toHaveCSS("animation-name", "none");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await activate(next);
+        await expect(story.getByRole("heading")).toHaveText("Give your ideas somewhere to grow.");
+        await expect(story.locator(".feature-story-content")).toHaveCSS(
+          "animation-name",
+          "kova-feature-chapter-next",
+        );
+        await story.screenshot({ path: folder + "/chapter-create.png", animations: "disabled" });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        if (width === 1440) {
+          const artwork = story.locator(".feature-story-art");
+          await artwork.scrollIntoViewIfNeeded();
+          const box = await artwork.boundingBox();
+          expect(box).not.toBeNull();
+          const x = box!.x + box!.width * 0.75;
+          const y = box!.y + box!.height / 2;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x - 100, y, { steps: 6 });
+          await page.mouse.up();
+        } else {
+          const artwork = story.locator(".feature-story-art");
+          await artwork.scrollIntoViewIfNeeded();
+          const box = await artwork.boundingBox();
+          expect(box).not.toBeNull();
+          const x = box!.x + box!.width * 0.75;
+          const y = box!.y + box!.height / 2;
+          const session = await context.newCDPSession(page);
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x, y }],
+          });
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x - 100, y }],
+          });
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [],
+          });
+          await session.detach();
+        }
+        await expect(counter).toHaveText("4 / 4");
+        await expect(next).toBeDisabled();
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await activate(previous);
+        await expect(counter).toHaveText("3 / 4");
+        await expect(story.locator(".feature-story-content")).toHaveCSS(
+          "animation-name",
+          "kova-feature-chapter-prev",
+        );
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await activate(story.getByRole("link", { name: "Browse this chapter", exact: true }));
+        const filters = main.getByRole("group", { name: "Filter features by category" });
+        await expect(filters.getByRole("button", { name: "Create and communicate" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(entries).toHaveCount(4);
+        await expect(main.locator(".feature-group")).toHaveAttribute(
+          "aria-label",
+          "Create and communicate",
+        );
+        const categorySearch = main.getByRole("searchbox", { name: "Search features" });
+        await categorySearch.fill("Code");
+        await expect(entries).toHaveCount(1);
+        await expect(entries.first()).toContainText("Code");
+        await categorySearch.press("Escape");
+        await expect(entries).toHaveCount(4);
+        await activate(filters.getByRole("button", { name: "Work and automation" }));
+        await expect(main.locator(".feature-group")).toHaveAttribute(
+          "aria-label",
+          "Work and automation",
+        );
+        await page.screenshot({ path: folder + "/category-filter.png" });
+        await activate(filters.getByRole("button", { name: "All", exact: true }));
+        await expect(entries).toHaveCount(20);
+        await activate(story.getByRole("button", { name: "Explore", exact: true }));
+        await expect(counter).toHaveText("1 / 4");
+        await expect(story.getByRole("heading")).toHaveText("Intelligence that moves ideas forward.");
+        await expect(story.locator(".feature-story-content")).toHaveCSS("animation-name", "none");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
         await page.evaluate(() => window.scrollTo(0, 0));
         await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
         await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");
