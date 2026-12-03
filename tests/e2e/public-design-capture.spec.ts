@@ -2647,6 +2647,49 @@ for (const theme of ["light", "dark"] as const) {
           ).toBe(2);
         }
         await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        const introTitle = main.locator(".about-intro h1");
+        await expect(introTitle).toHaveCSS("animation-name", "none");
+        for (const image of await art.all()) {
+          await expect(image).toHaveCSS("animation-name", "none");
+        }
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await expect(introTitle).toHaveCSS("animation-name", "kova-features-editorial-enter");
+        await expect(entries.first()).toHaveCSS("transition-property", "background-color");
+        const scrollEffects = await page.evaluate(() => CSS.supports("animation-timeline: view()"));
+        for (const image of await art.all()) {
+          await expect(image).toHaveCSS(
+            "animation-name",
+            scrollEffects ? "kova-features-editorial-enter" : "none",
+          );
+        }
+        if (scrollEffects) {
+          await art.last().evaluate((node) => node.scrollIntoView({ block: "center" }));
+          await expect(art.last()).toHaveCSS("opacity", "1");
+          await page.screenshot({ path: folder + "/editorial-reveal.png" });
+        }
+        if (width === 1440) {
+          const first = entries.first();
+          await first.hover();
+          await expect(first.locator("strong")).toHaveCSS("text-decoration-line", "underline");
+          await expect(first).not.toHaveCSS("background-color", statementColor);
+          await page.screenshot({ path: folder + "/editorial-hover.png" });
+          await page.mouse.move(0, 0);
+          await expect(first).toHaveCSS("background-color", statementColor);
+          await first.focus();
+          await page.keyboard.press("Tab");
+          await expect(entries.nth(1)).toBeFocused();
+          await expect(entries.nth(1).locator("strong")).toHaveCSS(
+            "text-decoration-line",
+            "underline",
+          );
+          await page.screenshot({ path: folder + "/editorial-keyboard-focus.png" });
+        }
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(introTitle).toHaveCSS("animation-name", "none");
+        for (const image of await art.all()) {
+          await expect(image).toHaveCSS("animation-name", "none");
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
         await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
         await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");
         const search = main.getByRole("searchbox", { name: "Search features" });
