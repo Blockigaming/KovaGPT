@@ -1,4 +1,5 @@
 import { PublicAction } from "./PublicSections";
+import { FeatureRailControls } from "./FeatureStudio";
 import "./features-showcase.css";
 
 const averageExample = [
@@ -117,7 +118,9 @@ export function FeaturesShowcase() {
             <div className="feature-scene-copy">
               <p className="feature-scene-kicker">02 / Imagine</p>
               <h2>Give your ideas a shape.</h2>
-              <p>Explore visual directions and turn a description into a creative starting point.</p>
+              <p>
+                Explore visual directions and turn a description into a creative starting point.
+              </p>
               <PublicAction to="/features/images" secondary>
                 Explore Images
               </PublicAction>
@@ -218,6 +221,15 @@ export function FeaturesShowcase() {
             </div>
           </div>
         </div>
+        <div className="feature-scene-navigation" aria-label="Example navigation">
+          <button type="button" data-scene-prev aria-label="Previous example" disabled>
+            ←
+          </button>
+          <span data-scene-counter>1 / 4</span>
+          <button type="button" data-scene-next aria-label="Next example">
+            →
+          </button>
+        </div>
         <p className="feature-demo-note">
           Interactive examples use fixed sample content. No AI or external service is called.
         </p>
@@ -228,13 +240,14 @@ export function FeaturesShowcase() {
 
 export function FeatureSpotlights() {
   return (
-    <section className="feature-spotlights" aria-labelledby="feature-spotlight-title">
+    <section className="feature-spotlights" aria-labelledby="feature-spotlight-title" data-feature-rail>
       <div className="about-section-heading">
         <h2 id="feature-spotlight-title">A little more possible.</h2>
-        <p>Scroll or swipe to explore.</p>
+        <FeatureRailControls label="highlights" />
       </div>
       <div
         className="feature-spotlight-rail"
+        data-rail-track
         role="region"
         aria-label="Feature highlights"
         tabIndex={0}

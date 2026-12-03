@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH, type WebsitePage } from "@/lib/public-website-catalog.mjs";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
 import { FeaturesShowcase, FeatureSpotlights } from "./FeaturesShowcase";
+import { FeatureStudio } from "./FeatureStudio";
+import { installFeatureMotion } from "./features-motion";
 import "./about-page.css";
 import "./features-directory.css";
 
@@ -44,6 +46,10 @@ const balancedDescriptions: Readonly<Record<string, string>> = {
 };
 
 export function FeaturesDirectory({ item }: { item: WebsitePage }) {
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (root.current) return installFeatureMotion(root.current);
+  }, []);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -70,7 +76,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
 
   return (
     <PublicShell>
-      <main id="main-content" tabIndex={-1} className="public-about public-features">
+      <main ref={root} id="main-content" tabIndex={-1} className="public-about public-features">
         <FeaturesShowcase />
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
@@ -87,6 +93,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           />
         </section>
         <FeatureSpotlights />
+        <FeatureStudio />
         <section
           className="feature-directory about-principles"
           id="feature-directory"

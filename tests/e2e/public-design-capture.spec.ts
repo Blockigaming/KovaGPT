@@ -2664,6 +2664,15 @@ for (const theme of ["light", "dark"] as const) {
           await stage.screenshot({ path: folder + "/showcase-" + name + ".png" });
         };
         await expect(scene("chat")).toBeVisible();
+        const scenePrev = main.getByRole("button", { name: "Previous example", exact: true });
+        const sceneNext = main.getByRole("button", { name: "Next example", exact: true });
+        await expect(scenePrev).toBeDisabled();
+        await activate(sceneNext);
+        await expect(scene("create")).toBeVisible();
+        await expect(main.locator("[data-scene-counter]")).toHaveText("2 / 4");
+        await activate(scenePrev);
+        await expect(scene("chat")).toBeVisible();
+        await expect(scenePrev).toBeDisabled();
         await stage.screenshot({ path: folder + "/showcase-chat.png" });
         const answer = scene("chat").locator(".feature-chat-demo");
         await activate(answer.locator("label").nth(1));
@@ -2674,7 +2683,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(answer.locator('[data-answer="explain"]')).toBeVisible();
         await chooseMode("create", 1);
         const poster = scene("create").locator(".feature-poster");
-        const initialColor = await poster.evaluate((node) => getComputedStyle(node).backgroundColor);
+        const initialColor = await poster.evaluate(
+          (node) => getComputedStyle(node).backgroundColor,
+        );
         await activate(scene("create").locator(".feature-create-demo label").nth(1));
         await expect
           .poll(() => poster.evaluate((node) => getComputedStyle(node).backgroundColor))
@@ -2685,7 +2696,9 @@ for (const theme of ["light", "dark"] as const) {
         await chooseMode("code", 2);
         const result = scene("code").locator(".feature-code-result");
         await activate(result.locator("summary"));
-        await expect(result.getByText("90 — add the three scores and divide by three.")).toBeVisible();
+        await expect(
+          result.getByText("90 — add the three scores and divide by three."),
+        ).toBeVisible();
         await stage.screenshot({ path: folder + "/code-result.png" });
         await activate(result.locator("summary"));
         await expect(result.locator("p")).toBeHidden();
@@ -2718,6 +2731,77 @@ for (const theme of ["light", "dark"] as const) {
         await rail.evaluate((node) => (node.scrollLeft = 0));
         await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBe(0);
         await rail.screenshot({ path: folder + "/spotlights-start.png" });
+        const highlights = main.locator(".feature-spotlights");
+        const highlightNext = highlights.getByRole("button", { name: "Next highlights" });
+        const highlightPrev = highlights.getByRole("button", { name: "Previous highlights" });
+        await expect(highlightPrev).toBeDisabled();
+        await activate(highlightNext);
+        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+        await activate(highlightPrev);
+        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBe(0);
+        const highlightProgress = highlights.locator("[data-rail-progress]");
+        await highlightProgress.press("End");
+        await expect(highlightNext).toBeDisabled();
+        await highlightProgress.press("Home");
+        await expect(highlightPrev).toBeDisabled();
+
+        const studio = main.locator(".feature-studio");
+        const studioRail = studio.getByRole("region", { name: "Interactive experiments" });
+        const studioNext = studio.getByRole("button", { name: "Next experiments" });
+        const studioPrev = studio.getByRole("button", { name: "Previous experiments" });
+        const studioProgress = studio.locator("[data-rail-progress]");
+        await expect(studioRail.locator(".feature-experiment")).toHaveCount(3);
+        expect(await studioRail.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+        await expect(studioPrev).toBeDisabled();
+        const compare = studio.locator("[data-compare-control]");
+        await compare.press("Home");
+        await expect(compare).toHaveValue("0");
+        await expect(studio.locator(".feature-compare")).toHaveCSS("--compare", "0%");
+        await compare.press("End");
+        await expect(compare).toHaveValue("100");
+        await expect(studio.locator(".feature-compare")).toHaveCSS("--compare", "100%");
+        await compare.press("Home");
+        await studio.evaluate((node) => node.scrollIntoView({ block: "start" }));
+        await page.screenshot({ path: folder + "/studio-compare.png" });
+        await activate(studioNext);
+        await expect.poll(() => studioRail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+        const plan = studio.locator("[data-plan-control]");
+        await plan.press("End");
+        await expect(studio.locator("[data-plan-total]")).toHaveText("210");
+        await expect(studio.locator("[data-plan-daily]")).toHaveText("30");
+        await page.screenshot({ path: folder + "/studio-plan.png" });
+        await studioProgress.press("End");
+        await expect(studioNext).toBeDisabled();
+        const concise = studio.getByRole("button", { name: "Concise", exact: true });
+        await activate(concise);
+        await expect(concise).toHaveAttribute("aria-pressed", "true");
+        await expect(studio.locator("[data-writing-result]")).toHaveText(
+          "Community garden day is Saturday. Bring a friend and an idea.",
+        );
+        await activate(studio.getByRole("button", { name: "Formal", exact: true }));
+        await expect(studio.locator("[data-writing-result]")).toContainText("You are invited");
+        await page.screenshot({ path: folder + "/studio-tone.png" });
+        await studioProgress.press("Home");
+        await expect(studioPrev).toBeDisabled();
+        await studioRail.focus();
+        await studioRail.press("End");
+        await expect(studioNext).toBeDisabled();
+        await studioRail.press("Home");
+        await expect(studioPrev).toBeDisabled();
+
+        for (const [index, destination] of [
+          [0, "/features/images"],
+          [1, "/features/reasoning"],
+          [2, "/features/chat"],
+        ] as const) {
+          const link = studio.locator(".feature-experiment").nth(index).getByRole("link");
+          await expect(link).toHaveAttribute("href", destination);
+          await activate(link);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await open();
+        }
         for (const [index, name, destination] of [
           [0, "chat", "/features/chat"],
           [1, "create", "/features/images"],

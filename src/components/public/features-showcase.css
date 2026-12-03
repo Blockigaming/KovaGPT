@@ -138,7 +138,7 @@
 .feature-showcase:has(#feature-mode-code:checked) [data-scene="code"],
 .feature-showcase:has(#feature-mode-work:checked) [data-scene="work"] {
   display: grid;
-  animation: kova-feature-arrive 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: var(--feature-scene-animation, kova-feature-arrive) 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .public-features .feature-scene-copy,
 .public-features .feature-window {
