@@ -353,3 +353,106 @@
     padding-inline: 12px;
   }
 }
+
+/* Scroll position drives these effects in both directions; no scroll interception. */
+@keyframes kova-features-art-reveal {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    clip-path: inset(8% 24% 0 0 round 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0 round 20px);
+  }
+}
+@keyframes kova-features-art-reverse {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    clip-path: inset(8% 0 0 24% round 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0 round 20px);
+  }
+}
+@keyframes kova-features-statement-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(32px);
+    clip-path: inset(0 35% 0 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0);
+  }
+}
+@keyframes kova-features-copy-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes kova-features-card-reveal {
+  from {
+    opacity: 0.68;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-public-shell] .public-features :is(.feature-story-nav, .feature-category-rail) button {
+  touch-action: manipulation;
+}
+[data-public-shell] .public-features .about-statement {
+  overflow-anchor: none;
+  overflow: clip;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-public-shell] .public-features .feature-artwork {
+      animation: kova-features-art-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell] .public-features .about-structure .feature-artwork {
+      animation-name: kova-features-art-reverse;
+    }
+    [data-public-shell] .public-features .feature-story-art {
+      animation-name: kova-features-statement-reveal;
+    }
+    [data-public-shell]
+      .public-features
+      :is(.about-editorial-copy, .about-statement-copy, .about-section-heading, .feature-group h3) {
+      animation: kova-features-copy-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell] .public-features .feature-entry {
+      animation: kova-features-card-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell]
+      .public-features
+      :is(
+        .about-editorial-copy,
+        .about-statement-copy,
+        .about-section-heading,
+        .feature-entry
+      ):focus-within,
+    [data-public-shell] .public-features .feature-story-art:active {
+      animation: none;
+    }
+  }
+}

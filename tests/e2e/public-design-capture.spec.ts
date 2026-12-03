@@ -2652,17 +2652,53 @@ for (const theme of ["light", "dark"] as const) {
         for (const image of await art.all()) {
           await expect(image).toHaveCSS("animation-name", "none");
         }
+        const statementArt = art.nth(1);
+        const statementLayout = await statementArt.evaluate((node) => ({
+          top: node.getBoundingClientRect().top + window.scrollY,
+          height: (node as HTMLElement).offsetHeight,
+        }));
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await expect(introTitle).toHaveCSS("animation-name", "kova-features-editorial-enter");
         await expect(entries.first()).toHaveCSS("transition-property", "background-color");
         const scrollEffects = await page.evaluate(() => CSS.supports("animation-timeline: view()"));
-        for (const image of await art.all()) {
-          await expect(image).toHaveCSS(
-            "animation-name",
-            scrollEffects ? "kova-features-editorial-enter" : "none",
-          );
+        for (const [index, name] of [
+          [0, "kova-features-art-reveal"],
+          [1, "kova-features-statement-reveal"],
+          [2, "kova-features-art-reverse"],
+        ] as const) {
+          await expect(art.nth(index)).toHaveCSS("animation-name", scrollEffects ? name : "none");
         }
         if (scrollEffects) {
+          const scrollStatement = (fraction: number) =>
+            page.evaluate(
+              ({ top, height, fraction }) =>
+                window.scrollTo({
+                  top: top - window.innerHeight + height * fraction,
+                  behavior: "instant",
+                }),
+              { ...statementLayout, fraction },
+            );
+          const opacity = () =>
+            statementArt.evaluate((node) => Number(getComputedStyle(node).opacity));
+          await scrollStatement(0.2);
+          await expect.poll(opacity).toBeLessThan(0.85);
+          const earlyOpacity = await opacity();
+          const earlyClip = await statementArt.evaluate((node) => getComputedStyle(node).clipPath);
+          await page.screenshot({ path: folder + "/scroll-reveal-early.png" });
+          await scrollStatement(0.98);
+          await expect.poll(opacity).toBeGreaterThan(0.97);
+          await expect(statementArt).not.toHaveCSS("clip-path", earlyClip);
+          await page.screenshot({ path: folder + "/scroll-reveal-late.png" });
+          await scrollStatement(0.2);
+          await expect
+            .poll(async () => Math.abs((await opacity()) - earlyOpacity))
+            .toBeLessThan(0.03);
+          await expect(statementArt).toHaveCSS("clip-path", earlyClip);
+          await expect(entries.first()).toHaveCSS("animation-name", "kova-features-card-reveal");
+          await expect(main.locator(".about-editorial-copy").first()).toHaveCSS(
+            "animation-name",
+            "kova-features-copy-reveal",
+          );
           await art.last().evaluate((node) => node.scrollIntoView({ block: "center" }));
           await expect(art.last()).toHaveCSS("opacity", "1");
           await page.screenshot({ path: folder + "/editorial-reveal.png" });
@@ -2744,6 +2780,8 @@ for (const theme of ["light", "dark"] as const) {
         await expect(counter).toHaveText("4 / 4");
         await expect(next).toBeDisabled();
         await page.emulateMedia({ reducedMotion: "no-preference" });
+        await expect(previous).toBeEnabled();
+        await previous.scrollIntoViewIfNeeded();
         await activate(previous);
         await expect(counter).toHaveText("3 / 4");
         await expect(story.locator(".feature-story-content")).toHaveCSS(
@@ -2753,10 +2791,9 @@ for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await activate(story.getByRole("link", { name: "Browse this chapter", exact: true }));
         const filters = main.getByRole("group", { name: "Filter features by category" });
-        await expect(filters.getByRole("button", { name: "Create and communicate" })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
+        await expect(
+          filters.getByRole("button", { name: "Create and communicate" }),
+        ).toHaveAttribute("aria-pressed", "true");
         await expect(entries).toHaveCount(4);
         await expect(main.locator(".feature-group")).toHaveAttribute(
           "aria-label",
@@ -2778,7 +2815,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(entries).toHaveCount(20);
         await activate(story.getByRole("button", { name: "Explore", exact: true }));
         await expect(counter).toHaveText("1 / 4");
-        await expect(story.getByRole("heading")).toHaveText("Intelligence that moves ideas forward.");
+        await expect(story.getByRole("heading")).toHaveText(
+          "Intelligence that moves ideas forward.",
+        );
         await expect(story.locator(".feature-story-content")).toHaveCSS("animation-name", "none");
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,

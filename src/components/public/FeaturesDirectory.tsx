@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH, type WebsitePage } from "@/lib/public-website-catalog.mjs";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
@@ -35,10 +35,7 @@ const groups = [
   },
 ] as const;
 
-const categories = [
-  { title: "All", shortLabel: "All" },
-  ...groups,
-] as const;
+const categories = [{ title: "All", shortLabel: "All" }, ...groups] as const;
 
 const featureStories = [
   {
@@ -92,6 +89,13 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const chapter = featureStories[story.index] ?? featureStories[0];
   const storyTabs = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const arrowPress = useRef<{
+    target: HTMLButtonElement;
+    id: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const lastTouch = useRef<{ target: HTMLButtonElement; time: number } | null>(null);
 
   const selectChapter = (index: number) => {
     setStory((current) => {
@@ -99,6 +103,48 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
       return { index, direction: index > current.index ? "forward" : "backward" };
     });
   };
+
+  // A horizontal touch gesture can suppress the following synthesized click.
+  // Activate an unmoved touch press directly, without duplicating native clicks.
+  const arrowEvents = (delta: number) => ({
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      arrowPress.current = {
+        target: event.currentTarget,
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    },
+    onPointerCancel: () => {
+      arrowPress.current = null;
+    },
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
+      const start = arrowPress.current;
+      arrowPress.current = null;
+      if (
+        !start ||
+        start.target !== event.currentTarget ||
+        start.id !== event.pointerId ||
+        event.currentTarget.disabled ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
+      )
+        return;
+      lastTouch.current = { target: event.currentTarget, time: performance.now() };
+      selectChapter(story.index + delta);
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      const touch = lastTouch.current;
+      if (
+        event.detail !== 0 &&
+        touch?.target === event.currentTarget &&
+        performance.now() - touch.time < 500 &&
+        (!("pointerType" in event.nativeEvent) || event.nativeEvent.pointerType === "touch")
+      )
+        return;
+      selectChapter(story.index + delta);
+    },
+  });
 
   useEffect(() => {
     const rail = storyTabs.current;
@@ -199,7 +245,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
                 className="feature-story-arrow"
                 aria-label="Previous chapter"
                 disabled={story.index === 0}
-                onClick={() => selectChapter(story.index - 1)}
+                {...arrowEvents(-1)}
               >
                 <ChevronLeft aria-hidden="true" size={18} />
               </button>
@@ -226,7 +272,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
                 className="feature-story-arrow"
                 aria-label="Next chapter"
                 disabled={story.index === featureStories.length - 1}
-                onClick={() => selectChapter(story.index + 1)}
+                {...arrowEvents(1)}
               >
                 <ChevronRight aria-hidden="true" size={18} />
               </button>
@@ -257,7 +303,9 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
             onPointerDown={(event) => {
               if (!event.isPrimary || event.button !== 0) return;
               swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-              event.currentTarget.setPointerCapture(event.pointerId);
+              if (event.pointerType === "mouse") {
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }
             }}
             onPointerCancel={() => {
               swipe.current = null;
@@ -266,6 +314,9 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
               const start = swipe.current;
               swipe.current = null;
               if (!start || start.id !== event.pointerId) return;
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
               const dx = event.clientX - start.x;
               const dy = event.clientY - start.y;
               if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
