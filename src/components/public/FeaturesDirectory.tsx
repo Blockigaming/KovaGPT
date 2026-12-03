@@ -1,12 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH, type WebsitePage } from "@/lib/public-website-catalog.mjs";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
-import { FeaturesShowcase, FeatureSpotlights } from "./FeaturesShowcase";
-import { FeatureStudio } from "./FeatureStudio";
-import { installFeatureMotion } from "./features-motion";
 import "./about-page.css";
 import "./features-directory.css";
 
@@ -46,10 +43,6 @@ const balancedDescriptions: Readonly<Record<string, string>> = {
 };
 
 export function FeaturesDirectory({ item }: { item: WebsitePage }) {
-  const root = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (root.current) return installFeatureMotion(root.current);
-  }, []);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -76,8 +69,41 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
 
   return (
     <PublicShell>
-      <main ref={root} id="main-content" tabIndex={-1} className="public-about public-features">
-        <FeaturesShowcase />
+      <main id="main-content" tabIndex={-1} className="public-about public-features">
+        <section className="about-intro" aria-labelledby="features-title">
+          <p className="about-kicker">Explore KovaGPT</p>
+          <h1 id="features-title">Features</h1>
+          <p className="about-lead">
+            Discover new ways to think, create and work with intelligence.
+          </p>
+        </section>
+        <section className="about-editorial about-vision" aria-labelledby="features-vision">
+          <div className="about-editorial-copy">
+            <h2 id="features-vision">More possibilities. One workspace.</h2>
+            <p>
+              From your first question to your next big idea, explore tools for conversation,
+              learning, creative work and everyday productivity.
+            </p>
+            <p>
+              Find the right capability for the task, with availability and access described in each
+              feature guide.
+            </p>
+            <div className="about-actions">
+              <PublicAction to="/">Open KovaGPT</PublicAction>
+              <a className="public-action is-secondary" href="#feature-directory">
+                Explore all features
+              </a>
+            </div>
+          </div>
+          <img
+            className="feature-artwork"
+            src="/images/features/ink-circle.avif"
+            alt=""
+            width={640}
+            height={470}
+            decoding="async"
+          />
+        </section>
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
             <h2 id="features-statement">Intelligence that moves ideas forward.</h2>
@@ -92,8 +118,6 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
             decoding="async"
           />
         </section>
-        <FeatureSpotlights />
-        <FeatureStudio />
         <section
           className="feature-directory about-principles"
           id="feature-directory"

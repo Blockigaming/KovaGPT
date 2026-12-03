@@ -2565,9 +2565,7 @@ for (const theme of ["light", "dark"] as const) {
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         await open();
         const main = page.locator("main.public-features");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-          "Think it. Make it. Move it forward.",
-        );
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Features");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
           "font-family",
@@ -2605,13 +2603,8 @@ for (const theme of ["light", "dark"] as const) {
           await expect(card).toHaveCSS("background-color", statementColor);
         }
         const heroArt = await art.first().boundingBox();
-        const stage = main.locator(".feature-stage");
-        const stageBox = await stage.boundingBox();
         expect(heroArt).not.toBeNull();
-        expect(stageBox).not.toBeNull();
-        expect(Math.abs(heroArt!.width - stageBox!.width)).toBeLessThan(2);
-        expect(Math.abs(heroArt!.height - stageBox!.height)).toBeLessThan(2);
-        await expect(art.first()).toHaveCSS("animation-name", "none");
+        expect(heroArt!.width / heroArt!.height).toBeCloseTo(1.5, 2);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
@@ -2654,183 +2647,6 @@ for (const theme of ["light", "dark"] as const) {
           ).toBe(2);
         }
         await page.screenshot({ path: folder + "/full.png", fullPage: true });
-        const modes = main.locator(".feature-mode-picker label");
-        const scene = (name: string) => stage.locator('[data-scene="' + name + '"]');
-        const chooseMode = async (name: string, index: number) => {
-          await activate(modes.nth(index));
-          await expect(modes.nth(index).locator("input")).toBeChecked();
-          await expect(scene(name)).toBeVisible();
-          await expect(stage.locator(".feature-scene:visible")).toHaveCount(1);
-          await stage.screenshot({ path: folder + "/showcase-" + name + ".png" });
-        };
-        await expect(scene("chat")).toBeVisible();
-        const scenePrev = main.getByRole("button", { name: "Previous example", exact: true });
-        const sceneNext = main.getByRole("button", { name: "Next example", exact: true });
-        await expect(scenePrev).toBeDisabled();
-        await activate(sceneNext);
-        await expect(scene("create")).toBeVisible();
-        await expect(main.locator("[data-scene-counter]")).toHaveText("2 / 4");
-        await activate(scenePrev);
-        await expect(scene("chat")).toBeVisible();
-        await expect(scenePrev).toBeDisabled();
-        await stage.screenshot({ path: folder + "/showcase-chat.png" });
-        const answer = scene("chat").locator(".feature-chat-demo");
-        await activate(answer.locator("label").nth(1));
-        await expect(answer.locator('[data-answer="example"]')).toBeVisible();
-        await expect(answer.locator('[data-answer="explain"]')).toBeHidden();
-        await stage.screenshot({ path: folder + "/chat-example.png" });
-        await activate(answer.locator("label").first());
-        await expect(answer.locator('[data-answer="explain"]')).toBeVisible();
-        await chooseMode("create", 1);
-        const poster = scene("create").locator(".feature-poster");
-        const initialColor = await poster.evaluate(
-          (node) => getComputedStyle(node).backgroundColor,
-        );
-        await activate(scene("create").locator(".feature-create-demo label").nth(1));
-        await expect
-          .poll(() => poster.evaluate((node) => getComputedStyle(node).backgroundColor))
-          .not.toBe(initialColor);
-        await stage.screenshot({ path: folder + "/create-editorial.png" });
-        await activate(scene("create").locator(".feature-create-demo label").first());
-        await expect(poster).toHaveCSS("background-color", initialColor);
-        await chooseMode("code", 2);
-        const result = scene("code").locator(".feature-code-result");
-        await activate(result.locator("summary"));
-        await expect(
-          result.getByText("90 — add the three scores and divide by three."),
-        ).toBeVisible();
-        await stage.screenshot({ path: folder + "/code-result.png" });
-        await activate(result.locator("summary"));
-        await expect(result.locator("p")).toBeHidden();
-        await chooseMode("work", 3);
-        const checklist = scene("work").locator(".feature-checklist");
-        await activate(checklist.locator("label").nth(1));
-        await expect(checklist.locator("input").nth(1)).toBeChecked();
-        await stage.screenshot({ path: folder + "/work-checklist.png" });
-        await activate(checklist.locator("label").nth(1));
-        await expect(checklist.locator("input").nth(1)).not.toBeChecked();
-        await chooseMode("chat", 0);
-        await page.emulateMedia({ reducedMotion: "no-preference" });
-        const pause = main.locator(".feature-motion");
-        await expect(art.first()).toHaveCSS("animation-name", "kova-feature-drift");
-        await activate(pause);
-        await expect(pause.locator("input")).toBeChecked();
-        await expect(art.first()).toHaveCSS("animation-name", "none");
-        await activate(pause);
-        await expect(pause.locator("input")).not.toBeChecked();
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        await expect(art.first()).toHaveCSS("animation-name", "none");
-        const rail = main.getByRole("region", { name: "Feature highlights" });
-        await expect(rail.locator(".feature-spotlight")).toHaveCount(4);
-        expect(await rail.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-        await rail.focus();
-        await expect(rail).toBeFocused();
-        await rail.evaluate((node) => (node.scrollLeft = node.scrollWidth));
-        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-        await rail.screenshot({ path: folder + "/spotlights-end.png" });
-        await rail.evaluate((node) => (node.scrollLeft = 0));
-        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBe(0);
-        await rail.screenshot({ path: folder + "/spotlights-start.png" });
-        const highlights = main.locator(".feature-spotlights");
-        const highlightNext = highlights.getByRole("button", { name: "Next highlights" });
-        const highlightPrev = highlights.getByRole("button", { name: "Previous highlights" });
-        await expect(highlightPrev).toBeDisabled();
-        await activate(highlightNext);
-        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-        await activate(highlightPrev);
-        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBe(0);
-        const highlightProgress = highlights.locator("[data-rail-progress]");
-        await highlightProgress.press("End");
-        await expect(highlightNext).toBeDisabled();
-        await highlightProgress.press("Home");
-        await expect(highlightPrev).toBeDisabled();
-
-        const studio = main.locator(".feature-studio");
-        const studioRail = studio.getByRole("region", { name: "Interactive experiments" });
-        const studioNext = studio.getByRole("button", { name: "Next experiments" });
-        const studioPrev = studio.getByRole("button", { name: "Previous experiments" });
-        const studioProgress = studio.locator("[data-rail-progress]");
-        await expect(studioRail.locator(".feature-experiment")).toHaveCount(3);
-        expect(await studioRail.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-        await expect(studioPrev).toBeDisabled();
-        const compare = studio.locator("[data-compare-control]");
-        await compare.press("Home");
-        await expect(compare).toHaveValue("0");
-        await expect(studio.locator(".feature-compare")).toHaveCSS("--compare", "0%");
-        await compare.press("End");
-        await expect(compare).toHaveValue("100");
-        await expect(studio.locator(".feature-compare")).toHaveCSS("--compare", "100%");
-        await compare.press("Home");
-        await studio.evaluate((node) => node.scrollIntoView({ block: "start" }));
-        await page.screenshot({ path: folder + "/studio-compare.png" });
-        await activate(studioNext);
-        await expect.poll(() => studioRail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-        const plan = studio.locator("[data-plan-control]");
-        await plan.press("End");
-        await expect(studio.locator("[data-plan-total]")).toHaveText("210");
-        await expect(studio.locator("[data-plan-daily]")).toHaveText("30");
-        await page.screenshot({ path: folder + "/studio-plan.png" });
-        await studioProgress.press("End");
-        await expect(studioNext).toBeDisabled();
-        const concise = studio.getByRole("button", { name: "Concise", exact: true });
-        await activate(concise);
-        await expect(concise).toHaveAttribute("aria-pressed", "true");
-        await expect(studio.locator("[data-writing-result]")).toHaveText(
-          "Community garden day is Saturday. Bring a friend and an idea.",
-        );
-        await activate(studio.getByRole("button", { name: "Formal", exact: true }));
-        await expect(studio.locator("[data-writing-result]")).toContainText("You are invited");
-        await page.screenshot({ path: folder + "/studio-tone.png" });
-        await studioProgress.press("Home");
-        await expect(studioPrev).toBeDisabled();
-        await studioRail.focus();
-        await studioRail.press("End");
-        await expect(studioNext).toBeDisabled();
-        await studioRail.press("Home");
-        await expect(studioPrev).toBeDisabled();
-
-        for (const [index, destination] of [
-          [0, "/features/images"],
-          [1, "/features/reasoning"],
-          [2, "/features/chat"],
-        ] as const) {
-          const link = studio.locator(".feature-experiment").nth(index).getByRole("link");
-          await expect(link).toHaveAttribute("href", destination);
-          await activate(link);
-          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
-          await waitForKovaHydration(page);
-          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-          await open();
-        }
-        for (const [index, name, destination] of [
-          [0, "chat", "/features/chat"],
-          [1, "create", "/features/images"],
-          [2, "code", "/features/code"],
-          [3, "work", "/features/projects"],
-        ] as const) {
-          await chooseMode(name, index);
-          const link = scene(name).getByRole("link");
-          await expect(link).toHaveAttribute("href", destination);
-          await activate(link);
-          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
-          await waitForKovaHydration(page);
-          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-          await open();
-        }
-        for (const [index, destination] of [
-          [0, "/features/search"],
-          [1, "/features/files"],
-          [2, "/features/reasoning"],
-          [3, "/features/library"],
-        ] as const) {
-          const link = rail.locator(".feature-spotlight").nth(index).getByRole("link");
-          await expect(link).toHaveAttribute("href", destination);
-          await activate(link);
-          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
-          await waitForKovaHydration(page);
-          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-          await open();
-        }
         await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
         await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");
         const search = main.getByRole("searchbox", { name: "Search features" });
