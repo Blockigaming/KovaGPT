@@ -222,7 +222,8 @@ function DownloadPage() {
           <div className="download-faq-grid">
             <details>
               <summary>
-                Is there a native KovaGPT app?<span aria-hidden="true" />
+                Is there a native KovaGPT app?
+                <span aria-hidden="true" />
               </summary>
               <p>
                 The website is the supported entry point. A separate desktop installer or app-store
@@ -231,7 +232,8 @@ function DownloadPage() {
             </details>
             <details>
               <summary>
-                Can I install KovaGPT from my browser?<span aria-hidden="true" />
+                Can I install KovaGPT from my browser?
+                <span aria-hidden="true" />
               </summary>
               <p>
                 Yes, when your browser supports web-app installation or a Home Screen shortcut.
@@ -240,7 +242,8 @@ function DownloadPage() {
             </details>
             <details>
               <summary>
-                Will my account be the same on another device?<span aria-hidden="true" />
+                Will my account be the same on another device?
+                <span aria-hidden="true" />
               </summary>
               <p>
                 Sign in with the same account to access account-owned work, subject to normal
@@ -249,7 +252,8 @@ function DownloadPage() {
             </details>
             <details>
               <summary>
-                What if the install option does not appear?<span aria-hidden="true" />
+                What if the install option does not appear?
+                <span aria-hidden="true" />
               </summary>
               <p>
                 You can continue using KovaGPT in your browser. For help, visit the{" "}

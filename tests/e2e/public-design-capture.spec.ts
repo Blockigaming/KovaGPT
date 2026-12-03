@@ -3092,9 +3092,7 @@ for (const theme of ["light", "dark"] as const) {
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         const devices = main.locator("[data-platform]");
         const guide = main.locator(".download-guide");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-          "KovaGPT on your devices",
-        );
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("KovaGPT on your devices");
         await expect(devices).toHaveCount(4);
         await expect(main.getByRole("link", { name: "Open installed native app" })).toHaveAttribute(
           "href",
@@ -3137,7 +3135,7 @@ for (const theme of ["light", "dark"] as const) {
           for (let index = 0; index < 4; index++) {
             const item = faq.nth(index);
             const open = (mask & (1 << index)) !== 0;
-            if ((await item.getAttribute("open")) !== null !== open) {
+            if (((await item.getAttribute("open")) !== null) !== open) {
               await activate(item.locator("summary"));
             }
             if (open) await expect(item.locator("p")).toBeVisible();
@@ -3168,10 +3166,7 @@ for (const theme of ["light", "dark"] as const) {
           await capture("install-" + outcome + "-available");
           await activate(installButton);
           await expect(installButton).toHaveCount(0);
-          await expect(page.locator("html")).toHaveAttribute(
-            "data-review-install-prompt",
-            outcome,
-          );
+          await expect(page.locator("html")).toHaveAttribute("data-review-install-prompt", outcome);
           if (outcome === "error") {
             await expect(main.getByRole("status")).toHaveText(
               "Use your browser’s install command to install KovaGPT.",
@@ -3200,6 +3195,188 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page).toHaveURL(/\/help$/);
         await waitForKovaHydration(page);
         await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 015 getting started " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-015/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/getting-started");
+        const main = page.locator("main.getting-started-review");
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const capture = async (name: string, target?: Locator) => {
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+          if (target) {
+            await target.screenshot({
+              path: folder + "/" + name + ".png",
+              style: sectionCaptureStyle,
+            });
+          } else {
+            await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+          }
+        };
+        const heading = main.getByRole("heading", { level: 1 });
+        await expect(heading).toHaveText("Get started with KovaGPT");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        const guide = main.locator("#guide");
+        const steps = guide.getByRole("group", { name: "Onboarding steps" });
+        const detail = guide.locator(".gs-detail");
+        const prev = guide.getByRole("button", { name: "Previous step" });
+        const next = guide.getByRole("button", { name: "Next step" });
+        await expect(steps.getByRole("button")).toHaveCount(6);
+        await expect(prev).toBeDisabled();
+        await capture("default");
+        await activate(main.getByRole("link", { name: "Explore the guide" }));
+        await expect.poll(() => new URL(page.url()).hash).toBe("#guide");
+        const stepDestinations = [
+          ["Start a chat", "/"],
+          ["Choose a mode", "/modes"],
+          ["Save your work", "/login"],
+          ["Create images", "/ai-image-generator"],
+          ["Check your usage", "/pricing"],
+          ["Get help", "/help"],
+        ] as const;
+        for (const [index, [name, destination]] of stepDestinations.entries()) {
+          const control = steps.getByRole("button", { name, exact: true });
+          if (width === 1440) {
+            await control.hover();
+            await capture("step-" + index + "-hover", guide);
+          }
+          await control.focus();
+          await expect(control).toBeFocused();
+          await capture("step-" + index + "-focus", guide);
+          await control.press("Enter");
+          await expect(control).toHaveAttribute("aria-pressed", "true");
+          await expect(steps.locator('[aria-pressed="true"]')).toHaveCount(1);
+          await expect(control).toHaveCSS(
+            "background-color",
+            theme === "light" ? "rgb(212, 212, 212)" : "rgb(244, 244, 244)",
+          );
+          await expect(detail.getByRole("heading", { level: 2 })).toHaveText(name);
+          await expect(detail.getByRole("link")).toHaveAttribute("href", destination);
+          await expect(guide.locator("small")).toHaveText("Step " + (index + 1) + " of 6");
+          await activate(control);
+          await capture("step-" + index, guide);
+        }
+        await expect(next).toBeDisabled();
+        for (let index = 4; index >= 0; index--) {
+          await activate(prev);
+          const title = detail.getByRole("heading", { level: 2 });
+          await expect(title).toHaveText(stepDestinations[index][0]);
+        }
+        await expect(prev).toBeDisabled();
+        for (let index = 1; index < 6; index++) {
+          await activate(next);
+          const title = detail.getByRole("heading", { level: 2 });
+          await expect(title).toHaveText(stepDestinations[index][0]);
+        }
+        await expect(next).toBeDisabled();
+        const prompts = main.locator("#prompts");
+        const categories = prompts.getByRole("group", { name: "Starter prompt categories" });
+        const destinations = [
+          ["Writing", "/ai-writer"],
+          ["Learning", "/study-assistant"],
+          ["Coding", "/code-helper"],
+          ["Research", "/research-assistant"],
+          ["Images", "/images"],
+        ] as const;
+        const status = prompts.getByRole("status");
+        await expect(categories.getByRole("button")).toHaveCount(5);
+        for (const [index, [name, destination]] of destinations.entries()) {
+          const category = categories.getByRole("button", { name, exact: true });
+          if (width === 1440) {
+            await category.hover();
+            await capture("prompt-" + index + "-hover", prompts);
+          }
+          await category.focus();
+          await expect(category).toBeFocused();
+          await capture("prompt-" + index + "-focus", prompts);
+          await category.press("Enter");
+          await activate(category);
+          await expect(category).toHaveAttribute("aria-pressed", "true");
+          await expect(categories.locator('[aria-pressed="true"]')).toHaveCount(1);
+          const promptLink = prompts.getByRole("heading", { level: 3 }).getByRole("link");
+          await expect(promptLink).toHaveAttribute("href", destination);
+          await expect(status).toBeEmpty();
+          await capture("prompt-" + index, prompts);
+          const promptText = await prompts.locator("blockquote").innerText();
+          await activate(prompts.getByRole("button", { name: "Copy prompt" }));
+          await expect(status).toHaveText("Copied to clipboard");
+          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(promptText);
+          await capture("copy-" + index + "-success", prompts);
+        }
+        await page.evaluate(() => {
+          Object.defineProperty(navigator.clipboard, "writeText", {
+            configurable: true,
+            value: () => Promise.reject(new Error("controlled clipboard failure")),
+          });
+        });
+        await activate(categories.getByRole("button", { name: "Writing", exact: true }));
+        await activate(prompts.getByRole("button", { name: "Copy prompt" }));
+        await expect(status).toHaveText("Could not copy. Select the prompt manually.");
+        await expect(prompts.getByRole("button", { name: "Try again" })).toBeVisible();
+        await capture("copy-error-controlled", prompts);
+        await page.reload();
+        await waitForKovaHydration(page);
+        await expect(status).toBeEmpty();
+        if (width === 390) {
+          const toggle = page.getByRole("button", { name: "Open navigation" });
+          await activate(toggle);
+          const navigation = page.getByRole("navigation", { name: "Mobile public navigation" });
+          await expect(navigation).toBeVisible();
+          await page.screenshot({ path: folder + "/mobile-navigation.png" });
+          await page.keyboard.press("Escape");
+          await expect(toggle).toBeFocused();
+        }
+        await assertPublicFooter(page);
+        for (const [name, destination] of [
+          ["Help Center", "/help"],
+          ["Contact support", "/contact-support"],
+        ] as const) {
+          await openReviewedPage(page, "/getting-started");
+          await activate(main.locator(".gs-support").getByRole("link", { name, exact: true }));
+          await expect(page).toHaveURL(new RegExp(destination + "$"));
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await capture("destination-" + destination.slice(1));
+        }
+        await writeFile(
+          folder + "/manifest.json",
+          JSON.stringify(
+            {
+              theme,
+              width,
+              height,
+              route: "/getting-started",
+              clipboardSuccess: "actual-browser-clipboard",
+              clipboardError: "controlled-browser-failure",
+            },
+            null,
+            2,
+          ),
+        );
       } finally {
         await context.close();
       }
