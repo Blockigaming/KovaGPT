@@ -117,7 +117,11 @@ test("aborting generated preview disposes a late renderer without parsing", asyn
   const f = fixture();
   const bytes = deferred(),
     renderer = deferred();
-  const pending = loadPdfPreview(() => bytes.promise, f.scope.signal, () => renderer.promise);
+  const pending = loadPdfPreview(
+    () => bytes.promise,
+    f.scope.signal,
+    () => renderer.promise,
+  );
   f.scope.abort();
   await assert.rejects(pending, { name: "AbortError" });
   renderer.resolve(f.renderer);
