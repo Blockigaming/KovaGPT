@@ -2567,10 +2567,15 @@ for (const theme of ["light", "dark"] as const) {
         const main = page.locator("main.public-features");
         await expect(main.getByRole("heading", { level: 1 })).toHaveText("Features");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+          "font-family",
+          /Kova DM Sans/,
+        );
         await expect(main.locator(".overview-artwork")).toHaveCount(3);
         for (const art of await main.locator(".overview-artwork img").all()) {
-          await expect.poll(() => art.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(1024);
+          await expect
+            .poll(() => art.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+            .toBe(1024);
         }
         const entries = main.locator(".feature-entry");
         await expect(entries).toHaveCount(20);

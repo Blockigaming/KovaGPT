@@ -44,9 +44,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   );
   const matchingGroups = groups.map((group) => ({
     ...group,
-    entries: results.filter((entry) =>
-      group.slugs.some((slug) => entry.to === "/features/" + slug),
-    ),
+    entries: results.filter((entry) => group.slugs.some((slug) => entry.to === "/features/" + slug)),
   }));
   const clear = () => {
     setQuery("");

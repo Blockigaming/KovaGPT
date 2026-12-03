@@ -2,19 +2,19 @@
 
 Single pull request: #806 (continuation of the restored website branch from #798). Approval here records the owner's design decision only; production release still requires passing checks and verification.
 
-| Page                         | Route            | Prior design approval            | Final interaction review      | Production |
-| ---------------------------- | ---------------- | -------------------------------- | ----------------------------- | ---------- |
-| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                      | Pending    |
-| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                      | Pending    |
-| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                      | Pending    |
-| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                      | Pending    |
-| 005 — Terms of Service       | /terms           | Approved                         | Approved                      | Pending    |
-| 006 — Refund Policy          | /refund          | Approved                         | Approved                      | Pending    |
-| 007 — Legal and policies     | /legal           | Approved                         | Approved                      | Pending    |
-| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)        | Pending    |
-| 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed | Pending    |
+| Page                         | Route            | Prior design approval            | Final interaction review        | Production |
+| ---------------------------- | ---------------- | -------------------------------- | ------------------------------- | ---------- |
+| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                        | Pending    |
+| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                        | Pending    |
+| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                        | Pending    |
+| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                        | Pending    |
+| 005 — Terms of Service       | /terms           | Approved                         | Approved                        | Pending    |
+| 006 — Refund Policy          | /refund          | Approved                         | Approved                        | Pending    |
+| 007 — Legal and policies     | /legal           | Approved                         | Approved                        | Pending    |
+| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)          | Pending    |
+| 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed   | Pending    |
 | 010 — Product overview       | /overview        | Approved                         | Approved — hosted checks passed | Pending    |
-| 011 — Features directory     | /features        | Pending                          | Pending — current review      | Pending    |
+| 011 — Features directory     | /features        | Pending                          | Pending — current review        | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
