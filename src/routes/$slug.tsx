@@ -2,6 +2,7 @@ import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-route
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
 import { AboutPage } from "@/components/public/AboutPage";
+import { ExplorePage } from "@/components/public/ExplorePage";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import {
@@ -406,6 +407,7 @@ function Page() {
     );
   const item = data.item;
   if (item.slug === "about") return <AboutPage />;
+  if (item.slug === "use-cases") return <ExplorePage />;
   if (item.slug === "overview") return <ProductOverview />;
   const actions = PAGE_ACTIONS.get(item.slug);
   const related = data.related;

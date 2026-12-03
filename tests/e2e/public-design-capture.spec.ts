@@ -3476,3 +3476,117 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 016 Learn " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-016/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/use-cases");
+        const main = page.locator("main.learn-review");
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const capture = async (name: string) => {
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+        };
+        const hero = main.locator(".hero");
+        const title = hero.getByRole("heading", { level: 1 });
+        await expect(title).toHaveText("Discover what you can do.");
+        await expect(hero).toHaveCSS("text-align", width === 390 ? "center" : "left");
+        const artwork = hero.locator(".hero-art");
+        if (width === 390) {
+          await expect(artwork).toBeHidden();
+        } else {
+          await expect(artwork).toBeVisible();
+          for (const image of await artwork.locator("img").all()) {
+            await expect
+              .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+              .toBeGreaterThan(0);
+          }
+          const copy = (await hero.locator(".hero-copy").boundingBox())!;
+          const art = (await artwork.boundingBox())!;
+          expect(copy.x + copy.width).toBeLessThanOrEqual(art.x);
+        }
+        await capture("default");
+        const tabs = main.getByRole("group", { name: "Example workflows" });
+        const status = main.locator(".copy-status");
+        for (const name of ["Writing", "Learning", "Coding", "Research", "Planning"]) {
+          const tab = tabs.getByRole("button", { name, exact: true });
+          await tab.focus();
+          await expect(tab).toBeFocused();
+          await tab.press("Enter");
+          await activate(tab);
+          await expect(tab).toHaveAttribute("aria-pressed", "true");
+          await expect(tabs.locator('[aria-pressed="true"]')).toHaveCount(1);
+          await expect(main.locator(".approach li")).toHaveCount(3);
+          await expect(status).toBeEmpty();
+          await capture("example-" + name.toLowerCase());
+          const prompt = await main.locator("#ex-prompt").innerText();
+          await activate(main.getByRole("button", { name: "Copy prompt" }));
+          await expect(status).toHaveText("Copied to clipboard");
+          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
+        }
+        await page.evaluate(() => {
+          Object.defineProperty(navigator.clipboard, "writeText", {
+            configurable: true,
+            value: () => Promise.reject(new Error("controlled clipboard failure")),
+          });
+        });
+        await activate(tabs.getByRole("button", { name: "Writing", exact: true }));
+        await activate(main.getByRole("button", { name: "Copy prompt" }));
+        await expect(status).toHaveText("Could not copy. Select the prompt manually.");
+        await capture("copy-error");
+        const cards = main.locator(".use-card");
+        const filters = main.getByRole("group", { name: "Use case categories" });
+        for (const [name, count] of [
+          ["All", 14],
+          ["Work", 5],
+          ["Learning", 4],
+          ["Everyday", 5],
+        ] as const) {
+          await activate(filters.getByRole("button", { name, exact: true }));
+          await expect(cards).toHaveCount(count);
+          await capture("filter-" + name.toLowerCase());
+        }
+        const search = main.getByRole("textbox", { name: "Search use cases" });
+        await search.fill("coding");
+        await expect(cards).toHaveCount(0);
+        await expect(main.getByRole("heading", { name: "No matching use cases" })).toBeVisible();
+        await capture("search-empty");
+        await activate(main.getByRole("button", { name: "Reset filters" }));
+        await expect(cards).toHaveCount(14);
+        await expect(filters.getByRole("button", { name: "All", exact: true })).toBeFocused();
+        await search.fill("coding");
+        await expect(cards).toHaveCount(1);
+        await expect(cards.first()).toHaveAttribute("href", "/code-helper");
+        await capture("search-result");
+        await activate(main.getByRole("button", { name: "Clear search" }));
+        await expect(search).toBeFocused();
+        await expect(cards).toHaveCount(14);
+        await assertPublicFooter(page);
+        await activate(main.locator(".end").getByRole("link", { name: "Getting started" }));
+        await expect(page).toHaveURL(/\/getting-started$/);
+        await waitForKovaHydration(page);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

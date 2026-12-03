@@ -19,6 +19,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 013 — Compare plans          | /pricing         | Approved                         | Formatting corrected; pending   | Pending    |
 | 014 — Download               | /download        | Approved                         | Pending — hosted checks         | Pending    |
 | 015 — Getting Started        | /getting-started | Approved                         | Pending — hosted checks         | Pending    |
+| 016 — Explore KovaGPT        | /use-cases       | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -375,3 +376,7 @@ The owner explicitly approved the newly reconstructed Page 015 design on Decembe
 ## Shared public header — owner clarification
 
 The owner reviewed actual About and Features browser captures and requested their edge-aligned header on every public website page before continuing with Learn. Apply the existing shared desktop geometry to every PublicShell route: original KovaGPT logo at 24px, adjacent wordmark, 24px desktop outer padding, centered navigation and far-right Open KovaGPT button. Use the existing compact mobile launch pill and rounded mobile menu universally. Preserve the approved marketing border treatment, utility/legal divider, all destinations, page copy and body layouts. Do not modify separately owned app, authentication or developer-console layouts. Add four hosted header-evidence cases spanning the reviewed routes and representative developer, security and editorial routes. The previous candidate a60b4ec passed all 69 settled browser tests (including four Page 015 cases) and all eight module-delay loading tests; its exact remaining formatter correction was one table-column space. This source correction is not a claim of newly passed checks, functional release approval or Page 016 owner approval.
+
+## Page 016 — Learn / Explore KovaGPT
+
+The owner approved the final split hero, with the existing copy and buttons on the left and two distinct prismatic glass artworks on the right on tablet/desktop. On phones hide both artworks and center all hero text and actions without retaining blank space. No confetti. Preserve the rounded example workflow panel, five categories, actual clipboard success and error handling, fourteen use-case links, filters and search, and shared branded header/footer. The approved standalone HTML and original WebP artwork are the source of the integration. Hosted functional evidence remains pending. The previous head passed public design captures but shared UI failed at 1024px with 200% root text; allow desktop navigation to wrap within its available grid track without weakening existing assertions. The independent WebKit sidebar touch-selection failure remains unresolved; no deployment or merge.

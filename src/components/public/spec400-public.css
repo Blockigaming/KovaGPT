@@ -751,7 +751,7 @@
 
   [data-public-shell] .kova-public-header[data-public-header-layout="edge"] > nav:first-child {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
     max-width: none;
     min-height: 64px;
     padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
@@ -774,7 +774,7 @@
     .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links {
     margin-inline-start: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
   }
 
