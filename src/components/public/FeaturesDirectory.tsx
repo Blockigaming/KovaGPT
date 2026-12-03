@@ -93,10 +93,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           </div>
           <img
             className="feature-artwork"
-            src="/images/features/horizon.avif"
+            src="/images/features/pigment.avif"
             alt=""
-            width={552}
-            height={282}
+            width={640}
+            height={337}
             decoding="async"
           />
         </section>
@@ -107,10 +107,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           </div>
           <img
             className="feature-artwork"
-            src="/images/features/passage.avif"
+            src="/images/features/chroma.avif"
             alt=""
-            width={835}
-            height={124}
+            width={960}
+            height={330}
             decoding="async"
           />
         </section>
@@ -184,10 +184,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         <section className="about-editorial about-structure" aria-labelledby="features-control">
           <img
             className="feature-artwork"
-            src="/images/features/canopy.avif"
+            src="/images/features/flow.avif"
             alt=""
-            width={413}
-            height={192}
+            width={640}
+            height={337}
             decoding="async"
           />
           <div className="about-editorial-copy">

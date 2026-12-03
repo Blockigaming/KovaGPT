@@ -2574,9 +2574,9 @@ for (const theme of ["light", "dark"] as const) {
         const art = main.locator("img.feature-artwork");
         await expect(art).toHaveCount(3);
         for (const [index, name, imageWidth] of [
-          [0, "horizon", 552],
-          [1, "passage", 835],
-          [2, "canopy", 413],
+          [0, "pigment", 640],
+          [1, "chroma", 960],
+          [2, "flow", 640],
         ] as const) {
           const image = art.nth(index);
           await expect(image).toHaveAttribute("src", "/images/features/" + name + ".avif");
