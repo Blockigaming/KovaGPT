@@ -2565,7 +2565,9 @@ for (const theme of ["light", "dark"] as const) {
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         await open();
         const main = page.locator("main.public-features");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Features");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+          "Think it. Make it. Move it forward.",
+        );
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
           "font-family",
@@ -2588,9 +2590,9 @@ for (const theme of ["light", "dark"] as const) {
         const entries = main.locator(".feature-entry");
         await expect(entries).toHaveCount(20);
         await expect(main.locator(".feature-group")).toHaveCount(5);
-        const statementColor = await main.locator(".about-statement").evaluate(
-          (node) => getComputedStyle(node).backgroundColor,
-        );
+        const statementColor = await main
+          .locator(".about-statement")
+          .evaluate((node) => getComputedStyle(node).backgroundColor);
         for (const group of await main.locator(".feature-group").all()) {
           await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
           await expect(group).toHaveCSS("padding", "0px");
@@ -2603,8 +2605,13 @@ for (const theme of ["light", "dark"] as const) {
           await expect(card).toHaveCSS("background-color", statementColor);
         }
         const heroArt = await art.first().boundingBox();
+        const stage = main.locator(".feature-stage");
+        const stageBox = await stage.boundingBox();
         expect(heroArt).not.toBeNull();
-        expect(heroArt!.width / heroArt!.height).toBeCloseTo(1.5, 2);
+        expect(stageBox).not.toBeNull();
+        expect(Math.abs(heroArt!.width - stageBox!.width)).toBeLessThan(2);
+        expect(Math.abs(heroArt!.height - stageBox!.height)).toBeLessThan(2);
+        await expect(art.first()).toHaveCSS("animation-name", "none");
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
@@ -2647,6 +2654,99 @@ for (const theme of ["light", "dark"] as const) {
           ).toBe(2);
         }
         await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        const modes = main.locator(".feature-mode-picker label");
+        const scene = (name: string) => stage.locator('[data-scene="' + name + '"]');
+        const chooseMode = async (name: string, index: number) => {
+          await activate(modes.nth(index));
+          await expect(modes.nth(index).locator("input")).toBeChecked();
+          await expect(scene(name)).toBeVisible();
+          await expect(stage.locator(".feature-scene:visible")).toHaveCount(1);
+          await stage.screenshot({ path: folder + "/showcase-" + name + ".png" });
+        };
+        await expect(scene("chat")).toBeVisible();
+        await stage.screenshot({ path: folder + "/showcase-chat.png" });
+        const answer = scene("chat").locator(".feature-chat-demo");
+        await activate(answer.locator("label").nth(1));
+        await expect(answer.locator('[data-answer="example"]')).toBeVisible();
+        await expect(answer.locator('[data-answer="explain"]')).toBeHidden();
+        await stage.screenshot({ path: folder + "/chat-example.png" });
+        await activate(answer.locator("label").first());
+        await expect(answer.locator('[data-answer="explain"]')).toBeVisible();
+        await chooseMode("create", 1);
+        const poster = scene("create").locator(".feature-poster");
+        const initialColor = await poster.evaluate((node) => getComputedStyle(node).backgroundColor);
+        await activate(scene("create").locator(".feature-create-demo label").nth(1));
+        await expect
+          .poll(() => poster.evaluate((node) => getComputedStyle(node).backgroundColor))
+          .not.toBe(initialColor);
+        await stage.screenshot({ path: folder + "/create-editorial.png" });
+        await activate(scene("create").locator(".feature-create-demo label").first());
+        await expect(poster).toHaveCSS("background-color", initialColor);
+        await chooseMode("code", 2);
+        const result = scene("code").locator(".feature-code-result");
+        await activate(result.locator("summary"));
+        await expect(result.getByText("90 — add the three scores and divide by three.")).toBeVisible();
+        await stage.screenshot({ path: folder + "/code-result.png" });
+        await activate(result.locator("summary"));
+        await expect(result.locator("p")).toBeHidden();
+        await chooseMode("work", 3);
+        const checklist = scene("work").locator(".feature-checklist");
+        await activate(checklist.locator("label").nth(1));
+        await expect(checklist.locator("input").nth(1)).toBeChecked();
+        await stage.screenshot({ path: folder + "/work-checklist.png" });
+        await activate(checklist.locator("label").nth(1));
+        await expect(checklist.locator("input").nth(1)).not.toBeChecked();
+        await chooseMode("chat", 0);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const pause = main.locator(".feature-motion");
+        await expect(art.first()).toHaveCSS("animation-name", "kova-feature-drift");
+        await activate(pause);
+        await expect(pause.locator("input")).toBeChecked();
+        await expect(art.first()).toHaveCSS("animation-name", "none");
+        await activate(pause);
+        await expect(pause.locator("input")).not.toBeChecked();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(art.first()).toHaveCSS("animation-name", "none");
+        const rail = main.getByRole("region", { name: "Feature highlights" });
+        await expect(rail.locator(".feature-spotlight")).toHaveCount(4);
+        expect(await rail.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+        await rail.focus();
+        await expect(rail).toBeFocused();
+        await rail.evaluate((node) => (node.scrollLeft = node.scrollWidth));
+        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+        await rail.screenshot({ path: folder + "/spotlights-end.png" });
+        await rail.evaluate((node) => (node.scrollLeft = 0));
+        await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBe(0);
+        await rail.screenshot({ path: folder + "/spotlights-start.png" });
+        for (const [index, name, destination] of [
+          [0, "chat", "/features/chat"],
+          [1, "create", "/features/images"],
+          [2, "code", "/features/code"],
+          [3, "work", "/features/projects"],
+        ] as const) {
+          await chooseMode(name, index);
+          const link = scene(name).getByRole("link");
+          await expect(link).toHaveAttribute("href", destination);
+          await activate(link);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await open();
+        }
+        for (const [index, destination] of [
+          [0, "/features/search"],
+          [1, "/features/files"],
+          [2, "/features/reasoning"],
+          [3, "/features/library"],
+        ] as const) {
+          const link = rail.locator(".feature-spotlight").nth(index).getByRole("link");
+          await expect(link).toHaveAttribute("href", destination);
+          await activate(link);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await open();
+        }
         await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
         await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");
         const search = main.getByRole("searchbox", { name: "Search features" });
