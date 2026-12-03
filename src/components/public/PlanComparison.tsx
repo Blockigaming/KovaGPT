@@ -220,7 +220,11 @@ function DetailedPlanComparison() {
                 ))}
               </div>
               {group.rows.map((row) => (
-                <div className="pricing-detail-row pricing-detail-feature" key={row.label} role="row">
+                <div
+                  className="pricing-detail-row pricing-detail-feature"
+                  key={row.label}
+                  role="row"
+                >
                   <div role="rowheader">{row.label}</div>
                   {tiers.map((tier, index) => (
                     <div
