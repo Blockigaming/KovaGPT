@@ -37,6 +37,7 @@ const compactLaunchRoutes = new Set([
   "/legal",
   "/about",
   "/overview",
+  "/features",
 ]);
 
 function isCurrentPath(pathname: string, to: string) {

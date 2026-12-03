@@ -2535,3 +2535,102 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 011 feature directory " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const folder = "artifacts/public-design/page-011/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        await context.route("**/*", async (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin === "http://127.0.0.1:4189") await route.continue();
+          else await route.abort();
+        });
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        const open = () => openReviewedPage(page, "/features");
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        await open();
+        const main = page.locator("main.public-features");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Features");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Kova DM Sans/);
+        await expect(main.locator(".overview-artwork")).toHaveCount(3);
+        for (const art of await main.locator(".overview-artwork img").all()) {
+          await expect.poll(() => art.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(1024);
+        }
+        const entries = main.locator(".feature-entry");
+        await expect(entries).toHaveCount(20);
+        await expect(main.locator(".feature-group")).toHaveCount(5);
+        for (const card of await main.locator(".feature-group").all()) {
+          await expect(card).toHaveCSS("border-radius", "20px");
+          await expect(card).toHaveCSS("border-width", "0px");
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
+        await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");
+        const search = main.getByRole("searchbox", { name: "Search features" });
+        await search.focus();
+        await expect(search).toBeFocused();
+        await page.screenshot({ path: folder + "/search-focus.png" });
+        await search.fill("Cloud Browser");
+        await expect(entries).toHaveCount(1);
+        await expect(entries.first()).toContainText("Cloud Browser");
+        await expect(main.getByRole("status")).toHaveText("1 feature");
+        await page.screenshot({ path: folder + "/search-result.png" });
+        await search.press("Escape");
+        await expect(entries).toHaveCount(20);
+        await search.fill("zz-no-kova-feature-zz");
+        await expect(entries).toHaveCount(0);
+        await expect(main.getByRole("heading", { name: "No matching features" })).toBeVisible();
+        await page.screenshot({ path: folder + "/search-empty.png" });
+        await activate(main.getByRole("button", { name: "Clear search", exact: true }));
+        await expect(search).toBeFocused();
+        await expect(entries).toHaveCount(20);
+        await search.fill("images");
+        await activate(main.getByRole("button", { name: "Clear feature search" }));
+        await expect(entries).toHaveCount(20);
+        await page.screenshot({ path: folder + "/search-cleared.png" });
+        const destinations = await entries.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("href")!),
+        );
+        expect(new Set(destinations).size).toBe(20);
+        for (const [index, destination] of destinations.entries()) {
+          expect(destination.startsWith("/features/")).toBe(true);
+          const link = entries.nth(index);
+          await link.focus();
+          await expect(link).toBeFocused();
+          if (width === 1440) {
+            await link.hover();
+            await page.screenshot({ path: folder + "/hover-" + index + ".png" });
+          }
+          await activate(link);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(destination);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await page.screenshot({ path: folder + "/destination-" + index + ".png" });
+          await open();
+        }
+        await assertPublicFooter(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

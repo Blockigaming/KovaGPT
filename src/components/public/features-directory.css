@@ -1,0 +1,161 @@
+/* Features alone: use the approved About editorial system, not article styling. */
+[data-public-shell] .public-features {
+  background: var(--background);
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .overview-artwork {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1.9;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--muted);
+}
+[data-public-shell] .public-features .overview-artwork > img {
+  position: absolute;
+  left: 50%;
+  display: block;
+  width: auto;
+  height: 400%;
+  max-width: none;
+}
+[data-public-shell] .public-features .about-statement .overview-artwork {
+  aspect-ratio: 3.2;
+  border-radius: 0;
+}
+[data-public-shell] .public-features .feature-directory {
+  scroll-margin-top: calc(var(--kova-public-header-height, 64px) + 24px);
+}
+[data-public-shell] .public-features .feature-directory-description {
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 17px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-features .feature-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 360px);
+  min-height: 52px;
+  border-radius: 999px;
+  padding-inline: 18px 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-features .feature-search:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[data-public-shell] .public-features .feature-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+}
+[data-public-shell] .public-features .feature-search input::-webkit-search-cancel-button {
+  display: none;
+}
+[data-public-shell] .public-features .feature-search input::placeholder {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-features .feature-search > svg {
+  flex: 0 0 auto;
+}
+[data-public-shell] .public-features .feature-search button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+[data-public-shell] .public-features .feature-search button:hover {
+  background: var(--background);
+}
+[data-public-shell] .public-features .feature-count {
+  margin-block: 24px 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+[data-public-shell] .public-features .feature-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+[data-public-shell] .public-features :is(.feature-group, .feature-empty) {
+  min-width: 0;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 20px;
+  border: 0;
+  background: var(--muted);
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .feature-group:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+[data-public-shell] .public-features .feature-group:last-child:nth-child(odd) .feature-entries {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-public-shell] .public-features .feature-entries {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+[data-public-shell] .public-features .feature-entry {
+  display: flex;
+  min-width: 0;
+  min-height: 72px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  padding: 16px 18px;
+  color: var(--foreground);
+  background: var(--background);
+  text-decoration: none;
+}
+[data-public-shell] .public-features .feature-entry strong {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+[data-public-shell] .public-features .feature-entry span,
+[data-public-shell] .public-features .feature-empty p {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-features .feature-entry:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--background));
+}
+[data-public-shell] .public-features .feature-empty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-features .feature-groups,
+  [data-public-shell] .public-features .feature-group:last-child:nth-child(odd) .feature-entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-public-shell] .public-features .feature-search {
+    width: 100%;
+  }
+  [data-public-shell] .public-features .about-statement .overview-artwork {
+    aspect-ratio: 1.9;
+  }
+  [data-public-shell] .public-features .about-structure .overview-artwork {
+    grid-row: 2;
+  }
+}

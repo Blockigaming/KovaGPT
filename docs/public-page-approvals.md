@@ -13,8 +13,8 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 007 — Legal and policies     | /legal           | Approved                         | Approved                      | Pending    |
 | 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)        | Pending    |
 | 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed | Pending    |
-| 010 — Product overview       | /overview        | Approved                         | Pending — functional checks   | Pending    |
-| 011 — Features directory     | /features        | Pending                          | Pending — next                | Pending    |
+| 010 — Product overview       | /overview        | Approved                         | Approved — hosted checks passed | Pending    |
+| 011 — Features directory     | /features        | Pending                          | Pending — current review      | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -295,3 +295,7 @@ On candidate eb3f61868fb0276d26a35d64f54dcb51db2564f5 the previous navigation an
 ## Page 010 — reviewed visual baseline reconciliation
 
 The read-only evidence transfer job 143870411130 completed successfully. All six fixture PNGs were transferred byte-for-byte from the inspected eb3f618 browser evidence; independent SHA-256 and Git blob digests matched. Commit these six exact baseline images only, retaining the existing strict screenshot tolerance of 0.005 and all functional, provider, hydration and network-guard assertions. The actual homepage and sign-in styles are unchanged. Remove the temporary evidence transfer workflow. This resolves the stale reference images for the already approved signed-out homepage and its auth dialog backdrop, not proof that subsequent CI has passed. Functional acceptance remains pending until the new candidate checks are green. No deployment, merge or advancement to Page 011.
+
+## Page 010 hosted acceptance and Page 011 editorial review
+
+Candidate 8fe42bc passed all six applicable hosted workflows, including the four Page 010 layouts and all twelve Page 008 interaction groups. This is not a deployment or live OAuth/payment proof. Page 011 is the Features directory at /features. The owner rejected its generic article styling and requested the same restrained editorial atmosphere as the approved About page. Reuse About's actual scoped layout, typography and filled gray surfaces; use three distinct original watercolor compositions from the previously approved Kova product atlas (no simulated generated output). Preserve all twenty existing feature guides and their source descriptions in five searchable categories. Verify artwork loading, responsive visibility, contrast, keyboard clear, touch search, all twenty destination handoffs and shared navigation. New design and integrated capture approval remain pending; no deployment, merge, or other page advancement.
