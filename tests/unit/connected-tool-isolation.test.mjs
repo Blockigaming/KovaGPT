@@ -1033,8 +1033,10 @@ test("an explicit read binds only the requested owner's account and provider", a
   ];
   const selected = { accountId: f.state.row.id, providerId: "microsoft" };
   const context = await f.getConnectedToolContext("owner-a", selected);
-  assert.deepEqual(context.accounts.map(({ id }) => id), [selected.accountId]);
-  assert.ok(!f.calls.some(([operation]) => operation === "github_context"));
+  const accountIds = context.accounts.map(({ id }) => id);
+  const githubWasQueried = f.calls.some(([operation]) => operation === "github_context");
+  assert.deepEqual(accountIds, [selected.accountId]);
+  assert.equal(githubWasQueried, false);
 
   const differentProvider = await f.getConnectedToolContext("owner-a", {
     ...selected,
