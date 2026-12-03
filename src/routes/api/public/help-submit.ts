@@ -22,7 +22,7 @@ const BodySchema = z
     message: z.string().trim().min(1).max(4000),
     variant: z.enum(["help", "bug", "enterprise"]).optional().default("help"),
     company: z.string().trim().max(200).optional().default(""),
-    teamSize: z.enum(["", "2-49", "50-249", "250-999", "1000+"]).optional().default(""),
+    teamSize: z.enum(["", "1", "2-49", "50-249", "250-999", "1000+"]).optional().default(""),
     url: z.string().trim().max(500).optional().default(""),
     userAgent: z.string().trim().max(500).optional().default(""),
     // Honeypot - bots fill hidden fields; humans don't.

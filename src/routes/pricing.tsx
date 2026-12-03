@@ -146,11 +146,7 @@ function PricingPage() {
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
             Choose the plan that fits how you work. Some features depend on connected services.
           </p>
-          <div
-            role="group"
-            aria-label="Plan types"
-            className="pricing-plan-switch"
-          >
+          <div role="group" aria-label="Plan types" className="pricing-plan-switch">
             {(
               [
                 ["individual", "Individual"],
@@ -416,8 +412,8 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             in your Business workspace.
           </p>
           <p className="pricing-policy-note">
-            Current self-service checkout supports 2–150 seats. Single-member workspaces and
-            removal of the fixed membership cap are planned.
+            Current self-service checkout supports 2–150 seats. Single-member workspaces and removal
+            of the fixed membership cap are planned.
           </p>
           <OrganizationTopics topics={teamTopics} />
           <Link
@@ -429,7 +425,7 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
         </article>
         <article className="pricing-organization-card">
           <div>
-            <p className="text-sm text-muted-foreground">20+ users</p>
+            <p className="text-sm text-muted-foreground">1+ members</p>
             <h3 className="mt-1 text-2xl font-semibold">Enterprise</h3>
             <p className="mt-1 text-muted-foreground">Flexible pooled usage</p>
           </div>

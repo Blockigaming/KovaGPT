@@ -203,6 +203,7 @@ export function EnterpriseContactDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__choose_team_size__">Select a range</SelectItem>
+                  <SelectItem value="1">1</SelectItem>
                   <SelectItem value="2-49">2-49</SelectItem>
                   <SelectItem value="50-249">50-249</SelectItem>
                   <SelectItem value="250-999">250-999</SelectItem>

@@ -2926,9 +2926,9 @@ for (const theme of ["light", "dark"] as const) {
         const main = page.locator("main.pricing-review");
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         const checkOverflow = async () => {
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-            width + 1,
-          );
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width + 1);
         };
         await expect(main.getByRole("heading", { level: 1 })).toHaveText("Upgrade your plan");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
@@ -2947,13 +2947,17 @@ for (const theme of ["light", "dark"] as const) {
         await checkOverflow();
         await assertPublicFooter(page);
         await page.screenshot({ path: folder + "/individual.png", fullPage: true });
-        const organizations = main.getByRole("button", { name: "Business & Enterprise", exact: true });
+        const organizations = main.getByRole("button", {
+          name: "Business & Enterprise",
+          exact: true,
+        });
         await activate(organizations);
         await expect(organizations).toHaveAttribute("aria-pressed", "true");
         await expect(cards).toHaveCount(0);
         await expect(main.getByRole("heading", { name: "Business", exact: true })).toBeVisible();
         await expect(main.getByRole("heading", { name: "Enterprise", exact: true })).toBeVisible();
         await expect(main.getByText("1+ members (planned)", { exact: true })).toBeVisible();
+        await expect(main.getByText("1+ members", { exact: true })).toBeVisible();
         await expect(main).toContainText("Current self-service checkout supports 2–150 seats.");
         await expect(main.getByRole("heading", { name: "Planned capabilities" })).toHaveCount(2);
         await expect(main.getByText("subject to verification")).toHaveCount(0);
@@ -2965,7 +2969,13 @@ for (const theme of ["light", "dark"] as const) {
         await activate(contact);
         const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
         await expect(dialog).toBeVisible();
-        expect(await dialog.locator("form").evaluate((form: HTMLFormElement) => form.checkValidity())).toBe(false);
+        expect(
+          await dialog.locator("form").evaluate((form: HTMLFormElement) => form.checkValidity()),
+        ).toBe(false);
+        const teamSize = dialog.getByRole("combobox", { name: "Team size", exact: true });
+        await activate(teamSize);
+        await activate(page.getByRole("option", { name: "1", exact: true }));
+        await expect(teamSize).toHaveText("1");
         await page.screenshot({ path: folder + "/enterprise-contact.png" });
         await page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
@@ -2981,7 +2991,9 @@ for (const theme of ["light", "dark"] as const) {
         await activate(business);
         await expect(page).toHaveURL(/\/team$/);
         await waitForKovaHydration(page);
-        await expect(page.getByRole("heading", { name: "KovaGPT Business", level: 1 })).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "KovaGPT Business", level: 1 }),
+        ).toBeVisible();
         await openReviewedPage(page, "/pricing");
         for (const [name, key] of [
           ["Plus", "plus_monthly"],

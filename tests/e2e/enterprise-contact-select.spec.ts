@@ -49,6 +49,12 @@ test("Enterprise team-size popup preserves required empty state, clearing and fo
     .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
     .toBe(true);
   await teamSize.click();
+  await page.getByRole("option", { name: "1", exact: true }).click();
+  await expect(teamSize).toHaveText("1");
+  await expect
+    .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
+    .toBe(true);
+  await teamSize.click();
   await page.getByRole("option", { name: "Select a range", exact: true }).click();
   await expect(teamSize).toContainText("Select a range");
   await expect
@@ -84,7 +90,7 @@ test("Enterprise sends a bounded inquiry, not a mailto draft, and confirms queue
   await dialog.getByLabel("Company", { exact: true }).fill("Review workspace");
   await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Interface review");
   await dialog.getByRole("combobox", { name: "Team size", exact: true }).click();
-  await page.getByRole("option", { name: "50-249", exact: true }).click();
+  await page.getByRole("option", { name: "1", exact: true }).click();
   await dialog.getByRole("button", { name: "Contact sales" }).click();
   await expect(dialog.getByRole("status")).toContainText("accepted for delivery");
   expect(requests).toEqual([
@@ -93,7 +99,7 @@ test("Enterprise sends a bounded inquiry, not a mailto draft, and confirms queue
       name: "Review User",
       email: "review@example.invalid",
       company: "Review workspace",
-      teamSize: "50-249",
+      teamSize: "1",
       topic: "Enterprise subscription",
       message: "Interface review",
       website: "",

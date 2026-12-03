@@ -42,3 +42,10 @@ test("enterprise requests select their own server-owned fixed recipient", async 
   assert.doesNotMatch(route, /to:\s*body\./);
   assert.doesNotMatch(route, /templateName:\s*body\./);
 });
+
+test("Enterprise inquiry accepts a one-member organization without dropping existing ranges", async () => {
+  const dialog = await readFile("src/components/EnterpriseContactDialog.tsx", "utf8");
+  assert.ok(route.includes('z.enum(["", "1", "2-49", "50-249", "250-999", "1000+"])'));
+  assert.ok(dialog.includes('<SelectItem value="1">1</SelectItem>'));
+  assert.match(route, /\["name", "company", "teamSize"\]/);
+});

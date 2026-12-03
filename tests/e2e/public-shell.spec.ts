@@ -170,7 +170,9 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
       expect(box.height).toBe(34);
       const hitArea = await target.evaluate((node) => {
         const style = getComputedStyle(node, "::after");
-        return node.getBoundingClientRect().height - parseFloat(style.top) - parseFloat(style.bottom);
+        return (
+          node.getBoundingClientRect().height - parseFloat(style.top) - parseFloat(style.bottom)
+        );
       });
       expect(hitArea).toBeGreaterThanOrEqual(44);
     } else {
