@@ -11,60 +11,32 @@ permissions:
 jobs:
   format-and-check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - name: Checkout exact PR 800 candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ae9cde6e21af8e2db16c06a6990a0f19cc15c562
+          ref: 49f01eb720bc99576f0842e92fcc57313d366ee9
           persist-credentials: false
       - name: Set up supported Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
-          cache: npm
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Produce exact formatter patch
+      - name: Install only the pinned formatter
+        run: |
+          node -e 'if (require("./package-lock.json").packages["node_modules/prettier"].version !== "3.9.6") process.exit(1)'
+          npm install --prefix "$RUNNER_TEMP/pr800-format" --ignore-scripts --no-audit --no-fund --no-package-lock --save-exact prettier@3.9.6
+      - name: Produce and verify exact formatting patch
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ae9cde6e21af8e2db16c06a6990a0f19cc15c562"
-          npx --no-install prettier --write \
-            docs/release/acceptance-ledger.md \
-            src/components/CloudBrowserTakeover.tsx \
-            src/components/EnterpriseOrganizationBilling.tsx \
-            src/components/EnterpriseWorkspaceImages.tsx \
-            src/components/EnterpriseWorkspaceResources.tsx \
-            src/components/ImageAnnotation.tsx \
-            src/components/OrganizationAdminPage.tsx \
-            src/components/ResponseBrowserCard.tsx \
-            src/lib/chat-browser-identity.ts \
-            src/lib/chat-browser-policy.d.mts \
-            src/lib/chat-browser-policy.mjs \
-            src/lib/chat-browser-resume.ts \
-            src/lib/chat-browser.server.ts \
-            src/lib/chat-ingress.server.mjs \
-            src/lib/cloud-browser-control.ts \
-            src/lib/enterprise-billing-access.ts \
-            src/lib/enterprise-image.server.ts \
-            src/lib/enterprise-invoice-policy.mjs \
-            src/lib/enterprise-sales-plan.ts \
-            src/lib/enterprise-sales.server.ts \
-            src/lib/organization-client.ts \
-            src/routes/api/chat.ts \
-            src/routes/api/enterprise/resources.ts \
-            src/routes/enterprise-sales.tsx \
-            tests/e2e/chat-attachment-preview.spec.ts \
-            tests/integration/enterprise-inference-migration.test.mjs \
-            tests/integration/enterprise-workspace-migration.test.mjs \
-            tests/unit/chat-browser-queue.test.mjs \
-            tests/unit/chat-browser-resume.test.mjs \
-            tests/unit/chat-ingress-security.test.mjs \
-            tests/unit/enterprise-feature-execution.test.mjs \
-            tests/unit/enterprise-invoice-policy.test.mjs
+          test "$(git rev-parse HEAD)" = "49f01eb720bc99576f0842e92fcc57313d366ee9"
+          formatter="$RUNNER_TEMP/pr800-format/node_modules/prettier/bin/prettier.cjs"
+          node "$formatter" --version
+          node "$formatter" --write tests/unit/generated-pdf-preview-load.test.mjs
+          node "$formatter" --check tests/unit/generated-pdf-preview-load.test.mjs
           git diff --check
-          git diff --no-ext-diff --no-color --full-index --unified=0 > "$RUNNER_TEMP/pr800-format.patch"
+          git diff --no-ext-diff --no-color --full-index --unified=3 -- tests/unit/generated-pdf-preview-load.test.mjs > "$RUNNER_TEMP/pr800-format.patch"
           python3 - "$RUNNER_TEMP/pr800-format.patch" <<'PY'
           import json, pathlib, sys
           patch = pathlib.Path(sys.argv[1]).read_text()
@@ -73,10 +45,3 @@ jobs:
               print("KOVA_PATCH_LINE " + json.dumps(line, ensure_ascii=True))
           print("KOVA_PATCH_END")
           PY
-      - name: Verify repository formatting
-        run: npm run format:check
-      - name: Typecheck exact formatted candidate
-        run: npm run typecheck
-      - name: Test focused browser, image and Enterprise paths
-        run: node --experimental-strip-types --test tests/unit/chat-browser-resume.test.mjs tests/unit/enterprise-feature-execution.test.mjs tests/unit/enterprise-invoice-policy.test.mjs tests/unit/chat-image-actions.test.mjs tests/integration/enterprise-inference-migration.test.mjs tests/integration/enterprise-workspace-migration.test.mjs
-# Run once for the immutable candidate above.
