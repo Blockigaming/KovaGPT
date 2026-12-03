@@ -534,29 +534,92 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect.poll(() => scrollBody.evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
   await expect(panel.getByText("Memory", { exact: true })).toBeInViewport();
   await page.setViewportSize(viewport);
+  const main = page.locator(".kova-chat-main");
+  const shell = page.locator(".kova-assistant");
+  const activity = page.getByRole("button", { name: "Activity", exact: true });
+  const mainBefore = await main.boundingBox();
+  expect(mainBefore).not.toBeNull();
   await browser.getByRole("button", { name: /Open browser activity/ }).click();
   const workspace = page.getByRole("dialog", { name: "Cloud browser", exact: true });
   await expect(workspace.getByRole("img", { name: "Current cloud browser preview" })).toBeVisible();
-  const bounds = await workspace.boundingBox();
-  const main = await page.locator(".kova-chat-main").boundingBox();
-  expect(bounds).not.toBeNull();
-  expect(main).not.toBeNull();
-  expect(bounds!.x).toBeCloseTo(main!.x, 0);
-  expect(bounds!.width).toBeCloseTo(main!.width, 0);
-  expect(bounds!.y + bounds!.height).toBeCloseTo(main!.y + main!.height, 0);
+
+  // Desktop docks beside the reflowed conversation. Compact and expanded
+  // surfaces cover the shell, not the old conversation-only overlay.
+  async function expectWorkspaceLayout(fullScreen: boolean) {
+    await expect
+      .poll(async () => {
+        const [bounds, conversation, app] = await Promise.all([
+          workspace.boundingBox(),
+          main.boundingBox(),
+          shell.boundingBox(),
+        ]);
+        if (!bounds || !conversation || !app) return Number.POSITIVE_INFINITY;
+        const left = fullScreen ? app.x : conversation.x + conversation.width + 1;
+        return Math.max(
+          Math.abs(bounds.x - left),
+          Math.abs(bounds.x + bounds.width - app.x - app.width),
+          Math.abs(bounds.y - app.y),
+          Math.abs(bounds.y + bounds.height - app.y - app.height),
+        );
+      })
+      .toBeLessThan(0.5);
+    await expect.poll(() => main.evaluate((element: HTMLElement) => element.inert)).toBe(fullScreen);
+  }
+
+  const docked = viewport.width >= 1024;
+  await expectWorkspaceLayout(!docked);
+  if (docked) {
+    const reflowed = (await main.boundingBox())!;
+    expect(reflowed.width).toBeLessThan(mainBefore!.width);
+    expect(reflowed.width).toBeGreaterThanOrEqual(Math.min(320, viewport.width * 0.4) - 0.5);
+    await workspace.getByRole("button", { name: "Expand browser panel", exact: true }).click();
+    await expectWorkspaceLayout(true);
+    await workspace.getByRole("button", { name: "Restore browser panel", exact: true }).click();
+    await expectWorkspaceLayout(false);
+  } else {
+    const bounds = (await workspace.boundingBox())!;
+    expect(bounds.x).toBeCloseTo(0, 0);
+    expect(bounds.y).toBeCloseTo(0, 0);
+    expect(bounds.width).toBeCloseTo(viewport.width, 0);
+    expect(bounds.height).toBeCloseTo(viewport.height, 0);
+    await expect(workspace.getByRole("button", { name: "Expand browser panel" })).toBeHidden();
+  }
+
   await workspace.getByRole("button", { name: "Take over", exact: true }).click();
   const screen = workspace.getByRole("img", { name: "Live browser page" });
   await expect(screen).toBeVisible();
+  await expect(workspace.locator(".kova-browser-navigation")).toBeVisible();
+  await expectWorkspaceLayout(!docked);
+  const bounds = (await workspace.boundingBox())!;
   const picture = (await screen.boundingBox())!;
-  expect(picture.y).toBeCloseTo(bounds!.y, 0);
-  expect(picture.width).toBeCloseTo(bounds!.width, 0);
-  expect(picture.height).toBeCloseTo(bounds!.height, 0);
+  const frameBounds = (await workspace.locator(".kova-cloud-browser-viewport").boundingBox())!;
+  expect(picture.x).toBeCloseTo(frameBounds.x, 0);
+  expect(picture.y).toBeCloseTo(frameBounds.y, 0);
+  expect(picture.width).toBeCloseTo(frameBounds.width, 0);
+  expect(picture.height).toBeCloseTo(frameBounds.height, 0);
+  expect(picture.x).toBeCloseTo(bounds.x, 0);
+  expect(picture.width).toBeCloseTo(bounds.width, 0);
+  expect(picture.y).toBeGreaterThan(bounds.y);
+  expect(picture.y + picture.height).toBeLessThanOrEqual(bounds.y + bounds.height + 0.5);
   await screen.click();
   await expect.poll(() => browserCommands).toContain("click");
-  await workspace.getByRole("button", { name: "Return control", exact: true }).click();
-  await expect.poll(() => browserCommands).toContain("release");
+
+  // Closing an activity panel preserves its owner-held browser; ending it
+  // explicitly releases the session. Both paths restore the activity opener.
+  await workspace.getByRole("button", { name: "Close browser workspace", exact: true }).click();
   await expect(workspace).toBeHidden();
-  await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
+  await expect(activity).toBeFocused();
+  expect(browserCommands).not.toContain("release");
+  await activity.click();
+  await browser.getByRole("button", { name: /Open browser activity/ }).click();
+  await expect(workspace.getByRole("img", { name: "Current cloud browser preview" })).toBeVisible();
+  await workspace.getByRole("button", { name: "Take over", exact: true }).click();
+  await expect(screen).toBeVisible();
+  await expect.poll(() => browserCommands.filter((kind) => kind === "takeover").length).toBe(2);
+  await workspace.getByRole("button", { name: "End browser session", exact: true }).click();
+  await expect.poll(() => browserCommands.filter((kind) => kind === "release").length).toBe(1);
+  await expect(workspace).toBeHidden();
+  await expect(activity).toBeFocused();
 });
 
 test("Library search and guided help use rounded, usable fields", async ({ page }) => {

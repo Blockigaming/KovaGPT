@@ -192,8 +192,12 @@
   color: var(--muted-foreground);
 }
 
-/* The portal is a sibling of the conversation, so flex layout reflows the
- * actual transcript, top bar and composer instead of covering them. */
+/* Keep expanded and compact browser surfaces anchored to the assistant shell.
+ * Only the docked desktop panel participates in the conversation flex layout. */
+.kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) {
+  position: relative;
+}
+
 .kova-assistant > .kova-browser-workspace-slot {
   position: relative;
   flex: 0 0 0;
@@ -204,13 +208,15 @@
   transition: flex-grow 220ms ease;
 }
 
-.kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
-  flex: 1.65 1 0;
-  border-inline-start: 1px solid var(--border);
-}
+@media (min-width: 1024px) {
+  .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
+    flex: 1.65 1 0;
+    border-inline-start: 1px solid var(--border);
+  }
 
-.kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) > .kova-chat-main {
-  min-inline-size: min(320px, 40vw);
+  .kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) > .kova-chat-main {
+    min-inline-size: min(320px, 40vw);
+  }
 }
 
 .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
@@ -274,10 +280,11 @@
 }
 
 .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace[data-expanded]) {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  inline-size: 100%;
-  block-size: var(--kova-visible-height, 100dvh);
+  flex: none;
+  inline-size: auto;
+  block-size: auto;
   z-index: 60;
   border: 0;
   transition: none;
@@ -285,10 +292,11 @@
 
 @media (width < 1024px) {
   .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
-    position: fixed;
+    position: absolute;
     inset: 0;
-    inline-size: 100%;
-    block-size: var(--kova-visible-height, 100dvh);
+    flex: none;
+    inline-size: auto;
+    block-size: auto;
     z-index: 60;
     border: 0;
     transition: none;
