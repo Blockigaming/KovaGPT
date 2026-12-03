@@ -2895,3 +2895,112 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 012 pricing " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-012/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        await context.route("**/*", (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (url.origin === "http://127.0.0.1:4189" && request.method() === "GET")
+            return route.continue();
+          return route.abort();
+        });
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/pricing");
+        const main = page.locator("main.pricing-review");
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const checkOverflow = async () => {
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+            width + 1,
+          );
+        };
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Upgrade your plan");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+          "font-family",
+          /Kova DM Sans/,
+        );
+        const cards = main.locator("[data-pricing-plan]");
+        await expect(cards).toHaveCount(3);
+        for (const [index, price] of ["$0", "$16", "$80"].entries()) {
+          await expect(cards.nth(index).locator(".pricing-price-value")).toHaveText(price);
+          await expect(cards.nth(index)).toHaveCSS("border-width", "0px");
+        }
+        await expect(main.getByRole("button", { name: "Free plan", exact: true })).toBeDisabled();
+        await expect(main.getByRole("region", { name: "Plan comparison" })).toBeVisible();
+        await checkOverflow();
+        await assertPublicFooter(page);
+        await page.screenshot({ path: folder + "/individual.png", fullPage: true });
+        const organizations = main.getByRole("button", { name: "Business & Enterprise", exact: true });
+        await activate(organizations);
+        await expect(organizations).toHaveAttribute("aria-pressed", "true");
+        await expect(cards).toHaveCount(0);
+        await expect(main.getByRole("heading", { name: "Business", exact: true })).toBeVisible();
+        await expect(main.getByRole("heading", { name: "Enterprise", exact: true })).toBeVisible();
+        await expect(main.getByText("1+ members (planned)", { exact: true })).toBeVisible();
+        await expect(main).toContainText("Current self-service checkout supports 2–150 seats.");
+        await expect(main.getByRole("heading", { name: "Planned capabilities" })).toHaveCount(2);
+        await expect(main.getByText("subject to verification")).toHaveCount(0);
+        const business = main.getByRole("link", { name: "Get Business", exact: true });
+        await expect(business).toHaveAttribute("href", "/team");
+        await checkOverflow();
+        await page.screenshot({ path: folder + "/organizations.png", fullPage: true });
+        const contact = main.getByRole("button", { name: "Contact sales about Enterprise" });
+        await activate(contact);
+        const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
+        await expect(dialog).toBeVisible();
+        expect(await dialog.locator("form").evaluate((form: HTMLFormElement) => form.checkValidity())).toBe(false);
+        await page.screenshot({ path: folder + "/enterprise-contact.png" });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await expect(contact).toBeFocused();
+        for (const item of await main.locator(".pricing-faq-item").all()) {
+          const summary = item.locator("summary");
+          await activate(summary);
+          await expect(item).toHaveAttribute("open", "");
+          await expect(item.locator("p")).toBeVisible();
+          await summary.press("Enter");
+          await expect(item).not.toHaveAttribute("open", "");
+        }
+        await activate(business);
+        await expect(page).toHaveURL(/\/team$/);
+        await waitForKovaHydration(page);
+        await expect(page.getByRole("heading", { name: "KovaGPT Business", level: 1 })).toBeVisible();
+        await openReviewedPage(page, "/pricing");
+        for (const [name, key] of [
+          ["Plus", "plus_monthly"],
+          ["Pro", "pro_monthly"],
+        ] as const) {
+          await activate(main.getByRole("button", { name: "Upgrade to " + name, exact: true }));
+          await expect(page).toHaveURL(new RegExp("/subscribe\\?plan=" + key + "$"));
+          await expect(page.getByRole("heading", { name: "Opening checkout…" })).toBeVisible();
+          await activate(page.getByRole("link", { name: "Back to plans", exact: true }));
+          await expect(page).toHaveURL(/\/pricing$/);
+          await waitForKovaHydration(page);
+        }
+        await activate(organizations);
+        await activate(main.getByRole("button", { name: "Individual", exact: true }));
+        await expect(cards).toHaveCount(3);
+        await checkOverflow();
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

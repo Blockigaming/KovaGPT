@@ -270,11 +270,10 @@ test("requested: every published catalog route renders its actual content and sh
         const response = await request.get(item.path);
         expect(response.status(), item.path).toBe(200);
         const html = await response.text();
+        expect(html, item.path).toContain('class="kova-footer-directory"');
         if (item.path === "/pricing") {
-          expect(html, item.path).toContain("Back to KovaGPT");
-          expect(html, item.path).not.toContain('class="kova-footer-directory"');
-        } else {
-          expect(html, item.path).toContain('class="kova-footer-directory"');
+          expect(html, item.path).toContain("data-billing-page");
+          expect(html, item.path).toContain("Upgrade your plan");
         }
         expect(html, item.path).toContain('id="main-content"');
       }),
