@@ -199,7 +199,7 @@ test("footer columns adapt to available text width while preserving legal and he
   assert.equal(current[0].props.to, "/help");
 });
 
-test("main advertising destinations opt into the full-width header only", () => {
+test("advertising destinations retain the borderless desktop treatment and current links", () => {
   const destinations = [
     "/about",
     "/features",
@@ -238,4 +238,37 @@ test("product overview retains the marketing header without marking About curren
   const about = elements(tree, (node) => node.type === "Link" && node.props.to === "/about")[0];
   assert.equal(about.props["aria-current"], undefined);
   assert.equal(about.props["data-current-section"], undefined);
+});
+
+test("every public header uses the shared logo and compact mobile launch control", () => {
+  for (const pathname of [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/getting-started",
+    "/pricing",
+    "/download",
+    "/help",
+    "/contact-support",
+    "/privacy",
+    "/developers",
+    "/legal/acceptable-use",
+    "/blog/ai-market-research-guide",
+  ]) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-public-header-layout"], "edge", pathname);
+    assert.equal(tree.props["data-compact-launch"], "true", pathname);
+    const logo = elements(tree, (node) => node.type === "NovaLogo")[0];
+    assert.ok(logo, pathname);
+    includesClasses(logo, ["h-6", "w-6"]);
+  }
+  const css = readFileSync("src/components/public/spec400-public.css", "utf8");
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] > nav:first-child\s*\{[^}]*max-width: none/,
+  );
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] \.kova-public-launch\s*\{[^}]*justify-self: end/,
+  );
 });

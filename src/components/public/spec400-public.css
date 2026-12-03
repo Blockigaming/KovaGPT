@@ -742,14 +742,14 @@
   }
 }
 
-/* Flagship advertising navigation: real edge alignment and a shorter visible
+/* Shared public navigation: real edge alignment and a shorter visible
    selection pill, without reducing its existing width or 44px hit target. */
 @media (min-width: 1024px) {
   [data-public-shell] .kova-public-header[data-marketing-header="true"] {
     border-bottom: 0;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] > nav:first-child {
+  [data-public-shell] .kova-public-header[data-public-header-layout="edge"] > nav:first-child {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     max-width: none;
@@ -759,25 +759,27 @@
   }
 
   [data-public-shell]
-    .kova-public-header[data-marketing-header="true"]
+    .kova-public-header[data-public-header-layout="edge"]
     > nav:first-child
     > a:first-child {
     justify-self: start;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-launch {
+  [data-public-shell] .kova-public-header[data-public-header-layout="edge"] .kova-public-launch {
     justify-self: end;
     margin-inline-start: 0;
   }
 
-  [data-public-shell] .kova-public-header[data-marketing-header="true"] .kova-public-desktop-links {
+  [data-public-shell]
+    .kova-public-header[data-public-header-layout="edge"]
+    .kova-public-desktop-links {
     margin-inline-start: 0;
     flex-wrap: nowrap;
     justify-content: center;
   }
 
   [data-public-shell]
-    .kova-public-header[data-marketing-header="true"]
+    .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
     > a {
     position: relative;
@@ -789,7 +791,7 @@
   }
 
   [data-public-shell]
-    .kova-public-header[data-marketing-header="true"]
+    .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
     > a::before {
     content: "";
@@ -802,7 +804,7 @@
   }
 
   [data-public-shell]
-    .kova-public-header[data-marketing-header="true"]
+    .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
     > a:is(:hover, [data-current-section="true"])::before {
     background: var(--muted);
@@ -1127,7 +1129,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-public-shell]
-    .kova-public-header[data-marketing-header="true"]
+    .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
     > a::before {
     transition: none;

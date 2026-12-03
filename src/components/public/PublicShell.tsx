@@ -18,29 +18,12 @@ const navigation = [
   { label: "Review", to: "/review" },
 ] as const;
 
-// Keep the main advertising navigation visually consistent as users switch
-// destinations. Utility, support, and legal pages retain their approved header.
+// Advertising pages retain the approved borderless desktop treatment.
+// All public routes share the same edge-aligned navigation geometry.
 const marketingHeaderRoutes = new Set<string>([
   ...navigation.map(({ to }) => to),
   "/downloads",
   "/overview",
-]);
-
-// Owner-reviewed public routes share one compact launch control.
-const compactLaunchRoutes = new Set([
-  "/contact-support",
-  "/help",
-  "/status",
-  "/privacy",
-  "/terms",
-  "/refund",
-  "/legal",
-  "/about",
-  "/overview",
-  "/features",
-  "/pricing",
-  "/download",
-  "/getting-started",
 ]);
 
 function isCurrentPath(pathname: string, to: string) {
@@ -149,9 +132,8 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
       ref={headerRef}
       data-ui-reference="grok-public-navigation"
       data-marketing-header={marketingHeaderRoutes.has(pathname) ? "true" : undefined}
-      data-compact-launch={
-        compactLaunchRoutes.has(pathname) || pathname.startsWith("/legal/") ? "true" : undefined
-      }
+      data-public-header-layout="edge"
+      data-compact-launch="true"
       className="kova-public-header sticky top-0 z-40 flex max-h-screen min-w-0 flex-col border-b border-border bg-background pt-[env(safe-area-inset-top)] [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh"
     >
       <nav
@@ -162,7 +144,7 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
           to="/"
           className="flex min-h-11 min-w-0 max-w-full shrink-0 items-center gap-2 rounded-lg pr-2 font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <NovaLogo decorative className={fullWidth ? "h-8 w-8" : "h-6 w-6"} />
+          <NovaLogo decorative className="h-6 w-6" />
           <span className="min-w-0">KovaGPT</span>
         </Link>
 

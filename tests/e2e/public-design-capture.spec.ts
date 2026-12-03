@@ -3383,3 +3383,96 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("shared edge-aligned public header " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const folder = "artifacts/public-design/shared-header/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        for (const route of [
+          "/contact-support",
+          "/help",
+          "/status",
+          "/privacy",
+          "/terms",
+          "/refund",
+          "/legal",
+          "/about",
+          "/overview",
+          "/features",
+          "/pricing",
+          "/download",
+          "/getting-started",
+          "/use-cases",
+          "/developers",
+          "/security",
+          "/ai-writer",
+        ]) {
+          await openReviewedPage(page, route);
+          const header = page.locator(".kova-public-header");
+          const nav = header.getByRole("navigation", { name: "Public navigation" });
+          const brand = nav.locator("a").first();
+          const logo = brand.locator("img[src='/kova-logo.png']");
+          const wordmark = brand.getByText("KovaGPT", { exact: true });
+          const launch = nav.locator(".kova-public-launch");
+          await expect(logo).toBeVisible();
+          await expect
+            .poll(() => logo.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+            .toBeGreaterThan(0);
+          await expect(wordmark).toBeVisible();
+          await expect(launch).toBeVisible();
+          await expect(launch).toHaveAttribute("href", "/");
+          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          const brandBounds = (await brand.boundingBox())!;
+          const logoBounds = (await logo.boundingBox())!;
+          const wordmarkBounds = (await wordmark.boundingBox())!;
+          const launchBounds = (await launch.boundingBox())!;
+          expect(brandBounds.x).toBeCloseTo(width === 1440 ? 24 : 16, 0);
+          expect(logoBounds.width).toBeCloseTo(24, 0);
+          expect(logoBounds.height).toBeCloseTo(24, 0);
+          expect(wordmarkBounds.x).toBeGreaterThan(logoBounds.x + logoBounds.width);
+          if (width === 1440) {
+            const desktop = nav.locator(".kova-public-desktop-links");
+            await expect(desktop).toBeVisible();
+            await expect(launch.locator(".kova-public-launch-desktop")).toBeVisible();
+            const links = (await desktop.boundingBox())!;
+            expect(width - launchBounds.x - launchBounds.width).toBeCloseTo(24, 0);
+            expect(links.x + links.width / 2).toBeCloseTo(width / 2, 0);
+            expect(brandBounds.x + brandBounds.width).toBeLessThanOrEqual(links.x);
+            expect(links.x + links.width).toBeLessThanOrEqual(launchBounds.x);
+          } else {
+            const menu = nav.getByRole("button", { name: "Open navigation" });
+            const menuBounds = (await menu.boundingBox())!;
+            await expect(launch.locator(".kova-public-launch-phone")).toBeVisible();
+            await expect(launch).toHaveCSS("height", "34px");
+            await expect(launch).toHaveCSS("min-width", "112px");
+            expect(brandBounds.x + brandBounds.width).toBeLessThanOrEqual(launchBounds.x);
+            expect(launchBounds.x + launchBounds.width).toBeLessThanOrEqual(menuBounds.x + 1);
+            expect(menuBounds.x - launchBounds.x - launchBounds.width).toBeLessThanOrEqual(16);
+            expect(width - menuBounds.x - menuBounds.width).toBeLessThanOrEqual(24);
+          }
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+          await header.screenshot({ path: folder + "/" + route.slice(1) + ".png" });
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
