@@ -563,7 +563,9 @@ test("the conversation checklist collects sources, outputs and real browser meta
         );
       })
       .toBeLessThan(0.5);
-    await expect.poll(() => main.evaluate((element: HTMLElement) => element.inert)).toBe(fullScreen);
+    await expect
+      .poll(() => main.evaluate((element: HTMLElement) => element.inert))
+      .toBe(fullScreen);
   }
 
   const docked = viewport.width >= 1024;
