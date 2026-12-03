@@ -13,6 +13,9 @@
   border-radius: 20px;
   background: var(--muted);
 }
+[data-public-shell] .public-features .about-vision .feature-artwork {
+  aspect-ratio: 1.5;
+}
 [data-public-shell] .public-features .about-statement .feature-artwork {
   aspect-ratio: 2.9;
   border-radius: 0;
@@ -83,9 +86,17 @@
 [data-public-shell] .public-features .feature-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 36px 32px;
 }
-[data-public-shell] .public-features :is(.feature-group, .feature-empty) {
+[data-public-shell] .public-features .feature-group {
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .feature-empty {
   min-width: 0;
   padding: clamp(24px, 3vw, 36px);
   border-radius: 20px;
@@ -114,7 +125,7 @@
   border-radius: 14px;
   padding: 16px 18px;
   color: var(--foreground);
-  background: var(--background);
+  background: var(--muted);
   text-decoration: none;
 }
 [data-public-shell] .public-features .feature-entry strong {
@@ -128,8 +139,11 @@
   font-size: 15px;
   line-height: 1.5;
 }
+[data-public-shell] .public-features .feature-entry span {
+  max-inline-size: 465px;
+}
 [data-public-shell] .public-features .feature-entry:hover {
-  background: color-mix(in srgb, var(--foreground) 8%, var(--background));
+  background: color-mix(in srgb, var(--foreground) 6%, var(--muted));
 }
 [data-public-shell] .public-features .feature-empty {
   display: grid;
@@ -140,6 +154,9 @@
   [data-public-shell] .public-features .feature-groups,
   [data-public-shell] .public-features .feature-group:last-child:nth-child(odd) .feature-entries {
     grid-template-columns: minmax(0, 1fr);
+  }
+  [data-public-shell] .public-features .feature-groups {
+    gap: 28px;
   }
   [data-public-shell] .public-features .feature-search {
     width: 100%;

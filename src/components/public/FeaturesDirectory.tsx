@@ -49,14 +49,18 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const entries = item.related.map((entry) => ({
     ...entry,
     description:
-      balancedDescriptions[entry.to] ?? PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
+      balancedDescriptions[entry.to] ??
+      PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ??
+      "",
   }));
   const results = entries.filter((entry) =>
     terms.every((term) => (entry.label + " " + entry.description).toLowerCase().includes(term)),
   );
   const matchingGroups = groups.map((group) => ({
     ...group,
-    entries: results.filter((entry) => group.slugs.some((slug) => entry.to === "/features/" + slug)),
+    entries: group.slugs.flatMap((slug) =>
+      results.filter((entry) => entry.to === "/features/" + slug),
+    ),
   }));
   const clear = () => {
     setQuery("");
@@ -81,8 +85,8 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
               learning, creative work and everyday productivity.
             </p>
             <p>
-              Find the right capability for the task, with availability and access described in
-              each feature guide.
+              Find the right capability for the task, with availability and access described in each
+              feature guide.
             </p>
             <div className="about-actions">
               <PublicAction to="/">Open KovaGPT</PublicAction>
@@ -93,10 +97,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           </div>
           <img
             className="feature-artwork"
-            src="/images/features/pigment.avif"
+            src="/images/features/ink-circle.avif"
             alt=""
             width={640}
-            height={337}
+            height={470}
             decoding="async"
           />
         </section>
@@ -107,10 +111,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           </div>
           <img
             className="feature-artwork"
-            src="/images/features/chroma.avif"
+            src="/images/features/color-field.avif"
             alt=""
             width={960}
-            height={330}
+            height={275}
             decoding="async"
           />
         </section>
@@ -184,10 +188,10 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         <section className="about-editorial about-structure" aria-labelledby="features-control">
           <img
             className="feature-artwork"
-            src="/images/features/flow.avif"
+            src="/images/features/pigment-bloom.avif"
             alt=""
             width={640}
-            height={337}
+            height={476}
             decoding="async"
           />
           <div className="about-editorial-copy">

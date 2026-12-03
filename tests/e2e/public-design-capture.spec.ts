@@ -2574,9 +2574,9 @@ for (const theme of ["light", "dark"] as const) {
         const art = main.locator("img.feature-artwork");
         await expect(art).toHaveCount(3);
         for (const [index, name, imageWidth] of [
-          [0, "pigment", 640],
-          [1, "chroma", 960],
-          [2, "flow", 640],
+          [0, "ink-circle", 640],
+          [1, "color-field", 960],
+          [2, "pigment-bloom", 640],
         ] as const) {
           const image = art.nth(index);
           await expect(image).toHaveAttribute("src", "/images/features/" + name + ".avif");
@@ -2588,10 +2588,23 @@ for (const theme of ["light", "dark"] as const) {
         const entries = main.locator(".feature-entry");
         await expect(entries).toHaveCount(20);
         await expect(main.locator(".feature-group")).toHaveCount(5);
-        for (const card of await main.locator(".feature-group").all()) {
-          await expect(card).toHaveCSS("border-radius", "20px");
-          await expect(card).toHaveCSS("border-width", "0px");
+        const statementColor = await main.locator(".about-statement").evaluate(
+          (node) => getComputedStyle(node).backgroundColor,
+        );
+        for (const group of await main.locator(".feature-group").all()) {
+          await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          await expect(group).toHaveCSS("padding", "0px");
+          await expect(group).toHaveCSS("border-radius", "0px");
+          await expect(group).toHaveCSS("border-width", "0px");
         }
+        for (const card of await entries.all()) {
+          await expect(card).toHaveCSS("border-radius", "14px");
+          await expect(card).toHaveCSS("border-width", "0px");
+          await expect(card).toHaveCSS("background-color", statementColor);
+        }
+        const heroArt = await art.first().boundingBox();
+        expect(heroArt).not.toBeNull();
+        expect(heroArt!.width / heroArt!.height).toBeCloseTo(1.5, 2);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
@@ -2612,10 +2625,17 @@ for (const theme of ["light", "dark"] as const) {
             .evaluateAll((nodes) =>
               nodes.map((node) =>
                 Math.round(
-                  node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight),
+                  node.getBoundingClientRect().height /
+                    parseFloat(getComputedStyle(node).lineHeight),
                 ),
               ),
             );
+          await expect(groups.first().locator(".feature-entry strong")).toHaveText([
+            "Chat",
+            "Thinking",
+            "Search the web",
+            "Research",
+          ]);
           expect(lines).toEqual([2, 2, 1, 2]);
           const library = groups.nth(2).locator('a[href="/features/library"] span');
           expect(
