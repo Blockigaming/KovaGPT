@@ -2669,15 +2669,34 @@ for (const theme of ["light", "dark"] as const) {
           await expect(art.nth(index)).toHaveCSS("animation-name", scrollEffects ? name : "none");
         }
         if (scrollEffects) {
-          const scrollStatement = (fraction: number) =>
-            page.evaluate(
-              ({ top, height, fraction }) =>
-                window.scrollTo({
-                  top: top - window.innerHeight + height * fraction,
-                  behavior: "instant",
-                }),
+          const scrollStatement = async (fraction: number) => {
+            const target = await page.evaluate(
+              ({ top, height, fraction }) => {
+                const target = Math.round(top - window.innerHeight + height * fraction);
+                window.scrollTo({ top: target, behavior: "instant" });
+                return target;
+              },
               { ...statementLayout, fraction },
             );
+            // Scroll-linked styles can still reflect the previous frame after scrollTo.
+            // Confirm the document position and the actual animation sample before measuring.
+            await expect
+              .poll(() => page.evaluate((target) => Math.abs(window.scrollY - target), target))
+              .toBeLessThanOrEqual(1);
+            await expect
+              .poll(() =>
+                statementArt.evaluate((node, fraction) => {
+                  const animation = node.getAnimations().find(
+                    (candidate) =>
+                      candidate instanceof CSSAnimation &&
+                      candidate.animationName === "kova-features-statement-reveal",
+                  );
+                  const progress = animation?.effect?.getComputedTiming().progress;
+                  return progress == null ? 1 : Math.abs(progress - fraction);
+                }, fraction),
+              )
+              .toBeLessThan(0.02);
+          };
           const opacity = () =>
             statementArt.evaluate((node) => Number(getComputedStyle(node).opacity));
           await scrollStatement(0.2);

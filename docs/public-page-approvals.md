@@ -14,7 +14,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)          | Pending    |
 | 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed   | Pending    |
 | 010 — Product overview       | /overview        | Approved                         | Approved — hosted checks passed | Pending    |
-| 011 — Features directory     | /features        | Pending                          | Pending — current review        | Pending    |
+| 011 — Features directory     | /features        | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -339,3 +339,7 @@ The owner requested actual scrolling effects. Retain the restored page, artwork 
 ## Page 011 — tactile abstract statement artwork
 
 The owner requested the middle Intelligence that moves ideas forward artwork take inspiration from Claude's editorial campaign, but remain abstract. Replace only that panel's original color-field asset with a new original sculptural still life, compressed to a 1400 × 400 AVIF. Preserve the other two artwork blobs, card layout, copy, search, chapters and scroll-linked effects. All four reconstructed browser previews decoded the exact replacement and retained the expected dimensions, chapter controls and no horizontal overflow; the Git blob hash matches the preview asset. Integrated verification and final owner approval remain pending. No merge, deployment, Azure changes or advancement.
+
+## Page 011 — owner approval and scroll-timeline sample synchronization
+
+The owner approved the Features design at e18c7d0; approval is also recorded in [PR conversation](https://github.com/Blockigaming/KovaGPT/pull/806#issuecomment-7380852552). Mobile sizing was discussed but no design change was requested. All five other applicable hosted workflows passed. Public design capture job 144306468525 passed 56 of 57 cases; the only failure was the desktop light scroll-reversal opacity comparison (difference 0.055972 versus the unchanged 0.03 limit). Both phones and desktop dark passed, including chapter controls and all destination handoffs. An isolated Chromium reproduction using the approved preview observed stale initial opacity immediately after scrollTo in all 48 trials across the four layouts. Waiting for the actual scroll position and the CSS animation's computed progress produced 48/48 matching forward/reverse opacity and clip-path samples, while retaining the original early and late opacity bounds. Strengthen the hosted test by requiring scroll position within one pixel and animation progress within 0.02 of the requested fraction before sampling. Preserve the original reversal tolerance, exact clip-path equality, all other assertions and all application files. Local reproduction used the reconstructed browser preview, not the complete application. Hosted acceptance remains pending; no merge, deployment, Azure change or advancement to Pricing.
