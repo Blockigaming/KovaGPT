@@ -2571,11 +2571,19 @@ for (const theme of ["light", "dark"] as const) {
           "font-family",
           /Kova DM Sans/,
         );
-        await expect(main.locator(".overview-artwork")).toHaveCount(3);
-        for (const art of await main.locator(".overview-artwork img").all()) {
+        const art = main.locator("img.feature-artwork");
+        await expect(art).toHaveCount(3);
+        for (const [index, name, imageWidth] of [
+          [0, "horizon", 552],
+          [1, "passage", 835],
+          [2, "canopy", 413],
+        ] as const) {
+          const image = art.nth(index);
+          await expect(image).toHaveAttribute("src", "/images/features/" + name + ".avif");
+          await expect(image).toBeVisible();
           await expect
-            .poll(() => art.evaluate((node) => (node as HTMLImageElement).naturalWidth))
-            .toBe(1024);
+            .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+            .toBe(imageWidth);
         }
         const entries = main.locator(".feature-entry");
         await expect(entries).toHaveCount(20);
@@ -2587,6 +2595,37 @@ for (const theme of ["light", "dark"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
+        await page.evaluate(() => document.fonts.ready);
+        if (width === 1440) {
+          const groups = main.locator(".feature-group");
+          for (const [left, right] of [
+            [0, 1],
+            [2, 3],
+          ] as const) {
+            const a = await groups.nth(left).locator(".feature-entry").last().boundingBox();
+            const b = await groups.nth(right).locator(".feature-entry").last().boundingBox();
+            expect(Math.abs(a!.y + a!.height - (b!.y + b!.height))).toBeLessThan(2);
+          }
+          const lines = await groups
+            .first()
+            .locator(".feature-entry span")
+            .evaluateAll((nodes) =>
+              nodes.map((node) =>
+                Math.round(
+                  node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight),
+                ),
+              ),
+            );
+          expect(lines).toEqual([2, 2, 1, 2]);
+          const library = groups.nth(2).locator('a[href="/features/library"] span');
+          expect(
+            await library.evaluate((node) =>
+              Math.round(
+                node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight),
+              ),
+            ),
+          ).toBe(2);
+        }
         await page.screenshot({ path: folder + "/full.png", fullPage: true });
         await activate(main.getByRole("link", { name: "Explore all features", exact: true }));
         await expect.poll(() => new URL(page.url()).hash).toBe("#feature-directory");

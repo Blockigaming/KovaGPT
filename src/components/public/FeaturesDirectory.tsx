@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH, type WebsitePage } from "@/lib/public-website-catalog.mjs";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
-import { OverviewArtwork } from "./OverviewArtwork";
 import "./about-page.css";
 import "./features-directory.css";
 
@@ -31,13 +30,26 @@ const groups = [
   },
 ] as const;
 
+// Directory summaries only: the destination guides retain their original copy.
+const balancedDescriptions: Readonly<Record<string, string>> = {
+  "/features/chat":
+    "Start with a question, explore new ideas and build toward a clear answer you can use.",
+  "/features/reasoning":
+    "Work through complex questions with deeper reasoning, clear steps and thoughtful comparisons.",
+  "/features/research":
+    "Turn a broad question into a focused investigation, then review findings against their sources.",
+  "/features/library":
+    "Find and organize saved chats, files and creations, and revisit your work whenever you need it.",
+};
+
 export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const entries = item.related.map((entry) => ({
     ...entry,
-    description: PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
+    description:
+      balancedDescriptions[entry.to] ?? PUBLIC_WEBSITE_PAGE_BY_PATH.get(entry.to)?.description ?? "",
   }));
   const results = entries.filter((entry) =>
     terms.every((term) => (entry.label + " " + entry.description).toLowerCase().includes(term)),
@@ -79,14 +91,28 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
               </a>
             </div>
           </div>
-          <OverviewArtwork subject="models" />
+          <img
+            className="feature-artwork"
+            src="/images/features/horizon.avif"
+            alt=""
+            width={552}
+            height={282}
+            decoding="async"
+          />
         </section>
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
             <h2 id="features-statement">Intelligence that moves ideas forward.</h2>
             <p>Explore. Understand. Create. Keep going.</p>
           </div>
-          <OverviewArtwork subject="work" />
+          <img
+            className="feature-artwork"
+            src="/images/features/passage.avif"
+            alt=""
+            width={835}
+            height={124}
+            decoding="async"
+          />
         </section>
         <section
           className="feature-directory about-principles"
@@ -156,7 +182,14 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           )}
         </section>
         <section className="about-editorial about-structure" aria-labelledby="features-control">
-          <OverviewArtwork subject="research" />
+          <img
+            className="feature-artwork"
+            src="/images/features/canopy.avif"
+            alt=""
+            width={413}
+            height={192}
+            decoding="async"
+          />
           <div className="about-editorial-copy">
             <h2 id="features-control">Your work. Your choices.</h2>
             <p>
