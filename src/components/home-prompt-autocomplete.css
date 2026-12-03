@@ -49,12 +49,17 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-@media (width < 1024px), (pointer: coarse), (hover: none) {
+@media (width < 1024px) {
   .kova-home-autocomplete {
     display: none;
   }
 }
-@media (width >= 1024px) and (pointer: fine) and (hover: hover) {
+@media (width >= 1024px) and (pointer: coarse) {
+  .kova-home-autocomplete {
+    --row-height: 44px;
+  }
+}
+@media (width >= 1024px) {
   .kova-empty-chat-content:has(.kova-home-autocomplete[data-has-suggestions])
     > .kova-desktop-recent-work {
     display: none;

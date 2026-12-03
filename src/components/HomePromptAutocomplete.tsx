@@ -27,7 +27,7 @@ export default function HomePromptAutocomplete({
   type MemoryTitles = { owner: string; titles: { title: string }[] };
   const [memory, setMemory] = useState<MemoryTitles | null>(null);
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)");
+    const media = window.matchMedia("(min-width: 1024px)");
     const sync = () => setDesktop(media.matches);
     sync();
     media.addEventListener("change", sync);
@@ -100,7 +100,9 @@ export default function HomePromptAutocomplete({
     const composer = list?.parentElement;
     if (!visible || !list || !home || !composer) return;
     const measure = () => {
-      const bottom = Math.min(home.getBoundingClientRect().bottom, window.innerHeight);
+      const visual = window.visualViewport;
+      const viewportBottom = visual ? visual.offsetTop + visual.height : window.innerHeight;
+      const bottom = Math.min(home.getBoundingClientRect().bottom, viewportBottom);
       const rowHeight = Number.parseFloat(getComputedStyle(list).getPropertyValue("--row-height"));
       setFit(Math.max(0, Math.floor((bottom - list.getBoundingClientRect().top - 8) / rowHeight)));
     };
@@ -109,10 +111,14 @@ export default function HomePromptAutocomplete({
     observer.observe(home);
     observer.observe(composer);
     window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
     home.addEventListener("scroll", measure, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
       home.removeEventListener("scroll", measure);
     };
   }, [visible]);

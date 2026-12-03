@@ -472,6 +472,7 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const lastComposerInputRef = useRef<Event | null>(null);
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -1039,6 +1040,17 @@ export function ChatInput({
       completeLinks: !composingRef.current && /\s$/u.test(change.text),
       visible,
     });
+  };
+
+  // Both native input and React change events can carry text edits. A single
+  // native event must not edit the canonical draft twice.
+  const handleComposerInput = (event: React.FormEvent<HTMLTextAreaElement>) => {
+    if (disabled || lastComposerInputRef.current === event.nativeEvent) return;
+    lastComposerInputRef.current = event.nativeEvent;
+    setSlashDismissed(false);
+    setSlashModels(false);
+    setSlashIndex(0);
+    updateComposerText(event.currentTarget.value, event.currentTarget.selectionStart);
   };
 
   const openProjectPicker = (
@@ -2594,12 +2606,8 @@ export function ChatInput({
             <textarea
               ref={ref}
               value={editor.text}
-              onInput={(event) => {
-                setSlashDismissed(false);
-                setSlashModels(false);
-                setSlashIndex(0);
-                updateComposerText(event.currentTarget.value, event.currentTarget.selectionStart);
-              }}
+              onInput={handleComposerInput}
+              onChange={handleComposerInput}
               onKeyDown={handleKey}
               disabled={disabled}
               onCompositionStart={() => {
