@@ -2686,11 +2686,13 @@ for (const theme of ["light", "dark"] as const) {
             await expect
               .poll(() =>
                 statementArt.evaluate((node, fraction) => {
-                  const animation = node.getAnimations().find(
-                    (candidate) =>
-                      candidate instanceof CSSAnimation &&
-                      candidate.animationName === "kova-features-statement-reveal",
-                  );
+                  const animation = node
+                    .getAnimations()
+                    .find(
+                      (candidate) =>
+                        candidate instanceof CSSAnimation &&
+                        candidate.animationName === "kova-features-statement-reveal",
+                    );
                   const progress = animation?.effect?.getComputedTiming().progress;
                   return progress == null ? 1 : Math.abs(progress - fraction);
                 }, fraction),
