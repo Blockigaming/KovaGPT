@@ -129,7 +129,11 @@ export class BrowserSessionManager {
         acceptDownloads: false,
         serviceWorkers: "block",
         ...(options.readOnly
-          ? { javaScriptEnabled: false, viewport: { width: 840, height: 540 } }
+          ? {
+              javaScriptEnabled: options.ownerControlledScripts === true,
+              ...(options.ownerControlledScripts ? { offline: true } : {}),
+              viewport: { width: 840, height: 540 },
+            }
           : {}),
       });
       if (releaseRemote && options.readOnly) {

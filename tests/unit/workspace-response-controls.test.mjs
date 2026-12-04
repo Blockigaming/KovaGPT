@@ -10,6 +10,7 @@ import {
 import {
   appearanceValues,
   applyReadingPreferences,
+  readableTextColor,
 } from "../../src/lib/appearance-preferences.mjs";
 
 const source = readFileSync("src/routes/index.tsx", "utf8");
@@ -35,7 +36,7 @@ assert.ok(assignment);
 const compiled = ts.transpileModule(assignment, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function fixture({ current = true, quickAnswer = false } = {}) {
+function fixture({ current = true, quickAnswer = false, resumeBrowserSessionId } = {}) {
   const controller = new AbortController();
   const skipThinkingRef = { current: null };
   const retryGenerationRef = { current: 1 };
@@ -48,6 +49,7 @@ function fixture({ current = true, quickAnswer = false } = {}) {
     inFlightRef,
     quickAnswer,
     voiceRequest: undefined,
+    resumeBrowserSessionId,
     isCurrentRequest: () => current,
     inFlightTargetRef: { current: { assistantMessageId: "reply" } },
     assistantMsg: { id: "reply" },
@@ -80,16 +82,21 @@ test("Skip cannot restart a stale account request or a second quick attempt", ()
   assert.equal(stale.calls.length, 0);
   assert.equal(stale.controller.signal.aborted, false);
   assert.equal(fixture({ quickAnswer: true }).skipThinkingRef.current, null);
+  const resumed = fixture({ resumeBrowserSessionId: "shared-browser-session" });
+  assert.equal(resumed.skipThinkingRef.current, null);
+  assert.equal(resumed.calls.length, 0);
 });
 test("imported interface preferences are bounded and cannot inject arbitrary CSS", () => {
   const values = appearanceValues({
     interfaceSize: 900,
     settingsNavigationWidth: -10,
     interfaceAccent: "url(https://invalid.test)",
+    interfaceAccentSecondary: "url(https://invalid.test)",
   });
   assert.equal(values.interfaceSize, 125);
   assert.equal(values.settingsNavigationWidth, 200);
   assert.equal(values.interfaceAccent, "");
+  assert.equal(values.interfaceAccentSecondary, "");
   const properties = new Map();
   const root = {
     style: {
@@ -102,18 +109,39 @@ test("imported interface preferences are bounded and cannot inject arbitrary CSS
     interfaceSize: 110,
     settingsNavigationWidth: 320,
     interfaceAccent: "#12abcd",
+    interfaceAccentSecondary: "#ccaa44",
+    interfaceColors: { sidebar: "#404040" },
   });
   assert.equal(properties.get("--kova-interface-scale"), "1.1");
   assert.equal(properties.get("--kova-settings-navigation-width"), "320px");
   assert.equal(properties.get("--primary"), "#12abcd");
   assert.equal(properties.get("--kova-message-accent"), "#12abcd");
+  assert.equal(properties.get("--kova-message-accent-secondary"), "#ccaa44");
+  assert.equal(properties.get("--kova-sidebar-custom-background"), "#404040");
   assert.equal(properties.get("--kova-message-accent-text"), "#000000");
+  for (const [theme, canvas] of [
+    ["light", "#ffffff"],
+    ["dark", "#191919"],
+    ["phone-dark", "#111111"],
+  ]) {
+    const accent = properties.get(`--kova-reading-accent-${theme}`);
+    assert.equal(readableTextColor(canvas, accent), accent);
+  }
+  assert.notEqual(properties.get("--kova-reading-accent-light"), "#12abcd");
+  assert.equal(properties.get("--kova-reading-accent-dark"), "#12abcd");
   applyReadingPreferences(root, { interfaceAccent: "#123456" });
   assert.equal(properties.get("--kova-message-accent-text"), "#ffffff");
+  applyReadingPreferences(root, { interfaceColors: { background: "#245eaf" } });
+  const customCanvasAccent = properties.get("--kova-reading-accent-light");
+  assert.equal(readableTextColor("#245eaf", customCanvasAccent), customCanvasAccent);
+  assert.notEqual(customCanvasAccent, "#245eaf");
   applyReadingPreferences(root, {});
   assert.equal(properties.has("--primary"), false);
   assert.equal(properties.has("--kova-message-accent"), false);
+  assert.equal(properties.has("--kova-message-accent-secondary"), false);
+  assert.equal(properties.has("--kova-sidebar-custom-background"), false);
   assert.equal(properties.has("--kova-message-accent-text"), false);
+  assert.equal(properties.has("--kova-reading-accent-light"), false);
 });
 
 test("daily message quota rejects with the popup category while unavailable accounting remains a service error", async () => {

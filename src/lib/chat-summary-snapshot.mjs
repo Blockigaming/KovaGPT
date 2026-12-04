@@ -1,3 +1,9 @@
+export { createMemorySourceUpdater } from "./memory-sources.mjs";
+export { goalForRequest } from "./chat-goal.ts";
+export {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "./chat-browser-policy.mjs";
 import { withResponsePresentation } from "./spec400-response-preferences.mjs";
 import { deriveTitle } from "./chat-store.ts";
 import { boundedSummaryText } from "./chat-summary-text.mjs";
@@ -400,14 +406,33 @@ export { withResponsePresentation } from "./spec400-response-preferences.mjs";
 
 export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, owner, tier, voice) {
   if (cleanTemporaryChat) return { user: webSearch === undefined ? undefined : { webSearch } };
-  const { loadPersonality, personalityToInstruction } =
-    await import("../components/PersonalitySliders.tsx");
+  const [{ loadPersonality, personalityToInstruction }, { getLocalization }] = await Promise.all([
+    import("../components/PersonalitySliders.tsx"),
+    import("./localization.ts"),
+  ]);
+  const preferredZone = getLocalization().timeZone;
+  let timezone;
+  if (preferredZone !== "auto") {
+    try {
+      timezone = new Intl.DateTimeFormat(undefined, { timeZone: preferredZone }).resolvedOptions()
+        .timeZone;
+    } catch {
+      // A stale or invalid device preference leaves the browser's zone in place.
+    }
+  }
   if (voice) {
     const { applyLiveVoiceReply } = await import("./voice/preference.ts");
     settings = applyLiveVoiceReply(settings, owner);
   }
   return {
     voice: voice || undefined,
+    ...(/^#[0-9a-f]{6}$/i.test(settings.interfaceAccent ?? "")
+      ? { visualAccent: settings.interfaceAccent }
+      : {}),
+    ...(timezone ? { timezone } : {}),
+    ...(/^#[0-9a-f]{6}$/i.test(settings.interfaceAccentSecondary ?? "")
+      ? { visualAccentSecondary: settings.interfaceAccentSecondary }
+      : {}),
     user: withResponsePresentation(
       chatRequestProfile(webSearch === undefined ? settings : { ...settings, webSearch }),
       settings,
@@ -423,5 +448,6 @@ export function chatRequestHeaders(requestId, messageId) {
     "Content-Type": "application/json",
     "Idempotency-Key": requestId,
     "X-Kova-Assistant-Message-Id": messageId,
+    "X-Kova-Search-Progress": "1",
   };
 }

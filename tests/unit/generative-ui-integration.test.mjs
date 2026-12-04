@@ -305,17 +305,43 @@ test("the schema instruction stays in final API content across isolated workflow
   assert.match(declaration("finalMessages").initializer.getText(source), /^body\.messages\s+as /);
   const planning = declaration("toolPlanningMessages").initializer;
   assert.ok(ts.isConditionalExpression(planning));
-  assert.equal(planning.condition.getText(source), "scheduleRequest");
-  assert.ok(ts.isArrayLiteralExpression(planning.whenTrue));
-  assert.equal(planning.whenTrue.elements.length, 2);
-  assert.match(planning.whenTrue.getText(source), /chatScheduleInstructions/);
+  assert.equal(planning.condition.getText(source), "followBrowserLinks");
   assert.equal(
-    property(planning.whenTrue.elements[1], "content").initializer.getText(source),
+    planning.whenTrue.getText(source),
+    "finalMessages",
+    "explicit browser continuation retains the final authoritative prompt and bounded page evidence",
+  );
+  const scheduling = planning.whenFalse;
+  assert.ok(ts.isConditionalExpression(scheduling));
+  assert.equal(scheduling.condition.getText(source), "scheduleRequest");
+  assert.ok(ts.isArrayLiteralExpression(scheduling.whenTrue));
+  assert.equal(scheduling.whenTrue.elements.length, 2);
+  assert.match(scheduling.whenTrue.getText(source), /chatScheduleInstructions/);
+  assert.equal(
+    property(scheduling.whenTrue.elements[1], "content").initializer.getText(source),
     "scheduleRequest",
   );
-  const planner = planning.whenFalse;
+  const planner = scheduling.whenFalse;
   assert.ok(ts.isConditionalExpression(planner));
   assert.equal(planner.condition.getText(source), "workflowSkill");
+  const isolatedPlanner = planner.whenTrue;
+  assert.ok(ts.isArrayLiteralExpression(isolatedPlanner));
+  assert.equal(isolatedPlanner.elements.length, 2);
+  assert.equal(property(isolatedPlanner.elements[0], "role").initializer.text, "system");
+  assert.equal(property(isolatedPlanner.elements[1], "role").initializer.text, "user");
+  assert.equal(
+    property(isolatedPlanner.elements[1], "content").initializer.getText(source),
+    "lastText",
+  );
+  const isolatedSystem = property(isolatedPlanner.elements[0], "content").initializer.getText(
+    source,
+  );
+  assert.match(isolatedSystem, /workflowSkill\.toolPlanningBlock/);
+  assert.doesNotMatch(
+    isolatedSystem,
+    /workflowSkill\.block|finalMessages|conversationSummary|projectBlock|chatWorkspaceBlock|memoryBlock|webBlock|personalContext/,
+    "workflow tool planning excludes resource bodies and resource-derived conversation context",
+  );
   const ordinaryPlanner = planner.whenFalse;
   assert.ok(ts.isConditionalExpression(ordinaryPlanner));
   assert.equal(ordinaryPlanner.condition.getText(source), "freeConnectorRequest");
@@ -347,7 +373,7 @@ test("the schema instruction stays in final API content across isolated workflow
     .printNode(ts.EmitHint.Expression, planner, source);
   assert.equal(
     createHash("sha256").update(normalized).digest("hex"),
-    "672ea45e0cf4777defe0d67f6abafe36a597b823a498469c13bceb05c33bff1b",
+    "4c0d44266fbd01384ba7de4bd223aa4a3a9db9af0a460792c24674eb3977de72",
   );
   assert.equal(
     declaration("workingMessages").initializer.getText(source),

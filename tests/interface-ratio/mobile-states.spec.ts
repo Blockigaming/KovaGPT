@@ -608,11 +608,8 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("mobile browser handoff fits its response and opens a contained workspace", async ({
-  page,
-}) => {
+test("browser handoff docks on desktop and covers the mobile workspace", async ({ page }) => {
   const viewport = page.viewportSize()!;
-  test.skip(viewport.width >= 1024, "mobile and tablet browser handoff");
   await fixture(page, "dark", true, false, "plus");
   await page.route("**/api/chat", (route) => {
     const observedAt = Date.now();
@@ -634,7 +631,7 @@ test("mobile browser handoff fits its response and opens a contained workspace",
           previewPath: `/api/browser/preview/${sessionId}`,
         },
       }) +
-      frame({ content: "The website needs your input." }) +
+      frame({ content: "The website requires you to sign in." }) +
       "data: [DONE]\n\n";
     return route.fulfill({ status: 200, contentType: "text/event-stream", body });
   });
@@ -649,7 +646,10 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   await send.click();
   const card = page.locator(".kova-response-browser-card");
   await expect(card).toBeVisible();
-  await expect(card).toHaveAccessibleName("Open cloud browser");
+  await expect(card).toHaveAccessibleName("Take control");
+  await expect(card).toContainText("Ready for you");
+  await expect(card).toContainText("Kova's browser");
+  await expect(page.getByText("Click Take control to open the browser workspace.")).toBeVisible();
   const geometry = await card.evaluate((element) => {
     const root = element.getBoundingClientRect();
     return {
@@ -684,6 +684,27 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  if (viewport.width >= 1024) {
+    const conversation = page.locator("main.kova-chat-main");
+    await expect(conversation).not.toHaveAttribute("inert", "");
+    await expect
+      .poll(async () => {
+        const chat = (await conversation.boundingBox())!;
+        const panel = (await dialog.boundingBox())!;
+        return Math.abs(chat.x + chat.width - panel.x);
+      })
+      .toBeLessThanOrEqual(2);
+    const expand = dialog.getByRole("button", { name: "Expand browser panel" });
+    await expand.click();
+    await expect(dialog.getByRole("button", { name: "Restore browser panel" })).toBeVisible();
+    await expect(conversation).toHaveAttribute("inert", "");
+    await dialog.getByRole("button", { name: "Restore browser panel" }).click();
+    await expect(conversation).not.toHaveAttribute("inert", "");
+  } else {
+    expect(box.width).toBeGreaterThanOrEqual(viewport.width - 2);
+    expect(box.y).toBeLessThanOrEqual(1);
+    await expect(page.locator("main.kova-chat-main")).toHaveAttribute("inert", "");
+  }
   await close.click();
   await expect(dialog).toBeHidden();
   await expect(card).toBeFocused();
@@ -715,6 +736,14 @@ test("a browser request without a URL keeps its address form within the chat", a
   await expect(button).toBeDisabled();
   await input.fill("https://example.com");
   await expect(button).toBeEnabled();
+  let opens = 0;
+  await page.route("**/api/browser/open", (route) => {
+    opens += 1;
+    return route.fulfill({
+      status: 503,
+      json: { error: "Synthetic provider unavailable" },
+    });
+  });
   const dimensions = await form.evaluate((element) => ({
     overflow: element.scrollWidth - element.clientWidth,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -724,6 +753,16 @@ test("a browser request without a URL keeps its address form within the chat", a
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await button.click();
+  const browser = page.getByRole("dialog", { name: "Cloud browser", exact: true });
+  await expect(browser.getByText("Computer is idle", { exact: true })).toBeVisible();
+  await expect(browser.getByRole("button", { name: "Click to wake", exact: true })).toBeVisible();
+  expect(opens).toBe(0);
+  await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
+  await expect(browser.getByRole("status")).toHaveText("Synthetic provider unavailable");
+  expect(opens).toBe(1);
+  await browser.getByRole("button", { name: "Close browser workspace" }).click();
+  await expect(browser).toBeHidden();
 });
 
 test("a generated blank PDF renders its real page without distorting the mobile preview", async ({

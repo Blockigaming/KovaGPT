@@ -212,8 +212,16 @@ export function AppearanceSettings({
           <span>Accent color</span>
           <input
             type="color"
-            value={values.interfaceAccent || "#669cf0"}
+            value={values.interfaceAccent || "#3b82f6"}
             onChange={(event) => change({ interfaceAccent: event.target.value })}
+          />
+        </label>
+        <label className="kova-preference-row">
+          <span>Secondary accent color</span>
+          <input
+            type="color"
+            value={values.interfaceAccentSecondary || "#f97316"}
+            onChange={(event) => change({ interfaceAccentSecondary: event.target.value })}
           />
         </label>
       </div>

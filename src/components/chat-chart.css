@@ -60,6 +60,9 @@
   max-height: min(60dvh, 520px);
   margin: 0;
   overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card);
   box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
 }
 /* A pinned chart is a smaller window: plots shrink instead of overflowing the footer. */
@@ -71,4 +74,17 @@
 }
 .kova-chart[data-pinned] .kova-chart-extra svg {
   max-height: 200px;
+}
+
+.kova-chart-legend button {
+  text-align: start;
+  cursor: pointer;
+}
+.kova-chart-legend button[aria-pressed="false"] {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.kova-chart-legend button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

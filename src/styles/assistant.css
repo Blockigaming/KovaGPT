@@ -85,7 +85,6 @@
 }
 
 .kova-assistant :is(.kova-sidebar, .kova-sidebar-rail) {
-  border-radius: 0 1.5rem 1.5rem 0;
   overflow: hidden;
 }
 

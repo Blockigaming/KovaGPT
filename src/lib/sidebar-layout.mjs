@@ -74,6 +74,7 @@ export function sidebarColors(color) {
   const foreground = readableTextColor(color, "#fafafa");
   const light = foreground === "#000000";
   return {
+    "--kova-sidebar-custom-background": color,
     "--sidebar": color,
     "--foreground": foreground,
     "--sidebar-foreground": foreground,
