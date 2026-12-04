@@ -151,10 +151,40 @@ async function openReviewedPage(page: Page, route: string) {
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+async function assertSupportTypography(target: Locator) {
+  await expect(target).toBeVisible();
+  const typography = await target.evaluate(async (node) => {
+    const style = getComputedStyle(node);
+    const text = node.textContent ?? "";
+    const faces = await document.fonts.load(
+      style.fontWeight + " " + style.fontSize + ' "Kova DM Sans"',
+      text || "Search for answers",
+    );
+    await document.fonts.ready;
+    return {
+      family: style.fontFamily,
+      loaded: faces.some((face) => face.status === "loaded"),
+      kerning: style.fontKerning,
+      synthesis: style.fontSynthesis,
+      spacing: style.letterSpacing === "normal" ? 0 : Number.parseFloat(style.letterSpacing),
+      overflow: node.scrollWidth - node.clientWidth,
+    };
+  });
+  expect(typography.family).toContain("Kova DM Sans");
+  expect(typography.loaded).toBe(true);
+  expect(typography.kerning).toBe("normal");
+  expect(typography.synthesis).toBe("none");
+  expect(typography.spacing).toBeGreaterThanOrEqual(0);
+  expect(typography.overflow).toBeLessThanOrEqual(1);
+}
+
 async function supportInteractions(page: Page, width: number, capture: Capture) {
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search support" });
   const topics = main.locator('[aria-labelledby="support-topics-heading"]');
+  await assertSupportTypography(main.getByRole("heading", { level: 1 }));
+  await assertSupportTypography(search);
+  await assertSupportTypography(topics.getByRole("heading", { name: "Browse by topic" }));
   const hover = async (name: string, target: Locator) => {
     if (width === 1440) await captureHover(page, name, target, capture);
   };
@@ -241,12 +271,14 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
     await hover("topic-" + id, card);
     await card.click();
     const heading = topics.getByRole("heading", { name, exact: true });
-    await expect(heading).toBeVisible();
+    await assertSupportTypography(heading);
     await expect(answers.first()).toBeVisible();
+    await assertSupportTypography(answers.first().locator("summary"));
     await capture("topic-" + id + "-selected", heading);
     await answers.first().locator("summary").click();
     await expect(answers.first()).toHaveAttribute("open", "");
     await expect(answers.first()).toHaveCSS("border-radius", "16px");
+    await assertSupportTypography(answers.first().locator("p"));
     await capture("topic-" + id + "-answer-expanded", answers.first());
     const all = topics.getByRole("button", { name: "All topics" });
     if (index === 0) await hover("all-topics", all);
@@ -3935,45 +3967,48 @@ const approvedPublicRoutes = [
 ];
 
 for (const theme of ["light", "dark"] as const) {
-  test("shared mobile branding remains stable with expanded footer " + theme, async ({ browser }) => {
-    test.setTimeout(240_000);
-    const context = await browser.newContext({
-      baseURL: "http://127.0.0.1:4189",
-      viewport: { width: 390, height: 844 },
-      colorScheme: theme,
-      reducedMotion: "reduce",
-      hasTouch: true,
-      isMobile: true,
-    });
-    try {
-      const page = await context.newPage();
-      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-      for (const route of approvedPublicRoutes) {
-        await openReviewedPage(page, route);
-        const footer = page.locator(".kova-public-footer");
-        await assertSharedPublicBranding(page, footer);
-        const header = page.locator(".kova-public-header, .public-website-header").first();
-        const logo = header.locator('img[src="/kova-logo.png"]').first();
-        const initialHeader = (await header.boundingBox())!;
-        const initialLogo = (await logo.boundingBox())!;
-        const toggle = footer.getByRole("button", { name: "Resources", exact: true });
-        await toggle.click();
-        await expect(toggle).toHaveAttribute("aria-expanded", "true");
-        const expandedHeader = (await header.boundingBox())!;
-        const expandedLogo = (await logo.boundingBox())!;
-        expect(expandedHeader.height).toBeCloseTo(initialHeader.height, 0);
-        expect(expandedHeader.width).toBeCloseTo(initialHeader.width, 0);
-        expect(expandedLogo.height).toBeCloseTo(initialLogo.height, 0);
-        expect(expandedLogo.width).toBeCloseTo(initialLogo.width, 0);
-        await toggle.click();
-        await expect(toggle).toHaveAttribute("aria-expanded", "false");
-        const collapsed = (await header.boundingBox())!;
-        expect(collapsed.height).toBeCloseTo(initialHeader.height, 0);
+  test(
+    "shared mobile branding remains stable with expanded footer " + theme,
+    async ({ browser }) => {
+      test.setTimeout(240_000);
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width: 390, height: 844 },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: true,
+        isMobile: true,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        for (const route of approvedPublicRoutes) {
+          await openReviewedPage(page, route);
+          const footer = page.locator(".kova-public-footer");
+          await assertSharedPublicBranding(page, footer);
+          const header = page.locator(".kova-public-header, .public-website-header").first();
+          const logo = header.locator('img[src="/kova-logo.png"]').first();
+          const initialHeader = (await header.boundingBox())!;
+          const initialLogo = (await logo.boundingBox())!;
+          const toggle = footer.getByRole("button", { name: "Resources", exact: true });
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          const expandedHeader = (await header.boundingBox())!;
+          const expandedLogo = (await logo.boundingBox())!;
+          expect(expandedHeader.height).toBeCloseTo(initialHeader.height, 0);
+          expect(expandedHeader.width).toBeCloseTo(initialHeader.width, 0);
+          expect(expandedLogo.height).toBeCloseTo(initialLogo.height, 0);
+          expect(expandedLogo.width).toBeCloseTo(initialLogo.width, 0);
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          const collapsed = (await header.boundingBox())!;
+          expect(collapsed.height).toBeCloseTo(initialHeader.height, 0);
+        }
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
-    }
-  });
+    },
+  );
 
   for (const [width, height] of [
     [1440, 900],

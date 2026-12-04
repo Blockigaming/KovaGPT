@@ -7,10 +7,32 @@
   font-display: swap;
 }
 
-[data-public-shell] main h1.kova-support-heading {
-  font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+/* Match the bundled public display face throughout the Support page. Do not
+   compress the glyph advances in headings, selected topics, or answer text. */
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  font-family: var(--font-ui);
+  font-kerning: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"]
+  :is(h1, h2, h3, button, input, summary, p, a, span) {
+  font-family: var(--font-ui);
+  font-kerning: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] h1.kova-support-heading {
   font-weight: 500;
-  letter-spacing: -0.04em;
+  letter-spacing: 0.005em;
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] #support-topics-heading {
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
 }
 
 /* Keep mouse feedback visible across the support surface, including its shared

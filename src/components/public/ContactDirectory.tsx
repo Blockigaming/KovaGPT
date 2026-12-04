@@ -1,4 +1,11 @@
-import { ArrowUpRight, BriefcaseBusiness, CircleHelp, Mail, Newspaper, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  BriefcaseBusiness,
+  CircleHelp,
+  FileText,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
 import { PublicShell } from "./PublicShell";
 import "./contact-directory.css";
 
@@ -23,7 +30,7 @@ const contacts = [
       "Find information about KovaGPT and the appropriate channel for media and company inquiries.",
     label: "Press information",
     href: "/company/press",
-    icon: Newspaper,
+    icon: FileText,
   },
   {
     title: "Privacy & security",

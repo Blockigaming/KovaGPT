@@ -34,7 +34,10 @@
 }
 .contact-directory a {
   text-decoration: none;
-  transition: background 160ms, color 160ms, opacity 160ms;
+  transition:
+    background 160ms,
+    color 160ms,
+    opacity 160ms;
 }
 .contact-directory a:focus-visible {
   outline: 2px solid var(--ring);
