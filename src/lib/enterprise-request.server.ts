@@ -7,6 +7,11 @@ import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server
 import { enterpriseRequestSchema, type EnterpriseRequest } from "@/lib/enterprise-request";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
+import { loose } from "@/lib/supabase-loose";
+import {
+  configuredEnterpriseDeliverySecret,
+  type EnterpriseDelivery,
+} from "@/lib/resend-enterprise-delivery.server.mjs";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const providerIdPattern = /^[a-zA-Z0-9_-]{8,100}$/;
@@ -171,8 +176,68 @@ async function providerRequest(key: string, row: RequestRow): Promise<ProviderRe
   }
 }
 
-export async function retryEnterpriseRequestEmail(key: string): Promise<number> {
-  const result = await db.rpc("claim_kova_enterprise_request_email");
+function claimStagingRequest(requestId: string): PromiseLike<Receipt> {
+  const now = new Date();
+  return loose(supabaseAdmin)
+    .from("kova_enterprise_requests")
+    .update({
+      email_attempts: 1,
+      email_first_attempt_at: now.toISOString(),
+      email_lease_id: randomUUID(),
+      email_lease_until: new Date(now.getTime() + 120_000).toISOString(),
+    })
+    .eq("id", requestId)
+    .eq("email_status", "queued")
+    .eq("email_attempts", 0)
+    .is("email_lease_id", null)
+    .gte("created_at", new Date(now.getTime() - 15 * 60_000).toISOString())
+    .lte("created_at", now.toISOString())
+    .lte("email_next_attempt_at", now.toISOString())
+    .select("*")
+    .abortSignal(AbortSignal.timeout(8000))
+    .maybeSingle();
+}
+
+export async function recordEnterpriseDelivery(event: EnterpriseDelivery): Promise<void> {
+  const table = () => loose(supabaseAdmin).from("kova_enterprise_requests");
+  const updated = await table()
+    .update({
+      email_status: event.deliveredAt ? "delivered" : "failed",
+      email_delivered_at: event.deliveredAt,
+      email_error_code: event.errorCode,
+      email_lease_id: null,
+      email_lease_until: null,
+    })
+    .eq("id", event.requestId)
+    .eq("email_provider_id", event.providerId)
+    .in("email_status", ["provider_accepted", "delivery_unconfirmed"])
+    .select("id")
+    .abortSignal(AbortSignal.timeout(8000))
+    .maybeSingle();
+  if (updated.error) throw new Error("enterprise_delivery_settlement_failed");
+  if (updated.data) return;
+  const current = await table()
+    .select("email_status,email_provider_id")
+    .eq("id", event.requestId)
+    .abortSignal(AbortSignal.timeout(8000))
+    .maybeSingle();
+  // A receipt can arrive before the send worker records the provider ID.
+  if (
+    current.error ||
+    (current.data?.email_status === "queued" && !current.data.email_provider_id) ||
+    (current.data?.email_provider_id === event.providerId &&
+      ["provider_accepted", "delivery_unconfirmed"].includes(current.data.email_status))
+  )
+    throw new Error("enterprise_delivery_pending");
+}
+
+export async function retryEnterpriseRequestEmail(
+  key: string,
+  stagingRequestId?: string,
+): Promise<number> {
+  const result = stagingRequestId
+    ? await claimStagingRequest(stagingRequestId)
+    : await db.rpc("claim_kova_enterprise_request_email");
   if (result.error) throw new Error("enterprise_email_claim_failed");
   if (!result.data) return 0;
   const row = result.data as RequestRow;
@@ -187,6 +252,10 @@ export async function retryEnterpriseRequestEmail(key: string): Promise<number> 
         email_status: "delivery_unconfirmed",
         email_error_code: "tracking_window_closed",
       });
+      return 0;
+    }
+    if (configuredEnterpriseDeliverySecret(process.env.RESEND_ENTERPRISE_WEBHOOK_SECRET)) {
+      await updateEmail(row, { email_next_attempt_at: nextAttemptAt(30) });
       return 0;
     }
     const provider = await providerRequest(key, row);

@@ -546,8 +546,8 @@
     "missingEvidencePaths": 0,
     "retainedLegacyTests": 135,
     "missingRetainedLegacyTests": 0,
-    "currentTestFiles": 1207,
-    "currentTestInventorySha256": "8d302d4bb78d89f84d7852ba1eb6ae05b5b38abbf889ca8f3bc39b59888dafbe",
+    "currentTestFiles": 1208,
+    "currentTestInventorySha256": "7d2213781c23dd6a023d4fc09d715b24d2a25ac0961df35ee5c1cdd2839c6630",
     "statusCounts": {
       "partial": 22,
       "verified_for_implemented_scope": 27,

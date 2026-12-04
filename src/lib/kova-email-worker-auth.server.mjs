@@ -4,6 +4,8 @@ const WORKER_PATH = "/api/internal/email-dispatch";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 const SIGNATURE = /^[0-9a-f]{64}$/u;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
+export const STAGING_ENTERPRISE_EMAIL_ORIGIN =
+  /^https:\/\/ca-kovagpt-staging\.[a-z0-9.-]+\.azurecontainerapps\.io$/u;
 
 function fail(code) {
   const error = new Error(code);
@@ -38,9 +40,30 @@ export function signEmailWorkerRequest({ runId, issuedAt }, secret) {
     .digest("hex");
 }
 
+export function signStagingEnterpriseEmailRequest({ runId, issuedAt, requestId, origin }, secret) {
+  validateSecret(secret);
+  if (
+    !validIdentifiers(runId, issuedAt) ||
+    !UUID.test(requestId ?? "") ||
+    !STAGING_ENTERPRISE_EMAIL_ORIGIN.test(origin ?? "")
+  )
+    fail("email_worker_signing_input_invalid");
+  return createHmac("sha256", secret)
+    .update(
+      `kova-enterprise-staging-email-v1\nPOST\n${origin}${WORKER_PATH}\n${runId}\n${issuedAt}\n${requestId}\n{}`,
+      "utf8",
+    )
+    .digest("hex");
+}
+
 /** Authenticate only. The handler must separately reject any body except `{}`,
  * and acquire the database run lease before dispatch; this does not consume it. */
-export function authenticateEmailWorkerRequest(request, env = process.env, now = Date.now()) {
+export function authenticateEmailWorkerRequest(
+  request,
+  env = process.env,
+  now = Date.now(),
+  staging = false,
+) {
   validateSecret(env?.KOVA_EMAIL_WORKER_SECRET);
   const secret = env.KOVA_EMAIL_WORKER_SECRET;
   let url;
@@ -67,8 +90,12 @@ export function authenticateEmailWorkerRequest(request, env = process.env, now =
     fail("email_worker_unauthorized");
   const age = now - Date.parse(issuedAt);
   if (!Number.isFinite(now) || age > 60_000 || age < -5_000) fail("email_worker_unauthorized");
-  const expected = signEmailWorkerRequest({ runId, issuedAt }, secret);
+  const requestId = request.headers.get("x-kova-enterprise-request-id");
+  if (staging ? !UUID.test(requestId ?? "") : requestId !== null) fail("email_worker_unauthorized");
+  const expected = staging
+    ? signStagingEnterpriseEmailRequest({ runId, issuedAt, requestId, origin: url.origin }, secret)
+    : signEmailWorkerRequest({ runId, issuedAt }, secret);
   if (!timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex")))
     fail("email_worker_unauthorized");
-  return { runId, issuedAt };
+  return staging ? { runId, issuedAt, requestId } : { runId, issuedAt };
 }

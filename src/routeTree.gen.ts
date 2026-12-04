@@ -235,6 +235,7 @@ import { Route as ApiBrowserPreviewSessionIdRouteImport } from './routes/api/bro
 import { Route as ApiDeveloperPaymentsWebhookRouteImport } from './routes/api/developer/payments/webhook'
 import { Route as ApiIntegrationsOauthDisconnectRouteImport } from './routes/api/integrations/oauth/disconnect'
 import { Route as ApiIntegrationsOauthStartRouteImport } from './routes/api/integrations/oauth/start'
+import { Route as ApiPublicEmailEnterpriseDeliveryRouteImport } from './routes/api/public/email/enterprise-delivery'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiTasksEventsProviderRouteImport } from './routes/api/tasks/events/$provider'
 import { Route as ProjectsProjectIdChatChatIdRouteImport } from './routes/projects.$projectId.chat.$chatId'
@@ -1406,6 +1407,12 @@ const ApiIntegrationsOauthStartRoute =
     path: '/api/integrations/oauth/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailEnterpriseDeliveryRoute =
+  ApiPublicEmailEnterpriseDeliveryRouteImport.update({
+    id: '/api/public/email/enterprise-delivery',
+    path: '/api/public/email/enterprise-delivery',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -1692,6 +1699,7 @@ export interface FileRoutesByFullPath {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -1930,6 +1938,7 @@ export interface FileRoutesByTo {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -2169,6 +2178,7 @@ export interface FileRoutesById {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -2409,6 +2419,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -2647,6 +2658,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -2885,6 +2897,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -3113,6 +3126,7 @@ export interface RootRouteChildren {
   ApiDeveloperPaymentsWebhookRoute: typeof ApiDeveloperPaymentsWebhookRoute
   ApiIntegrationsOauthDisconnectRoute: typeof ApiIntegrationsOauthDisconnectRoute
   ApiIntegrationsOauthStartRoute: typeof ApiIntegrationsOauthStartRoute
+  ApiPublicEmailEnterpriseDeliveryRoute: typeof ApiPublicEmailEnterpriseDeliveryRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiTasksEventsProviderRoute: typeof ApiTasksEventsProviderRoute
   ApiAuthPasskeysIndexRoute: typeof ApiAuthPasskeysIndexRoute
@@ -4709,6 +4723,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsOauthStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/enterprise-delivery': {
+      id: '/api/public/email/enterprise-delivery'
+      path: '/api/public/email/enterprise-delivery'
+      fullPath: '/api/public/email/enterprise-delivery'
+      preLoaderRoute: typeof ApiPublicEmailEnterpriseDeliveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -5121,6 +5142,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeveloperPaymentsWebhookRoute: ApiDeveloperPaymentsWebhookRoute,
   ApiIntegrationsOauthDisconnectRoute: ApiIntegrationsOauthDisconnectRoute,
   ApiIntegrationsOauthStartRoute: ApiIntegrationsOauthStartRoute,
+  ApiPublicEmailEnterpriseDeliveryRoute: ApiPublicEmailEnterpriseDeliveryRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiTasksEventsProviderRoute: ApiTasksEventsProviderRoute,
   ApiAuthPasskeysIndexRoute: ApiAuthPasskeysIndexRoute,

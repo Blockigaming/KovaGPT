@@ -6,6 +6,8 @@ import ts from "typescript";
 import * as auth from "../../src/lib/kova-email-worker-auth.server.mjs";
 import * as reliability from "../../src/lib/endpoint-reliability.mjs";
 const secret = "synthetic-dedicated-email-worker-secret";
+const stagingOrigin = "https://ca-kovagpt-staging.review.eastus.azurecontainerapps.io";
+const enterpriseRequestId = "10000000-0000-4000-8000-000000000010";
 const source = ts.transpileModule(
   readFileSync("src/routes/api/internal/email-dispatch.ts", "utf8"),
   {
@@ -20,6 +22,7 @@ function fixture({
   attempted = 0,
   teamAttempted = 1,
   enterpriseAttempted = 1,
+  enterpriseStaging = false,
 } = {}) {
   const calls = [],
     exports = {};
@@ -34,17 +37,31 @@ function fixture({
       },
     },
     "@/lib/kova-email-worker-auth.server.mjs": {
-      authenticateEmailWorkerRequest: (request) =>
-        auth.authenticateEmailWorkerRequest(request, { KOVA_EMAIL_WORKER_SECRET: secret }),
+      authenticateEmailWorkerRequest: (request, _env, now, staging) =>
+        auth.authenticateEmailWorkerRequest(
+          request,
+          { KOVA_EMAIL_WORKER_SECRET: secret },
+          now,
+          staging,
+        ),
     },
     "@/lib/kova-email-worker.server.mjs": {
-      productionEmailWorkerConfiguration: () => {
+      emailWorkerConfiguration: () => {
         if (!enabled) throw new Error("private config");
-        return { publicOrigin, resendKey: "synthetic-resend-fixture" };
+        return { publicOrigin, resendKey: "synthetic-resend-fixture", enterpriseStaging };
       },
-      runProductionEmailWorker: async (run) => {
+      runProductionEmailWorker: async (run, config, options) => {
         calls.push(run);
         if (failure) throw new Error("private-key-and-provider-content");
+        if (claimed && config.enterpriseStaging)
+          return {
+            claimed,
+            attempted: 0,
+            enterpriseEmailAttempted: await options.dispatchEnterprise(
+              config.resendKey,
+              run.requestId,
+            ),
+          };
         return { claimed, attempted, auth: null, account: null };
       },
     },
@@ -56,8 +73,8 @@ function fixture({
       },
     },
     "@/lib/enterprise-request.server": {
-      retryEnterpriseRequestEmail: async (key) => {
-        enterpriseCalls.push(key);
+      retryEnterpriseRequestEmail: async (key, requestId) => {
+        enterpriseCalls.push(requestId ? { key, requestId } : key);
         return enterpriseAttempted;
       },
     },
@@ -86,7 +103,13 @@ function fixture({
     handle: (request) => exports.Route.server.handlers.POST({ request }),
   };
 }
-function request({ body = "{}", origin = "https://kovagpt.com", signature = true } = {}) {
+function request({
+  body = "{}",
+  origin = "https://kovagpt.com",
+  signature = true,
+  requestId,
+  signedRequestId,
+} = {}) {
   const run = { runId: "10000000-0000-4000-8000-000000000001", issuedAt: new Date().toISOString() };
   return new Request(`${origin}/api/internal/email-dispatch`, {
     method: "POST",
@@ -95,9 +118,15 @@ function request({ body = "{}", origin = "https://kovagpt.com", signature = true
       "Content-Type": "application/json",
       "X-Kova-Email-Run-Id": run.runId,
       "X-Kova-Email-Issued-At": run.issuedAt,
-      "X-Kova-Email-Signature": signature
-        ? auth.signEmailWorkerRequest(run, secret)
-        : "0".repeat(64),
+      "X-Kova-Email-Signature": !signature
+        ? "0".repeat(64)
+        : signedRequestId
+          ? auth.signStagingEnterpriseEmailRequest(
+              { ...run, requestId: signedRequestId, origin },
+              secret,
+            )
+          : auth.signEmailWorkerRequest(run, secret),
+      ...(requestId ? { "X-Kova-Enterprise-Request-Id": requestId } : {}),
     },
   });
 }
@@ -174,4 +203,39 @@ test("Enterprise request and quote retries respect the signed worker and single-
     assert.equal(blocked.enterpriseCalls.length, 0);
     assert.equal(blocked.quoteCalls.length, 0);
   }
+});
+
+test("staging dispatch requires a signature for one exact Enterprise request and never drains other lanes", async () => {
+  const f = fixture({ publicOrigin: stagingOrigin, enterpriseStaging: true });
+  const scoped = {
+    origin: stagingOrigin,
+    requestId: enterpriseRequestId,
+    signedRequestId: enterpriseRequestId,
+  };
+  assert.equal((await f.handle(request({ origin: stagingOrigin }))).status, 401);
+  assert.equal(
+    (await f.handle(request({ ...scoped, requestId: "10000000-0000-4000-8000-000000000011" })))
+      .status,
+    401,
+  );
+  assert.equal(
+    (await f.handle(request({ ...scoped, body: '{"recipient":"other@example.test"}' }))).status,
+    401,
+  );
+  assert.equal(f.calls.length, 0);
+  const accepted = await f.handle(request(scoped));
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).enterpriseEmailAttempted, 1);
+  assert.deepEqual(f.enterpriseCalls, [
+    { key: "synthetic-resend-fixture", requestId: enterpriseRequestId },
+  ]);
+  assert.deepEqual(f.invitationCalls, []);
+  assert.deepEqual(f.quoteCalls, []);
+  const replay = fixture({ publicOrigin: stagingOrigin, enterpriseStaging: true, claimed: false });
+  assert.equal((await replay.handle(request(scoped))).status, 200);
+  assert.deepEqual(replay.enterpriseCalls, []);
+  assert.equal(
+    (await fixture({ publicOrigin: stagingOrigin }).handle(request(scoped))).status,
+    401,
+  );
 });

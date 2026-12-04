@@ -3,11 +3,16 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { renderKovaAuthEmail } from "../../src/lib/kova-auth-email.server.mjs";
 import {
+  emailWorkerConfiguration,
   productionEmailWorkerConfiguration,
   runProductionEmailWorker,
   createProductionEmailWorkerRpc,
 } from "../../src/lib/kova-email-worker.server.mjs";
-import { invokeProductionEmailWorker, main } from "../../scripts/auth-email/production-worker.mjs";
+import {
+  invokeProductionEmailWorker,
+  invokeStagingEnterpriseEmailWorker,
+  main,
+} from "../../scripts/auth-email/production-worker.mjs";
 import { authenticateEmailWorkerRequest } from "../../src/lib/kova-email-worker-auth.server.mjs";
 const at = Date.parse("2026-10-21T12:00:00.000Z");
 const run = { runId: "10000000-0000-4000-8000-000000000001", issuedAt: new Date(at).toISOString() };
@@ -92,6 +97,72 @@ test("production dispatch is default off and binds exact app, origin, project an
       () => productionEmailWorkerConfiguration({ ...env(), [key]: value }),
       /kova_email_worker_/,
     );
+});
+
+test("the staging Enterprise operator binds its origin, database and selected intake", async () => {
+  const origin = "https://ca-kovagpt-staging.review.eastus.azurecontainerapps.io";
+  const ref = "z".repeat(20);
+  const requestId = "10000000-0000-4000-8000-000000000009";
+  const config = {
+    ...env(),
+    AZURE_ENVIRONMENT: "staging",
+    CONTAINER_APP_NAME: "ca-kovagpt-staging",
+    KOVA_AUTH_PUBLIC_ORIGIN: origin,
+    KOVA_AUTH_ORIGIN: origin,
+    KOVA_EXPECTED_SUPABASE_PROJECT_REF: ref,
+    SUPABASE_URL: `https://${ref}.supabase.co`,
+    KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED: "true",
+    KOVA_ENTERPRISE_STAGING_REQUEST_ID: requestId,
+    KOVA_EMAIL_WORKER_OPERATOR_ENABLED: "true",
+    KOVA_EMAIL_WORKER_SECRET: "synthetic-staging-email-operator-secret",
+  };
+  for (const target of [
+    { KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED: "false" },
+    { CONTAINER_APP_NAME: "kovagpt-prod-web" },
+    { KOVA_AUTH_ORIGIN: "https://kovagpt.com" },
+    {
+      SUPABASE_URL: env().SUPABASE_URL,
+      KOVA_EXPECTED_SUPABASE_PROJECT_REF: env().KOVA_EXPECTED_SUPABASE_PROJECT_REF,
+    },
+  ])
+    assert.throws(() => emailWorkerConfiguration({ ...config, ...target }), /target_invalid/);
+  const worker = emailWorkerConfiguration(config);
+  assert.equal(worker.enterpriseStaging, true);
+  assert.equal(worker.authEnabled, false);
+  assert.equal(worker.accountEnabled, false);
+  const stageRun = { ...run, requestId };
+  const deps = dependencies();
+  const settled = await runProductionEmailWorker(stageRun, worker, {
+    ...deps,
+    dispatchEnterprise: async (key, receivedId) => {
+      assert.equal(key, config.RESEND_API_KEY);
+      assert.equal(receivedId, requestId);
+      deps.calls.push(["enterprise"]);
+      return 1;
+    },
+  });
+  assert.deepEqual(settled, { claimed: true, attempted: 0, enterpriseEmailAttempted: 1 });
+  assert.deepEqual(
+    deps.calls.map(([name]) => name),
+    ["kova_email_claim_worker_run", "enterprise", "kova_email_finish_worker_run"],
+  );
+  const invoked = await invokeStagingEnterpriseEmailWorker({
+    env: config,
+    now: () => at,
+    newId: () => run.runId,
+    fetcher: async (url, options) => {
+      assert.equal(new URL(url).origin, origin);
+      assert.equal(options.body, "{}");
+      const request = new Request(url, options);
+      assert.deepEqual(authenticateEmailWorkerRequest(request, config, at, true), {
+        ...run,
+        requestId,
+      });
+      assert.throws(() => authenticateEmailWorkerRequest(request, config, at), /unauthorized/);
+      return Response.json({ ok: true, claimed: true, attempted: 0, enterpriseEmailAttempted: 1 });
+    },
+  });
+  assert.deepEqual(invoked, { ok: true, claimed: true, attempted: 1, runId: run.runId });
 });
 test("worker uses only database-selected one-record scopes and finalizes its exact run", async () => {
   const d = dependencies();
