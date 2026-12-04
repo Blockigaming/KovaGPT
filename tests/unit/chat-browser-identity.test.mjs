@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { deflateRawSync } from "node:zlib";
 import {
   createBrowserIdentityScope,
   reviewBrowserRedirect,
 } from "../../src/lib/chat-browser-identity.ts";
+import { matchesSamlPost, samlPostTarget } from "../../src/lib/chat-browser-saml.ts";
 import { parseCloudBrowserControl } from "../../src/lib/cloud-browser-control.ts";
 
 const original = "https://application.net";
@@ -131,4 +133,81 @@ test("popup links can continue only as recognized HTTPS authorization requests t
     modify(candidate);
     assert.equal(scope.canStagePopupLink(original, candidate), false);
   }
+});
+
+test("a SAML return requires the original consumer URL, reviewed IdP, exact tab and request state", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const protocol = "urn:oasis:names:tc:SAML:2.0:protocol";
+  const callback = original + "/saml/acs?tenant=fixture&flow=sso";
+  const escapedCallback = callback.replaceAll("&", "&amp;");
+  const endpoint = provider + "/sso";
+  const state = "opaque-fixture-relay-state";
+  const requestXml = `<p:AuthnRequest xmlns:p="${protocol}" Version="2.0" ID="_fixture" Destination="${endpoint}" AssertionConsumerServiceURL="${escapedCallback}"/>`;
+  const newTarget = (xml = requestXml) => {
+    const target = new URL(endpoint);
+    target.searchParams.set("SAMLRequest", deflateRawSync(xml).toString("base64"));
+    target.searchParams.set("RelayState", state);
+    return target;
+  };
+  const responseXml = `<p:Response xmlns:p="${protocol}" Version="2.0" InResponseTo="_fixture" Destination="${escapedCallback}"/>`;
+  const newResponse = (xml = responseXml) =>
+    new URLSearchParams({
+      SAMLResponse: Buffer.from(xml).toString("base64"),
+      RelayState: state,
+    });
+  const target = newTarget();
+  const response = newResponse();
+  const grant = samlPostTarget(original, target);
+  assert.ok(grant);
+  assert.equal(matchesSamlPost(grant, response), true);
+  for (const xml of [
+    requestXml.replace(escapedCallback, provider + "/acs"),
+    requestXml.replace(endpoint, provider + "/different"),
+    requestXml.replace(protocol, "urn:not-saml"),
+    requestXml.replace("/>", ">") + "x".repeat(16384) + "</p:AuthnRequest>",
+    `<!DOCTYPE AuthnRequest>${requestXml}`,
+  ])
+    assert.equal(samlPostTarget(original, newTarget(xml)), undefined);
+
+  const page = {};
+  const scope = createBrowserIdentityScope(original);
+  scope.stage({ id, sourceOrigin: original, target });
+  assert.equal(scope.takeFormPost(page, provider, callback, response), false);
+  scope.approve(id, page);
+  assert.equal(scope.requiresFormPostReview(original, target, page), false);
+  assert.equal(scope.requiresFormPostReview(original, target, {}), true);
+  assert.equal(scope.takeFormPost({}, provider, callback, response), false);
+  assert.equal(scope.takeFormPost(page, original, callback, response), false);
+  assert.equal(scope.takeFormPost(page, provider, callback + "&alternate=1", response), false);
+  assert.equal(
+    scope.takeFormPost(
+      page,
+      provider,
+      callback,
+      newResponse(responseXml.replace("_fixture", "_other")),
+    ),
+    false,
+  );
+  assert.equal(
+    scope.takeFormPost(
+      page,
+      provider,
+      callback,
+      newResponse(responseXml.replace(escapedCallback, provider + "/acs")),
+    ),
+    false,
+  );
+  const privateField = new URLSearchParams(response);
+  privateField.set("password", "synthetic-fixture-value");
+  assert.equal(scope.takeFormPost(page, provider, callback, privateField), false);
+  const changedState = new URLSearchParams(response);
+  changedState.set("RelayState", "different");
+  assert.equal(scope.takeFormPost(page, provider, callback, changedState), false);
+  assert.equal(scope.takeFormPost(page, provider, callback, response), true);
+  assert.equal(scope.takeFormPost(page, provider, callback, response), false);
+  assert.equal(scope.requiresFormPostReview(original, target, page), true);
+  scope.stage({ id, sourceOrigin: original, target });
+  scope.approve(id, page);
+  t.mock.timers.tick(5 * 60_000);
+  assert.equal(scope.takeFormPost(page, provider, callback, response), false);
 });

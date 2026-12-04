@@ -1,5 +1,6 @@
 import { createSocket } from "node:dgram";
 import { randomUUID } from "node:crypto";
+import { deflateRawSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   browserIdentityLink,
@@ -612,6 +613,90 @@ test("owner-approved OIDC form_post returns to the original same-session applica
     await page.getByRole("button", { name: "Continue to application" }).click();
     await expect(page.getByRole("heading", { name: "Sign-in cancelled" })).toBeVisible();
     expect(callbacks).toBe(4);
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("a reviewed SAML POST returns to the same private browser session only once", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "The private network backstop uses Chromium CDP");
+  const protocol = "urn:oasis:names:tc:SAML:2.0:protocol";
+  const callback = origin + "/saml/acs";
+  const id = "_original-fixture-request";
+  const authorization = new URL(provider + "/sso");
+  const relayState = "private-saml-session-fixture";
+  const requestXml = `<samlp:AuthnRequest xmlns:samlp="${protocol}" Version="2.0" ID="${id}" Destination="${authorization.href}" AssertionConsumerServiceURL="${callback}" ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"/>`;
+  authorization.searchParams.set("SAMLRequest", deflateRawSync(requestXml).toString("base64"));
+  authorization.searchParams.set("RelayState", relayState);
+  const samlResponse = (requestId: string) =>
+    Buffer.from(
+      `<samlp:Response xmlns:samlp="${protocol}" Version="2.0" InResponseTo="${requestId}" Destination="${callback}"/>`,
+    ).toString("base64");
+  const rightResponse = samlResponse(id);
+  let callbacks = 0;
+  const current = await fixture(browser, (request) => {
+    const url = new URL(request.url);
+    if (url.href === origin + "/login")
+      return response(`<a href="${authorization.href.replaceAll("&", "&amp;")}">SAML sign-in</a>`);
+    if (url.href === authorization.href || url.href === provider + "/retry")
+      return response(`
+        <form action="${callback}" method="post">
+          <input type="hidden" name="SAMLResponse" value="${samlResponse("_wrong-request")}">
+          <input type="hidden" name="RelayState" value="${relayState}">
+          <button id="invalid">Send invalid response</button>
+          <button id="valid" onclick="this.form.elements.namedItem('SAMLResponse').value='${rightResponse}'">Finish sign-in</button>
+        </form>`);
+    if (url.href === callback) {
+      callbacks++;
+      expect(request.method).toBe("POST");
+      expect(request.headers.origin).toBe(provider);
+      expect(request.headers.authorization).toBeUndefined();
+      expect(request.headers["x-csrf-token"]).toBeUndefined();
+      expect(
+        Object.fromEntries(
+          new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString()),
+        ),
+      ).toEqual({
+        SAMLResponse: rightResponse,
+        RelayState: relayState,
+      });
+      return response(
+        "",
+        {
+          location: "/account",
+          "set-cookie": "saml_session=bound; Path=/; Secure; HttpOnly; SameSite=Lax",
+        },
+        303,
+      );
+    }
+    if (url.href === origin + "/account") {
+      expect(request.headers.cookie).toContain("saml_session=bound");
+      return response("<main><h1>Signed in with SAML</h1></main>");
+    }
+    throw new Error("unexpected fixture route");
+  });
+  try {
+    const { page, state } = current;
+    await page.goto(origin + "/login");
+    await current.owner();
+    await page.getByRole("link", { name: "SAML sign-in" }).click();
+    await expect.poll(() => state.identity.summary()?.origin).toBe(provider);
+    expect(current.requests.some((request) => request.url.startsWith(provider))).toBe(false);
+    const pending = state.identity.pending!;
+    state.identity.approve(pending.id, page);
+    await page.goto(pending.target.href);
+    await page.getByRole("button", { name: "Send invalid response" }).click();
+    expect(callbacks).toBe(0);
+    await page.getByRole("button", { name: "Finish sign-in" }).click();
+    await expect(page.getByRole("heading", { name: "Signed in with SAML" })).toBeVisible();
+    expect(callbacks).toBe(1);
+    await page.goto(provider + "/retry");
+    await page.getByRole("button", { name: "Finish sign-in" }).click();
+    expect(callbacks).toBe(1);
+    expect(page.url()).toBe(provider + "/retry");
   } finally {
     await current.context.close();
   }

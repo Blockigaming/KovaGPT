@@ -49,7 +49,7 @@ const oidcReturnErrors = new Set([
 ]);
 
 /** Same-origin requests from the owner page may carry credentials in their body.
- * The sole cross-origin POST is an approved, single-use OIDC authorization return.
+ * Cross-origin POSTs require an approved, single-use identity authorization return.
  * The caller obtains this metadata from Chromium, never from a model/tool argument. */
 export function authorizeChatBrowserRequest(input: {
   lane: "initial" | "owner" | "reader";
@@ -99,54 +99,66 @@ export function authorizeChatBrowserRequest(input: {
         input.privateInputPending ||
         input.resourceType !== "document" ||
         (input.headers.origin !== "null" && input.headers.origin !== page.origin) ||
-        !/^application\/x-www-form-urlencoded(?:;|$)/i.test(input.headers["content-type"] ?? "") ||
-        input.body.length > 8192
+        !/^application\/x-www-form-urlencoded(?:;|$)/i.test(input.headers["content-type"] ?? "")
       )
         denied();
       const fields = new URLSearchParams(input.body.toString("utf8"));
-      const code = fields.get("code");
-      const error = fields.get("error");
-      const issuer = fields.get("iss");
-      if (issuer !== null) {
-        const issuerUrl = URL.parse(issuer);
+      if (fields.has("SAMLResponse")) {
         if (
-          !issuerUrl ||
-          issuerUrl.origin !== page.origin ||
-          issuerUrl.username ||
-          issuerUrl.password ||
-          issuerUrl.search ||
-          issuerUrl.hash
+          fields.getAll("SAMLResponse").length !== 1 ||
+          fields.getAll("RelayState").length > 1 ||
+          [...fields.keys()].some((key) => key !== "SAMLResponse" && key !== "RelayState") ||
+          !input.takeFormPost?.(fields)
         )
           denied();
-      }
-      const successful =
-        code !== null &&
-        error === null &&
-        /^[\x21-\x7e]{1,4096}$/.test(code) &&
-        !fields.has("error_description") &&
-        !fields.has("error_uri");
-      const rejected = error !== null && code === null && oidcReturnErrors.has(error);
-      const fieldNames = new Set([
-        "code",
-        "error",
-        "state",
-        "iss",
-        "error_description",
-        "error_uri",
-      ]);
-      if (
-        (!successful && !rejected) ||
-        fields.getAll("state").length !== 1 ||
-        [...fields.keys()].some((key) => !fieldNames.has(key) || fields.getAll(key).length !== 1) ||
-        !input.takeFormPost?.(fields)
-      )
-        denied();
-      if (rejected) {
-        // Allow the RP to finish cancellation without ferrying provider-supplied
-        // descriptions or URLs that could contain private account data.
-        fields.delete("error_description");
-        fields.delete("error_uri");
-        body = Buffer.from(fields.toString());
+      } else {
+        if (input.body.length > 8192) denied();
+        const code = fields.get("code");
+        const error = fields.get("error");
+        const issuer = fields.get("iss");
+        if (issuer !== null) {
+          const issuerUrl = URL.parse(issuer);
+          if (
+            !issuerUrl ||
+            issuerUrl.origin !== page.origin ||
+            issuerUrl.username ||
+            issuerUrl.password ||
+            issuerUrl.search ||
+            issuerUrl.hash
+          )
+            denied();
+        }
+        const successful =
+          code !== null &&
+          error === null &&
+          /^[\x21-\x7e]{1,4096}$/.test(code) &&
+          !fields.has("error_description") &&
+          !fields.has("error_uri");
+        const rejected = error !== null && code === null && oidcReturnErrors.has(error);
+        const fieldNames = new Set([
+          "code",
+          "error",
+          "state",
+          "iss",
+          "error_description",
+          "error_uri",
+        ]);
+        if (
+          (!successful && !rejected) ||
+          fields.getAll("state").length !== 1 ||
+          [...fields.keys()].some(
+            (key) => !fieldNames.has(key) || fields.getAll(key).length !== 1,
+          ) ||
+          !input.takeFormPost?.(fields)
+        )
+          denied();
+        if (rejected) {
+          // Allow the RP to finish cancellation without ferrying provider-supplied
+          // descriptions or URLs that could contain private account data.
+          fields.delete("error_description");
+          fields.delete("error_uri");
+          body = Buffer.from(fields.toString());
+        }
       }
     } else if (write) {
       // Chromium sends Origin:null for an HTML form under no-referrer. The
@@ -416,7 +428,7 @@ export function createChatBrowserNetwork(options: {
         return;
       }
       if (result.status < 200 || result.status >= 300) {
-        // Private POSTs, including reviewed OIDC returns, can render 4xx
+        // Private POSTs, including reviewed identity returns, can render 4xx
         // validation pages without clearing the pending credential protection.
         if (
           !owner ||

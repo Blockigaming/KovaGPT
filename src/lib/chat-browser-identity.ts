@@ -1,4 +1,5 @@
 import { cloudBrowserOrigin } from "./cloud-browser-rules.mjs";
+import { matchesSamlPost, samlPostTarget } from "./chat-browser-saml.ts";
 
 export type PendingIdentityRedirect = {
   id: string;
@@ -80,8 +81,21 @@ function authorizationCodeReturn(originalOrigin: string, redirect: PendingIdenti
 }
 
 function expectedFormPost(originalOrigin: string, redirect: PendingIdentityRedirect) {
+  if (redirect.sourceOrigin !== originalOrigin || redirect.target.origin === originalOrigin) return;
+  if (redirect.target.searchParams.has("SAMLRequest")) {
+    const saml = samlPostTarget(originalOrigin, redirect.target);
+    return (
+      saml && {
+        kind: "saml" as const,
+        callback: saml.callback,
+        identityOrigin: redirect.target.origin,
+        authorization: redirect.target.href,
+        saml,
+      }
+    );
+  }
   const callback = authorizationCodeReturn(originalOrigin, redirect);
-  return callback?.mode === "form_post" ? callback : undefined;
+  return callback?.mode === "form_post" ? { kind: "oidc" as const, ...callback } : undefined;
 }
 
 /** Inspect the owner click or focused link without running page-owned handlers. */
@@ -172,8 +186,13 @@ export function createBrowserIdentityScope(originalOrigin: string) {
         formPost.page !== page ||
         formPost.expiresAt <= Date.now() ||
         formPost.identityOrigin !== sourceOrigin ||
-        formPost.callback !== destination ||
-        fields.get("state") !== formPost.state
+        formPost.callback !== destination
+      )
+        return false;
+      if (
+        formPost.kind === "saml"
+          ? !matchesSamlPost(formPost.saml, fields)
+          : fields.has("SAMLResponse") || fields.get("state") !== formPost.state
       )
         return false;
       formPost = undefined;
