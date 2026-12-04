@@ -28,10 +28,7 @@ import {
   visibleBrowserPageText,
   type BrowserLinkGrant,
 } from "@/lib/chat-browser-resume";
-import {
-  browserIdentityLinkAtPoint,
-  createBrowserIdentityScope,
-} from "@/lib/chat-browser-identity";
+import { browserIdentityLink, createBrowserIdentityScope } from "@/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
   privateBrowserInput,
@@ -910,6 +907,15 @@ async function controlLocalChatBrowser(
     throw chatBrowserFailure("cloud_browser_not_in_control", "Take over the browser first.", 409);
   current.busy = true;
   let page = current.page;
+  async function reviewPopupLink(point: { x: number; y: number } | null) {
+    if (!current.privateAuth || current.privateInputPending) return false;
+    const href = await page.evaluate(browserIdentityLink, point);
+    const target = href ? URL.parse(href) : null;
+    const sourceOrigin = new URL(page.url()).origin;
+    if (!target || !current.identity.canStagePopupLink(sourceOrigin, target)) return false;
+    current.identity.stage({ id: randomUUID(), sourceOrigin, target });
+    return true;
+  }
   async function enterPrivateSignIn() {
     if (current.privateAuth) return;
     current.privateAuth = true;
@@ -1180,17 +1186,9 @@ async function controlLocalChatBrowser(
         )
           return frame ?? null;
         if (action.kind === "click") {
-          // Recognized OAuth links targeting a new window can finish privately in
-          // the controlled tab. Leave native popup creation disabled.
-          const href =
-            current.privateAuth && !current.privateInputPending
-              ? await page.evaluate(browserIdentityLinkAtPoint, { x: action.x, y: action.y })
-              : null;
-          const target = href ? URL.parse(href) : null;
-          const sourceOrigin = new URL(page.url()).origin;
-          if (target && current.identity.canStagePopupLink(sourceOrigin, target)) {
-            current.identity.stage({ id: randomUUID(), sourceOrigin, target });
-          } else {
+          // Native popups remain disabled. A recognized authorization link
+          // can request owner review and finish in the controlled tab.
+          if (!(await reviewPopupLink({ x: action.x, y: action.y }))) {
             await page.mouse.click(action.x, action.y);
             await page
               .waitForLoadState("domcontentloaded", { timeout: 3500 })
@@ -1215,9 +1213,14 @@ async function controlLocalChatBrowser(
         }
         await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
-        await page.keyboard.press(action.key);
-        if (action.key === "Enter")
-          await page.waitForLoadState("domcontentloaded", { timeout: 3500 }).catch(() => undefined);
+        const enter = action.key === "Enter";
+        if (!enter || !(await reviewPopupLink(null))) {
+          await page.keyboard.press(action.key);
+          if (enter)
+            await page
+              .waitForLoadState("domcontentloaded", { timeout: 3500 })
+              .catch(() => undefined);
+        }
       }
     }
     if (action.kind !== "frame" && action.kind !== "scroll" && action.kind !== "input")

@@ -3,8 +3,17 @@ import type { CDPSession, Page, Route } from "playwright";
 import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "./chat-browser-identity.ts";
 
-export const privateBrowserInput =
-  'input[type="password"], input[autocomplete~="username"], input[autocomplete~="one-time-code"], input[autocomplete~="current-password"], input[autocomplete~="new-password"]';
+export const privateBrowserInput = [
+  'input[type="password"]',
+  'input[autocomplete~="username"]',
+  'input[autocomplete~="one-time-code"]',
+  'input[autocomplete~="current-password"]',
+  'input[autocomplete~="new-password"]',
+  ...["otp", "totp", "mfa_code", "verification_code", "verificationCode"].flatMap((name) => [
+    `input[name="${name}" i]`,
+    `input[id="${name}" i]`,
+  ]),
+].join(", ");
 
 export type BrowserNetworkState = {
   loading: boolean;
@@ -25,9 +34,22 @@ const denied = () => {
 const methods = new Set(["GET", "HEAD"]);
 const staticTypes = new Set(["document", "stylesheet", "image", "font"]);
 const ownerTypes = new Set([...staticTypes, "script", "xhr", "fetch"]);
+const oidcReturnErrors = new Set([
+  "access_denied",
+  "interaction_required",
+  "login_required",
+  "account_selection_required",
+  "consent_required",
+  "server_error",
+  "temporarily_unavailable",
+  "invalid_request",
+  "unauthorized_client",
+  "unsupported_response_type",
+  "invalid_scope",
+]);
 
 /** Same-origin requests from the owner page may carry credentials in their body.
- * The sole cross-origin POST is an approved, single-use OIDC code return.
+ * The sole cross-origin POST is an approved, single-use OIDC authorization return.
  * The caller obtains this metadata from Chromium, never from a model/tool argument. */
 export function authorizeChatBrowserRequest(input: {
   lane: "initial" | "owner" | "reader";
@@ -60,6 +82,7 @@ export function authorizeChatBrowserRequest(input: {
   const owner = input.lane === "owner";
   const write = !methods.has(input.method);
   const crossOrigin = url.origin !== page.origin;
+  let body = input.body;
   if (!owner) {
     if (
       write ||
@@ -82,6 +105,7 @@ export function authorizeChatBrowserRequest(input: {
         denied();
       const fields = new URLSearchParams(input.body.toString("utf8"));
       const code = fields.get("code");
+      const error = fields.get("error");
       const issuer = fields.get("iss");
       if (issuer !== null) {
         const issuerUrl = URL.parse(issuer);
@@ -95,16 +119,35 @@ export function authorizeChatBrowserRequest(input: {
         )
           denied();
       }
+      const successful =
+        code !== null &&
+        error === null &&
+        /^[\x21-\x7e]{1,4096}$/.test(code) &&
+        !fields.has("error_description") &&
+        !fields.has("error_uri");
+      const rejected = error !== null && code === null && oidcReturnErrors.has(error);
+      const fieldNames = new Set([
+        "code",
+        "error",
+        "state",
+        "iss",
+        "error_description",
+        "error_uri",
+      ]);
       if (
-        fields.getAll("code").length !== 1 ||
+        (!successful && !rejected) ||
         fields.getAll("state").length !== 1 ||
-        !code ||
-        !/^[\x21-\x7e]{1,4096}$/.test(code) ||
-        [...fields.keys()].some((key) => !["code", "state", "iss"].includes(key)) ||
-        fields.getAll("iss").length > 1 ||
+        [...fields.keys()].some((key) => !fieldNames.has(key) || fields.getAll(key).length !== 1) ||
         !input.takeFormPost?.(fields)
       )
         denied();
+      if (rejected) {
+        // Allow the RP to finish cancellation without ferrying provider-supplied
+        // descriptions or URLs that could contain private account data.
+        fields.delete("error_description");
+        fields.delete("error_uri");
+        body = Buffer.from(fields.toString());
+      }
     } else if (write) {
       // Chromium sends Origin:null for an HTML form under no-referrer. The
       // browser-owned main-frame and page URL still bind this submission to
@@ -141,7 +184,7 @@ export function authorizeChatBrowserRequest(input: {
       headers["content-type"] = input.headers["content-type"];
     }
   }
-  return { headers, bodyBase64: input.body.toString("base64"), allowWrites: owner && write };
+  return { headers, bodyBase64: body.toString("base64"), allowWrites: owner && write };
 }
 
 export function chatBrowserContentPolicy(ownerScripts: boolean, origins: string[]) {
@@ -373,9 +416,17 @@ export function createChatBrowserNetwork(options: {
         return;
       }
       if (result.status < 200 || result.status >= 300) {
-        // JS sign-in must receive ordinary 4xx validation failures to render an
-        // error; neither errors nor response text leave the owner context.
-        if (!owner || navigation || result.status < 400 || result.status > 499) denied();
+        // The owner's private sign-in and approved cross-origin POST return
+        // need ordinary 4xx responses to render the site's sign-in error.
+        const authorizationReturn =
+          navigation && request.method() === "POST" && url.origin !== sourceOrigin;
+        if (
+          !owner ||
+          (navigation && !authorizationReturn) ||
+          result.status < 400 ||
+          result.status > 499
+        )
+          denied();
       }
       await route.fulfill({ status: result.status, headers, body });
     } catch {

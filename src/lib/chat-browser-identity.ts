@@ -84,9 +84,10 @@ function expectedFormPost(originalOrigin: string, redirect: PendingIdentityRedir
   return callback?.mode === "form_post" ? callback : undefined;
 }
 
-/** Inspect the actual owner click target without running page-owned handlers. */
-export function browserIdentityLinkAtPoint({ x, y }: { x: number; y: number }) {
-  const link = document.elementFromPoint(x, y)?.closest("a[href]");
+/** Inspect the owner click or focused link without running page-owned handlers. */
+export function browserIdentityLink(point: { x: number; y: number } | null) {
+  const target = point ? document.elementFromPoint(point.x, point.y) : document.activeElement;
+  const link = target?.closest("a[href]");
   return link instanceof HTMLAnchorElement && link.target.toLowerCase() === "_blank"
     ? link.href
     : null;

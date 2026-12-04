@@ -2,11 +2,12 @@ import { createSocket } from "node:dgram";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
-  browserIdentityLinkAtPoint,
+  browserIdentityLink,
   createBrowserIdentityScope,
 } from "../../src/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
+  privateBrowserInput,
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
   setChatBrowserScripts,
@@ -131,9 +132,9 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
       return response(`
       <main><h1>Identity provider</h1><div id="form"></div></main>
       <script>
-        document.querySelector('#form').innerHTML='<label>Account<input id="account" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button id="submit">Sign in</button>';
+        document.querySelector('#form').innerHTML='<label>Account<input id="account" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><label>Verification code<input name="otp" inputmode="numeric"></label><button id="submit">Sign in</button>';
         document.querySelector('#submit').onclick=async()=>{
-          const result=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'private-csrf'},body:JSON.stringify({account:document.querySelector('#account').value,password:document.querySelector('#password').value})});
+          const result=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'private-csrf'},body:JSON.stringify({account:document.querySelector('#account').value,password:document.querySelector('#password').value,otp:document.querySelector('input[name=otp]').value})});
           if (!result.ok) {
             const query = new URLSearchParams({ password: document.querySelector('#password').value });
             await fetch('/should-not-dispatch?' + query).catch(() => {});
@@ -151,6 +152,7 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
       expect(JSON.parse(Buffer.from(request.bodyBase64, "base64").toString())).toEqual({
         account: "owner@application.net",
         password: "owner-secret-password",
+        otp: "123456",
       });
       if (++submissions === 1) return response("Invalid sign-in", {}, 401);
       return response(JSON.stringify({ next: origin + "/callback?code=private-code" }), {
@@ -207,6 +209,9 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
     await page.goto(pending.target.href);
     await page.getByLabel("Account", { exact: true }).fill("owner@application.net");
     await page.getByLabel("Password", { exact: true }).fill("owner-secret-password");
+    const otp = page.getByLabel("Verification code");
+    await expect(otp.and(page.locator(privateBrowserInput))).toBeVisible();
+    await otp.fill("123456");
     state.privateInputPending = true;
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveText("Try again");
@@ -440,23 +445,32 @@ test("owner-approved OIDC form_post returns to the original same-session applica
       const href = authorization(attempt).replaceAll("&", "&amp;");
       return response(`<a href="${href}"${popup ? ' target="_blank"' : ""}>Sign in</a>`);
     }
-    if (url.origin === provider && ["/authorize", "/replay"].includes(url.pathname))
+    if (url.origin === provider && ["/authorize", "/replay"].includes(url.pathname)) {
+      const denied = url.searchParams.get("state") === stateToken(4);
       return response(`
         <form method="post" action="${callback}">
-          <input type="hidden" name="code" value="single-use-code">
+          ${
+            denied
+              ? '<input type="hidden" name="error" value="access_denied"><input type="hidden" name="error_description" value="private-provider-detail">'
+              : '<input type="hidden" name="code" value="single-use-code">'
+          }
           <input type="hidden" name="state" value="${url.searchParams.get("state") ?? stateToken(1)}">
           <button>Continue to application</button>
         </form>`);
+    }
     if (url.href === callback) {
       expect(request.method).toBe("POST");
       expect(request.headers.origin).toBe(provider);
       expect(request.headers.authorization).toBeUndefined();
-      expect(
-        Object.fromEntries(
-          new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString()),
-        ),
-      ).toEqual({ code: "single-use-code", state: stateToken(callbacks + 1) });
+      const fields = Object.fromEntries(
+        new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString()),
+      );
       callbacks++;
+      if (callbacks === 4) {
+        expect(fields).toEqual({ error: "access_denied", state: stateToken(4) });
+        return response("<h1>Sign-in cancelled</h1>", {}, 400);
+      }
+      expect(fields).toEqual({ code: "single-use-code", state: stateToken(callbacks) });
       return response(
         "",
         {
@@ -509,11 +523,13 @@ test("owner-approved OIDC form_post returns to the original same-session applica
     await page.goto(popupLogin);
     const bounds = await page.getByRole("link", { name: "Sign in" }).boundingBox();
     expect(bounds).not.toBeNull();
-    const href = await page.evaluate(browserIdentityLinkAtPoint, {
+    const href = await page.evaluate(browserIdentityLink, {
       x: bounds!.x + bounds!.width / 2,
       y: bounds!.y + bounds!.height / 2,
     });
     const target = new URL(href!);
+    await page.getByRole("link", { name: "Sign in" }).focus();
+    expect(await page.evaluate(browserIdentityLink, null)).toBe(href);
     expect(target.href).toBe(authorization(3));
     expect(state.identity.canStagePopupLink(origin, target)).toBe(true);
     expect(state.identity.requiresFormPostReview(origin, target, page)).toBe(true);
@@ -525,6 +541,16 @@ test("owner-approved OIDC form_post returns to the original same-session applica
     await expect(page).toHaveURL(origin + "/account");
     expect(callbacks).toBe(3);
     expect(current.context.pages()).toEqual([page]);
+
+    await page.goto(origin + "/login?attempt=4");
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect.poll(() => state.identity.summary()?.origin).toBe(provider);
+    const cancelled = state.identity.pending!;
+    state.identity.approve(cancelled.id, page);
+    await page.goto(cancelled.target.href);
+    await page.getByRole("button", { name: "Continue to application" }).click();
+    await expect(page.getByRole("heading", { name: "Sign-in cancelled" })).toBeVisible();
+    expect(callbacks).toBe(4);
   } finally {
     await current.context.close();
   }

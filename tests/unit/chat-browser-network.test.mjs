@@ -277,7 +277,19 @@ test("the cross-origin authorization code return carries no password, bearer, or
   assert.equal(result.headers.authorization, undefined);
   assert.equal(result.headers["x-csrf-token"], undefined);
   assert.equal(result.bodyBase64, request.body.toString("base64"));
+  const cancelled = authorizeChatBrowserRequest({
+    ...request,
+    body: Buffer.from(
+      "error=access_denied&state=registered-state&error_description=private&error_uri=https%3A%2F%2Fexample.com",
+    ),
+  });
+  assert.equal(
+    Buffer.from(cancelled.bodyBase64, "base64").toString(),
+    "error=access_denied&state=registered-state",
+  );
   for (const patch of [
+    { body: Buffer.from("error=arbitrary&state=registered-state") },
+    { body: Buffer.from("error=access_denied&state=registered-state&code=unexpected") },
     { takeFormPost: undefined },
     { takeFormPost: () => false },
     { privateInputPending: true },
