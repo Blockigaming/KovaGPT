@@ -21,6 +21,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 015 — Getting Started        | /getting-started | Approved                         | Pending — hosted checks         | Pending    |
 | 016 — Explore KovaGPT        | /use-cases       | Approved                         | Pending — hosted checks         | Pending    |
 | 017 — What's new             | /changelog       | Approved                         | Pending — hosted checks         | Pending    |
+| 018 — FAQ                    | /resources/faq   | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -385,3 +386,7 @@ The owner approved the final split hero, with the existing copy and buttons on t
 ## Page 017 — What's new
 
 The owner approved the final 100-article archive on December 4, 2026: three columns by three rows at desktop width, responsive tablet and phone grids, minimal rounded gradient covers, separated ARGON, NEON and XENON covers with large names, and the original privacy lock animation with reduced-motion support. Import the exact approved article bodies, titles, order and gradient values. Preserve the three previously published articles and all existing article destinations; the 100 new drafts have separate /changelog/{slug} routes and no invented publication dates. The standalone cover review is complete; do not expose owner review controls on the public page. Draft article pages use noindex and retain a visible draft label. Page approval is not release authorization. No external photographs, generated images, payments, merge or deployment. Prior preview reported 94 targeted browser checks; integrated checks are pending. The pre-existing independent WebKit Application Interface Fit failure remains separate.
+
+## Page 018 — Frequently asked questions
+
+The owner approved the rounded FAQ preview on December 4, 2026. Preserve all 23 reviewed answers and their links, five topics, fully pill-shaped category selections, search across question and answer text, individually expandable answers, expand/collapse all, empty search recovery, and shared public navigation. Preserve open answers while filtering. No new policy or provider availability promises. The standalone rounded preview reported 64 targeted checks; hosted integration verification is pending. Page 017's prior hosted run identified a required-search type error on existing changelog links and default query parameters being appended to the archive URL. Return optional search parameters and derive the default category/page in the component; preserve existing URLs and test expectations. Apply its exact formatter corrections. No application, authentication, production, billing, or Azure changes. The independent Application Interface Fit failure remains separate.

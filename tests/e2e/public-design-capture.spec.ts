@@ -3681,3 +3681,93 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 018 searchable FAQ " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const folder = "artifacts/public-design/page-018/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/resources/faq");
+        const main = page.locator("main.kova-faq-main");
+        const rows = main.locator(".kova-faq-row");
+        const topics = main.getByRole("group", { name: "Question categories" });
+        const search = main.getByRole("searchbox", { name: "Search frequently asked questions" });
+        const expand = main.getByRole("button", { name: "Expand all" });
+        const collapse = main.getByRole("button", { name: "Collapse all" });
+        const count = main.getByRole("status");
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const capture = async (name: string) => {
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+        };
+        await expect(rows).toHaveCount(23);
+        await expect(count).toHaveText("23 questions");
+        await expect(collapse).toBeDisabled();
+        await expect(topics.locator('[aria-pressed="true"]')).toHaveCSS("border-radius", "999px");
+        await capture("collapsed");
+        for (const row of await rows.all()) {
+          const summary = row.locator("summary");
+          const answer = row.locator(".kova-faq-answer");
+          await summary.focus();
+          await summary.press("Enter");
+          await expect(answer).toBeVisible();
+          await expect(answer.getByRole("link")).toHaveAttribute("href", /^\//);
+          await activate(summary);
+          await expect(answer).toBeHidden();
+        }
+        await activate(rows.first().locator("summary"));
+        await expect(rows.first().locator(".kova-faq-answer")).toBeVisible();
+        await capture("expanded");
+        await activate(expand);
+        await expect(main.locator("details[open]")).toHaveCount(23);
+        await expect(expand).toBeDisabled();
+        await capture("all-expanded");
+        await activate(collapse);
+        await expect(main.locator("details[open]")).toHaveCount(0);
+        for (const [index, expected] of [23, 5, 5, 5, 4, 4].entries()) {
+          await activate(topics.getByRole("button").nth(index));
+          await expect(rows).toHaveCount(expected);
+          await expect(topics.locator('[aria-pressed="true"]')).toHaveCount(1);
+          await capture("category-" + index);
+        }
+        await activate(topics.getByRole("button").first());
+        await search.fill("multi-factor authentication");
+        await expect(rows).toHaveCount(1);
+        await expect(count).toHaveText("1 question");
+        await capture("search");
+        await search.fill("no-such-question-123");
+        await expect(rows).toHaveCount(0);
+        await expect(expand).toBeDisabled();
+        await expect(collapse).toBeDisabled();
+        await capture("empty");
+        await activate(main.getByRole("button", { name: "Clear filters" }));
+        await expect(search).toHaveValue("");
+        await expect(search).toBeFocused();
+        await expect(rows).toHaveCount(23);
+        await search.fill("cancel");
+        await activate(main.getByRole("button", { name: "Clear search" }));
+        await expect(rows).toHaveCount(23);
+        await expect(search).toBeFocused();
+        await assertPublicFooter(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

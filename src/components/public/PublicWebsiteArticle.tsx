@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { PhonePageOutline } from "./PhonePageOutline";
 import { LegalDirectory } from "./LegalDirectory";
 import { FeaturesDirectory } from "./FeaturesDirectory";
+import { PublicFaq } from "./PublicFaq";
 import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
@@ -37,6 +38,7 @@ export function websitePageHead(item: WebsitePage) {
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
   if (item.path === "/legal") return <LegalDirectory item={item} />;
   if (item.path === "/features") return <FeaturesDirectory item={item} />;
+  if (item.path === "/resources/faq") return <PublicFaq />;
   const category = item.path.split("/")[1];
   return (
     <PublicShell>

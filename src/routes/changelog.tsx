@@ -1,12 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EditorialArchive } from "@/components/public/EditorialArchive";
-import { editorialCategory, editorialPage } from "@/lib/editorial-drafts";
+import { editorialCategory, editorialPage, type EditorialCategory } from "@/lib/editorial-drafts";
 
 export const Route = createFileRoute("/changelog")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    category: editorialCategory(search.category),
-    page: editorialPage(search.page),
-  }),
+  validateSearch: (search: Record<string, unknown>): {
+    category?: EditorialCategory;
+    page?: number;
+  } => {
+    const category = editorialCategory(search.category);
+    const page = editorialPage(search.page);
+    return {
+      ...(category === "All" ? {} : { category }),
+      ...(page === 1 ? {} : { page }),
+    };
+  },
   head: () => ({
     meta: [
       { title: "What’s new at KovaGPT" },
@@ -23,7 +30,7 @@ export const Route = createFileRoute("/changelog")({
 });
 
 function ChangelogPage() {
-  const { category, page } = Route.useSearch();
+  const { category = "All", page = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <EditorialArchive

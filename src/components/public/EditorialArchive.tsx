@@ -142,8 +142,8 @@ export function EditorialArchive({
           </button>
         </nav>
         <p className="editorial-page-note">
-          Showing {items.length ? start + 1 : 0}–{Math.min(start + EDITORIAL_PAGE_SIZE, items.length)}{" "}
-          of {items.length} articles
+          Showing {items.length ? start + 1 : 0}–
+          {Math.min(start + EDITORIAL_PAGE_SIZE, items.length)} of {items.length} articles
         </p>
       </main>
     </PublicShell>
@@ -157,11 +157,7 @@ export function EditorialArticle({ item }: { item: EditorialDraft }) {
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="editorial-archive">
         <article className="editorial-reader">
-          <Link
-            to="/changelog"
-            search={{ category: "All", page }}
-            className="editorial-back"
-          >
+          <Link to="/changelog" search={{ category: "All", page }} className="editorial-back">
             ← Back to what’s new
           </Link>
           <div className="editorial-meta">
