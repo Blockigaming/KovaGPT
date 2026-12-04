@@ -910,6 +910,19 @@ const legalPages = legalRows.map(([slug, title, description, heading, body, to])
 
 const resourcePages = [
   page(
+    "/resources/supported-countries",
+    "Supported countries",
+    "Search countries and regions. A verified availability list has not yet been published.",
+    [
+      section(
+        "Geographic availability",
+        "Website access does not establish country-by-country service availability. Contact support for information about your location and the feature you want to use.",
+      ),
+    ],
+    [link("Contact support", "/contact-support"), link("View terms", "/terms")],
+    { indexable: false },
+  ),
+  page(
     "/company",
     "About KovaGPT",
     "An independent AI workspace for conversations and continuing work.",
@@ -1518,6 +1531,7 @@ export const PUBLIC_WEBSITE_FOOTER = Object.freeze(
         ["Guides", "/resources/guides"],
         ["Tutorials", "/resources/tutorials"],
         ["FAQ", "/resources/faq"],
+        ["Supported countries", "/resources/supported-countries"],
         ["Product updates", "/resources/updates"],
         ["Status", "/status"],
         ["Contact support", "/contact-support"],

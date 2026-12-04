@@ -3771,3 +3771,54 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 019 country directory " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-019/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/resources/supported-countries");
+        const main = page.locator("main.countries-main");
+        const search = main.getByRole("searchbox", { name: "Search countries and regions" });
+        const choices = main.locator(".country-option");
+        await expect(choices).toHaveCount(249);
+        await expect(main.getByRole("status")).toHaveText("249 results");
+        await page.screenshot({ path: folder + "/default.png", fullPage: true });
+        await search.fill("USA");
+        await search.press("ArrowDown");
+        await expect(choices.first()).toBeFocused();
+        await choices.first().press("Enter");
+        await expect(main.locator(".countries-result h2")).toHaveText("United States");
+        await expect(main.locator(".countries-result")).toContainText("not yet been confirmed");
+        await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
+        await expect(choices.first()).toHaveCSS("border-radius", "999px");
+        await page.screenshot({ path: folder + "/selected.png", fullPage: true });
+        await search.fill("no-such-country-123");
+        await expect(main.getByRole("heading", { name: "No matching countries" })).toBeVisible();
+        await page.screenshot({ path: folder + "/empty.png", fullPage: true });
+        await search.press("Escape");
+        await expect(choices).toHaveCount(249);
+        await expect(search).toBeFocused();
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+        await assertPublicFooter(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

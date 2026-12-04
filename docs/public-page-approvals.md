@@ -2,26 +2,27 @@
 
 Single pull request: #806 (continuation of the restored website branch from #798). Approval here records the owner's design decision only; production release still requires passing checks and verification.
 
-| Page                         | Route            | Prior design approval            | Final interaction review        | Production |
-| ---------------------------- | ---------------- | -------------------------------- | ------------------------------- | ---------- |
-| 001 — KovaGPT Support        | /contact-support | Approved                         | Approved                        | Pending    |
-| 002 — Help Center            | /help            | Approved; 1,000 in-scope answers | Approved                        | Pending    |
-| 003 — KovaGPT Service Status | /status          | Approved                         | Approved                        | Pending    |
-| 004 — Privacy Policy         | /privacy         | Approved                         | Approved                        | Pending    |
-| 005 — Terms of Service       | /terms           | Approved                         | Approved                        | Pending    |
-| 006 — Refund Policy          | /refund          | Approved                         | Approved                        | Pending    |
-| 007 — Legal and policies     | /legal           | Approved                         | Approved                        | Pending    |
-| 008 — KovaGPT homepage       | /                | Approved                         | Approved (design only)          | Pending    |
-| 009 — About KovaGPT          | /about           | Approved                         | Approved — page checks passed   | Pending    |
-| 010 — Product overview       | /overview        | Approved                         | Approved — hosted checks passed | Pending    |
-| 011 — Features directory     | /features        | Approved                         | Approved — hosted checks passed | Pending    |
-| 012 — Pricing                | /pricing         | Approved                         | Interface verified; billing gap | Pending    |
-| 013 — Compare plans          | /pricing         | Approved                         | Formatting corrected; pending   | Pending    |
-| 014 — Download               | /download        | Approved                         | Pending — hosted checks         | Pending    |
-| 015 — Getting Started        | /getting-started | Approved                         | Pending — hosted checks         | Pending    |
-| 016 — Explore KovaGPT        | /use-cases       | Approved                         | Pending — hosted checks         | Pending    |
-| 017 — What's new             | /changelog       | Approved                         | Pending — hosted checks         | Pending    |
-| 018 — FAQ                    | /resources/faq   | Approved                         | Pending — hosted checks         | Pending    |
+| Page                         | Route                          | Prior design approval            | Final interaction review        | Production |
+| ---------------------------- | ------------------------------ | -------------------------------- | ------------------------------- | ---------- |
+| 001 — KovaGPT Support        | /contact-support               | Approved                         | Approved                        | Pending    |
+| 002 — Help Center            | /help                          | Approved; 1,000 in-scope answers | Approved                        | Pending    |
+| 003 — KovaGPT Service Status | /status                        | Approved                         | Approved                        | Pending    |
+| 004 — Privacy Policy         | /privacy                       | Approved                         | Approved                        | Pending    |
+| 005 — Terms of Service       | /terms                         | Approved                         | Approved                        | Pending    |
+| 006 — Refund Policy          | /refund                        | Approved                         | Approved                        | Pending    |
+| 007 — Legal and policies     | /legal                         | Approved                         | Approved                        | Pending    |
+| 008 — KovaGPT homepage       | /                              | Approved                         | Approved (design only)          | Pending    |
+| 009 — About KovaGPT          | /about                         | Approved                         | Approved — page checks passed   | Pending    |
+| 010 — Product overview       | /overview                      | Approved                         | Approved — hosted checks passed | Pending    |
+| 011 — Features directory     | /features                      | Approved                         | Approved — hosted checks passed | Pending    |
+| 012 — Pricing                | /pricing                       | Approved                         | Interface verified; billing gap | Pending    |
+| 013 — Compare plans          | /pricing                       | Approved                         | Formatting corrected; pending   | Pending    |
+| 014 — Download               | /download                      | Approved                         | Pending — hosted checks         | Pending    |
+| 015 — Getting Started        | /getting-started               | Approved                         | Pending — hosted checks         | Pending    |
+| 016 — Explore KovaGPT        | /use-cases                     | Approved                         | Pending — hosted checks         | Pending    |
+| 017 — What's new             | /changelog                     | Approved                         | Pending — hosted checks         | Pending    |
+| 018 — FAQ                    | /resources/faq                 | Approved                         | Pending — hosted checks         | Pending    |
+| 019 — Supported countries    | /resources/supported-countries | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -390,3 +391,7 @@ The owner approved the final 100-article archive on December 4, 2026: three colu
 ## Page 018 — Frequently asked questions
 
 The owner approved the rounded FAQ preview on December 4, 2026. Preserve all 23 reviewed answers and their links, five topics, fully pill-shaped category selections, search across question and answer text, individually expandable answers, expand/collapse all, empty search recovery, and shared public navigation. Preserve open answers while filtering. No new policy or provider availability promises. The standalone rounded preview reported 64 targeted checks; hosted integration verification is pending. Page 017's prior hosted run identified a required-search type error on existing changelog links and default query parameters being appended to the archive URL. Return optional search parameters and derive the default category/page in the component; preserve existing URLs and test expectations. Apply its exact formatter corrections. No application, authentication, production, billing, or Azure changes. The independent Application Interface Fit failure remains separate.
+
+## Page 019 — Supported countries
+
+The owner approved the country directory on December 4, 2026. Preserve the 249 country/territory names, aliases, search ranking, pill selection, unconfirmed availability result, and support links. This is a geographic reference directory, not an entitlement allowlist. Do not imply service availability from inclusion. Route: /resources/supported-countries; noindex until an authoritative availability policy is verified. Add a Resources footer link. Restore the prior shared PublicFaq component used by SeoLanding and PublicSite; keep the approved full FAQ in PublicFaqDirectory. This resolves the reported shared-component typecheck regression without modifying approved FAQ content. Hosted verification remains pending; no merge or deployment.
