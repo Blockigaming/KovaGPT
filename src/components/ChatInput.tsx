@@ -2613,8 +2613,10 @@ export function ChatInput({
               onCompositionStart={() => {
                 composingRef.current = true;
               }}
-              onCompositionEnd={() => {
+              onCompositionEnd={(event) => {
                 composingRef.current = false;
+                // Commit an IME edit before a controlled render can restore the old draft.
+                handleComposerInput(event);
               }}
               placeholder={placeholder ?? t("Work with KovaGPT")}
               rows={1}

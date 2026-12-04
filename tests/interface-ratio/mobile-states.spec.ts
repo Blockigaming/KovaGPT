@@ -65,6 +65,32 @@ async function simulateKeyboard(page: Page, height: number, top: number) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
 }
 
+test("committed mobile composition survives an immediate attachment change", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-320");
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "下書きを残す\nKeep the draft.";
+  await input.focus();
+  await input.evaluate((field: HTMLTextAreaElement, text) => {
+    const dispatch = (type: string, data: string) =>
+      field.dispatchEvent(new CompositionEvent(type, { data, bubbles: true }));
+    dispatch("compositionstart", "");
+    field.setRangeText(text, 0, field.value.length, "end");
+    dispatch("compositionend", text);
+  }, draft);
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: "Composition notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Synthetic notes."),
+  });
+  await expect(page.getByLabel("Remove Composition notes.txt", { exact: true })).toBeVisible();
+  await expect(input).toHaveValue(draft);
+});
+
 test("a transient history storage failure recovers without reloading or losing the draft", async ({
   page,
 }, info) => {
