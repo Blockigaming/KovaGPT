@@ -23,6 +23,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 017 — What's new             | /changelog                     | Approved                         | Pending — hosted checks         | Pending    |
 | 018 — FAQ                    | /resources/faq                 | Approved                         | Pending — hosted checks         | Pending    |
 | 019 — Supported countries    | /resources/supported-countries | Approved                         | Pending — hosted checks         | Pending    |
+| 020 — Supported languages    | /resources/supported-languages | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -395,3 +396,7 @@ The owner approved the rounded FAQ preview on December 4, 2026. Preserve all 23 
 ## Page 019 — Supported countries
 
 The owner approved the country directory on December 4, 2026. Preserve the 249 country/territory names, aliases, search ranking, pill selection, unconfirmed availability result, and support links. This is a geographic reference directory, not an entitlement allowlist. Do not imply service availability from inclusion. Route: /resources/supported-countries; noindex until an authoritative availability policy is verified. Add a Resources footer link. Restore the prior shared PublicFaq component used by SeoLanding and PublicSite; keep the approved full FAQ in PublicFaqDirectory. This resolves the reported shared-component typecheck regression without modifying approved FAQ content. Hosted verification remains pending; no merge or deployment.
+
+## Page 020 — Supported languages
+
+Owner approved the eight-language website preview on December 4, 2026. Use the canonical locale copy and supported locale paths; preserve the search, native-language names, pill selection, CSS gradient and right-to-left Arabic preview. Do not claim full application localization or guaranteed conversation-language support. Add the Resources footer link. Preserve all prior designs, add the missing country catalog section using the approved guidance, update the exact footer-link count for the intentional new links, and apply the formatter changes reported on Page 019. Hosted verification remains pending; no merge or deployment.

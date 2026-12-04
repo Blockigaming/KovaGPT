@@ -3,7 +3,9 @@ import { EditorialArchive } from "@/components/public/EditorialArchive";
 import { editorialCategory, editorialPage, type EditorialCategory } from "@/lib/editorial-drafts";
 
 export const Route = createFileRoute("/changelog")({
-  validateSearch: (search: Record<string, unknown>): {
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
     category?: EditorialCategory;
     page?: number;
   } => {

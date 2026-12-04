@@ -1792,7 +1792,7 @@ async function reviewHomepageFooter(page: Page, capture: Capture, mobile: boolea
       })),
     ),
   );
-  await expect(nav.locator("a")).toHaveCount(61);
+  await expect(nav.locator("a")).toHaveCount(63);
   for (let index = 0; index < 6; index++) {
     if (!mobile) continue;
     const toggle = groups.nth(index).locator("button");
@@ -2412,7 +2412,7 @@ for (const theme of ["light", "dark"] as const) {
         }
         const footer = await assertPublicFooter(page);
         const nav = footer.getByRole("navigation", { name: "Footer navigation" });
-        await expect(nav.getByRole("link", { includeHidden: true })).toHaveCount(61);
+        await expect(nav.getByRole("link", { includeHidden: true })).toHaveCount(63);
         if (width === 390) {
           for (const name of [
             "Products",
@@ -3812,6 +3812,66 @@ for (const theme of ["light", "dark"] as const) {
         await page.screenshot({ path: folder + "/empty.png", fullPage: true });
         await search.press("Escape");
         await expect(choices).toHaveCount(249);
+        await expect(search).toBeFocused();
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+        await assertPublicFooter(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 020 website language directory " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-020/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/resources/supported-languages");
+        const main = page.locator("main.lang-main");
+        const search = main.getByRole("searchbox", { name: "Search languages" });
+        const choices = main.locator(".lang-option");
+        const localized = main.locator("#lang-localized");
+        await expect(choices).toHaveCount(8);
+        await expect(main.getByRole("status")).toHaveText("8 languages");
+        const paths = ["/", "/es-ES", "/fr-FR", "/de-DE", "/pt-BR", "/ja-JP", "/ko-KR", "/ar"];
+        const codes = ["en", "es", "fr", "de", "pt-BR", "ja", "ko", "ar"];
+        for (const [index, code] of codes.entries()) {
+          const choice = choices.nth(index);
+          await choice.focus();
+          await choice.press("Enter");
+          await expect(choice).toHaveAttribute("aria-pressed", "true");
+          await expect(choice).toHaveCSS("border-radius", "999px");
+          await expect(localized).toHaveAttribute("lang", code);
+          await expect(localized).toHaveAttribute("dir", code === "ar" ? "rtl" : "ltr");
+          await expect(localized.getByRole("link")).toHaveAttribute("href", paths[index]);
+          await page.screenshot({ path: folder + "/" + code + ".png", fullPage: true });
+        }
+        await search.fill("japanese");
+        await expect(choices).toHaveCount(1);
+        await search.press("ArrowDown");
+        await expect(choices.first()).toBeFocused();
+        await choices.first().press("Enter");
+        await expect(localized).toHaveAttribute("lang", "ja");
+        await search.fill("no-such-language-123");
+        await expect(main.getByRole("heading", { name: "No matching languages" })).toBeVisible();
+        await search.press("Escape");
+        await expect(choices).toHaveCount(8);
         await expect(search).toBeFocused();
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(scrollWidth).toBeLessThanOrEqual(width + 1);

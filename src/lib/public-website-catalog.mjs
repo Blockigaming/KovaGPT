@@ -910,6 +910,22 @@ const legalPages = legalRows.map(([slug, title, description, heading, body, to])
 
 const resourcePages = [
   page(
+    "/resources/supported-languages",
+    "Supported languages",
+    "Explore the eight documented website languages and multilingual conversation guidance.",
+    [
+      section(
+        "Website and interface",
+        "These eight languages have localized website copy. Other pages and application controls may still appear in English.",
+      ),
+      section(
+        "Conversations and translation",
+        "Specify the language, audience and regional wording you prefer when chatting. Review translations and important details for accuracy.",
+      ),
+    ],
+    [link("FAQ", "/resources/faq"), link("Contact support", "/contact-support")],
+  ),
+  page(
     "/resources/supported-countries",
     "Supported countries",
     "Search countries and regions. A verified availability list has not yet been published.",
@@ -917,6 +933,10 @@ const resourcePages = [
       section(
         "Geographic availability",
         "Website access does not establish country-by-country service availability. Contact support for information about your location and the feature you want to use.",
+      ),
+      section(
+        "Plans and payments",
+        "Confirm applicable subscription and payment options before purchasing a plan. Website access does not guarantee access to every account or feature.",
       ),
     ],
     [link("Contact support", "/contact-support"), link("View terms", "/terms")],
@@ -1532,6 +1552,7 @@ export const PUBLIC_WEBSITE_FOOTER = Object.freeze(
         ["Tutorials", "/resources/tutorials"],
         ["FAQ", "/resources/faq"],
         ["Supported countries", "/resources/supported-countries"],
+        ["Supported languages", "/resources/supported-languages"],
         ["Product updates", "/resources/updates"],
         ["Status", "/status"],
         ["Contact support", "/contact-support"],

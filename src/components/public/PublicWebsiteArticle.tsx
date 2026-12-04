@@ -5,6 +5,7 @@ import { LegalDirectory } from "./LegalDirectory";
 import { FeaturesDirectory } from "./FeaturesDirectory";
 import { PublicFaqDirectory } from "./PublicFaqDirectory";
 import { SupportedCountries } from "./SupportedCountries";
+import { SupportedLanguages } from "./SupportedLanguages";
 import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
@@ -41,6 +42,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
   if (item.path === "/features") return <FeaturesDirectory item={item} />;
   if (item.path === "/resources/faq") return <PublicFaqDirectory />;
   if (item.path === "/resources/supported-countries") return <SupportedCountries />;
+  if (item.path === "/resources/supported-languages") return <SupportedLanguages />;
   const category = item.path.split("/")[1];
   return (
     <PublicShell>
