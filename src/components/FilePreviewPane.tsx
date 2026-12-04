@@ -9,12 +9,16 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
+  List,
   Maximize2,
   RefreshCw,
+  CornerDownRight,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildFilePreviewDocument, type ResponseFile } from "@/lib/response-files.mjs";
+import { parseCsv, PREVIEW_LIMITS } from "@/lib/deliverable-content.mjs";
+import { highlightLines } from "@/lib/code-highlight";
 import { downloadResponseFile } from "@/lib/response-file-actions";
 import {
   DropdownMenu,
@@ -23,6 +27,11 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import "./response-file-pane.css";
+import "./response-enhanced/response-enhanced.css";
+
+const DefaultMarkdownPreview = lazy(() =>
+  import("./ResponseMarkdown").then((module) => ({ default: module.ResponseMarkdown })),
+);
 
 const GeneratedPdfPreview = lazy(() =>
   import("./generative-ui/GeneratedPdfPreview").then((module) => ({
@@ -31,6 +40,53 @@ const GeneratedPdfPreview = lazy(() =>
 );
 
 type View = "preview" | "code";
+const TABLE_LIMITS = { ...PREVIEW_LIMITS, csvRows: 200, csvColumns: 40, cellChars: 500 };
+
+function DelimitedFilePreview({ file }: { file: ResponseFile }) {
+  const table = useMemo(
+    () => parseCsv(file.content, TABLE_LIMITS, file.language === "tsv" ? "\t" : undefined),
+    [file.content, file.language],
+  );
+  const columns = Math.max(table.headers.length, ...table.rows.map((row) => row.length));
+  return (
+    <div
+      className="kova-file-pane-document"
+      tabIndex={0}
+      aria-label={`Data preview of ${file.name}`}
+    >
+      {table.truncated && (
+        <p>Showing the first {TABLE_LIMITS.csvRows} rows. Download for the full file.</p>
+      )}
+      {table.malformed > 0 && (
+        <p>Some rows have different columns. Open Code to inspect the original data.</p>
+      )}
+      {columns > 0 ? (
+        <table className="kova-file-pane-table">
+          <thead>
+            <tr>
+              {Array.from({ length: columns }, (_, index) => (
+                <th key={index} scope="col">
+                  {table.headers[index] || `Column ${index + 1}`}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, index) => (
+              <tr key={index}>
+                {Array.from({ length: columns }, (_, column) => (
+                  <td key={column}>{row[column] ?? ""}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>No data rows could be read. Open Code to inspect the original file.</p>
+      )}
+    </div>
+  );
+}
 
 // Kept local (not shared with the chat bundle) so opening the pane adds no shared chunk.
 function paneIcon(file: ResponseFile) {
@@ -55,14 +111,21 @@ export function FilePreviewPane({
 }: {
   file: ResponseFile;
   onClose: () => void;
-  /** Supplied by the chat when available; Markdown otherwise opens as source. */
+  /** The chat can supply an existing Markdown renderer. */
   renderMarkdown?: (text: string) => ReactNode;
 }) {
-  const previewable = file.preview && (file.language !== "markdown" || Boolean(renderMarkdown));
+  const markdownPreview = ["markdown", "docx", "pptx", "xlsx"].includes(file.language);
+  const previewable = file.preview;
   const [view, setView] = useState<View>(previewable ? "preview" : "code");
   const [fullscreen, setFullscreen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [run, setRun] = useState(0);
+  const [numbers, setNumbers] = useState(true);
+  const [wrap, setWrap] = useState(false);
+  const highlighted = useMemo(
+    () => (view === "code" ? highlightLines(file.content, file.language) : null),
+    [file.content, file.language, view],
+  );
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headingId = useId();
   const Icon = paneIcon(file);
@@ -200,11 +263,48 @@ export function FilePreviewPane({
           </button>
         </div>
       </header>
+      {view === "code" && (
+        <div className="kova-file-pane-source-tools" role="group" aria-label="Source display">
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-pressed={numbers}
+            aria-label={t("Line numbers")}
+            title={t("Line numbers")}
+            onClick={() => setNumbers((value) => !value)}
+          >
+            <List aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-pressed={wrap}
+            aria-label={t("Wrap lines")}
+            title={t("Wrap lines")}
+            onClick={() => setWrap((value) => !value)}
+          >
+            <CornerDownRight aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="kova-file-pane-icon-button"
+            aria-label={t("Download")}
+            title={t("Download")}
+            onClick={() => download(file)}
+          >
+            <Download aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <span role="status" className="sr-only">
         {copyState === "copied" ? `${file.name} copied.` : ""}
       </span>
       <div className="kova-file-pane-body" data-view={view}>
-        {view === "preview" && file.language === "html" ? (
+        {!file.content.trim() && file.language !== "pdf" ? (
+          <p role="status" className="p-4 text-sm text-muted-foreground">
+            This file has no content.
+          </p>
+        ) : view === "preview" && file.language === "html" ? (
           <iframe
             key={run}
             title={`Preview of ${file.name}`}
@@ -233,23 +333,42 @@ export function FilePreviewPane({
               />
             </Suspense>
           </div>
-        ) : view === "preview" && file.language === "markdown" && renderMarkdown ? (
+        ) : view === "preview" && (file.language === "csv" || file.language === "tsv") ? (
+          <DelimitedFilePreview file={file} />
+        ) : view === "preview" && markdownPreview ? (
           <div className="kova-file-pane-document prose-chat" tabIndex={0}>
-            {renderMarkdown?.(file.content)}
+            {renderMarkdown ? (
+              renderMarkdown(file.content)
+            ) : (
+              <Suspense fallback={<p role="status">Preparing document preview…</p>}>
+                <DefaultMarkdownPreview boxLongProse={false}>{file.content}</DefaultMarkdownPreview>
+              </Suspense>
+            )}
           </div>
         ) : (
           <pre
-            className="kova-file-pane-code"
+            className="kova-file-pane-code kova-code"
+            data-file-numbers={numbers || undefined}
+            data-file-wrap={wrap || undefined}
             dir="ltr"
             tabIndex={0}
             aria-label={`${file.languageLabel} source of ${file.name}`}
           >
             <code>
-              {file.content.split("\n").map((line, index) => (
-                <span key={index} className="kova-file-pane-line">
-                  {line || " "}
-                </span>
-              ))}
+              {(highlighted ?? file.content.split("\n")).map((line, index) =>
+                highlighted ? (
+                  <span
+                    key={index}
+                    className="kova-file-pane-line"
+                    // The highlighter escapes all source before adding token spans.
+                    dangerouslySetInnerHTML={{ __html: line || " " }}
+                  />
+                ) : (
+                  <span key={index} className="kova-file-pane-line">
+                    {line || " "}
+                  </span>
+                ),
+              )}
             </code>
           </pre>
         )}

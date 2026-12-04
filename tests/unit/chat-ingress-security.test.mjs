@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+  CLOUD_BROWSER_RESUME_PROMPT,
+  CLOUD_BROWSER_RESUME_LINK_PROMPT,
+} from "../../src/lib/chat-browser-policy.mjs";
 
 import {
   ChatIngressError,
@@ -462,4 +466,31 @@ test("chat ingress validates the converted Temporary memory boundary", () => {
       () => normalizeChatPayload({ ...base, memoryStartIndex: value }),
       /Invalid conversation memory boundary/,
     );
+});
+
+test("browser resumption requires an explicit session, conversation and unambiguous user consent", () => {
+  const messages = [{ role: "user", content: CLOUD_BROWSER_RESUME_PROMPT }];
+  const resume = { messages, chatId: VALID_ID, resumeBrowserSessionId: VALID_ID };
+  assert.equal(normalizeChatPayload(resume).resumeBrowserSessionId, VALID_ID);
+  assert.equal(
+    normalizeChatPayload({
+      ...resume,
+      messages: [{ role: "user", content: CLOUD_BROWSER_RESUME_LINK_PROMPT }],
+    }).resumeBrowserSessionId,
+    VALID_ID,
+  );
+  for (const patch of [
+    { chatId: undefined },
+    { resumeBrowserSessionId: null },
+    { resumeBrowserSessionId: "not-a-session" },
+    { messages: [{ role: "user", content: "Hello" }] },
+    {
+      messages: [{ role: "user", content: CLOUD_BROWSER_RESUME_LINK_PROMPT + " Extra authority." }],
+    },
+    { clientTool: "web_search" },
+    { voice: true },
+    { connectorId: "gmail" },
+    { connectorIds: ["gmail"] },
+  ])
+    assert.throws(() => normalizeChatPayload({ ...resume, ...patch }), ChatIngressError);
 });

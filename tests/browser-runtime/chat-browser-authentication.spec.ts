@@ -1,0 +1,409 @@
+import { createSocket } from "node:dgram";
+import { randomUUID } from "node:crypto";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { createBrowserIdentityScope } from "../../src/lib/chat-browser-identity";
+import {
+  createChatBrowserNetwork,
+  restrictChatBrowserTransports,
+  sealChatBrowserNetwork,
+  setChatBrowserScripts,
+  type BrowserNetworkState,
+} from "../../src/lib/chat-browser-network";
+import {
+  canResumeBrowserPage,
+  consumeBrowserLinkGrant,
+  consumeBrowserDisclosureGrant,
+  issueBrowserLinkGrant,
+  openBrowserDisclosure,
+  visibleBrowserPageDisclosures,
+  visibleBrowserPageLinks,
+  visibleBrowserPageText,
+} from "../../src/lib/chat-browser-resume";
+
+const origin = "https://application.net";
+const provider = "https://identity-provider.net";
+type ExchangeRequest = {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  bodyBase64: string;
+};
+type ExchangeResponse = { status: number; headers: Record<string, string>; bodyBase64: string };
+const response = (
+  body: string,
+  headers: Record<string, string> = {},
+  status = 200,
+): ExchangeResponse => ({
+  status,
+  headers: { "content-type": "text/html; charset=utf-8", ...headers },
+  bodyBase64: Buffer.from(body).toString("base64"),
+});
+
+async function fixture(browser: Browser, exchange: (request: ExchangeRequest) => ExchangeResponse) {
+  const context = await browser.newContext({
+    javaScriptEnabled: true,
+    serviceWorkers: "block",
+    offline: true,
+  });
+  await context.addInitScript(restrictChatBrowserTransports);
+  const page = await context.newPage();
+  await sealChatBrowserNetwork(page);
+  const state: BrowserNetworkState = {
+    loading: true,
+    origin,
+    page,
+    identity: createBrowserIdentityScope(origin),
+    takeover: false,
+    busy: false,
+  };
+  let controller = new AbortController();
+  const requests: ExchangeRequest[] = [];
+  let allowed = true;
+  await context.route(
+    "**/*",
+    createChatBrowserNetwork({
+      state: () => state,
+      signal: () => {
+        if (!state.loading && !state.takeover && !state.readNavigation)
+          throw new Error("not_in_control");
+        return controller.signal;
+      },
+      authorizeDestination: async () => {
+        if (!allowed) throw new Error("site_rule_revoked");
+      },
+      didSubmit: () => {
+        state.privateInputPending = false;
+      },
+      exchange: async (request: ExchangeRequest) => {
+        requests.push(request);
+        return exchange(request);
+      },
+    }),
+  );
+  await context.routeWebSocket("**/*", (socket) => socket.close());
+  return {
+    context,
+    page,
+    state,
+    requests,
+    abort: () => controller.abort(),
+    renew: () => {
+      controller = new AbortController();
+    },
+    revoke: () => {
+      allowed = false;
+    },
+    owner: async () => {
+      state.loading = false;
+      state.takeover = true;
+      state.privateAuth = true;
+      state.busy = true;
+      state.identity.clear();
+      await setChatBrowserScripts(page, true);
+      await page.reload({ waitUntil: "domcontentloaded" });
+    },
+  };
+}
+
+test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes authenticated reads in the same context", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Browserbase and the private network backstop use Chromium CDP",
+  );
+  let submissions = 0;
+  const current = await fixture(browser, (request) => {
+    const url = new URL(request.url);
+    if (url.origin === origin && url.pathname === "/login")
+      return response(
+        `
+      <main><h1>Sign in</h1><button id="start">Use identity provider</button></main>
+      <script>window.privateScriptsRan=true;document.querySelector('#start').onclick=()=>location.assign('${provider}/authorize?state=private-oauth-state')</script>
+    `,
+        { "set-cookie": "login_state=bound; Path=/; Secure; HttpOnly; SameSite=Lax" },
+      );
+    if (url.origin === provider && url.pathname === "/authorize")
+      return response(`
+      <main><h1>Identity provider</h1><div id="form"></div></main>
+      <script>
+        document.querySelector('#form').innerHTML='<label>Account<input id="account" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button id="submit">Sign in</button>';
+        document.querySelector('#submit').onclick=async()=>{
+          const result=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'private-csrf'},body:JSON.stringify({account:document.querySelector('#account').value,password:document.querySelector('#password').value})});
+          if (!result.ok) {
+            const query = new URLSearchParams({ password: document.querySelector('#password').value });
+            await fetch('/should-not-dispatch?' + query).catch(() => {});
+            document.querySelector('#form').insertAdjacentHTML('beforeend', '<p role="alert">Try again</p>');
+            return;
+          }
+          const body=await result.json();location.assign(body.next);
+        };
+      </script>
+    `);
+    if (url.origin === provider && url.pathname === "/api/session") {
+      expect(request.method).toBe("POST");
+      expect(request.headers.origin).toBe(provider);
+      expect(request.headers["x-csrf-token"]).toBe("private-csrf");
+      expect(JSON.parse(Buffer.from(request.bodyBase64, "base64").toString())).toEqual({
+        account: "owner@application.net",
+        password: "owner-secret-password",
+      });
+      if (++submissions === 1) return response("Invalid sign-in", {}, 401);
+      return response(JSON.stringify({ next: origin + "/callback?code=private-code" }), {
+        "content-type": "application/json",
+        "set-cookie": "identity_auth=private-idp; Path=/; Secure; HttpOnly; SameSite=Lax",
+      });
+    }
+    if (url.origin === origin && url.pathname === "/callback") {
+      expect(request.method).toBe("GET");
+      expect(request.bodyBase64).toBe("");
+      expect(request.headers.cookie).toContain("login_state=bound");
+      expect(request.headers.cookie).not.toContain("identity_auth");
+      return response(
+        "",
+        {
+          location: "/account",
+          "set-cookie": "account_session=authenticated; Path=/; Secure; HttpOnly; SameSite=Lax",
+        },
+        303,
+      );
+    }
+    if (url.origin === origin && url.pathname === "/account") {
+      expect(request.headers.cookie).toContain("account_session=authenticated");
+      return response(
+        `<main><h1>Account overview</h1><p>Account plan: Professional</p><details><summary>Plan details</summary><p>Read-only billing summary</p><button>Delete account</button></details><a href="/reports">View reports</a><form><input value="private-field"><p>private-form</p></form><p hidden>private-hidden</p></main><script>window.ticks=0;setInterval(()=>window.ticks++,5);document.querySelector('details').ontoggle=()=>fetch('/write',{method:'POST',body:'not-authorized'})</script>`,
+      );
+    }
+    if (url.origin === origin && url.pathname === "/reports") {
+      expect(request.headers.cookie).toContain("account_session=authenticated");
+      return response(
+        '<main><h1>Authenticated reports</h1><p>Completed orders: 42</p></main><script>fetch("/write",{method:"POST",body:"not-authorized"})</script>',
+      );
+    }
+    throw new Error("unexpected fixture destination");
+  });
+  try {
+    const { page, state } = current;
+    await page.goto(origin + "/login");
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { privateScriptsRan?: boolean }).privateScriptsRan,
+      ),
+    ).toBeUndefined();
+    expect(await current.context.cookies()).toEqual([]);
+    await current.owner();
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await page.getByRole("button", { name: "Use identity provider" }).click();
+    await expect.poll(() => state.identity.summary()?.origin).toBe(provider);
+    expect(page.url()).toBe(origin + "/login");
+    expect(current.requests.filter((request) => request.url.startsWith(provider))).toHaveLength(0);
+    const pending = state.identity.pending!;
+    expect(() => state.identity.approve("stale-review")).toThrow();
+    state.identity.approve(pending.id);
+    await page.goto(pending.target.href);
+    await page.getByLabel("Account", { exact: true }).fill("owner@application.net");
+    await page.getByLabel("Password", { exact: true }).fill("owner-secret-password");
+    state.privateInputPending = true;
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText("Try again");
+    expect(state.privateInputPending).toBe(true);
+    expect(current.requests.some((request) => request.url.includes("should-not-dispatch"))).toBe(
+      false,
+    );
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(origin + "/account");
+    await expect(page.getByRole("heading", { name: "Account overview" })).toBeVisible();
+    expect(state.privateInputPending).toBe(false);
+    const sessionId = randomUUID();
+    expect(
+      canResumeBrowserPage({
+        actualChatId: sessionId,
+        chatId: sessionId,
+        origin,
+        pageUrl: page.url(),
+        takeover: true,
+        busy: false,
+        sleeping: false,
+        privateInputPending: false,
+      }),
+    ).toBe(true);
+    current.abort();
+    await setChatBrowserScripts(page, false);
+    state.takeover = false;
+    state.busy = false;
+    const ticks = await page.evaluate(() => (window as unknown as { ticks: number }).ticks);
+    await page.waitForTimeout(80);
+    expect(await page.evaluate(() => (window as unknown as { ticks: number }).ticks)).toBe(ticks);
+    const text = await page.locator("body").evaluate(visibleBrowserPageText);
+    expect(text).toContain("Account plan: Professional");
+    expect(text).not.toMatch(/private|password|cookie|csrf|code/);
+    expect(text).not.toContain("Read-only billing summary");
+    const issued = issueBrowserLinkGrant({
+      turnId: sessionId,
+      origin,
+      source: page.url(),
+      expiresAt: Date.now() + 90000,
+      remaining: 3,
+      visited: new Set(),
+      candidates: await page.locator("body").evaluate(visibleBrowserPageLinks),
+      disclosures: await page.locator("body").evaluate(visibleBrowserPageDisclosures),
+      nextId: randomUUID,
+      now: Date.now(),
+    });
+    expect(issued.links).toHaveLength(1);
+    expect(issued.controls).toHaveLength(1);
+    const selection = consumeBrowserDisclosureGrant(
+      issued.grant,
+      sessionId,
+      page.url(),
+      issued.controls[0].id,
+      Date.now(),
+    )!;
+    const beforeDisclosure = current.requests.length;
+    expect(
+      await page
+        .locator("body details")
+        .nth(selection.disclosure.index)
+        .evaluate(openBrowserDisclosure, selection.disclosure.label),
+    ).toBe(true);
+    expect(await page.locator("body").evaluate(visibleBrowserPageText)).toContain(
+      "Read-only billing summary",
+    );
+    expect(current.requests).toHaveLength(beforeDisclosure);
+    const fresh = issueBrowserLinkGrant({
+      turnId: sessionId,
+      origin,
+      source: page.url(),
+      expiresAt: selection.expiresAt,
+      remaining: selection.remaining,
+      visited: selection.visited,
+      candidates: await page.locator("body").evaluate(visibleBrowserPageLinks),
+      disclosures: await page.locator("body").evaluate(visibleBrowserPageDisclosures),
+      nextId: randomUUID,
+      now: Date.now(),
+    });
+    expect(fresh.controls).toHaveLength(0);
+    expect(
+      consumeBrowserLinkGrant(fresh.grant, sessionId, page.url(), issued.links[0].id, Date.now()),
+    ).toBe(null);
+    const grant = consumeBrowserLinkGrant(
+      fresh.grant,
+      sessionId,
+      page.url(),
+      fresh.links[0].id,
+      Date.now(),
+    )!;
+    expect(grant.remaining).toBe(1);
+    current.renew();
+    state.readNavigation = grant.target;
+    state.busy = true;
+    await page.goto(grant.target);
+    current.abort();
+    state.readNavigation = undefined;
+    state.busy = false;
+    expect(await page.locator("body").evaluate(visibleBrowserPageText)).toContain(
+      "Completed orders: 42",
+    );
+    expect(
+      current.requests.filter((request) => new URL(request.url).pathname === "/write"),
+    ).toHaveLength(0);
+    expect(
+      (await current.context.cookies()).some((cookie) => cookie.name === "account_session"),
+    ).toBe(true);
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("every redirect hop is intercepted; POST replay, unapproved origins and revoked rules never dispatch", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  const current = await fixture(browser, (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/login")
+      return response(
+        '<form action="/submit" method="POST"><input type="password" name="password"><button>Sign in</button></form>',
+      );
+    if (pathname === "/submit") return response("", { location: "/replay" }, 307);
+    if (pathname === "/first") return response("", { location: "/second" }, 302);
+    if (pathname === "/second")
+      return response("", { location: provider + "/login?state=private" }, 302);
+    throw new Error("unexpected fixture request");
+  });
+  try {
+    await current.page.goto(origin + "/login");
+    await current.owner();
+    await current.page.locator('input[type="password"]').fill("private-password");
+    current.state.privateInputPending = true;
+    await current.page.getByRole("button", { name: "Sign in" }).click();
+    await expect
+      .poll(() => current.requests.filter((request) => request.method === "POST").length)
+      .toBe(1);
+    expect(current.requests.some((request) => request.url.endsWith("/replay"))).toBe(false);
+    current.state.privateInputPending = false;
+    await current.page.goto(origin + "/first");
+    await expect.poll(() => current.state.identity.summary()?.origin).toBe(provider);
+    expect(current.requests.some((request) => request.url.endsWith("/second"))).toBe(true);
+    expect(current.requests.some((request) => request.url.startsWith(provider))).toBe(false);
+    current.state.identity.clear();
+    current.revoke();
+    const before = current.requests.length;
+    await current.page.goto(origin + "/login").catch(() => undefined);
+    expect(current.requests).toHaveLength(before);
+    current.abort();
+    await current.page.goto(origin + "/first").catch(() => undefined);
+    expect(current.requests).toHaveLength(before);
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("private browser has no direct HTTP or WebRTC egress even with an unmodified transport from another realm", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  const socket = createSocket("udp4");
+  let packets = 0;
+  socket.on("message", () => packets++);
+  await new Promise<void>((resolve) => socket.bind(0, "127.0.0.1", resolve));
+  const address = socket.address();
+  const context = await browser.newContext({ offline: true });
+  const page: Page = await context.newPage();
+  try {
+    await sealChatBrowserNetwork(page);
+    // Deliberately omit the JS transport shims: the browser-level guard must
+    // protect against constructor recovery from an additional JS realm.
+    await context.route(origin + "/", (route) =>
+      route.fulfill({ body: "<main>Routed page</main>", contentType: "text/html" }),
+    );
+    await page.goto(origin);
+    expect(await page.locator("main").innerText()).toBe("Routed page");
+    const direct = await page.evaluate(async () => {
+      try {
+        await fetch("https://unapproved-destination.net/");
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(direct).toBe(false);
+    await page.evaluate(async (port) => {
+      const connection = new RTCPeerConnection({
+        iceServers: [{ urls: `stun:127.0.0.1:${port}` }],
+      });
+      (window as unknown as { privateTestConnection: RTCPeerConnection }).privateTestConnection =
+        connection;
+      connection.createDataChannel("guard-fixture");
+      await connection.setLocalDescription(await connection.createOffer());
+    }, address.port);
+    await page.waitForTimeout(300);
+    expect(packets).toBe(0);
+  } finally {
+    await context.close();
+    await new Promise<void>((resolve) => socket.close(() => resolve()));
+  }
+});

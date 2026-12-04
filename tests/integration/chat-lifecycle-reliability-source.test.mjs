@@ -58,11 +58,11 @@ test("optional chat enrichment stages fail open behind explicit short bounds", (
 test("explicit search requires a completed bounded search instead of an ordinary reply", () => {
   assert.match(
     chatRoute,
-    /preflight\.run\("web_search", search, \{\s*required: true,\s*timeoutMs: 20_000,\s*\}\)/u,
+    /preflight\.run\("web_search", search, \{\s*required: true,\s*timeoutMs: 20_000,?\s*\}\)/u,
   );
   assert.match(
     chatRoute,
-    /preflight\.run\("web_search", search, \{\s*required: false,\s*timeoutMs: 8_000,\s*\}\)/u,
+    /preflight\.run\("web_search", search, \{\s*required: false,\s*timeoutMs: 8_000,?\s*\}\)/u,
   );
   assert.match(chatRoute, /web_search_unavailable/u);
 });

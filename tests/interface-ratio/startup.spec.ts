@@ -260,3 +260,45 @@ test("dark: recommendations and tools open from a clear phone chat", async ({ pa
   if (capture)
     await page.screenshot({ path: info.outputPath("conversation.png"), animations: "disabled" });
 });
+
+test.describe("mobile website first paint", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/141.0.0.0 Mobile Safari/537.36",
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: the first composer outline matches the ready website`, async ({
+      page,
+    }, info) => {
+      test.skip(!info.project.name.startsWith("phone-"), "phone website");
+      await fixture(page, theme, true, false, "plus", { preserveStorageOnReload: true });
+      const startup = page.locator("[data-kova-home-startup]");
+      const ready = page.locator(".kova-assistant[data-ui='modern']:not([data-kova-home-startup])");
+      const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+      let release!: () => void;
+      const scripts = new Promise<void>((resolve) => (release = resolve));
+      const holdScripts = async (route: Route) => {
+        if (route.request().resourceType() === "script") await scripts;
+        await route.fallback();
+      };
+      await page.route("**/*", holdScripts);
+      let outline: HomeFrame;
+      try {
+        await page.goto("/", { waitUntil: "commit" });
+        await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "pending");
+        await expect(page.locator("html")).toHaveAttribute("data-kova-surface", "web");
+        await expect(startup).toBeVisible();
+        outline = await frame(startup);
+        checkOpeningLayout(outline, page.viewportSize()!, false);
+        await expect(input).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await waitForKovaHydration(page);
+      await expect(input).toBeEnabled();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(async () => compare(outline, await frame(ready), "website hydration")).toPass();
+    });
+  }
+});

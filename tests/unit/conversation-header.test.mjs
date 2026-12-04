@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as responseFiles from "../../src/lib/response-files.mjs";
 import * as browserActivity from "../../src/lib/browser-activity-contract.mjs";
 import * as messageActivity from "../../src/lib/message-activity-list.mjs";
 import * as voiceTranscript from "../../src/lib/voice/acknowledgment-transcript.mjs";
@@ -28,6 +29,7 @@ const imageUrls = load("src/lib/safe-image-url.ts", { "./safe-url.ts": urls });
 const { conversationOutputs } = load("src/lib/conversation-outputs.ts", {
   "../components/artifact-utils": artifacts,
   "./safe-image-url": imageUrls,
+  "./response-files.mjs": responseFiles,
 });
 const { exportConversationMarkdown } = load("src/lib/chat-store.ts", {
   "./voice/acknowledgment-transcript.mjs": voiceTranscript,
@@ -686,4 +688,33 @@ test("touch Activity uses its own modal sheet while desktop keeps the anchored p
     false,
   );
   assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 3);
+});
+
+test("Activity keeps generated named files separate and excludes incomplete files", () => {
+  const outputs = conversationOutputs({
+    ...chat,
+    messages: [
+      { id: "prompt", role: "user", content: "Create a stock tracker" },
+      {
+        id: "reply",
+        role: "assistant",
+        content: [
+          '~~~rust filename="output.rs"',
+          "fn main() {}",
+          "~~~",
+          '~~~toml filename="Cargo.toml"',
+          "[package]",
+          "~~~",
+          '~~~text filename="unfinished.txt"',
+        ].join("\n"),
+      },
+    ],
+  });
+  assert.deepEqual(
+    outputs.map(({ name, kind, content }) => [name, kind, content]),
+    [
+      ["stock-tracker.rs", "file", "fn main() {}"],
+      ["Cargo.toml", "file", "[package]"],
+    ],
+  );
 });

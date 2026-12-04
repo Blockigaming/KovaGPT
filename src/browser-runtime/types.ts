@@ -22,6 +22,8 @@ export interface CreateSessionOptions extends SessionIdentity {
   idleTimeoutMs?: number;
   hardExpiresAt?: number;
   readOnly?: boolean;
+  /** Only chat's intercepted owner takeover may enable scripts. */
+  ownerControlledScripts?: boolean;
   onClosed?: () => Promise<void>;
   permissions: PermissionPolicy;
 }
