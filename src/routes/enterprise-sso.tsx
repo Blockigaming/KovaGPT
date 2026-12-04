@@ -93,6 +93,12 @@ function EnterpriseSso() {
           {busy ? "Connecting…" : "Continue with SSO"}
         </Button>
       </form>
+      <a
+        href="/?sign-in=1"
+        className="inline-flex min-h-11 w-fit items-center rounded-md px-1 text-sm font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        Back to log in
+      </a>
     </main>
   );
 }

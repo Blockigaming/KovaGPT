@@ -277,10 +277,17 @@ test("the cross-origin authorization code return carries no password, bearer, or
   assert.equal(result.headers.authorization, undefined);
   assert.equal(result.headers["x-csrf-token"], undefined);
   assert.equal(result.bodyBase64, request.body.toString("base64"));
+  const sessionState = Buffer.from(
+    "code=opaque-code&state=registered-state&session_state=opaque-session.fixture-salt",
+  );
+  assert.equal(
+    authorizeChatBrowserRequest({ ...request, body: sessionState }).bodyBase64,
+    sessionState.toString("base64"),
+  );
   const cancelled = authorizeChatBrowserRequest({
     ...request,
     body: Buffer.from(
-      "error=access_denied&state=registered-state&error_description=private&error_uri=https%3A%2F%2Fexample.com",
+      "error=access_denied&state=registered-state&error_description=private&error_uri=https%3A%2F%2Fexample.com&session_state=private-session",
     ),
   });
   assert.equal(
@@ -297,6 +304,19 @@ test("the cross-origin authorization code return carries no password, bearer, or
     { mainFrame: false },
     { lane: "reader", readNavigation: request.url },
     { body: Buffer.from("code=opaque-code&state=registered-state&password=credential") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=contains+space") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=contains%0Aline") },
+    {
+      body: Buffer.from(
+        "code=opaque-code&state=registered-state&session_state=first&session_state=duplicate",
+      ),
+    },
+    {
+      body: Buffer.from(
+        `code=opaque-code&state=registered-state&session_state=${"x".repeat(1025)}`,
+      ),
+    },
     { body: Buffer.from("code=first&code=second&state=registered-state") },
     { body: Buffer.from("code=opaque-code&state=first&state=second") },
     { body: Buffer.from("code=opaque-code&state=registered-state&iss=https://other.example") },

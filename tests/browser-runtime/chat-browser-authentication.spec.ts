@@ -486,6 +486,7 @@ test("owner-approved OIDC form_post returns to the original same-session applica
   test.skip(browserName !== "chromium", "The private network backstop uses Chromium CDP");
   const callback = origin + "/session/callback";
   const stateToken = (attempt: number) => `opaque-fixture-state-${attempt}000`;
+  const sessionState = "opaque-provider-session.fixture-salt";
   const authorization = (attempt: number) => {
     const url = new URL(provider + "/authorize");
     url.search = new URLSearchParams({
@@ -509,7 +510,8 @@ test("owner-approved OIDC form_post returns to the original same-session applica
       return response(`<a href="${href}"${popup ? ' target="_blank"' : ""}>Sign in</a>`);
     }
     if (url.origin === provider && ["/authorize", "/replay"].includes(url.pathname)) {
-      const denied = url.searchParams.get("state") === stateToken(4);
+      const state = url.searchParams.get("state") ?? stateToken(1);
+      const denied = state === stateToken(4);
       return response(`
         <form method="post" action="${callback}">
           ${
@@ -517,7 +519,8 @@ test("owner-approved OIDC form_post returns to the original same-session applica
               ? '<input type="hidden" name="error" value="access_denied"><input type="hidden" name="error_description" value="private-provider-detail">'
               : '<input type="hidden" name="code" value="single-use-code">'
           }
-          <input type="hidden" name="state" value="${url.searchParams.get("state") ?? stateToken(1)}">
+          <input type="hidden" name="state" value="${state}">
+          ${state === stateToken(1) || denied ? `<input type="hidden" name="session_state" value="${sessionState}">` : ""}
           <button>Continue to application</button>
         </form>`);
     }
@@ -533,7 +536,11 @@ test("owner-approved OIDC form_post returns to the original same-session applica
         expect(fields).toEqual({ error: "access_denied", state: stateToken(4) });
         return response("<h1>Sign-in cancelled</h1>", {}, 400);
       }
-      expect(fields).toEqual({ code: "single-use-code", state: stateToken(callbacks) });
+      expect(fields).toEqual({
+        code: "single-use-code",
+        state: stateToken(callbacks),
+        ...(callbacks === 1 ? { session_state: sessionState } : {}),
+      });
       return response(
         "",
         {

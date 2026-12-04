@@ -116,6 +116,8 @@ export function authorizeChatBrowserRequest(input: {
         const code = fields.get("code");
         const error = fields.get("error");
         const issuer = fields.get("iss");
+        const sessionState = fields.get("session_state");
+        if (sessionState !== null && !/^[\x21-\x7e]{1,1024}$/.test(sessionState)) denied();
         if (issuer !== null) {
           const issuerUrl = URL.parse(issuer);
           if (
@@ -140,6 +142,7 @@ export function authorizeChatBrowserRequest(input: {
           "error",
           "state",
           "iss",
+          "session_state",
           "error_description",
           "error_uri",
         ]);
@@ -153,10 +156,10 @@ export function authorizeChatBrowserRequest(input: {
         )
           denied();
         if (rejected) {
-          // Allow the RP to finish cancellation without ferrying provider-supplied
-          // descriptions or URLs that could contain private account data.
+          // Finish cancellation without forwarding provider diagnostics or session metadata.
           fields.delete("error_description");
           fields.delete("error_uri");
+          fields.delete("session_state");
           body = Buffer.from(fields.toString());
         }
       }
