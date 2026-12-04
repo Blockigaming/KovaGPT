@@ -3910,3 +3910,124 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+const approvedPublicRoutes = [
+  "/",
+  "/contact-support",
+  "/help",
+  "/status",
+  "/privacy",
+  "/terms",
+  "/refund",
+  "/legal",
+  "/about",
+  "/overview",
+  "/features",
+  "/pricing",
+  "/download",
+  "/getting-started",
+  "/use-cases",
+  "/changelog",
+  "/resources/faq",
+  "/resources/supported-countries",
+  "/resources/supported-languages",
+  "/contact",
+];
+
+for (const theme of ["light", "dark"] as const) {
+  test("shared mobile branding remains stable with expanded footer " + theme, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:4189",
+      viewport: { width: 390, height: 844 },
+      colorScheme: theme,
+      reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+      for (const route of approvedPublicRoutes) {
+        await openReviewedPage(page, route);
+        const footer = page.locator(".kova-public-footer");
+        await assertSharedPublicBranding(page, footer);
+        const header = page.locator(".kova-public-header, .public-website-header").first();
+        const logo = header.locator('img[src="/kova-logo.png"]').first();
+        const initialHeader = (await header.boundingBox())!;
+        const initialLogo = (await logo.boundingBox())!;
+        const toggle = footer.getByRole("button", { name: "Resources", exact: true });
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        const expandedHeader = (await header.boundingBox())!;
+        const expandedLogo = (await logo.boundingBox())!;
+        expect(expandedHeader.height).toBeCloseTo(initialHeader.height, 0);
+        expect(expandedHeader.width).toBeCloseTo(initialHeader.width, 0);
+        expect(expandedLogo.height).toBeCloseTo(initialLogo.height, 0);
+        expect(expandedLogo.width).toBeCloseTo(initialLogo.width, 0);
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        const collapsed = (await header.boundingBox())!;
+        expect(collapsed.height).toBeCloseTo(initialHeader.height, 0);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ] as const) {
+    test("Page 021 contact directory " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-021/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width < 1024,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/contact");
+        const main = page.locator("main.contact-directory");
+        await expect(main.locator(".contact-card")).toHaveCount(4);
+        const links = main.locator(".contact-link");
+        const destinations = [
+          "/contact-support",
+          "/business/enterprise",
+          "/company/press",
+          "/security/vulnerability-reporting",
+        ];
+        for (const [index, href] of destinations.entries()) {
+          await expect(links.nth(index)).toHaveAttribute("href", href);
+        }
+        await expect(main.locator('a[href="mailto:support@kovagpt.com"]')).toHaveCount(2);
+        await expect(main.locator(".contact-resources a")).toHaveCount(3);
+        const footer = await assertPublicFooter(page);
+        const header = page.locator(".kova-public-header");
+        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        await header.screenshot({ path: folder + "/header.png" });
+        await footer.screenshot({ path: folder + "/footer.png", style: sectionCaptureStyle });
+        if (width === 390) {
+          const toggle = footer.getByRole("button", { name: "Resources", exact: true });
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await footer.screenshot({
+            path: folder + "/footer-expanded.png",
+            style: sectionCaptureStyle,
+          });
+        }
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

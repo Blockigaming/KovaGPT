@@ -24,6 +24,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 018 — FAQ                    | /resources/faq                 | Approved                         | Pending — hosted checks         | Pending    |
 | 019 — Supported countries    | /resources/supported-countries | Approved                         | Pending — hosted checks         | Pending    |
 | 020 — Supported languages    | /resources/supported-languages | Approved                         | Pending — hosted checks         | Pending    |
+| 021 — Contact                | /contact                       | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -404,3 +405,7 @@ Owner approved the eight-language website preview on December 4, 2026. Use the c
 ## Shared public branding correction — December 4, 2026
 
 Apply to every public page, including previously approved pages and the homepage: keep the original KovaGPT logo, give its header and footer background a circular shape in dark mode, and align the desktop footer wordmark vertically with the Products heading. Preserve the existing light-mode branding and mobile disclosure behavior. Require complete top-to-bottom page captures, explicit header and footer captures, light and dark themes, mobile navigation and expanded footer states during owner review. These are shared layout corrections, not approval of Page 021. Hosted verification remains pending. No merge or deployment.
+
+## Page 021 — Contact
+
+Approved December 4, 2026, after the shared branding correction. Preserve the four contact destinations, published support email, and additional resources. /contact is now the company contact directory; /contact-support remains the existing separate Support page. Retarget the existing Company footer Contact link, preserving the footer link count. The approved circular dark-mode logo and top-aligned desktop footer are shared across all public pages. Capture full pages, headers, and correctly positioned expanded footers; check that toggling a mobile footer does not change the header or logo dimensions. Status was already approved as Page 003, so the next new main-site page is the website directory. No email delivery test, merge, or deployment is authorized by this design approval.

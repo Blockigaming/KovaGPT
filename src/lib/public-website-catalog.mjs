@@ -910,6 +910,27 @@ const legalPages = legalRows.map(([slug, title, description, heading, body, to])
 
 const resourcePages = [
   page(
+    "/contact",
+    "Contact KovaGPT",
+    "Find the right channel for product support, business, press and security inquiries.",
+    [
+      section(
+        "Contact options",
+        "For account, subscription and troubleshooting questions, use KovaGPT Support. Explore business and enterprise information, press information, and published vulnerability reporting guidance for other inquiries.",
+      ),
+      section(
+        "Before you reach out",
+        "Email support@kovagpt.com with a concise description, the affected page, and any visible error reference. Never include passwords, API keys, session tokens, or full card details.",
+      ),
+    ],
+    [
+      link("Contact support", "/contact-support"),
+      link("Explore business", "/business/enterprise"),
+      link("Press information", "/company/press"),
+      link("Security information", "/security/vulnerability-reporting"),
+    ],
+  ),
+  page(
     "/resources/supported-languages",
     "Supported languages",
     "Explore the eight documented website languages and multilingual conversation guidance.",
@@ -1584,7 +1605,7 @@ export const PUBLIC_WEBSITE_FOOTER = Object.freeze(
         ["News", "/company/news"],
         ["Careers", "/company/careers"],
         ["Press", "/company/press"],
-        ["Contact", "/contact-support"],
+        ["Contact", "/contact"],
         ["Transparency", "/transparency"],
       ],
     },

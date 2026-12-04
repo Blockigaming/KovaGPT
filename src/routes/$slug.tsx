@@ -271,7 +271,6 @@ export const Route = createFileRoute("/$slug")({
     const aliases: Record<string, string> = {
       company: "/about",
       build: "/code-helper",
-      contact: "/contact-support",
       imagine: "/images",
     };
     if (aliases[params.slug]) throw redirect({ to: aliases[params.slug] as never, replace: true });
