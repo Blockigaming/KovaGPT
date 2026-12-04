@@ -78,7 +78,7 @@ References: [Resend send API](https://resend.com/docs/api-reference/emails/send-
 
 ## Enterprise intake delivery on staging
 
-Deploy a verified PR image and its Enterprise and email-worker migrations to
+Deploy a verified PR image and its Enterprise intake migrations to
 the isolated staging project. On the staging app, explicitly enable
 `KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED`. Bind `KOVA_AUTH_PUBLIC_ORIGIN` and
 `KOVA_AUTH_ORIGIN` to the exact staging origin. The runtime checks

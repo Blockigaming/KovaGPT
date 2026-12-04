@@ -56,8 +56,8 @@ export function signStagingEnterpriseEmailRequest({ runId, issuedAt, requestId, 
     .digest("hex");
 }
 
-/** Authenticate only. The handler must separately reject any body except `{}`,
- * and acquire the database run lease before dispatch; this does not consume it. */
+/** Authenticate only. The handler separately checks the fixed body and uses a
+ * durable production run lease or the matching one-shot staging row claim. */
 export function authenticateEmailWorkerRequest(
   request,
   env = process.env,

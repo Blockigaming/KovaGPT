@@ -40,11 +40,20 @@ export const Route = createFileRoute("/api/internal/email-dispatch")({
         }
         try {
           if (config.enterpriseStaging) {
-            const summary = await runProductionEmailWorker(run, config, {
-              dispatchEnterprise: retryEnterpriseRequestEmail,
-            });
+            // The selected staging intake is claimed once by an atomic row update.
+            // Production worker leases require the production email-worker migration.
+            if (!run.requestId) throw new Error("staging_request_missing");
+            const enterpriseEmailAttempted = await retryEnterpriseRequestEmail(
+              config.resendKey,
+              run.requestId,
+            );
             return Response.json(
-              { ok: true, enterpriseEmailAttempted: 0, ...summary },
+              {
+                ok: true,
+                claimed: enterpriseEmailAttempted === 1,
+                attempted: 0,
+                enterpriseEmailAttempted,
+              },
               { headers },
             );
           }

@@ -189,7 +189,6 @@ export async function runProductionEmailWorker(
     rpc = createProductionEmailWorkerRpc(config),
     dispatchAuth = dispatchAuthEmailBatch,
     dispatchAccount = dispatchAccountNotifications,
-    dispatchEnterprise,
     send,
     now = Date.now,
   } = {},
@@ -204,15 +203,6 @@ export async function runProductionEmailWorker(
     return { claimed: false, attempted: 0 };
   let summary;
   try {
-    if (config.enterpriseStaging) {
-      if (!UUID.test(run.requestId ?? "") || typeof dispatchEnterprise !== "function")
-        fail("request_invalid");
-      return {
-        claimed: true,
-        attempted: 0,
-        enterpriseEmailAttempted: await dispatchEnterprise(config.resendKey, run.requestId),
-      };
-    }
     const scope = await rpc("kova_email_worker_scope", { p_run_id: run.runId });
     if (
       !scope ||

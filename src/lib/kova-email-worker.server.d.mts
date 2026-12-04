@@ -15,13 +15,7 @@ export function createProductionEmailWorkerRpc(
   fetcher?: typeof fetch,
 ): (name: string, args: Record<string, unknown>) => Promise<unknown>;
 export function runProductionEmailWorker(
-  run: { runId: string; issuedAt: string; requestId?: string },
+  run: { runId: string; issuedAt: string },
   config: EmailWorkerConfig,
   dependencies?: Record<string, unknown>,
-): Promise<{
-  claimed: boolean;
-  attempted: number;
-  auth?: unknown;
-  account?: unknown;
-  enterpriseEmailAttempted?: number;
-}>;
+): Promise<{ claimed: boolean; attempted: number; auth?: unknown; account?: unknown }>;

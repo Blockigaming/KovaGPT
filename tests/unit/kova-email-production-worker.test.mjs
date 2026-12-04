@@ -130,22 +130,6 @@ test("the staging Enterprise operator binds its origin, database and selected in
   assert.equal(worker.enterpriseStaging, true);
   assert.equal(worker.authEnabled, false);
   assert.equal(worker.accountEnabled, false);
-  const stageRun = { ...run, requestId };
-  const deps = dependencies();
-  const settled = await runProductionEmailWorker(stageRun, worker, {
-    ...deps,
-    dispatchEnterprise: async (key, receivedId) => {
-      assert.equal(key, config.RESEND_API_KEY);
-      assert.equal(receivedId, requestId);
-      deps.calls.push(["enterprise"]);
-      return 1;
-    },
-  });
-  assert.deepEqual(settled, { claimed: true, attempted: 0, enterpriseEmailAttempted: 1 });
-  assert.deepEqual(
-    deps.calls.map(([name]) => name),
-    ["kova_email_claim_worker_run", "enterprise", "kova_email_finish_worker_run"],
-  );
   const invoked = await invokeStagingEnterpriseEmailWorker({
     env: config,
     now: () => at,

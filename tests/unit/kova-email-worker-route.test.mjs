@@ -50,18 +50,9 @@ function fixture({
         if (!enabled) throw new Error("private config");
         return { publicOrigin, resendKey: "synthetic-resend-fixture", enterpriseStaging };
       },
-      runProductionEmailWorker: async (run, config, options) => {
+      runProductionEmailWorker: async (run) => {
         calls.push(run);
         if (failure) throw new Error("private-key-and-provider-content");
-        if (claimed && config.enterpriseStaging)
-          return {
-            claimed,
-            attempted: 0,
-            enterpriseEmailAttempted: await options.dispatchEnterprise(
-              config.resendKey,
-              run.requestId,
-            ),
-          };
         return { claimed, attempted, auth: null, account: null };
       },
     },
@@ -226,14 +217,26 @@ test("staging dispatch requires a signature for one exact Enterprise request and
   const accepted = await f.handle(request(scoped));
   assert.equal(accepted.status, 200);
   assert.equal((await accepted.json()).enterpriseEmailAttempted, 1);
+  assert.deepEqual(f.calls, []);
   assert.deepEqual(f.enterpriseCalls, [
     { key: "synthetic-resend-fixture", requestId: enterpriseRequestId },
   ]);
   assert.deepEqual(f.invitationCalls, []);
   assert.deepEqual(f.quoteCalls, []);
-  const replay = fixture({ publicOrigin: stagingOrigin, enterpriseStaging: true, claimed: false });
-  assert.equal((await replay.handle(request(scoped))).status, 200);
-  assert.deepEqual(replay.enterpriseCalls, []);
+  const replay = fixture({
+    publicOrigin: stagingOrigin,
+    enterpriseStaging: true,
+    enterpriseAttempted: 0,
+  });
+  const replayResult = await replay.handle(request(scoped));
+  assert.equal(replayResult.status, 200);
+  assert.deepEqual(await replayResult.json(), {
+    ok: true,
+    claimed: false,
+    attempted: 0,
+    enterpriseEmailAttempted: 0,
+  });
+  assert.deepEqual(replay.calls, []);
   assert.equal(
     (await fixture({ publicOrigin: stagingOrigin }).handle(request(scoped))).status,
     401,
