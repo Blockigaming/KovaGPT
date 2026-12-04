@@ -304,6 +304,9 @@ for (const theme of ["light", "dark"] as const) {
     });
     await expect(page.locator("#public-google-status")).toContainText("unavailable");
     await expect(page.locator("#public-github-status")).toContainText("unavailable on this site");
+    const enterpriseSignIn = page.getByRole("link", { name: "Sign in with Enterprise SSO" });
+    await expect(enterpriseSignIn).toHaveAttribute("href", "/enterprise-sso");
+    await expect(enterpriseSignIn).toHaveCSS("color", "rgb(237, 237, 237)");
     await expect(page).toHaveScreenshot(`account-entry-${theme}.png`, {
       animations: "disabled",
       caret: "hide",
