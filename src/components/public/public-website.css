@@ -532,8 +532,11 @@
   display: grid;
   grid-template-columns: minmax(170px, 1.2fr) minmax(0, 3.8fr);
   gap: 65px;
+  align-items: start;
 }
 .kova-footer-brand {
+  display: flex;
+  align-self: start;
   min-width: 0;
 }
 .kova-footer-brand .public-website-brand {
@@ -1570,5 +1573,22 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   .public-website[data-kova-account-entry] .public-home-launch {
     grid-column: 2;
     grid-row: 1;
+  }
+}
+
+/* Shared public branding: preserve the original asset and clip its dark-mode
+   background into a circle. Align the desktop wordmark with the Products row. */
+.dark :is(.kova-public-header, .public-website-header, .kova-public-footer) img.kova-logo {
+  border-radius: 50%;
+  background: #fff;
+}
+
+@media (min-width: 1024px) {
+  .kova-footer-brand .public-website-brand {
+    align-items: flex-start;
+    line-height: 24px;
+  }
+  .kova-footer-nav h2 {
+    line-height: 24px;
   }
 }

@@ -400,3 +400,7 @@ The owner approved the country directory on December 4, 2026. Preserve the 249 c
 ## Page 020 — Supported languages
 
 Owner approved the eight-language website preview on December 4, 2026. Use the canonical locale copy and supported locale paths; preserve the search, native-language names, pill selection, CSS gradient and right-to-left Arabic preview. Do not claim full application localization or guaranteed conversation-language support. Add the Resources footer link. Preserve all prior designs, add the missing country catalog section using the approved guidance, update the exact footer-link count for the intentional new links, and apply the formatter changes reported on Page 019. Hosted verification remains pending; no merge or deployment.
+
+## Shared public branding correction — December 4, 2026
+
+Apply to every public page, including previously approved pages and the homepage: keep the original KovaGPT logo, give its header and footer background a circular shape in dark mode, and align the desktop footer wordmark vertically with the Products heading. Preserve the existing light-mode branding and mobile disclosure behavior. Require complete top-to-bottom page captures, explicit header and footer captures, light and dark themes, mobile navigation and expanded footer states during owner review. These are shared layout corrections, not approval of Page 021. Hosted verification remains pending. No merge or deployment.

@@ -326,6 +326,32 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   await capture("email-link-native-handoff", email, "controlled-external-handoff");
 }
 
+async function assertSharedPublicBranding(page: Page, footer: Locator) {
+  const headerLogo = page
+    .locator(".kova-public-header, .public-website-header")
+    .locator('img[src="/kova-logo.png"]')
+    .first();
+  const footerLogo = footer.locator('img[src="/kova-logo.png"]');
+  await expect(headerLogo).toBeVisible();
+  await expect(footerLogo).toHaveCount(1);
+  await expect(footerLogo).toBeVisible();
+  const dark = await page.locator("html").evaluate((node) => node.classList.contains("dark"));
+  if (dark) {
+    await expect(headerLogo).toHaveCSS("border-radius", "50%");
+    await expect(footerLogo).toHaveCSS("border-radius", "50%");
+  }
+  if (page.viewportSize()!.width >= 1024) {
+    const wordmark = footer.locator(".kova-footer-brand .public-website-brand > span");
+    const products = footer.locator(".kova-footer-nav h2").first();
+    await expect(products).toContainText("Products");
+    const wordmarkBounds = (await wordmark.boundingBox())!;
+    const productsBounds = (await products.boundingBox())!;
+    const wordmarkCenter = wordmarkBounds.y + wordmarkBounds.height / 2;
+    const productsCenter = productsBounds.y + productsBounds.height / 2;
+    expect(Math.abs(wordmarkCenter - productsCenter)).toBeLessThanOrEqual(3);
+  }
+}
+
 async function assertPublicFooter(page: Page) {
   const footer = page.locator("[data-public-shell] > .kova-public-footer");
   await expect(footer).toHaveCount(1);
@@ -348,6 +374,7 @@ async function assertPublicFooter(page: Page) {
   const footerBounds = (await footer.boundingBox())!;
   expect(footerBounds.y).toBeGreaterThanOrEqual(mainBounds.y + mainBounds.height - 1);
   expect(footerBounds.height).toBeGreaterThan(0);
+  await assertSharedPublicBranding(page, footer);
   return footer;
 }
 
@@ -1780,6 +1807,7 @@ async function reviewHomepageFooter(page: Page, capture: Capture, mobile: boolea
   await home();
   const footer = page.locator(".kova-public-footer");
   const nav = footer.getByRole("navigation", { name: "Footer navigation" });
+  await assertSharedPublicBranding(page, footer);
   await capture("footer-default", footer, "actual-browser", "element");
   const groups = nav.locator(":scope > div");
   await expect(groups).toHaveCount(6);

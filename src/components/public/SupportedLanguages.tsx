@@ -137,8 +137,8 @@ export function SupportedLanguages() {
             <article>
               <h3>Conversations and translation</h3>
               <p>
-                Specify the language, audience and regional wording you prefer when chatting.
-                Review translations and important details for accuracy.
+                Specify the language, audience and regional wording you prefer when chatting. Review
+                translations and important details for accuracy.
               </p>
               <a href="/use-cases">Explore KovaGPT ↗</a>
             </article>
