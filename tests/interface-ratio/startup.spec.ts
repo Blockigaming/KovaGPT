@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { chatA, chatB, fixture, owner } from "../e2e/actual-app-fixture";
 import { dismissMobileSidebar, openComposerAddMenu, revealSidebar } from "../e2e/current-ui";
 import { waitForKovaHydration } from "../e2e/hydration";
+import { functionNames } from "../e2e/server-function-fixture";
 
 async function frame(shell: Locator) {
   const header = shell.locator(".kova-topbar:visible");
@@ -17,6 +18,47 @@ type HomeFrame = Awaited<ReturnType<typeof frame>>;
 
 const appShell = (page: Page) =>
   page.evaluate(() => document.documentElement.dataset.kovaSurface === "app");
+
+test("an in-flight analytics batch does not disrupt a narrow phone reload", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-320", "narrow phone reload");
+  await fixture(page, "dark", true, false, "plus", { preserveStorageOnReload: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const analyticsId = [...functionNames].find(([, name]) =>
+    name.startsWith("submitOperationalEvents_"),
+  )?.[0];
+  expect(analyticsId).toBeDefined();
+  let releaseBatch!: () => void;
+  const holdBatch = new Promise<void>((resolve) => (releaseBatch = resolve));
+  const analyticsRoute = `**/_serverFn/${analyticsId}`;
+  await page.route(analyticsRoute, async (route) => {
+    await holdBatch;
+    await route.fallback();
+  });
+  await page.addInitScript((path) => {
+    const originalFetch = window.fetch;
+    window.fetch = (input, init) => {
+      if (typeof input === "string" && new URL(input, location.href).pathname === path) {
+        sessionStorage.setItem("analytics-keepalive", String(init?.keepalive === true));
+      }
+      return originalFetch(input, init);
+    };
+  }, `/_serverFn/${analyticsId}`);
+  const batch = page.waitForRequest(analyticsRoute);
+  try {
+    await page.goto("/");
+    await batch;
+    await page.reload({ waitUntil: "load" });
+    releaseBatch();
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => sessionStorage.getItem("analytics-keepalive"))).toBe("true");
+    expect(errors).toEqual([]);
+  } finally {
+    releaseBatch();
+  }
+});
 
 function checkOpeningLayout(
   first: HomeFrame,
