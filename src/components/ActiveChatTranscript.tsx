@@ -18,6 +18,7 @@ import {
   createTranscriptReadingAnchorController,
   type TranscriptReadingAnchor,
 } from "@/lib/chat-reading-anchor";
+import { watchTranscriptControlPress } from "@/lib/chat-history-notice-press";
 
 type ReadingController = ReturnType<typeof createTranscriptReadingAnchorController>;
 export type TranscriptMessageRenderer = (
@@ -122,6 +123,7 @@ export function ActiveChatTranscript({
       isFollowingBottom: () => nearBottomRef.current,
       initialAnchor: remembered,
     });
+    const stopWatchingPress = watchTranscriptControlPress(element);
     const canRemember = () =>
       readingPositionsRef.current === positions && !lastConversation.current.temporary;
     readingAnchorControllerRef.current = controller;
@@ -138,6 +140,7 @@ export function ActiveChatTranscript({
         }
       }
       controller.dispose();
+      stopWatchingPress?.();
       if (readingAnchorControllerRef.current === controller)
         readingAnchorControllerRef.current = null;
     };

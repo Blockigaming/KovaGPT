@@ -49,7 +49,7 @@ const statusCode = ts.transpileModule(
 ).outputText;
 function notice(current, ownerId = "owner-a") {
   const dependencies = {
-    current,
+    displayed: current,
     EMPTY: state("local", null),
     subscribe: () => () => {},
     controls: new Map([[ownerId, {}]]),

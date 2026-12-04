@@ -567,6 +567,16 @@ for (const theme of ["light", "dark"] as const) {
         },
       ],
     });
+    // The transcript can become interactive before the independently loaded
+    // history notice is mounted. Complete that load during the held press.
+    let allowNotice!: () => void;
+    const deferredNotice = new Promise<void>((resolve) => {
+      allowNotice = resolve;
+    });
+    await page.route("**/assets/ChatWorkspaceControls-*.js", async (route) => {
+      await deferredNotice;
+      await route.fallback();
+    });
     await page.addInitScript((ownerId) => {
       const release = new Promise<void>((resolve) => {
         window.addEventListener("test:release-history-writer", () => resolve(), { once: true });
@@ -637,6 +647,11 @@ for (const theme of ["light", "dark"] as const) {
     const box = (await summary.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
+    const noticeLoaded = page.waitForResponse((response) =>
+      /\/assets\/ChatWorkspaceControls-[^/]+\.js$/u.test(new URL(response.url()).pathname),
+    );
+    allowNotice();
+    await (await noticeLoaded).finished();
     const sync = page.waitForResponse(
       (response) => new URL(response.url()).pathname === "/api/chat/history",
     );
@@ -648,11 +663,11 @@ for (const theme of ["light", "dark"] as const) {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
+    const saveChats = page.getByRole("button", { name: "Save existing chats to my account" });
+    await expect(saveChats).toHaveCount(0);
     await page.mouse.up();
     await expect(group).not.toHaveAttribute("open", "");
-    await expect(
-      page.getByRole("button", { name: "Save existing chats to my account" }),
-    ).toBeVisible();
+    await expect(saveChats).toBeVisible();
     await summary.click();
     await expect(group).toHaveAttribute("open", "");
     expect(

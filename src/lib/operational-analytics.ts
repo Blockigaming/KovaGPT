@@ -40,7 +40,7 @@ export function queueOperationalEvent(event: PlatformEvent) {
   timer = window.setTimeout(() => void flushOperationalEvents(), 1000);
 }
 
-export async function flushOperationalEvents() {
+async function flushOperationalEvents() {
   if (timer) window.clearTimeout(timer);
   timer = undefined;
   const events = queue.splice(0, 20);
