@@ -1,30 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PublicShell } from "@/components/public/PublicShell";
+import { EditorialArchive } from "@/components/public/EditorialArchive";
+import { editorialCategory, editorialPage } from "@/lib/editorial-drafts";
 
 export const Route = createFileRoute("/changelog")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    category: editorialCategory(search.category),
+    page: editorialPage(search.page),
+  }),
   head: () => ({
     meta: [
-      { title: "KovaGPT Changelog" },
+      { title: "What’s new at KovaGPT" },
       {
         name: "description",
-        content: "Follow product updates, fixes, and new features for KovaGPT.",
+        content: "Explore KovaGPT product updates, company stories, and editorial articles.",
       },
-      { property: "og:title", content: "KovaGPT Changelog" },
+      { property: "og:title", content: "What’s new at KovaGPT" },
       { property: "og:url", content: "https://kovagpt.com/changelog" },
     ],
     links: [{ rel: "canonical", href: "https://kovagpt.com/changelog" }],
   }),
-  component: () => (
-    <PublicShell>
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
-        <h1 className="text-4xl font-bold tracking-tight mb-3">KovaGPT Changelog</h1>
-        <p className="text-muted-foreground mb-8">
-          Follow product updates, fixes, and new features for KovaGPT.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          No major public updates have been posted yet.
-        </p>
-      </main>
-    </PublicShell>
-  ),
+  component: ChangelogPage,
 });
+
+function ChangelogPage() {
+  const { category, page } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <EditorialArchive
+      category={category}
+      page={page}
+      onCategory={(next) => {
+        void navigate({ search: { category: next, page: 1 }, resetScroll: false });
+      }}
+      onPage={(next) => {
+        void navigate({ search: { category, page: next } });
+      }}
+    />
+  );
+}

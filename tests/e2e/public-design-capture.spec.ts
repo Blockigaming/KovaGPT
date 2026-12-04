@@ -3590,3 +3590,94 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test("Page 017 article archive " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(180_000);
+      const folder = "artifacts/public-design/page-017/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/changelog");
+        const archive = page.locator("main.editorial-archive");
+        const cards = archive.locator(".editorial-card");
+        const pages = archive.getByRole("navigation", { name: "Article pages" });
+        const filters = archive.getByRole("group", { name: "Article categories" });
+        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        await expect(cards).toHaveCount(9);
+        await expect(archive.getByRole("heading", { level: 1 })).toHaveText("What’s new");
+        await expect(archive.getByRole("status")).toHaveText("100 articles");
+        for (const model of ["argon", "neon", "xenon"]) {
+          await expect(archive.locator('[data-cover-treatment="' + model + '"]')).toBeVisible();
+        }
+        const lock = archive.locator(".editorial-shackle");
+        await expect(lock).toBeVisible();
+        await expect(lock).toHaveCSS("animation-name", "none");
+        const grid = archive.locator(".editorial-grid");
+        const columns = await grid.evaluate((node) =>
+          getComputedStyle(node).gridTemplateColumns.split(" "),
+        );
+        expect(columns).toHaveLength(width === 1440 ? 3 : 1);
+        const seen = new Set<string>();
+        for (let index = 1; index <= 12; index++) {
+          await activate(pages.getByRole("button", { name: "Page " + index, exact: true }));
+          const currentPage = pages.getByRole("button", { name: "Page " + index, exact: true });
+          await expect(currentPage).toHaveAttribute("aria-current", "page");
+          await expect(cards).toHaveCount(index === 12 ? 1 : 9);
+          for (const card of await cards.all()) {
+            const href = (await card.getAttribute("href"))!;
+            expect(href).toMatch(/^\/changelog\/[a-z0-9-]+$/);
+            expect(seen.has(href)).toBe(false);
+            seen.add(href);
+          }
+          const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width + 1);
+          await page.screenshot({ path: folder + "/archive-" + index + ".png", fullPage: true });
+        }
+        expect(seen.size).toBe(100);
+        await expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
+        await activate(filters.getByRole("button", { name: "Models", exact: true }));
+        await expect(filters.getByRole("button", { name: "Models", exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        for (const card of await cards.all()) {
+          await expect(card.locator(".editorial-meta")).toContainText("Models");
+        }
+        await activate(filters.getByRole("button", { name: "All", exact: true }));
+        await expect(cards).toHaveCount(9);
+        const first = cards.first();
+        await first.focus();
+        await expect(first).toBeFocused();
+        await first.press("Enter");
+        await waitForKovaHydration(page);
+        await expect(page).toHaveURL(/\/changelog\/introducing-kovagpt$/);
+        await expect(archive.locator(".editorial-body p")).toHaveCount(3);
+        await expect(archive.locator(".editorial-meta")).toContainText("Unpublished draft");
+        await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+          "content",
+          "noindex, nofollow",
+        );
+        await page.screenshot({ path: folder + "/reader.png", fullPage: true });
+        await activate(archive.getByRole("link", { name: "Back to what’s new" }));
+        await expect(cards).toHaveCount(9);
+        await assertPublicFooter(page);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}

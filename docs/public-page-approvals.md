@@ -20,6 +20,7 @@ Single pull request: #806 (continuation of the restored website branch from #798
 | 014 — Download               | /download        | Approved                         | Pending — hosted checks         | Pending    |
 | 015 — Getting Started        | /getting-started | Approved                         | Pending — hosted checks         | Pending    |
 | 016 — Explore KovaGPT        | /use-cases       | Approved                         | Pending — hosted checks         | Pending    |
+| 017 — What's new             | /changelog       | Approved                         | Pending — hosted checks         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -380,3 +381,7 @@ The owner reviewed actual About and Features browser captures and requested thei
 ## Page 016 — Learn / Explore KovaGPT
 
 The owner approved the final split hero, with the existing copy and buttons on the left and two distinct prismatic glass artworks on the right on tablet/desktop. On phones hide both artworks and center all hero text and actions without retaining blank space. No confetti. Preserve the rounded example workflow panel, five categories, actual clipboard success and error handling, fourteen use-case links, filters and search, and shared branded header/footer. The approved standalone HTML and original WebP artwork are the source of the integration. Hosted functional evidence remains pending. The previous head passed public design captures but shared UI failed at 1024px with 200% root text; allow desktop navigation to wrap within its available grid track without weakening existing assertions. The independent WebKit sidebar touch-selection failure remains unresolved; no deployment or merge.
+
+## Page 017 — What's new
+
+The owner approved the final 100-article archive on December 4, 2026: three columns by three rows at desktop width, responsive tablet and phone grids, minimal rounded gradient covers, separated ARGON, NEON and XENON covers with large names, and the original privacy lock animation with reduced-motion support. Import the exact approved article bodies, titles, order and gradient values. Preserve the three previously published articles and all existing article destinations; the 100 new drafts have separate /changelog/{slug} routes and no invented publication dates. The standalone cover review is complete; do not expose owner review controls on the public page. Draft article pages use noindex and retain a visible draft label. Page approval is not release authorization. No external photographs, generated images, payments, merge or deployment. Prior preview reported 94 targeted browser checks; integrated checks are pending. The pre-existing independent WebKit Application Interface Fit failure remains separate.
