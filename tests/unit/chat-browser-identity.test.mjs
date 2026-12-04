@@ -59,3 +59,40 @@ test("the owner action accepts only an issued redirect identifier, never a clien
   assert.equal(parseCloudBrowserControl({ ...action, url: provider }), null);
   assert.equal(parseCloudBrowserControl({ ...action, redirectId: "invalid" }), null);
 });
+
+test("OIDC form_post returns only to the registered callback from the approved IdP and tab", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const page = {};
+  const scope = createBrowserIdentityScope(original);
+  const state = "example-rp-state-1234";
+  const callback = original + "/session/callback";
+  const target = new URL(provider + "/authorize");
+  target.search = new URLSearchParams({
+    response_mode: "form_post",
+    response_type: "code",
+    redirect_uri: callback,
+    state,
+  }).toString();
+  const fields = new URLSearchParams({ code: "fixture-code", state });
+  scope.stage({ id, sourceOrigin: original, target });
+  assert.equal(scope.takeFormPost(page, provider, callback, fields), false);
+  scope.approve(id, page);
+  assert.equal(scope.takeFormPost({}, provider, callback, fields), false);
+  assert.equal(scope.takeFormPost(page, original, callback, fields), false);
+  assert.equal(scope.takeFormPost(page, provider, callback + "?changed=1", fields), false);
+  assert.equal(scope.takeFormPost(page, provider, callback, new URLSearchParams()), false);
+  assert.equal(scope.takeFormPost(page, provider, callback, fields), true);
+  assert.equal(scope.takeFormPost(page, provider, callback, fields), false);
+
+  for (const invalid of [
+    { callback: original + "/session/callback", expired: true },
+    { callback: "https://different.example/callback", expired: false },
+  ]) {
+    const other = createBrowserIdentityScope(original);
+    target.searchParams.set("redirect_uri", invalid.callback);
+    other.stage({ id, sourceOrigin: original, target });
+    other.approve(id, page);
+    if (invalid.expired) t.mock.timers.tick(5 * 60_000);
+    assert.equal(other.takeFormPost(page, provider, invalid.callback, fields), false);
+  }
+});

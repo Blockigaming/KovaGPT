@@ -27,6 +27,7 @@ const staticTypes = new Set(["document", "stylesheet", "image", "font"]);
 const ownerTypes = new Set([...staticTypes, "script", "xhr", "fetch"]);
 
 /** Same-origin requests from the owner page may carry credentials in their body.
+ * The sole cross-origin POST is an approved, single-use OIDC code return.
  * The caller obtains this metadata from Chromium, never from a model/tool argument. */
 export function authorizeChatBrowserRequest(input: {
   lane: "initial" | "owner" | "reader";
@@ -41,6 +42,7 @@ export function authorizeChatBrowserRequest(input: {
   readNavigation?: string;
   headers: Record<string, string>;
   body: Buffer;
+  takeFormPost?: (fields: URLSearchParams) => boolean;
 }) {
   const url = new URL(input.url);
   const page = new URL(input.pageUrl);
@@ -57,6 +59,7 @@ export function authorizeChatBrowserRequest(input: {
     denied();
   const owner = input.lane === "owner";
   const write = !methods.has(input.method);
+  const crossOrigin = url.origin !== page.origin;
   if (!owner) {
     if (
       write ||
@@ -67,10 +70,42 @@ export function authorizeChatBrowserRequest(input: {
       denied();
   } else {
     if (!ownerTypes.has(input.resourceType) || (write && input.method !== "POST")) denied();
-    // Top-level GET navigation to an already reviewed identity origin is allowed.
-    // Scripts, images and requests can never export the current page's credentials.
-    if (url.origin !== page.origin && (!input.navigation || write)) denied();
-    if (write) {
+    if (crossOrigin && !input.navigation) denied();
+    if (write && crossOrigin) {
+      if (
+        input.privateInputPending ||
+        input.resourceType !== "document" ||
+        (input.headers.origin !== "null" && input.headers.origin !== page.origin) ||
+        !/^application\/x-www-form-urlencoded(?:;|$)/i.test(input.headers["content-type"] ?? "") ||
+        input.body.length > 8192
+      )
+        denied();
+      const fields = new URLSearchParams(input.body.toString("utf8"));
+      const code = fields.get("code");
+      const issuer = fields.get("iss");
+      if (issuer !== null) {
+        const issuerUrl = URL.parse(issuer);
+        if (
+          !issuerUrl ||
+          issuerUrl.origin !== page.origin ||
+          issuerUrl.username ||
+          issuerUrl.password ||
+          issuerUrl.search ||
+          issuerUrl.hash
+        )
+          denied();
+      }
+      if (
+        fields.getAll("code").length !== 1 ||
+        fields.getAll("state").length !== 1 ||
+        !code ||
+        !/^[\x21-\x7e]{1,4096}$/.test(code) ||
+        [...fields.keys()].some((key) => !["code", "state", "iss"].includes(key)) ||
+        fields.getAll("iss").length > 1 ||
+        !input.takeFormPost?.(fields)
+      )
+        denied();
+    } else if (write) {
       // Chromium sends Origin:null for an HTML form under no-referrer. The
       // browser-owned main-frame and page URL still bind this submission to
       // the exact target origin; never accept null-origin background requests.
@@ -102,7 +137,7 @@ export function authorizeChatBrowserRequest(input: {
         if (input.headers[name]) headers[name] = input.headers[name];
     }
     if (write) {
-      headers.origin = url.origin;
+      headers.origin = page.origin;
       headers["content-type"] = input.headers["content-type"];
     }
   }
@@ -244,6 +279,8 @@ export function createChatBrowserNetwork(options: {
         readNavigation: state.readNavigation,
         headers: await request.allHeaders(),
         body: request.postDataBuffer() ?? Buffer.alloc(0),
+        takeFormPost: (fields) =>
+          state.identity.takeFormPost(page, new URL(page.url()).origin, url.href, fields),
       });
       const assertAuthority = async () => {
         signal.throwIfAborted();
@@ -255,6 +292,7 @@ export function createChatBrowserNetwork(options: {
           live.identity.pending ||
           live.loading !== initial ||
           live.readNavigation !== readNavigation ||
+          (live.page !== undefined && live.page !== page) ||
           (owner &&
             (!live.takeover ||
               !live.privateAuth ||

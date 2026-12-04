@@ -41,11 +41,46 @@ export function reviewBrowserRedirect(input: {
   }
 }
 
+/** Capture only an authorization-code form_post return advertised by the
+ * original relying party before the owner approves navigation to its IdP. */
+function expectedFormPost(originalOrigin: string, redirect: PendingIdentityRedirect) {
+  if (redirect.sourceOrigin !== originalOrigin) return;
+  const params = redirect.target.searchParams;
+  const get = (name: string) => (params.getAll(name).length === 1 ? params.get(name) : null);
+  const target = get("redirect_uri");
+  const state = get("state");
+  if (
+    get("response_mode") !== "form_post" ||
+    get("response_type") !== "code" ||
+    !target ||
+    !state ||
+    !/^[\x21-\x7e]{16,1024}$/.test(state)
+  )
+    return;
+  try {
+    const callback = new URL(target);
+    if (
+      callback.origin === originalOrigin &&
+      !callback.username &&
+      !callback.password &&
+      !callback.hash &&
+      callback.href.length <= 4096
+    )
+      return { callback: callback.href, identityOrigin: redirect.target.origin, state };
+  } catch {
+    /* Incompatible authorization requests retain the normal redirect path. */
+  }
+}
+
 /** New origin authority exists only in this browser session and only after an
  * explicit approval bound to a server-created redirect ID. */
 export function createBrowserIdentityScope(originalOrigin: string) {
-  const approved = new Set([cloudBrowserOrigin(originalOrigin)]);
+  const origin = cloudBrowserOrigin(originalOrigin);
+  const approved = new Set([origin]);
   let pending: PendingIdentityRedirect | undefined;
+  let formPost:
+    | (NonNullable<ReturnType<typeof expectedFormPost>> & { page: object; expiresAt: number })
+    | undefined;
   return {
     get pending() {
       return pending;
@@ -71,14 +106,31 @@ export function createBrowserIdentityScope(originalOrigin: string) {
     summary() {
       return pending ? { id: pending.id, origin: pending.target.origin } : undefined;
     },
-    approve(id: string) {
+    approve(id: string, page?: object) {
       if (!pending || pending.id !== id || approved.size >= 20)
         throw new Error("cloud_browser_identity_changed");
+      const callback = page && expectedFormPost(origin, pending);
+      formPost =
+        callback && page ? { ...callback, page, expiresAt: Date.now() + 5 * 60_000 } : undefined;
       approved.add(pending.target.origin);
       pending = undefined;
     },
+    takeFormPost(page: object, sourceOrigin: string, destination: string, fields: URLSearchParams) {
+      if (
+        !formPost ||
+        formPost.page !== page ||
+        formPost.expiresAt <= Date.now() ||
+        formPost.identityOrigin !== sourceOrigin ||
+        formPost.callback !== destination ||
+        fields.get("state") !== formPost.state
+      )
+        return false;
+      formPost = undefined;
+      return true;
+    },
     clear() {
       pending = undefined;
+      formPost = undefined;
     },
   };
 }

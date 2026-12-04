@@ -1025,7 +1025,7 @@ async function controlLocalChatBrowser(
         try {
           assertCloudBrowserDestination(rules, pending.sourceOrigin);
           assertCloudBrowserDestination(rules, pending.target.href);
-          current.identity.approve(action.redirectId);
+          current.identity.approve(action.redirectId, page);
         } catch {
           throw chatBrowserFailure(
             "cloud_browser_site_denied",

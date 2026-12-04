@@ -254,3 +254,46 @@ test("a late owner response cannot cross into a renewed reader command or restor
   assert.equal(fulfilled, 0);
   assert.equal(aborted, 1);
 });
+
+test("the cross-origin authorization code return carries no password, bearer, or CSRF credentials", () => {
+  const request = {
+    ...base,
+    pageUrl: provider + "/authorize",
+    url: origin + "/session/callback",
+    navigation: true,
+    resourceType: "document",
+    privateInputPending: false,
+    headers: {
+      ...base.headers,
+      origin: "null",
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: Buffer.from("code=opaque-code&state=registered-state"),
+    takeFormPost: () => true,
+  };
+  const result = authorizeChatBrowserRequest(request);
+  assert.equal(result.allowWrites, true);
+  assert.equal(result.headers.origin, provider);
+  assert.equal(result.headers.authorization, undefined);
+  assert.equal(result.headers["x-csrf-token"], undefined);
+  assert.equal(result.bodyBase64, request.body.toString("base64"));
+  for (const patch of [
+    { takeFormPost: undefined },
+    { takeFormPost: () => false },
+    { privateInputPending: true },
+    { navigation: false, resourceType: "fetch" },
+    { mainFrame: false },
+    { lane: "reader", readNavigation: request.url },
+    { body: Buffer.from("code=opaque-code&state=registered-state&password=credential") },
+    { body: Buffer.from("code=first&code=second&state=registered-state") },
+    { body: Buffer.from("code=opaque-code&state=first&state=second") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&iss=https://other.example") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&iss=not-a-url") },
+    {
+      body: Buffer.from(
+        "code=opaque-code&state=registered-state&iss=https://identity-provider.net/?secret=1",
+      ),
+    },
+  ])
+    assert.throws(() => authorizeChatBrowserRequest({ ...request, ...patch }), /request_denied/);
+});

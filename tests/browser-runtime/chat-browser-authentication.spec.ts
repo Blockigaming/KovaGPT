@@ -407,3 +407,78 @@ test("private browser has no direct HTTP or WebRTC egress even with an unmodifie
     await new Promise<void>((resolve) => socket.close(() => resolve()));
   }
 });
+
+test("owner-approved OIDC form_post returns to the original same-session application", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "The private network backstop uses Chromium CDP");
+  const callback = origin + "/session/callback";
+  const stateToken = "opaque-fixture-state-1234";
+  const authorization = new URL(provider + "/authorize");
+  authorization.search = new URLSearchParams({
+    response_type: "code",
+    response_mode: "form_post",
+    redirect_uri: callback,
+    state: stateToken,
+  }).toString();
+  let callbacks = 0;
+  const current = await fixture(browser, (request) => {
+    const url = new URL(request.url);
+    if (url.origin === origin && url.pathname === "/login")
+      return response(`<a href="${authorization.href.replaceAll("&", "&amp;")}">Sign in</a>`);
+    if (url.origin === provider && url.pathname === "/authorize")
+      return response(`
+        <form method="post" action="${callback}">
+          <input type="hidden" name="code" value="single-use-code">
+          <input type="hidden" name="state" value="${stateToken}">
+          <button>Continue to application</button>
+        </form>`);
+    if (url.href === callback) {
+      expect(request.method).toBe("POST");
+      expect(request.headers.origin).toBe(provider);
+      expect(request.headers.authorization).toBeUndefined();
+      expect(
+        Object.fromEntries(
+          new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString()),
+        ),
+      ).toEqual({ code: "single-use-code", state: stateToken });
+      callbacks++;
+      return response(
+        "",
+        {
+          location: "/account",
+          "set-cookie": "rp_session=bound; Path=/; Secure; HttpOnly; SameSite=Lax",
+        },
+        303,
+      );
+    }
+    if (url.origin === origin && url.pathname === "/account") {
+      expect(request.headers.cookie).toContain("rp_session=bound");
+      return response("<h1>Signed in</h1>");
+    }
+    throw new Error("unexpected fixture route");
+  });
+  try {
+    const { page, state } = current;
+    await page.goto(origin + "/login");
+    await current.owner();
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect.poll(() => state.identity.summary()?.origin).toBe(provider);
+    expect(current.requests.some((request) => request.url.startsWith(provider))).toBe(false);
+    const pending = state.identity.pending!;
+    state.identity.approve(pending.id, page);
+    await page.goto(pending.target.href);
+    await page.getByRole("button", { name: "Continue to application" }).click();
+    await expect(page).toHaveURL(origin + "/account");
+    await expect(page.getByRole("heading", { name: "Signed in" })).toBeVisible();
+    expect(callbacks).toBe(1);
+    // Replay from the same provider page is blocked before reaching the broker.
+    await page.goto(authorization.href);
+    await page.getByRole("button", { name: "Continue to application" }).click();
+    expect(page.url()).toBe(authorization.href);
+    expect(callbacks).toBe(1);
+  } finally {
+    await current.context.close();
+  }
+});
