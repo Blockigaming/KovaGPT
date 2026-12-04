@@ -8,6 +8,7 @@ import {
 } from "../../src/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
+  observeChatBrowserPopup,
   privateBrowserInput,
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
@@ -697,6 +698,104 @@ test("a reviewed SAML POST returns to the same private browser session only once
     await page.getByRole("button", { name: "Finish sign-in" }).click();
     expect(callbacks).toBe(1);
     expect(page.url()).toBe(provider + "/retry");
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("an owner can review a script-opened sign-in in the same sandboxed tab", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Owner popup review uses Chromium CDP");
+  const callback = new URL("/callback", origin);
+  const stateToken = "browser-popup-fixture-state";
+  const authorization = new URL("/authorize", provider);
+  authorization.search = new URLSearchParams({
+    response_type: "code",
+    redirect_uri: callback.href,
+    client_id: "fixture",
+    state: stateToken,
+  }).toString();
+  callback.search = new URLSearchParams({ code: "fixture-code", state: stateToken }).toString();
+  const current = await fixture(browser, (request) => {
+    const url = new URL(request.url);
+    if (url.href === `${origin}/login`)
+      return response(
+        `
+        <button id="sign-in">Sign in</button><button id="other">Other window</button>
+        <script>
+          document.querySelector('#sign-in').onclick=()=>window.open(${JSON.stringify(authorization.href)}, 'sign-in');
+          document.querySelector('#other').onclick=()=>window.open('${provider}/unrelated', '_blank');
+        </script>
+      `,
+        { "set-cookie": "login_state=bound; Path=/; Secure; HttpOnly; SameSite=Lax" },
+      );
+    if (url.href === authorization.href) return response("", { location: callback.href }, 302);
+    if (url.href === callback.href) {
+      expect(request.headers.cookie).toContain("login_state=bound");
+      return response("<h1>Private account</h1>", {
+        "set-cookie": "account=private; Path=/; Secure; HttpOnly; SameSite=Lax",
+      });
+    }
+    throw new Error("unexpected fixture destination");
+  });
+  try {
+    const { page, state, context } = current;
+    await page.goto(`${origin}/login`);
+    await current.owner();
+    const reviewed: string[] = [];
+    const review = (url: string) => {
+      const candidate = URL.parse(url);
+      if (!candidate || !state.identity.canStagePopupLink(origin, candidate)) return;
+      reviewed.push(candidate.href);
+      state.identity.stage({ id: randomUUID(), sourceOrigin: origin, target: candidate });
+    };
+    const probe = await context.newCDPSession(page);
+    await observeChatBrowserPopup(
+      page,
+      async () => {
+        await probe.send("Runtime.evaluate", {
+          expression: `window.open(${JSON.stringify(authorization.href)}, '_blank')`,
+        });
+      },
+      review,
+    );
+    await probe.detach();
+    expect(reviewed).toEqual([]);
+    await observeChatBrowserPopup(
+      page,
+      () => page.getByRole("button", { name: "Other window" }).click(),
+      review,
+    );
+    expect(reviewed).toEqual([]);
+    await observeChatBrowserPopup(
+      page,
+      () => page.getByRole("button", { name: "Sign in" }).press("Enter"),
+      review,
+    );
+    expect(reviewed).toEqual([authorization.href]);
+    expect(state.identity.pending?.target.href).toBe(authorization.href);
+    state.identity.clear();
+    await observeChatBrowserPopup(
+      page,
+      () => page.getByRole("button", { name: "Sign in" }).click(),
+      review,
+    );
+    expect(reviewed).toEqual([authorization.href, authorization.href]);
+    expect(state.identity.pending?.target.href).toBe(authorization.href);
+    expect(context.pages()).toEqual([page]);
+    expect(current.requests.filter(({ url }) => url.startsWith(provider))).toHaveLength(0);
+    expect(state.identity.allows(provider)).toBe(false);
+
+    state.identity.approve(state.identity.pending!.id, page);
+    await page.goto(authorization.href, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Private account" })).toBeVisible();
+    expect(page.url()).toBe(callback.href);
+    expect((await context.cookies(origin)).find(({ name }) => name === "account")?.value).toBe(
+      "private",
+    );
+    expect(context.pages()).toEqual([page]);
   } finally {
     await current.context.close();
   }

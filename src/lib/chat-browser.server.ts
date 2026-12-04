@@ -31,6 +31,7 @@ import {
 import { browserIdentityLink, createBrowserIdentityScope } from "@/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
+  observeChatBrowserPopup,
   privateBrowserInput,
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
@@ -907,14 +908,28 @@ async function controlLocalChatBrowser(
     throw chatBrowserFailure("cloud_browser_not_in_control", "Take over the browser first.", 409);
   current.busy = true;
   let page = current.page;
-  async function reviewPopupLink(point: { x: number; y: number } | null) {
-    if (!current.privateAuth || current.privateInputPending) return false;
-    const href = await page.evaluate(browserIdentityLink, point);
-    const target = href ? URL.parse(href) : null;
-    const sourceOrigin = new URL(page.url()).origin;
-    if (!target || !current.identity.canStagePopupLink(sourceOrigin, target)) return false;
-    current.identity.stage({ id: randomUUID(), sourceOrigin, target });
-    return true;
+  async function activateOwnerPage(
+    point: { x: number; y: number } | null,
+    activate: () => Promise<void>,
+  ) {
+    if (!current.privateAuth || current.privateInputPending) return activate();
+    const source = page.url();
+    const sourceOrigin = new URL(source).origin;
+    const stage = (href: string | null) => {
+      if (
+        current.identity.pending ||
+        current.privateInputPending ||
+        current.controls.signal.aborted ||
+        page.url() !== source
+      )
+        return false;
+      const target = href ? URL.parse(href) : null;
+      if (!target || !current.identity.canStagePopupLink(sourceOrigin, target)) return false;
+      current.identity.stage({ id: randomUUID(), sourceOrigin, target });
+      return true;
+    };
+    if (stage(await page.evaluate(browserIdentityLink, point))) return;
+    await observeChatBrowserPopup(page, activate, stage);
   }
   async function enterPrivateSignIn() {
     if (current.privateAuth) return;
@@ -1186,14 +1201,12 @@ async function controlLocalChatBrowser(
         )
           return frame ?? null;
         if (action.kind === "click") {
-          // Native popups remain disabled. A recognized authorization link
-          // can request owner review and finish in the controlled tab.
-          if (!(await reviewPopupLink({ x: action.x, y: action.y }))) {
+          await activateOwnerPage({ x: action.x, y: action.y }, async () => {
             await page.mouse.click(action.x, action.y);
             await page
               .waitForLoadState("domcontentloaded", { timeout: 3500 })
               .catch(() => undefined);
-          }
+          });
         } else {
           await page.mouse.move(action.x, action.y);
           await page.mouse.wheel(action.deltaX, action.deltaY);
@@ -1213,14 +1226,14 @@ async function controlLocalChatBrowser(
         }
         await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
-        const enter = action.key === "Enter";
-        if (!enter || !(await reviewPopupLink(null))) {
-          await page.keyboard.press(action.key);
-          if (enter)
+        if (action.key === "Enter")
+          await activateOwnerPage(null, async () => {
+            await page.keyboard.press(action.key);
             await page
               .waitForLoadState("domcontentloaded", { timeout: 3500 })
               .catch(() => undefined);
-        }
+          });
+        else await page.keyboard.press(action.key);
       }
     }
     if (action.kind !== "frame" && action.kind !== "scroll" && action.kind !== "input")

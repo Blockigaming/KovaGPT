@@ -171,6 +171,15 @@ test("a SAML return requires the original consumer URL, reviewed IdP, exact tab 
 
   const page = {};
   const scope = createBrowserIdentityScope(original);
+  assert.equal(scope.canStagePopupLink(original, target), true);
+  assert.equal(scope.canStagePopupLink(provider, target), false);
+  assert.equal(
+    scope.canStagePopupLink(
+      original,
+      newTarget(requestXml.replace(escapedCallback, provider + "/acs")),
+    ),
+    false,
+  );
   scope.stage({ id, sourceOrigin: original, target });
   assert.equal(scope.takeFormPost(page, provider, callback, response), false);
   scope.approve(id, page);

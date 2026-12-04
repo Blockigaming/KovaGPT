@@ -257,7 +257,7 @@ export async function sealChatBrowserNetwork(page: Page) {
   if (sealedPages.has(page)) return;
   const cdp = await page.context().newCDPSession(page);
   try {
-    await cdp.send("Network.enable");
+    await Promise.all([cdp.send("Network.enable"), cdp.send("Page.enable")]);
     await cdp.send("Network.emulateNetworkConditions", {
       offline: true,
       latency: 0,
@@ -270,6 +270,25 @@ export async function sealChatBrowserNetwork(page: Page) {
   } catch (error) {
     await cdp.detach().catch(() => undefined);
     throw error;
+  }
+}
+
+/** The sandbox blocks the popup itself. Chromium still reports the attempted
+ * URL on this tab's CDP session, without running a new tab or making a request. */
+export async function observeChatBrowserPopup(
+  page: Page,
+  activate: () => Promise<void>,
+  review: (url: string) => void,
+) {
+  const cdp = sealedPages.get(page);
+  const opened = ({ url, userGesture }: { url: string; userGesture: boolean }) => {
+    if (userGesture && url.length <= 4096) review(url);
+  };
+  cdp?.on("Page.windowOpen", opened);
+  try {
+    await activate();
+  } finally {
+    cdp?.off("Page.windowOpen", opened);
   }
 }
 

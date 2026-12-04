@@ -133,16 +133,25 @@ export function createBrowserIdentityScope(originalOrigin: string) {
       );
     },
     canStagePopupLink(sourceOrigin: string, target: URL) {
-      const callback = authorizationCodeReturn(origin, { id: "", sourceOrigin, target });
-      return Boolean(
-        callback &&
-        reviewBrowserRedirect({
+      if (
+        pending ||
+        !approved.has(sourceOrigin) ||
+        (!approved.has(target.origin) && approved.size >= 20) ||
+        !reviewBrowserRedirect({
           source: sourceOrigin,
           location: target.href,
           status: 302,
           method: "GET",
           ownerAuth: true,
-        }) &&
+        })
+      )
+        return false;
+      const redirect = { id: "", sourceOrigin, target };
+      if (target.searchParams.has("SAMLRequest"))
+        return expectedFormPost(origin, redirect)?.kind === "saml";
+      const callback = authorizationCodeReturn(origin, redirect);
+      return Boolean(
+        callback &&
         ["query", "form_post"].includes(callback.mode) &&
         target.searchParams.getAll("client_id").length === 1 &&
         target.searchParams.get("client_id"),
