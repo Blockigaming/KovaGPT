@@ -28,7 +28,10 @@ import {
   visibleBrowserPageText,
   type BrowserLinkGrant,
 } from "@/lib/chat-browser-resume";
-import { createBrowserIdentityScope } from "@/lib/chat-browser-identity";
+import {
+  browserIdentityLinkAtPoint,
+  createBrowserIdentityScope,
+} from "@/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
   privateBrowserInput,
@@ -1177,8 +1180,22 @@ async function controlLocalChatBrowser(
         )
           return frame ?? null;
         if (action.kind === "click") {
-          await page.mouse.click(action.x, action.y);
-          await page.waitForLoadState("domcontentloaded", { timeout: 3500 }).catch(() => undefined);
+          // Recognized OAuth links targeting a new window can finish privately in
+          // the controlled tab. Leave native popup creation disabled.
+          const href =
+            current.privateAuth && !current.privateInputPending
+              ? await page.evaluate(browserIdentityLinkAtPoint, { x: action.x, y: action.y })
+              : null;
+          const target = href ? URL.parse(href) : null;
+          const sourceOrigin = new URL(page.url()).origin;
+          if (target && current.identity.canStagePopupLink(sourceOrigin, target)) {
+            current.identity.stage({ id: randomUUID(), sourceOrigin, target });
+          } else {
+            await page.mouse.click(action.x, action.y);
+            await page
+              .waitForLoadState("domcontentloaded", { timeout: 3500 })
+              .catch(() => undefined);
+          }
         } else {
           await page.mouse.move(action.x, action.y);
           await page.mouse.wheel(action.deltaX, action.deltaY);

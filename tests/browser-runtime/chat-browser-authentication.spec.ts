@@ -1,7 +1,10 @@
 import { createSocket } from "node:dgram";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { createBrowserIdentityScope } from "../../src/lib/chat-browser-identity";
+import {
+  browserIdentityLinkAtPoint,
+  createBrowserIdentityScope,
+} from "../../src/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
   restrictChatBrowserTransports,
@@ -414,24 +417,34 @@ test("owner-approved OIDC form_post returns to the original same-session applica
 }) => {
   test.skip(browserName !== "chromium", "The private network backstop uses Chromium CDP");
   const callback = origin + "/session/callback";
-  const stateToken = "opaque-fixture-state-1234";
-  const authorization = new URL(provider + "/authorize");
-  authorization.search = new URLSearchParams({
-    response_type: "code",
-    response_mode: "form_post",
-    redirect_uri: callback,
-    state: stateToken,
-  }).toString();
+  const stateToken = (attempt: number) => `opaque-fixture-state-${attempt}000`;
+  const authorization = (attempt: number) => {
+    const url = new URL(provider + "/authorize");
+    url.search = new URLSearchParams({
+      response_type: "code",
+      response_mode: "form_post",
+      client_id: "fixture-application",
+      redirect_uri: callback,
+      state: stateToken(attempt),
+    }).toString();
+    return url.href;
+  };
+  const repeatLogin = origin + "/login?attempt=2";
+  const popupLogin = origin + "/login?attempt=3";
   let callbacks = 0;
   const current = await fixture(browser, (request) => {
     const url = new URL(request.url);
-    if (url.origin === origin && url.pathname === "/login")
-      return response(`<a href="${authorization.href.replaceAll("&", "&amp;")}">Sign in</a>`);
-    if (url.origin === provider && url.pathname === "/authorize")
+    if (url.origin === origin && url.pathname === "/login") {
+      const popup = url.href === popupLogin;
+      const attempt = Number(url.searchParams.get("attempt") ?? "1");
+      const href = authorization(attempt).replaceAll("&", "&amp;");
+      return response(`<a href="${href}"${popup ? ' target="_blank"' : ""}>Sign in</a>`);
+    }
+    if (url.origin === provider && ["/authorize", "/replay"].includes(url.pathname))
       return response(`
         <form method="post" action="${callback}">
           <input type="hidden" name="code" value="single-use-code">
-          <input type="hidden" name="state" value="${stateToken}">
+          <input type="hidden" name="state" value="${url.searchParams.get("state") ?? stateToken(1)}">
           <button>Continue to application</button>
         </form>`);
     if (url.href === callback) {
@@ -442,7 +455,7 @@ test("owner-approved OIDC form_post returns to the original same-session applica
         Object.fromEntries(
           new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString()),
         ),
-      ).toEqual({ code: "single-use-code", state: stateToken });
+      ).toEqual({ code: "single-use-code", state: stateToken(callbacks + 1) });
       callbacks++;
       return response(
         "",
@@ -474,10 +487,44 @@ test("owner-approved OIDC form_post returns to the original same-session applica
     await expect(page.getByRole("heading", { name: "Signed in" })).toBeVisible();
     expect(callbacks).toBe(1);
     // Replay from the same provider page is blocked before reaching the broker.
-    await page.goto(authorization.href);
+    await page.goto(provider + "/replay");
     await page.getByRole("button", { name: "Continue to application" }).click();
-    expect(page.url()).toBe(authorization.href);
+    expect(page.url()).toBe(provider + "/replay");
     expect(callbacks).toBe(1);
+
+    await page.goto(repeatLogin);
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect.poll(() => state.identity.summary()?.origin).toBe(provider);
+    expect(page.url()).toBe(repeatLogin);
+    expect(current.requests.some((request) => request.url === authorization(2))).toBe(false);
+    const retry = state.identity.pending!;
+    state.identity.approve(retry.id, page);
+    await page.goto(retry.target.href);
+    await page.getByRole("button", { name: "Continue to application" }).click();
+    await expect(page).toHaveURL(origin + "/account");
+    expect(callbacks).toBe(2);
+
+    // A link requesting a popup can use the controlled tab, even though this
+    // IdP origin was already approved.
+    await page.goto(popupLogin);
+    const bounds = await page.getByRole("link", { name: "Sign in" }).boundingBox();
+    expect(bounds).not.toBeNull();
+    const href = await page.evaluate(browserIdentityLinkAtPoint, {
+      x: bounds!.x + bounds!.width / 2,
+      y: bounds!.y + bounds!.height / 2,
+    });
+    const target = new URL(href!);
+    expect(target.href).toBe(authorization(3));
+    expect(state.identity.canStagePopupLink(origin, target)).toBe(true);
+    expect(state.identity.requiresFormPostReview(origin, target, page)).toBe(true);
+    const redirectId = randomUUID();
+    state.identity.stage({ id: redirectId, sourceOrigin: origin, target });
+    state.identity.approve(redirectId, page);
+    await page.goto(target.href);
+    await page.getByRole("button", { name: "Continue to application" }).click();
+    await expect(page).toHaveURL(origin + "/account");
+    expect(callbacks).toBe(3);
+    expect(current.context.pages()).toEqual([page]);
   } finally {
     await current.context.close();
   }

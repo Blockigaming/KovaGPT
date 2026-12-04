@@ -96,3 +96,39 @@ test("OIDC form_post returns only to the registered callback from the approved I
     assert.equal(other.takeFormPost(page, provider, invalid.callback, fields), false);
   }
 });
+
+test("popup links can continue only as recognized HTTPS authorization requests to the original site", () => {
+  const scope = createBrowserIdentityScope(original);
+  const target = new URL(provider + "/authorize");
+  target.search = new URLSearchParams({
+    response_type: "code",
+    client_id: "rp-client",
+    redirect_uri: original + "/callback",
+    state: "bound-state-fixture",
+  }).toString();
+  assert.equal(scope.canStagePopupLink(original, target), true);
+  assert.equal(scope.canStagePopupLink(provider, target), false);
+  for (const modify of [
+    (url) => {
+      url.protocol = "http:";
+    },
+    (url) => {
+      url.hostname = "127.0.0.1";
+    },
+    (url) => {
+      url.username = "unexpected";
+    },
+    (url) => url.searchParams.set("redirect_uri", provider + "/callback"),
+    (url) => url.searchParams.set("response_mode", "web_message"),
+    (url) => {
+      url.searchParams.append("response_mode", "form_post");
+      url.searchParams.append("response_mode", "query");
+    },
+    (url) => url.searchParams.append("response_mode", ""),
+    (url) => url.searchParams.delete("client_id"),
+  ]) {
+    const candidate = new URL(target);
+    modify(candidate);
+    assert.equal(scope.canStagePopupLink(original, candidate), false);
+  }
+});

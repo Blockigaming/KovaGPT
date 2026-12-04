@@ -249,19 +249,21 @@ export function createChatBrowserNetwork(options: {
       const url = new URL(request.url());
       const owner = !state.loading && !state.readNavigation && state.takeover && state.privateAuth;
       if (state.identity.pending || (url.origin !== state.origin && !owner)) denied();
-      if (!state.identity.allows(url.origin)) {
+      const sourceOrigin = new URL(page.url()).origin;
+      const reviewNavigation =
+        owner &&
+        state.busy &&
+        navigation &&
+        mainFrame &&
+        request.method() === "GET" &&
+        !state.privateInputPending;
+      if (
+        !state.identity.allows(url.origin) ||
+        (reviewNavigation && state.identity.requiresFormPostReview(sourceOrigin, url, page))
+      ) {
         // JS location changes and ordinary identity links have the same review
         // boundary as HTTP redirects. No unapproved request is dispatched.
-        const sourceOrigin = new URL(page.url()).origin;
-        if (
-          owner &&
-          state.busy &&
-          !state.privateInputPending &&
-          navigation &&
-          mainFrame &&
-          request.method() === "GET" &&
-          state.identity.allows(sourceOrigin)
-        )
+        if (reviewNavigation && state.identity.allows(sourceOrigin))
           state.identity.stage({ id: randomUUID(), sourceOrigin, target: url });
         denied();
       }
@@ -349,7 +351,10 @@ export function createChatBrowserNetwork(options: {
         // follow later redirects without interception. JS auth uses same-origin
         // JSON responses and a reviewed top-level navigation instead.
         if (!navigation || !mainFrame) denied();
-        if (!state.identity.allows(target.origin)) {
+        if (
+          !state.identity.allows(target.origin) ||
+          (owner && state.identity.requiresFormPostReview(url.origin, target, page))
+        ) {
           state.identity.stage({ id: randomUUID(), sourceOrigin: url.origin, target });
           await route.fulfill({
             status: 200,
