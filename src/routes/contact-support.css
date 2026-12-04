@@ -260,10 +260,13 @@
 }
 
 /* Owner review: borderless Support surfaces, including hover and loading. */
-[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] :is(.kova-support-topic, .kova-support-answer, .kova-support-empty, .kova-support-contact, .kova-support-search, button, a[href^="mailto:"]),
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"]
+  :is(.kova-support-topic, .kova-support-answer, .kova-support-empty, .kova-support-contact, .kova-support-search, button, a[href^="mailto:"]),
 [data-kova-support-route-loading] :is([data-support-loading-topic], .kova-support-loading-search) {
   border-color: transparent !important;
 }
-[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] .kova-support-topic:hover:not(:focus-visible) {
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"]
+  .kova-support-topic:hover:not(:focus-visible) {
   box-shadow: none;
 }
