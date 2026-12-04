@@ -416,13 +416,11 @@ export function createChatBrowserNetwork(options: {
         return;
       }
       if (result.status < 200 || result.status >= 300) {
-        // The owner's private sign-in and approved cross-origin POST return
-        // need ordinary 4xx responses to render the site's sign-in error.
-        const authorizationReturn =
-          navigation && request.method() === "POST" && url.origin !== sourceOrigin;
+        // Private POSTs, including reviewed OIDC returns, can render 4xx
+        // validation pages without clearing the pending credential protection.
         if (
           !owner ||
-          (navigation && !authorizationReturn) ||
+          (navigation && !authorized.allowWrites) ||
           result.status < 400 ||
           result.status > 499
         )

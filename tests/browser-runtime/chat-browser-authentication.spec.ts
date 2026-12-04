@@ -324,6 +324,67 @@ test("owner JS sign-in reviews an IdP, keeps its cookies private, and resumes au
   }
 });
 
+test("an owner can retry a rejected HTML sign-in and keep both authenticated cookies", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Browserbase and the private network backstop use Chromium CDP",
+  );
+  const form =
+    '<form method="post" action="/session"><label>Password<input name="password" type="password"></label><button>Sign in</button></form>';
+  const current = await fixture(browser, (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/login" && request.method === "GET") return response(form);
+    if (pathname === "/session" && request.method === "POST") {
+      const fields = new URLSearchParams(Buffer.from(request.bodyBase64, "base64").toString());
+      if (fields.get("password") === "incorrect")
+        return response(`<p role="alert">Try again</p>${form}`, {}, 401);
+      expect(fields.get("password")).toBe("fixture-password");
+      return response(
+        "",
+        {
+          location: "/account",
+          "set-cookie": [
+            "session=verified; Path=/; Secure; HttpOnly; SameSite=Lax",
+            "device=bound; Path=/; Secure; HttpOnly; SameSite=Lax",
+          ].join("\n"),
+        },
+        303,
+      );
+    }
+    if (pathname === "/account" && request.method === "GET") {
+      expect(request.headers.cookie).toContain("session=verified");
+      expect(request.headers.cookie).toContain("device=bound");
+      return response("<main><h1>Signed in</h1></main>");
+    }
+    throw new Error("unexpected fixture destination");
+  });
+  try {
+    const { page, state } = current;
+    await page.goto(origin + "/login");
+    await current.owner();
+    const password = page.getByLabel("Password");
+    const submit = page.getByRole("button", { name: "Sign in" });
+    await password.fill("incorrect");
+    state.privateInputPending = true;
+    await submit.click();
+    await expect(page.getByRole("alert")).toHaveText("Try again");
+    await expect(password).toHaveValue("");
+    expect(state.privateInputPending).toBe(true);
+    await password.fill("fixture-password");
+    await submit.click();
+    await expect(page.getByRole("heading", { name: "Signed in" })).toBeVisible();
+    expect(state.privateInputPending).toBe(false);
+    expect(current.requests.some((request) => request.url.includes("fixture-password"))).toBe(
+      false,
+    );
+  } finally {
+    await current.context.close();
+  }
+});
+
 test("every redirect hop is intercepted; POST replay, unapproved origins and revoked rules never dispatch", async ({
   browser,
   browserName,
