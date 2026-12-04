@@ -1181,22 +1181,6 @@ const resourcePages = [
     [link("Connections", "/connections"), link("Changelog", "/changelog")],
     { indexable: false },
   ),
-  page(
-    "/contact",
-    "Contact KovaGPT",
-    "Choose the existing support channel for account, product, or billing questions.",
-    [
-      section(
-        "Support",
-        "Email support@kovagpt.com with a brief description, affected page, and any visible error reference. Keep passwords, API keys, session tokens, and full card details out of the message.",
-      ),
-      section(
-        "Organization inquiries",
-        "Describe your workflow, expected users, and access requirements. Business seat setup uses the existing workspace billing flow when configured. Enterprise requires a custom agreement.",
-      ),
-    ],
-    [link("Support details", "/contact-support"), link("Billing help", "/help/billing")],
-  ),
 ];
 
 const developerPages = [
