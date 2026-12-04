@@ -433,14 +433,56 @@ export function ChatHistorySyncRuntime() {
 
 export function ChatHistorySyncStatus() {
   const { user } = useUser();
-  const state = useSyncExternalStore(
+  const liveState = useSyncExternalStore(
     subscribe,
     () => current,
     () => EMPTY,
   );
+  const [heldState, setHeldState] = useState<ChatHistoryPresentation | null>(null);
+  const state = heldState?.ownerId === user?.id && heldState ? heldState : liveState;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setBusy(false);
+    setHeldState(null);
+    const ownerId = user?.id;
+    if (!ownerId) return;
+    let pressedPointer: number | null = null;
+    let releaseFrame = 0;
+    // This notice sits above the transcript. A late sync result must not move
+    // a transcript control between its native pointer press and click.
+    const hold = (event: PointerEvent) => {
+      if (
+        !event.isPrimary ||
+        event.button !== 0 ||
+        !(event.target instanceof Element) ||
+        !event.target.closest(
+          "[data-chat-transcript] :is(button, summary, a[href], input, select, textarea, [role=button], [role=slider])",
+        )
+      )
+        return;
+      cancelAnimationFrame(releaseFrame);
+      pressedPointer = event.pointerId;
+      setHeldState(current.ownerId === ownerId ? current : { ...EMPTY, ownerId });
+    };
+    const release = () => {
+      pressedPointer = null;
+      cancelAnimationFrame(releaseFrame);
+      releaseFrame = requestAnimationFrame(() => setHeldState(null));
+    };
+    const releasePointer = (event: PointerEvent) => {
+      if (event.pointerId === pressedPointer) release();
+    };
+    window.addEventListener("pointerdown", hold, true);
+    window.addEventListener("pointerup", releasePointer, true);
+    window.addEventListener("pointercancel", releasePointer, true);
+    window.addEventListener("blur", release);
+    return () => {
+      cancelAnimationFrame(releaseFrame);
+      window.removeEventListener("pointerdown", hold, true);
+      window.removeEventListener("pointerup", releasePointer, true);
+      window.removeEventListener("pointercancel", releasePointer, true);
+      window.removeEventListener("blur", release);
+    };
   }, [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
   if (!user || state.ownerId !== user.id) return null;

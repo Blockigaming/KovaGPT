@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { fixture } from "../e2e/actual-app-fixture";
+import { fixture, owner } from "../e2e/actual-app-fixture";
 import { waitForCommittedChat } from "../e2e/chat-history-commit";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { revealSidebar, usesSidebarDrawer } from "../e2e/current-ui";
@@ -541,6 +541,12 @@ for (const theme of ["light", "dark"] as const) {
         },
       ],
     });
+    await page.addInitScript((ownerId) => {
+      const release = new Promise<void>((resolve) => {
+        window.addEventListener("test:release-history-writer", () => resolve(), { once: true });
+      });
+      void navigator.locks.request(`kova-chat-history:${ownerId}`, () => release);
+    }, owner);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const ready = page.locator('.kova-assistant-message .kova-file-card[data-state="ready"]');
@@ -598,9 +604,30 @@ for (const theme of ["light", "dark"] as const) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
-    await group.locator("summary").click();
+    // A history prompt arriving between press and release must not move the
+    // disclosure away from the pointer before the native click completes.
+    const summary = group.locator("summary");
+    await summary.scrollIntoViewIfNeeded();
+    const box = (await summary.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const sync = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/chat/history",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("test:release-history-writer")));
+    await (await sync).finished();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await page.mouse.up();
     await expect(group).not.toHaveAttribute("open", "");
-    await group.locator("summary").click();
+    await expect(
+      page.getByRole("button", { name: "Save existing chats to my account" }),
+    ).toBeVisible();
+    await summary.click();
     await expect(group).toHaveAttribute("open", "");
     expect(
       await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth),
