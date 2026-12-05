@@ -267,7 +267,7 @@ function PricingPage() {
         </section>
       </main>
 
-      <EnterpriseContactDialog open={enterpriseOpen} onOpenChange={setEnterpriseOpen} />
+      <EnterpriseContactDialog open={enterpriseOpen} onOpenChange={setEnterpriseOpen} layout="pricing" />
     </PublicShell>
   );
 }
