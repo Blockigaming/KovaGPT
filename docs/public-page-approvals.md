@@ -433,3 +433,7 @@ The owner explicitly reapproved the Privacy Policy design on December 5, 2026, a
 ## Restarted review — Page 005 reapproved
 
 The owner explicitly reapproved the Terms of Service design on December 5, 2026, after the review of candidate cb09217. Page 005 is reapproved for design only. Existing terms remain unchanged; tablet, legal accuracy and production verification remain outstanding. Page 006 (Refund Policy) is now the active review; Pages 007–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 006 reapproved
+
+The owner explicitly reapproved the Refund Policy design on December 5, 2026, after reviewing the browser evidence from cb09217. Page 006 is reapproved for design only. Existing refund policy text remains unchanged; tablet, legal accuracy and production verification remain outstanding. Page 007 (Legal and policies) is now the active review; Pages 008–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
