@@ -596,3 +596,49 @@
 .pricing-review :is(h2, h3, h4, .pricing-price-value, .pricing-seat-box strong) {
   letter-spacing: normal;
 }
+
+/* Pricing-only mobile dialog: readable title, full-width copy, and reachable actions. */
+@media (max-width: 767px) {
+  [data-pricing-enterprise-dialog] {
+    padding: 20px;
+    gap: 14px;
+    border-color: transparent;
+  }
+
+  [data-pricing-enterprise-dialog] > div:has(> [data-slot="dialog-title"]) {
+    padding-inline-end: 0;
+    flex-shrink: 0;
+  }
+
+  [data-pricing-enterprise-dialog] [data-slot="dialog-title"] {
+    padding-inline-end: 32px;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  [data-pricing-enterprise-dialog] form {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  [data-pricing-enterprise-dialog] textarea {
+    min-height: 88px;
+    height: 88px;
+    resize: vertical;
+  }
+
+  [data-pricing-enterprise-dialog] form > div:last-child {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  [data-pricing-enterprise-dialog] form > div:last-child > button {
+    min-height: 44px;
+    padding-inline: 12px;
+    flex: 1 1 auto;
+  }
+}
