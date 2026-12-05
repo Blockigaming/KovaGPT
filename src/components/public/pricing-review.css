@@ -8,6 +8,7 @@
   margin-inline: auto;
   padding: 56px 0 80px;
   font-family: var(--font-ui);
+  letter-spacing: normal;
   color: var(--foreground);
 }
 .pricing-review .pricing-intro {
@@ -30,8 +31,8 @@
   font-family: var(--font-ui);
   font-size: clamp(44px, 5vw, 68px);
   font-weight: 400;
-  line-height: 1.06;
-  letter-spacing: -0.05em;
+  line-height: 1.16;
+  letter-spacing: normal;
 }
 .pricing-review .pricing-intro > p:last-of-type {
   max-width: 570px;
@@ -74,13 +75,13 @@
   font-size: 25px;
   line-height: 1.25;
   font-weight: 500;
-  letter-spacing: -0.035em;
+  letter-spacing: normal;
 }
 .pricing-review .pricing-price-value {
   font-size: 48px;
-  line-height: 1;
+  line-height: 1.15;
   font-weight: 400;
-  letter-spacing: -0.055em;
+  letter-spacing: normal;
 }
 .kova-pricing-page.pricing-review .kova-plan-card > ul {
   padding: 0;
@@ -125,8 +126,8 @@
 .pricing-review :is(#plan-comparison-title, #pricing-faq-title) {
   font-size: 36px;
   font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
+  line-height: 1.25;
+  letter-spacing: normal;
 }
 .pricing-review .public-table-scroll {
   background: var(--muted);
@@ -205,7 +206,7 @@
   font-size: 30px;
   font-weight: 400;
   line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: normal;
 }
 .pricing-review .pricing-organization-card :is(p, li) {
   font-size: 14px;
@@ -237,7 +238,7 @@
 .pricing-review .pricing-seat-box strong {
   font-size: 29px;
   font-weight: 400;
-  letter-spacing: -0.04em;
+  letter-spacing: normal;
 }
 .pricing-review :is(button, a, summary):focus-visible {
   outline: 2px solid var(--ring);
@@ -246,6 +247,15 @@
 @media (max-width: 1023px) {
   .kova-pricing-page.pricing-review {
     width: calc(100% - 32px);
+  }
+  .pricing-review .pricing-plan-grid,
+  .pricing-review .pricing-organization-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kova-pricing-page.pricing-review .kova-plan-card {
+    grid-row: auto;
+    grid-template-rows: none;
+    height: auto;
   }
 }
 @media (max-width: 767px) {
@@ -256,8 +266,8 @@
     gap: 12px;
   }
   .pricing-review .pricing-intro #pricing-title {
-    font-size: 38px;
-    letter-spacing: -0.045em;
+    font-size: clamp(32px, 9.7vw, 38px);
+    letter-spacing: normal;
   }
   .pricing-review .pricing-intro > p:last-of-type {
     max-width: 320px;
@@ -294,9 +304,23 @@
     padding: 15px 14px;
     background: var(--muted);
   }
+  .pricing-review .public-phone-plan-row dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
   .pricing-review .public-phone-plan-row dl > div {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
     padding: 0;
     background: transparent;
+  }
+  .pricing-review .public-phone-plan-row dd {
+    margin: 0;
+    overflow-wrap: break-word;
   }
   .pricing-review :is(.pricing-faq-grid, .pricing-organization-grid) {
     grid-template-columns: minmax(0, 1fr);
@@ -318,6 +342,17 @@
   }
   .pricing-review .pricing-seat-box strong {
     font-size: 25px;
+  }
+  .kova-pricing-page.pricing-review .kova-plan-card :is(p, li),
+  .pricing-review .pricing-organization-card :is(p, li) {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+}
+
+@media (max-width: 479px) {
+  .pricing-review .pricing-seat-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -420,7 +455,7 @@
   margin-block-end: 10px;
   font-size: 18px;
   font-weight: 500;
-  letter-spacing: -0.015em;
+  letter-spacing: normal;
 }
 .pricing-review .pricing-detail-table {
   padding: 7px 20px;
@@ -511,8 +546,8 @@
     background: transparent;
   }
   .pricing-review .pricing-detail-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
     padding: 14px;
     border: 0;
     border-radius: 14px;
@@ -529,8 +564,15 @@
   }
   .pricing-review .pricing-detail-row > div {
     padding: 0;
-    font-size: 12px;
-    line-height: 1.45;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: break-word;
+  }
+  .pricing-review .pricing-detail-feature > [role="cell"] {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
   }
   .pricing-review .pricing-detail-row > div:first-child {
     grid-column: 1 / -1;
@@ -539,13 +581,18 @@
   }
   .pricing-review .pricing-detail-phone-label {
     display: block;
-    margin-block-end: 3px;
+    margin: 0;
     color: var(--foreground);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 500;
   }
   .pricing-review .pricing-detail-note {
     margin-block-start: 16px;
     font-size: 12px;
   }
+}
+
+/* Keep the normal reading rhythm even where shared utilities tighten headings. */
+.pricing-review :is(h2, h3, h4, .pricing-price-value, .pricing-seat-box strong) {
+  letter-spacing: normal;
 }
