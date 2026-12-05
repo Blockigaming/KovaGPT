@@ -3006,7 +3006,9 @@ for (const theme of ["light", "dark"] as const) {
         };
         const checkTextLayout = async () => {
           const text = await main
-            .locator("h1, h2, h3, h4, p, li, summary, dt, dd, .pricing-price-value, .pricing-seat-box strong")
+            .locator(
+              "h1, h2, h3, h4, p, li, summary, dt, dd, .pricing-price-value, .pricing-seat-box strong",
+            )
             .evaluateAll(async (nodes) => {
               await document.fonts.ready;
               return nodes
