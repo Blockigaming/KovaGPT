@@ -25,9 +25,11 @@ type InquiryStatus = "idle" | "sending" | "accepted" | "rejected" | "uncertain";
 export function EnterpriseContactDialog({
   open,
   onOpenChange,
+  layout,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  layout?: "pricing";
 }) {
   const openerRef = useRef<HTMLElement | null>(null);
   const [company, setCompany] = useState("");
@@ -127,6 +129,7 @@ export function EnterpriseContactDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-w-xl rounded-[28px] border-border/70 p-7 shadow-2xl"
+        data-pricing-enterprise-dialog={layout === "pricing" ? "" : undefined}
         onOpenAutoFocus={() => {
           openerRef.current =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
