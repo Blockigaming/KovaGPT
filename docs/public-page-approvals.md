@@ -445,3 +445,7 @@ On December 5, 2026, the owner approved the desktop legal guidance layout and th
 ## Restarted review — Page 008 reapproved
 
 On December 5, 2026, the owner explicitly reapproved the KovaGPT homepage design following review of desktop and phone light/dark browser evidence from 8aafbe8, including the available homepage interaction gallery. Page 008 is reapproved for design only. Live authentication, payment, email delivery, tablet, and production verification remain independent release gates. The subsequent Page 007 summary refinement is still subject to its own fresh browser verification. Page 009 (About KovaGPT, /about) is now the active review; Pages 010–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 009 reapproved
+
+On December 5, 2026, the owner explicitly reapproved the About KovaGPT design following the desktop and phone light/dark browser review from 8aafbe8. Page 009 is reapproved for design only. Tablet, remaining interaction evidence, and production verification remain independent release gates. Page 010 (Product overview, /overview) is now the active review; Pages 011–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
