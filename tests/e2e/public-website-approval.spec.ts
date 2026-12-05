@@ -54,9 +54,19 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
   await page.screenshot({ path: `${evidence}/desktop-hero.png` });
   await page.screenshot({ path: `${evidence}/desktop-full.png`, fullPage: true });
   await page.locator(".public-plans").screenshot({ path: `${evidence}/pricing-individual.png` });
-  await page.getByRole("button", { name: "Team and Enterprise", exact: true }).click();
-  await expect(page.locator(".public-business-plans")).toBeVisible();
-  await expect(page.locator(".public-plan-badge")).toHaveText(["Coming soon", "Coming soon"]);
+  await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+  const workplacePlans = page.locator(".public-business-plans");
+  await expect(workplacePlans).toBeVisible();
+  await expect(
+    workplacePlans.getByRole("heading", { name: "Business", exact: true }),
+  ).toBeVisible();
+  await expect(workplacePlans.getByRole("link", { name: "Get Business" })).toHaveAttribute(
+    "href",
+    "/team",
+  );
+  await expect(workplacePlans).toContainText("$20");
+  await expect(workplacePlans).toContainText("$100–$10,000");
+  await expect(workplacePlans).toContainText("do not roll over");
   await page
     .locator(".public-plans")
     .screenshot({ path: `${evidence}/pricing-team-enterprise.png` });
@@ -240,6 +250,118 @@ test("collect exact guest visual baselines for review", async ({ browser }, test
         scale: "css",
       });
       await context.close();
+    }
+  }
+});
+
+test("refund policy preserves working section navigation and billing support links", async ({
+  browser,
+}) => {
+  for (const width of [390, 1440]) {
+    for (const theme of ["light", "dark"] as const) {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height: 900 },
+        colorScheme: theme,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await page.goto("/refund");
+        await waitForKovaHydration(page);
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { level: 1, name: "Refund Policy" })).toBeVisible();
+        await expect(main.locator("[data-legal-section]")).toHaveCount(3);
+        const contents = main.locator(width === 390 ? ".legal-toc-mobile" : ".legal-toc-aside");
+        if (width === 390) await contents.locator("summary").click();
+        await contents.getByRole("link", { name: "Cancel subscription" }).click();
+        await expect(page).toHaveURL(/#cancel-subscription$/);
+        await expect(main.locator("#cancel-subscription")).toBeInViewport();
+        if (width === 390) await expect(contents).not.toHaveAttribute("open", "");
+        await expect(main.locator('a[href="mailto:support@kovagpt.com"]')).toHaveCount(2);
+        await expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+          "href",
+          "/privacy",
+        );
+        await expect(main.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+          "href",
+          "/terms",
+        );
+        await main.getByRole("link", { name: "Back to top" }).click();
+        await expect(page).toHaveURL(/#main-content$/);
+        await expect(main.getByRole("heading", { level: 1 })).toBeInViewport();
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});
+
+test("legal directory searches real policy entries and navigates to their documents", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  for (const width of [390, 1440]) {
+    for (const theme of ["light", "dark"] as const) {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height: 900 },
+        colorScheme: theme,
+      });
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await page.goto("/legal");
+        await waitForKovaHydration(page);
+        const main = page.getByRole("main");
+        await expect(
+          main.getByRole("heading", { level: 1, name: "Legal and policies" }),
+        ).toBeVisible();
+        await expect(main.getByRole("status")).toHaveText("9 results");
+        await expect(main.locator(".kova-legal-directory-link")).toHaveCount(9);
+        const published = main.locator('[aria-labelledby="published-policies"]');
+        for (const path of ["/terms", "/privacy", "/refund"]) {
+          await expect(published.locator('a[href="' + path + '"]')).toHaveCount(1);
+        }
+        const hrefs = await main
+          .locator(".kova-legal-directory-link")
+          .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+        for (const href of hrefs) {
+          const response = await context.request.get(href);
+          expect(response.ok(), href).toBe(true);
+          expect(await response.text(), href).not.toContain("This page isn’t available");
+        }
+        const search = main.getByRole("searchbox", { name: "Search policies" });
+        await search.fill("refund");
+        await expect(main.getByRole("status")).toHaveText("1 result");
+        await expect(main.locator(".kova-legal-directory-link")).toHaveCount(1);
+        await search.press("Escape");
+        await expect(search).toHaveValue("");
+        await expect(main.getByRole("status")).toHaveText("9 results");
+        await search.fill("no-matching-policy-xyz");
+        await expect(main.getByRole("heading", { name: "No matching policies" })).toBeVisible();
+        await main.getByRole("button", { name: "Clear search", exact: true }).click();
+        await expect(search).toBeFocused();
+        await expect(main.getByRole("status")).toHaveText("9 results");
+        await search.fill("privacy");
+        await main.getByRole("button", { name: "Clear policy search" }).click();
+        await expect(search).toHaveValue("");
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        ).toBe(true);
+        await published.locator('a[href="/refund"]').click();
+        await expect(page).toHaveURL(/\/refund$/);
+        await expect(page.getByRole("heading", { level: 1, name: "Refund Policy" })).toBeVisible();
+        await page.goto("/legal");
+        await waitForKovaHydration(page);
+        await page.getByRole("main").locator('a[href="/contact-support"]').click();
+        await expect(page).toHaveURL(/\/contact-support$/);
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
     }
   }
 });

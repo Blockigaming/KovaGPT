@@ -2,6 +2,7 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicDetailPageView, PublicPageView } from "@/components/public/PublicSite";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import { ReviewWorkspace } from "@/components/public/ReviewWorkspace";
+import { EditorialArticle } from "@/components/public/EditorialArchive";
 import { PUBLIC_WEBSITE_PAGE_BY_PATH } from "@/lib/public-website-catalog.mjs";
 import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
 export const Route = createFileRoute("/$section/$articleSlug")({
@@ -28,6 +29,11 @@ export const Route = createFileRoute("/$section/$articleSlug")({
       "api/changelog": "/changelog",
     };
     if (aliases[key]) throw redirect({ to: aliases[key] as never, replace: true });
+    if (params.section === "changelog") {
+      const { EDITORIAL_DRAFT_BY_SLUG } = await import("@/lib/editorial-drafts");
+      const item = EDITORIAL_DRAFT_BY_SLUG.get(params.articleSlug);
+      if (item) return { kind: "editorial" as const, item };
+    }
     const { PUBLICATION_BY_KEY } = await import("@/lib/publications");
     const publication = PUBLICATION_BY_KEY.get(key);
     if (publication) return { kind: "publication" as const, item: publication };
@@ -74,7 +80,7 @@ export const Route = createFileRoute("/$section/$articleSlug")({
   head: ({ loaderData: data }) =>
     data?.kind === "website"
       ? websitePageHead(data.item)
-      : data?.kind === "review"
+      : data?.kind === "review" || data?.kind === "editorial"
         ? {
             meta: [
               { title: `${data.item.title} | KovaGPT` },
@@ -115,6 +121,7 @@ function Article() {
   if (data.kind === "website") return <PublicWebsiteArticle item={data.item} />;
   if (data.kind === "review") return <ReviewWorkspace key={data.item.slug} page={data.item} />;
   if (data.kind === "detail") return <PublicDetailPageView item={data.item} />;
+  if (data.kind === "editorial") return <EditorialArticle item={data.item} />;
   const item = data.item;
   return (
     <PublicPageView

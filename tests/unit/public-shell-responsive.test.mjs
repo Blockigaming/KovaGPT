@@ -21,7 +21,7 @@ function fixture(initialPath = "/features") {
       Link: "Link",
       useRouterState: ({ select }) => select({ location: { pathname } }),
     },
-    "lucide-react": { Menu: "Menu", X: "X" },
+    "lucide-react": { Menu: "Menu", X: "X", ChevronDown: "ChevronDown" },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
     "@/lib/drawer-navigation-focus": { requestDrawerNavigationFocus: () => true },
   };
@@ -98,7 +98,7 @@ test("public header wraps without losing navigation destinations or bounded cont
   const links = elements(desktop, (node) => node.type === "Link");
   assert.deepEqual(
     links.map((node) => node.props.to),
-    ["/overview", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
+    ["/about", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
   );
   for (const link of links) {
     assert.ok(text(link).trim());
@@ -172,7 +172,12 @@ test("footer columns adapt to available text width while preserving legal and he
   const nav = elements(tree, (node) => node.props["aria-label"] === "Footer navigation")[0];
   includesClasses(nav, ["kova-footer-nav"]);
   const links = elements(nav, (node) => node.type === "Link");
-  assert.equal(links.length, 60);
+  assert.equal(links.length, 61);
+  const expected = publicCatalog.PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links);
+  assert.deepEqual(
+    links.map((link) => ({ label: text(link).trim(), to: link.props.to })),
+    expected,
+  );
   for (const link of links) {
     assert.ok(text(link).trim());
     includesClasses(link, ["min-h-11"]);
@@ -180,7 +185,8 @@ test("footer columns adapt to available text width while preserving legal and he
   const paths = new Set(links.map((node) => node.props.to));
   for (const required of [
     "/help",
-    "/help/contact",
+    "/contact-support",
+    "/legal",
     "/privacy",
     "/terms",
     "/security",
@@ -191,4 +197,78 @@ test("footer columns adapt to available text width while preserving legal and he
   const current = links.filter((node) => node.props["aria-current"] === "page");
   assert.equal(current.length, 1);
   assert.equal(current[0].props.to, "/help");
+});
+
+test("advertising destinations retain the borderless desktop treatment and current links", () => {
+  const destinations = [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/business",
+    "/pricing",
+    "/download",
+    "/review",
+  ];
+  for (const pathname of destinations) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-marketing-header"], "true");
+    const desktop = elements(tree, (node) =>
+      node.props.className?.includes("kova-public-desktop-links"),
+    )[0];
+    const selected = elements(desktop, (node) => node.props["data-current-section"] === "true");
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].props.to, pathname);
+  }
+  for (const pathname of [
+    "/help",
+    "/contact-support",
+    "/status",
+    "/privacy",
+    "/terms",
+    "/refund",
+    "/legal",
+  ]) {
+    assert.equal(fixture(pathname).header().props["data-marketing-header"], undefined);
+  }
+});
+
+test("product overview retains the marketing header without marking About current", () => {
+  const tree = fixture("/overview").header();
+  assert.equal(tree.props["data-marketing-header"], "true");
+  const about = elements(tree, (node) => node.type === "Link" && node.props.to === "/about")[0];
+  assert.equal(about.props["aria-current"], undefined);
+  assert.equal(about.props["data-current-section"], undefined);
+});
+
+test("every public header uses the shared logo and compact mobile launch control", () => {
+  for (const pathname of [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/getting-started",
+    "/pricing",
+    "/download",
+    "/help",
+    "/contact-support",
+    "/privacy",
+    "/developers",
+    "/legal/acceptable-use",
+    "/blog/ai-market-research-guide",
+  ]) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-public-header-layout"], "edge", pathname);
+    assert.equal(tree.props["data-compact-launch"], "true", pathname);
+    const logo = elements(tree, (node) => node.type === "NovaLogo")[0];
+    assert.ok(logo, pathname);
+    includesClasses(logo, ["h-6", "w-6"]);
+  }
+  const css = readFileSync("src/components/public/spec400-public.css", "utf8");
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] > nav:first-child\s*\{[^}]*max-width: none/,
+  );
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] \.kova-public-launch\s*\{[^}]*justify-self: end/,
+  );
 });

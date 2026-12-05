@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
+import { RouteLoading } from "@/components/RouteLoading";
 
 const AccountWelcome = lazy(() => import("./AccountWelcome"));
 function SessionLoading({ pathname = "/" }: { pathname?: string }) {
@@ -50,9 +51,13 @@ export function AppAccountGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { isLoaded, isSignedIn } = useUser();
   if (!requiresAppAccount(pathname) || (isLoaded && isSignedIn)) return children;
+  // The auth authority dialog already owns the visible home startup shell.
+  // Keep the protected subtree neutral until that dialog resolves; otherwise
+  // two copies of the startup composer are mounted during initial auth.
   if (!isLoaded) return <SessionLoading pathname={pathname} />;
+  const fallback = <SessionLoading pathname={pathname} />;
   return (
-    <Suspense fallback={<SessionLoading pathname={pathname} />}>
+    <Suspense fallback={pathname === "/" ? <RouteLoading pathname={pathname} /> : fallback}>
       <AccountWelcome pending={false} />
     </Suspense>
   );

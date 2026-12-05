@@ -1,0 +1,458 @@
+/* Features alone: use the approved About editorial system, not article styling. */
+[data-public-shell] .public-features {
+  background: var(--background);
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .feature-artwork {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.9;
+  object-fit: cover;
+  border-radius: 20px;
+  background: var(--muted);
+}
+[data-public-shell] .public-features .about-vision .feature-artwork {
+  aspect-ratio: 1.5;
+}
+[data-public-shell] .public-features .about-statement .feature-artwork {
+  aspect-ratio: 2.9;
+  border-radius: 0;
+}
+[data-public-shell] .public-features .feature-directory {
+  scroll-margin-top: calc(var(--kova-public-header-height, 64px) + 24px);
+}
+[data-public-shell] .public-features .feature-directory-description {
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 17px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-features .feature-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 360px);
+  min-height: 52px;
+  border-radius: 999px;
+  padding-inline: 18px 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-features .feature-search:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[data-public-shell] .public-features .feature-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+}
+[data-public-shell] .public-features .feature-search input::-webkit-search-cancel-button {
+  display: none;
+}
+[data-public-shell] .public-features .feature-search input::placeholder {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-features .feature-search > svg {
+  flex: 0 0 auto;
+}
+[data-public-shell] .public-features .feature-search button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+[data-public-shell] .public-features .feature-search button:hover {
+  background: var(--background);
+}
+[data-public-shell] .public-features .feature-count {
+  margin-block: 24px 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+[data-public-shell] .public-features .feature-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px 32px;
+}
+[data-public-shell] .public-features .feature-group {
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .feature-empty {
+  min-width: 0;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 20px;
+  border: 0;
+  background: var(--muted);
+  color: var(--foreground);
+}
+[data-public-shell] .public-features .feature-group:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+[data-public-shell] .public-features .feature-group:last-child:nth-child(odd) .feature-entries {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-public-shell] .public-features .feature-entries {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+[data-public-shell] .public-features .feature-entry {
+  display: flex;
+  min-width: 0;
+  min-height: 72px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  padding: 16px 18px;
+  color: var(--foreground);
+  background: var(--muted);
+  text-decoration: none;
+}
+[data-public-shell] .public-features .feature-entry strong {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+[data-public-shell] .public-features .feature-entry span,
+[data-public-shell] .public-features .feature-empty p {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-features .feature-entry span {
+  max-inline-size: 465px;
+}
+[data-public-shell] .public-features .feature-entry:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--muted));
+}
+[data-public-shell] .public-features .feature-empty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-features .feature-groups,
+  [data-public-shell] .public-features .feature-group:last-child:nth-child(odd) .feature-entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-public-shell] .public-features .feature-groups {
+    gap: 28px;
+  }
+  [data-public-shell] .public-features .feature-search {
+    width: 100%;
+  }
+  [data-public-shell] .public-features .about-statement .feature-artwork {
+    aspect-ratio: 1.9;
+  }
+  [data-public-shell] .public-features .about-structure .feature-artwork {
+    grid-row: 2;
+  }
+}
+
+/* Keep paired desktop columns aligned even as font metrics or text wrapping vary. */
+@media (min-width: 768px) {
+  [data-public-shell] .public-features .feature-group:not([aria-label="Access and control"]) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-public-shell]
+    .public-features
+    .feature-group:not([aria-label="Access and control"])
+    .feature-entries {
+    flex: 1;
+  }
+}
+
+/* About-style interaction feedback, confined to the selected Features design. */
+[data-public-shell] .public-features .feature-entry:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .public-features .feature-entry:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+[data-public-shell] .public-features .feature-entry:active {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--muted));
+}
+
+@keyframes kova-features-editorial-enter {
+  from {
+    opacity: 0.9;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-public-shell] .public-features .feature-entry,
+  [data-public-shell] .public-features .feature-search button {
+    transition: background-color 150ms ease;
+  }
+  [data-public-shell] .public-features .about-intro > :is(h1, p) {
+    animation: kova-features-editorial-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @supports (animation-timeline: view()) {
+    [data-public-shell] .public-features .feature-artwork {
+      animation: kova-features-editorial-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+
+/* Interactions inside the selected editorial layout, not a new showcase. */
+[data-public-shell] .public-features .feature-story-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+  min-width: 0;
+}
+[data-public-shell] .public-features .feature-story-tabs,
+[data-public-shell] .public-features .feature-category-rail {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+  padding: 4px;
+}
+[data-public-shell] .public-features .feature-story-tabs {
+  flex: 0 1 auto;
+}
+[data-public-shell] .public-features .feature-category-rail {
+  margin-block: 24px 0;
+  max-width: 100%;
+}
+[data-public-shell] .public-features :is(.feature-story-nav, .feature-category-rail) button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+[data-public-shell] .public-features .feature-category-rail button {
+  background: var(--muted);
+}
+[data-public-shell]
+  .public-features
+  :is(.feature-story-nav, .feature-category-rail)
+  button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-public-shell] .public-features .feature-story-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0 !important;
+}
+[data-public-shell] .public-features .feature-story-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+[data-public-shell] .public-features .feature-story-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+[data-public-shell] .public-features .feature-story-caption a {
+  color: var(--foreground);
+  text-underline-offset: 4px;
+}
+[data-public-shell] .public-features .feature-story-art {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+[data-public-shell] .public-features .feature-story-art:active {
+  cursor: grabbing;
+}
+@keyframes kova-feature-chapter-next {
+  from {
+    opacity: 0.75;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes kova-feature-chapter-prev {
+  from {
+    opacity: 0.75;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-public-shell] .public-features .feature-story-content[data-direction="forward"] {
+    animation: kova-feature-chapter-next 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  [data-public-shell] .public-features .feature-story-content[data-direction="backward"] {
+    animation: kova-feature-chapter-prev 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  [data-public-shell] .public-features .feature-story-art {
+    transition: object-position 500ms ease;
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-features .feature-story-nav {
+    gap: 4px;
+    margin-top: 20px;
+  }
+  [data-public-shell] .public-features .feature-story-tabs,
+  [data-public-shell] .public-features .feature-category-rail {
+    gap: 4px;
+  }
+  [data-public-shell] .public-features :is(.feature-story-tabs, .feature-category-rail) button {
+    padding-inline: 12px;
+  }
+}
+
+/* Scroll position drives these effects in both directions; no scroll interception. */
+@keyframes kova-features-art-reveal {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    clip-path: inset(8% 24% 0 0 round 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0 round 20px);
+  }
+}
+@keyframes kova-features-art-reverse {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    clip-path: inset(8% 0 0 24% round 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0 round 20px);
+  }
+}
+@keyframes kova-features-statement-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(32px);
+    clip-path: inset(0 35% 0 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0);
+  }
+}
+@keyframes kova-features-copy-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes kova-features-card-reveal {
+  from {
+    opacity: 0.68;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-public-shell] .public-features :is(.feature-story-nav, .feature-category-rail) button {
+  touch-action: manipulation;
+}
+[data-public-shell] .public-features .about-statement {
+  overflow-anchor: none;
+  overflow: clip;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-public-shell] .public-features .feature-artwork {
+      animation: kova-features-art-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell] .public-features .about-structure .feature-artwork {
+      animation-name: kova-features-art-reverse;
+    }
+    [data-public-shell] .public-features .feature-story-art {
+      animation-name: kova-features-statement-reveal;
+    }
+    [data-public-shell]
+      .public-features
+      :is(.about-editorial-copy, .about-statement-copy, .about-section-heading, .feature-group h3) {
+      animation: kova-features-copy-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell] .public-features .feature-entry {
+      animation: kova-features-card-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [data-public-shell]
+      .public-features
+      :is(
+        .about-editorial-copy,
+        .about-statement-copy,
+        .about-section-heading,
+        .feature-entry
+      ):focus-within,
+    [data-public-shell] .public-features .feature-story-art:active {
+      animation: none;
+    }
+  }
+}

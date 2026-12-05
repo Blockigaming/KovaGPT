@@ -1,0 +1,551 @@
+/* Page 012: keep the public pricing presentation separate from billing policy. */
+.kova-pricing-page.pricing-review {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  display: block;
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  min-width: 0;
+  margin-inline: auto;
+  padding: 56px 0 80px;
+  font-family: var(--font-ui);
+  color: var(--foreground);
+}
+.pricing-review .pricing-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-inline: auto;
+  text-align: center;
+}
+.pricing-review .pricing-intro > :is(p, h1) {
+  margin: 0;
+}
+.pricing-review .pricing-intro > p:first-child {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.pricing-review .pricing-intro #pricing-title {
+  font-family: var(--font-ui);
+  font-size: clamp(44px, 5vw, 68px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+}
+.pricing-review .pricing-intro > p:last-of-type {
+  max-width: 570px;
+  font-size: 18px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.pricing-review .pricing-plan-switch {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  margin-block-start: 4px;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+.pricing-review .pricing-plan-switch > button {
+  min-height: 44px;
+  padding: 10px 19px;
+  font-size: 14px;
+  white-space: normal;
+}
+.pricing-review .pricing-plan-grid {
+  margin-block-start: 40px;
+  gap: 12px 16px;
+}
+.kova-pricing-page.pricing-review .kova-plan-card {
+  min-width: 0;
+  max-width: none;
+  padding: 26px 24px;
+  row-gap: 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--muted);
+  box-shadow: none;
+}
+.kova-pricing-page.pricing-review .kova-plan-card h2 {
+  font-family: var(--font-ui);
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+.pricing-review .pricing-price-value {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.055em;
+}
+.kova-pricing-page.pricing-review .kova-plan-card > ul {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  gap: 12px;
+}
+.kova-pricing-page.pricing-review .kova-plan-card :is(p, li) {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pricing-review .kova-plan-card > button,
+.pricing-review .pricing-organization-card > :is(button, a) {
+  border: 0;
+  border-radius: 9999px;
+  min-height: 45px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pricing-review .kova-plan-card > button:disabled {
+  background: var(--background);
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.pricing-review .kova-plan-card > button:not(:disabled):hover,
+.pricing-review .pricing-organization-card > :is(button, a):hover {
+  opacity: 0.82;
+}
+.pricing-review .pricing-checkout-note {
+  max-width: 740px;
+  margin: 20px auto 0;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.pricing-review :is(.public-plan-comparison, .pricing-faq) {
+  margin-block-start: 68px;
+}
+.pricing-review :is(#plan-comparison-title, #pricing-faq-title) {
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.pricing-review .public-table-scroll {
+  background: var(--muted);
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 20px;
+}
+.pricing-review .public-table-scroll :is(th, td) {
+  padding: 17px 12px;
+  line-height: 1.5;
+}
+.pricing-review .pricing-faq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-block-start: 24px;
+}
+.pricing-review .pricing-faq-item {
+  background: var(--muted);
+  padding-inline: 18px;
+  border-radius: 14px;
+}
+.pricing-review .pricing-faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 62px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+}
+.pricing-review .pricing-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.pricing-review .pricing-faq-item summary span::before {
+  content: "+";
+  font-size: 22px;
+  font-weight: 400;
+}
+.pricing-review .pricing-faq-item[open] summary span::before {
+  content: "−";
+}
+.pricing-review .pricing-faq-item p {
+  padding-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.pricing-review .pricing-organization {
+  margin-block-start: 40px;
+}
+.pricing-review .pricing-organization > h2 {
+  text-align: center;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 400;
+}
+.pricing-review .pricing-organization-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block-start: 24px;
+}
+.pricing-review .pricing-organization-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 15px;
+  padding: 26px;
+  background: var(--muted);
+  border-radius: 22px;
+}
+.pricing-review .pricing-organization-card h3 {
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.pricing-review .pricing-organization-card :is(p, li) {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pricing-review .pricing-organization-card h4 {
+  font-size: 15px;
+  font-weight: 500;
+}
+.pricing-review .pricing-organization-card ul {
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+.pricing-review .pricing-organization-card .pricing-policy-note {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pricing-review .pricing-seat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pricing-review .pricing-seat-box {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--background);
+}
+.pricing-review .pricing-seat-box strong {
+  font-size: 29px;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+.pricing-review :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .kova-pricing-page.pricing-review {
+    width: calc(100% - 32px);
+  }
+}
+@media (max-width: 767px) {
+  .kova-pricing-page.pricing-review {
+    padding: 28px 0 44px;
+  }
+  .pricing-review .pricing-intro {
+    gap: 12px;
+  }
+  .pricing-review .pricing-intro #pricing-title {
+    font-size: 38px;
+    letter-spacing: -0.045em;
+  }
+  .pricing-review .pricing-intro > p:last-of-type {
+    max-width: 320px;
+    font-size: 15px;
+  }
+  .pricing-review .pricing-plan-switch > button {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .pricing-review .pricing-plan-grid,
+  .pricing-review .pricing-organization {
+    margin-block-start: 24px;
+  }
+  .kova-pricing-page.pricing-review .kova-plan-card {
+    padding: 20px 18px;
+    row-gap: 13px;
+    border-radius: 19px;
+  }
+  .kova-pricing-page.pricing-review .kova-plan-card h2 {
+    font-size: 22px;
+  }
+  .pricing-review .pricing-price-value {
+    font-size: 40px;
+  }
+  .pricing-review :is(.public-plan-comparison, .pricing-faq) {
+    margin-block-start: 42px;
+  }
+  .pricing-review :is(#plan-comparison-title, #pricing-faq-title) {
+    font-size: 28px;
+  }
+  .pricing-review .public-phone-plan-row {
+    border: 0;
+    border-radius: 14px;
+    padding: 15px 14px;
+    background: var(--muted);
+  }
+  .pricing-review .public-phone-plan-row dl > div {
+    padding: 0;
+    background: transparent;
+  }
+  .pricing-review :is(.pricing-faq-grid, .pricing-organization-grid) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .pricing-review .pricing-faq-item summary {
+    min-height: 56px;
+    font-size: 14px;
+  }
+  .pricing-review .pricing-organization > h2 {
+    font-size: 26px;
+  }
+  .pricing-review .pricing-organization-card {
+    gap: 14px;
+    padding: 19px;
+  }
+  .pricing-review .pricing-seat-box {
+    padding: 12px;
+  }
+  .pricing-review .pricing-seat-box strong {
+    font-size: 25px;
+  }
+}
+
+/* Page 013: additive detailed comparison, without altering the approved cards or table. */
+.pricing-review .pricing-detailed-comparison {
+  margin-block-start: 14px;
+}
+.pricing-review .pricing-detailed-comparison > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 18px 20px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 14px;
+  background: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+.pricing-review .pricing-detailed-comparison > summary::-webkit-details-marker {
+  display: none;
+}
+.pricing-review .pricing-detail-indicator {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+.pricing-review .pricing-detail-indicator::before {
+  content: "+";
+}
+.pricing-review .pricing-detailed-comparison[open] .pricing-detail-indicator::before {
+  content: "−";
+}
+.pricing-review .pricing-detail-content {
+  padding-block-start: 24px;
+}
+.pricing-review .pricing-detail-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-block-end: 24px;
+}
+.pricing-review .pricing-detail-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 360px;
+  max-width: 100%;
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+.pricing-review .pricing-detail-search:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.pricing-review .pricing-detail-search svg {
+  width: 18px;
+  flex-shrink: 0;
+}
+.pricing-review .pricing-detail-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  outline: none;
+}
+.pricing-review .pricing-detail-differences {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pricing-review .pricing-detail-differences input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--foreground);
+}
+.pricing-review .pricing-detail-differences input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.pricing-review .pricing-detail-count {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pricing-review .pricing-detail-group {
+  margin-block-start: 22px;
+}
+.pricing-review .pricing-detail-group h3 {
+  margin-block-end: 10px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.pricing-review .pricing-detail-table {
+  padding: 7px 20px;
+  border-radius: 20px;
+  background: var(--muted);
+}
+.pricing-review .pricing-detail-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block-end: 1px solid var(--border);
+}
+.pricing-review .pricing-detail-row:last-child {
+  border: 0;
+}
+.pricing-review .pricing-detail-row > div {
+  min-width: 0;
+  padding: 16px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+}
+.pricing-review .pricing-detail-row > div:first-child,
+.pricing-review .pricing-detail-header > div {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.pricing-review .pricing-detail-header > div {
+  font-size: 16px;
+}
+.pricing-review .pricing-detail-phone-label {
+  display: none;
+}
+.pricing-review .pricing-detail-note {
+  margin-block-start: 22px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pricing-review .pricing-detail-empty {
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--muted);
+}
+.pricing-review .pricing-detail-empty button {
+  margin-block-start: 10px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  color: var(--background);
+  background: var(--foreground);
+  font-size: 14px;
+}
+@media (max-width: 767px) {
+  .pricing-review .pricing-detailed-comparison > summary {
+    min-height: 54px;
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+  .pricing-review .pricing-detail-content {
+    padding-block-start: 16px;
+  }
+  .pricing-review .pricing-detail-controls {
+    gap: 6px;
+    margin-block-end: 14px;
+  }
+  .pricing-review .pricing-detail-search {
+    width: 100%;
+  }
+  .pricing-review .pricing-detail-differences {
+    font-size: 13px;
+  }
+  .pricing-review .pricing-detail-count {
+    font-size: 12px;
+  }
+  .pricing-review .pricing-detail-group {
+    margin-block-start: 16px;
+  }
+  .pricing-review .pricing-detail-group h3 {
+    margin-block-end: 8px;
+    font-size: 16px;
+  }
+  .pricing-review .pricing-detail-table {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .pricing-review .pricing-detail-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--muted);
+  }
+  .pricing-review .pricing-detail-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pricing-review .pricing-detail-row > div {
+    padding: 0;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .pricing-review .pricing-detail-row > div:first-child {
+    grid-column: 1 / -1;
+    margin-block-end: 5px;
+    font-size: 14px;
+  }
+  .pricing-review .pricing-detail-phone-label {
+    display: block;
+    margin-block-end: 3px;
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .pricing-review .pricing-detail-note {
+    margin-block-start: 16px;
+    font-size: 12px;
+  }
+}
