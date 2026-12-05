@@ -421,3 +421,7 @@ The owner explicitly reapproved the corrected Support design on December 4, 2026
 ## Restarted review — Page 002 reapproved
 
 The owner explicitly reapproved the borderless Help Center design on December 5, 2026, after reviewing the complete desktop and phone light/dark page captures from cb09217. All six executed workflows passed; two were skipped. Page 002 is reapproved for design only. Tablet captures and live support email delivery verification remain outstanding. Page 003 (Service Status) is now the active review; Pages 004–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 003 reapproved
+
+The owner explicitly reapproved the Service Status design on December 5, 2026, after the review of browser evidence from cb09217. Page 003 is reapproved for design only. The existing endpoint reports application health, not individual provider availability or historical uptime. Tablet and production verification remain outstanding. Page 004 (Privacy Policy) is now the active review; Pages 005–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
