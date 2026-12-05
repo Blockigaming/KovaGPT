@@ -437,3 +437,7 @@ The owner explicitly reapproved the Terms of Service design on December 5, 2026,
 ## Restarted review — Page 006 reapproved
 
 The owner explicitly reapproved the Refund Policy design on December 5, 2026, after reviewing the browser evidence from cb09217. Page 006 is reapproved for design only. Existing refund policy text remains unchanged; tablet, legal accuracy and production verification remain outstanding. Page 007 (Legal and policies) is now the active review; Pages 008–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 007 reapproved
+
+On December 5, 2026, the owner approved the desktop legal guidance layout and the final mobile design preview after requesting removal of visible outlines, tighter inter-card spacing, and a roomier informational summary matching the contents control. The borderless browser candidate 8aafbe8 passed all six executed workflows; two were skipped. The final preview was generated, not browser evidence. The actual mobile CSS and regression assertions implementing the requested summary refinement are committed in 5e6a1cd and 7ae3ce1; fresh CI and actual browser verification of that final refinement remain pending. Page 007 is reapproved for design intent only; the owner does not need to repeat the other accepted states. Page 008 (KovaGPT homepage) is now active. Pages 009–021 remain historical approvals pending renewed review. Tablet, legal accuracy, outstanding interaction and production gates remain independent. No merge or deployment is authorized.
