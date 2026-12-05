@@ -1111,6 +1111,14 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   overflow-wrap: anywhere;
 }
 
+[data-public-shell] [data-legal-guidance] .public-availability {
+  border-radius: 9999px;
+}
+
+[data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
+  margin-block-end: 12px;
+}
+
 /* Legal guidance is a phone reading surface, not a reduced desktop grid.
    Scope typography and geometry to this route family and phone widths only. */
 @media (max-width: 767px) {
@@ -1148,7 +1156,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     margin: 16px 0 0;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 9999px;
     background: var(--muted);
     color: var(--muted-foreground);
     font-size: 13px;
@@ -1161,7 +1169,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     margin: 16px 0 0;
     border-radius: 24px;
     padding: 4px;
-    background: var(--background);
+    background: var(--muted);
   }
 
   [data-public-shell] [data-legal-guidance] .public-phone-outline summary {
@@ -1205,6 +1213,19 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     padding: 20px;
     border-radius: 24px;
     background: var(--muted);
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
+    margin-block-end: 4px;
+  }
+
+  /* Filled mobile surfaces, without any visible perimeter stroke. */
+  [data-public-shell] [data-legal-guidance] .public-availability,
+  [data-public-shell] [data-legal-guidance] .public-phone-outline,
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary,
+  [data-public-shell] [data-legal-guidance] .public-article-body section {
+    border-color: transparent !important;
+    box-shadow: none;
   }
 
   [data-public-shell] [data-legal-guidance] .public-article-body section > h2 {
