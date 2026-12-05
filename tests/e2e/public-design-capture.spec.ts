@@ -1450,6 +1450,13 @@ async function assertPhoneLegalTypography(page: Page) {
     await expect(card.locator("p").first()).toHaveCSS("line-height", "24px");
     const outline = main.locator(".public-phone-outline");
     await expect(outline).toHaveCSS("border-radius", "24px");
+    await expect(main.locator(".public-availability")).toHaveCSS("border-radius", "9999px");
+    for (const surface of await main
+      .locator(".public-availability, .public-phone-outline, .public-article-body section")
+      .all()) {
+      await expect(surface).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    }
+    await expect(card).toHaveCSS("margin-bottom", "4px");
     await assertCenteredChevron(outline.locator("summary"), outline.locator("summary svg"));
   }
 }
