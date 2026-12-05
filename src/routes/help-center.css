@@ -521,3 +521,25 @@ html:not(.dark) [data-public-shell] .kova-help-center .kova-help-form-surface :i
   flex: 0 0 16px;
   transform: none;
 }
+
+/* Owner review: use filled surfaces instead of visible box outlines. */
+.kova-help-center .kova-guided-help,
+.kova-help-center .kova-help-form-surface,
+.kova-help-center #support-form,
+.kova-help-center #support-form > [role="status"],
+.kova-help-center #support-form form > .border-t,
+.kova-help-center .kova-help-answer-list,
+.kova-help-center .kova-help-empty,
+.kova-help-center .kova-help-more,
+.kova-help-center .kova-help-mobile-category select {
+  border-color: transparent !important;
+}
+
+.kova-help-center .kova-guided-help-selects input:not([aria-invalid="true"]),
+.kova-help-center .kova-guided-help-selects select,
+.kova-help-center .kova-help-form-surface input:not([aria-invalid="true"]),
+.kova-help-center .kova-help-form-surface textarea:not([aria-invalid="true"]),
+.kova-help-center #support-topic:not([aria-invalid="true"]),
+.kova-help-center input.kova-help-search:not(:focus) {
+  border-color: transparent !important;
+}
