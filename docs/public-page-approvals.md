@@ -453,3 +453,7 @@ On December 5, 2026, the owner explicitly reapproved the About KovaGPT design fo
 ## Restarted review — Page 010 reapproved
 
 On December 5, 2026, the owner explicitly reapproved the Product overview design following the desktop and phone light/dark browser review from 8aafbe8. Page 010 is reapproved for design only. Tablet, live product backend functionality, and production verification remain independent release gates. Page 011 (Features directory, /features) is now the active review; Pages 012–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 011 reapproved
+
+On December 5, 2026, the owner explicitly reapproved the Features directory design following the desktop and phone light/dark browser review from 8aafbe8. Page 011 is reapproved for design only. Tablet, outstanding interaction evidence and production verification remain independent release gates. Page 012 (Pricing, /pricing) is now the active review; Pages 013–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
