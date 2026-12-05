@@ -1450,7 +1450,12 @@ async function assertPhoneLegalTypography(page: Page) {
     await expect(card.locator("p").first()).toHaveCSS("line-height", "24px");
     const outline = main.locator(".public-phone-outline");
     await expect(outline).toHaveCSS("border-radius", "24px");
-    await expect(main.locator(".public-availability")).toHaveCSS("border-radius", "9999px");
+    const availability = main.locator(".public-availability");
+    await expect(availability).toHaveCSS("border-radius", "24px");
+    await expect(availability).toHaveCSS("font-size", "14px");
+    await expect(availability).toHaveCSS("font-weight", "500");
+    await expect(availability).toHaveCSS("padding-left", "18px");
+    await expect(availability).toHaveCSS("padding-top", "14px");
     for (const surface of await main
       .locator(".public-availability, .public-phone-outline, .public-article-body section")
       .all()) {
