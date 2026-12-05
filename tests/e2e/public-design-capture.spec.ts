@@ -3152,7 +3152,23 @@ for (const theme of ["light", "dark"] as const) {
         await activate(teamSize);
         await activate(page.getByRole("option", { name: "1", exact: true }));
         await expect(teamSize).toHaveText("1");
+        await expect(dialog).toHaveAttribute("data-pricing-enterprise-dialog", "");
+        if (width < 768) {
+          await expect(dialog.getByRole("heading")).toHaveCSS("font-size", "20px");
+          await expect(dialog.getByRole("heading")).toHaveCSS("line-height", "26px");
+        }
+        const submit = dialog.getByRole("button", { name: "Contact sales", exact: true });
+        const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+        await dialog.evaluate((node) => {
+          node.scrollTop = 0;
+        });
         await page.screenshot({ path: folder + "/enterprise-contact.png" });
+        await submit.scrollIntoViewIfNeeded();
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        await cancel.scrollIntoViewIfNeeded();
+        await expect(cancel).toBeInViewport({ ratio: 1 });
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        await page.screenshot({ path: folder + "/enterprise-contact-actions.png" });
         await page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
         await expect(contact).toBeFocused();
