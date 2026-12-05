@@ -1152,14 +1152,17 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   }
 
   [data-public-shell] [data-legal-guidance] .public-availability {
+    display: block;
+    width: 100%;
     max-width: 100%;
     margin: 16px 0 0;
-    padding: 10px 14px;
+    padding: 14px 18px;
     border: 1px solid var(--border);
-    border-radius: 9999px;
+    border-radius: 24px;
     background: var(--muted);
-    color: var(--muted-foreground);
-    font-size: 13px;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
     line-height: 20px;
   }
 
