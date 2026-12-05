@@ -17,7 +17,8 @@
   letter-spacing: normal;
 }
 
-[data-public-shell] main[data-ui-reference="chatgpt-support-collections"]
+[data-public-shell]
+  main[data-ui-reference="chatgpt-support-collections"]
   :is(h1, h2, h3, button, input, summary, p, a, span) {
   font-family: var(--font-ui);
   font-kerning: normal;
