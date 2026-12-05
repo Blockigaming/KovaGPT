@@ -2972,6 +2972,8 @@ for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
     [390, 844],
+    [320, 844],
+    [768, 900],
   ] as const) {
     test("Page 012 pricing " + theme + " " + width, async ({ browser }) => {
       const folder = "artifacts/public-design/page-012/" + theme + "-" + width;
@@ -2981,8 +2983,8 @@ for (const theme of ["light", "dark"] as const) {
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 768,
+        isMobile: width < 768,
       });
       try {
         await context.route("**/*", (route) => {
@@ -2996,11 +2998,31 @@ for (const theme of ["light", "dark"] as const) {
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         await openReviewedPage(page, "/pricing");
         const main = page.locator("main.pricing-review");
-        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const activate = (target: Locator) => (width < 768 ? target.tap() : target.click());
         const checkOverflow = async () => {
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width + 1);
+        };
+        const checkTextLayout = async () => {
+          const text = await main
+            .locator("h1, h2, h3, h4, p, li, summary, dt, dd, .pricing-price-value, .pricing-seat-box strong")
+            .evaluateAll(async (nodes) => {
+              await document.fonts.ready;
+              return nodes
+                .filter((node) => node.getClientRects().length > 0)
+                .map((node) => {
+                  const style = getComputedStyle(node);
+                  const tracking = Number.parseFloat(style.letterSpacing) || 0;
+                  return {
+                    text: node.textContent?.trim().slice(0, 100),
+                    tracking,
+                    compressed: tracking < -0.01,
+                    overflow: node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 2,
+                  };
+                });
+            });
+          expect(text.filter((item) => item.compressed || item.overflow)).toEqual([]);
         };
         await expect(main.getByRole("heading", { level: 1 })).toHaveText("Upgrade your plan");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
@@ -3010,6 +3032,30 @@ for (const theme of ["light", "dark"] as const) {
         );
         const cards = main.locator("[data-pricing-plan]");
         await expect(cards).toHaveCount(3);
+        const loadedFont = await main.getByRole("heading", { level: 1 }).evaluate(async (node) => {
+          const style = getComputedStyle(node);
+          const font = style.fontWeight + " " + style.fontSize + ' "Kova DM Sans"';
+          const faces = await document.fonts.load(font, node.textContent ?? "");
+          return faces.some((face) => face.status === "loaded");
+        });
+        expect(loadedFont).toBe(true);
+        await checkTextLayout();
+        if (width < 1024) {
+          const cardBoxes = await cards.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const box = node.getBoundingClientRect();
+              return { left: box.left, top: box.top, bottom: box.bottom };
+            }),
+          );
+          expect(cardBoxes[1].left).toBeCloseTo(cardBoxes[0].left, 0);
+          expect(cardBoxes[1].top).toBeGreaterThanOrEqual(cardBoxes[0].bottom);
+          expect(cardBoxes[2].top).toBeGreaterThanOrEqual(cardBoxes[1].bottom);
+        }
+        if (width < 768) {
+          const comparisons = main.locator(".public-phone-plan-row dl > div");
+          await expect(comparisons.first()).toHaveCSS("display", "grid");
+          await expect(comparisons.first().locator("dd")).toHaveCSS("font-size", "14px");
+        }
         for (const [index, price] of ["$0", "$16", "$80"].entries()) {
           await expect(cards.nth(index).locator(".pricing-price-value")).toHaveText(price);
           await expect(cards.nth(index)).toHaveCSS("border-width", "0px");
@@ -3040,6 +3086,12 @@ for (const theme of ["light", "dark"] as const) {
         await expect(details.getByRole("status")).toHaveText("16 features");
         expect(await cardSizes()).toEqual(originalSizes);
         await checkOverflow();
+        await checkTextLayout();
+        if (width < 768) {
+          const cell = features.first().getByRole("cell").first();
+          await expect(cell).toHaveCSS("display", "grid");
+          await expect(cell).toHaveCSS("font-size", "14px");
+        }
         await page.screenshot({ path: folder + "/detailed-comparison.png", fullPage: true });
         await search.fill("memory");
         await expect(features).toHaveCount(2);
@@ -3074,6 +3126,18 @@ for (const theme of ["light", "dark"] as const) {
         const business = main.getByRole("link", { name: "Get Business", exact: true });
         await expect(business).toHaveAttribute("href", "/team");
         await checkOverflow();
+        await checkTextLayout();
+        if (width < 480) {
+          const seats = main.locator(".pricing-seat-grid .pricing-seat-box");
+          const boxes = await seats.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const box = node.getBoundingClientRect();
+              return { top: box.top, bottom: box.bottom };
+            }),
+          );
+          expect(boxes).toHaveLength(2);
+          expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+        }
         await page.screenshot({ path: folder + "/organizations.png", fullPage: true });
         const contact = main.getByRole("button", { name: "Contact sales about Enterprise" });
         await activate(contact);
@@ -3095,6 +3159,7 @@ for (const theme of ["light", "dark"] as const) {
           await activate(summary);
           await expect(item).toHaveAttribute("open", "");
           await expect(item.locator("p")).toBeVisible();
+          await checkTextLayout();
           await summary.press("Enter");
           await expect(item).not.toHaveAttribute("open", "");
         }
