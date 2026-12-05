@@ -151,3 +151,135 @@ test("waterfalls preserve signed changes and range charts require ordered bounds
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":5,"high":4}]}'), null);
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":4,"high":5}]}')?.type, "range");
 });
+
+const parseCatalogChart = (type, data, options = {}) =>
+  parseChartSpec(JSON.stringify({ type, data, ...options }));
+
+test("catalog chart names parse only with renderable specialty data", () => {
+  for (const [type, data] of [
+    ["dumbbell", [{ name: "A", low: 3, high: 5 }]],
+    ["nested-donut", [{ name: "A", group: "Total", value: 5 }]],
+    ["polar", [{ angle: 0, radius: 5 }]],
+    ["dendrogram", [{ name: "A/B" }, { name: "A/C" }]],
+    ["packed-bubble", [{ name: "A", value: 5 }]],
+    ["network", [{ source: "A", target: "B" }]],
+    ["geographic-flow", [{ lat: 20, lon: 30, toLat: 35, toLon: 50, value: 5 }]],
+    ["heikin-ashi", [{ name: "A", open: 4, high: 6, low: 3, close: 5 }]],
+  ]) {
+    assert.equal(parseCatalogChart(type, data)?.type, type, type);
+  }
+  assert.equal(parseCatalogChart("polar", [{ angle: 0, radius: -5 }]), null);
+  assert.equal(parseCatalogChart("dumbbell", [{ low: 5, high: 3 }]), null);
+  assert.equal(
+    parseCatalogChart("geographic-flow", [{ lat: 100, lon: 30, toLat: 35, toLon: 50, value: 5 }]),
+    null,
+  );
+});
+
+test("population pyramids normalize sides and matrix variants preserve labels", () => {
+  const pyramid = parseCatalogChart(
+    "population-pyramid",
+    [{ name: "20–29", groupA: 21, groupB: -23 }],
+    { keys: ["groupA", "groupB"] },
+  );
+  assert.equal(pyramid?.type, "diverging-bar");
+  assert.deepEqual(pyramid.data, [{ name: "20–29", groupA: -21, groupB: 23 }]);
+  const clustered = parseCatalogChart(
+    "clustered-heatmap",
+    [
+      { name: "A", x: 2 },
+      { name: "B", x: 100 },
+      { name: "C", x: 3 },
+    ],
+    { keys: ["x"] },
+  );
+  assert.deepEqual(
+    clustered?.data.map(({ name }) => name),
+    ["A", "C", "B"],
+  );
+});
+
+test("conversion funnels accept ordered cohorts and reject increasing stage counts", () => {
+  const data = [
+    { name: "Visit", count: 100 },
+    { name: "Start", count: 60 },
+    { name: "Finish", count: 48 },
+  ];
+  const spec = parseCatalogChart("conversion-funnel", data);
+  assert.deepEqual(spec?.keys, ["count"]);
+  assert.equal(parseCatalogChart("conversion-funnel", [...data].reverse()), null);
+});
+
+test("PERT and critical path charts compute dependency order and critical slack", async () => {
+  const { projectSchedule } = await import("../../src/components/project-chart-data.ts");
+  const data = [
+    { id: "delivery", name: "Delivery", duration: 1, dependsOn: "review|build" },
+    { id: "review", name: "Review", duration: 2, dependsOn: "design" },
+    { id: "design", name: "Design", duration: 2 },
+    { id: "build", name: "Build", duration: 4, dependsOn: "design" },
+  ];
+  const spec = parseChartSpec(JSON.stringify({ type: "critical-path", data }));
+  assert.ok(spec);
+  const schedule = projectSchedule(spec);
+  assert.equal(schedule.duration, 7);
+  assert.deepEqual(
+    schedule.tasks.map(({ id, start, slack, critical }) => [id, start, slack, critical]),
+    [
+      ["design", 0, 0, true],
+      ["review", 2, 2, false],
+      ["build", 2, 0, true],
+      ["delivery", 6, 0, true],
+    ],
+  );
+  assert.equal(
+    parseChartSpec(
+      JSON.stringify({
+        type: "critical-path",
+        data: data.map((row) => (row.id === "design" ? { ...row, dependsOn: "delivery" } : row)),
+      }),
+    ),
+    null,
+  );
+  const pert = parseChartSpec(
+    JSON.stringify({
+      type: "pert",
+      data: [{ id: "build", name: "Build", optimistic: 2, likely: 3, pessimistic: 10 }],
+    }),
+  );
+  assert.equal(projectSchedule(pert).duration, 4);
+});
+
+test("customer journey charts preserve ordered stage scores", async () => {
+  const { journeyStages } = await import("../../src/components/project-chart-data.ts");
+  const spec = parseChartSpec(
+    JSON.stringify({
+      type: "customer-journey",
+      data: [
+        { name: "Explore", value: 2 },
+        { name: "Try", value: 4, details: "Compare options" },
+      ],
+    }),
+  );
+  assert.deepEqual(journeyStages(spec), [
+    { name: "Explore", score: 2, details: "" },
+    { name: "Try", score: 4, details: "Compare options" },
+  ]);
+});
+
+test("wind rose bearings use the compass rather than input order", async () => {
+  const { specialtyChartKeys, windBearings } =
+    await import("../../src/components/specialty-chart-data.ts");
+  const spec = parseChartSpec(
+    JSON.stringify({
+      type: "wind-rose",
+      data: [
+        { name: "Southwest", calm: 3 },
+        { name: "N", calm: 4 },
+        { name: "East", angle: 90, calm: 2 },
+      ],
+    }),
+  );
+  assert.ok(spec);
+  assert.deepEqual(windBearings(spec), { bearings: [225, 0, 90], span: 90 });
+  assert.deepEqual(specialtyChartKeys(spec), ["calm"]);
+});

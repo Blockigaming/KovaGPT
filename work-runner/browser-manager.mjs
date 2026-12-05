@@ -4,6 +4,7 @@ import {
   workUuid,
 } from "../src/lib/work-execution-protocol.mjs";
 import { browserOrigin, createBrowserEgress } from "./browser-egress.mjs";
+import { withEnterpriseWorkFeatures } from "./enterprise-features.mjs";
 const fail = () => {
   throw new Error("work_browser_action_denied");
 };
@@ -367,7 +368,7 @@ export function createBrowserManager(
     },
   };
 }
-export function withBrowserActions(ordinary, browser) {
+export function withBrowserActions(ordinary, browser, authorizeFeature) {
   if (!browser) return ordinary;
   return {
     catalog: async (input) => [
@@ -378,9 +379,28 @@ export function withBrowserActions(ordinary, browser) {
       action === "browser_interact"
         ? browser.validate(action, input)
         : ordinary.validate(action, input),
-    execute: (input, options) =>
-      input.approval?.action === "browser_interact"
-        ? browser.execute(input, options)
-        : ordinary.execute(input, options),
+    execute: (input, options) => {
+      if (input.approval?.action !== "browser_interact") return ordinary.execute(input, options);
+      const operation = browser.validate(
+        input.approval.action,
+        JSON.parse(input.approval.canonicalInput),
+      );
+      const features = [
+        { feature: "cloudBrowser", units: { cloudBrowserSeconds: 30 }, duration: true },
+      ];
+      if (["click", "scroll"].includes(operation.operation))
+        features.push({
+          feature: "computerUse",
+          units: { computerUseSeconds: 30 },
+          duration: true,
+        });
+      return withEnterpriseWorkFeatures(
+        authorizeFeature,
+        input,
+        features,
+        () => browser.execute(input, options),
+        options.signal,
+      );
+    },
   };
 }

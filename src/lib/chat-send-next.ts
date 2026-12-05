@@ -78,3 +78,24 @@ export function matchesNextPromptDraft(
     JSON.stringify(next.attachments) === JSON.stringify(draft.attachments)
   );
 }
+
+/** Exclude the interrupted turn from the replacement request's context. */
+export function replacementHistory<T extends { id: string }>(
+  messages: T[] | undefined,
+  next: NextPrompt | null,
+  expected: NextPrompt,
+  scope: NextPromptScope,
+  target: { assistantMessageId: string; userMessageId: string },
+) {
+  if (
+    !messages ||
+    next !== expected ||
+    next.status !== "queued" ||
+    next.waitingFor !== target.assistantMessageId ||
+    !sameNextPromptScope(next.scope, scope)
+  )
+    return null;
+  return messages.filter(
+    (message) => message.id !== target.userMessageId && message.id !== target.assistantMessageId,
+  );
+}

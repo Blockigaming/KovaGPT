@@ -24,6 +24,13 @@ type ConsoleData = {
   limits: Row[];
   usage: Row[];
   balances: Row[];
+  enterpriseCredits?: {
+    accountId: string | null;
+    organizationId: string;
+    organizationName: string;
+    periodEnd: string | null;
+    available: number;
+  }[];
   limitsPage: number;
   limitsHasMore: boolean;
 };
@@ -67,6 +74,7 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
     [project, setProject] = useState(""),
     [name, setName] = useState(""),
     [currency, setCurrency] = useState("");
+  const [enterpriseOrganization, setEnterpriseOrganization] = useState("");
   const [requestLimit, setRequestLimit] = useState(""),
     [daily, setDaily] = useState(""),
     [monthly, setMonthly] = useState(""),
@@ -124,6 +132,11 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
       if (owner === ownerRef.current) setBusy(false);
     }
   };
+  const included = data?.enterpriseCredits?.find((credit) => credit.accountId === account);
+  const linkableWorkspaces = data?.enterpriseCredits?.filter((credit) => !credit.accountId) ?? [];
+  const selectedWorkspace =
+    linkableWorkspaces.find((workspace) => workspace.organizationId === enterpriseOrganization)
+      ?.organizationId ?? "";
   const limits = () => ({
     request: Number(requestLimit),
     daily: Number(daily),
@@ -411,6 +424,51 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
               accountId={account}
               onBalanceChanged={load}
             />
+          )}
+          {account && (included || linkableWorkspaces.length > 0) && (
+            <section className="space-y-3 rounded-xl border p-5">
+              <h2 className="text-lg font-semibold">Included Enterprise API credits</h2>
+              {included ? (
+                <p>
+                  ${Number(included.available).toFixed(2)} available for {included.organizationName}
+                  {included.periodEnd &&
+                    ` · Current period ends ${new Date(included.periodEnd).toLocaleDateString()}`}
+                </p>
+              ) : (
+                <form
+                  className="flex flex-wrap items-end gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void mutate({
+                      operation: "link_enterprise_credits",
+                      accountId: account,
+                      organizationId: selectedWorkspace,
+                    });
+                  }}
+                >
+                  <div className="space-y-1">
+                    <label htmlFor="enterprise-credit-org">Enterprise workspace</label>
+                    <select
+                      id="enterprise-credit-org"
+                      className="block rounded-md border bg-background p-2"
+                      required
+                      value={selectedWorkspace}
+                      onChange={(event) => setEnterpriseOrganization(event.target.value)}
+                    >
+                      <option value="">Choose a workspace</option>
+                      {linkableWorkspaces.map((workspace) => (
+                        <option key={workspace.organizationId} value={workspace.organizationId}>
+                          {workspace.organizationName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button type="submit" disabled={busy || !selectedWorkspace}>
+                    Link credits to this account
+                  </Button>
+                </form>
+              )}
+            </section>
           )}
           <section className="space-y-3 rounded-xl border p-5">
             <h2 className="text-lg font-semibold">Stored spending limits</h2>

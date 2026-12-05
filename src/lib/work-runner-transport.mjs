@@ -5,6 +5,7 @@ import {
   canonicalWorkRunnerRequest,
   parseWorkSpecialistPlan,
   parseWorkSpecialistResult,
+  parseWorkSpecialistWaveResult,
   workInputHash,
   workUuid,
   WORK_EXECUTION_PROTOCOL,
@@ -127,8 +128,62 @@ export async function verifyRunnerInvocation(configuration, raw, signature) {
     input.build !== config.build ||
     !Number.isSafeInteger(input.at) ||
     Math.abs(Date.now() - input.at) > 15000 ||
-    !["dispatch", "recover", "drain", "probe"].includes(input.operation) ||
+    !["dispatch", "recover", "drain", "probe", "enterprise_feature"].includes(input.operation) ||
     !input.payload ||
+    typeof input.payload !== "object" ||
+    Array.isArray(input.payload)
+  )
+    fail("work_runner_invocation_invalid");
+  if (input.operation === "enterprise_feature") {
+    const payload = input.payload;
+    attemptBinding(payload);
+    if (
+      !["admit", "check", "finish"].includes(payload.phase) ||
+      !["autonomousCoding", "plugins", "cloudBrowser", "computerUse"].includes(payload.feature) ||
+      Object.keys(payload).some(
+        (name) =>
+          ![
+            "runId",
+            "ownerId",
+            "epoch",
+            "stepId",
+            "inputHash",
+            "phase",
+            "feature",
+            "operationId",
+            "reservationId",
+            "units",
+          ].includes(name),
+      ) ||
+      (payload.operationId !== undefined &&
+        (typeof payload.operationId !== "string" ||
+          !/^[a-z0-9_-]{1,64}$/.test(payload.operationId))) ||
+      (payload.phase === "admit" &&
+        (payload.reservationId !== undefined || payload.units !== undefined)) ||
+      (payload.phase === "check" && payload.units !== undefined)
+    )
+      fail("work_runner_invocation_invalid");
+    if (payload.phase !== "admit") workUuid(payload.reservationId);
+    if (
+      payload.phase === "finish" &&
+      payload.units !== null &&
+      (!payload.units ||
+        typeof payload.units !== "object" ||
+        Array.isArray(payload.units) ||
+        Object.keys(payload.units).length !== 1 ||
+        Object.values(payload.units).some(
+          (value) => !Number.isSafeInteger(value) || value < 0 || value > 30,
+        ))
+    )
+      fail("work_runner_invocation_invalid");
+    return {
+      operation: input.operation,
+      runId: payload.runId,
+      requestId: workUuid(input.requestId),
+      payload,
+    };
+  }
+  if (
     Object.keys(input.payload).some(
       (name) => ["drain", "probe"].includes(input.operation) || name !== "runId",
     )
@@ -139,6 +194,26 @@ export async function verifyRunnerInvocation(configuration, raw, signature) {
     runId: ["drain", "probe"].includes(input.operation) ? null : workUuid(input.payload.runId),
     requestId: workUuid(input.requestId),
   };
+}
+
+export async function verifyRunnerResponse(configuration, raw, signature, requestId) {
+  if (
+    typeof raw !== "string" ||
+    new TextEncoder().encode(raw).length > 4096 ||
+    !(await verified(configuration.signingKey, signature, raw))
+  )
+    fail("work_runner_signature_invalid");
+  const result = JSON.parse(raw);
+  if (
+    result.protocol !== WORK_EXECUTION_PROTOCOL ||
+    result.runnerId !== configuration.id ||
+    result.build !== configuration.build ||
+    result.requestId !== requestId ||
+    !Number.isSafeInteger(result.at) ||
+    Math.abs(Date.now() - result.at) > 30000
+  )
+    fail("work_runner_response_binding_invalid");
+  return result.payload;
 }
 async function boundedText(response, maximum) {
   if (!response.body) fail("work_runner_response_invalid");
@@ -230,13 +305,15 @@ function validateAttempt(result, binding) {
       fail("work_runner_directive_invalid");
     if (status === "delegated" || (status === "cancelled" && directive?.kind === "specialists"))
       parseWorkSpecialistPlan(directive);
-    if (status === "specialist_completed" && directive?.kind !== "specialist_result")
+    const specialistResult = ["specialist_result", "specialist_wave_result"].includes(
+      directive?.kind,
+    );
+    if (status === "specialist_completed" && !specialistResult)
       fail("work_runner_directive_invalid");
-    if (
-      status === "specialist_completed" ||
-      (status === "cancelled" && directive?.kind === "specialist_result")
-    )
-      parseWorkSpecialistResult(directive);
+    if (specialistResult && ["specialist_completed", "cancelled"].includes(status)) {
+      if (directive.kind === "specialist_wave_result") parseWorkSpecialistWaveResult(directive);
+      else parseWorkSpecialistResult(directive);
+    }
     if (
       status === "question" &&
       (directive?.kind !== "question" ||
@@ -259,9 +336,10 @@ function validateAttempt(result, binding) {
         !["completed", "not_executed", "failed"].includes(directive.outcome))
     )
       fail("work_runner_directive_invalid");
-    if (directive && !["failure", "specialists"].includes(directive.kind)) workUuid(directive.id);
+    if (directive && !["failure", "specialists", "specialist_wave_result"].includes(directive.kind))
+      workUuid(directive.id);
     if (
-      ["specialists", "specialist_result"].includes(directive?.kind) &&
+      (directive?.kind === "specialists" || specialistResult) &&
       !["delegated", "specialist_completed", "cancelled"].includes(status)
     )
       fail("work_runner_directive_invalid");
@@ -444,6 +522,7 @@ export function createWorkRunnerTransport(configuration, fetcher = fetch) {
               "objective",
               "sessionContext",
               "specialist",
+              "specialistWave",
               "specialistResults",
               "directions",
               "answer",
@@ -453,6 +532,7 @@ export function createWorkRunnerTransport(configuration, fetcher = fetch) {
               "effectResult",
               "maxCostMicros",
               "reservationId",
+              "enterpriseScope",
             ].includes(name),
         )
       )

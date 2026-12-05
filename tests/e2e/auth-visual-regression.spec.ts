@@ -111,6 +111,10 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
     name: "Continue with Google",
   });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Sign in with Enterprise SSO" })).toHaveAttribute(
+    "href",
+    "/enterprise-sso",
+  );
   await expect(email).toBeFocused();
   await expect(googleButton).toBeEnabled({ timeout: 15_000 });
   await expect(googleButton).toHaveAttribute("aria-busy", "false");

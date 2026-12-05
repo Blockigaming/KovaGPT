@@ -154,7 +154,7 @@ export async function readChatImage(src: string, allowed: () => boolean): Promis
   }
 }
 
-async function imageCanvas(blob: Blob, maximumEdge: number): Promise<HTMLCanvasElement> {
+async function imageCanvas(blob: Blob, maximumEdge: number, ratio = 1): Promise<HTMLCanvasElement> {
   const image = new Image();
   const url = URL.createObjectURL(blob);
   try {
@@ -166,7 +166,7 @@ async function imageCanvas(blob: Blob, maximumEdge: number): Promise<HTMLCanvasE
       image.naturalWidth * image.naturalHeight > 16_777_216
     )
       throw new Error("This image is too large to copy or attach.");
-    const scale = Math.min(1, maximumEdge / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(ratio, maximumEdge / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -241,8 +241,9 @@ function clickImageLink(href: string, download?: string) {
   link.remove();
 }
 
-export async function downloadChatImage(src: string, allowed: () => boolean) {
-  const blob = await readChatImage(src, allowed);
+export async function downloadChatImage(src: string, allowed: () => boolean, ratio = 1) {
+  const original = await readChatImage(src, allowed);
+  const blob = ratio === 1 ? original : await pngBlob(await imageCanvas(original, 4096, ratio));
   current(allowed);
   const url = URL.createObjectURL(blob);
   const extension = blob.type === "image/jpeg" ? "jpg" : blob.type.slice(6);
@@ -274,4 +275,73 @@ export async function shareChatImage(src: string, allowed: () => boolean) {
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
   }
+}
+
+import type { ImageEditStroke } from "./image-edit-pixels";
+export type { ImageEditPoint, ImageEditStroke } from "./image-edit-pixels";
+
+export async function cutOutChatImage(src: string, tolerance: number, allowed: () => boolean) {
+  const { removeEdgeBackground } = await import("./image-background");
+  const canvas = await imageCanvas(await readChatImage(src, allowed), 4096);
+  current(allowed);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Could not prepare the image.");
+  const { removePhotographicBackground } = await import("./image-segmentation");
+  const segmented = await removePhotographicBackground(canvas, context, allowed);
+  current(allowed);
+  if (!segmented) {
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    if (!removeEdgeBackground(pixels, tolerance)) {
+      throw new Error(
+        "Could not separate the subject from the background. Try the eraser or adjust the tolerance.",
+      );
+    }
+    context.putImageData(pixels, 0, 0);
+  }
+  const result = await pngBlob(canvas);
+  current(allowed);
+  return result;
+}
+
+export async function downloadEditedChatImage(
+  src: string | Blob,
+  strokes: ImageEditStroke[],
+  allowed: () => boolean,
+  aspectRatio?: number,
+) {
+  const canvas = await imageCanvas(
+    typeof src === "string" ? await readChatImage(src, allowed) : src,
+    4096,
+  );
+  current(allowed);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare the image.");
+  const { applyImageEditStrokes } = await import("./image-edit-pixels");
+  current(allowed);
+  applyImageEditStrokes(context, strokes);
+  let output = canvas;
+  if (aspectRatio) {
+    output = document.createElement("canvas");
+    const width = Math.max(canvas.width, canvas.height * aspectRatio);
+    const height = Math.max(canvas.height, canvas.width / aspectRatio);
+    const scale = Math.min(1, 4096 / Math.max(width, height));
+    output.width = Math.round(width * scale);
+    output.height = Math.round(height * scale);
+    const resized = output.getContext("2d");
+    if (!resized) throw new Error("Could not resize the image.");
+    const drawWidth = canvas.width * scale;
+    const drawHeight = canvas.height * scale;
+    resized.drawImage(
+      canvas,
+      (output.width - drawWidth) / 2,
+      (output.height - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    );
+  }
+  const blob = await pngBlob(output);
+  current(allowed);
+  const url = URL.createObjectURL(blob);
+  clickImageLink(url, "kova-image-edited.png");
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

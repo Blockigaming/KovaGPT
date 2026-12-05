@@ -221,7 +221,7 @@ test("compact composer groups actions and preserves message editing and markdown
     chatInput,
     /disabled=\{!canSubmit\}\s+onClick=\{\(event\) => \{\s*if \(event\.detail > 0 && sendHoldConsumed\.current\) return;\s*triggerSubmit\(\);/,
   );
-  assert.match(chatInput, /aria-label="Send message"/);
+  assert.match(chatInput, /aria-label=\{isStreaming \? "Queue message" : "Send message"\}/);
   assert.match(chatMessage, /return text\.replace\(\/\\r\\n\?\/g, "\\n"\);/);
   assert.doesNotMatch(chatMessage, /LongResponseCard|shouldWrapAsDocument/);
   assert.match(chatMessage, /"Retry response" : "Regenerate response"/);

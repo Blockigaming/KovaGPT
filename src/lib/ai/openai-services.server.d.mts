@@ -31,6 +31,7 @@ export function createOpenAiServices(input: {
   model: string;
   agentModel?: string;
   maxOutputTokens?: number;
+  reasoningEffort?: string;
   instructions?: string;
   browserDomains?: string[];
   reportCleanupFailure?: (
@@ -44,11 +45,14 @@ export function createOpenAiServices(input: {
 }): {
   search(
     query: string,
-    options?: ServiceOptions & { limit?: number },
+    options?: ServiceOptions & { limit?: number; maxToolCalls?: number },
   ): Promise<{
     sources: { url: string; title: string }[];
     summary: string;
     usage?: Record<string, unknown>;
+    model?: string;
+    responseId?: string;
+    toolCalls: number;
   }>;
   decisions(
     input: string,

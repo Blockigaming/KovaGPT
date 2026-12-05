@@ -58,8 +58,14 @@ async function fixture(options = {}) {
       active: true,
     }),
   );
-  const state = { version, registry, calls: [], contexts: [], rows: {}, queries: [] };
+  const state = { version, registry, calls: [], contexts: [], rows: {}, queries: [], rpcCalls: [] };
   const db = {
+    async rpc(name, parameters) {
+      state.rpcCalls.push({ name, parameters });
+      assert.equal(name, "read_enterprise_developer_credits");
+      assert.deepEqual(parameters, { p_owner: globalThis[slot].owner });
+      return { data: [], error: null };
+    },
     from(table) {
       let range, registryIds;
       const orders = [];
@@ -318,14 +324,16 @@ test("console paginates every stored budget deterministically beyond the first h
     developer_api_requests: [],
     developer_credit_accounts: [],
   };
-  const page = async (number) =>
-    (
-      await f.module.handleDeveloperConsole(
-        new Request(`https://kovagpt.com/api/developer/console?limitsPage=${number}`, {
-          headers: { "x-kova-expected-user": "owner-a" },
-        }),
-      )
-    ).json();
+  const page = async (number) => {
+    const response = await f.module.handleDeveloperConsole(
+      new Request(`https://kovagpt.com/api/developer/console?limitsPage=${number}`, {
+        headers: { "x-kova-expected-user": "owner-a" },
+      }),
+    );
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    return body;
+  };
   const middle = await page(1),
     last = await page(2);
   assert.equal(middle.limits.length, 100);
@@ -334,6 +342,9 @@ test("console paginates every stored budget deterministically beyond the first h
   assert.equal(last.limits.length, 50);
   assert.equal(last.limits[0].scope_id, 200);
   assert.equal(last.limitsHasMore, false);
+  assert.deepEqual(middle.enterpriseCredits, []);
+  assert.deepEqual(last.enterpriseCredits, []);
+  assert.equal(f.state.rpcCalls.length, 2);
   assert.ok(
     f.state.queries
       .filter((query) => query.table === "developer_billing_limits")

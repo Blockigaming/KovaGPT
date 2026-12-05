@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Plus, RefreshCw, X } from "lucide-react";
 import { BrowserWorkspace } from "./BrowserWorkspace";
+import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
 import { CloudBrowserViewport } from "./CloudBrowserViewport";
 import { Button } from "@/components/ui/button";
@@ -8,10 +10,12 @@ import {
   browserActivityIsFresh,
   type BrowserActivityMetadata,
 } from "@/lib/browser-activity-contract.mjs";
-import type {
-  CloudBrowserControl,
-  CloudBrowserFrame,
-  CloudBrowserSize,
+import {
+  cloudBrowserTabLimit,
+  resolveCloudBrowserAddress,
+  type CloudBrowserControl,
+  type CloudBrowserFrame,
+  type CloudBrowserSize,
 } from "@/lib/cloud-browser-control";
 
 export function CloudBrowserTakeover({
@@ -21,6 +25,8 @@ export function CloudBrowserTakeover({
   onClose,
   onCloseAutoFocus,
   initialFrame,
+  autoTakeover = false,
+  onResume,
 }: {
   browser: BrowserActivityMetadata;
   ownerId: string;
@@ -28,12 +34,17 @@ export function CloudBrowserTakeover({
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
   initialFrame?: CloudBrowserFrame;
+  autoTakeover?: boolean;
+  onResume?: (followLinks?: boolean) => boolean;
 }) {
   const [frame, setFrame] = useState<CloudBrowserFrame | null>(initialFrame ?? null);
   const [size, setSize] = useState<CloudBrowserSize>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [holding, setHolding] = useState(Boolean(initialFrame));
+  const [address, setAddress] = useState("");
+  const [addressError, setAddressError] = useState("");
+  const [navigating, setNavigating] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const controller = useRef<AbortController | null>(null);
   const leaving = useRef(false);
@@ -46,7 +57,7 @@ export function CloudBrowserTakeover({
     controller.current = abort;
     return () => {
       abort.abort();
-      if (acquired.current && !leaving.current) {
+      if (initialFrame && acquired.current && !leaving.current) {
         void request({ kind: "release" }, true).catch(() => undefined);
       }
     };
@@ -108,7 +119,7 @@ export function CloudBrowserTakeover({
   }
 
   useEffect(() => {
-    if (!frame || !holding) return;
+    if (!frame || !holding || frame.sleeping || navigating) return;
     const needsResize = size && (size.width !== frame.width || size.height !== frame.height);
     const refreshFrame = () => {
       if (document.visibilityState === "visible") void send({ kind: "frame", ...size });
@@ -121,7 +132,7 @@ export function CloudBrowserTakeover({
     };
     // The next rendered frame schedules a fresh passive refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, holding, size, message]);
+  }, [frame, holding, size, message, navigating]);
 
   async function takeOver() {
     if (busy || holding) return;
@@ -133,18 +144,62 @@ export function CloudBrowserTakeover({
     setBusy(false);
   }
 
-  function close() {
+  useEffect(() => {
+    if (!autoTakeover || initialFrame) return;
+    const start = window.setTimeout(() => void takeOver(), 0);
+    return () => window.clearTimeout(start);
+    // A remount acquires the same owner-bound lease. Retries remain explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoTakeover, initialFrame, ownerId, path]);
+
+  async function navigate(action: CloudBrowserControl) {
+    if (navigating || !holding) return;
+    setAddressError("");
+    setNavigating(true);
+    await send(action);
+    if (!leaving.current) setNavigating(false);
+  }
+
+  const hostname = frame?.siteOrigin ? new URL(frame.siteOrigin).hostname : browser.hostname;
+  const identityRedirect = frame?.identityRedirect;
+
+  function submitAddress() {
+    if (!hostname || identityRedirect) return;
+    const destination = resolveCloudBrowserAddress(hostname, address);
+    if (!destination) {
+      setAddressError("Enter an address on this site or a path beginning with /.");
+      return;
+    }
+    void navigate({
+      kind: "navigate",
+      path: destination.pathname + destination.search + destination.hash,
+    });
+  }
+
+  function close(release: boolean) {
     leaving.current = true;
-    if (acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
+    if (release && acquired.current) void request({ kind: "release" }, true).catch(() => undefined);
     onClose();
   }
 
+  function resume(followLinks = false) {
+    if (!onResume || !holding || navigating || identityRedirect || pending.current > 0) {
+      setMessage("Finish the current browser action before continuing.");
+      return;
+    }
+    if (onResume(followLinks)) close(false);
+    else setMessage("Finish the current chat request before sharing this page.");
+  }
+
+  const tabIds = frame?.tabIds ?? [];
+  const activeTabId = frame?.activeTabId;
+  const sleeping = frame?.sleeping === true;
   return (
     <BrowserWorkspace
       title="Cloud browser"
       description={frame ? undefined : description}
-      overlayHeader={Boolean(frame)}
-      onClose={close}
+      overlayHeader={Boolean(frame && !sleeping)}
+      onClose={() => close(Boolean(initialFrame))}
       onCloseAutoFocus={onCloseAutoFocus}
       onEscapeKeyDown={(event) => {
         if (
@@ -155,9 +210,23 @@ export function CloudBrowserTakeover({
       }}
       actions={
         holding ? (
-          <Button type="button" variant="ghost" onClick={close}>
-            {initialFrame ? "Close browser" : "Return control"}
-          </Button>
+          <>
+            {!sleeping && (
+              <button
+                type="button"
+                className="kova-browser-workspace-close"
+                aria-label="Pause browser"
+                title="Pause browser"
+                disabled={navigating}
+                onClick={() => void navigate({ kind: "sleep" })}
+              >
+                <Pause aria-hidden="true" />
+              </button>
+            )}
+            <Button type="button" variant="ghost" onClick={() => close(true)}>
+              End browser session
+            </Button>
+          </>
         ) : browserActivityIsFresh(browser) ? (
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void takeOver()}>
             {busy ? "Opening…" : "Take over"}
@@ -165,16 +234,196 @@ export function CloudBrowserTakeover({
         ) : null
       }
     >
-      {frame && holding ? (
-        <CloudBrowserViewport
-          frame={frame}
-          enabled
-          onInput={(action) => void send(action)}
-          onSizeChange={setSize}
+      {frame && holding && sleeping ? (
+        <BrowserDormantScreen
+          sleeping
+          busy={navigating}
+          onWake={() => void navigate({ kind: "wake" })}
         />
+      ) : frame && holding ? (
+        <>
+          {identityRedirect && (
+            <section
+              className="space-y-2 border-b p-3 text-sm"
+              aria-label="Review sign-in destination"
+            >
+              <p className="font-medium">This website wants to continue on another origin.</p>
+              <p className="break-all font-mono">{identityRedirect.origin}</p>
+              <p className="text-muted-foreground">
+                Approve only if you recognize this sign-in provider. No request has been sent there.
+              </p>
+              <div className="kova-browser-share-actions">
+                <Button
+                  type="button"
+                  disabled={navigating}
+                  onClick={() =>
+                    void navigate({
+                      kind: "approve-identity-redirect",
+                      redirectId: identityRedirect.id,
+                    })
+                  }
+                >
+                  Continue to this site
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={navigating}
+                  onClick={() =>
+                    void navigate({
+                      kind: "dismiss-identity-redirect",
+                      redirectId: identityRedirect.id,
+                    })
+                  }
+                >
+                  Stay here
+                </Button>
+              </div>
+            </section>
+          )}
+          {tabIds.length > 0 && (
+            <div className="kova-browser-tabstrip" role="group" aria-label="Browser tabs">
+              {tabIds.map((id, index) => (
+                <div
+                  key={id}
+                  className="kova-browser-tab"
+                  data-active={id === activeTabId || undefined}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={id === activeTabId}
+                    disabled={navigating || Boolean(identityRedirect)}
+                    onClick={() => void navigate({ kind: "switch-tab", tabId: id })}
+                  >
+                    Tab {index + 1}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Close tab ${index + 1}`}
+                    disabled={navigating || Boolean(identityRedirect) || tabIds.length <= 1}
+                    onClick={() => void navigate({ kind: "close-tab", tabId: id })}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                aria-label="New tab"
+                title="Open another tab on this site"
+                disabled={
+                  navigating || Boolean(identityRedirect) || tabIds.length >= cloudBrowserTabLimit
+                }
+                onClick={() => void navigate({ kind: "new-tab" })}
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <form
+            className="kova-browser-navigation"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitAddress();
+            }}
+          >
+            <div className="kova-browser-navigation-buttons">
+              <button
+                type="button"
+                aria-label="Go back"
+                disabled={navigating || Boolean(identityRedirect)}
+                onClick={() => void navigate({ kind: "back" })}
+              >
+                <ArrowLeft aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Go forward"
+                disabled={navigating || Boolean(identityRedirect)}
+                onClick={() => void navigate({ kind: "forward" })}
+              >
+                <ArrowRight aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Reload page"
+                disabled={navigating || Boolean(identityRedirect)}
+                onClick={() => void navigate({ kind: "reload" })}
+              >
+                <RefreshCw aria-hidden="true" />
+              </button>
+            </div>
+            <div className="kova-browser-address">
+              <input
+                type="text"
+                inputMode="url"
+                aria-label="Browser address"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={
+                  hostname === "www.google.com"
+                    ? "? Search Google, or enter an address"
+                    : hostname || "Site address"
+                }
+                value={address}
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  setAddressError("");
+                }}
+                disabled={!hostname || navigating || Boolean(identityRedirect)}
+              />
+              <button
+                type="submit"
+                aria-label="Navigate to address"
+                disabled={!address.trim() || !hostname || navigating || Boolean(identityRedirect)}
+              >
+                <ArrowUpRight aria-hidden="true" />
+              </button>
+            </div>
+            {addressError && <p role="alert">{addressError}</p>}
+          </form>
+          {onResume && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
+              <p className="text-muted-foreground">
+                Share the current page's visible text with Kova to continue your request. Finish
+                signing in first.
+              </p>
+              <div className="kova-browser-share-actions">
+                <Button
+                  type="button"
+                  disabled={navigating || Boolean(identityRedirect)}
+                  onClick={() => resume(false)}
+                >
+                  Share page and continue
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={navigating || Boolean(identityRedirect)}
+                  onClick={() => resume(true)}
+                >
+                  Share page and allow up to 3 reading steps
+                </Button>
+              </div>
+            </div>
+          )}
+          <CloudBrowserViewport
+            frame={frame}
+            enabled={!navigating && !identityRedirect}
+            onInput={(action) => void send(action)}
+            onSizeChange={setSize}
+          />
+        </>
       ) : browserActivityIsFresh(browser) && !message ? (
         <div className="kova-browser-workspace-page">
-          <CloudBrowserPreview browser={browser} ownerId={ownerId} />
+          {autoTakeover || browser.requiresSignIn ? (
+            <p className="kova-cloud-browser-status" role="status">
+              Connecting to your browser…
+            </p>
+          ) : (
+            <CloudBrowserPreview browser={browser} ownerId={ownerId} />
+          )}
         </div>
       ) : (
         <p className="kova-cloud-browser-status" role="status">
@@ -182,9 +431,9 @@ export function CloudBrowserTakeover({
         </p>
       )}
       {frame && message && (
-        <span className="sr-only" role="alert">
+        <p className="kova-browser-action-error" role="alert">
           {message}
-        </span>
+        </p>
       )}
     </BrowserWorkspace>
   );

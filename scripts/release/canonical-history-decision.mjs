@@ -22,6 +22,64 @@ const mergedMainMigration = "20260925000821_e0b50040-d849-438d-a4c4-b87a01f9c1b4
 // exception to its exact body instead of admitting arbitrary non-Kova files.
 const reviewedForwardMigrations = new Map([
   [
+    "20261202205100_enterprise_negotiated_seat_capacity.sql",
+    "6d82a6946122b0e03825ffe797790e1999c4e4d14e1345dac8fac9440978b3bd",
+  ],
+  [
+    "20261202205200_enterprise_membership_seat_capacity.sql",
+    "b62747a78417020c50d483be4ac91ef59a9dad4cd45b3bee44de12281af9c216",
+  ],
+  [
+    "20261202205000_enterprise_security_policy_entitlements.sql",
+    "93ef96a7c40dd02f310a56e63ce242cc14ed394bbdf6e2ece53bb5453aa5d0a1",
+  ],
+  [
+    "20261202204500_enterprise_work_output_storage.sql",
+    "b936c60a35a5f0aec25921eb9c5bfd2016be190420cb7ec98d44da1a5e01bcd2",
+  ],
+  [
+    "20261202203000_enterprise_work_features.sql",
+    "c46af7ef56a9defba66be29b347563a31c99b9c6f4a97ce11980325b9247373e",
+  ],
+  [
+    "20261202202000_enterprise_storage_and_assistants.sql",
+    "a584186bfb37c98b13cc0a7ba757f90f8d7e4bbea3fa11e2f1c0c94c314e1cb9",
+  ],
+  [
+    "20261202201354_enterprise_durable_execution_scope.sql",
+    "70ae6ad75da4af0d8ea0f4988577309d8c9eaca29ea57e7efec6c417833ffd40",
+  ],
+  [
+    "20261202200940_enterprise_execution_metering.sql",
+    "d436c634653cb92accc3cf496ec47b121300d69ee165f4fb14adaf13d44847ea",
+  ],
+  [
+    "20261202164000_enterprise_workspace_overages.sql",
+    "1711a05493d72c7601077bb4064c01e8ed91419b16e39fe054b5ed6464197c0f",
+  ],
+  [
+    "20261202164500_enterprise_scim_and_agent_entitlements.sql",
+    "8088a0d7350200c1219b692390ce1fc5b7fd75f3d4e6b3db43fa0913e152be8b",
+  ],
+  [
+    "20261202164600_enterprise_member_invitation_entitlement.sql",
+    "fa359943ef7316af7b79cd2235a43ae8871146c6383a7a0f25c09adae159d148",
+  ],
+  // These Enterprise additions are forward source migrations only. Their
+  // admission does not authorize a production migration or historical repair.
+  [
+    "20261202151000_enterprise_developer_credits.sql",
+    "0676aa720f630a0291c8aa9d0a706d8005c2279f5e1552056cc74b5b07e94e64",
+  ],
+  [
+    "20261124102000_enterprise_workspace.sql",
+    "44b226c9dc62d3152a5574e2f24a62b2c7069df1e57298f9ba1383075905bc6f",
+  ],
+  [
+    "20261124103000_enterprise_usage_policy.sql",
+    "73e49d5817c2fcdd1f11dd06c2cbf6cbf5b69facb5c0711a6bac8cdcf003a0f0",
+  ],
+  [
     "20261108034500_team_email_invitations.sql",
     "7add335e9ec75a86c8c1c3c907bc224071785bf7fc7e09f755c4ae69d4408a38",
   ],

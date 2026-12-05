@@ -15,6 +15,7 @@ export type TaskTrigger = {
   activities?: string[];
 };
 export type TaskPayload = {
+  organizationId?: string;
   title?: string;
   prompt?: string;
   run_at?: string;

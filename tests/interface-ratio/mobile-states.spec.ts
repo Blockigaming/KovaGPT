@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { fixture } from "../e2e/actual-app-fixture";
+import { fixture, owner } from "../e2e/actual-app-fixture";
 import { waitForCommittedChat } from "../e2e/chat-history-commit";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { revealSidebar, usesSidebarDrawer } from "../e2e/current-ui";
@@ -64,6 +64,32 @@ async function simulateKeyboard(page: Page, height: number, top: number) {
   );
   await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
 }
+
+test("committed mobile composition survives an immediate attachment change", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-320");
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "下書きを残す\nKeep the draft.";
+  await input.focus();
+  await input.evaluate((field: HTMLTextAreaElement, text) => {
+    const dispatch = (type: string, data: string) =>
+      field.dispatchEvent(new CompositionEvent(type, { data, bubbles: true }));
+    dispatch("compositionstart", "");
+    field.setRangeText(text, 0, field.value.length, "end");
+    dispatch("compositionend", text);
+  }, draft);
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: "Composition notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Synthetic notes."),
+  });
+  await expect(page.getByLabel("Remove Composition notes.txt", { exact: true })).toBeVisible();
+  await expect(input).toHaveValue(draft);
+});
 
 test("a transient history storage failure recovers without reloading or losing the draft", async ({
   page,
@@ -541,6 +567,22 @@ for (const theme of ["light", "dark"] as const) {
         },
       ],
     });
+    // The transcript can become interactive before the independently loaded
+    // history notice is mounted. Complete that load during the held press.
+    let allowNotice!: () => void;
+    const deferredNotice = new Promise<void>((resolve) => {
+      allowNotice = resolve;
+    });
+    await page.route("**/assets/ChatWorkspaceControls-*.js", async (route) => {
+      await deferredNotice;
+      await route.fallback();
+    });
+    await page.addInitScript((ownerId) => {
+      const release = new Promise<void>((resolve) => {
+        window.addEventListener("test:release-history-writer", () => resolve(), { once: true });
+      });
+      void navigator.locks.request(`kova-chat-history:${ownerId}`, () => release);
+    }, owner);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const ready = page.locator('.kova-assistant-message .kova-file-card[data-state="ready"]');
@@ -598,9 +640,35 @@ for (const theme of ["light", "dark"] as const) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
-    await group.locator("summary").click();
+    // A history prompt arriving between press and release must not move the
+    // disclosure away from the pointer before the native click completes.
+    const summary = group.locator("summary");
+    await summary.scrollIntoViewIfNeeded();
+    const box = (await summary.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const noticeLoaded = page.waitForResponse((response) =>
+      /\/assets\/ChatWorkspaceControls-[^/]+\.js$/u.test(new URL(response.url()).pathname),
+    );
+    allowNotice();
+    await (await noticeLoaded).finished();
+    const sync = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/chat/history",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("test:release-history-writer")));
+    await (await sync).finished();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    const saveChats = page.getByRole("button", { name: "Save existing chats to my account" });
+    await expect(saveChats).toHaveCount(0);
+    await page.mouse.up();
     await expect(group).not.toHaveAttribute("open", "");
-    await group.locator("summary").click();
+    await expect(saveChats).toBeVisible();
+    await summary.click();
     await expect(group).toHaveAttribute("open", "");
     expect(
       await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -608,11 +676,8 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("mobile browser handoff fits its response and opens a contained workspace", async ({
-  page,
-}) => {
+test("browser handoff docks on desktop and covers the mobile workspace", async ({ page }) => {
   const viewport = page.viewportSize()!;
-  test.skip(viewport.width >= 1024, "mobile and tablet browser handoff");
   await fixture(page, "dark", true, false, "plus");
   await page.route("**/api/chat", (route) => {
     const observedAt = Date.now();
@@ -634,7 +699,7 @@ test("mobile browser handoff fits its response and opens a contained workspace",
           previewPath: `/api/browser/preview/${sessionId}`,
         },
       }) +
-      frame({ content: "The website needs your input." }) +
+      frame({ content: "The website requires you to sign in." }) +
       "data: [DONE]\n\n";
     return route.fulfill({ status: 200, contentType: "text/event-stream", body });
   });
@@ -642,14 +707,21 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect(input).toBeEnabled();
-  await input.fill("Open browser");
+  // Exercise the focused composer through real key events. Firefox can emit
+  // an input event with an empty value after Playwright's bulk text insertion.
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();
   await send.click();
   const card = page.locator(".kova-response-browser-card");
   await expect(card).toBeVisible();
-  await expect(card).toHaveAccessibleName("Open cloud browser");
+  await expect(card).toHaveAccessibleName("Take control");
+  await expect(card).toContainText("Ready for you");
+  await expect(card).toContainText("Kova's browser");
+  await expect(page.getByText("Click Take control to open the browser workspace.")).toBeVisible();
   const geometry = await card.evaluate((element) => {
     const root = element.getBoundingClientRect();
     return {
@@ -684,6 +756,27 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  if (viewport.width >= 1024) {
+    const conversation = page.locator("main.kova-chat-main");
+    await expect(conversation).not.toHaveAttribute("inert", "");
+    await expect
+      .poll(async () => {
+        const chat = (await conversation.boundingBox())!;
+        const panel = (await dialog.boundingBox())!;
+        return Math.abs(chat.x + chat.width - panel.x);
+      })
+      .toBeLessThanOrEqual(2);
+    const expand = dialog.getByRole("button", { name: "Expand browser panel" });
+    await expand.click();
+    await expect(dialog.getByRole("button", { name: "Restore browser panel" })).toBeVisible();
+    await expect(conversation).toHaveAttribute("inert", "");
+    await dialog.getByRole("button", { name: "Restore browser panel" }).click();
+    await expect(conversation).not.toHaveAttribute("inert", "");
+  } else {
+    expect(box.width).toBeGreaterThanOrEqual(viewport.width - 2);
+    expect(box.y).toBeLessThanOrEqual(1);
+    await expect(page.locator("main.kova-chat-main")).toHaveAttribute("inert", "");
+  }
   await close.click();
   await expect(dialog).toBeHidden();
   await expect(card).toBeFocused();
@@ -715,6 +808,14 @@ test("a browser request without a URL keeps its address form within the chat", a
   await expect(button).toBeDisabled();
   await input.fill("https://example.com");
   await expect(button).toBeEnabled();
+  let opens = 0;
+  await page.route("**/api/browser/open", (route) => {
+    opens += 1;
+    return route.fulfill({
+      status: 503,
+      json: { error: "Synthetic provider unavailable" },
+    });
+  });
   const dimensions = await form.evaluate((element) => ({
     overflow: element.scrollWidth - element.clientWidth,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -724,6 +825,16 @@ test("a browser request without a URL keeps its address form within the chat", a
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await button.click();
+  const browser = page.getByRole("dialog", { name: "Cloud browser", exact: true });
+  await expect(browser.getByText("Computer is idle", { exact: true })).toBeVisible();
+  await expect(browser.getByRole("button", { name: "Click to wake", exact: true })).toBeVisible();
+  expect(opens).toBe(0);
+  await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
+  await expect(browser.getByRole("status")).toHaveText("Synthetic provider unavailable");
+  expect(opens).toBe(1);
+  await browser.getByRole("button", { name: "Close browser workspace" }).click();
+  await expect(browser).toBeHidden();
 });
 
 test("a generated blank PDF renders its real page without distorting the mobile preview", async ({

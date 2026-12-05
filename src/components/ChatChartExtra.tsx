@@ -1,4 +1,7 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { SpecialtyChart } from "./SpecialtyCharts";
+import { allocation, isSpecialtyType } from "./specialty-chart-data";
+import { useLayout } from "@/hooks/use-mobile";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -48,17 +51,21 @@ type Props = {
 
 const AXIS = { stroke: "var(--muted-foreground)", fontSize: 12 };
 const GRID = <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />;
-const TIP = (
-  <Tooltip
-    contentStyle={{
-      background: "var(--popover)",
-      border: "1px solid var(--border)",
-      borderRadius: 10,
-      color: "var(--popover-foreground)",
-      fontSize: 13,
-    }}
-  />
-);
+function useChartTooltip() {
+  const { interaction } = useLayout();
+  return (
+    <Tooltip
+      trigger={interaction === "touch" ? "click" : "hover"}
+      contentStyle={{
+        background: "var(--popover)",
+        border: "1px solid var(--border)",
+        borderRadius: 10,
+        color: "var(--popover-foreground)",
+        fontSize: 13,
+      }}
+    />
+  );
+}
 
 function Frame({
   label,
@@ -93,6 +100,7 @@ function Svg({
   children: ReactNode;
   note?: ReactNode;
 }) {
+  const [selected, setSelected] = useState("");
   return (
     <div dir="ltr" className="kova-chart-extra w-full">
       <svg
@@ -100,9 +108,28 @@ function Svg({
         className="block h-auto w-full max-h-[28rem]"
         role="img"
         aria-label={label}
+        onClick={(event) => {
+          const svg = event.currentTarget;
+          for (
+            let element = event.target instanceof Element ? event.target : null;
+            element && element !== svg;
+            element = element.parentElement
+          ) {
+            const title = [...element.children].find((child) => child.localName === "title");
+            if (title?.textContent) {
+              setSelected(title.textContent);
+              return;
+            }
+          }
+        }}
       >
         {children}
       </svg>
+      {selected && (
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {selected}
+        </p>
+      )}
       {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
@@ -202,6 +229,7 @@ function BoxPlot({ spec, keys, colors, violin }: Props & { violin?: boolean }) {
 }
 
 function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: boolean }) {
+  const tip = useChartTooltip();
   const series = keys
     .map((key) => ({ key, values: numbersOf(spec.data, key) }))
     .filter((item) => item.values.length >= 2);
@@ -228,7 +256,7 @@ function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: bo
             tick={AXIS}
           />
           <YAxis tick={AXIS} tickFormatter={fmt} />
-          {TIP}
+          {tip}
           {curves.map((curve, index) => (
             <Area
               key={curve.key}
@@ -280,6 +308,7 @@ function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: bo
 }
 
 function StripPlot({ spec, keys, colors }: Props) {
+  const tip = useChartTooltip();
   const points = keys.flatMap((key, group) =>
     numbersOf(spec.data, key).map((value, index) => ({
       x: group + 1 + jitter(index * 31 + group) * 0.5,
@@ -300,7 +329,7 @@ function StripPlot({ spec, keys, colors }: Props) {
           tick={AXIS}
         />
         <YAxis type="number" dataKey="y" tick={AXIS} />
-        {TIP}
+        {tip}
         {keys.map((key, index) => (
           <Scatter
             key={key}
@@ -318,6 +347,7 @@ function StripPlot({ spec, keys, colors }: Props) {
 /* ---------------- Cartesian variants ---------------- */
 
 function Cartesian({ spec, type, xKey, keys, colors }: Props) {
+  const tip = useChartTooltip();
   const color = (index: number) => colors[index % colors.length];
   const data = type === "bump" ? rankRows(spec.data, xKey, keys) : spec.data;
   switch (type) {
@@ -342,7 +372,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
               <YAxis tick={AXIS} />
             )}
             {type === "diverging-bar" && <ReferenceLine x={0} stroke="var(--muted-foreground)" />}
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Bar
                 key={key}
@@ -369,7 +399,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             {type === "lollipop" &&
               keys
                 .slice(0, 1)
@@ -412,7 +442,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
           <LineChart data={rows} margin={{ left: 20, right: 60 }}>
             <XAxis dataKey="stage" tick={AXIS} padding={{ left: 30, right: 30 }} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             {data.map((row, index) => (
               <Line
                 key={String(row[xKey])}
@@ -444,7 +474,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
                 fill: "var(--muted-foreground)",
               }}
             />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Line
                 key={key}
@@ -464,7 +494,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
           <AreaChart data={data} stackOffset="wiggle">
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis hide />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Area
                 key={key}
@@ -492,7 +522,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             <XAxis type="number" dataKey={xKey} domain={["dataMin", "dataMax"]} tick={AXIS} />
             <YAxis tick={AXIS} />
             <ReferenceLine y={0} stroke="var(--border)" />
-            {TIP}
+            {tip}
             {keys.map((key, index) => (
               <Line
                 key={key}
@@ -514,7 +544,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis yAxisId="left" tick={AXIS} />
             {keys.length > 1 && <YAxis yAxisId="right" orientation="right" tick={AXIS} />}
-            {TIP}
+            {tip}
             <Bar yAxisId="left" dataKey={keys[0]} fill={color(0)} radius={[4, 4, 0, 0]} />
             {keys.slice(1).map((key, index) => (
               <Line
@@ -535,7 +565,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             <Bar dataKey={keys[0]} fill={color(0)} fillOpacity={0.75} radius={[4, 4, 0, 0]}>
               <ErrorBar dataKey="error" width={8} strokeWidth={1.5} stroke="var(--foreground)" />
             </Bar>
@@ -550,7 +580,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis dataKey={xKey} tick={AXIS} />
             <YAxis tick={AXIS} />
-            {TIP}
+            {tip}
             <Area dataKey="band" stroke="none" fill={color(0)} fillOpacity={0.2} name="Interval" />
             <Line dataKey={keys[0]} stroke={color(0)} strokeWidth={2} dot={false} />
           </ComposedChart>
@@ -570,7 +600,7 @@ function Cartesian({ spec, type, xKey, keys, colors }: Props) {
             {GRID}
             <XAxis type="category" dataKey={xKey} allowDuplicatedCategory={false} tick={AXIS} />
             <YAxis type="number" dataKey="estimate" tick={AXIS} />
-            {TIP}
+            {tip}
             <Scatter data={rows} fill={color(0)}>
               <ErrorBar dataKey="error" direction="y" width={10} stroke={color(0)} />
             </Scatter>
@@ -807,6 +837,7 @@ function Chord({ spec, colors }: Props) {
 }
 
 function Alluvial({ spec, colors }: Props) {
+  const tip = useChartTooltip();
   const flow = sankeyData({ ...spec, type: "sankey" });
   if (!flow) return null;
   return (
@@ -818,7 +849,7 @@ function Alluvial({ spec, colors }: Props) {
         node={{ fill: colors[0] }}
         link={{ stroke: colors[1] ?? colors[0], strokeOpacity: 0.3 }}
       >
-        {TIP}
+        {tip}
       </Sankey>
     </Frame>
   );
@@ -1149,6 +1180,31 @@ function VectorField({ spec, colors }: Props) {
 function ThreeD({ spec, type, colors }: Props) {
   const [yaw, setYaw] = useState(0.7);
   const [pitch, setPitch] = useState(0.45);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [inspection, setInspection] = useState<string>();
+  const pointers = useRef(new Map<number, { x: number; y: number; dragging: boolean }>());
+  const plot = useRef<SVGSVGElement>(null);
+  const interactionHint = useId();
+  const inspectedIndex = useRef(-1);
+  useEffect(() => {
+    const element = plot.current;
+    if (!element) return;
+    function wheel(event: WheelEvent) {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      const delta = event.deltaMode === 1 ? event.deltaY * 12 : event.deltaY;
+      const factor = Math.exp(-Math.max(-120, Math.min(120, delta)) / 400);
+      setZoom((previous) => Math.min(3, Math.max(0.5, previous * factor)));
+    }
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, []);
+  const zoomId = useId();
+  const bufferZoom = (factor: number) =>
+    setZoom((previous) => Math.min(3, Math.max(0.5, previous * factor)));
+  const rotate = (amount: number) =>
+    setYaw((previous) => Math.atan2(Math.sin(previous + amount), Math.cos(previous + amount)));
   const yawId = useId();
   const pitchId = useId();
   const rows = spec.data.filter((row) =>
@@ -1156,15 +1212,19 @@ function ThreeD({ spec, type, colors }: Props) {
   );
   const nx = normaliser(rows.map((row) => Number(row.x)));
   const ny = normaliser(rows.map((row) => Number(row.y)));
-  const nz = normaliser(rows.map((row) => Number(row.z)));
+  const nz = normaliser(
+    rows.flatMap((row) => (type === "bar-3d" ? [0, Number(row.z)] : [Number(row.z)])),
+  );
   const zs = rows.map((row) => Number(row.z));
   const zmin = Math.min(...zs);
   const zmax = Math.max(...zs);
+  const volume = type === "volume-3d" ? normaliser(rows.map((row) => Number(row.value))) : null;
   const toScreen = (x: number, y: number, z: number) => {
     const p = project3d([nx(x), ny(y), nz(z)], yaw, pitch);
     return { x: 310 + p.x * 360, y: 170 + p.y * 300, depth: p.depth };
   };
-  const grid = type === "scatter-3d" ? null : gridFromRows(spec.data);
+  const mesh = type === "mesh" || type === "wireframe";
+  const grid = type === "surface" || mesh ? gridFromRows(spec.data) : null;
   const cube = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].map((b) => [a, b] as const));
   const axisEdges: [[number, number, number], [number, number, number]][] = [
     ...cube.map(
@@ -1220,10 +1280,69 @@ function ThreeD({ spec, type, colors }: Props) {
       <path
         key={quad.key}
         d={`M${quad.corners.map((c) => `${c.x} ${c.y}`).join("L")}Z`}
-        fill={type === "mesh" ? "none" : shade(quad.zAvg)}
-        stroke={type === "mesh" ? colors[0] : "var(--card)"}
+        fill={mesh ? "none" : shade(quad.zAvg)}
+        stroke={mesh ? colors[0] : "var(--background)"}
         strokeWidth={0.6}
-      />
+        onClick={() => setInspection(`Average z: ${quad.zAvg}`)}
+      >
+        <title>{`Average z: ${quad.zAvg}`}</title>
+      </path>
+    ));
+  } else if (type === "bar-3d") {
+    const halfWidth = Math.min(0.045, 0.35 / Math.sqrt(rows.length));
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const;
+    const faces = [
+      [4, 5, 6, 7],
+      [0, 1, 5, 4],
+      [1, 2, 6, 5],
+      [2, 3, 7, 6],
+      [3, 0, 4, 7],
+    ];
+    const polygons = rows
+      .flatMap((row, index) => {
+        const z = Number(row.z);
+        const points = [nz(0), nz(z)].flatMap((height) =>
+          corners.map(([dx, dy]) => {
+            const projected = project3d(
+              [nx(Number(row.x)) + dx * halfWidth, ny(Number(row.y)) + dy * halfWidth, height],
+              yaw,
+              pitch,
+            );
+            return {
+              x: 310 + projected.x * 360,
+              y: 170 + projected.y * 300,
+              depth: projected.depth,
+            };
+          }),
+        );
+        return faces.map((face, side) => {
+          const vertices = face.map((vertex) => points[vertex]);
+          return {
+            key: `${index}-${side}`,
+            points: vertices.map(({ x, y }) => `${x},${y}`).join(" "),
+            depth: vertices.reduce((sum, vertex) => sum + vertex.depth, 0) / 4,
+            value: z,
+            detail: `x ${row.x}, y ${row.y}, z ${row.z}`,
+          };
+        });
+      })
+      .sort((a, b) => a.depth - b.depth);
+    marks = polygons.map((face) => (
+      <polygon
+        key={face.key}
+        points={face.points}
+        fill={shade(face.value)}
+        stroke={colors[0]}
+        strokeWidth={0.65}
+        onClick={() => setInspection(face.detail)}
+      >
+        <title>{face.detail}</title>
+      </polygon>
     ));
   } else {
     marks = rows
@@ -1238,53 +1357,188 @@ function ThreeD({ spec, type, colors }: Props) {
           key={point.index}
           cx={point.x}
           cy={point.y}
-          r={4}
-          fill={shade(Number(point.row.z))}
-          stroke={colors[0]}
+          r={volume ? 7 : 4}
+          fill={volume ? colors[0] : shade(Number(point.row.z))}
+          fillOpacity={volume ? 0.12 + 0.78 * (volume(Number(point.row.value)) + 0.5) : 1}
+          stroke={volume ? "none" : colors[0]}
+          onClick={() =>
+            setInspection(
+              `x ${point.row.x}, y ${point.row.y}, z ${point.row.z}${volume ? `, value ${point.row.value}` : ""}`,
+            )
+          }
         >
-          <title>{`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}`}</title>
+          <title>{`x ${point.row.x}, y ${point.row.y}, z ${point.row.z}${volume ? `, value ${point.row.value}` : ""}`}</title>
         </circle>
       ));
   }
   return (
     <div dir="ltr" className="kova-chart-extra">
+      <span id={interactionHint} className="sr-only">
+        Arrow keys rotate, Shift plus arrow keys pan, plus and minus zoom, and Enter inspects data
+        points.
+      </span>
       <svg
+        ref={plot}
         viewBox="0 0 620 340"
-        className="block h-auto w-full"
+        className="block h-auto w-full touch-none"
         role="img"
-        aria-label={`${type === "scatter-3d" ? "3-D scatter" : type === "mesh" ? "3-D mesh" : "3-D surface"} plot`}
+        aria-label={`Interactive 3-D plot: ${type}`}
+        aria-describedby={interactionHint}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const dx = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+          const dy = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+          if (dx || dy) {
+            if (event.shiftKey) {
+              setPan((offset) => ({
+                x: Math.max(-270, Math.min(270, offset.x + dx * 15)),
+                y: Math.max(-140, Math.min(140, offset.y + dy * 15)),
+              }));
+            } else {
+              if (dx) rotate(dx * 0.12);
+              if (dy) setPitch((angle) => Math.max(0, Math.min(1.4, angle + dy * 0.08)));
+            }
+          } else if (["+", "=", "-"].includes(event.key)) {
+            bufferZoom(event.key === "-" ? 1 / 1.2 : 1.2);
+          } else if (event.key === "Enter" && rows.length) {
+            const index = (inspectedIndex.current + 1) % rows.length;
+            inspectedIndex.current = index;
+            const row = rows[index];
+            setInspection(
+              `x ${row.x}, y ${row.y}, z ${row.z}${volume ? `, value ${row.value}` : ""}`,
+            );
+          } else return;
+          event.preventDefault();
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || pointers.current.size >= 2) return;
+          pointers.current.set(event.pointerId, {
+            x: event.clientX,
+            y: event.clientY,
+            dragging: false,
+          });
+        }}
+        onPointerMove={(event) => {
+          const previous = pointers.current.get(event.pointerId);
+          if (!previous) return;
+          const dx = event.clientX - previous.x;
+          const dy = event.clientY - previous.y;
+          if (!dx && !dy) return;
+          if (event.pointerType === "mouse" && event.buttons === 0) {
+            pointers.current.delete(event.pointerId);
+            return;
+          }
+          const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+          if (!previous.dragging && !other && Math.hypot(dx, dy) < 5) return;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId))
+            event.currentTarget.setPointerCapture(event.pointerId);
+          pointers.current.set(event.pointerId, {
+            x: event.clientX,
+            y: event.clientY,
+            dragging: true,
+          });
+          if (other || event.shiftKey) {
+            const scale = 620 / Math.max(1, event.currentTarget.clientWidth);
+            const distance = other ? Math.hypot(previous.x - other.x, previous.y - other.y) : 0;
+            if (other && distance > 8)
+              bufferZoom(Math.hypot(event.clientX - other.x, event.clientY - other.y) / distance);
+            const panScale = other ? scale / 2 : scale;
+            setPan((offset) => ({
+              x: Math.max(-270, Math.min(270, offset.x + dx * panScale)),
+              y: Math.max(-140, Math.min(140, offset.y + dy * panScale)),
+            }));
+          } else {
+            rotate(dx * 0.012);
+            setPitch((angle) => Math.max(0, Math.min(1.4, angle + dy * 0.01)));
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId))
+            pointers.current.delete(event.pointerId);
+        }}
+        onPointerUp={(event) => pointers.current.delete(event.pointerId)}
+        onPointerCancel={(event) => pointers.current.delete(event.pointerId)}
+        onLostPointerCapture={(event) => {
+          if (event.target === event.currentTarget) pointers.current.delete(event.pointerId);
+        }}
       >
-        {axisEdges.map(([a, b], index) => {
-          const p = raw(a);
-          const q = raw(b);
-          return (
-            <line
-              key={index}
-              x1={p.x}
-              y1={p.y}
-              x2={q.x}
-              y2={q.y}
-              stroke="var(--border)"
-              strokeDasharray="2 4"
+        <g
+          transform={`translate(${310 + pan.x} ${170 + pan.y}) scale(${zoom}) translate(-310 -170)`}
+        >
+          {axisEdges.map(([a, b], index) => {
+            const p = raw(a);
+            const q = raw(b);
+            return (
+              <line
+                key={index}
+                x1={p.x}
+                y1={p.y}
+                x2={q.x}
+                y2={q.y}
+                stroke="var(--border)"
+                strokeDasharray="2 4"
+              />
+            );
+          })}
+          {type === "line-3d" && (
+            <polyline
+              fill="none"
+              stroke={colors[0]}
+              strokeWidth={2}
+              points={rows
+                .map((row) => {
+                  const { x, y } = toScreen(Number(row.x), Number(row.y), Number(row.z));
+                  return `${x},${y}`;
+                })
+                .join(" ")}
             />
-          );
-        })}
-        {marks}
-        {(["x", "y", "z"] as const).map((axis, index) => {
-          const end: [number, number, number] = [
-            index === 0 ? 0.6 : -0.5,
-            index === 1 ? 0.6 : -0.5,
-            index === 2 ? 0.6 : -0.5,
-          ];
-          const p = raw(end);
-          return (
-            <text key={axis} x={p.x} y={p.y} fontSize="12" fill="var(--muted-foreground)">
-              {axis}
-            </text>
-          );
-        })}
+          )}
+          {marks}
+          {(["x", "y", "z"] as const).map((axis, index) => {
+            const end: [number, number, number] = [
+              index === 0 ? 0.6 : -0.5,
+              index === 1 ? 0.6 : -0.5,
+              index === 2 ? 0.6 : -0.5,
+            ];
+            const p = raw(end);
+            return (
+              <text key={axis} x={p.x} y={p.y} fontSize="12" fill="var(--muted-foreground)">
+                {axis}
+              </text>
+            );
+          })}
+        </g>
       </svg>
+      <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
+        {inspection}
+      </p>
       <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <label htmlFor={zoomId} className="flex items-center gap-2">
+          Zoom
+          <input
+            id={zoomId}
+            type="range"
+            min={0.5}
+            max={3}
+            step={0.05}
+            value={zoom}
+            onChange={(event) => setZoom(Number(event.target.value))}
+          />
+        </label>
+        <button
+          type="button"
+          className="rounded-md px-2 py-1 hover:bg-accent"
+          onClick={() => {
+            setYaw(0.7);
+            setPitch(0.45);
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+            inspectedIndex.current = -1;
+            setInspection(undefined);
+          }}
+        >
+          Reset view
+        </button>
         <label htmlFor={yawId} className="flex items-center gap-2">
           Rotate
           <input
@@ -1373,6 +1627,7 @@ async function loadGeo(scope: "world" | "us"): Promise<GeoModule> {
 }
 
 function GeoChart({ spec, type, xKey, keys, colors }: Props) {
+  const arrow = useId().replace(/:/g, "");
   const regions = spec.data.map((row) =>
     String(row[xKey] ?? "")
       .trim()
@@ -1401,7 +1656,8 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
         )
         ? "us"
         : "world"
-      : spec.data.every((row) => {
+      : type !== "geographic-flow" &&
+          spec.data.every((row) => {
             const lat = Number(row.lat);
             const lon = Number(row.lon ?? row.lng);
             return lat > 18 && lat < 72 && lon > -170 && lon < -60;
@@ -1450,6 +1706,46 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
     );
   const sizes = points.map((p) => Number(p.row[valueKey]) || 1);
   const smax = Math.max(...sizes, 1);
+  const dotDensity = type === "dot-density-map";
+  const cartogram = type === "cartogram";
+  const flow = type === "geographic-flow";
+  const weighted = points.map(({ row }) => Math.max(0, Number(row[valueKey]) || 0));
+  const maxWeight = Math.max(1, ...weighted);
+  const dots = dotDensity ? allocation(weighted, 300) : [];
+  const largestFlow = flow ? Math.max(...points.map(({ row }) => Number(row.value))) : 1;
+  const circles = cartogram
+    ? points.map(({ at }, index) => ({
+        x: at[0],
+        y: at[1],
+        radius: 29 * Math.sqrt(weighted[index] / maxWeight),
+      }))
+    : [];
+  for (let step = 0; step < 60 && circles.length > 1; step++) {
+    for (let a = 0; a < circles.length; a++)
+      for (let b = a + 1; b < circles.length; b++) {
+        const first = circles[a],
+          second = circles[b];
+        const dx = first.x - second.x,
+          dy = first.y - second.y;
+        const distance = Math.hypot(dx, dy);
+        const overlap = first.radius + second.radius + 1 - distance;
+        if (overlap <= 0) continue;
+        const x = distance ? dx / distance : Math.cos(a + b);
+        const y = distance ? dy / distance : Math.sin(a + b);
+        first.x += (x * overlap) / 2;
+        second.x -= (x * overlap) / 2;
+        first.y += (y * overlap) / 2;
+        second.y -= (y * overlap) / 2;
+      }
+  }
+  const contour =
+    type === "geographic-contour"
+      ? gridFromRows(spec.data.map(({ lat, lon, value }) => ({ x: lon, y: lat, z: value })))
+      : null;
+  const interpolate = (values: number[], index: number) => {
+    const left = Math.floor(index);
+    return values[left] + (index - left) * ((values[left + 1] ?? values[left]) - values[left]);
+  };
   const unmatched =
     type === "choropleth"
       ? [...values.keys()].filter(
@@ -1461,9 +1757,11 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
       label={`${type.replace("-", " ")} of ${geo.scope === "us" ? "the United States" : "the world"}`}
       viewBox="0 0 600 320"
       note={
-        unmatched.length
-          ? `Not on the map: ${unmatched.slice(0, 6).join(", ")}${unmatched.length > 6 ? "…" : ""}`
-          : undefined
+        dotDensity
+          ? "Dots represent relative density around the supplied locations."
+          : unmatched.length
+            ? `Not on the map: ${unmatched.slice(0, 6).join(", ")}${unmatched.length > 6 ? "…" : ""}`
+            : undefined
       }
     >
       {geo.features.map((item, index) => {
@@ -1497,7 +1795,110 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
           strokeDasharray="5 4"
         />
       )}
-      {type !== "choropleth" &&
+      {flow && (
+        <>
+          <defs>
+            <marker
+              id={arrow}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
+              <path d="M0 0L10 5L0 10Z" fill={colors[0]} />
+            </marker>
+          </defs>
+          {points.map(({ row, at }, index) => {
+            const target = geo.point(Number(row.toLon), Number(row.toLat));
+            if (!target) return null;
+            const control = [
+              (at[0] + target[0]) / 2,
+              (at[1] + target[1]) / 2 - Math.min(36, Math.abs(at[0] - target[0]) / 5),
+            ];
+            return (
+              <path
+                key={index}
+                d={`M${at.join(" ")}Q${control.join(" ")} ${target.join(" ")}`}
+                stroke={colors[0]}
+                strokeWidth={1 + (Number(row.value) / largestFlow) * 5}
+                markerEnd={`url(#${arrow})`}
+                fill="none"
+                opacity={0.75}
+              >
+                <title>{`${row[xKey] ?? "Flow"}: ${fmt(Number(row.value))}`}</title>
+              </path>
+            );
+          })}
+        </>
+      )}
+      {dotDensity &&
+        points.map(({ row, at }, index) => (
+          <g key={index} fill={colors[0]} opacity={0.78}>
+            <title>{`${row[xKey] ?? index + 1}: ${fmt(weighted[index])}`}</title>
+            {Array.from({ length: dots[index] }, (_, dot) => {
+              const angle = dot * 2.399963,
+                radius = Math.sqrt(dot) * 1.4;
+              return (
+                <circle
+                  key={dot}
+                  cx={at[0] + Math.cos(angle) * radius}
+                  cy={at[1] + Math.sin(angle) * radius}
+                  r={1.4}
+                />
+              );
+            })}
+          </g>
+        ))}
+      {cartogram &&
+        points.map(({ row }, index) => (
+          <circle
+            key={index}
+            cx={Math.max(
+              circles[index].radius,
+              Math.min(600 - circles[index].radius, circles[index].x),
+            )}
+            cy={Math.max(
+              circles[index].radius,
+              Math.min(320 - circles[index].radius, circles[index].y),
+            )}
+            r={circles[index].radius}
+            fill={colors[0]}
+            fillOpacity={0.69}
+            stroke="var(--background)"
+          >
+            <title>{`${row[xKey] ?? index + 1}: ${fmt(weighted[index])}`}</title>
+          </circle>
+        ))}
+      {contour &&
+        contourLevels(contour, 7).map((level, band) =>
+          contourSegments(contour, level).map(([first, last], index) => {
+            const locate = ([x, y]: [number, number]) =>
+              geo.point(interpolate(contour.xs, x), interpolate(contour.ys, y));
+            const a = locate(first),
+              b = locate(last);
+            if (!a || !b || Math.abs(a[0] - b[0]) > 300) return null;
+            return (
+              <line
+                key={`${band}-${index}`}
+                x1={a[0]}
+                y1={a[1]}
+                x2={b[0]}
+                y2={b[1]}
+                stroke={colors[band % colors.length]}
+                strokeWidth={2}
+              >
+                <title>{`Contour: ${fmt(level)}`}</title>
+              </line>
+            );
+          }),
+        )}
+      {!dotDensity &&
+        !cartogram &&
+        !flow &&
+        !contour &&
+        type !== "choropleth" &&
         points.map(({ row, at }, index) => (
           <circle
             key={index}
@@ -1522,7 +1923,10 @@ function GeoChart({ spec, type, xKey, keys, colors }: Props) {
 /* ---------------- Router ---------------- */
 
 export function ChatChartExtra(props: Props) {
+  const tip = useChartTooltip();
   const content = useMemo(() => {
+    if (isSpecialtyType(props.type))
+      return <SpecialtyChart spec={{ ...props.spec, type: props.type }} colors={props.colors} />;
     switch (props.type) {
       case "box":
         return <BoxPlot {...props} />;
@@ -1565,11 +1969,19 @@ export function ChatChartExtra(props: Props) {
       case "surface":
       case "mesh":
       case "scatter-3d":
+      case "line-3d":
+      case "bar-3d":
+      case "volume-3d":
+      case "wireframe":
         return <ThreeD {...props} />;
       case "choropleth":
       case "point-map":
       case "route-map":
       case "density-map":
+      case "dot-density-map":
+      case "cartogram":
+      case "geographic-flow":
+      case "geographic-contour":
         return <GeoChart {...props} />;
       default:
         return <Cartesian {...props} />;
@@ -1583,7 +1995,7 @@ export function ChatChartExtra(props: Props) {
           {GRID}
           <XAxis dataKey={props.xKey} tick={AXIS} />
           <YAxis tick={AXIS} />
-          {TIP}
+          {tip}
           {props.keys.map((key, index) => (
             <Line
               key={key}

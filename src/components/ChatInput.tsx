@@ -270,6 +270,7 @@ export function ChatInput({
   onAskAttachment,
   onStop,
   nextPromptPanel,
+  canQueue = false,
   requestStatusPanel,
   isStreaming,
 
@@ -326,6 +327,7 @@ export function ChatInput({
   onAskAttachment?: (prompt: string, attachment: PendingAttachment) => boolean;
   onStop: () => void;
   nextPromptPanel?: ReactNode;
+  canQueue?: boolean;
   requestStatusPanel?: ReactNode | ((hasPendingMessage: boolean) => ReactNode);
   isStreaming: boolean;
 
@@ -470,6 +472,7 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const lastComposerInputRef = useRef<Event | null>(null);
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -883,15 +886,15 @@ export function ChatInput({
   }, [isMobileLayout, viewportManaged]);
 
   useEffect(() => {
-    if (!isStreaming) submittingRef.current = false;
-  }, [isStreaming, value, attachments.length]);
+    if (!isStreaming || canQueue) submittingRef.current = false;
+  }, [isStreaming, canQueue, value, attachments.length]);
 
   useEffect(() => {
-    if (disabled || isStreaming || !showAddMenu) setPlusOpen(false);
-  }, [disabled, isStreaming, showAddMenu]);
+    if (disabled || !showAddMenu) setPlusOpen(false);
+  }, [disabled, showAddMenu]);
   useEffect(() => {
-    if (disabled || isStreaming || !showAddMenu || isMobileLayout) setUtilityMenu(null);
-  }, [disabled, isStreaming, showAddMenu, isMobileLayout]);
+    if (disabled || !showAddMenu || isMobileLayout) setUtilityMenu(null);
+  }, [disabled, showAddMenu, isMobileLayout]);
 
   const validAttachmentInstruction = attachments.some(
     (attachment) =>
@@ -951,7 +954,7 @@ export function ChatInput({
   };
 
   const triggerSubmit = () => {
-    if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
+    if (disabled || submittingRef.current || (isStreaming && !canQueue) || pasteOffer) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
     if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
@@ -978,7 +981,7 @@ export function ChatInput({
       if (result && typeof result.then === "function")
         void result.then(
           () => {
-            if (!streamingRef.current) submittingRef.current = false;
+            if (!streamingRef.current || canQueue) submittingRef.current = false;
           },
           () => {
             submittingRef.current = false;
@@ -1037,6 +1040,17 @@ export function ChatInput({
       completeLinks: !composingRef.current && /\s$/u.test(change.text),
       visible,
     });
+  };
+
+  // Both native input and React change events can carry text edits. A single
+  // native event must not edit the canonical draft twice.
+  const handleComposerInput = (event: React.FormEvent<HTMLTextAreaElement>) => {
+    if (disabled || lastComposerInputRef.current === event.nativeEvent) return;
+    lastComposerInputRef.current = event.nativeEvent;
+    setSlashDismissed(false);
+    setSlashModels(false);
+    setSlashIndex(0);
+    updateComposerText(event.currentTarget.value, event.currentTarget.selectionStart);
   };
 
   const openProjectPicker = (
@@ -1148,7 +1162,7 @@ export function ChatInput({
       isCoarsePointer,
       hasContent: Boolean(value.trim() || validAttachmentInstruction),
       disabled,
-      isStreaming,
+      isStreaming: isStreaming && !canQueue,
     });
     if (!shouldSubmit || isMobileLayout) return;
     e.preventDefault();
@@ -1663,7 +1677,7 @@ export function ChatInput({
   };
 
   const attachLibraryFile = (item: RecentLibraryFile) => {
-    if (disabled || isStreaming || !isLoaded || !user) return;
+    if (disabled || !isLoaded || !user) return;
     const name = item.fileName || item.title;
     const duplicate = attachments.some((a) => a.libraryItemId === item.id);
     if (duplicate) {
@@ -2109,10 +2123,10 @@ export function ChatInput({
 
   useImperativeHandle(activityComposerRef, () => ({
     addFiles(trigger) {
-      if (!disabled && !isStreaming && requireFileAccount(trigger)) fileRef.current?.click();
+      if (!disabled && requireFileAccount(trigger)) fileRef.current?.click();
     },
     openLibrary(trigger) {
-      if (disabled || isStreaming || !requireFileAccount(trigger)) return;
+      if (disabled || !requireFileAccount(trigger)) return;
       libraryReturnFocus.current = trigger;
       setLibraryOpen(true);
       onRecentLibraryRetry?.();
@@ -2592,19 +2606,17 @@ export function ChatInput({
             <textarea
               ref={ref}
               value={editor.text}
-              onChange={(event) => {
-                setSlashDismissed(false);
-                setSlashModels(false);
-                setSlashIndex(0);
-                updateComposerText(event.target.value, event.target.selectionStart);
-              }}
+              onInput={handleComposerInput}
+              onChange={handleComposerInput}
               onKeyDown={handleKey}
               disabled={disabled}
               onCompositionStart={() => {
                 composingRef.current = true;
               }}
-              onCompositionEnd={() => {
+              onCompositionEnd={(event) => {
                 composingRef.current = false;
+                // Commit an IME edit before a controlled render can restore the old draft.
+                handleComposerInput(event);
               }}
               placeholder={placeholder ?? t("Work with KovaGPT")}
               rows={1}
@@ -2708,7 +2720,7 @@ export function ChatInput({
             <input
               ref={fileRef}
               aria-label="Choose files"
-              disabled={disabled || isStreaming || !isLoaded || !user}
+              disabled={disabled || !isLoaded || !user}
               type="file"
               accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
               multiple
@@ -2718,7 +2730,7 @@ export function ChatInput({
             <input
               ref={photoRef}
               aria-label="Choose photos"
-              disabled={disabled || isStreaming || !isLoaded || !user}
+              disabled={disabled || !isLoaded || !user}
               type="file"
               accept="image/*"
               multiple
@@ -2728,7 +2740,7 @@ export function ChatInput({
             <input
               ref={cameraRef}
               aria-label="Take a photo"
-              disabled={disabled || isStreaming || !isLoaded || !user}
+              disabled={disabled || !isLoaded || !user}
               type="file"
               accept="image/*"
               capture="environment"
@@ -2751,7 +2763,7 @@ export function ChatInput({
                   <button
                     ref={plusTriggerRef}
                     type="button"
-                    disabled={disabled || isStreaming}
+                    disabled={disabled}
                     className="spec400-toolbar-button spec400-toolbar-icon kova-composer-plus"
                     aria-label="Attach"
                     title="Add files and tools"
@@ -2911,7 +2923,7 @@ export function ChatInput({
                 )}
                 {activeVoiceMode === "voice" && <span>Stop</span>}
               </button>
-              {isStreaming && activeVoiceMode !== "voice" ? (
+              {isStreaming && activeVoiceMode !== "voice" && !(canQueue && canSubmit) ? (
                 <button
                   type="button"
                   onPointerDown={(event) => {
@@ -2972,7 +2984,7 @@ export function ChatInput({
                   }}
                   className="spec400-send-button"
                   hidden={!hasDraft}
-                  aria-label="Send message"
+                  aria-label={isStreaming ? "Queue message" : "Send message"}
                   data-testid="send-button"
                   title={
                     disabled

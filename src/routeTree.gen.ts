@@ -29,6 +29,8 @@ import { Route as ContactSupportRouteImport } from './routes/contact-support'
 import { Route as ContextPacksRouteImport } from './routes/context-packs'
 import { Route as DiscoveryRouteImport } from './routes/discovery'
 import { Route as DownloadRouteImport } from './routes/download'
+import { Route as EnterpriseSalesRouteImport } from './routes/enterprise-sales'
+import { Route as EnterpriseSsoRouteImport } from './routes/enterprise-sso'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as FinancesRouteImport } from './routes/finances'
 import { Route as GettingStartedRouteImport } from './routes/getting-started'
@@ -82,6 +84,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiChatShareRouteImport } from './routes/api/chat-share'
 import { Route as ApiDiscoveryRouteImport } from './routes/api/discovery'
 import { Route as ApiDocumentExportRouteImport } from './routes/api/document-export'
+import { Route as ApiEnterpriseSalesRouteImport } from './routes/api/enterprise-sales'
 import { Route as ApiGenerateImageRouteImport } from './routes/api/generate-image'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiKovasRouteImport } from './routes/api/kovas'
@@ -153,6 +156,8 @@ import { Route as ApiDeveloperConsoleRouteImport } from './routes/api/developer/
 import { Route as ApiDeveloperFilesRouteImport } from './routes/api/developer/files'
 import { Route as ApiDeveloperFundingRouteImport } from './routes/api/developer/funding'
 import { Route as ApiDeveloperMcpRouteImport } from './routes/api/developer/mcp'
+import { Route as ApiEnterpriseResourcesRouteImport } from './routes/api/enterprise/resources'
+import { Route as ApiEnterpriseWorkspaceChatRouteImport } from './routes/api/enterprise/workspace-chat'
 import { Route as ApiFinancesExchangeRouteImport } from './routes/api/finances/exchange'
 import { Route as ApiFinancesLinkTokenRouteImport } from './routes/api/finances/link-token'
 import { Route as ApiFinancesManageRouteImport } from './routes/api/finances/manage'
@@ -194,6 +199,7 @@ import { Route as ApiLibraryItemsRouteImport } from './routes/api/library/items'
 import { Route as ApiMapsSearchRouteImport } from './routes/api/maps/search'
 import { Route as ApiOpenaiWebhookRouteImport } from './routes/api/openai/webhook'
 import { Route as ApiOrganizationsScimRouteImport } from './routes/api/organizations/scim'
+import { Route as ApiPublicEnterpriseRequestRouteImport } from './routes/api/public/enterprise-request'
 import { Route as ApiPublicHelpSubmitRouteImport } from './routes/api/public/help-submit'
 import { Route as ApiPushRevokeDeviceRouteImport } from './routes/api/push/revoke-device'
 import { Route as ApiSecurityLockdownRouteImport } from './routes/api/security/lockdown'
@@ -229,6 +235,7 @@ import { Route as ApiBrowserPreviewSessionIdRouteImport } from './routes/api/bro
 import { Route as ApiDeveloperPaymentsWebhookRouteImport } from './routes/api/developer/payments/webhook'
 import { Route as ApiIntegrationsOauthDisconnectRouteImport } from './routes/api/integrations/oauth/disconnect'
 import { Route as ApiIntegrationsOauthStartRouteImport } from './routes/api/integrations/oauth/start'
+import { Route as ApiPublicEmailEnterpriseDeliveryRouteImport } from './routes/api/public/email/enterprise-delivery'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiTasksEventsProviderRouteImport } from './routes/api/tasks/events/$provider'
 import { Route as ProjectsProjectIdChatChatIdRouteImport } from './routes/projects.$projectId.chat.$chatId'
@@ -338,6 +345,16 @@ const DiscoveryRoute = DiscoveryRouteImport.update({
 const DownloadRoute = DownloadRouteImport.update({
   id: '/download',
   path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnterpriseSalesRoute = EnterpriseSalesRouteImport.update({
+  id: '/enterprise-sales',
+  path: '/enterprise-sales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnterpriseSsoRoute = EnterpriseSsoRouteImport.update({
+  id: '/enterprise-sso',
+  path: '/enterprise-sso',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FilesRoute = FilesRouteImport.update({
@@ -606,6 +623,11 @@ const ApiDiscoveryRoute = ApiDiscoveryRouteImport.update({
 const ApiDocumentExportRoute = ApiDocumentExportRouteImport.update({
   id: '/api/document-export',
   path: '/api/document-export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEnterpriseSalesRoute = ApiEnterpriseSalesRouteImport.update({
+  id: '/api/enterprise-sales',
+  path: '/api/enterprise-sales',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGenerateImageRoute = ApiGenerateImageRouteImport.update({
@@ -969,6 +991,17 @@ const ApiDeveloperMcpRoute = ApiDeveloperMcpRouteImport.update({
   path: '/api/developer/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEnterpriseResourcesRoute = ApiEnterpriseResourcesRouteImport.update({
+  id: '/api/enterprise/resources',
+  path: '/api/enterprise/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEnterpriseWorkspaceChatRoute =
+  ApiEnterpriseWorkspaceChatRouteImport.update({
+    id: '/api/enterprise/workspace-chat',
+    path: '/api/enterprise/workspace-chat',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiFinancesExchangeRoute = ApiFinancesExchangeRouteImport.update({
   id: '/api/finances/exchange',
   path: '/api/finances/exchange',
@@ -1187,6 +1220,12 @@ const ApiOrganizationsScimRoute = ApiOrganizationsScimRouteImport.update({
   path: '/scim',
   getParentRoute: () => ApiOrganizationsRoute,
 } as any)
+const ApiPublicEnterpriseRequestRoute =
+  ApiPublicEnterpriseRequestRouteImport.update({
+    id: '/api/public/enterprise-request',
+    path: '/api/public/enterprise-request',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHelpSubmitRoute = ApiPublicHelpSubmitRouteImport.update({
   id: '/api/public/help-submit',
   path: '/api/public/help-submit',
@@ -1368,6 +1407,12 @@ const ApiIntegrationsOauthStartRoute =
     path: '/api/integrations/oauth/start',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailEnterpriseDeliveryRoute =
+  ApiPublicEmailEnterpriseDeliveryRouteImport.update({
+    id: '/api/public/email/enterprise-delivery',
+    path: '/api/public/email/enterprise-delivery',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -1449,6 +1494,8 @@ export interface FileRoutesByFullPath {
   '/context-packs': typeof ContextPacksRoute
   '/discovery': typeof DiscoveryRoute
   '/download': typeof DownloadRoute
+  '/enterprise-sales': typeof EnterpriseSalesRoute
+  '/enterprise-sso': typeof EnterpriseSsoRoute
   '/files': typeof FilesRoute
   '/finances': typeof FinancesRoute
   '/getting-started': typeof GettingStartedRoute
@@ -1502,6 +1549,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
   '/api/document-export': typeof ApiDocumentExportRoute
+  '/api/enterprise-sales': typeof ApiEnterpriseSalesRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/health': typeof ApiHealthRoute
   '/api/kovas': typeof ApiKovasRouteWithChildren
@@ -1573,6 +1621,8 @@ export interface FileRoutesByFullPath {
   '/api/developer/files': typeof ApiDeveloperFilesRoute
   '/api/developer/funding': typeof ApiDeveloperFundingRoute
   '/api/developer/mcp': typeof ApiDeveloperMcpRoute
+  '/api/enterprise/resources': typeof ApiEnterpriseResourcesRoute
+  '/api/enterprise/workspace-chat': typeof ApiEnterpriseWorkspaceChatRoute
   '/api/finances/exchange': typeof ApiFinancesExchangeRoute
   '/api/finances/link-token': typeof ApiFinancesLinkTokenRoute
   '/api/finances/manage': typeof ApiFinancesManageRoute
@@ -1614,6 +1664,7 @@ export interface FileRoutesByFullPath {
   '/api/maps/search': typeof ApiMapsSearchRoute
   '/api/openai/webhook': typeof ApiOpenaiWebhookRoute
   '/api/organizations/scim': typeof ApiOrganizationsScimRoute
+  '/api/public/enterprise-request': typeof ApiPublicEnterpriseRequestRoute
   '/api/public/help-submit': typeof ApiPublicHelpSubmitRoute
   '/api/push/revoke-device': typeof ApiPushRevokeDeviceRoute
   '/api/security/lockdown': typeof ApiSecurityLockdownRoute
@@ -1648,6 +1699,7 @@ export interface FileRoutesByFullPath {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -1681,6 +1733,8 @@ export interface FileRoutesByTo {
   '/context-packs': typeof ContextPacksRoute
   '/discovery': typeof DiscoveryRoute
   '/download': typeof DownloadRoute
+  '/enterprise-sales': typeof EnterpriseSalesRoute
+  '/enterprise-sso': typeof EnterpriseSsoRoute
   '/files': typeof FilesRoute
   '/finances': typeof FinancesRoute
   '/getting-started': typeof GettingStartedRoute
@@ -1734,6 +1788,7 @@ export interface FileRoutesByTo {
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
   '/api/document-export': typeof ApiDocumentExportRoute
+  '/api/enterprise-sales': typeof ApiEnterpriseSalesRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/health': typeof ApiHealthRoute
   '/api/kovas': typeof ApiKovasRouteWithChildren
@@ -1805,6 +1860,8 @@ export interface FileRoutesByTo {
   '/api/developer/files': typeof ApiDeveloperFilesRoute
   '/api/developer/funding': typeof ApiDeveloperFundingRoute
   '/api/developer/mcp': typeof ApiDeveloperMcpRoute
+  '/api/enterprise/resources': typeof ApiEnterpriseResourcesRoute
+  '/api/enterprise/workspace-chat': typeof ApiEnterpriseWorkspaceChatRoute
   '/api/finances/exchange': typeof ApiFinancesExchangeRoute
   '/api/finances/link-token': typeof ApiFinancesLinkTokenRoute
   '/api/finances/manage': typeof ApiFinancesManageRoute
@@ -1846,6 +1903,7 @@ export interface FileRoutesByTo {
   '/api/maps/search': typeof ApiMapsSearchRoute
   '/api/openai/webhook': typeof ApiOpenaiWebhookRoute
   '/api/organizations/scim': typeof ApiOrganizationsScimRoute
+  '/api/public/enterprise-request': typeof ApiPublicEnterpriseRequestRoute
   '/api/public/help-submit': typeof ApiPublicHelpSubmitRoute
   '/api/push/revoke-device': typeof ApiPushRevokeDeviceRoute
   '/api/security/lockdown': typeof ApiSecurityLockdownRoute
@@ -1880,6 +1938,7 @@ export interface FileRoutesByTo {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -1914,6 +1973,8 @@ export interface FileRoutesById {
   '/context-packs': typeof ContextPacksRoute
   '/discovery': typeof DiscoveryRoute
   '/download': typeof DownloadRoute
+  '/enterprise-sales': typeof EnterpriseSalesRoute
+  '/enterprise-sso': typeof EnterpriseSsoRoute
   '/files': typeof FilesRoute
   '/finances': typeof FinancesRoute
   '/getting-started': typeof GettingStartedRoute
@@ -1967,6 +2028,7 @@ export interface FileRoutesById {
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
   '/api/document-export': typeof ApiDocumentExportRoute
+  '/api/enterprise-sales': typeof ApiEnterpriseSalesRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
   '/api/health': typeof ApiHealthRoute
   '/api/kovas': typeof ApiKovasRouteWithChildren
@@ -2038,6 +2100,8 @@ export interface FileRoutesById {
   '/api/developer/files': typeof ApiDeveloperFilesRoute
   '/api/developer/funding': typeof ApiDeveloperFundingRoute
   '/api/developer/mcp': typeof ApiDeveloperMcpRoute
+  '/api/enterprise/resources': typeof ApiEnterpriseResourcesRoute
+  '/api/enterprise/workspace-chat': typeof ApiEnterpriseWorkspaceChatRoute
   '/api/finances/exchange': typeof ApiFinancesExchangeRoute
   '/api/finances/link-token': typeof ApiFinancesLinkTokenRoute
   '/api/finances/manage': typeof ApiFinancesManageRoute
@@ -2079,6 +2143,7 @@ export interface FileRoutesById {
   '/api/maps/search': typeof ApiMapsSearchRoute
   '/api/openai/webhook': typeof ApiOpenaiWebhookRoute
   '/api/organizations/scim': typeof ApiOrganizationsScimRoute
+  '/api/public/enterprise-request': typeof ApiPublicEnterpriseRequestRoute
   '/api/public/help-submit': typeof ApiPublicHelpSubmitRoute
   '/api/push/revoke-device': typeof ApiPushRevokeDeviceRoute
   '/api/security/lockdown': typeof ApiSecurityLockdownRoute
@@ -2113,6 +2178,7 @@ export interface FileRoutesById {
   '/api/developer/payments/webhook': typeof ApiDeveloperPaymentsWebhookRoute
   '/api/integrations/oauth/disconnect': typeof ApiIntegrationsOauthDisconnectRoute
   '/api/integrations/oauth/start': typeof ApiIntegrationsOauthStartRoute
+  '/api/public/email/enterprise-delivery': typeof ApiPublicEmailEnterpriseDeliveryRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/tasks/events/$provider': typeof ApiTasksEventsProviderRoute
   '/projects/$projectId/chat/$chatId': typeof ProjectsProjectIdChatChatIdRoute
@@ -2148,6 +2214,8 @@ export interface FileRouteTypes {
     | '/context-packs'
     | '/discovery'
     | '/download'
+    | '/enterprise-sales'
+    | '/enterprise-sso'
     | '/files'
     | '/finances'
     | '/getting-started'
@@ -2201,6 +2269,7 @@ export interface FileRouteTypes {
     | '/api/chat-share'
     | '/api/discovery'
     | '/api/document-export'
+    | '/api/enterprise-sales'
     | '/api/generate-image'
     | '/api/health'
     | '/api/kovas'
@@ -2272,6 +2341,8 @@ export interface FileRouteTypes {
     | '/api/developer/files'
     | '/api/developer/funding'
     | '/api/developer/mcp'
+    | '/api/enterprise/resources'
+    | '/api/enterprise/workspace-chat'
     | '/api/finances/exchange'
     | '/api/finances/link-token'
     | '/api/finances/manage'
@@ -2313,6 +2384,7 @@ export interface FileRouteTypes {
     | '/api/maps/search'
     | '/api/openai/webhook'
     | '/api/organizations/scim'
+    | '/api/public/enterprise-request'
     | '/api/public/help-submit'
     | '/api/push/revoke-device'
     | '/api/security/lockdown'
@@ -2347,6 +2419,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -2380,6 +2453,8 @@ export interface FileRouteTypes {
     | '/context-packs'
     | '/discovery'
     | '/download'
+    | '/enterprise-sales'
+    | '/enterprise-sso'
     | '/files'
     | '/finances'
     | '/getting-started'
@@ -2433,6 +2508,7 @@ export interface FileRouteTypes {
     | '/api/chat-share'
     | '/api/discovery'
     | '/api/document-export'
+    | '/api/enterprise-sales'
     | '/api/generate-image'
     | '/api/health'
     | '/api/kovas'
@@ -2504,6 +2580,8 @@ export interface FileRouteTypes {
     | '/api/developer/files'
     | '/api/developer/funding'
     | '/api/developer/mcp'
+    | '/api/enterprise/resources'
+    | '/api/enterprise/workspace-chat'
     | '/api/finances/exchange'
     | '/api/finances/link-token'
     | '/api/finances/manage'
@@ -2545,6 +2623,7 @@ export interface FileRouteTypes {
     | '/api/maps/search'
     | '/api/openai/webhook'
     | '/api/organizations/scim'
+    | '/api/public/enterprise-request'
     | '/api/public/help-submit'
     | '/api/push/revoke-device'
     | '/api/security/lockdown'
@@ -2579,6 +2658,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -2612,6 +2692,8 @@ export interface FileRouteTypes {
     | '/context-packs'
     | '/discovery'
     | '/download'
+    | '/enterprise-sales'
+    | '/enterprise-sso'
     | '/files'
     | '/finances'
     | '/getting-started'
@@ -2665,6 +2747,7 @@ export interface FileRouteTypes {
     | '/api/chat-share'
     | '/api/discovery'
     | '/api/document-export'
+    | '/api/enterprise-sales'
     | '/api/generate-image'
     | '/api/health'
     | '/api/kovas'
@@ -2736,6 +2819,8 @@ export interface FileRouteTypes {
     | '/api/developer/files'
     | '/api/developer/funding'
     | '/api/developer/mcp'
+    | '/api/enterprise/resources'
+    | '/api/enterprise/workspace-chat'
     | '/api/finances/exchange'
     | '/api/finances/link-token'
     | '/api/finances/manage'
@@ -2777,6 +2862,7 @@ export interface FileRouteTypes {
     | '/api/maps/search'
     | '/api/openai/webhook'
     | '/api/organizations/scim'
+    | '/api/public/enterprise-request'
     | '/api/public/help-submit'
     | '/api/push/revoke-device'
     | '/api/security/lockdown'
@@ -2811,6 +2897,7 @@ export interface FileRouteTypes {
     | '/api/developer/payments/webhook'
     | '/api/integrations/oauth/disconnect'
     | '/api/integrations/oauth/start'
+    | '/api/public/email/enterprise-delivery'
     | '/api/public/payments/webhook'
     | '/api/tasks/events/$provider'
     | '/projects/$projectId/chat/$chatId'
@@ -2845,6 +2932,8 @@ export interface RootRouteChildren {
   ContextPacksRoute: typeof ContextPacksRoute
   DiscoveryRoute: typeof DiscoveryRoute
   DownloadRoute: typeof DownloadRoute
+  EnterpriseSalesRoute: typeof EnterpriseSalesRoute
+  EnterpriseSsoRoute: typeof EnterpriseSsoRoute
   FilesRoute: typeof FilesRoute
   FinancesRoute: typeof FinancesRoute
   GettingStartedRoute: typeof GettingStartedRoute
@@ -2898,6 +2987,7 @@ export interface RootRouteChildren {
   ApiChatShareRoute: typeof ApiChatShareRouteWithChildren
   ApiDiscoveryRoute: typeof ApiDiscoveryRoute
   ApiDocumentExportRoute: typeof ApiDocumentExportRoute
+  ApiEnterpriseSalesRoute: typeof ApiEnterpriseSalesRoute
   ApiGenerateImageRoute: typeof ApiGenerateImageRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiKovasRoute: typeof ApiKovasRouteWithChildren
@@ -2962,6 +3052,8 @@ export interface RootRouteChildren {
   ApiDeveloperFilesRoute: typeof ApiDeveloperFilesRoute
   ApiDeveloperFundingRoute: typeof ApiDeveloperFundingRoute
   ApiDeveloperMcpRoute: typeof ApiDeveloperMcpRoute
+  ApiEnterpriseResourcesRoute: typeof ApiEnterpriseResourcesRoute
+  ApiEnterpriseWorkspaceChatRoute: typeof ApiEnterpriseWorkspaceChatRoute
   ApiFinancesExchangeRoute: typeof ApiFinancesExchangeRoute
   ApiFinancesLinkTokenRoute: typeof ApiFinancesLinkTokenRoute
   ApiFinancesManageRoute: typeof ApiFinancesManageRoute
@@ -3001,6 +3093,7 @@ export interface RootRouteChildren {
   ApiLibraryItemsRoute: typeof ApiLibraryItemsRoute
   ApiMapsSearchRoute: typeof ApiMapsSearchRoute
   ApiOpenaiWebhookRoute: typeof ApiOpenaiWebhookRoute
+  ApiPublicEnterpriseRequestRoute: typeof ApiPublicEnterpriseRequestRoute
   ApiPublicHelpSubmitRoute: typeof ApiPublicHelpSubmitRoute
   ApiSecurityLockdownRoute: typeof ApiSecurityLockdownRoute
   ApiTasksEventSourcesRoute: typeof ApiTasksEventSourcesRoute
@@ -3033,6 +3126,7 @@ export interface RootRouteChildren {
   ApiDeveloperPaymentsWebhookRoute: typeof ApiDeveloperPaymentsWebhookRoute
   ApiIntegrationsOauthDisconnectRoute: typeof ApiIntegrationsOauthDisconnectRoute
   ApiIntegrationsOauthStartRoute: typeof ApiIntegrationsOauthStartRoute
+  ApiPublicEmailEnterpriseDeliveryRoute: typeof ApiPublicEmailEnterpriseDeliveryRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiTasksEventsProviderRoute: typeof ApiTasksEventsProviderRoute
   ApiAuthPasskeysIndexRoute: typeof ApiAuthPasskeysIndexRoute
@@ -3185,6 +3279,20 @@ declare module '@tanstack/react-router' {
       path: '/download'
       fullPath: '/download'
       preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enterprise-sales': {
+      id: '/enterprise-sales'
+      path: '/enterprise-sales'
+      fullPath: '/enterprise-sales'
+      preLoaderRoute: typeof EnterpriseSalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enterprise-sso': {
+      id: '/enterprise-sso'
+      path: '/enterprise-sso'
+      fullPath: '/enterprise-sso'
+      preLoaderRoute: typeof EnterpriseSsoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/files': {
@@ -3556,6 +3664,13 @@ declare module '@tanstack/react-router' {
       path: '/api/document-export'
       fullPath: '/api/document-export'
       preLoaderRoute: typeof ApiDocumentExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/enterprise-sales': {
+      id: '/api/enterprise-sales'
+      path: '/api/enterprise-sales'
+      fullPath: '/api/enterprise-sales'
+      preLoaderRoute: typeof ApiEnterpriseSalesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/generate-image': {
@@ -4055,6 +4170,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDeveloperMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/enterprise/resources': {
+      id: '/api/enterprise/resources'
+      path: '/api/enterprise/resources'
+      fullPath: '/api/enterprise/resources'
+      preLoaderRoute: typeof ApiEnterpriseResourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/enterprise/workspace-chat': {
+      id: '/api/enterprise/workspace-chat'
+      path: '/api/enterprise/workspace-chat'
+      fullPath: '/api/enterprise/workspace-chat'
+      preLoaderRoute: typeof ApiEnterpriseWorkspaceChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/finances/exchange': {
       id: '/api/finances/exchange'
       path: '/api/finances/exchange'
@@ -4342,6 +4471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOrganizationsScimRouteImport
       parentRoute: typeof ApiOrganizationsRoute
     }
+    '/api/public/enterprise-request': {
+      id: '/api/public/enterprise-request'
+      path: '/api/public/enterprise-request'
+      fullPath: '/api/public/enterprise-request'
+      preLoaderRoute: typeof ApiPublicEnterpriseRequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/help-submit': {
       id: '/api/public/help-submit'
       path: '/api/public/help-submit'
@@ -4587,6 +4723,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsOauthStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/enterprise-delivery': {
+      id: '/api/public/email/enterprise-delivery'
+      path: '/api/public/email/enterprise-delivery'
+      fullPath: '/api/public/email/enterprise-delivery'
+      preLoaderRoute: typeof ApiPublicEmailEnterpriseDeliveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -4801,6 +4944,8 @@ const rootRouteChildren: RootRouteChildren = {
   ContextPacksRoute: ContextPacksRoute,
   DiscoveryRoute: DiscoveryRoute,
   DownloadRoute: DownloadRoute,
+  EnterpriseSalesRoute: EnterpriseSalesRoute,
+  EnterpriseSsoRoute: EnterpriseSsoRoute,
   FilesRoute: FilesRoute,
   FinancesRoute: FinancesRoute,
   GettingStartedRoute: GettingStartedRoute,
@@ -4856,6 +5001,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatShareRoute: ApiChatShareRouteWithChildren,
   ApiDiscoveryRoute: ApiDiscoveryRoute,
   ApiDocumentExportRoute: ApiDocumentExportRoute,
+  ApiEnterpriseSalesRoute: ApiEnterpriseSalesRoute,
   ApiGenerateImageRoute: ApiGenerateImageRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiKovasRoute: ApiKovasRouteWithChildren,
@@ -4920,6 +5066,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeveloperFilesRoute: ApiDeveloperFilesRoute,
   ApiDeveloperFundingRoute: ApiDeveloperFundingRoute,
   ApiDeveloperMcpRoute: ApiDeveloperMcpRoute,
+  ApiEnterpriseResourcesRoute: ApiEnterpriseResourcesRoute,
+  ApiEnterpriseWorkspaceChatRoute: ApiEnterpriseWorkspaceChatRoute,
   ApiFinancesExchangeRoute: ApiFinancesExchangeRoute,
   ApiFinancesLinkTokenRoute: ApiFinancesLinkTokenRoute,
   ApiFinancesManageRoute: ApiFinancesManageRoute,
@@ -4960,6 +5108,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLibraryItemsRoute: ApiLibraryItemsRoute,
   ApiMapsSearchRoute: ApiMapsSearchRoute,
   ApiOpenaiWebhookRoute: ApiOpenaiWebhookRoute,
+  ApiPublicEnterpriseRequestRoute: ApiPublicEnterpriseRequestRoute,
   ApiPublicHelpSubmitRoute: ApiPublicHelpSubmitRoute,
   ApiSecurityLockdownRoute: ApiSecurityLockdownRoute,
   ApiTasksEventSourcesRoute: ApiTasksEventSourcesRoute,
@@ -4993,6 +5142,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeveloperPaymentsWebhookRoute: ApiDeveloperPaymentsWebhookRoute,
   ApiIntegrationsOauthDisconnectRoute: ApiIntegrationsOauthDisconnectRoute,
   ApiIntegrationsOauthStartRoute: ApiIntegrationsOauthStartRoute,
+  ApiPublicEmailEnterpriseDeliveryRoute: ApiPublicEmailEnterpriseDeliveryRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiTasksEventsProviderRoute: ApiTasksEventsProviderRoute,
   ApiAuthPasskeysIndexRoute: ApiAuthPasskeysIndexRoute,

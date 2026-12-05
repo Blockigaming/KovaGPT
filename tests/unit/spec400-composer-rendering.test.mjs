@@ -348,6 +348,20 @@ test("request-status rendering receives the same nonempty-draft protection as co
   }
 });
 
+test("composer handles input and change events without applying the same edit twice", () => {
+  for (const first of ["onInput", "onChange"]) {
+    const edits = [];
+    render({ onChange: (draft) => edits.push(draft) });
+    const event = {
+      nativeEvent: {},
+      currentTarget: { value: "Open browser", selectionStart: 12 },
+    };
+    textareaProps[first](event);
+    textareaProps[first === "onInput" ? "onChange" : "onInput"](event);
+    assert.deepEqual(edits, ["Open browser"]);
+  }
+});
+
 test("Backspace and Delete remove one plugin token at the end without deleting draft text", () => {
   const value = "Draft";
   const plugins = [

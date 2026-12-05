@@ -75,3 +75,38 @@ References: [Resend send API](https://resend.com/docs/api-reference/emails/send-
 [idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys),
 [error classes](https://resend.com/docs/api-reference/errors), and
 [Supabase Queues API](https://supabase.com/docs/guides/queues/api).
+
+## Enterprise intake delivery on staging
+
+Deploy a verified PR image and its Enterprise intake migrations to
+the isolated staging project. On the staging app, explicitly enable
+`KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED`. Bind `KOVA_AUTH_PUBLIC_ORIGIN` and
+`KOVA_AUTH_ORIGIN` to the exact staging origin. The runtime checks
+`CONTAINER_APP_NAME=ca-kovagpt-staging`, `AZURE_ENVIRONMENT=staging`, and the
+nonproduction Supabase project reference before dispatch. Use the existing
+staging Key Vault references for `RESEND_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+and the dedicated staging `KOVA_EMAIL_WORKER_SECRET`.
+
+Submit one synthetic request through staging. In the private operator environment
+with the staging origin, staging app and environment names, and dedicated
+worker secret already bound, set `KOVA_EMAIL_WORKER_OPERATOR_ENABLED=true` and
+`KOVA_ENTERPRISE_STAGING_REQUEST_ID` to the returned request ID. Invoke it once
+within 15 minutes of submission.
+
+```sh
+node scripts/auth-email/production-worker.mjs --execute --staging-enterprise
+```
+
+The signed invocation binds the exact request ID and staging origin. The fresh
+intake row can be claimed once. Verify the matching request and notification in
+the staging admin view, then match the subject in Resend and the recipient
+mailbox. A dispatch receipt records an attempt.
+
+For automated intake delivery status with a sending-only key, configure a
+separate Resend webhook per environment for
+`/api/public/email/enterprise-delivery`. Subscribe to `email.delivered`,
+`email.bounced`, `email.failed`, `email.complained`, and `email.suppressed`.
+Supply the endpoint's signing secret through that environment's private
+`RESEND_ENTERPRISE_WEBHOOK_SECRET` binding. The callback verifies the signed
+raw payload and matches the provider message ID to the exact stored request.
+Inspect the matching provider event and actual mailbox receipt for acceptance.

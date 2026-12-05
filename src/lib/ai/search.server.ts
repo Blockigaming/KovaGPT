@@ -149,7 +149,13 @@ export function shouldRunWebSearch(text: string, userWantsWebSearch?: boolean): 
 
 export async function searchWeb(
   query: string,
-  opts: { wantsNews?: boolean; limit?: number; signal?: AbortSignal; requestId?: string } = {},
+  opts: {
+    wantsNews?: boolean;
+    limit?: number;
+    signal?: AbortSignal;
+    requestId?: string;
+    onStart?: () => void;
+  } = {},
 ): Promise<SearchResponse> {
   const apiKey = runtimeEnv("FIRECRAWL_API_KEY");
   const useOpenAi =
@@ -198,6 +204,8 @@ export async function searchWeb(
         throw new Error(
           budget.status === "limited" ? "search_budget_exhausted" : "search_budget_unavailable",
         );
+      controller.signal.throwIfAborted();
+      opts.onStart?.();
       const result = await openAiServices().search(safeQuery, {
         signal: controller.signal,
         limit: opts.limit,
@@ -220,6 +228,8 @@ export async function searchWeb(
       };
     }
     if (!apiKey) throw new Error("search_not_configured");
+    controller.signal.throwIfAborted();
+    opts.onStart?.();
     const [general, news] = await Promise.all([
       firecrawlSearch(apiKey, safeQuery, { limit: opts.limit ?? 5, signal: controller.signal }),
       opts.wantsNews

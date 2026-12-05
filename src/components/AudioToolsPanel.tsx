@@ -13,7 +13,13 @@ import {
 
 const operationLabels = { tts: "Generate speech", stt: "Transcribe audio", sts: "Transform voice" };
 
-export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
+export function AudioToolsPanel({
+  ownerId,
+  organizationId,
+}: {
+  ownerId: string | null;
+  organizationId?: string;
+}) {
   const [availability, setAvailability] = useState<VoiceToolsAvailability | null>(null);
   const [checking, setChecking] = useState(false);
   const [action, setAction] = useState<VoiceToolAction>("tts");
@@ -54,7 +60,11 @@ export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
     let live = true;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
-    void loadVoiceTools(ownerId, { signal: controller.signal, fetchImpl: authFetch })
+    void loadVoiceTools(ownerId, {
+      signal: controller.signal,
+      fetchImpl: authFetch,
+      organizationId,
+    })
       .then((next) => {
         if (!live || owner.current !== ownerId || controller.signal.aborted) return;
         setAvailability(next);
@@ -84,7 +94,7 @@ export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
       if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
       audioUrl.current = null;
     };
-  }, [ownerId, pauseAudio, clearResult]);
+  }, [ownerId, organizationId, pauseAudio, clearResult]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,7 +123,7 @@ export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
           : undefined;
       if (!current()) return;
       const answer = await submitVoiceTool(
-        { ownerId, action, text, audio, ...(action !== "stt" ? { voiceId } : {}) },
+        { ownerId, organizationId, action, text, audio, ...(action !== "stt" ? { voiceId } : {}) },
         { signal: controller.signal, fetchImpl: authFetch },
       );
       if (!current()) return;
@@ -144,6 +154,12 @@ export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
         Generate speech, transcribe an audio file, or transform its voice with ElevenLabs. Audio is
         sent only when you run an operation.
       </p>
+      {organizationId && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Uses this workspace’s voice allowance. Speech generation reserves up to 10 minutes and
+          settles the returned audio duration.
+        </p>
+      )}
       {!ownerId ? (
         <p className="mt-3 text-sm" role="status">
           Sign in to use Audio tools.
@@ -213,7 +229,7 @@ export function AudioToolsPanel({ ownerId }: { ownerId: string | null }) {
                     Text to speak
                     <Textarea
                       className="mt-1 block min-h-28 w-full border bg-background"
-                      maxLength={5000}
+                      maxLength={organizationId ? 1000 : 5000}
                       value={text}
                       disabled={running}
                       onChange={(event) => setText(event.target.value)}

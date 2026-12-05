@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Picture } from "./ResponseGallery";
 import { Button } from "@/components/ui/button";
 import type { QuizCard, StudyBlock } from "@/lib/interactive-ui.mjs";
 
@@ -34,6 +35,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
   const [deadline, setDeadline] = useState<number>();
   const [remaining, setRemaining] = useState(seconds);
   const [index, setIndex] = useState(0);
+  const [review, setReview] = useState<number | null>(null);
   const [order, setOrder] = useState(() => block.cards.map((_, position) => position));
   const [entry, setEntry] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -42,6 +44,8 @@ export function StudyCards({ block }: { block: StudyBlock }) {
   const [score, setScore] = useState(0);
   const [missed, setMissed] = useState<number[]>([]);
   const done = index >= order.length;
+  const deferred = block.type === "quiz" && block.feedback === "end";
+  const previous = review === null ? undefined : block.cards[order[review]];
   const flashcards = block.type === "flashcards";
   const card = block.cards[order[index]];
   const question = block.type === "quiz" ? block.cards[order[index]] : undefined;
@@ -76,6 +80,19 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           : entry.trim() !== "";
 
   function advance(earned: boolean) {
+    if (block.type === "quiz" && block.adaptive && question?.difficulty) {
+      const desired = Math.max(1, Math.min(5, question.difficulty + (earned ? 1 : -1)));
+      setOrder((previous) => [
+        ...previous.slice(0, index + 1),
+        ...previous
+          .slice(index + 1)
+          .sort(
+            (a, b) =>
+              Math.abs((block.cards[a].difficulty ?? question.difficulty!) - desired) -
+              Math.abs((block.cards[b].difficulty ?? question.difficulty!) - desired),
+          ),
+      ]);
+    }
     if (!earned) setMissed((current) => [...current, order[index]]);
     setScore((total) => total + Number(earned));
     setIndex((current) => current + 1);
@@ -89,6 +106,10 @@ export function StudyCards({ block }: { block: StudyBlock }) {
   function restart(nextOrder: number[]) {
     setOrder(nextOrder);
     setIndex(0);
+    setReview(null);
+    setEntry("");
+    setSelected([]);
+    setShowHint(false);
     setScore(0);
     setMissed([]);
     setRevealed(false);
@@ -108,7 +129,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
     <section
       aria-labelledby={id}
       data-interactive-type={block.type}
-      className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="my-3 min-w-0 [overflow-wrap:anywhere]"
     >
       <h3 id={id} className="text-base font-semibold">
         {block.title}
@@ -143,15 +164,65 @@ export function StudyCards({ block }: { block: StudyBlock }) {
             Practice without timer
           </Button>
         </div>
+      ) : previous && review !== null ? (
+        <div className="mt-4 grid gap-2">
+          <p className="text-sm text-muted-foreground">
+            {flashcards ? "Card" : "Question"} {review + 1} of {order.length}
+          </p>
+          <p className="font-medium">{previous.front}</p>
+          {previous.image && <Picture image={previous.image} />}
+          {(!deferred || done) && (
+            <>
+              {!flashcards && <p>{missed.includes(order[review]) ? "Incorrect" : "Correct"}</p>}
+              <p>{previous.back}</p>
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={review === 0}
+              onClick={() => setReview(review - 1)}
+            >
+              Previous {flashcards ? "card" : "question"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setReview(review + 1 < index ? review + 1 : null)}
+            >
+              {review + 1 < index
+                ? flashcards
+                  ? "Next card"
+                  : "Next question"
+                : done
+                  ? "Back to results"
+                  : "Back to current question"}
+            </Button>
+          </div>
+        </div>
       ) : done ? (
         <div className="mt-4 grid gap-3">
           <p role="status">
             {score} of {order.length} {flashcards ? "known" : "correct"}
           </p>
           <div className="flex flex-wrap gap-2">
-            {block.adaptive && missed.length > 0 && (
+            {!flashcards && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setReview(0)}
+              >
+                Review answers
+              </Button>
+            )}
+            {missed.length > 0 && (
               <Button type="button" className="min-h-11" onClick={() => restart(missed)}>
-                Review missed {flashcards ? "cards" : "questions"}
+                {block.adaptive ? "Review missed" : "Retry missed"}{" "}
+                {flashcards ? "cards" : "questions"}
               </Button>
             )}
             <Button
@@ -177,6 +248,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           {question ? (
             <fieldset disabled={showAnswer} className="grid min-w-0 gap-1">
               <legend className="mb-2 font-medium">{question.front}</legend>
+              {question.image && <Picture image={question.image} />}
               {question.kind === "ordering" ? (
                 <div className="grid gap-2">
                   <ol className="list-decimal pl-6" aria-label="Your order">
@@ -266,7 +338,15 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                         }
                       }}
                     />
-                    {option.label}
+                    <span>
+                      {option.label}
+                      {option.image && (
+                        <Picture
+                          image={option.image}
+                          className="mt-1 max-h-32 w-auto rounded-md object-contain"
+                        />
+                      )}
+                    </span>
                   </label>
                 ))
               ) : (
@@ -282,10 +362,14 @@ export function StudyCards({ block }: { block: StudyBlock }) {
               )}
             </fieldset>
           ) : (
-            <p className="py-3 text-lg font-medium">{card.front}</p>
+            <>
+              <p className="py-3 text-lg font-medium">{card.front}</p>
+              {card.image && <Picture image={card.image} />}
+            </>
           )}
           {showHint && question?.hint && <p role="status">{question.hint}</p>}
-          {showAnswer && (
+          {deferred && timedOut && <p role="status">Time is up.</p>}
+          {showAnswer && !deferred && (
             <div role="status" className="rounded-lg bg-muted p-3">
               {question && (
                 <p className="font-medium">
@@ -296,17 +380,35 @@ export function StudyCards({ block }: { block: StudyBlock }) {
             </div>
           )}
           <div className="flex flex-wrap gap-2">
+            {index > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setReview(index - 1)}
+              >
+                Previous {flashcards ? "card" : "question"}
+              </Button>
+            )}
             {!showAnswer && (
               <Button
                 type="button"
                 className="min-h-11"
                 disabled={!!question && !answered}
                 onClick={() => {
-                  if (deadline === undefined || Date.now() < deadline) setRevealed(true);
+                  const inTime = deadline === undefined || Date.now() < deadline;
+                  if (deferred) advance(inTime && Boolean(correct));
+                  else if (inTime) setRevealed(true);
                   else setRemaining(0);
                 }}
               >
-                {flashcards ? "Reveal answer" : "Check answer"}
+                {flashcards
+                  ? "Reveal answer"
+                  : deferred
+                    ? index + 1 === order.length
+                      ? "See score"
+                      : "Next question"
+                    : "Check answer"}
               </Button>
             )}
             {!showAnswer && !showHint && question?.hint && (

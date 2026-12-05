@@ -67,7 +67,7 @@ function fixture() {
   const Page = loadUiModule(
     "src/components/OrganizationAdminPage.tsx",
     {
-      react: hooks.react,
+      react: { ...hooks.react, lazy: () => "EnterpriseWorkspaceTools", Suspense: "Suspense" },
       "lucide-react": { Building2: "Building2", Download: "Download", RefreshCw: "RefreshCw" },
       "@/components/AppShell": { AppShell: "AppShell" },
       "@/components/WorkspacePageHeader": { WorkspacePageHeader: "WorkspacePageHeader" },
@@ -82,6 +82,21 @@ function fixture() {
       },
       "@/components/ui/input": { Input: "Input" },
       "@/components/OrganizationScimControls": { OrganizationScimControls: "ScimControls" },
+      "@/components/EnterpriseWorkspaceChat": {
+        EnterpriseWorkspaceChat: "EnterpriseWorkspaceChat",
+      },
+      "@/components/EnterpriseWorkspaceImages": {
+        EnterpriseWorkspaceImages: "EnterpriseWorkspaceImages",
+      },
+      "@/components/EnterpriseOrganizationBilling": {
+        EnterpriseOrganizationBilling: "EnterpriseOrganizationBilling",
+      },
+      "@/components/EnterpriseWorkspaceTools": {
+        EnterpriseWorkspaceTools: "EnterpriseWorkspaceTools",
+      },
+      "@/components/EnterpriseWorkspaceResources": {
+        EnterpriseWorkspaceResources: "EnterpriseWorkspaceResources",
+      },
       "@/lib/dialog-return-focus": loadUiModule("src/lib/dialog-return-focus.ts", {}, { window }),
       "@/lib/organization-client": {
         ...client,

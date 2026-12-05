@@ -27,6 +27,7 @@
 
 .kova-browser-workspace-header {
   display: flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   justify-content: space-between;
@@ -85,6 +86,9 @@
   flex: none;
   align-items: center;
   gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
 .kova-browser-workspace-close {
@@ -186,4 +190,345 @@
   margin: auto;
   padding: 16px;
   color: var(--muted-foreground);
+}
+
+/* Keep expanded and compact browser surfaces anchored to the assistant shell.
+ * Only the docked desktop panel participates in the conversation flex layout. */
+.kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) {
+  position: relative;
+}
+
+.kova-assistant > .kova-browser-workspace-slot {
+  position: relative;
+  flex: 0 0 0;
+  inline-size: 0;
+  block-size: 100%;
+  min-inline-size: 0;
+  z-index: 32;
+  transition: flex-grow 220ms ease;
+}
+
+@media (min-width: 1024px) {
+  .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
+    flex: 1.65 1 0;
+    border-inline-start: 1px solid var(--border);
+  }
+
+  .kova-assistant:has(> .kova-browser-workspace-slot > .kova-browser-workspace) > .kova-chat-main {
+    min-inline-size: min(320px, 40vw);
+  }
+}
+
+.kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  animation: kova-browser-panel-in 220ms ease both;
+}
+
+@keyframes kova-browser-panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kova-browser-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.kova-browser-share-actions button {
+  min-block-size: 40px;
+  block-size: auto;
+  max-inline-size: 100%;
+  padding-block: 8px;
+  white-space: normal;
+}
+
+.kova-browser-workspace-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kova-browser-workspace-title h2 img {
+  inline-size: 20px;
+  block-size: 20px;
+  object-fit: contain;
+  flex: none;
+}
+
+.kova-browser-workspace[data-overlay-header] > .kova-browser-workspace-header {
+  position: relative;
+  inset: auto;
+  min-block-size: 56px;
+  border-block-end: 1px solid var(--border);
+  pointer-events: auto;
+}
+
+.kova-browser-workspace[data-overlay-header] .kova-browser-workspace-title,
+.kova-browser-workspace[data-overlay-header] .kova-browser-workspace-actions {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace[data-expanded]) {
+  position: absolute;
+  inset: 0;
+  flex: none;
+  inline-size: auto;
+  block-size: auto;
+  z-index: 60;
+  border: 0;
+  transition: none;
+}
+
+@media (width < 1024px) {
+  .kova-assistant > .kova-browser-workspace-slot:has(> .kova-browser-workspace) {
+    position: absolute;
+    inset: 0;
+    flex: none;
+    inline-size: auto;
+    block-size: auto;
+    z-index: 60;
+    border: 0;
+    transition: none;
+  }
+  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+    padding-block-start: env(safe-area-inset-top, 0px);
+  }
+  .kova-browser-workspace-expand {
+    display: none;
+  }
+}
+
+.kova-browser-dormant {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: clamp(12px, 2vw, 24px);
+  overflow: auto;
+  text-align: center;
+}
+.kova-browser-dormant-preview {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 160px;
+  max-block-size: 75%;
+  border: 1px solid #354763;
+  border-radius: 16px;
+  background: #19263e;
+  color: #fff;
+  overflow: hidden;
+}
+.kova-browser-dormant-mark {
+  position: relative;
+  inline-size: clamp(52px, 8vw, 92px);
+}
+.kova-browser-dormant-mark img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.kova-browser-dormant-mark span {
+  position: absolute;
+  inset-inline-start: 98%;
+  inset-block-start: -4px;
+  font-weight: 600;
+  opacity: 0;
+  animation: kova-browser-dormant-z 3s ease-in-out infinite;
+}
+.kova-browser-dormant-mark span:nth-of-type(2) {
+  animation-delay: -1s;
+}
+.kova-browser-dormant-mark span:nth-of-type(3) {
+  animation-delay: -2s;
+}
+@keyframes kova-browser-dormant-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20px, -70px) scale(0.55);
+  }
+}
+.kova-browser-wake {
+  min-block-size: 44px;
+  padding-inline: 16px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+.kova-browser-wake:hover {
+  background: var(--accent);
+}
+.kova-browser-wake:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-assistant > .kova-browser-workspace-slot {
+    transition: none;
+  }
+  .kova-assistant > .kova-browser-workspace-slot > .kova-browser-workspace {
+    animation: none;
+  }
+  .kova-browser-dormant-mark span {
+    animation: none;
+    opacity: 0.8;
+    transform: translate(4px, -8px);
+  }
+  .kova-browser-dormant-mark span:nth-of-type(2) {
+    transform: translate(10px, -24px) scale(0.8);
+  }
+  .kova-browser-dormant-mark span:nth-of-type(3) {
+    transform: translate(17px, -40px) scale(0.6);
+  }
+}
+
+.kova-browser-navigation {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+}
+.kova-browser-navigation-buttons,
+.kova-browser-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.kova-browser-address {
+  flex: 1 1 180px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.kova-browser-address input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  background: transparent;
+  font-size: 14px;
+}
+.kova-browser-navigation button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 999px;
+}
+.kova-browser-navigation button svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.kova-browser-navigation button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.kova-browser-navigation button:disabled {
+  opacity: 0.45;
+}
+.kova-browser-navigation :is(button, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.kova-browser-navigation p {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--destructive);
+}
+@media (pointer: coarse) {
+  .kova-browser-navigation button {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  .kova-browser-address input {
+    min-block-size: 44px;
+    font-size: 16px;
+  }
+}
+
+.kova-browser-tabstrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 6px 12px;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+}
+.kova-browser-tab {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 10px;
+}
+.kova-browser-tab[data-active] {
+  background: var(--accent);
+}
+.kova-browser-tabstrip button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.kova-browser-tabstrip button svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.kova-browser-tabstrip button:hover:not(:disabled) {
+  background: var(--muted);
+}
+.kova-browser-tabstrip button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.kova-browser-tabstrip button:disabled {
+  opacity: 0.45;
+}
+.kova-browser-action-error {
+  flex: none;
+  padding: 8px 12px;
+  color: var(--destructive);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .kova-browser-tabstrip button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }

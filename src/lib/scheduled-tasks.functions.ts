@@ -12,7 +12,11 @@ import {
 } from "@/lib/scheduled-task-policy.mjs";
 import { runtimeEnv } from "@/lib/runtime-env.server";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { readEnterpriseExecutionScope } from "@/lib/enterprise-feature-metering.server";
+import { enterpriseOpenAiKey } from "@/lib/enterprise-principal.server";
 export type ScheduledTask = {
+  organization_id?: string | null;
   id: string;
   title: string;
   prompt: string;
@@ -46,7 +50,7 @@ type Query = PromiseLike<Result> & {
 };
 type Admin = { rpc(name: string, args: Record<string, unknown>): Query; from(name: string): Query };
 const fields =
-  "id,title,prompt,run_at,repeat,status,last_run_at,next_run_at,last_result,created_at,updated_at,revision,timezone,schedule_local,trigger_mode,context_refs,event_triggers,last_error";
+  "id,title,prompt,run_at,repeat,status,last_run_at,next_run_at,last_result,created_at,updated_at,revision,timezone,schedule_local,trigger_mode,context_refs,event_triggers,last_error,organization_id";
 function safeTaskError(code?: string, message?: string): Error {
   if (message === "task_execution_unavailable")
     return new Error("Background execution is not ready. Your task was not started.");
@@ -105,8 +109,18 @@ async function mutate(
   request?: Request,
 ) {
   const { admin, signal } = await access(userId, true, request);
+  if (action === "create" && typeof input.payload.organizationId === "string")
+    await readEnterpriseExecutionScope({
+      db: admin as unknown as SupabaseClient,
+      actorId: userId,
+      organizationId: input.payload.organizationId,
+      feature: "scheduledTasks",
+      signal,
+    });
   if (["create", "resume", "retry"].includes(action) && !(await scheduledExecutionAvailable()))
     throw safeTaskError("55000", "task_execution_unavailable");
+  if (!["create", "pause", "delete", "declineCopy", "revokeCopy", "acceptCopy"].includes(action))
+    await readTask(admin, signal, input.id, userId);
   const result = await admin
     .rpc("mutate_scheduled_task", {
       p_user_id: userId,
@@ -139,9 +153,21 @@ async function readTask(
     .maybeSingle()
     .abortSignal(signal);
   if (result.error || !result.data) throw safeTaskError(result.error?.code);
-  return result.data as ScheduledTask;
+  const task = result.data as ScheduledTask;
+  if (task.organization_id)
+    await readEnterpriseExecutionScope({
+      db: admin as unknown as SupabaseClient,
+      actorId: userId,
+      organizationId: task.organization_id,
+      feature: "scheduledTasks",
+      signal,
+    });
+  return task;
 }
-const taskReadIdentity = z.object({ expectedUserId: z.string().uuid() });
+const taskReadIdentity = z.object({
+  expectedUserId: z.string().uuid(),
+  organizationId: z.string().uuid().optional(),
+});
 function assertTaskPrincipal(data: { expectedUserId: string }, userId: string) {
   if (data.expectedUserId !== userId)
     throw new Error("Your account changed. Reopen Tasks before continuing.");
@@ -151,12 +177,30 @@ export const isScheduledTasksEligible = createServerFn({ method: "POST" })
   .validator((value: unknown) => taskReadIdentity.parse(value))
   .handler(async ({ data, context }) => {
     assertTaskPrincipal(data, context.userId);
-    await access(context.userId);
+    const { admin, signal } = await access(context.userId);
+    if (data.organizationId)
+      await readEnterpriseExecutionScope({
+        db: admin as unknown as SupabaseClient,
+        actorId: context.userId,
+        organizationId: data.organizationId,
+        feature: "scheduledTasks",
+        signal,
+      });
     const ready = await activeScheduledExecutionReadiness();
+    let workspaceProviderReady = true;
+    if (data.organizationId) {
+      try {
+        enterpriseOpenAiKey();
+      } catch {
+        workspaceProviderReady = false;
+      }
+    }
     return {
       eligible: true,
-      executionAvailable: ready.configured,
-      reason: ready.reason,
+      executionAvailable: ready.configured && workspaceProviderReady,
+      reason: workspaceProviderReady
+        ? ready.reason
+        : "The verified workspace provider is unavailable.",
     };
   });
 export const listScheduledTasks = createServerFn({ method: "POST" })
@@ -166,6 +210,14 @@ export const listScheduledTasks = createServerFn({ method: "POST" })
     assertTaskPrincipal(data, context.userId);
     // Existing records remain available independently of execution readiness.
     const { admin, signal } = await access(context.userId);
+    if (data.organizationId)
+      await readEnterpriseExecutionScope({
+        db: admin as unknown as SupabaseClient,
+        actorId: context.userId,
+        organizationId: data.organizationId,
+        feature: "scheduledTasks",
+        signal,
+      });
     const rows: ScheduledTask[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 100; page++) {
@@ -175,6 +227,9 @@ export const listScheduledTasks = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .order("id", { ascending: true })
         .limit(50);
+      query = data.organizationId
+        ? query.eq("organization_id", data.organizationId)
+        : query.is("organization_id", null);
       if (cursor) query = query.gt("id", cursor);
       const result = await query.abortSignal(signal);
       if (result.error || !Array.isArray(result.data)) throw safeTaskError(result.error?.code);
