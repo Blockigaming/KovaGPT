@@ -36,6 +36,7 @@ const MEDIA_LINK = /\.(mp3|wav|ogg|oga|m4a|aac|flac|mp4|webm|mov|m4v|ogv)(?:[?#]
 declare module "hast" {
   interface ElementData {
     kovaTextOutput?: string;
+    kovaLinkedImage?: boolean;
     kovaOutputLabel?: string;
     kovaWritingLabel?: string;
     kovaCodeFilename?: string;
@@ -420,6 +421,20 @@ function isImageOnlyOutput(node: RootContent): boolean {
   return content.length > 0 && content.every(isImageOnlyOutput);
 }
 
+function markLinkedImages() {
+  return (tree: Root) => {
+    const visit = (node: Root | Element, linked: boolean) => {
+      for (const child of node.children) {
+        if (child.type !== "element") continue;
+        if (linked && child.tagName === "img")
+          child.data = { ...child.data, kovaLinkedImage: true };
+        visit(child, linked || child.tagName === "a");
+      }
+    };
+    visit(tree, false);
+  };
+}
+
 /** Source positions, rather than rendered DOM text, keep Copy exact and exclude controls. */
 function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse: true }) {
   return (tree: Root, file: { value: unknown }) => {
@@ -537,8 +552,38 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
   );
 }
 
-function MarkdownImage({ src, alt }: ComponentProps<"img"> & ExtraProps) {
+/**
+ * Model output is untrusted, and loading an image sends its URL to that host. A
+ * prompt can place connector or chat data in the URL, so only inline data, blob
+ * URLs and this site's own images may load without the reader choosing to.
+ */
+function loadsWithoutLeaving(src: string) {
+  if (/^(?:data:image\/|blob:)/i.test(src)) return true;
+  const origin = typeof window === "undefined" ? undefined : window.location?.origin;
+  const base = origin && origin !== "null" ? origin : "https://kova.invalid";
+  try {
+    // URL parsing also catches protocol-relative and backslash forms.
+    return new URL(src, base).origin === new URL(base).origin;
+  } catch {
+    return false;
+  }
+}
+
+function MarkdownImage({ node, src, alt }: ComponentProps<"img"> & ExtraProps) {
   const { onSaveImage, imageActions } = useContext(MarkdownActionsContext);
+  if (typeof src === "string" && src && !loadsWithoutLeaving(src)) {
+    const host = /^(?:https?:)?[\\/]{2}([^\\/?#]+)/i.exec(src)?.[1]?.split("@").pop();
+    const label = `${alt || "External image"}${host ? ` (${host})` : ""}`;
+    // An image that is already inside a link must not add a second link.
+    return node?.data?.kovaLinkedImage ? (
+      <span>{label}</span>
+    ) : (
+      <a href={src} target="_blank" rel="noreferrer noopener">
+        {label}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
+  }
   return typeof src === "string" && src ? (
     <ResponseImage
       key={src}
@@ -658,6 +703,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
           remarkInlineMarks,
         ]}
         rehypePlugins={[
+          markLinkedImages,
           [separateTextOutputs, { boxLongProse }],
           [rehypeKatex, { trust: false, maxExpand: 300, maxSize: 20, strict: "ignore" }],
         ]}

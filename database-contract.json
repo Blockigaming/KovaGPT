@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 230,
+  "migrationCount": 231,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -963,6 +963,7 @@
     "scheduled_task_event_grant_ready",
     "scheduled_task_event_ingress_rpc",
     "scheduled_task_heartbeat",
+    "scheduled_task_reader_is_active",
     "scheduled_task_runtime_ready",
     "search_workspace_sources",
     "session_is_active",
@@ -2282,6 +2283,7 @@
     "execute on function kova_private.next_task_occurrence(timestamp,text,text,timestamptz) to service_role",
     "execute on function kova_private.reject_export_while_account_deletion_pending()\n  to service_role",
     "execute on function kova_private.scheduled_task_connection_current(uuid,text,text,text,text,text[]) to service_role",
+    "execute on function kova_private.scheduled_task_reader_is_active() to authenticated",
     "execute on function kova_private.site_authorized_session(uuid,uuid,text) to service_role",
     "execute on function kova_private.team_verified_email(uuid) to service_role",
     "execute on function kova_private.track_account_export_artifact_lifetime() to service_role",
@@ -2979,6 +2981,7 @@
     "all on function kova_private.retire_password_authority() from public, anon, authenticated, service_role",
     "all on function kova_private.rotate_security_session(kova_private.auth_sessions,text,text,timestamptz,text,jsonb,timestamptz)\n  from public, anon, authenticated, service_role",
     "all on function kova_private.scheduled_task_connection_current(uuid,text,text,text,text,text[]) from public,anon,authenticated",
+    "all on function kova_private.scheduled_task_reader_is_active()\n  from public,anon,authenticated,service_role",
     "all on function kova_private.site_authorized_session(uuid,uuid,text) from public,anon,authenticated",
     "all on function kova_private.team_verified_email(uuid) from public,anon,authenticated",
     "all on function kova_private.track_account_export_artifact_lifetime()\n  from public, anon, authenticated",
@@ -3947,5 +3950,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "b52aae2bcc4a2a01214d1570d893b40c3d5fb26ff36723b4ff5af05c57bbf77a"
+  "sha256": "3a216e509e029b7a83005451d8b17e3a500b230bae18c540be4a01e3792f54a1"
 }
