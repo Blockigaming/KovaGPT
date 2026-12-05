@@ -425,3 +425,7 @@ The owner explicitly reapproved the borderless Help Center design on December 5,
 ## Restarted review — Page 003 reapproved
 
 The owner explicitly reapproved the Service Status design on December 5, 2026, after the review of browser evidence from cb09217. Page 003 is reapproved for design only. The existing endpoint reports application health, not individual provider availability or historical uptime. Tablet and production verification remain outstanding. Page 004 (Privacy Policy) is now the active review; Pages 005–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
+
+## Restarted review — Page 004 reapproved
+
+The owner explicitly reapproved the Privacy Policy design on December 5, 2026, after reviewing complete desktop and phone captures and navigation evidence from cb09217. Page 004 is reapproved for design only. Existing policy text remains unchanged; tablet, legal accuracy and production verification remain outstanding. Page 005 (Terms of Service) is now the active review; Pages 006–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
