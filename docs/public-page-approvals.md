@@ -417,3 +417,7 @@ The owner rejected the completeness of the prior visual review and identified co
 ## Restarted review — Page 001 reapproved
 
 The owner explicitly reapproved the corrected Support design on December 4, 2026, after the borderless revision and review of the actual desktop and phone captures from b674b5c. All six applicable workflows passed for that candidate; two workflows were skipped. Page 001 is reapproved for design only. Tablet captures, exhaustive interaction evidence where missing, and production verification remain outstanding. Page 002 (Help Center) is now the active review; Pages 003–021 remain historical approvals pending renewed review. Do not merge or deploy based on this design approval.
+
+## Restarted review — Page 002 reapproved
+
+The owner explicitly reapproved the borderless Help Center design on December 5, 2026, after reviewing the complete desktop and phone light/dark page captures from cb09217. All six executed workflows passed; two were skipped. Page 002 is reapproved for design only. Tablet captures and live support email delivery verification remain outstanding. Page 003 (Service Status) is now the active review; Pages 004–021 remain historical approvals pending renewed review. No merge or deployment is authorized.
