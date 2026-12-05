@@ -707,7 +707,11 @@ test("browser handoff docks on desktop and covers the mobile workspace", async (
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect(input).toBeEnabled();
-  await input.fill("Open browser");
+  // Exercise the focused composer through real key events. Firefox can emit
+  // an input event with an empty value after Playwright's bulk text insertion.
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();

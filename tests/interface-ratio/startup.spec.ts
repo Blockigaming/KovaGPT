@@ -142,8 +142,10 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          if (visit === "reload") await page.reload({ waitUntil: "load" });
-          else await page.goto("/", { waitUntil: "load" });
+          // Observe the pending shell while the account request is held.
+          // Firefox can defer the load event until that request is released.
+          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
+          else await page.goto("/", { waitUntil: "domcontentloaded" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
@@ -183,7 +185,7 @@ for (const theme of ["dark", "light"] as const) {
             await page.screenshot({ path: info.outputPath("before-interactive.png") });
         } finally {
           release();
-          await page.unroute("**/auth/v1/user", holdAccount);
+          if (!page.isClosed()) await page.unroute("**/auth/v1/user", holdAccount);
         }
 
         await expect(input).toBeEnabled();
