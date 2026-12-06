@@ -237,41 +237,64 @@ test("a transient device failure recovers without displaying an error or requiri
   await flush();
   assert.equal(attempts, 1);
   assert.equal(h.view.writable, false);
-  assert.deepEqual(h.events, ["connecting"]);
+  assert.deepEqual(h.events, ["connecting", "recovering_device"]);
   const retry = [...h.retryTimers.values()][0];
   assert.equal(retry.delay, 250);
   retry.callback();
   await flush();
   assert.equal(attempts, 2);
   assert.equal(h.view.writable, true);
-  assert.deepEqual(h.events, ["connecting"]);
+  assert.deepEqual(h.events, ["connecting", "recovering_device"]);
   assert.equal(h.retryTimers.size, 0);
   h.lifetime.abort();
   await owned;
 });
 
-test("persistent initialization failures surface a warning only after bounded retries", async () => {
+test("storage recovers automatically after the former four-attempt limit", async () => {
   const h = harness();
   let attempts = 0;
   h.context.createChatHistoryController = () => ({
     initialize: async () => {
-      attempts++;
-      throw new Error("chat_history_device_unavailable");
+      if (++attempts <= 5) throw new Error("chat_history_device_unavailable");
     },
   });
   const owned = h.acquire({ name: "kova-chat-history:owner-a" });
   await flush();
-  for (const delay of [250, 750, 1500]) {
-    assert.deepEqual(h.events, ["connecting"]);
+  for (const delay of [250, 750, 1500, 3000, 5000]) {
+    assert.equal(h.view.writable, false);
     const retry = [...h.retryTimers.values()][0];
     assert.equal(retry.delay, delay);
     retry.callback();
     await flush();
   }
-  assert.equal(attempts, 4);
-  assert.equal(h.view.writable, false);
-  assert.deepEqual(h.events, ["connecting", "device_error"]);
+  assert.equal(attempts, 6);
+  assert.equal(h.view.writable, true);
+  assert.equal(h.events.includes("device_error"), false);
+  assert.equal(h.events.includes("device_recovery_delayed"), false);
   assert.equal(h.retryTimers.size, 0);
+  h.lifetime.abort();
+  await owned;
+});
+
+test("prolonged storage failure keeps retrying with a capped delay until owner cancellation", async () => {
+  const h = harness();
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      throw new Error("chat_history_device_unavailable");
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  for (const delay of [250, 750, 1500, 3000, 5000, 10000, 10000, 10000]) {
+    const retry = [...h.retryTimers.values()][0];
+    assert.equal(retry.delay, delay);
+    retry.callback();
+    await flush();
+  }
+  assert.equal(h.view.writable, false);
+  assert.equal(h.events.includes("device_recovery_delayed"), true);
+  assert.equal(h.events.includes("device_error"), false);
+  assert.equal(h.retryTimers.size, 1);
   h.lifetime.abort();
   await owned;
 });
@@ -293,5 +316,5 @@ test("sign-out cancels the scheduled retry without restoring the old owner's wri
   assert.equal(attempts, 1);
   assert.equal(h.view.writable, false);
   assert.equal(h.retryTimers.size, 0);
-  assert.deepEqual(h.events, ["connecting"]);
+  assert.deepEqual(h.events, ["connecting", "recovering_device"]);
 });

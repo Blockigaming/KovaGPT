@@ -3159,7 +3159,7 @@ function KovaGPT() {
 
     const scope = nextPromptScopeRef.current;
     const revision = composerRevisionRef.current;
-    const ready = await waitForChatHistoryWriter(userKey);
+    const ready = await waitForChatHistoryWriter(userKey, 45000);
     // The history event also refreshes the conversation used by the send callback.
     if (ready) await new Promise((resolve) => window.requestAnimationFrame(resolve));
     if (
@@ -3169,9 +3169,7 @@ function KovaGPT() {
     )
       return;
     if (!ready) {
-      toast.error(
-        "Chat history couldn’t open. Reload or close any older KovaGPT tabs, then try again. Your draft is still here.",
-      );
+      toast.message("Still reconnecting. Your message is kept in the composer.");
       return;
     }
     return currentComposerSendRef.current(input, attachments, tool);

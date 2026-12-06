@@ -87,6 +87,7 @@ function fixture(provider = "granola", binding = {}) {
         ],
       },
       "@/integrations/connected-tools.server": {},
+      "@/integrations/connector-readiness.server": { connectorDeploymentReadiness: () => [] },
       "@/lib/bounded-json.server.mjs": boundedJson,
       "@/lib/lockdown-policy.mjs": lockdown,
       "@/lib/distributed-rate-limit.server": {
