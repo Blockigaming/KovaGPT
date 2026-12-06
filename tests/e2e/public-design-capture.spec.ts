@@ -7,6 +7,42 @@ import { waitForKovaHydration } from "./hydration";
 const sectionCaptureStyle =
   "[data-public-shell] .kova-public-header { position: static !important; }";
 
+// Full-document evidence must start at the document origin, not the scroll
+// position of the last clicked control. Keep the actual sticky header and
+// restore the interaction's scroll position after collecting the evidence.
+async function captureFullPage(page: Page, options: { path: string; animations?: "disabled" }) {
+  const position = await page.evaluate(() => {
+    const previous = { left: window.scrollX, top: window.scrollY };
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+    return previous;
+  });
+  try {
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const header = document.querySelector<HTMLElement>(
+            "[data-public-shell] > .kova-public-header",
+          );
+          return (
+            window.scrollX === 0 &&
+            window.scrollY === 0 &&
+            (!header ||
+              !header.getClientRects().length ||
+              Math.abs(header.getBoundingClientRect().top) <= 1)
+          );
+        }),
+      )
+      .toBe(true);
+    await page.screenshot({ ...options, fullPage: true });
+  } finally {
+    if (position.left !== 0 || position.top !== 0) {
+      await page.evaluate((previous) => {
+        window.scrollTo({ ...previous, behavior: "instant" });
+      }, position);
+    }
+  }
+}
+
 test("reviewed public pages render in both themes with original branding", async ({ browser }) => {
   test.setTimeout(240_000);
   const evidence = "artifacts/public-design";
@@ -90,7 +126,7 @@ test("reviewed public pages render in both themes with original branding", async
           });
           const name = `${evidence}/review-${route.slice(1)}-${theme}-${width}`;
           await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({ path: name + ".png", fullPage: true });
+          await captureFullPage(page, { path: name + ".png" });
           await expect(page.getByText("Explore all pages", { exact: true })).toHaveCount(0);
           await page.locator(".kova-public-footer").screenshot({
             path: name + "-footer.png",
@@ -1055,8 +1091,8 @@ for (const route of interactionRoutes) {
             if (target && scope === "element") {
               await target.screenshot({ ...options, style: sectionCaptureStyle });
             } else {
-              if (scope === "full-page") await page.evaluate(() => window.scrollTo(0, 0));
-              await page.screenshot({ ...options, fullPage: scope === "full-page" });
+              if (scope === "full-page") await captureFullPage(page, options);
+              else await page.screenshot(options);
             }
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
@@ -2037,7 +2073,8 @@ for (const theme of ["light", "dark"] as const) {
             const options = { path: folder + "/" + file, animations: "disabled" as const };
             if (target) await target.scrollIntoViewIfNeeded();
             if (target && scope === "element") await target.screenshot(options);
-            else await page.screenshot({ ...options, fullPage: scope === "full-page" });
+            else if (scope === "full-page") await captureFullPage(page, options);
+            else await page.screenshot(options);
             evidence.push({ state: name, file, url: page.url(), kind, theme, width, height });
           };
           if (group === "controls") await reviewHomepage(page, capture, width === 390);
@@ -2077,7 +2114,8 @@ for (const theme of ["light", "dark"] as const) {
           if (target) await target.scrollIntoViewIfNeeded();
           const options = { path: folder + "/" + name + ".png", animations: "disabled" as const };
           if (target && scope === "element") await target.screenshot(options);
-          else await page.screenshot({ ...options, fullPage: scope === "full-page" });
+          else if (scope === "full-page") await captureFullPage(page, options);
+          else await page.screenshot(options);
         };
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         await open();
@@ -2555,7 +2593,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
-        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/full.png" });
         const links = main.locator("a");
         await expect(links).toHaveCount(16);
         const destinations = await links.evaluateAll((nodes) =>
@@ -2715,7 +2753,7 @@ for (const theme of ["light", "dark"] as const) {
             ),
           ).toBe(2);
         }
-        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/full.png" });
         const introTitle = main.locator(".about-intro h1");
         await expect(introTitle).toHaveCSS("animation-name", "none");
         for (const image of await art.all()) {
@@ -3063,7 +3101,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.getByRole("region", { name: "Plan comparison" })).toBeVisible();
         await checkOverflow();
         await assertPublicFooter(page);
-        await page.screenshot({ path: folder + "/individual.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/individual.png" });
         const details = main.locator(".pricing-detailed-comparison");
         const summary = details.locator("summary");
         const detailContent = details.locator(".pricing-detail-content");
@@ -3091,7 +3129,12 @@ for (const theme of ["light", "dark"] as const) {
           await expect(cell).toHaveCSS("display", "grid");
           await expect(cell).toHaveCSS("font-size", "14px");
         }
-        await page.screenshot({ path: folder + "/detailed-comparison.png", fullPage: true });
+        // Reproduce the scrolled, expanded comparison before collecting a
+        // top-origin screenshot; the live navigation must remain sticky.
+        const pricingHeader = page.locator("[data-public-shell] > .kova-public-header");
+        await expect(pricingHeader).toHaveCSS("position", "sticky");
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await captureFullPage(page, { path: folder + "/detailed-comparison.png" });
         await search.fill("memory");
         await expect(features).toHaveCount(2);
         await search.fill("");
@@ -3137,7 +3180,7 @@ for (const theme of ["light", "dark"] as const) {
           expect(boxes).toHaveLength(2);
           expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
         }
-        await page.screenshot({ path: folder + "/organizations.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/organizations.png" });
         const contact = main.getByRole("button", { name: "Contact sales about Enterprise" });
         await activate(contact);
         const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
@@ -3258,7 +3301,7 @@ for (const theme of ["light", "dark"] as const) {
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width + 1);
-          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+          await captureFullPage(page, { path: folder + "/" + name + ".png" });
         };
         const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
         const devices = main.locator("[data-platform]");
@@ -3405,7 +3448,7 @@ for (const theme of ["light", "dark"] as const) {
               style: sectionCaptureStyle,
             });
           } else {
-            await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+            await captureFullPage(page, { path: folder + "/" + name + ".png" });
           }
         };
         const heading = main.getByRole("heading", { level: 1 });
@@ -3674,7 +3717,7 @@ for (const theme of ["light", "dark"] as const) {
         const capture = async (name: string) => {
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
-          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+          await captureFullPage(page, { path: folder + "/" + name + ".png" });
         };
         const hero = main.locator(".hero");
         const title = hero.getByRole("heading", { level: 1 });
@@ -3816,7 +3859,7 @@ for (const theme of ["light", "dark"] as const) {
           }
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
-          await page.screenshot({ path: folder + "/archive-" + index + ".png", fullPage: true });
+          await captureFullPage(page, { path: folder + "/archive-" + index + ".png" });
         }
         expect(seen.size).toBe(100);
         await expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -3842,7 +3885,7 @@ for (const theme of ["light", "dark"] as const) {
           "content",
           "noindex, nofollow",
         );
-        await page.screenshot({ path: folder + "/reader.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/reader.png" });
         await activate(archive.getByRole("link", { name: "Back to what’s new" }));
         await expect(cards).toHaveCount(9);
         await assertPublicFooter(page);
@@ -3885,7 +3928,7 @@ for (const theme of ["light", "dark"] as const) {
         const capture = async (name: string) => {
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
-          await page.screenshot({ path: folder + "/" + name + ".png", fullPage: true });
+          await captureFullPage(page, { path: folder + "/" + name + ".png" });
         };
         await expect(rows).toHaveCount(23);
         await expect(count).toHaveText("23 questions");
@@ -3968,7 +4011,7 @@ for (const theme of ["light", "dark"] as const) {
         const choices = main.locator(".country-option");
         await expect(choices).toHaveCount(249);
         await expect(main.getByRole("status")).toHaveText("249 results");
-        await page.screenshot({ path: folder + "/default.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/default.png" });
         await search.fill("USA");
         await search.press("ArrowDown");
         await expect(choices.first()).toBeFocused();
@@ -3977,10 +4020,10 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.locator(".countries-result")).toContainText("not yet been confirmed");
         await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
         await expect(choices.first()).toHaveCSS("border-radius", "999px");
-        await page.screenshot({ path: folder + "/selected.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/selected.png" });
         await search.fill("no-such-country-123");
         await expect(main.getByRole("heading", { name: "No matching countries" })).toBeVisible();
-        await page.screenshot({ path: folder + "/empty.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/empty.png" });
         await search.press("Escape");
         await expect(choices).toHaveCount(249);
         await expect(search).toBeFocused();
@@ -4031,7 +4074,7 @@ for (const theme of ["light", "dark"] as const) {
           await expect(localized).toHaveAttribute("lang", code);
           await expect(localized).toHaveAttribute("dir", code === "ar" ? "rtl" : "ltr");
           await expect(localized.getByRole("link")).toHaveAttribute("href", paths[index]);
-          await page.screenshot({ path: folder + "/" + code + ".png", fullPage: true });
+          await captureFullPage(page, { path: folder + "/" + code + ".png" });
         }
         await search.fill("japanese");
         await expect(choices).toHaveCount(1);
@@ -4157,7 +4200,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.locator(".contact-resources a")).toHaveCount(3);
         const footer = await assertPublicFooter(page);
         const header = page.locator(".kova-public-header");
-        await page.screenshot({ path: folder + "/full.png", fullPage: true });
+        await captureFullPage(page, { path: folder + "/full.png" });
         await header.screenshot({ path: folder + "/header.png" });
         await footer.screenshot({ path: folder + "/footer.png", style: sectionCaptureStyle });
         if (width === 390) {
