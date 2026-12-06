@@ -137,3 +137,12 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
 ):not(:focus-visible) {
   border-color: transparent !important;
 }
+
+/* Sign-in provider choices (Google, GitHub, passkey) are outlined pills. The
+   hairline cleanup above reaches them inside the dialog and through the shared
+   Button, so restore their outline with higher specificity. Keep this directly
+   after that rule. */
+:is(.kova-auth-surface, .kova-auth-page)
+  :is(button.border.border-border, button[data-variant="outline"]):not(:focus-visible) {
+  border-color: var(--input) !important;
+}
