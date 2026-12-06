@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 231,
-  "latest": "20261123214500_kova_plaid_granola_connector_writes.sql",
+  "count": 233,
+  "latest": "20261206014500_kova_scheduled_task_retry_cap.sql",
   "migrations": [
     {
       "order": 1,
@@ -4806,6 +4806,40 @@
       "filename": "20261123214500_kova_plaid_granola_connector_writes.sql",
       "timestamp": "20261123214500",
       "sha256": "0f25b01aa229243856dd6ba95579d3717bb7198bd6b82f915aae738eeb8cfda6",
+      "tables": [],
+      "functions": [],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 232,
+      "filename": "20261201221927_kova_admin_immediate_account_deletion.sql",
+      "timestamp": "20261201221927",
+      "sha256": "670317d94f4f4b2f42325b873807621621a87ca350453ff04f2fd743501e498a",
+      "tables": ["kova_private"],
+      "functions": [
+        "admin_request_immediate_account_deletion",
+        "kova_policy_account_status",
+        "kova_policy_recover_deletion",
+        "kova_policy_due_deletions",
+        "kova_policy_begin_finalization"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 233,
+      "filename": "20261206014500_kova_scheduled_task_retry_cap.sql",
+      "timestamp": "20261206014500",
+      "sha256": "c137832af0e0b6c747289f19655b25688d84c7aea8ea43feea6f348118de08e3",
       "tables": [],
       "functions": [],
       "destructive": false,
