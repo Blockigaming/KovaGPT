@@ -40,13 +40,16 @@ export function queueOperationalEvent(event: PlatformEvent) {
   timer = window.setTimeout(() => void flushOperationalEvents(), 1000);
 }
 
-export async function flushOperationalEvents() {
+async function flushOperationalEvents() {
   if (timer) window.clearTimeout(timer);
   timer = undefined;
   const events = queue.splice(0, 20);
   if (!events.length) return;
   try {
-    await submitOperationalEvents({ data: { events } });
+    await submitOperationalEvents({
+      data: { events },
+      fetch: (url, init) => fetch(url, { ...init, keepalive: true }),
+    });
   } catch {
     // Analytics is deliberately failure-safe and never blocks the primary action.
   }

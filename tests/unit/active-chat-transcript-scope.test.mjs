@@ -102,6 +102,7 @@ function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) 
         return branched;
       },
     },
+    "@/lib/chat-history-notice-press": { watchTranscriptControlPress: () => undefined },
     "@/lib/chat-reading-anchor": {
       createTranscriptReadingAnchorController: () => ({ snapshot: () => null, dispose() {} }),
     },

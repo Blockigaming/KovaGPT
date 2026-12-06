@@ -154,7 +154,7 @@
   font-size: 12px;
   margin: 12px 0 0;
 }
-.public-auth-switch button {
+.public-auth-switch :is(button, a) {
   text-decoration: underline;
   color: #ededed;
   padding: 6px 3px;

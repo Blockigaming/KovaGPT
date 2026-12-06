@@ -1,10 +1,14 @@
 import { pumpScheduledTaskEvents } from "@/lib/scheduled-task-events.server";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { AiProviderError, chatCompletions } from "@/lib/ai/provider.server";
 import { acquireGeneration, finalizeGeneration } from "@/lib/ai/accounting.server";
 import { getAiRuntimeConfig } from "@/lib/ai/config.server";
-import { modelForPolicy } from "@/lib/ai/model-catalog.server";
+import { actualCostUsd, modelForPolicy } from "@/lib/ai/model-catalog.server";
+import { readEnterpriseExecutionScope } from "@/lib/enterprise-feature-metering.server";
+import { enterpriseOpenAiKey } from "@/lib/enterprise-principal.server";
+import { requestKovaHostedChat } from "@/lib/ai/kova-hosted-inference.server.mjs";
 import { estimateProviderInput } from "@/lib/ai/token-estimator.server";
 import { readProviderJsonObject } from "@/lib/provider-response.server.mjs";
 import { scheduledExecutionReadiness } from "@/lib/scheduled-execution-readiness.server";
@@ -19,6 +23,7 @@ import {
 type FailureType = "temporary" | "permanent" | "authorization" | "timeout";
 
 export type ClaimedScheduledTask = {
+  organization_id?: string | null;
   id: string;
   user_id: string;
   title: string;
@@ -186,6 +191,18 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
   const task = run.task,
     signal = AbortSignal.timeout(50000),
     started = Date.now();
+  const enterprise = task.organization_id
+    ? await readEnterpriseExecutionScope({
+        db: supabaseAdmin as unknown as SupabaseClient,
+        actorId: task.user_id,
+        organizationId: task.organization_id,
+        feature: "scheduledTasks",
+        signal,
+      }).catch(() => {
+        throw new TaskConnectionError();
+      })
+    : null;
+  const enterpriseToken = enterprise ? enterpriseOpenAiKey() : null;
   const context = await admin
     .rpc<Array<{ kind: string; text: string }>>("read_scheduled_task_saved_context", {
       p_task_id: task.id,
@@ -230,21 +247,53 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
       getAiRuntimeConfig(),
       estimateProviderInput(messages).tokens,
     );
-  const admission = await acquireGeneration({
-    requestId: randomUUID(),
-    idempotencyKey: `task:${runId(task)}:${task.execution_attempts}`,
-    userId: task.user_id,
-    guestIpHash: null,
-    mode: "medium",
-    plan: run.plan,
-    premium: false,
-    model,
-    estimatedInputTokens: bounds.inputTokens,
-    reservedTokens: bounds.inputTokens + bounds.maxOutput,
-    estimatedCostUsd: bounds.maxCost,
-    contextTrimmed: false,
-    signal,
-  });
+  const stableUuid = (kind: string) => {
+    const hex = createHash("sha256")
+      .update(`scheduled:${runId(task)}:${task.execution_attempts}:${kind}`)
+      .digest("hex");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  };
+  const enterpriseRequest = stableUuid("tokens"),
+    enterpriseFeatureRequest = stableUuid("run");
+  const enterpriseBinding = {
+    p_actor: task.user_id,
+    p_org: enterprise?.organizationId,
+    p_req: enterpriseRequest,
+    p_feature_req: enterpriseFeatureRequest,
+  };
+  if (enterprise) {
+    const reserved = await admin
+      .rpc("reserve_enterprise_composite_execution", {
+        ...enterpriseBinding,
+        p_revision: enterprise.revision,
+        p_feature: "scheduledTasks",
+        p_units: { scheduledTaskRuns: 1 },
+        p_model: model.id,
+        p_reasoning: "medium",
+        p_input: bounds.inputTokens,
+        p_output: bounds.maxOutput,
+        p_cost: Math.max(1, Math.ceil(bounds.maxCost * 1e6)),
+      })
+      .abortSignal(signal);
+    if (reserved.error) throw new TaskConnectionError();
+  }
+  const admission = enterprise
+    ? { eventId: enterpriseRequest }
+    : await acquireGeneration({
+        requestId: randomUUID(),
+        idempotencyKey: `task:${runId(task)}:${task.execution_attempts}`,
+        userId: task.user_id,
+        guestIpHash: null,
+        mode: "medium",
+        plan: run.plan,
+        premium: false,
+        model,
+        estimatedInputTokens: bounds.inputTokens,
+        reservedTokens: bounds.inputTokens + bounds.maxOutput,
+        estimatedCostUsd: bounds.maxCost,
+        contextTrimmed: false,
+        signal,
+      });
   if ("rejection" in admission)
     throw new AiProviderError({
       error: "Task usage admission is unavailable.",
@@ -254,8 +303,55 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
     });
   let dispatched = false,
     settled = false,
+    settlementAttempted = false,
     inputTokens = bounds.inputTokens,
     outputTokens = bounds.maxOutput;
+  const finish = async (complete: boolean) => {
+    settlementAttempted = true;
+    if (enterprise) {
+      if (!complete && !dispatched) {
+        const released = await admin
+          .rpc<boolean>("release_enterprise_composite_execution", enterpriseBinding)
+          .abortSignal(AbortSignal.timeout(10_000));
+        if (released.error) throw new Error("enterprise_task_release_unconfirmed");
+        settled = released.data === true;
+        return;
+      }
+      const result = await admin
+        .rpc<boolean>("finish_enterprise_composite_execution", {
+          ...enterpriseBinding,
+          p_input: complete ? inputTokens : dispatched ? null : 0,
+          p_output: complete ? outputTokens : dispatched ? null : 0,
+          p_cost: complete
+            ? Math.ceil(
+                actualCostUsd(model, { input: inputTokens, output: outputTokens, cachedInput: 0 }) *
+                  1e6,
+              )
+            : dispatched
+              ? null
+              : 0,
+          p_units: complete
+            ? { scheduledTaskRuns: 1 }
+            : dispatched
+              ? null
+              : { scheduledTaskRuns: 0 },
+        })
+        .abortSignal(AbortSignal.timeout(10_000));
+      if (result.error || (complete && result.data !== true))
+        throw new Error("enterprise_task_settlement_unconfirmed");
+    } else
+      await finalizeGeneration({
+        eventId: admission.eventId,
+        status: complete ? "completed" : signal.aborted ? "timed_out" : "provider_failed",
+        model,
+        inputTokens: dispatched ? inputTokens : 0,
+        outputTokens: dispatched ? outputTokens : 0,
+        latencyMs: Date.now() - started,
+        toolCalls: 0,
+        ...(!complete ? { error: "scheduled_generation_failed" } : {}),
+      });
+    settled = true;
+  };
   try {
     // Consent, plan, account fences, and grant generations are checked after all
     // context reads and immediately before provider dispatch.
@@ -263,12 +359,34 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
       .rpc<boolean>("scheduled_task_check_execution", { p_task_id: task.id, p_worker_id: workerId })
       .abortSignal(signal);
     if (checked.error || checked.data !== true) throw new TaskConnectionError();
+    if (enterprise) {
+      if (enterpriseOpenAiKey() !== enterpriseToken) throw new TaskConnectionError();
+      const authorized = await admin
+        .rpc<boolean>("dispatch_enterprise_composite_execution", {
+          ...enterpriseBinding,
+          p_revision: enterprise.revision,
+        })
+        .abortSignal(signal);
+      if (authorized.error || authorized.data !== true) throw new TaskConnectionError();
+    }
     signal.throwIfAborted();
     dispatched = true;
-    const response = await chatCompletions(
-      { model: model.id, stream: false, max_completion_tokens: bounds.maxOutput, messages },
-      { signal },
-    );
+    const response = enterpriseToken
+      ? await requestKovaHostedChat({
+          request: {
+            model: model.id,
+            stream: false,
+            max_completion_tokens: bounds.maxOutput,
+            messages,
+          },
+          token: enterpriseToken,
+          effort: "medium",
+          signal,
+        })
+      : await chatCompletions(
+          { model: model.id, stream: false, max_completion_tokens: bounds.maxOutput, messages },
+          { signal },
+        );
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       throw new AiProviderError({
@@ -301,29 +419,26 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
       inputTokens = Number(usage?.prompt_tokens);
     if (Number.isSafeInteger(usage?.completion_tokens) && Number(usage?.completion_tokens) >= 0)
       outputTokens = Number(usage?.completion_tokens);
-    await finalizeGeneration({
-      eventId: admission.eventId,
-      status: "completed",
-      model,
-      inputTokens,
-      outputTokens,
-      latencyMs: Date.now() - started,
-      toolCalls: 0,
-    });
-    settled = true;
+    if (
+      enterprise &&
+      (!Number.isSafeInteger(usage?.prompt_tokens) ||
+        !Number.isSafeInteger(usage?.completion_tokens))
+    )
+      throw new Error("enterprise_task_usage_missing");
+    await finish(true);
+    if (enterprise) {
+      const current = await readEnterpriseExecutionScope({
+        db: supabaseAdmin as unknown as SupabaseClient,
+        actorId: task.user_id,
+        organizationId: enterprise.organizationId,
+        feature: "scheduledTasks",
+        signal,
+      });
+      if (current.revision !== enterprise.revision) throw new TaskConnectionError();
+    }
     return content.slice(0, 12000);
   } catch (error) {
-    if (!settled)
-      await finalizeGeneration({
-        eventId: admission.eventId,
-        status: signal.aborted ? "timed_out" : "provider_failed",
-        model,
-        inputTokens: dispatched ? inputTokens : 0,
-        outputTokens: dispatched ? outputTokens : 0,
-        latencyMs: Date.now() - started,
-        toolCalls: 0,
-        error: "scheduled_generation_failed",
-      });
+    if (!settled && !settlementAttempted) await finish(false);
     throw error;
   }
 }

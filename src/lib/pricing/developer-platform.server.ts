@@ -427,6 +427,8 @@ export async function handleDeveloperConsole(request: Request) {
           .in("id", ids),
       ]);
       if (rows.some((row) => row.error)) throw new Error("developer_storage_unavailable");
+      const credits = await db.rpc("read_enterprise_developer_credits", { p_owner: caller.userId });
+      if (credits.error) throw new Error("developer_storage_unavailable");
       return developerJson({
         enabled: developerEnabled(),
         accounts: accounts.data,
@@ -437,10 +439,29 @@ export async function handleDeveloperConsole(request: Request) {
         limitsHasMore: (rows[2].data?.length ?? 0) > 100,
         usage: rows[3].data,
         balances: rows[4].data,
+        enterpriseCredits: credits.data,
       });
     }
     const body = await readBoundedJsonObject(request, 8192);
     const operation = String(body.operation);
+    if (operation === "link_enterprise_credits") {
+      const result = await db.rpc("link_enterprise_developer_credits", {
+        p_owner: caller.userId,
+        p_account: developerUuid(body.accountId),
+        p_organization: developerUuid(body.organizationId),
+      });
+      if (result.error)
+        return developerJson(
+          {
+            error: {
+              message:
+                "Linking requires ownership of both an active Enterprise workspace and the USD developer account. Each workspace may link one account.",
+            },
+          },
+          409,
+        );
+      return developerJson(result.data);
+    }
     let input: Record<string, unknown>;
     let secret: string | undefined;
     if (operation === "create_account") {

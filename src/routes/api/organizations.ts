@@ -52,6 +52,38 @@ async function boundedRpc(
     remove();
   }
 }
+type EnterpriseScope = {
+  id: string;
+  active: boolean;
+  role?: string | null;
+  canAdminister?: boolean;
+  canManageMembers?: boolean;
+  canAudit?: boolean;
+  canSecure?: boolean;
+  canSso?: boolean;
+};
+async function enterpriseScope(admin: Admin, request: Request, actor: string, org: string | null) {
+  const result = await boundedRpc(admin, request, "read_enterprise_organization_scope", {
+    p_actor: actor,
+    p_organization_id: org,
+  });
+  if (result.error || !Array.isArray(result.data)) throw new Error("enterprise_scope_unavailable");
+  return result.data as EnterpriseScope[];
+}
+const memberActions = new Set(["invite", "revokeInvite", "setRole", "removeMember"]);
+const domainActions = new Set(["claimDomain", "verifyDomain", "revokeDomain"]);
+const securityActions = new Set(["saveRetentionDraft"]);
+function enterpriseActionAllowed(scope: EnterpriseScope, action: string) {
+  if (action === "declineInvite" || action === "leave") return true;
+  if (!scope.active) return false;
+  if (action === "acceptInvite") return true;
+  if (memberActions.has(action))
+    return scope.canAdminister === true && scope.canManageMembers === true;
+  if (action === "configureSso" || action === "disableSso") return scope.canSso === true;
+  if (domainActions.has(action)) return scope.canSso === true || scope.canSecure === true;
+  if (securityActions.has(action)) return scope.canSecure === true;
+  return scope.canAdminister === true;
+}
 const json = (value: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store", ...headers } });
 function fail(error: { code?: string; message?: string } | null): Response {
@@ -72,6 +104,7 @@ function fail(error: { code?: string; message?: string } | null): Response {
     "organization_recipient_unavailable",
     "organization_domain_proof_required",
     "organization_close_requires_sole_owner",
+    "enterprise_workspace_seat_limit",
   ]);
   return json(
     {
@@ -124,11 +157,21 @@ export const Route = createFileRoute("/api/organizations")({
         const auth = await requireVerifiedUser(request);
         if (auth instanceof Response) return auth;
         const availability = organizationAvailability(process.env);
-        if (!availability.available)
-          return json({ ...availability, organizations: [], invitations: [] });
         const blocked = await rate(auth.userId, false);
         if (blocked) return blocked;
         try {
+          const query = parseOrganizationQuery(request.url);
+          const admin = auth.supabaseAdmin as unknown as Admin;
+          const scopes = await enterpriseScope(admin, request, auth.userId, query.organizationId);
+          const scope = scopes[0];
+          if (!availability.available && !scopes.length)
+            return json({ ...availability, organizations: [], invitations: [] });
+          if (
+            query.organizationId &&
+            scope &&
+            (!scope.role || !scope.active || (query.view === "audit" && !scope.canAudit))
+          )
+            return fail({ code: "42501" });
           if (process.env.KOVA_ORGANIZATION_SCIM_ENABLED === "true") {
             const reconciled = await boundedRpc(
               auth.supabaseAdmin as unknown as Admin,
@@ -138,7 +181,6 @@ export const Route = createFileRoute("/api/organizations")({
             );
             if (reconciled.error) return fail(reconciled.error);
           }
-          const query = parseOrganizationQuery(request.url);
           const result = await boundedRpc(
             auth.supabaseAdmin as unknown as Admin,
             request,
@@ -155,7 +197,30 @@ export const Route = createFileRoute("/api/organizations")({
           if (result.error) return fail(result.error);
           if (!result.data || typeof result.data !== "object" || Array.isArray(result.data))
             return fail(null);
-          return json({ ...availability, ...result.data });
+          const data = result.data as {
+            organizations?: { id: string }[];
+            invitations?: { organization_id: string }[];
+            organization?: { id: string };
+          };
+          if (!availability.available && !query.organizationId) {
+            const active = new Set(scopes.filter((item) => item.active).map((item) => item.id));
+            data.organizations = data.organizations?.filter((item) => active.has(item.id));
+            data.invitations = data.invitations?.filter((item) => active.has(item.organization_id));
+          }
+          if (query.organizationId && scope)
+            return json({
+              ...availability,
+              available: true,
+              canCreate: availability.available,
+              ...data,
+              enterprise: scope,
+            });
+          return json({
+            ...availability,
+            available: availability.available || scopes.some((item) => item.active),
+            canCreate: availability.available,
+            ...data,
+          });
         } catch (error) {
           return inputFail(error);
         }
@@ -165,8 +230,6 @@ export const Route = createFileRoute("/api/organizations")({
         const auth = await requireVerifiedUser(request);
         if (auth instanceof Response) return auth;
         const availability = organizationAvailability(process.env);
-        if (!availability.available)
-          return json({ error: "organization_administration_unavailable" }, 503);
         const blocked = await rate(auth.userId, true);
         if (blocked) return blocked;
         if (
@@ -181,6 +244,11 @@ export const Route = createFileRoute("/api/organizations")({
           if (input.action === "close" && !availability.canClose)
             return json({ error: "organization_closure_policy_not_active" }, 503);
           const admin = auth.supabaseAdmin as unknown as Admin;
+          const [scope] = await enterpriseScope(admin, request, auth.userId, input.organizationId);
+          if (!availability.available && !scope)
+            return json({ error: "organization_administration_unavailable" }, 503);
+          if (scope && !enterpriseActionAllowed(scope, input.action))
+            return fail({ code: "42501" });
           if (process.env.KOVA_ORGANIZATION_SCIM_ENABLED === "true") {
             const reconciled = await boundedRpc(
               admin,
@@ -220,7 +288,7 @@ export const Route = createFileRoute("/api/organizations")({
             p_expected_revision: input.expectedRevision,
             p_action: input.action,
             p_payload: input.payload,
-            p_policy_version: process.env.KOVA_ORGANIZATION_POLICY_VERSION,
+            p_policy_version: scope ? "enterprise" : process.env.KOVA_ORGANIZATION_POLICY_VERSION,
           });
           return result.error ? fail(result.error) : json({ result: result.data });
         } catch (error) {

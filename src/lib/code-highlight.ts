@@ -55,8 +55,10 @@ const ALIASES: Record<string, string> = {
 /** Prism grammar name for a fence language, or null when it is not highlighted. */
 export function grammarFor(language: string) {
   const key = language.toLowerCase();
-  const name = ALIASES[key] ?? key;
-  return Prism.languages[name] ? name : null;
+  const name = Object.hasOwn(ALIASES, key) ? ALIASES[key] : key;
+  return Object.hasOwn(Prism.languages, name) && typeof Prism.languages[name] === "object"
+    ? name
+    : null;
 }
 
 /**
@@ -65,7 +67,7 @@ export function grammarFor(language: string) {
  */
 export function highlightLines(text: string, language: string): string[] | null {
   const grammarName = grammarFor(language);
-  if (!grammarName) return null;
+  if (!grammarName || text.length > 100_000) return null;
   const html = Prism.highlight(text, Prism.languages[grammarName], grammarName);
   const lines: string[] = [];
   const open: string[] = [];

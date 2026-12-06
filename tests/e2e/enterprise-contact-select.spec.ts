@@ -21,30 +21,41 @@ test.beforeAll(async () => {
 test("Enterprise team-size popup preserves required empty state, clearing and focus", async ({
   page,
 }) => {
-  await page.route("**/*", (route) =>
-    route.request().url() === "https://enterprise-select-fixture.invalid/"
-      ? route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' })
-      : route.abort("blockedbyclient"),
-  );
+  const submissions: object[] = [];
+  await page.route("**/*", (route) => {
+    if (route.request().url() === "https://enterprise-select-fixture.invalid/")
+      return route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' });
+    if (new URL(route.request().url()).pathname === "/api/public/enterprise-request") {
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 201,
+        json: { requestId: "e32aaece-a73c-4956-90f5-f9f4fa9b9a81" },
+      });
+    }
+    return route.abort("blockedbyclient");
+  });
   await page.goto("https://enterprise-select-fixture.invalid/");
   await page.addScriptTag({ content: bundle });
   const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Your name", { exact: true }).fill("Review User");
   await dialog.getByLabel("Work email", { exact: true }).fill("review@example.invalid");
-  await dialog.getByLabel("Company", { exact: true }).fill("Review workspace");
-  await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Interface review");
+  await dialog.getByLabel("Company name", { exact: true }).fill("Review workspace");
+  await dialog.getByLabel("Intended use cases", { exact: true }).fill("Interface review");
+  await dialog.getByLabel("Company website", { exact: true }).fill("example.com");
+  await dialog.getByLabel("Requested seats", { exact: true }).fill("80");
+  await dialog.getByLabel("Preferred billing", { exact: true }).selectOption("annual");
   const form = dialog.locator("form");
-  const teamSize = dialog.getByRole("combobox", { name: "Team size", exact: true });
+  const teamSize = dialog.getByRole("combobox", { name: "Organization size", exact: true });
   await expect(teamSize).toContainText("Select a range");
   expect(await form.evaluate((element: HTMLFormElement) => element.checkValidity())).toBe(false);
   await teamSize.click();
-  await expect(page.getByRole("option", { name: "50-249", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "50–249", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(teamSize).toBeFocused();
   await teamSize.click();
-  await page.getByRole("option", { name: "50-249", exact: true }).click();
-  await expect(teamSize).toContainText("50-249");
+  await page.getByRole("option", { name: "50–249", exact: true }).click();
+  await expect(teamSize).toContainText("50–249");
   await expect
     .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
     .toBe(true);
@@ -55,4 +66,16 @@ test("Enterprise team-size popup preserves required empty state, clearing and fo
     .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
     .toBe(false);
   await expect(dialog.getByRole("status")).toHaveCount(0);
+  await teamSize.click();
+  await page.getByRole("option", { name: "50–249", exact: true }).click();
+  await dialog.getByRole("button", { name: "Submit request", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("e32aaece-a73c-4956-90f5-f9f4fa9b9a81");
+  expect(submissions).toEqual([
+    expect.objectContaining({
+      billingPreference: "annual",
+      requestedSeats: 80,
+      website: "https://example.com",
+    }),
+  ]);
+  await expect(dialog.getByRole("form")).toHaveCount(0);
 });

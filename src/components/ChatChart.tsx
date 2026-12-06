@@ -1,5 +1,8 @@
-import { useId, useMemo, useState } from "react";
-import { BarChart3, Copy, Download, Pin, PinOff, Table2 } from "lucide-react";
+import { FINANCIAL_SPECIALTIES } from "./specialty-chart-data";
+import { useId, useMemo, useRef, useState } from "react";
+import { Copy, Download, Pin, PinOff, RotateCcw, Table2 } from "lucide-react";
+import { serializeChartSvg, serializeHeatmap } from "@/lib/chart-svg-export";
+import { safeResponseFilename } from "@/lib/response-files.mjs";
 import { useLayout } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import {
@@ -56,11 +59,17 @@ const chartNames = {
   "stacked-bar": "Stacked bar",
   "stacked-area": "Stacked area",
   "percent-stacked-bar": "100% stacked bar",
+  "conversion-funnel": "Conversion funnel",
 } as const;
 
-const DEFAULT_COLORS = ["#3b82f6", "#14b8a6", "#a78bfa", "#f59e0b", "#22c55e", "#ef4444"];
+const BLUE_ORANGE = ["#3b82f6", "#f97316", "#2563eb", "#fb923c", "#60a5fa", "#c2410c"];
+const DEFAULT_COLORS = [
+  "var(--kova-message-accent, #3b82f6)",
+  "var(--kova-message-accent-secondary, #f97316)",
+  ...BLUE_ORANGE.slice(2),
+];
 const CHART_PALETTES = {
-  blue: DEFAULT_COLORS,
+  blue: BLUE_ORANGE,
   teal: ["#14b8a6", "#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#ef4444"],
   violet: ["#a78bfa", "#3b82f6", "#14b8a6", "#f59e0b", "#22c55e", "#ef4444"],
   warm: ["#f59e0b", "#ef4444", "#ec4899", "#a78bfa", "#3b82f6", "#14b8a6"],
@@ -82,7 +91,7 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
       tabIndex={0}
       className="max-h-96 overflow-auto"
     >
-      <table className="w-full text-left text-sm">
+      <table data-chart-heatmap className="w-full text-left text-sm">
         <caption className="sr-only">{spec.title ?? "Chart"} heatmap</caption>
         <thead>
           <tr>
@@ -113,9 +122,10 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
                 return (
                   <td
                     key={key}
-                    className="border border-border p-2 tabular-nums"
+                    title={`${row[xKey] ?? index + 1} · ${key}: ${value ?? "No value"}`}
+                    className="border-b border-border/50 p-2 tabular-nums"
                     style={{
-                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 32)}%, var(--card))`,
+                      backgroundColor: `color-mix(in srgb, var(--kova-message-accent, var(--primary)) ${Math.round(ratio * 32)}%, var(--background))`,
                     }}
                   >
                     {typeof value === "number" ? value : "—"}
@@ -199,11 +209,70 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     spec.type === "scatter" && !numericX ? "line" : spec.type,
   );
   const [table, setTable] = useState(false);
+  const [tableQuery, setTableQuery] = useState("");
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [rangeStart, setRangeStart] = useState(0);
+  const [rangeEnd, setRangeEnd] = useState<number>();
+  const figure = useRef<HTMLElement>(null);
+  const temporal =
+    [
+      "line",
+      "step",
+      "area",
+      "stacked-area",
+      "spline",
+      "moving-average",
+      "seasonal",
+      "control",
+    ].includes(type) &&
+    spec.data.every((row) => /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(String(row[xKey] ?? "")));
+  const dateValues = spec.data.map((row) => String(row[xKey] ?? "").slice(0, 10));
+  const chronological = dateValues.every(
+    (date, index) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(Date.parse(date)) &&
+      (index === 0 || date >= dateValues[index - 1]),
+  );
+  const financial = ["candlestick", "ohlc", "volume", ...FINANCIAL_SPECIALTIES].includes(type);
+  const end = Math.min(rangeEnd ?? spec.data.length - 1, spec.data.length - 1);
+  const start = Math.min(rangeStart, end);
+  const canSetRange = (financial || temporal) && spec.data.length > 1;
+  const plotSpec = canSetRange ? { ...spec, data: spec.data.slice(start, end + 1) } : spec;
+  const toggleable =
+    [
+      "bar",
+      "line",
+      "step",
+      "area",
+      "stacked-area",
+      "horizontal-bar",
+      "stacked-bar",
+      "percent-stacked-bar",
+      "radar",
+    ].includes(type) && keys.length > 1;
+  const selected = keys.filter((key) => !hidden.includes(key));
+  const activeKeys = toggleable && selected.length ? selected : keys;
+  const originalType = spec.type === "scatter" && !numericX ? "line" : spec.type;
+  const seriesColor = (key: string) => colors[keys.indexOf(key) % colors.length];
   // Picture-in-picture: the chart floats in a corner while the chat scrolls, then returns.
   const [pinned, setPinned] = useState(false);
   const chartTypeId = useId();
   const paletteId = useId();
   const [palette, setPalette] = useState<ChartPalette>("original");
+  const resettable =
+    type !== originalType ||
+    palette !== "original" ||
+    hidden.length > 0 ||
+    start > 0 ||
+    end < spec.data.length - 1 ||
+    tableQuery !== "";
+  const tableColumns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
+  const query = tableQuery.trim().toLocaleLowerCase();
+  const tableRows = query
+    ? plotSpec.data.filter((row) =>
+        Object.values(row).some((value) => String(value).toLocaleLowerCase().includes(query)),
+      )
+    : plotSpec.data;
   const colors =
     palette === "original"
       ? spec.colors?.length
@@ -223,7 +292,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       url = URL.createObjectURL(new Blob([content], { type: mime }));
       anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${spec.title ?? "chart"}.${extension}`;
+      anchor.download = safeResponseFilename(`${spec.title ?? "chart"}.${extension}`);
       document.body.appendChild(anchor);
       anchor.click();
       const completedUrl = url;
@@ -236,7 +305,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       anchor?.remove();
     }
   };
-  const candles = type === "candlestick" ? candlestickRows(spec) : null;
+  const candles = type === "candlestick" ? candlestickRows(plotSpec) : null;
   const flow = sankeyData(spec);
   const waterfall = rangeChartRows(
     { ...spec, type: "waterfall" },
@@ -269,7 +338,8 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     : [];
   const noCompatibleSeries =
     !keys.length ||
-    (["percent-stacked-bar", "funnel", "treemap"].includes(type) && !nonNegative) ||
+    (["percent-stacked-bar", "funnel", "conversion-funnel", "treemap"].includes(type) &&
+      !nonNegative) ||
     (type === "treemap" && !tree.length) ||
     (type === "bubble" && !hasBubble);
   // Extended families keep their own shape; the picker offers only that type.
@@ -298,6 +368,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     ? [spec.type]
     : CHART_TYPES.filter(
         (candidate) =>
+          (candidate !== "conversion-funnel" || spec.type === "conversion-funnel") &&
           (candidate !== "scatter" || numericX) &&
           (candidate !== "bubble" || hasBubble) &&
           (candidate !== "treemap" || tree.length > 0) &&
@@ -350,7 +421,8 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         </div>
       )}
       <figure
-        className="kova-chart my-4 overflow-hidden rounded-2xl bg-card p-3 sm:p-4"
+        ref={figure}
+        className="kova-chart my-4 min-w-0"
         data-pinned={pinned || undefined}
         aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
       >
@@ -429,9 +501,193 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
           >
             <Download className="h-4 w-4" /> CSV
           </button>
+          {resettable && (
+            <button
+              type="button"
+              onClick={() => {
+                setType(originalType);
+                setPalette("original");
+                setHidden([]);
+                setRangeStart(0);
+                setRangeEnd(undefined);
+                setTableQuery("");
+              }}
+              aria-label="Reset chart"
+              title="Reset chart"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 hover:bg-accent"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+          {(extra || !noCompatibleSeries) && (
+            <button
+              type="button"
+              onClick={() => {
+                const heatmap =
+                  figure.current?.querySelector<HTMLTableElement>("[data-chart-heatmap]");
+                if (heatmap) {
+                  save(serializeHeatmap(heatmap), "image/svg+xml;charset=utf-8", "svg");
+                  return;
+                }
+                const svg = figure.current?.querySelector<SVGSVGElement>(
+                  ".kova-chart-layout svg.recharts-surface, .kova-chart-extra svg, :scope > svg, :scope > [role='img'] svg",
+                );
+                if (!svg) {
+                  toast.error("The chart image is unavailable. The CSV still contains its data.");
+                  return;
+                }
+                save(serializeChartSvg(svg), "image/svg+xml;charset=utf-8", "svg");
+              }}
+              className="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg px-2 hover:bg-accent"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Image
+            </button>
+          )}
         </div>
+        {canSetRange && (
+          <fieldset className="mb-3 flex min-w-0 flex-wrap items-end gap-3">
+            <legend className="text-sm font-medium">Visible time range</legend>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              From
+              <input
+                type="range"
+                min={0}
+                max={spec.data.length - 1}
+                value={start}
+                aria-valuetext={String(spec.data[start][xKey] ?? start + 1)}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setRangeStart(value);
+                  if (value > end) setRangeEnd(value);
+                }}
+              />
+              <span>{String(spec.data[start][xKey] ?? start + 1)}</span>
+            </label>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              To
+              <input
+                type="range"
+                min={0}
+                max={spec.data.length - 1}
+                value={end}
+                aria-valuetext={String(spec.data[end][xKey] ?? end + 1)}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setRangeEnd(value);
+                  if (value < start) setRangeStart(value);
+                }}
+              />
+              <span>{String(spec.data[end][xKey] ?? end + 1)}</span>
+            </label>
+            {chronological && (
+              <div className="flex flex-wrap gap-2">
+                <label className="grid gap-1 text-sm">
+                  Start date
+                  <input
+                    type="date"
+                    min={dateValues[0]}
+                    max={dateValues[end]}
+                    value={dateValues[start]}
+                    className="min-h-10 min-w-0 rounded-md bg-muted px-2"
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (!date) return;
+                      const index = dateValues.findIndex((label) => label >= date);
+                      if (index >= 0) setRangeStart(Math.min(index, end));
+                    }}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  End date
+                  <input
+                    type="date"
+                    min={dateValues[start]}
+                    max={dateValues.at(-1)}
+                    value={dateValues[end]}
+                    className="min-h-10 min-w-0 rounded-md bg-muted px-2"
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (!date) return;
+                      const after = dateValues.findIndex((label) => label > date);
+                      const index = after < 0 ? dateValues.length - 1 : after - 1;
+                      if (index >= 0) setRangeEnd(Math.max(start, index));
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            <div className="flex gap-1">
+              <button
+                type="button"
+                aria-label="Zoom in on range"
+                disabled={end - start < 2}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  const step = Math.max(1, Math.floor((end - start) / 4));
+                  setRangeStart(start + step);
+                  setRangeEnd(end - step);
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out of range"
+                disabled={start === 0 && end === spec.data.length - 1}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  const step = Math.max(1, Math.floor((end - start) / 2));
+                  setRangeStart(Math.max(0, start - step));
+                  setRangeEnd(Math.min(spec.data.length - 1, end + step));
+                }}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Pan range earlier"
+                disabled={start === 0}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  setRangeStart(start - 1);
+                  setRangeEnd(end - 1);
+                }}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                aria-label="Pan range later"
+                disabled={end === spec.data.length - 1}
+                className="min-h-10 min-w-10 rounded-md hover:bg-accent disabled:opacity-40"
+                onClick={() => {
+                  setRangeStart(start + 1);
+                  setRangeEnd(end + 1);
+                }}
+              >
+                →
+              </button>
+            </div>
+            <button
+              type="button"
+              className="min-h-10 rounded-md px-2 text-sm hover:bg-accent"
+              onClick={() => {
+                setRangeStart(0);
+                setRangeEnd(undefined);
+              }}
+            >
+              Reset range
+            </button>
+          </fieldset>
+        )}
         {extra ? (
-          <ChatChartExtra spec={spec} type={extra} colors={colors} xKey={xKey} keys={extraKeys} />
+          <ChatChartExtra
+            spec={plotSpec}
+            type={extra}
+            colors={colors}
+            xKey={xKey}
+            keys={extraKeys}
+          />
         ) : type === "sankey" && flow ? (
           <div className="h-64 w-full sm:h-80" role="img" aria-label="Sankey flow diagram">
             <ResponsiveContainer width="100%" height="100%">
@@ -516,7 +772,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     />
                     <Bar isAnimationActive={false} dataKey="count" name="Count" fill={colors[0]} />
                   </BarChart>
-                ) : type === "funnel" ? (
+                ) : type === "funnel" || type === "conversion-funnel" ? (
                   <FunnelChart>
                     {tooltip}
                     <Funnel
@@ -536,13 +792,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     />
                     <PolarRadiusAxis tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
                     {tooltip}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Radar
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
-                        fill={colors[index % colors.length]}
-                        stroke={colors[index % colors.length]}
+                        fill={seriesColor(key)}
+                        stroke={seriesColor(key)}
                         fillOpacity={0.18}
                       />
                     ))}
@@ -571,28 +827,28 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     stackOffset={percent ? "expand" : undefined}
                   >
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Bar
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
-                        fill={colors[index % colors.length]}
+                        fill={seriesColor(key)}
                         stackId={type === "stacked-bar" || percent ? "series" : undefined}
                         radius={type === "bar" ? [4, 4, 0, 0] : undefined}
                       />
                     ))}
                   </BarChart>
                 ) : type === "area" || type === "stacked-area" ? (
-                  <AreaChart data={spec.data}>
+                  <AreaChart data={plotSpec.data}>
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Area
                         isAnimationActive={false}
                         key={key}
                         dataKey={key}
                         stackId={type === "stacked-area" ? "series" : undefined}
-                        stroke={colors[index % colors.length]}
-                        fill={colors[index % colors.length]}
+                        stroke={seriesColor(key)}
+                        fill={seriesColor(key)}
                         fillOpacity={0.28}
                       />
                     ))}
@@ -617,15 +873,15 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     )}
                   </ScatterChart>
                 ) : (
-                  <LineChart data={spec.data}>
+                  <LineChart data={plotSpec.data}>
                     {axes}
-                    {keys.map((key, index) => (
+                    {activeKeys.map((key) => (
                       <Line
                         isAnimationActive={false}
                         key={key}
                         type={type === "step" ? "stepAfter" : "monotone"}
                         dataKey={key}
-                        stroke={colors[index % colors.length]}
+                        stroke={seriesColor(key)}
                         strokeWidth={2}
                         activeDot={{ r: 5 }}
                       />
@@ -641,19 +897,67 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     aria-hidden="true"
                     style={{ backgroundColor: colors[index % colors.length] }}
                   />
-                  {label}
+                  {toggleable ? (
+                    <button
+                      type="button"
+                      aria-pressed={activeKeys.includes(label)}
+                      disabled={activeKeys.length === 1 && activeKeys.includes(label)}
+                      onClick={() =>
+                        setHidden((previous) =>
+                          previous.includes(label)
+                            ? previous.filter((item) => item !== label)
+                            : [...previous, label],
+                        )
+                      }
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    label
+                  )}
                 </li>
               ))}
             </ul>
           </div>
         )}
+        {type === "conversion-funnel" && keys[0] && (
+          <ol className="mt-3 grid gap-2 text-sm" aria-label="Stage conversion and abandonment">
+            {spec.data.map((row, index) => {
+              const previous = Number(spec.data[index - 1]?.[keys[0]]);
+              const rate = previous > 0 ? Number(row[keys[0]]) / previous : null;
+              const percent = new Intl.NumberFormat(undefined, {
+                style: "percent",
+                maximumFractionDigits: 1,
+              });
+              return (
+                <li key={index} className="flex flex-wrap justify-between gap-x-3">
+                  <span className="break-words">{row[xKey] ?? index + 1}</span>
+                  <span className="text-muted-foreground">
+                    {rate === null
+                      ? String(row[keys[0]])
+                      : `${percent.format(rate)} converted · ${percent.format(1 - rate)} left`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
         {(table || (!extra && noCompatibleSeries) || type === "sankey") && (
           <div className="mt-3 overflow-x-auto">
+            <label className="mb-2 grid w-full max-w-64 gap-1 text-sm">
+              Filter chart data
+              <input
+                type="search"
+                value={tableQuery}
+                onChange={(event) => setTableQuery(event.target.value)}
+                className="min-h-10 min-w-0 rounded-md bg-muted px-2 outline-ring"
+              />
+            </label>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Data used in {spec.title ?? "chart"}</caption>
               <thead>
                 <tr>
-                  {Object.keys(spec.data[0] ?? {}).map((column) => (
+                  {tableColumns.map((column) => (
                     <th key={column} scope="col" className="border-b px-2 py-2 font-medium">
                       {column}
                     </th>
@@ -661,9 +965,9 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 </tr>
               </thead>
               <tbody>
-                {spec.data.map((row, index) => (
+                {tableRows.map((row, index) => (
                   <tr key={index} tabIndex={0} className="focus-within:bg-accent hover:bg-muted/50">
-                    {Object.keys(spec.data[0] ?? {}).map((column) => (
+                    {tableColumns.map((column) => (
                       <td key={column} className="border-b px-2 py-2">
                         {row[column]}
                       </td>
@@ -672,12 +976,13 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 ))}
               </tbody>
             </table>
+            {!tableRows.length && (
+              <p role="status" className="mt-2 text-sm">
+                No matching rows.
+              </p>
+            )}
           </div>
         )}
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <BarChart3 className="h-3.5 w-3.5" /> Generated only from the structured data in this
-          response.
-        </p>
       </figure>
     </>
   );

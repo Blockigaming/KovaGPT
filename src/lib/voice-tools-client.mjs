@@ -32,17 +32,32 @@ async function checked(response, signal) {
           : "The audio operation could not be completed. Try again later."),
   );
 }
-function headers(ownerId) {
+function headers(ownerId, organizationId, requestId) {
   if (typeof ownerId !== "string" || !ownerId) throw new Error("Sign in to use Audio tools.");
-  return { "x-kova-voice-owner": ownerId };
+  if (
+    organizationId !== undefined &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      organizationId,
+    )
+  )
+    throw new Error("Choose a valid Enterprise workspace.");
+  return {
+    "x-kova-voice-owner": ownerId,
+    ...(organizationId
+      ? {
+          "x-kova-organization-id": organizationId,
+          ...(requestId ? { "x-kova-request-id": requestId } : {}),
+        }
+      : {}),
+  };
 }
-export async function loadVoiceTools(ownerId, { signal, fetchImpl = fetch } = {}) {
+export async function loadVoiceTools(ownerId, { signal, fetchImpl = fetch, organizationId } = {}) {
   const response = await checked(
     await fetchImpl("/api/voice", {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
-      headers: headers(ownerId),
+      headers: headers(ownerId, organizationId),
       signal,
     }),
     signal,
@@ -72,17 +87,25 @@ export async function loadVoiceTools(ownerId, { signal, fetchImpl = fetch } = {}
 }
 
 export async function submitVoiceTool(
-  { ownerId, action, text, audio, voiceId },
+  { ownerId, action, text, audio, voiceId, organizationId },
   { signal, fetchImpl = fetch } = {},
 ) {
-  const requestHeaders = headers(ownerId);
+  const requestHeaders = headers(
+    ownerId,
+    organizationId,
+    organizationId ? crypto.randomUUID() : undefined,
+  );
   if (!["tts", "stt", "sts"].includes(action)) throw new Error("Choose an audio operation.");
   if (action !== "stt" && (typeof voiceId !== "string" || !voiceIdPattern.test(voiceId)))
     throw new Error("Choose an available voice.");
   let body;
   if (action === "tts") {
-    if (typeof text !== "string" || !text.trim() || text.length > 5000)
-      throw new Error("Enter up to 5,000 characters to speak.");
+    if (typeof text !== "string" || !text.trim() || text.length > (organizationId ? 1000 : 5000))
+      throw new Error(
+        organizationId
+          ? "Enter up to 1,000 characters to speak."
+          : "Enter up to 5,000 characters to speak.",
+      );
     requestHeaders["Content-Type"] = "application/json";
     body = JSON.stringify({ action, text: text.trim(), voiceId });
   } else {

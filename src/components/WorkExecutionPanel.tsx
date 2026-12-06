@@ -22,6 +22,8 @@ const WorkBrowserPanel = lazy(() =>
 import { useServerFn } from "@tanstack/react-start";
 import { listProjects, type ProjectSummary } from "@/lib/projects.functions";
 import { requestWorkSync } from "@/lib/work-sync-client";
+import { originalLibraryHeaders } from "@/lib/library-original-client";
+import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
 import { WORK_TERMINAL, type WorkRun } from "@/lib/work-execution-protocol.mjs";
 import { resolveKovaModelAlias } from "@/lib/ai/kova-model-migration.mjs";
 
@@ -30,13 +32,21 @@ type Snapshot = {
   runs: WorkRun[];
   nextCursor: string | null;
 };
+type WorkspaceOutput = {
+  id: string;
+  fileName: string;
+  state: "pending" | "ready" | "deleting";
+  bytes: number;
+};
 export function WorkExecutionPanel({
   ownerId,
+  organizationId,
   initialObjective = "",
   source = "work",
   session = null,
 }: {
   ownerId: string;
+  organizationId?: string;
   initialObjective?: string;
   source?: "chat" | "work";
   session?: { id: string; revision: number } | null;
@@ -55,6 +65,11 @@ export function WorkExecutionPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Record<string, unknown> | null>(null);
+  const [removedOutputs, setRemovedOutputs] = useState<string[]>([]);
+  const [workspaceOutputs, setWorkspaceOutputs] = useState<{
+    runId: string;
+    outputs: WorkspaceOutput[];
+  } | null>(null);
   const lifetime = useRef<AbortController | null>(null);
   const requestVersion = useRef(0);
   const load = useCallback(
@@ -63,9 +78,12 @@ export function WorkExecutionPanel({
       if (!signal || signal.aborted) return;
       const version = ++requestVersion.current;
       try {
+        const params = new URLSearchParams();
+        if (before) params.set("before", before);
+        if (organizationId) params.set("organizationId", organizationId);
         const result = (await requestWorkSync(
           ownerId,
-          `/api/work/execution${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+          `/api/work/execution${params.size ? `?${params}` : ""}`,
           signal,
         )) as Snapshot;
         if (signal.aborted || version !== requestVersion.current) return;
@@ -92,7 +110,7 @@ export function WorkExecutionPanel({
           setError("Work history is temporarily unavailable. Your saved plans remain available.");
       }
     },
-    [ownerId],
+    [ownerId, organizationId],
   );
   useEffect(() => {
     const view = createWorkViewLifetime(ownerId, () => {
@@ -106,26 +124,29 @@ export function WorkExecutionPanel({
       setSelected(null);
       setText("");
       setPending(null);
+      setRemovedOutputs([]);
+      setWorkspaceOutputs(null);
       setError(null);
       setBusy(false);
     });
     const controller = view.controller;
     lifetime.current = controller;
     void load();
-    void fetchProjects()
-      .then((items) => {
-        if (!controller.signal.aborted)
-          setProjects(
-            items.filter(
-              (item) => ["owner", "editor"].includes(item.role) && !item.deletion_requested_at,
-            ),
-          );
-      })
-      .catch(() => undefined);
+    if (!organizationId)
+      void fetchProjects()
+        .then((items) => {
+          if (!controller.signal.aborted)
+            setProjects(
+              items.filter(
+                (item) => ["owner", "editor"].includes(item.role) && !item.deletion_requested_at,
+              ),
+            );
+        })
+        .catch(() => undefined);
     return () => {
       view.dispose();
     };
-  }, [load, fetchProjects, ownerId, reloadVersion]);
+  }, [load, fetchProjects, ownerId, reloadVersion, organizationId]);
   async function send(body: Record<string, unknown>) {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted) return;
@@ -133,7 +154,16 @@ export function WorkExecutionPanel({
     setPending(body);
     setError(null);
     try {
-      const result = (await requestWorkSync(ownerId, "/api/work/execution", signal, body)) as {
+      const scopedBody =
+        body.operation === "submit" && organizationId
+          ? { ...body, input: { ...(body.input as Record<string, unknown>), organizationId } }
+          : body;
+      const result = (await requestWorkSync(
+        ownerId,
+        "/api/work/execution",
+        signal,
+        scopedBody,
+      )) as {
         state: WorkRun;
       };
       if (signal.aborted) return;
@@ -154,7 +184,106 @@ export function WorkExecutionPanel({
       if (!signal.aborted) setBusy(false);
     }
   }
+  async function removeOutput(id: string) {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await requestWorkSync(
+        ownerId,
+        `/api/work/output?id=${encodeURIComponent(id)}&operation=delete`,
+        signal,
+        {},
+      );
+      if (!signal.aborted) setRemovedOutputs((ids) => [...new Set([...ids, id])]);
+    } catch {
+      if (!signal.aborted) setError("The result could not be removed. Retry to confirm deletion.");
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+  async function downloadOutput(id: string) {
+    const viewSignal = lifetime.current?.signal;
+    if (!viewSignal || viewSignal.aborted) return;
+    const signal = AbortSignal.any([viewSignal, AbortSignal.timeout(50000)]);
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/work/output?id=${encodeURIComponent(id)}&download=1`, {
+        headers: await originalLibraryHeaders(ownerId, signal),
+        signal,
+        credentials: "same-origin",
+        mode: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("work_output_unavailable");
+      const bytes = await readResponseBytesBounded(response, 10 * 1024 * 1024, {
+        signal,
+        timeoutMs: 30000,
+      });
+      if (signal.aborted) return;
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], {
+          type: response.headers.get("Content-Type") ?? "application/octet-stream",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const encodedName = /filename\*=UTF-8''([^;\s]+)/iu.exec(disposition)?.[1];
+      let fileName = /filename="([^"\\\r\n]{1,200})"/u.exec(disposition)?.[1];
+      if (encodedName) {
+        try {
+          fileName = decodeURIComponent(encodedName);
+        } catch {
+          /* Keep the bounded fallback for an invalid filename. */
+        }
+      }
+      link.download =
+        fileName &&
+        fileName.length <= 200 &&
+        !/[\\/]/u.test(fileName) &&
+        !Array.from(fileName).some(
+          (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+        )
+          ? fileName
+          : `work-${id}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      if (!viewSignal.aborted)
+        setError("The result is unavailable. Refresh your workspace access and retry.");
+    } finally {
+      if (!viewSignal.aborted) setBusy(false);
+    }
+  }
   const run = snapshot?.runs.find((item) => item.id === selected);
+  useEffect(() => {
+    if (!run?.request.organizationId || !lifetime.current) {
+      setWorkspaceOutputs(null);
+      return;
+    }
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, lifetime.current.signal]);
+    void requestWorkSync(ownerId, `/api/work/output?runId=${encodeURIComponent(run.id)}`, signal)
+      .then((value) => {
+        const outputs = (value as { outputs?: WorkspaceOutput[] }).outputs;
+        if (signal.aborted) return;
+        if (
+          !Array.isArray(outputs) ||
+          outputs.some((item) => !item.id || !["pending", "ready", "deleting"].includes(item.state))
+        )
+          throw new Error("work_output_response_invalid");
+        setWorkspaceOutputs({ runId: run.id, outputs });
+      })
+      .catch(() => {
+        if (!signal.aborted)
+          setError("Workspace result details are unavailable. Refresh to retry.");
+      });
+    return () => controller.abort();
+  }, [run, ownerId]);
   const modelOptions = snapshot?.readiness.modelOptions ?? [];
   const selectedModel = modelOptions.find((item) => item.mode === mode);
   const selectedSupported =
@@ -218,18 +347,24 @@ export function WorkExecutionPanel({
           onChange={(event) => setObjective(event.target.value)}
         />
       </label>
-      <label className="mt-2 block text-sm">
-        Save output files in Project
-        <SearchablePicker
-          className="mt-1 flex min-h-11 w-full max-w-full rounded-lg border bg-background px-3 py-2 text-base sm:text-sm"
-          value={projectId}
-          disabled={locked}
-          onValueChange={setProjectId}
-          placeholder="Choose a Project"
-          searchLabel="Search projects"
-          options={projects.map((project) => ({ value: project.id, label: project.name }))}
-        />
-      </label>
+      {organizationId ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Results are saved privately in this workspace.
+        </p>
+      ) : (
+        <label className="mt-2 block text-sm">
+          Save output files in Project
+          <SearchablePicker
+            className="mt-1 flex min-h-11 w-full max-w-full rounded-lg border bg-background px-3 py-2 text-base sm:text-sm"
+            value={projectId}
+            disabled={locked}
+            onValueChange={setProjectId}
+            placeholder="Choose a Project"
+            searchLabel="Search projects"
+            options={projects.map((project) => ({ value: project.id, label: project.name }))}
+          />
+        </label>
+      )}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="text-sm">
           Work model mode
@@ -291,7 +426,7 @@ export function WorkExecutionPanel({
       <Button
         variant="outline"
         className="mt-2 border text-sm disabled:opacity-50"
-        disabled={!available || locked || !objective.trim() || !projectId}
+        disabled={!available || locked || !objective.trim() || (!organizationId && !projectId)}
         onClick={() =>
           void send({
             operation: "submit",
@@ -303,7 +438,7 @@ export function WorkExecutionPanel({
               source,
               sessionId: session?.id ?? null,
               sessionRevision: session?.revision ?? null,
-              projectId,
+              projectId: organizationId ? null : projectId,
             },
           })
         }
@@ -527,12 +662,88 @@ export function WorkExecutionPanel({
           )}
           {run.outputRefs.length > 0 && (
             <p className="text-sm">
-              {run.outputRefs.length} saved Library result{run.outputRefs.length === 1 ? "" : "s"}.{" "}
-              <a className="underline" href="/library">
-                Open Library
-              </a>
+              {run.request.organizationId ? (
+                <>
+                  Workspace results:{" "}
+                  {run.outputRefs.map((output, index) => (
+                    <span key={output.id} className="mr-3 inline-flex flex-wrap items-center gap-2">
+                      {removedOutputs.includes(output.id) ? (
+                        <span>Result {index + 1} removed</span>
+                      ) : (
+                        <>
+                          <Button
+                            variant="link"
+                            size="sm"
+                            disabled={locked}
+                            onClick={() => void downloadOutput(output.id)}
+                          >
+                            Download result {index + 1}
+                          </Button>
+                          {WORK_TERMINAL.includes(run.status) && (
+                            <Button
+                              variant="link"
+                              size="sm"
+                              disabled={locked}
+                              onClick={() => void removeOutput(output.id)}
+                            >
+                              Remove result {index + 1}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {run.outputRefs.length} saved Library result
+                  {run.outputRefs.length === 1 ? "" : "s"}.{" "}
+                  <a className="underline" href="/library">
+                    Open Library
+                  </a>
+                </>
+              )}
             </p>
           )}
+          {workspaceOutputs?.runId === run.id &&
+            workspaceOutputs.outputs
+              .filter(
+                (item) =>
+                  !removedOutputs.includes(item.id) &&
+                  !run.outputRefs.some((ref) => ref.id === item.id),
+              )
+              .map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>
+                    {item.fileName} ·{" "}
+                    {item.state === "pending"
+                      ? "Upload incomplete"
+                      : item.state === "deleting"
+                        ? "Removal pending"
+                        : "Saved workspace result"}
+                  </span>
+                  {item.state === "ready" && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      disabled={locked}
+                      onClick={() => void downloadOutput(item.id)}
+                    >
+                      Download result
+                    </Button>
+                  )}
+                  {WORK_TERMINAL.includes(run.status) && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      disabled={locked}
+                      onClick={() => void removeOutput(item.id)}
+                    >
+                      {item.state === "ready" ? "Remove result" : "Remove incomplete result"}
+                    </Button>
+                  )}
+                </div>
+              ))}
           {run.evidence.map((item, index) => (
             <p key={index} className="whitespace-pre-wrap text-sm">
               {item}

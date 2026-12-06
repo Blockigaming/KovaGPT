@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { chatA, chatB, fixture, owner } from "../e2e/actual-app-fixture";
 import { dismissMobileSidebar, openComposerAddMenu, revealSidebar } from "../e2e/current-ui";
 import { waitForKovaHydration } from "../e2e/hydration";
+import { functionNames } from "../e2e/server-function-fixture";
 
 async function frame(shell: Locator) {
   const header = shell.locator(".kova-topbar:visible");
@@ -17,6 +18,47 @@ type HomeFrame = Awaited<ReturnType<typeof frame>>;
 
 const appShell = (page: Page) =>
   page.evaluate(() => document.documentElement.dataset.kovaSurface === "app");
+
+test("an in-flight analytics batch does not disrupt a narrow phone reload", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-320", "narrow phone reload");
+  await fixture(page, "dark", true, false, "plus", { preserveStorageOnReload: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const analyticsId = [...functionNames].find(([, name]) =>
+    name.startsWith("submitOperationalEvents_"),
+  )?.[0];
+  expect(analyticsId).toBeDefined();
+  let releaseBatch!: () => void;
+  const holdBatch = new Promise<void>((resolve) => (releaseBatch = resolve));
+  const analyticsRoute = `**/_serverFn/${analyticsId}`;
+  await page.route(analyticsRoute, async (route) => {
+    await holdBatch;
+    await route.fallback();
+  });
+  await page.addInitScript((path) => {
+    const originalFetch = window.fetch;
+    window.fetch = (input, init) => {
+      if (typeof input === "string" && new URL(input, location.href).pathname === path) {
+        sessionStorage.setItem("analytics-keepalive", String(init?.keepalive === true));
+      }
+      return originalFetch(input, init);
+    };
+  }, `/_serverFn/${analyticsId}`);
+  const batch = page.waitForRequest(analyticsRoute);
+  try {
+    await page.goto("/");
+    await batch;
+    await page.reload({ waitUntil: "load" });
+    releaseBatch();
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => sessionStorage.getItem("analytics-keepalive"))).toBe("true");
+    expect(errors).toEqual([]);
+  } finally {
+    releaseBatch();
+  }
+});
 
 function checkOpeningLayout(
   first: HomeFrame,
@@ -100,8 +142,10 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          if (visit === "reload") await page.reload({ waitUntil: "load" });
-          else await page.goto("/", { waitUntil: "load" });
+          // Observe the pending shell while the account request is held.
+          // Firefox can defer the load event until that request is released.
+          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
+          else await page.goto("/", { waitUntil: "domcontentloaded" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
@@ -141,7 +185,7 @@ for (const theme of ["dark", "light"] as const) {
             await page.screenshot({ path: info.outputPath("before-interactive.png") });
         } finally {
           release();
-          await page.unroute("**/auth/v1/user", holdAccount);
+          if (!page.isClosed()) await page.unroute("**/auth/v1/user", holdAccount);
         }
 
         await expect(input).toBeEnabled();
@@ -259,4 +303,46 @@ test("dark: recommendations and tools open from a clear phone chat", async ({ pa
   await expect(input).not.toBeFocused();
   if (capture)
     await page.screenshot({ path: info.outputPath("conversation.png"), animations: "disabled" });
+});
+
+test.describe("mobile website first paint", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/141.0.0.0 Mobile Safari/537.36",
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: the first composer outline matches the ready website`, async ({
+      page,
+    }, info) => {
+      test.skip(!info.project.name.startsWith("phone-"), "phone website");
+      await fixture(page, theme, true, false, "plus", { preserveStorageOnReload: true });
+      const startup = page.locator("[data-kova-home-startup]");
+      const ready = page.locator(".kova-assistant[data-ui='modern']:not([data-kova-home-startup])");
+      const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+      let release!: () => void;
+      const scripts = new Promise<void>((resolve) => (release = resolve));
+      const holdScripts = async (route: Route) => {
+        if (route.request().resourceType() === "script") await scripts;
+        await route.fallback();
+      };
+      await page.route("**/*", holdScripts);
+      let outline: HomeFrame;
+      try {
+        await page.goto("/", { waitUntil: "commit" });
+        await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "pending");
+        await expect(page.locator("html")).toHaveAttribute("data-kova-surface", "web");
+        await expect(startup).toBeVisible();
+        outline = await frame(startup);
+        checkOpeningLayout(outline, page.viewportSize()!, false);
+        await expect(input).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await waitForKovaHydration(page);
+      await expect(input).toBeEnabled();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(async () => compare(outline, await frame(ready), "website hydration")).toPass();
+    });
+  }
 });

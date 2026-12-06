@@ -15,6 +15,7 @@ import {
   notifyChatHistoryChanged,
   type ChatHistoryView,
 } from "@/lib/chat-history-bridge";
+import { presentAfterTranscriptPress } from "@/lib/chat-history-notice-press";
 import { loadSettings } from "@/lib/use-nova-settings";
 import {
   configureMemoryWrites,
@@ -64,6 +65,7 @@ const EMPTY: ChatHistoryPresentation = {
   conflicts: [],
 };
 let current = EMPTY;
+let displayed = EMPTY;
 const listeners = new Set<() => void>();
 type HistoryControls = Pick<
   ReturnType<typeof createChatHistoryController>,
@@ -78,7 +80,10 @@ const subscribe = (listener: () => void) => {
 };
 const publish = (value: ChatHistoryStatus) => {
   current = chatHistoryPresentation(current, value);
-  for (const listener of listeners) listener();
+  presentAfterTranscriptPress(() => {
+    displayed = current;
+    for (const listener of listeners) listener();
+  });
 };
 
 export function ChatHistorySyncRuntime() {
@@ -435,13 +440,11 @@ export function ChatHistorySyncStatus() {
   const { user } = useUser();
   const state = useSyncExternalStore(
     subscribe,
-    () => current,
+    () => displayed,
     () => EMPTY,
   );
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    setBusy(false);
-  }, [user?.id]);
+  useEffect(() => setBusy(false), [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
   if (!user || state.ownerId !== user.id) return null;
   const labels: Record<string, string> = {

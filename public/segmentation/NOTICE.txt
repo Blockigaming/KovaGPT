@@ -1,0 +1,12 @@
+U²-Netp saliency model
+Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar Zaiane and Martin Jagersand
+U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection, Pattern Recognition, 2020.
+Source: https://github.com/xuebinqin/U-2-Net
+Model distribution: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Model SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+Licensed under Apache License 2.0, included in LICENSE-U2NET.txt.
+
+ONNX Runtime Web 1.31.1
+Copyright (c) Microsoft Corporation. All rights reserved.
+Source: https://github.com/microsoft/onnxruntime
+Licensed under the MIT License, included in LICENSE-ONNXRUNTIME.txt.

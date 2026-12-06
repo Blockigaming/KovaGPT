@@ -12,6 +12,7 @@ export type Settings = {
   interfaceSize?: number;
   settingsNavigationWidth?: number;
   interfaceAccent?: string;
+  interfaceAccentSecondary?: string;
   displayName: string;
   email: string;
   extraFacts: string;

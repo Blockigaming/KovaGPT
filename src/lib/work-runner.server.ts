@@ -3,6 +3,12 @@ import { workExecutionDatabase } from "@/lib/work-execution-database.server";
 import { acquireGeneration } from "@/lib/ai/accounting.server";
 import { settleWorkAccounting } from "@/lib/work-accounting-settlement.server";
 import {
+  reserveEnterpriseWorkStep,
+  dispatchEnterpriseWorkStep,
+  releaseEnterpriseWorkStep,
+  settleEnterpriseWorkStep,
+} from "@/lib/enterprise-durable.server";
+import {
   OPENAI_TEXT_MODELS,
   KOVA_HOSTED_TEXT_MODELS,
   estimateMaximumCostUsd,
@@ -58,6 +64,7 @@ export function configuredWorkRunnerAdapter() {
       guards: { signal: AbortSignal; assertLease(): Promise<void> },
     ) {
       await guards.assertLease();
+      await dispatchEnterpriseWorkStep(input, guards.signal);
       let attempt = await transport.submit(input, guards.signal);
       const binding: AttemptBinding = {
         runId: attempt.runId,
@@ -144,25 +151,36 @@ export async function reserveWorkStepCost(
     costMicros + run.usage.costMicros > run.limits.maxCostMicros
   )
     throw new Error("work_budget_exceeded");
-  const result = await acquireGeneration({
-    requestId: crypto.randomUUID(),
-    idempotencyKey: `work:${run.id}:${run.epoch}:${stepId}`,
-    userId: run.ownerId,
-    guestIpHash: null,
-    mode: ({ instant: "instant", normal: "medium", thinking: "high", deep: "max" } as const)[
-      run.modelSelection?.mode ?? "normal"
-    ],
-    plan: run.plan,
-    premium: run.premium,
-    model,
-    estimatedInputTokens,
-    reservedTokens: tokens,
-    estimatedCostUsd,
-    contextTrimmed: false,
-  });
+  const result = run.request.organizationId
+    ? {
+        eventId: await reserveEnterpriseWorkStep(
+          run,
+          stepId,
+          estimatedInputTokens,
+          outputTokens,
+          costMicros,
+        ),
+      }
+    : await acquireGeneration({
+        requestId: crypto.randomUUID(),
+        idempotencyKey: `work:${run.id}:${run.epoch}:${stepId}`,
+        userId: run.ownerId,
+        guestIpHash: null,
+        mode: ({ instant: "instant", normal: "medium", thinking: "high", deep: "max" } as const)[
+          run.modelSelection?.mode ?? "normal"
+        ],
+        plan: run.plan,
+        premium: run.premium,
+        model,
+        estimatedInputTokens,
+        reservedTokens: tokens,
+        estimatedCostUsd,
+        contextTrimmed: false,
+      });
   if ("rejection" in result) throw new Error("work_cost_reservation_rejected");
   return {
     id: result.eventId,
+    ...(run.request.organizationId ? { organizationId: run.request.organizationId } : {}),
     ownerId: run.ownerId,
     runId: run.id,
     epoch: run.epoch,
@@ -189,7 +207,15 @@ export async function settleWorkStepCost(
   },
 ) {
   const model = WORK_TEXT_MODELS.find((entry) => entry.id === run.model);
-  if (!model || run.step?.reservationId !== receipt.reservationId)
+  if (
+    !model ||
+    run.step?.reservationId !== receipt.reservationId ||
+    receipt.ownerId !== run.ownerId ||
+    receipt.runId !== run.id ||
+    receipt.stepId !== run.step.id ||
+    receipt.epoch !== run.step.epoch ||
+    receipt.inputHash !== run.step.inputHash
+  )
     throw new Error("work_accounting_binding_invalid");
   for (const count of [
     receipt.inputTokens,
@@ -201,7 +227,11 @@ export async function settleWorkStepCost(
     if (!Number.isSafeInteger(count) || count < 0)
       throw new Error("work_accounting_receipt_invalid");
   }
-  await settleWorkAccounting(run, receipt);
+  if (
+    (receipt.cachedInputTokens ?? 0) > receipt.inputTokens ||
+    (receipt.reasoningTokens ?? 0) > receipt.outputTokens
+  )
+    throw new Error("work_accounting_receipt_invalid");
   const actualMicros = Math.ceil(
     actualCostUsd(model, {
       input: receipt.inputTokens,
@@ -209,12 +239,16 @@ export async function settleWorkStepCost(
       output: receipt.outputTokens,
     }) * 1_000_000,
   );
+  if (run.request.organizationId) await settleEnterpriseWorkStep(run, receipt, actualMicros);
+  else await settleWorkAccounting(run, receipt);
   if (
     receipt.inputTokens + receipt.outputTokens > run.step.tokens ||
     actualMicros > run.step.costMicros
   )
     throw new Error("work_provider_budget_violation");
 }
+
+export { releaseEnterpriseWorkStep };
 
 /** Called under the account deletion fence, before metadata or Auth deletion. */
 export async function cleanupWorkRunnerOwner(ownerId: string) {

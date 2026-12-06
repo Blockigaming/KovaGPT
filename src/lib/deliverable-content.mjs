@@ -12,7 +12,7 @@ export function sanitizeMarkup(value) {
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
     .replace(/\s(href|src)\s*=\s*(["'])\s*(javascript:|data:text\/html)[\s\S]*?\2/gi, ' $1="#"');
 }
-export function parseCsv(text, limits = PREVIEW_LIMITS) {
+export function parseCsv(text, limits = PREVIEW_LIMITS, explicitDelimiter) {
   const sample = String(text).slice(0, 10000),
     candidates = [",", "\t", ";", "|"];
   const score = (delimiter) => {
@@ -24,7 +24,7 @@ export function parseCsv(text, limits = PREVIEW_LIMITS) {
     }
     return count;
   };
-  const delimiter = candidates.sort((a, b) => score(b) - score(a))[0];
+  const delimiter = explicitDelimiter ?? candidates.sort((a, b) => score(b) - score(a))[0];
   const rows = [];
   let row = [],
     cell = "",

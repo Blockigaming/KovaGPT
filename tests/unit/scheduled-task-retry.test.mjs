@@ -18,13 +18,23 @@ function load({
 } = {}) {
   const calls = [],
     rpcCalls = [],
+    queries = [],
     exports = {};
   const task = { id: taskId, status: "scheduled" };
-  const taskQuery = () => {
+  const taskQuery = (table) => {
     let single = false;
+    const filters = [];
+    queries.push({ table, filters });
     const query = {
       select: () => query,
-      eq: () => query,
+      eq: (key, value) => {
+        filters.push({ operator: "eq", key, value });
+        return query;
+      },
+      is: (key, value) => {
+        filters.push({ operator: "is", key, value });
+        return query;
+      },
       gt: () => query,
       order: () => query,
       limit: () => query,
@@ -90,7 +100,7 @@ function load({
     }).outputText,
     { exports, require: (name) => modules[name], Date, Error, AbortSignal, crypto, Response },
   );
-  return { update: exports.updateScheduledTask, calls, rpcCalls, api: exports };
+  return { update: exports.updateScheduledTask, calls, rpcCalls, queries, api: exports };
 }
 const data = () => ({
   id: taskId,
@@ -146,10 +156,15 @@ for (const plan of ["free", "plus", "pro"]) {
   });
 
   test(`${plan} can read, pause, delete and request admitted task actions`, async () => {
-    const { api, calls } = load({ plan });
+    const { api, calls, queries } = load({ plan });
     const context = { userId: owner };
     const tasks = await api.listScheduledTasks({ data: { expectedUserId: owner }, context });
     assert.equal(tasks.length, 1);
+    assert.equal(queries[0].table, "scheduled_tasks");
+    assert.deepEqual(queries[0].filters, [
+      { operator: "eq", key: "user_id", value: owner },
+      { operator: "is", key: "organization_id", value: null },
+    ]);
     const history = await api.listScheduledTaskRuns({
       data: { expectedUserId: owner, taskId },
       context,

@@ -36,13 +36,16 @@ test("every dynamically loaded public detail family is included in browser rende
     assert.ok(fixture.includes(`@/lib/${family}`), `Missing ${family}`);
 });
 
-test("sales keeps native validation and the existing unsent email-draft boundary", () => {
+test("sales preserves native validation and confirms only a saved Enterprise request", () => {
   const source = read("src/components/EnterpriseContactDialog.tsx");
   assert.match(source, /<DialogFooter/);
-  assert.match(source, /openerRef\.current\?\.isConnected/);
+  assert.match(source, /opener\.current\?\.isConnected/);
   assert.match(source, /onCloseAutoFocus/);
-  assert.match(source, /type="email"/);
-  assert.match(source, /mailto:\$\{SALES_EMAIL\}/);
-  assert.match(source, /Nothing has been sent by KovaGPT/);
-  assert.doesNotMatch(source, /fetch\(/);
+  assert.match(source, /type: "email"/);
+  assert.match(source, /required/);
+  assert.match(source, /enterpriseRequestSchema\.safeParse/);
+  assert.match(source, /fetch\("\/api\/public\/enterprise-request",/);
+  assert.match(source, /reply\.ok && typeof body\.requestId === "string"/);
+  assert.match(source, /Your Enterprise request was received/);
+  assert.doesNotMatch(source, /mailto:/);
 });

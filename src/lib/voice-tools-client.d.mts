@@ -9,11 +9,12 @@ export type VoiceToolsAvailability = {
 };
 export function loadVoiceTools(
   ownerId: string,
-  options?: { signal?: AbortSignal; fetchImpl?: typeof fetch },
+  options?: { signal?: AbortSignal; fetchImpl?: typeof fetch; organizationId?: string },
 ): Promise<VoiceToolsAvailability>;
 export function submitVoiceTool(
   input: {
     ownerId: string;
+    organizationId?: string;
     action: VoiceToolAction;
     text?: string;
     audio?: Blob;

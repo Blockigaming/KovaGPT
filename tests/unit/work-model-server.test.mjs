@@ -44,6 +44,8 @@ const config = {
   maxConcurrentPerUser: 2,
   leaseSeconds: 30,
 };
+const unexpectedEnterpriseAccess = () =>
+  assert.fail("Personal Work must not use Enterprise authority or accounting");
 function load(file, modules) {
   const exports = {};
   vm.runInNewContext(
@@ -90,6 +92,12 @@ function fixture({ hosted = false } = {}) {
   const modules = {
     "@/lib/work-execution-database.server": { workExecutionDatabase: () => db },
     "@/lib/api-auth.server": { assertNotBanned: async () => null },
+    "@/lib/enterprise-principal.server": { enterpriseOpenAiKey: unexpectedEnterpriseAccess },
+    "@/lib/enterprise-durable.server": {
+      assertEnterpriseWorkScope: unexpectedEnterpriseAccess,
+      readEnterpriseWorkScope: unexpectedEnterpriseAccess,
+      enterpriseWorkReasoning: unexpectedEnterpriseAccess,
+    },
     "@/agents/execution.server": {
       getAgentEntitlement: async () => plan,
       AGENT_LIMITS: {
@@ -229,6 +237,12 @@ test("actual quota broker records the chosen Work mode and exact model", async (
       },
     },
     "@/lib/work-accounting-settlement.server": {},
+    "@/lib/enterprise-durable.server": {
+      reserveEnterpriseWorkStep: unexpectedEnterpriseAccess,
+      dispatchEnterpriseWorkStep: unexpectedEnterpriseAccess,
+      releaseEnterpriseWorkStep: unexpectedEnterpriseAccess,
+      settleEnterpriseWorkStep: unexpectedEnterpriseAccess,
+    },
     "@/lib/ai/model-catalog.server": {
       OPENAI_TEXT_MODELS: models,
       KOVA_HOSTED_TEXT_MODELS: hostedModels,
@@ -248,6 +262,7 @@ test("actual quota broker records the chosen Work mode and exact model", async (
       {
         id: crypto.randomUUID(),
         ownerId: owner,
+        request: {},
         epoch: 1,
         model: "terra",
         modelSelection: { mode },
@@ -273,6 +288,7 @@ test("actual quota broker records the chosen Work mode and exact model", async (
       {
         id: crypto.randomUUID(),
         ownerId: owner,
+        request: {},
         epoch: 1,
         model,
         modelSelection: { mode },
