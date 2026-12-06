@@ -1,6 +1,12 @@
 import "./public-website.css";
 import { Link } from "@tanstack/react-router";
 import { PhonePageOutline } from "./PhonePageOutline";
+import { LegalDirectory } from "./LegalDirectory";
+import { FeaturesDirectory } from "./FeaturesDirectory";
+import { PublicFaqDirectory } from "./PublicFaqDirectory";
+import { SupportedCountries } from "./SupportedCountries";
+import { SupportedLanguages } from "./SupportedLanguages";
+import { ContactDirectory } from "./ContactDirectory";
 import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
@@ -33,10 +39,21 @@ export function websitePageHead(item: WebsitePage) {
 }
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/legal") return <LegalDirectory item={item} />;
+  if (item.path === "/features") return <FeaturesDirectory item={item} />;
+  if (item.path === "/resources/faq") return <PublicFaqDirectory />;
+  if (item.path === "/resources/supported-countries") return <SupportedCountries />;
+  if (item.path === "/resources/supported-languages") return <SupportedLanguages />;
+  if (item.path === "/contact") return <ContactDirectory />;
   const category = item.path.split("/")[1];
   return (
     <PublicShell>
-      <main id="main-content" tabIndex={-1} className="public-website public-website-article">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        data-legal-guidance={category === "legal" ? "" : undefined}
+        className="public-website public-website-article"
+      >
         <nav className="public-website-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">KovaGPT</Link>
           <span aria-hidden="true"> / </span>

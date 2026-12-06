@@ -255,6 +255,9 @@ export function AuthDialog({
 
   if (inline) {
     const showOwnedGoogle = !showHostedGoogle || googleAvailable;
+    const googlePending = !useKovaAuth && !providers.resolved && !providers.error;
+    const githubPending =
+      browserKovaAuthMode() !== "kova" && !providers.resolved && !providers.error;
     return (
       <div className="public-sign-in" aria-label="Sign in to KovaGPT">
         {showOwnedGoogle && (
@@ -263,7 +266,10 @@ export function AuthDialog({
               type="button"
               onClick={handleGoogle}
               disabled={loading || !googleAvailable}
-              aria-busy={loadingMethod === "google"}
+              aria-busy={googlePending || loadingMethod === "google"}
+              data-provider-state={
+                googlePending ? "pending" : googleAvailable ? "available" : "unavailable"
+              }
               aria-describedby={!googleAvailable ? "public-google-status" : undefined}
             >
               {loadingMethod === "google" ? (
@@ -274,8 +280,12 @@ export function AuthDialog({
               Continue with Google
             </button>
             {!googleAvailable && (
-              <p id="public-google-status" className="public-provider-status" role="status">
-                {!useKovaAuth && !providers.resolved && !providers.error
+              <p
+                id="public-google-status"
+                className={googlePending ? "sr-only" : "public-provider-status"}
+                role="status"
+              >
+                {googlePending
                   ? "Checking Google availability…"
                   : "Google sign-in is unavailable. You can continue with email."}
               </p>
@@ -287,7 +297,8 @@ export function AuthDialog({
             type="button"
             onClick={handleHostedGoogle}
             disabled={loading || !hostedGoogleAvailable}
-            aria-busy={loadingMethod === "hosted-google"}
+            aria-busy={hostedGooglePending || loadingMethod === "hosted-google"}
+            data-provider-state={hostedGooglePending ? "pending" : "available"}
           >
             {loadingMethod === "hosted-google" ? (
               <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
@@ -298,7 +309,7 @@ export function AuthDialog({
           </button>
         )}
         {!showOwnedGoogle && hostedGooglePending && (
-          <p className="public-provider-status" role="status">
+          <p className="sr-only" role="status">
             Checking Google availability…
           </p>
         )}
@@ -311,7 +322,10 @@ export function AuthDialog({
           type="button"
           onClick={() => void handleGithub()}
           disabled={loading || !githubAvailable}
-          aria-busy={loadingMethod === "github"}
+          aria-busy={githubPending || loadingMethod === "github"}
+          data-provider-state={
+            githubPending ? "pending" : githubAvailable ? "available" : "unavailable"
+          }
           aria-describedby={!githubAvailable ? "public-github-status" : undefined}
         >
           {loadingMethod === "github" ? (
@@ -322,8 +336,12 @@ export function AuthDialog({
           Continue with GitHub
         </button>
         {!githubAvailable && (
-          <p id="public-github-status" className="public-provider-status" role="status">
-            {!providers.resolved && !providers.error && browserKovaAuthMode() !== "kova"
+          <p
+            id="public-github-status"
+            className={githubPending ? "sr-only" : "public-provider-status"}
+            role="status"
+          >
+            {githubPending
               ? "Checking GitHub availability…"
               : providers.error && browserKovaAuthMode() !== "kova"
                 ? "Couldn’t check GitHub sign-in. Refresh to try again."

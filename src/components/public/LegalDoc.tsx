@@ -31,15 +31,31 @@ export function LegalDocHero({
 function LegalTocList({
   sections,
   activeId,
+  onSelect,
 }: {
   sections: readonly LegalDocSection[];
   activeId: string | null;
+  onSelect?: (id: string) => void;
 }) {
   return (
     <ol className="legal-toc-list" style={{ listStyle: "none" }}>
       {sections.map((section, index) => (
         <li key={section.id}>
-          <a href={`#${section.id}`} data-active={activeId === section.id || undefined}>
+          <a
+            href={`#${section.id}`}
+            data-active={activeId === section.id || undefined}
+            aria-current={activeId === section.id ? "location" : undefined}
+            onClick={(event) => {
+              if (
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey
+              )
+                onSelect?.(section.id);
+            }}
+          >
             <span className="legal-toc-index shrink-0" aria-hidden="true">
               {String(index + 1).padStart(2, "0")}
             </span>
@@ -54,14 +70,26 @@ function LegalTocList({
 export function LegalDoc({
   sections,
   children,
+  trackSectionOnScroll = true,
 }: {
   sections: readonly LegalDocSection[];
   children: ReactNode;
+  trackSectionOnScroll?: boolean;
 }) {
   const [activeId, setActiveId] = useState<string | null>(sections[0]?.id ?? null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const mobileTocRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
+    if (!trackSectionOnScroll) {
+      const update = () => {
+        const section = sections.find((item) => `#${item.id}` === window.location.hash);
+        setActiveId(section?.id ?? sections[0]?.id ?? null);
+      };
+      update();
+      window.addEventListener("hashchange", update);
+      return () => window.removeEventListener("hashchange", update);
+    }
     const root = bodyRef.current;
     if (!root || typeof IntersectionObserver === "undefined") return;
     const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-legal-section]"));
@@ -84,14 +112,14 @@ export function LegalDoc({
     );
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
-  }, []);
+  }, [sections, trackSectionOnScroll]);
 
   return (
     <div
       data-ui-reference="chatgpt-legal-document"
       className="legal-doc mx-auto w-full max-w-6xl px-5 sm:px-6"
     >
-      <details className="legal-toc-mobile">
+      <details ref={mobileTocRef} className="legal-toc-mobile">
         <summary>
           <span>On this page</span>
           <span aria-hidden="true" className="legal-toc-toggle">
@@ -99,7 +127,14 @@ export function LegalDoc({
           </span>
         </summary>
         <nav aria-label="Page sections">
-          <LegalTocList sections={sections} activeId={activeId} />
+          <LegalTocList
+            sections={sections}
+            activeId={activeId}
+            onSelect={(id) => {
+              setActiveId(id);
+              if (mobileTocRef.current) mobileTocRef.current.open = false;
+            }}
+          />
         </nav>
       </details>
 
@@ -107,7 +142,7 @@ export function LegalDoc({
         <aside className="legal-toc-aside">
           <p className="legal-toc-title">On this page</p>
           <nav aria-label="Page sections">
-            <LegalTocList sections={sections} activeId={activeId} />
+            <LegalTocList sections={sections} activeId={activeId} onSelect={setActiveId} />
           </nav>
         </aside>
         <div className="legal-body [&_p+p]:mt-5" ref={bodyRef}>

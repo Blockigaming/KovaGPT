@@ -12,6 +12,7 @@ test("unresolved account state renders a neutral shell on home and protected rou
     "@tanstack/react-router": { useRouterState: () => pathname },
     "@/components/auth/ClerkSafe": { useUser: () => status },
     "@/lib/app-access-policy.mjs": { requiresAppAccount },
+    "@/components/RouteLoading": { RouteLoading: "RouteLoading" },
   });
   for (const path of ["/", "/library", "/projects"]) {
     pathname = path;
@@ -21,8 +22,14 @@ test("unresolved account state renders a neutral shell on home and protected rou
     assert.equal(AppAccountGate({ children: "account-page" }), "account-page");
     status = { isLoaded: false, isSignedIn: false };
   }
+  pathname = "/";
   status = { isLoaded: true, isSignedIn: false };
-  assert.equal(AppAccountGate({ children: "account-page" }).props.children.type, "AccountWelcome");
+  const guest = AppAccountGate({ children: "account-page" });
+  assert.equal(guest.props.children.type, "AccountWelcome");
+  assert.equal(guest.props.fallback.type, "RouteLoading");
+  pathname = "/library";
+  const library = AppAccountGate({ children: "account-page" });
+  assert.equal(library.props.fallback.type.name, "SessionLoading");
   pathname = "/about";
   status = { isLoaded: false, isSignedIn: false };
   assert.equal(AppAccountGate({ children: "public-page" }), "public-page");

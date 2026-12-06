@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
 
 const navigation = [
-  { label: "About", to: "/overview" },
+  { label: "About", to: "/about" },
   { label: "Features", to: "/features" },
   { label: "Learn", to: "/use-cases" },
   { label: "Business", to: "/business" },
@@ -17,6 +17,14 @@ const navigation = [
   { label: "Download", to: "/download" },
   { label: "Review", to: "/review" },
 ] as const;
+
+// Advertising pages retain the approved borderless desktop treatment.
+// All public routes share the same edge-aligned navigation geometry.
+const marketingHeaderRoutes = new Set<string>([
+  ...navigation.map(({ to }) => to),
+  "/downloads",
+  "/overview",
+]);
 
 function isCurrentPath(pathname: string, to: string) {
   return pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
@@ -42,6 +50,7 @@ function PublicNavigationLink({
     <Link
       to={to as never}
       aria-current={currentPage ? "page" : undefined}
+      data-current-section={currentSection ? "true" : undefined}
       onClick={onNavigate}
       className={
         mobile
@@ -62,7 +71,7 @@ function PublicNavigationLink({
   );
 }
 
-export function PublicHeader() {
+export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -122,10 +131,13 @@ export function PublicHeader() {
     <header
       ref={headerRef}
       data-ui-reference="grok-public-navigation"
+      data-marketing-header={marketingHeaderRoutes.has(pathname) ? "true" : undefined}
+      data-public-header-layout="edge"
+      data-compact-launch="true"
       className="kova-public-header sticky top-0 z-40 flex max-h-screen min-w-0 flex-col border-b border-border bg-background pt-[env(safe-area-inset-top)] [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh"
     >
       <nav
-        className="mx-auto flex min-h-16 w-full min-w-0 max-w-7xl shrink-0 flex-wrap items-center gap-2 sm:gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]"
+        className={`mx-auto flex min-h-16 w-full min-w-0 shrink-0 flex-wrap items-center gap-2 sm:gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] ${fullWidth ? "max-w-none" : "max-w-7xl"}`}
         aria-label="Public navigation"
       >
         <Link
@@ -136,7 +148,7 @@ export function PublicHeader() {
           <span className="min-w-0">KovaGPT</span>
         </Link>
 
-        <div className="ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
+        <div className="kova-public-desktop-links ml-auto hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
           {navigation.map((item) => (
             <PublicNavigationLink key={item.to} {...item} pathname={pathname} />
           ))}
@@ -190,7 +202,7 @@ export function PublicHeader() {
             ))}
             <Button
               asChild
-              className="mt-2 h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-center"
+              className="kova-public-launch-menu mt-2 h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-center"
             >
               <Link to="/" onClick={(event) => closeAfterMobileNavigation(event, "/")}>
                 Open KovaGPT
@@ -203,7 +215,16 @@ export function PublicHeader() {
   );
 }
 
-export function PublicShell({ children }: { children: ReactNode }) {
+export function PublicShell({
+  children,
+  fullWidthHeader = false,
+  // Advertising pages may explicitly opt in after their design review.
+  decorativeMotion = false,
+}: {
+  children: ReactNode;
+  fullWidthHeader?: boolean;
+  decorativeMotion?: boolean;
+}) {
   const shellRef = useRef<HTMLDivElement>(null);
   // Public pages load the language settings on demand so the first page stays small.
   useEffect(() => {
@@ -213,7 +234,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = shellRef.current;
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!root || !decorativeMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
     let frame = 0;
     const renderProgress = () => {
       frame = 0;
@@ -269,7 +291,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       root.removeEventListener("pointermove", onPointerMove);
       root.style.removeProperty("--kova-page-progress");
     };
-  }, [pathname]);
+  }, [pathname, decorativeMotion]);
   useEffect(() => {
     const shell = shellRef.current;
     const header = shell?.querySelector("header");
@@ -293,11 +315,12 @@ export function PublicShell({ children }: { children: ReactNode }) {
     <div
       ref={shellRef}
       data-public-shell
+      data-public-motion={decorativeMotion ? undefined : "none"}
       data-ui-reference="grok-public-shell"
       data-ui="modern"
       className="flex min-h-[100dvh] min-w-0 flex-col bg-background text-foreground"
     >
-      <PublicHeader />
+      <PublicHeader fullWidth={fullWidthHeader} />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       <PublicFooter />
     </div>

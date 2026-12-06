@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Kova DM Sans";
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
 .public-website {
   color-scheme: dark;
   --public-bg: #191919; /* same as the signed-in app background */
@@ -378,14 +386,6 @@
 .public-website-faq summary::-webkit-details-marker {
   display: none;
 }
-.public-website-faq summary span {
-  font-size: 21px;
-  line-height: 1;
-  color: #aaa;
-}
-.public-website-faq details[open] summary span {
-  transform: rotate(90deg);
-}
 .public-website-faq details p {
   color: #b5b5b5;
   margin: 0;
@@ -532,12 +532,16 @@
   display: grid;
   grid-template-columns: minmax(170px, 1.2fr) minmax(0, 3.8fr);
   gap: 65px;
+  align-items: start;
 }
 .kova-footer-brand {
+  display: flex;
+  align-self: start;
   min-width: 0;
 }
 .kova-footer-brand .public-website-brand {
   min-height: 45px;
+  font-family: "Kova DM Sans", Arial, sans-serif;
 }
 .kova-footer-nav {
   display: grid;
@@ -871,45 +875,6 @@
 .public-article-body section p {
   line-height: 1.75;
 }
-.kova-footer-directory {
-  margin-top: 40px;
-  padding-block: 24px;
-  border-block: 1px solid var(--border);
-}
-.kova-footer-directory summary {
-  cursor: pointer;
-  min-height: 44px;
-  padding-block: 12px;
-  font-weight: 600;
-}
-.kova-footer-directory input {
-  width: min(100%, 420px);
-  margin: 16px 0 24px;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--background);
-  padding: 12px 16px;
-}
-.kova-footer-directory ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 4px 24px;
-  list-style: none;
-  padding: 0;
-}
-.kova-footer-directory a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
-.kova-footer-directory a:hover {
-  color: var(--foreground);
-}
 @media (max-width: 640px) {
   .public-article-body {
     gap: 28px;
@@ -1042,5 +1007,612 @@
   }
   .public-website .public-auth-legal a {
     display: inline;
+  }
+}
+
+/* The common public footer must follow the active public-page theme. Keep the
+   older signed-out landing footer styling outside PublicShell unchanged. */
+[data-public-shell] .kova-public-footer {
+  color-scheme: inherit;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav h2, .kova-footer-copyright) {
+  color: var(--muted-foreground);
+}
+
+[data-public-shell] .kova-public-footer :is(.public-website-brand, .kova-footer-nav a) {
+  color: var(--foreground);
+}
+
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav, .kova-footer-nav > div) {
+  border-color: var(--border);
+}
+
+[data-public-shell] .kova-public-footer :is(a, button):focus-visible {
+  outline-color: var(--ring);
+}
+
+/* Keep the canonical footer in the document flow after long or expanded
+   content. It must never shrink away when a page adds more results. */
+[data-public-shell] > .kova-public-footer {
+  flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Catalog legal guidance belongs to the public shell's active theme, not the
+   older dark-only landing page. Preserve all other article and policy layouts. */
+[data-public-shell] .public-website-article[data-legal-guidance] {
+  box-sizing: border-box;
+  color-scheme: inherit;
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  padding-inline: max(40px, env(safe-area-inset-left)) max(40px, env(safe-area-inset-right));
+  flex: 1;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+[data-public-shell] [data-legal-guidance] :is(h1, h2, a, summary) {
+  color: var(--foreground);
+}
+
+[data-public-shell]
+  [data-legal-guidance]
+  :is(
+    .public-website-breadcrumb,
+    .public-article-label,
+    .public-article-lede,
+    .public-article-body p,
+    .public-article-body li,
+    .public-article-body aside h2,
+    .public-directory-links span
+  ) {
+  color: var(--muted-foreground);
+}
+
+[data-public-shell] [data-legal-guidance] :is(.public-article-body, .public-article-body > div) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-public-shell] [data-legal-guidance] .public-article-body section {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 28px;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 56px) + 24px);
+}
+
+[data-public-shell] [data-legal-guidance] .public-directory-links a {
+  border-color: var(--border);
+}
+
+html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+[data-public-shell]
+  [data-legal-guidance]
+  :is(.public-availability, .public-phone-outline, .public-directory-links > a) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-public-shell] [data-legal-guidance] .public-availability {
+  border-radius: 9999px;
+}
+
+[data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
+  margin-block-end: 12px;
+}
+
+/* Legal guidance is a phone reading surface, not a reduced desktop grid.
+   Scope typography and geometry to this route family and phone widths only. */
+@media (max-width: 767px) {
+  [data-public-shell] .public-website-article[data-legal-guidance] {
+    font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+    padding-block: 24px 48px;
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-label {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-public-shell] main[data-legal-guidance] > h1 {
+    margin: 0;
+    font-family: "Kova DM Sans", var(--font-ui), sans-serif;
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 38px;
+    letter-spacing: -0.025em;
+    font-synthesis: none;
+    text-wrap: pretty;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-lede {
+    margin: 14px 0 0;
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-availability {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 16px 0 0;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline {
+    display: block;
+    width: 100%;
+    margin: 16px 0 0;
+    border-radius: 24px;
+    padding: 4px;
+    background: var(--muted);
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline nav {
+    padding: 0 8px 6px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-phone-outline a {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body aside {
+    display: none;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section {
+    margin: 0 0 12px;
+    padding: 20px;
+    border-radius: 24px;
+    background: var(--muted);
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
+    margin-block-end: 4px;
+  }
+
+  /* Filled mobile surfaces, without any visible perimeter stroke. */
+  [data-public-shell] [data-legal-guidance] .public-availability,
+  [data-public-shell] [data-legal-guidance] .public-phone-outline,
+  [data-public-shell] [data-legal-guidance] .public-phone-outline summary,
+  [data-public-shell] [data-legal-guidance] .public-article-body section {
+    border-color: transparent !important;
+    box-shadow: none;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section > h2 {
+    margin: 0 0 10px;
+    font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 26px;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section :is(p, li) {
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-article-body section p:last-child {
+    margin-block-end: 0;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links > a {
+    min-height: 64px;
+    padding: 14px 0;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links strong {
+    font-size: 15px;
+    line-height: 21px;
+    font-weight: 500;
+  }
+
+  [data-public-shell] [data-legal-guidance] .public-directory-links span {
+    font-size: 13px;
+    line-height: 20px;
+  }
+}
+
+/* Signed-out homepage only: use the real bundled Kova typography instead of
+   the legacy serif display family. Preserve all other approved public routes. */
+.public-website[data-kova-account-entry] {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+}
+
+.public-website[data-kova-account-entry]
+  :is(h1, h2, h3, .public-website-brand, .public-website-subtitle) {
+  font-family: "Kova DM Sans", Arial, sans-serif;
+  font-kerning: normal;
+  font-synthesis: none;
+}
+
+.public-website[data-kova-account-entry] .public-website-hero h1 {
+  white-space: normal;
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+
+/* Keep the normal label and icon in place during the provider probe. */
+.public-sign-in > button[data-provider-state] {
+  transition:
+    opacity 160ms ease,
+    background-color 160ms ease;
+}
+
+.public-sign-in > button[data-provider-state="pending"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.public-sign-in > button[data-provider-state="available"]:enabled {
+  opacity: 1;
+}
+
+.public-sign-in > button[data-provider-state] + button[data-provider-state],
+.public-sign-in > .sr-only + button[data-provider-state] {
+  margin-block-start: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-sign-in > button[data-provider-state] {
+    transition: none;
+  }
+}
+
+.public-workplace-note {
+  margin: 0 0 12px;
+  color: var(--public-muted, var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.public-business-plans .public-plan-benefits {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin-block: 12px 20px;
+  gap: 14px;
+}
+
+.public-business-plans .public-plan-cancel {
+  min-height: 36px;
+  margin-bottom: 12px;
+}
+
+/* Page 008: use the actual selected theme and keep the account-entry layout
+   independent of the already approved information pages. */
+.public-website[data-kova-account-entry] {
+  color-scheme: inherit;
+  --public-bg: var(--background);
+  --public-card: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  --public-muted: var(--muted-foreground);
+  color: var(--foreground);
+}
+
+.public-website[data-kova-account-entry] .public-website-header nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.public-website[data-kova-account-entry] .public-website-brand {
+  color: inherit;
+  min-width: 0;
+}
+
+.public-website[data-kova-account-entry] .public-phone-discover {
+  display: inline-flex;
+  justify-self: end;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.public-website[data-kova-account-entry] .public-home-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 112px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.public-home-launch > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  width: 100%;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.public-home-launch:hover > span {
+  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+
+.public-website[data-kova-account-entry] :is(.public-phone-discover, summary):hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.public-website[data-kova-account-entry] :is(button, a, input, summary):focus-visible {
+  outline-color: var(--ring);
+}
+
+.public-website[data-kova-account-entry] .public-sign-in {
+  border: 0;
+  background: var(--public-card);
+}
+
+.public-website[data-kova-account-entry] .public-sign-in > button,
+.public-website[data-kova-account-entry] .public-sign-in input {
+  border-color: transparent;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--foreground) 8%, var(--background));
+  color: var(--foreground);
+}
+
+.public-website[data-kova-account-entry] .public-sign-in input::placeholder {
+  color: var(--public-muted);
+}
+
+.public-website[data-kova-account-entry] .public-sign-in > button:enabled:hover {
+  background: color-mix(in srgb, var(--foreground) 13%, var(--background));
+}
+
+.public-website[data-kova-account-entry] :is(.public-primary, button.public-primary) {
+  border-color: transparent;
+  border-radius: 9999px;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.public-website[data-kova-account-entry] :is(.public-primary, button.public-primary):hover {
+  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+
+html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
+  filter: none;
+}
+
+.public-website[data-kova-account-entry]
+  :is(
+    .public-auth-legal,
+    .public-auth-switch,
+    .public-provider-status,
+    .public-auth-divider,
+    .public-desktop-availability,
+    .public-plan-period,
+    .public-plan-price span,
+    .public-plan-cancel,
+    .public-plan-card li,
+    .public-plan-tax,
+    .public-business-copy,
+    .public-website-faq details p
+  ) {
+  color: var(--public-muted);
+}
+
+.public-website[data-kova-account-entry]
+  :is(.public-auth-switch button, .public-plan-card li svg, .public-plan-details) {
+  color: var(--foreground);
+}
+
+.public-website[data-kova-account-entry] .public-plan-toggle {
+  border-radius: 9999px;
+  background: var(--public-card);
+  padding: 4px;
+}
+
+.public-website[data-kova-account-entry] .public-plan-toggle button {
+  border: 0;
+  border-radius: 9999px;
+  color: var(--foreground);
+}
+
+.public-website[data-kova-account-entry] .public-plan-toggle button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+}
+
+.public-website[data-kova-account-entry] .public-plan-card {
+  border: 0;
+}
+
+.public-website[data-kova-account-entry] .public-plan-benefits {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.public-website[data-kova-account-entry] .public-website-faq details {
+  border: 0;
+  border-radius: 18px;
+  background: var(--public-card);
+  margin-bottom: 10px;
+}
+
+.public-website[data-kova-account-entry] .public-website-faq summary {
+  border-radius: 18px;
+  padding: 16px 20px;
+  list-style: none;
+}
+
+.public-website[data-kova-account-entry] .public-website-faq summary::marker {
+  content: "";
+}
+
+.public-website[data-kova-account-entry] .public-website-faq details[open] summary {
+  font-weight: 600;
+}
+
+.public-website[data-kova-account-entry] .public-website-faq details p {
+  padding: 12px 20px 20px;
+}
+
+.public-website[data-kova-account-entry] .kova-public-footer {
+  color-scheme: inherit;
+  color: var(--foreground);
+  background: var(--public-card);
+}
+
+.public-website[data-kova-account-entry] .kova-footer-nav a {
+  color: var(--foreground);
+}
+
+.public-website[data-kova-account-entry] :is(.kova-footer-nav h2, .kova-footer-copyright) {
+  color: var(--public-muted);
+}
+
+.public-website[data-kova-account-entry] .kova-footer-group-toggle svg {
+  display: none;
+}
+
+.public-website[data-kova-account-entry] .kova-footer-group-toggle[aria-expanded="true"] {
+  font-weight: 600;
+}
+
+.public-website[data-kova-account-entry] :is(.kova-footer-nav, .kova-footer-nav > div) {
+  border-color: var(--border);
+}
+
+@media (max-width: 767px) {
+  .public-website[data-kova-account-entry] .public-home-launch > span {
+    min-height: 34px;
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+
+  .public-website[data-kova-account-entry] .public-home-launch {
+    min-width: 112px;
+  }
+
+  .public-website[data-kova-account-entry] .public-plan-card {
+    padding: clamp(20px, 5.6vw, 28px);
+  }
+
+  .public-website[data-kova-account-entry] .public-plan-card h3 {
+    font-size: clamp(26px, 7vw, 32px);
+  }
+
+  .public-website[data-kova-account-entry] .public-plan-toggle button {
+    min-width: 0;
+    padding-inline: 10px;
+    white-space: normal;
+  }
+
+  .public-website[data-kova-account-entry] .public-website-faq summary {
+    padding-inline: 16px;
+  }
+
+  .public-website[data-kova-account-entry] .public-website-faq details p {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .public-website[data-kova-account-entry] .public-website-header nav {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
+
+  .public-website[data-kova-account-entry] .public-phone-discover {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .public-website[data-kova-account-entry] .public-home-launch {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* Shared public branding: preserve the original asset and clip its dark-mode
+   background into a circle. Align the desktop wordmark with the Products row. */
+.dark :is(.kova-public-header, .public-website-header, .kova-public-footer) img.kova-logo {
+  border-radius: 50%;
+  background: #fff;
+}
+
+@media (min-width: 1024px) {
+  .kova-footer-brand .public-website-brand {
+    align-items: flex-start;
+    line-height: 24px;
+  }
+  .kova-footer-nav h2 {
+    line-height: 24px;
   }
 }

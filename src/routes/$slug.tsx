@@ -1,6 +1,8 @@
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
+import { AboutPage } from "@/components/public/AboutPage";
+import { ExplorePage } from "@/components/public/ExplorePage";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import {
@@ -258,6 +260,7 @@ const label = (value: string) =>
     .join(" ");
 export const Route = createFileRoute("/$slug")({
   loader: async ({ params }) => {
+    if (params.slug === "company") throw redirect({ to: "/about" as never, replace: true });
     const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(`/${params.slug}`);
     if (websitePage) return { kind: "website" as const, item: websitePage };
     if (["review", "bot", "legal"].includes(params.slug))
@@ -268,7 +271,6 @@ export const Route = createFileRoute("/$slug")({
     const aliases: Record<string, string> = {
       company: "/about",
       build: "/code-helper",
-      contact: "/contact-support",
       imagine: "/images",
     };
     if (aliases[params.slug]) throw redirect({ to: aliases[params.slug] as never, replace: true });
@@ -403,6 +405,8 @@ function Page() {
       </PublicPageView>
     );
   const item = data.item;
+  if (item.slug === "about") return <AboutPage />;
+  if (item.slug === "use-cases") return <ExplorePage />;
   if (item.slug === "overview") return <ProductOverview />;
   const actions = PAGE_ACTIONS.get(item.slug);
   const related = data.related;
