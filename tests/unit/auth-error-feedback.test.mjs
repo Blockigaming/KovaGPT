@@ -28,6 +28,7 @@ function fixture(options = {}) {
     navigations = [],
     dismissals = [],
     queuedDismissals = [],
+    breachChecks = [],
     toasts = new Map(),
     timers = new Map();
   let nextToastId = 1,
@@ -87,6 +88,12 @@ function fixture(options = {}) {
         getSafePostAuthRedirect: (destination) => destination ?? "/library",
       },
       "@/lib/auth-retry-delay.mjs": authRetry,
+      "@/lib/breached-password-client": {
+        checkPasswordAgainstBreaches: async (candidate) => {
+          breachChecks.push(candidate);
+          return options.breach ?? { status: "clear", count: 0 };
+        },
+      },
       "@/lib/kova-auth-browser": {
         browserKovaAuthEnabled: () => options.owned !== false,
         browserKovaAuthMode: () => (options.owned !== false ? "kova" : "supabase"),
@@ -123,6 +130,7 @@ function fixture(options = {}) {
     redirects,
     navigations,
     dismissals,
+    breachChecks,
     toasts,
     errors: () => messages.filter(([kind]) => kind === "error"),
     visibleErrors() {
@@ -463,4 +471,33 @@ test("verification rate limit uses server Retry-After before permitting another 
   assert.match(f.text(), /Retry in 120s/);
   assert.equal(f.requests.length, 1);
   assertPersistent(f, "Verification could not be requested. Please try again.");
+});
+
+test("breached passwords are refused at sign-up before any account request; sign-in is never checked", async () => {
+  for (const owned of [true, false]) {
+    const blocked = fixture({
+      owned,
+      search: { mode: "sign-up" },
+      breach: { status: "breached", count: 9 },
+    });
+    await blocked.ready();
+    await blocked.submit();
+    assertPersistent(
+      blocked,
+      "This password has appeared in a known data breach. Please choose a different one.",
+    );
+    assert.deepEqual(blocked.breachChecks, [password]);
+    assert.equal(blocked.requests.length, 0, "No account request is made for a breached password");
+
+    const unknown = fixture({ owned, search: { mode: "sign-up" }, breach: { status: "unknown" } });
+    await unknown.ready();
+    await unknown.submit();
+    assert.equal(unknown.requests.length, 1, "An unavailable check fails open");
+
+    const signIn = fixture({ owned, breach: { status: "breached", count: 9 } });
+    await signIn.ready();
+    await signIn.submit();
+    assert.equal(signIn.breachChecks.length, 0);
+    assert.equal(signIn.requests.length, 1);
+  }
 });
