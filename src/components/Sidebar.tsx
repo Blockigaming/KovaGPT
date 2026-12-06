@@ -1933,11 +1933,7 @@ export function Sidebar({
                 aria-controls="kova-primary-navigation"
                 aria-expanded={false}
               >
-                {compactOnly ? (
-                  <ArrowLeft aria-hidden="true" />
-                ) : (
-                  <PanelLeft aria-hidden="true" />
-                )}
+                {compactOnly ? <ArrowLeft aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
               </button>
             </div>
             <div className="kova-rail-shortcuts">

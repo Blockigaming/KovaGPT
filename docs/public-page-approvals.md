@@ -4,7 +4,7 @@
 
 ## Restarted owner review — December 6, 2026
 
-All 21 earlier page approvals are historical and provisional for this release, not current acceptance. The table below preserves that history. Restart at Page 001 (Support); **0/21 previously reviewed pages reapproved, 0/25 batch pages finally approved.** Do not advance to the next page until the owner accepts the current page's complete evidence.
+The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–015 are design-approved (15/25); Page 016 Learn is active.** Pages 017–021 retain historical approvals pending renewed review; Pages 022–025 are pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
 
 For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
 
