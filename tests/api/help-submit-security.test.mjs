@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import {
+  isEnterpriseTeamSize,
+  isEnterpriseTeamSizePayload,
+} from "../../src/lib/enterprise-team-size.mjs";
 
 const route = await readFile("src/routes/api/public/help-submit.ts", "utf8");
 const notification = await readFile(
@@ -43,9 +47,25 @@ test("enterprise requests select their own server-owned fixed recipient", async 
   assert.doesNotMatch(route, /templateName:\s*body\./);
 });
 
-test("Enterprise inquiry accepts a one-member organization without dropping existing ranges", async () => {
+test("Enterprise inquiry accepts exact positive headcounts and preserves legacy clients", async () => {
   const dialog = await readFile("src/components/EnterpriseContactDialog.tsx", "utf8");
-  assert.ok(route.includes('z.enum(["", "1", "2-49", "50-249", "250-999", "1000+"])'));
-  assert.ok(dialog.includes('<SelectItem value="1">1</SelectItem>'));
+  assert.match(route, /\.refine\(isEnterpriseTeamSizePayload\)/);
+  assert.match(dialog, /id="enterprise-team-size"[\s\S]*?inputMode="numeric"/);
+  assert.match(dialog, /pattern=\{ENTERPRISE_TEAM_SIZE_PATTERN\}/);
+  assert.match(dialog, /!isEnterpriseTeamSize\(teamSize\)/);
   assert.match(route, /\["name", "company", "teamSize"\]/);
+  for (const value of ["1", "37", "1250", "999999999"]) {
+    assert.equal(isEnterpriseTeamSize(value), true);
+    assert.equal(isEnterpriseTeamSizePayload(value), true);
+  }
+  for (const value of ["2-49", "50-249", "250-999", "1000+"]) {
+    assert.equal(isEnterpriseTeamSize(value), false);
+    assert.equal(isEnterpriseTeamSizePayload(value), true);
+  }
+  assert.equal(isEnterpriseTeamSize(""), false);
+  assert.equal(isEnterpriseTeamSizePayload(""), true);
+  for (const value of ["0", "-1", "1.5", "1e3", "01", "1000000000", "abc", " 1", 1, null]) {
+    assert.equal(isEnterpriseTeamSize(value), false);
+    assert.equal(isEnterpriseTeamSizePayload(value), false);
+  }
 });

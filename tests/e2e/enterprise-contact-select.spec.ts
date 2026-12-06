@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   bundle = result.outputFiles[0].text;
 });
 
-test("Enterprise team-size popup preserves required empty state, clearing and focus", async ({
+test("Enterprise team-size input accepts exact headcounts and preserves validation", async ({
   page,
 }) => {
   await page.route("**/*", (route) =>
@@ -35,31 +35,25 @@ test("Enterprise team-size popup preserves required empty state, clearing and fo
   await dialog.getByLabel("Company", { exact: true }).fill("Review workspace");
   await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Interface review");
   const form = dialog.locator("form");
-  const teamSize = dialog.getByRole("combobox", { name: "Team size", exact: true });
-  await expect(teamSize).toContainText("Select a range");
-  expect(await form.evaluate((element: HTMLFormElement) => element.checkValidity())).toBe(false);
+  const teamSize = dialog.getByRole("textbox", { name: "Team size", exact: true });
+  const valid = () => form.evaluate((element: HTMLFormElement) => element.checkValidity());
+  await expect(teamSize).toHaveAttribute("inputmode", "numeric");
+  await expect(teamSize).toHaveAttribute("type", "text");
+  await expect(teamSize).toHaveValue("");
+  expect(await valid()).toBe(false);
   await teamSize.click();
-  await expect(page.getByRole("option", { name: "50-249", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
   await expect(teamSize).toBeFocused();
-  await teamSize.click();
-  await page.getByRole("option", { name: "50-249", exact: true }).click();
-  await expect(teamSize).toContainText("50-249");
-  await expect
-    .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
-    .toBe(true);
-  await teamSize.click();
-  await page.getByRole("option", { name: "1", exact: true }).click();
-  await expect(teamSize).toHaveText("1");
-  await expect
-    .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
-    .toBe(true);
-  await teamSize.click();
-  await page.getByRole("option", { name: "Select a range", exact: true }).click();
-  await expect(teamSize).toContainText("Select a range");
-  await expect
-    .poll(() => form.evaluate((element: HTMLFormElement) => element.checkValidity()))
-    .toBe(false);
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  for (const value of ["1", "37", "1250"]) {
+    await teamSize.fill(value);
+    await expect(teamSize).toHaveValue(value);
+    expect(await valid()).toBe(true);
+  }
+  for (const value of ["0", "-1", "1.5", "1e3", "abc", ""]) {
+    await teamSize.fill(value);
+    expect(await valid()).toBe(false);
+  }
+  await expect(teamSize).toBeFocused();
   await expect(dialog.getByRole("status")).toHaveCount(0);
 });
 
@@ -89,8 +83,7 @@ test("Enterprise sends a bounded inquiry, not a mailto draft, and confirms queue
   await dialog.getByLabel("Work email", { exact: true }).fill("review@example.invalid");
   await dialog.getByLabel("Company", { exact: true }).fill("Review workspace");
   await dialog.getByLabel("What are you looking for?", { exact: true }).fill("Interface review");
-  await dialog.getByRole("combobox", { name: "Team size", exact: true }).click();
-  await page.getByRole("option", { name: "1", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "Team size", exact: true }).fill("37");
   await dialog.getByRole("button", { name: "Contact sales" }).click();
   await expect(dialog.getByRole("status")).toContainText("accepted for delivery");
   expect(requests).toEqual([
@@ -99,7 +92,7 @@ test("Enterprise sends a bounded inquiry, not a mailto draft, and confirms queue
       name: "Review User",
       email: "review@example.invalid",
       company: "Review workspace",
-      teamSize: "1",
+      teamSize: "37",
       topic: "Enterprise subscription",
       message: "Interface review",
       website: "",

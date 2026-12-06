@@ -8,6 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { resolveBackendUrl } from "@/lib/backend-url";
 import { resolveAnonymousClientKey } from "@/lib/chat-ingress.server.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
+import { isEnterpriseTeamSizePayload } from "@/lib/enterprise-team-size.mjs";
 
 const SITE_NAME = "KovaGPT";
 const SENDER_DOMAIN = "notify.kovagpt.com";
@@ -22,7 +23,7 @@ const BodySchema = z
     message: z.string().trim().min(1).max(4000),
     variant: z.enum(["help", "bug", "enterprise"]).optional().default("help"),
     company: z.string().trim().max(200).optional().default(""),
-    teamSize: z.enum(["", "1", "2-49", "50-249", "250-999", "1000+"]).optional().default(""),
+    teamSize: z.string().refine(isEnterpriseTeamSizePayload).optional().default(""),
     url: z.string().trim().max(500).optional().default(""),
     userAgent: z.string().trim().max(500).optional().default(""),
     // Honeypot - bots fill hidden fields; humans don't.

@@ -1,11 +1,4 @@
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -19,6 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useEffect, useRef, useState } from "react";
 import { fetchJsonWithTimeout } from "@/lib/fetch-with-timeout";
+import {
+  ENTERPRISE_TEAM_SIZE_MAX_LENGTH,
+  ENTERPRISE_TEAM_SIZE_PATTERN,
+  isEnterpriseTeamSize,
+} from "@/lib/enterprise-team-size.mjs";
 
 type InquiryStatus = "idle" | "sending" | "accepted" | "rejected" | "uncertain";
 
@@ -59,7 +57,7 @@ export function EnterpriseContactDialog({
       !name.trim() ||
       !email.trim() ||
       !company.trim() ||
-      !teamSize ||
+      !isEnterpriseTeamSize(teamSize) ||
       !needs.trim()
     ) {
       return;
@@ -194,25 +192,19 @@ export function EnterpriseContactDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="enterprise-team-size">Team size</Label>
-              <Select
+              <Input
+                id="enterprise-team-size"
+                type="text"
+                inputMode="numeric"
+                pattern={ENTERPRISE_TEAM_SIZE_PATTERN}
+                maxLength={ENTERPRISE_TEAM_SIZE_MAX_LENGTH}
+                placeholder="Enter team size"
+                title="Enter a positive whole number (up to nine digits)"
+                className="h-11 rounded-xl"
                 required
                 value={teamSize}
-                onValueChange={(value) =>
-                  setTeamSize(value === "__choose_team_size__" ? "" : value)
-                }
-              >
-                <SelectTrigger id="enterprise-team-size" className="min-h-11 w-full">
-                  <SelectValue placeholder="Select a range" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__choose_team_size__">Select a range</SelectItem>
-                  <SelectItem value="1">1</SelectItem>
-                  <SelectItem value="2-49">2-49</SelectItem>
-                  <SelectItem value="50-249">50-249</SelectItem>
-                  <SelectItem value="250-999">250-999</SelectItem>
-                  <SelectItem value="1000+">1,000+</SelectItem>
-                </SelectContent>
-              </Select>
+                onChange={(e) => setTeamSize(e.target.value)}
+              />
             </div>
           </div>
           <div className="space-y-1.5">

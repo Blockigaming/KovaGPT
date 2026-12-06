@@ -1719,18 +1719,16 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(submit);
   await expect(dialog.locator("input:invalid").first()).toBeFocused();
   await capture("enterprise-required-validation");
-  const select = dialog.getByRole("combobox", { name: "Team size" });
-  await activate(select);
-  await capture("enterprise-team-size-menu");
-  await page.keyboard.press("Escape");
-  for (const size of ["2-49", "50-249", "250-999", "1,000+"]) {
-    await activate(select);
-    await activate(page.getByRole("option", { name: size, exact: true }));
-    await expect(select).toContainText(size);
-    await capture(
-      "enterprise-team-size-" + size.replaceAll(",", "").replaceAll("+", "-plus"),
-      select,
-    );
+  const teamSize = dialog.getByRole("textbox", { name: "Team size", exact: true });
+  await expect(teamSize).toHaveAttribute("inputmode", "numeric");
+  await activate(teamSize);
+  await expect(teamSize).toBeFocused();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await capture("enterprise-team-size-focused");
+  for (const size of ["1", "37", "1250"]) {
+    await teamSize.fill(size);
+    await expect(teamSize).toHaveValue(size);
+    await capture("enterprise-team-size-" + size, teamSize);
   }
   await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
   await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
@@ -1779,8 +1777,7 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await dialog
     .getByLabel("What are you looking for?", { exact: true })
     .fill("Local browser evidence");
-  await activate(select);
-  await activate(page.getByRole("option", { name: "2-49", exact: true }));
+  await teamSize.fill("37");
   await activate(submit);
   await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm acceptance");
   await expect(submit).toBeDisabled();
@@ -3148,10 +3145,29 @@ for (const theme of ["light", "dark"] as const) {
         expect(
           await dialog.locator("form").evaluate((form: HTMLFormElement) => form.checkValidity()),
         ).toBe(false);
-        const teamSize = dialog.getByRole("combobox", { name: "Team size", exact: true });
+        const teamSize = dialog.getByRole("textbox", { name: "Team size", exact: true });
+        await expect(teamSize).toHaveAttribute("inputmode", "numeric");
+        await expect(teamSize).toHaveAttribute("type", "text");
+        await expect(teamSize).toHaveValue("");
         await activate(teamSize);
-        await activate(page.getByRole("option", { name: "1", exact: true }));
-        await expect(teamSize).toHaveText("1");
+        await expect(teamSize).toBeFocused();
+        await expect(page.getByRole("listbox")).toHaveCount(0);
+        await page.screenshot({ path: folder + "/enterprise-team-size-focused.png" });
+        for (const size of ["0", "-1", "1.5", "abc", ""]) {
+          await teamSize.fill(size);
+          expect(await teamSize.evaluate((node: HTMLInputElement) => node.checkValidity())).toBe(
+            false,
+          );
+        }
+        for (const size of ["1", "37", "1250"]) {
+          await teamSize.fill(size);
+          await expect(teamSize).toHaveValue(size);
+          expect(await teamSize.evaluate((node: HTMLInputElement) => node.checkValidity())).toBe(
+            true,
+          );
+        }
+        await teamSize.fill("37");
+        await page.screenshot({ path: folder + "/enterprise-team-size-filled.png" });
         await expect(dialog).toHaveAttribute("data-pricing-enterprise-dialog", "");
         if (width < 768) {
           await expect(dialog.getByRole("heading")).toHaveCSS("font-size", "20px");
