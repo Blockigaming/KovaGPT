@@ -1,5 +1,5 @@
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
@@ -199,7 +199,9 @@ export function normalizeChatHistory(value, ownerId) {
           : undefined;
       if (spoken) item.voiceAcknowledgment = spoken;
       const followups =
-        message.role === "assistant" ? normalizeResponseFollowups(message.followups) : [];
+        message.role === "assistant"
+          ? normalizeResponseFollowups(message.followups, STORED_FOLLOWUP_LIMIT)
+          : [];
       if (followups.length) item.followups = followups;
       if (message.attachments !== undefined) {
         if (!Array.isArray(message.attachments) || message.attachments.length > 20)

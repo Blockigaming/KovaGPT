@@ -19,9 +19,8 @@ test("retired compatibility email routes are absent and support delivery remains
   ]) {
     assert.equal(existsSync(path), false, path);
   }
-  assert.match(support, /KOVA_EMAIL_QUEUE_ENABLED/u);
-  assert.match(support, /Email delivery is not configured/u);
-  assert.match(support, /rpc\("enqueue_email"/u);
+  assert.match(support, /sendSupportEmail/u);
+  assert.match(read("src/lib/support-email.server.mjs"), /support_email_not_configured/u);
   assert.doesNotMatch(support, /\/lovable|legacyLovable/iu);
 });
 

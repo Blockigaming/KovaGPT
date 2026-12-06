@@ -18,7 +18,7 @@ No production source caller references those URLs. Their former route modules, s
 - OAuth consent remains at `/oauth/consent`, including authorization-detail loading and approve/deny operations.
 - Durable email suppression remains at `/email/unsubscribe`, with the signed-out `/unsubscribe` page using that endpoint.
 - Auth-email sources remain repository-owned React Email templates under `src/lib/email-templates/`; the removed auth-preview URL was an inert tombstone and had no preview implementation or caller.
-- Public support email remains fail-closed behind `KOVA_EMAIL_QUEUE_ENABLED` and the Kova-owned `enqueue_email` RPC.
+- Public support email sends one fixed-recipient message through Resend and fails closed without `RESEND_API_KEY` or a provider message ID.
 
 ## Inventory classification
 

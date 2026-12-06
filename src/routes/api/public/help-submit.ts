@@ -9,10 +9,8 @@ import { resolveBackendUrl } from "@/lib/backend-url";
 import { resolveAnonymousClientKey } from "@/lib/chat-ingress.server.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import { isEnterpriseTeamSizePayload } from "@/lib/enterprise-team-size.mjs";
+import { sendSupportEmail } from "@/lib/support-email.server.mjs";
 
-const SITE_NAME = "KovaGPT";
-const SENDER_DOMAIN = "notify.kovagpt.com";
-const FROM_DOMAIN = "kovagpt.com";
 const MAX_BODY_BYTES = 32 * 1024;
 
 const BodySchema = z
@@ -50,82 +48,58 @@ function randomToken(): string {
     .join("");
 }
 
-async function unsubscribeTokenFor(
-  supabase: SupabaseClient<Database>,
-  email: string,
-): Promise<string> {
-  const normalized = email.trim().toLowerCase();
-  const { data: existing } = await supabase
-    .from("email_unsubscribe_tokens")
-    .select("token")
-    .eq("email", normalized)
-    .maybeSingle();
-  if (existing?.token) return existing.token;
-  const token = `${randomToken()}${randomToken()}`;
-  await supabase
-    .from("email_unsubscribe_tokens")
-    .upsert({ token, email: normalized }, { onConflict: "email", ignoreDuplicates: true });
-  const { data: stored } = await supabase
-    .from("email_unsubscribe_tokens")
-    .select("token")
-    .eq("email", normalized)
-    .maybeSingle();
-  if (!stored?.token) throw new Error("Failed to prepare unsubscribe token");
-  return stored.token;
-}
-
-async function enqueueFixedRecipient(args: {
+async function sendToFixedRecipient(args: {
   supabase: SupabaseClient<Database>;
   templateName: string;
-  data: Record<string, unknown>;
+  data: z.infer<typeof BodySchema>;
   idempotencyKey: string;
 }) {
-  if (process.env.KOVA_EMAIL_QUEUE_ENABLED !== "true") {
-    throw new Error("Email delivery is not configured");
-  }
   const entry = TEMPLATES[args.templateName];
   if (!entry) throw new Error(`Unknown template ${args.templateName}`);
   if (!entry.to) {
     throw new Error("Public support email templates must define a fixed recipient");
   }
-  // Only the server-configured origin may become a link in queued mail. Never
+  // Only the server-configured origin may become a link in support mail. Never
   // derive branded links from the submitted URL or forwarded request headers.
   const element = React.createElement(entry.component, {
     ...args.data,
     publicOrigin: process.env.KOVA_AUTH_PUBLIC_ORIGIN,
   });
   const html = await render(element);
-  const plainText = await render(element, { plainText: true });
+  const text = await render(element, { plainText: true });
   const subject = typeof entry.subject === "function" ? entry.subject(args.data) : entry.subject;
   const recipient = entry.to.trim().toLowerCase();
-  const messageId = randomToken();
-  // The email API rejects transactional sends without an unsubscribe token,
-  // so the internal support recipient needs one too.
-  const unsubscribeToken = await unsubscribeTokenFor(args.supabase, recipient);
-  await args.supabase.from("email_send_log").insert({
-    message_id: messageId,
-    template_name: args.templateName,
-    recipient_email: recipient,
-    status: "pending",
-  });
-  const { error } = await args.supabase.rpc("enqueue_email", {
-    queue_name: "transactional_emails",
-    payload: {
-      message_id: messageId,
+  const record = async (messageId: string, status: "sent" | "failed") => {
+    // The log is evidence only; a logging fault must not turn an accepted
+    // message into a reported failure that the visitor would send twice.
+    try {
+      const { error } = await args.supabase.from("email_send_log").insert({
+        message_id: messageId,
+        template_name: args.templateName,
+        recipient_email: recipient,
+        status,
+      });
+      if (error) console.error("help-submit send log failed", error.code);
+    } catch {
+      console.error("help-submit send log failed");
+    }
+  };
+  let providerId: string;
+  try {
+    providerId = await sendSupportEmail({
+      apiKey: process.env.RESEND_API_KEY,
       to: recipient,
-      from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
-      sender_domain: SENDER_DOMAIN,
+      replyTo: args.data.email,
       subject,
       html,
-      text: plainText,
-      purpose: "transactional",
-      label: args.templateName,
-      idempotency_key: args.idempotencyKey,
-      unsubscribe_token: unsubscribeToken,
-      queued_at: new Date().toISOString(),
-    },
-  });
-  if (error) throw new Error(error.message);
+      text,
+      idempotencyKey: args.idempotencyKey,
+    });
+  } catch (error) {
+    await record(args.idempotencyKey, "failed");
+    throw error;
+  }
+  await record(providerId, "sent");
 }
 
 export const Route = createFileRoute("/api/public/help-submit")({
@@ -196,14 +170,14 @@ export const Route = createFileRoute("/api/public/help-submit")({
           // recipient. The submitted address stays in the notification so
           // support can reply manually, but it is never an outbound target.
           if (body.variant === "enterprise") {
-            await enqueueFixedRecipient({
+            await sendToFixedRecipient({
               supabase,
               templateName: "enterprise-contact-notification",
               data: body,
               idempotencyKey: `enterprise-notify-${idem}`,
             });
           } else {
-            await enqueueFixedRecipient({
+            await sendToFixedRecipient({
               supabase,
               templateName: "help-contact-notification",
               data: body,
@@ -211,7 +185,10 @@ export const Route = createFileRoute("/api/public/help-submit")({
             });
           }
         } catch (err) {
-          console.error("help-submit enqueue failed", err);
+          console.error(
+            "help-submit delivery failed",
+            err instanceof Error ? err.message : "unknown",
+          );
           return Response.json(
             { error: "We couldn't send your message. Please try again in a moment." },
             { status: 500 },
