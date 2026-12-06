@@ -34,7 +34,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     env:
       HOME: /root
-    timeout-minutes: 35
+    # The full serial gate includes two builds, unit tests and all three browser engines.
+    # Allow a healthy run to finish on slower runners while retaining a hard limit.
+    timeout-minutes: 50
     outputs:
       run_ci: ${{ steps.scope.outputs.run_ci }}
       run_database: ${{ steps.scope.outputs.run_database }}

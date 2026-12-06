@@ -87,7 +87,7 @@ test("successful isolated run executes the local-only sequence and creates its o
   await withMockNpx({}, async ({ root, result, commands }) => {
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(commands, [
-      "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor",
+      "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
       "supabase db reset --local",
       "supabase migration list --local",
       "supabase db dump --local --schema public -f artifacts/release/isolated-schema.sql",
@@ -104,7 +104,7 @@ test("a reset failure preserves its exit code and still stops a started local st
     async ({ result, commands }) => {
       assert.equal(result.status, 23);
       assert.deepEqual(commands, [
-        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor",
+        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
         "supabase db reset --local",
         "supabase stop --no-backup",
       ]);
@@ -118,7 +118,7 @@ test("a dump failure remains authoritative and cleanup runs afterward", async ()
     async ({ result, commands }) => {
       assert.equal(result.status, 31);
       assert.deepEqual(commands, [
-        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor",
+        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
         "supabase db reset --local",
         "supabase migration list --local",
         "supabase db dump --local --schema public -f artifacts/release/isolated-schema.sql",
@@ -134,7 +134,7 @@ test("a failed start does not pretend that a stack exists to stop", async () => 
     async ({ result, commands }) => {
       assert.equal(result.status, 17);
       assert.deepEqual(commands, [
-        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor",
+        "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit",
       ]);
     },
   );
