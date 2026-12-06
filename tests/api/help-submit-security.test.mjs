@@ -41,7 +41,10 @@ test("enterprise requests select their own server-owned fixed recipient", async 
   assert.match(notification, /to:\s*"developer@kovagpt\.com"/);
   assert.match(registry, /"enterprise-contact-notification": enterpriseTemplate/);
   assert.match(route, /body\.variant === "enterprise"/);
-  assert.match(route, /sendToFixedRecipient\(\{[\s\S]*?templateName: "enterprise-contact-notification"/);
+  assert.match(
+    route,
+    /sendToFixedRecipient\(\{[\s\S]*?templateName: "enterprise-contact-notification"/,
+  );
   assert.match(route, /sendToFixedRecipient\(\{[\s\S]*?templateName: "help-contact-notification"/);
   assert.match(route, /replyTo:\s*args\.data\.email/u);
   assert.doesNotMatch(route, /enqueue_email|KOVA_EMAIL_QUEUE_ENABLED/u);
