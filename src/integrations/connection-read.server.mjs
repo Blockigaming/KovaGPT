@@ -229,7 +229,6 @@ export function connectionReadRequest(id, query, token, options = {}) {
 export async function readConnection(id, query, token, fetchImpl = fetch, options = {}) {
   if (id === "notion-private") {
     const { apiKey, pageId } = linkedNotionPage(query, token);
-    await options.beforeRequest?.();
     return readConnection("notion", pageId, apiKey, fetchImpl, options);
   }
   if (id === "tana" || id === "custom-mcp")
@@ -241,6 +240,7 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     });
   }
   const request = connectionReadRequest(id, query, token, options);
+  await options.beforeRequest?.();
   let response = await fetchImpl(request.url, request.init);
   const filterLocally =
     (id === "outlook-calendar" || id === "onedrive") && [400, 501].includes(response.status);
@@ -275,8 +275,19 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
       ? { cohorts: JSON.parse(await readProviderText(response, 512_000)) }
       : await readProviderJsonObject(response, 512_000);
   if (id === "salesforce") return salesforceReadResult(data, token, options.recordType);
-  if ((id === "slack" && data.ok !== true) || (id === "linear" && data.errors?.length))
+  if (id === "slack" && data.ok !== true) {
+    if (
+      ["invalid_auth", "not_authed", "token_revoked", "account_inactive", "token_expired"].includes(
+        data.error,
+      )
+    )
+      throw new Error("connection_reauthorization_required");
+    if (data.error === "missing_scope" || data.error === "no_permission")
+      throw new Error("connection_permission_required");
+    if (data.error === "ratelimited") throw new Error("connection_rate_limited");
     throw new Error("connection_read_failed");
+  }
+  if (id === "linear" && data.errors?.length) throw new Error("connection_read_failed");
   if (id === "notion" && notionPageId.test(query.trim())) {
     if (
       data.object !== "page_markdown" ||

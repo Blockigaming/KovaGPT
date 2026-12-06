@@ -65,7 +65,7 @@ async function simulateKeyboard(page: Page, height: number, top: number) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
 }
 
-test("a transient history storage failure recovers without reloading or losing the draft", async ({
+test("history recovery beyond the former retry limit sends the retained draft automatically", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "phone-390");
@@ -74,12 +74,10 @@ test("a transient history storage failure recovers without reloading or losing t
   await fixture(page, "dark", true, true);
   await page.addInitScript(() => {
     const open = IDBFactory.prototype.open;
-    let unavailable = true;
-    window.addEventListener("test:restore-chat-storage", () => {
-      unavailable = false;
-    });
+    let failuresRemaining = 5;
     IDBFactory.prototype.open = function (name, version) {
-      if (name === "kovagpt-chat-history-v1" && unavailable) {
+      if (name === "kovagpt-chat-history-v1" && failuresRemaining > 0) {
+        failuresRemaining--;
         throw new DOMException("Storage temporarily unavailable", "UnknownError");
       }
       return version === undefined ? open.call(this, name) : open.call(this, name, version);
@@ -96,16 +94,15 @@ test("a transient history storage failure recovers without reloading or losing t
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   const draft = "Keep this draft across a browser storage retry.";
   const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
-  await expect(retry).toBeEnabled();
   await input.fill(draft);
+  await expect(retry).toHaveCount(0);
   const send = page.getByRole("button", { name: "Send message", exact: true });
-  await page.evaluate(() => window.dispatchEvent(new Event("test:restore-chat-storage")));
-  await retry.click();
-  await expect(retry).toBeHidden();
-  await expect(input).toHaveValue(draft);
   await expect(send).toBeEnabled();
   await send.click();
-  await expect(page.getByText("Recovered chat reply", { exact: true })).toBeVisible();
+  await expect(page.getByText("Recovered chat reply", { exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(retry).toHaveCount(0);
   await waitForCommittedChat(page, draft);
   expect(errors).toEqual([]);
 });

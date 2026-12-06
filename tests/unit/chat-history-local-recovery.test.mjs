@@ -84,7 +84,7 @@ test("background recovery saves the failed autosave", async () => {
   const saved = await h.controller.write([chat("unsaved draft")], false, true);
   assert.equal(saved, false);
   assert.equal(h.controller.dirty, true);
-  assert.equal(h.statuses.at(-1).phase, "device_error");
+  assert.equal(h.statuses.at(-1).phase, "recovering_device");
   unavailable = false;
   h.advance();
   await h.controller.pump();
@@ -116,4 +116,16 @@ test("newer edits prevent replay of a stale autosave", async () => {
   assert.equal(savedNew, true);
   const local = h.controller.getState().records.chat.local;
   assert.equal(local.messages[0].content, "new draft");
+});
+
+test("failed initialization never publishes an uncommitted cache", async () => {
+  let unavailable = true;
+  const h = harness(async () => {
+    if (unavailable) throw Error(DEVICE_ERROR);
+  });
+  await assert.rejects(h.controller.initialize(), /device_unavailable/);
+  assert.equal(h.controller.getState(), null);
+  unavailable = false;
+  await h.controller.initialize();
+  assert.ok(h.controller.getState());
 });
