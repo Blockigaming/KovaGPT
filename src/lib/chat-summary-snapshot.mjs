@@ -322,7 +322,9 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
     target.username ||
     target.password ||
     target.hash ||
-    !/^\/api\/(?:chat|memory|kovas(?:\/directory)?|admin\/kovas|enterprise-sales)$/u.test(target.pathname)
+    !/^\/api\/(?:chat|memory|kovas(?:\/directory)?|admin\/kovas|enterprise-sales)$/u.test(
+      target.pathname,
+    )
   )
     throw new Error("Invalid application request destination.");
   const signal = init.signal ?? request?.signal ?? dependencies.signal;
