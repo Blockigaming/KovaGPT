@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
-import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -140,26 +140,24 @@ function Field({ title, children }: { title: string; children: ReactNode }) {
 function SalesPage() {
   const { isLoaded, user } = useUser();
   const { proposal } = Route.useSearch();
+  useEffect(() => {
+    if (!isLoaded || user) return;
+    const returnTo = window.location.pathname + window.location.search;
+    window.location.replace(`/login?${new URLSearchParams({ return_to: returnTo })}`);
+  }, [isLoaded, user]);
+
+  if (!isLoaded || !user) return null;
+
   return (
     <AppShell>
       <main className="mx-auto min-w-0 w-full max-w-5xl space-y-5 p-4 sm:p-8">
         <h1 className="text-2xl font-semibold">
           {proposal ? "Enterprise proposal" : "Enterprise sales"}
         </h1>
-        {isLoaded ? (
-          user ? (
-            proposal ? (
-              <CustomerOffer key={`${user.id}:${proposal}`} owner={user.id} proposal={proposal} />
-            ) : (
-              <SalesDesk key={user.id} owner={user.id} />
-            )
-          ) : (
-            <SignInButton mode="modal">
-              <Button>Sign in to continue</Button>
-            </SignInButton>
-          )
+        {proposal ? (
+          <CustomerOffer key={`${user.id}:${proposal}`} owner={user.id} proposal={proposal} />
         ) : (
-          <p role="status">Loading account…</p>
+          <SalesDesk key={user.id} owner={user.id} />
         )}
       </main>
     </AppShell>
