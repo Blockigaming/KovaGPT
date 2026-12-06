@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 247,
+  "migrationCount": 248,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -1059,6 +1059,7 @@
     "scheduled_task_event_grant_ready",
     "scheduled_task_event_ingress_rpc",
     "scheduled_task_heartbeat",
+    "scheduled_task_reader_is_active",
     "scheduled_task_runtime_ready",
     "search_workspace_sources",
     "session_is_active",
@@ -2434,6 +2435,7 @@
     "execute on function kova_private.reject_export_while_account_deletion_pending()\n  to service_role",
     "execute on function kova_private.release_undispatched_enterprise_work_run(uuid,uuid),kova_private.release_terminal_enterprise_work_run() to service_role",
     "execute on function kova_private.scheduled_task_connection_current(uuid,text,text,text,text,text[]) to service_role",
+    "execute on function kova_private.scheduled_task_reader_is_active() to authenticated",
     "execute on function kova_private.settle_enterprise_developer_credit() to service_role",
     "execute on function kova_private.site_authorized_session(uuid,uuid,text) to service_role",
     "execute on function kova_private.team_verified_email(uuid) to service_role",
@@ -3172,6 +3174,7 @@
     "all on function kova_private.retire_password_authority() from public, anon, authenticated, service_role",
     "all on function kova_private.rotate_security_session(kova_private.auth_sessions,text,text,timestamptz,text,jsonb,timestamptz)\n  from public, anon, authenticated, service_role",
     "all on function kova_private.scheduled_task_connection_current(uuid,text,text,text,text,text[]) from public,anon,authenticated",
+    "all on function kova_private.scheduled_task_reader_is_active()\n  from public,anon,authenticated,service_role",
     "all on function kova_private.settle_enterprise_developer_credit() from public,anon,authenticated",
     "all on function kova_private.site_authorized_session(uuid,uuid,text) from public,anon,authenticated",
     "all on function kova_private.team_verified_email(uuid) from public,anon,authenticated",
@@ -4201,5 +4204,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "09a024e0f1ad44938cce9b4312088fbb4332be735bd68ec8544cb85835f3d201"
+  "sha256": "8ff8ec1e1a2b2aa6b0be116cc738ee0ca5c68bda3a07b8d36cbab28429ec6327"
 }
