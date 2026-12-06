@@ -15,6 +15,8 @@ import {
   markPasswordRecoveryFlow,
   completeOAuthSessionFromUrl,
 } from "@/lib/oauth-session";
+import { BREACHED_PASSWORD_MESSAGE } from "@/lib/breached-password.mjs";
+import { checkPasswordAgainstBreaches } from "@/lib/breached-password-client";
 
 export const Route = createFileRoute("/reset-password")({
   component: ResetPassword,
@@ -135,10 +137,20 @@ function ResetPassword() {
     let preserveDraft = false;
     let updatePending = false;
     let updateConfirmed = false;
+    let breachedPassword = false;
     try {
       const boundary = legacyContext.current;
       if (!boundary) throw new Error("recovery_session_unavailable");
       boundary.context.assertCurrent();
+      const breach = await checkPasswordAgainstBreaches(password);
+      if (!mounted.current) return;
+      boundary.context.assertCurrent();
+      if (breach.status === "breached") {
+        preserveDraft = true;
+        breachedPassword = true;
+        failureMessage = BREACHED_PASSWORD_MESSAGE;
+        throw new Error("password_breached");
+      }
       const current = await boundary.context.auth.getSession();
       if (!mounted.current) return;
       boundary.context.assertCurrent();
@@ -184,9 +196,11 @@ function ResetPassword() {
         clearPasswordRecoveryFlow();
         failureMessage = "Password updated, but session cleanup could not be confirmed.";
       }
-      console.error("[KovaAuth] Password update unconfirmed", {
-        code: "kova_password_update_unconfirmed",
-      });
+      if (!breachedPassword) {
+        console.error("[KovaAuth] Password update unconfirmed", {
+          code: "kova_password_update_unconfirmed",
+        });
+      }
       if (mounted.current) {
         setSubmitNotice(failureMessage);
         toast.error(failureMessage);
