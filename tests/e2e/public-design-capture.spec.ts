@@ -3789,6 +3789,50 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+async function assertLearnArtwork(cards: Locator, count: number) {
+  await expect(cards).toHaveCount(count);
+  const art = cards.locator(".card-art img");
+  await expect(art).toHaveCount(count);
+  await expect
+    .poll(() =>
+      art.evaluateAll((nodes) =>
+        nodes.every((node) => (node as HTMLImageElement).naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  const geometry = await cards.evaluateAll((nodes) =>
+    nodes.map((card) => {
+      const image = card.querySelector<HTMLImageElement>(".card-art img")!;
+      const cardBox = card.getBoundingClientRect();
+      const artBox = image.getBoundingClientRect();
+      const body = card.querySelector<HTMLElement>(".card-body")!;
+      const bodyBox = body.getBoundingClientRect();
+      const textFits = Array.from(body.querySelectorAll("h3,p")).every(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      );
+      return {
+        source: image.getAttribute("src"),
+        border: getComputedStyle(card).borderTopWidth,
+        fits: cardBox.left >= -1 && cardBox.right <= innerWidth + 1,
+        artWidth: artBox.width,
+        artHeight: artBox.height,
+        separated: artBox.bottom <= bodyBox.top + 1 || artBox.right <= bodyBox.left + 1,
+        textFits,
+      };
+    }),
+  );
+  expect(new Set(geometry.map((item) => item.source)).size).toBe(count);
+  for (const item of geometry) {
+    expect(item.source).toMatch(/^\/artwork\/learn-card-[a-z]+\.svg$/);
+    expect(item.border).toBe("0px");
+    expect(item.fits).toBe(true);
+    expect(item.artWidth).toBeGreaterThan(80);
+    expect(item.artHeight).toBeGreaterThan(80);
+    expect(item.separated).toBe(true);
+    expect(item.textFits).toBe(true);
+  }
+}
+
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
@@ -3835,6 +3879,11 @@ for (const theme of ["light", "dark"] as const) {
           const art = (await artwork.boundingBox())!;
           expect(copy.x + copy.width).toBeLessThanOrEqual(art.x);
         }
+        const cards = main.locator(".use-card");
+        await assertLearnArtwork(cards, 14);
+        const directory = (await main.locator("#directory").boundingBox())!;
+        const demo = (await main.locator(".demo").boundingBox())!;
+        expect(directory.y + directory.height).toBeLessThan(demo.y);
         await capture("default");
         const tabs = main.getByRole("group", { name: "Example workflows" });
         const status = main.locator(".copy-status");
@@ -3864,7 +3913,6 @@ for (const theme of ["light", "dark"] as const) {
         await activate(main.getByRole("button", { name: "Copy prompt" }));
         await expect(status).toHaveText("Could not copy. Select the prompt manually.");
         await capture("copy-error");
-        const cards = main.locator(".use-card");
         const filters = main.getByRole("group", { name: "Use case categories" });
         for (const [name, count] of [
           ["All", 14],
@@ -3873,7 +3921,7 @@ for (const theme of ["light", "dark"] as const) {
           ["Everyday", 5],
         ] as const) {
           await activate(filters.getByRole("button", { name, exact: true }));
-          await expect(cards).toHaveCount(count);
+          await assertLearnArtwork(cards, count);
           await capture("filter-" + name.toLowerCase());
         }
         const search = main.getByRole("textbox", { name: "Search use cases" });
@@ -3885,7 +3933,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(cards).toHaveCount(14);
         await expect(filters.getByRole("button", { name: "All", exact: true })).toBeFocused();
         await search.fill("coding");
-        await expect(cards).toHaveCount(1);
+        await assertLearnArtwork(cards, 1);
         await expect(cards.first()).toHaveAttribute("href", "/code-helper");
         await capture("search-result");
         await activate(main.getByRole("button", { name: "Clear search" }));
@@ -3896,6 +3944,50 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page).toHaveURL(/\/getting-started$/);
         await waitForKovaHydration(page);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [320, 720],
+    [768, 1024],
+  ] as const) {
+    test("Page 016 responsive artwork " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-016/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 320,
+        isMobile: width === 320,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/use-cases");
+        const main = page.locator("main.learn-review");
+        const cards = main.locator(".use-card");
+        await assertLearnArtwork(cards, 14);
+        await captureFullPage(page, { path: folder + "/default.png" });
+        const filters = main.getByRole("group", { name: "Use case categories" });
+        for (const [name, count] of [
+          ["Work", 5],
+          ["Learning", 4],
+          ["Everyday", 5],
+        ] as const) {
+          await filters.getByRole("button", { name, exact: true }).click();
+          await assertLearnArtwork(cards, count);
+          await captureFullPage(page, { path: folder + "/filter-" + name.toLowerCase() + ".png" });
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
       } finally {
         await context.close();
       }

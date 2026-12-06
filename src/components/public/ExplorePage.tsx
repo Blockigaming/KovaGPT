@@ -313,6 +313,95 @@ export function ExplorePage() {
             </div>
           </div>
         </section>
+        <section aria-labelledby="directory-title" id="directory">
+          <div className="section-head">
+            <div>
+              <h2 id="directory-title">Find a use case</h2>
+              <p>Explore ideas for work, learning, and everyday life.</p>
+            </div>
+            <div className="search">
+              <WorkflowIcon name="research" />
+              <input
+                aria-label="Search use cases"
+                autoComplete="off"
+                ref={search}
+                placeholder="Search use cases"
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button
+                aria-label="Clear search"
+                className="clear"
+                hidden={!query}
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  search.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+          <div aria-label="Use case categories" className="filters" role="group">
+            {categories.map((name, index) => (
+              <button
+                type="button"
+                className="filter"
+                key={name}
+                ref={index === 0 ? firstFilter : undefined}
+                aria-pressed={category === name}
+                onClick={() => setCategory(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="count" role="status">
+            {filtered.length} {filtered.length === 1 ? "use case" : "use cases"}
+          </p>
+          <div className="cards">
+            {filtered.map(([title, group, summary, path, icon]) => (
+              <Link className="use-card" key={path} to={path as never}>
+                <div className="card-art" aria-hidden="true">
+                  <img
+                    src={"/artwork/learn-card-" + icon + ".svg"}
+                    alt=""
+                    width={720}
+                    height={300}
+                    decoding="async"
+                  />
+                </div>
+                <div className="card-body">
+                  <div className="card-top">
+                    <span className="card-category">{group}</span>
+                    <span className="arrow" aria-hidden="true">
+                      ↗
+                    </span>
+                  </div>
+                  <h3>{title}</h3>
+                  <p>{summary}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <section className="empty" hidden={filtered.length > 0}>
+            <h3>No matching use cases</h3>
+            <p>Try a different search or reset your filters to explore all available ideas.</p>
+            <button
+              className="pill secondary"
+              type="button"
+              onClick={() => {
+                setCategory("All");
+                setQuery("");
+                firstFilter.current?.focus();
+              }}
+            >
+              Reset filters
+            </button>
+          </section>
+        </section>
         <section aria-labelledby="demo-title" className="demo">
           <div className="demo-header">
             <h2 id="demo-title">Try an example</h2>
@@ -385,84 +474,6 @@ export function ExplorePage() {
               </Link>
             </article>
           </div>
-        </section>
-        <section aria-labelledby="directory-title" id="directory">
-          <div className="section-head">
-            <div>
-              <h2 id="directory-title">Find a use case</h2>
-              <p>Explore ideas for work, learning, and everyday life.</p>
-            </div>
-            <div className="search">
-              <WorkflowIcon name="research" />
-              <input
-                aria-label="Search use cases"
-                autoComplete="off"
-                ref={search}
-                placeholder="Search use cases"
-                type="text"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <button
-                aria-label="Clear search"
-                className="clear"
-                hidden={!query}
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  search.current?.focus();
-                }}
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          <div aria-label="Use case categories" className="filters" role="group">
-            {categories.map((name, index) => (
-              <button
-                type="button"
-                className="filter"
-                key={name}
-                ref={index === 0 ? firstFilter : undefined}
-                aria-pressed={category === name}
-                onClick={() => setCategory(name)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <p className="count" role="status">
-            {filtered.length} {filtered.length === 1 ? "use case" : "use cases"}
-          </p>
-          <div className="cards">
-            {filtered.map(([title, , summary, path, icon]) => (
-              <Link className="use-card" key={path} to={path as never}>
-                <div className="card-top">
-                  <WorkflowIcon name={icon} />
-                  <span className="arrow" aria-hidden="true">
-                    ↗
-                  </span>
-                </div>
-                <h3>{title}</h3>
-                <p>{summary}</p>
-              </Link>
-            ))}
-          </div>
-          <section className="empty" hidden={filtered.length > 0}>
-            <h3>No matching use cases</h3>
-            <p>Try a different search or reset your filters to explore all available ideas.</p>
-            <button
-              className="pill secondary"
-              type="button"
-              onClick={() => {
-                setCategory("All");
-                setQuery("");
-                firstFilter.current?.focus();
-              }}
-            >
-              Reset filters
-            </button>
-          </section>
         </section>
         <section className="end">
           <div>
