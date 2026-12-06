@@ -109,6 +109,7 @@ function fixture(
       ];
     },
     useEffect() {},
+    useLayoutEffect() {},
     useCallback: (callback) => callback,
     useSyncExternalStore: () => true,
     lazy: (loader) => String(loader).match(/Composer[A-Za-z]+/)?.[0] ?? "Lazy",
@@ -353,7 +354,7 @@ for (const entry of [
     assert.equal(f.signIn().hasPendingMessage, true);
     assert.ok(f.signIn().returnFocusTarget);
     assert.match(f.signIn().description, /Sign in to upload or create files and images/);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
     assert.deepEqual(
       [f.reads, f.saves, f.quotas, f.changes, f.attachmentChanges, f.choosers],
       [[], [], [], [], [], []],
@@ -363,7 +364,7 @@ for (const entry of [
     f.signIn().onClose();
     await f.flush();
     assert.equal(f.signIn(), undefined);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
   });
 
 test("guest pasted-text attachment requires sign-in but ordinary text pasting remains available", async () => {
@@ -386,7 +387,7 @@ test("guest pasted-text attachment requires sign-in but ordinary text pasting re
   assert.ok(f.signIn());
   assert.equal(f.signIn().hasPendingMessage, true, "The paste offer is also an unsaved draft");
   assert.deepEqual([f.quotas, f.attachmentChanges], [[], []]);
-  assert.equal(f.input().value, "");
+  assert.equal(f.input().defaultValue, "");
 });
 
 test("signed-in file selection, reads and drawing creation keep working", async () => {
@@ -401,7 +402,7 @@ test("signed-in file selection, reads and drawing creation keep working", async 
   assert.equal(f.signIn(), undefined);
   await f.click("Drawing");
   assert.equal(f.drawing().open, true);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
 });
 
 test("loading auth and stale signed-in callbacks cannot start a file operation", async () => {
@@ -467,7 +468,7 @@ test("signed-in pasted-text attachment remains available without replacing the d
   assert.equal(f.attachmentChanges.at(-1)[0].name, "pasted-text.txt");
   assert.equal(f.attachmentChanges.at(-1)[0].textContent, "x".repeat(40_001));
   assert.deepEqual(f.saves, []);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
   assert.equal(f.signIn(), undefined);
 });
 
@@ -516,7 +517,7 @@ test("composer PDF range updates only the sendable text, retains source and rest
   assert.equal(f.attachmentChanges.at(-1)[0].selectedPdfPages, undefined);
   assert.deepEqual(f.saves, []);
   assert.deepEqual(f.quotas, []);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
   controls = f.nodes().find((node) => node.type === "ComposerPdfPages").props;
   await f.click(`Remove ${attachment.name}`);
   assert.match(controls.onSelect("1"), /no longer available/);
@@ -720,7 +721,7 @@ test("Analyze files rejects missing, failed, pending, image and opaque attachmen
     );
     await f.click("Send message");
     assert.deepEqual(f.submittedTools, []);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
     assert.deepEqual(f.attachmentChanges, []);
     assert.match(text(f.nodes()), /Attach a text file|Wait for|Remove or retry/);
   }

@@ -11,7 +11,9 @@ import {
   applyChatHistoryPage,
   resolveChatHistoryConflict,
   restoreChatHistoryState,
+  chatHistoryHash,
 } from "../../src/lib/chat-history-state.mjs";
+import { normalizeResponseFollowups } from "../../src/lib/response-followups.mjs";
 import { createChatHistoryController } from "../../src/lib/chat-history-controller.mjs";
 import { normalizeChatHistory } from "../../src/lib/chat-history-policy.mjs";
 const OWNER = "123e4567-e89b-42d3-a456-426614174000",
@@ -603,4 +605,39 @@ test("large initial history pulls stay below the deployed per-minute read allowa
   assert.equal(reads, 100);
   assert.equal(h.controller.getState().complete, true);
   assert.equal(h.statuses.at(-1).phase, "saved");
+});
+
+test("chats saved with three follow-ups before the two-suggestion limit still restore", async () => {
+  const followups = ["Show an example", "Compare the options", "Explain the risks"];
+  // Exactly what earlier clients wrote to the device: the payload and its hash
+  // both include the third suggestion.
+  const payload = {
+    ...chat(),
+    messages: [{ id: "m", role: "assistant", content: "answer", followups }],
+  };
+  const localHash = await chatHistoryHash(payload);
+  const stored = {
+    ...createChatHistoryState(OWNER),
+    epoch: EPOCH,
+    cursor: 1,
+    records: {
+      chat: {
+        id: "chat",
+        revision: 1,
+        serverHash: localHash,
+        local: payload,
+        archived: false,
+        localHash,
+        dirty: false,
+        migration: false,
+        request: null,
+        conflict: null,
+      },
+    },
+  };
+  const restored = await restoreChatHistoryState(stored, OWNER);
+  assert.deepEqual(restored.records.chat.local.messages[0].followups, followups);
+  assert.equal(restored.records.chat.localHash, localHash);
+  // Screens and newly completed replies still offer only two.
+  assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
 });

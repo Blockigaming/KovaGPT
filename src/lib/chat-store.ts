@@ -1,7 +1,7 @@
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import type { PendingAttachment } from "@/components/ChatInput";
 import type { ConsumerModelId } from "./consumer-model-selection.mjs";
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
@@ -392,7 +392,7 @@ function sanitizeMessageMemorySources(
     return {
       ...rest,
       ...(message.role === "assistant" && normalizeResponseFollowups(rawFollowups).length
-        ? { followups: normalizeResponseFollowups(rawFollowups) }
+        ? { followups: normalizeResponseFollowups(rawFollowups, STORED_FOLLOWUP_LIMIT) }
         : {}),
       ...(activities?.length ? { activities } : {}),
       ...(memorySources ? { memorySources } : {}),

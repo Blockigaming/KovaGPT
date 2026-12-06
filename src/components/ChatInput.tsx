@@ -92,6 +92,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -472,6 +473,13 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  // The browser can edit the field before it dispatches the input or composition
+  // event. An attachment or viewport render must not restore the older draft.
+  // Canonical edits and account or conversation changes still update the field.
+  useLayoutEffect(() => {
+    const field = ref.current;
+    if (field && field.value !== editor.text) field.value = editor.text;
+  }, [editor.text, attachmentContext, attachmentAutoSave.scope, disabled]);
   const lastComposerInputRef = useRef<Event | null>(null);
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
@@ -2605,7 +2613,7 @@ export function ChatInput({
           <div className="spec400-input-region">
             <textarea
               ref={ref}
-              value={editor.text}
+              defaultValue={editor.text}
               onInput={handleComposerInput}
               onChange={handleComposerInput}
               onKeyDown={handleKey}

@@ -91,6 +91,37 @@ test("committed mobile composition survives an immediate attachment change", asy
   await expect(input).toHaveValue(draft);
 });
 
+test("native mobile composition survives a render before its commit event", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone-320");
+  await fixture(page, "light", true, false, "plus");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "入力中の下書き\nKeep the current edit.";
+  await input.focus();
+  await input.evaluate((field: HTMLTextAreaElement, text) => {
+    field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    field.setRangeText(text, 0, field.value.length, "end");
+  }, draft);
+
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: "In-progress composition.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Test attachment"),
+  });
+  const remove = page.getByRole("button", { name: "Remove In-progress composition.txt" });
+  await expect(remove).toBeVisible();
+  await expect(input).toHaveValue(draft);
+  await input.evaluate((field, text) => {
+    field.dispatchEvent(new CompositionEvent("compositionend", { data: text, bubbles: true }));
+  }, draft);
+  await remove.click();
+  await expect(input).toHaveValue(draft);
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
+});
+
 test("a transient history storage failure recovers without reloading or losing the draft", async ({
   page,
 }, info) => {

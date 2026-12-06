@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 248,
-  "latest": "20261202205300_kova_enterprise_accelerated_work.sql",
+  "count": 250,
+  "latest": "20261206014500_kova_scheduled_task_retry_cap.sql",
   "migrations": [
     {
       "order": 1,
@@ -4894,6 +4894,26 @@
     },
     {
       "order": 236,
+      "filename": "20261201221927_kova_admin_immediate_account_deletion.sql",
+      "timestamp": "20261201221927",
+      "sha256": "670317d94f4f4b2f42325b873807621621a87ca350453ff04f2fd743501e498a",
+      "tables": ["kova_private"],
+      "functions": [
+        "admin_request_immediate_account_deletion",
+        "kova_policy_account_status",
+        "kova_policy_recover_deletion",
+        "kova_policy_due_deletions",
+        "kova_policy_begin_finalization"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 237,
       "filename": "20261202151000_enterprise_developer_credits.sql",
       "timestamp": "20261202151000",
       "sha256": "0676aa720f630a0291c8aa9d0a706d8005c2279f5e1552056cc74b5b07e94e64",
@@ -4913,7 +4933,7 @@
       "indexes": ["enterprise_developer_credit_period_idx"]
     },
     {
-      "order": 237,
+      "order": 238,
       "filename": "20261202164000_enterprise_workspace_overages.sql",
       "timestamp": "20261202164000",
       "sha256": "1711a05493d72c7601077bb4064c01e8ed91419b16e39fe054b5ed6464197c0f",
@@ -4943,7 +4963,7 @@
       "indexes": ["enterprise_workspace_usage_overage_period"]
     },
     {
-      "order": 238,
+      "order": 239,
       "filename": "20261202164500_enterprise_scim_and_agent_entitlements.sql",
       "timestamp": "20261202164500",
       "sha256": "8088a0d7350200c1219b692390ce1fc5b7fd75f3d4e6b3db43fa0913e152be8b",
@@ -4962,7 +4982,7 @@
       "indexes": []
     },
     {
-      "order": 239,
+      "order": 240,
       "filename": "20261202164600_enterprise_member_invitation_entitlement.sql",
       "timestamp": "20261202164600",
       "sha256": "fa359943ef7316af7b79cd2235a43ae8871146c6383a7a0f25c09adae159d148",
@@ -4976,7 +4996,7 @@
       "indexes": []
     },
     {
-      "order": 240,
+      "order": 241,
       "filename": "20261202200940_enterprise_execution_metering.sql",
       "timestamp": "20261202200940",
       "sha256": "d436c634653cb92accc3cf496ec47b121300d69ee165f4fb14adaf13d44847ea",
@@ -5001,7 +5021,7 @@
       "indexes": []
     },
     {
-      "order": 241,
+      "order": 242,
       "filename": "20261202201354_enterprise_durable_execution_scope.sql",
       "timestamp": "20261202201354",
       "sha256": "70ae6ad75da4af0d8ea0f4988577309d8c9eaca29ea57e7efec6c417833ffd40",
@@ -5034,7 +5054,7 @@
       "indexes": []
     },
     {
-      "order": 242,
+      "order": 243,
       "filename": "20261202202000_enterprise_storage_and_assistants.sql",
       "timestamp": "20261202202000",
       "sha256": "a584186bfb37c98b13cc0a7ba757f90f8d7e4bbea3fa11e2f1c0c94c314e1cb9",
@@ -5060,7 +5080,7 @@
       "indexes": ["enterprise_workspace_files_list"]
     },
     {
-      "order": 243,
+      "order": 244,
       "filename": "20261202203000_enterprise_work_features.sql",
       "timestamp": "20261202203000",
       "sha256": "c46af7ef56a9defba66be29b347563a31c99b9c6f4a97ce11980325b9247373e",
@@ -5080,7 +5100,7 @@
       "indexes": ["enterprise_usage_work_feature"]
     },
     {
-      "order": 244,
+      "order": 245,
       "filename": "20261202204500_enterprise_work_output_storage.sql",
       "timestamp": "20261202204500",
       "sha256": "b936c60a35a5f0aec25921eb9c5bfd2016be190420cb7ec98d44da1a5e01bcd2",
@@ -5102,7 +5122,7 @@
       "indexes": ["enterprise_work_output_owner"]
     },
     {
-      "order": 245,
+      "order": 246,
       "filename": "20261202205000_enterprise_security_policy_entitlements.sql",
       "timestamp": "20261202205000",
       "sha256": "93ef96a7c40dd02f310a56e63ce242cc14ed394bbdf6e2ece53bb5453aa5d0a1",
@@ -5116,7 +5136,7 @@
       "indexes": []
     },
     {
-      "order": 246,
+      "order": 247,
       "filename": "20261202205100_enterprise_negotiated_seat_capacity.sql",
       "timestamp": "20261202205100",
       "sha256": "6d82a6946122b0e03825ffe797790e1999c4e4d14e1345dac8fac9440978b3bd",
@@ -5130,7 +5150,7 @@
       "indexes": []
     },
     {
-      "order": 247,
+      "order": 248,
       "filename": "20261202205200_enterprise_membership_seat_capacity.sql",
       "timestamp": "20261202205200",
       "sha256": "b62747a78417020c50d483be4ac91ef59a9dad4cd45b3bee44de12281af9c216",
@@ -5144,12 +5164,26 @@
       "indexes": []
     },
     {
-      "order": 248,
+      "order": 249,
       "filename": "20261202205300_kova_enterprise_accelerated_work.sql",
       "timestamp": "20261202205300",
       "sha256": "51ae469236b304b7f1c10f6ebf97f8303f3cb01d3c4c24d0f57903b2d150565c",
       "tables": [],
       "functions": ["dispatch_enterprise_work_step"],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 250,
+      "filename": "20261206014500_kova_scheduled_task_retry_cap.sql",
+      "timestamp": "20261206014500",
+      "sha256": "c137832af0e0b6c747289f19655b25688d84c7aea8ea43feea6f348118de08e3",
+      "tables": [],
+      "functions": [],
       "destructive": false,
       "dataBackfill": false,
       "reversible": false,
