@@ -2,6 +2,12 @@
 
 **Release batch 1: Pages 001–025 — PR #806** (continuation of the restored website branch from #798). The owner requires sequential batches of 25 pages, each independently reviewed, verified, merged and deployed before beginning the next batch. Approval here records the owner's design decision only; production release requires passing checks and actual functional verification.
 
+## Restarted owner review — December 6, 2026
+
+All 21 earlier page approvals are historical and provisional for this release, not current acceptance. The table below preserves that history. Restart at Page 001 (Support); **0/21 previously reviewed pages reapproved, 0/25 batch pages finally approved.** Do not advance to the next page until the owner accepts the current page's complete evidence.
+
+For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
+
 | Page                         | Route                          | Prior design approval            | Final interaction review        | Production |
 | ---------------------------- | ------------------------------ | -------------------------------- | ------------------------------- | ---------- |
 | 001 — KovaGPT Support        | /contact-support               | Approved                         | Approved                        | Pending    |

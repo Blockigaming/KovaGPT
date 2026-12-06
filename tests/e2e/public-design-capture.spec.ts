@@ -50,6 +50,7 @@ test("reviewed public pages render in both themes with original branding", async
   for (const theme of ["light", "dark"] as const) {
     for (const [width, height] of [
       [1440, 900],
+      [820, 1180],
       [390, 844],
     ] as const) {
       const context = await browser.newContext({
@@ -57,7 +58,7 @@ test("reviewed public pages render in both themes with original branding", async
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
+        hasTouch: width < 1024,
         isMobile: width === 390,
       });
       try {
@@ -72,6 +73,8 @@ test("reviewed public pages render in both themes with original branding", async
           "/refund",
           "/legal",
         ]) {
+          // Tablet evidence is added one page at a time, starting with Support.
+          if (width === 820 && route !== "/contact-support") continue;
           await openReviewedPage(page, route);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           const main = page.locator("main");
@@ -324,7 +327,7 @@ async function supportInteractions(page: Page, width: number, capture: Capture) 
   }
   // Popular shortcuts are intentionally absent on phones per prior approval.
   const popular = main.locator(".kova-support-popular");
-  if (width === 1440) {
+  if (width >= 768) {
     const questions = await popular.getByRole("button").allTextContents();
     expect(questions).toHaveLength(3);
     for (const [index, question] of questions.entries()) {
@@ -991,7 +994,7 @@ async function sharedNavigationEvidence(page: Page, width: number, capture: Capt
   const launch = header.locator(".kova-public-launch");
   await expect(launch).toBeVisible();
   await capture("shared-launch-default", launch);
-  if (width === 390) {
+  if (width < 1024) {
     const menu = page.getByRole("button", { name: "Open navigation" });
     await menu.click();
     const drawer = page.getByRole("navigation", { name: "Mobile public navigation" });
@@ -1052,8 +1055,10 @@ for (const route of interactionRoutes) {
   for (const theme of ["light", "dark"] as const) {
     for (const [width, height] of [
       [1440, 900],
+      [820, 1180],
       [390, 844],
     ] as const) {
+      if (width === 820 && route !== "/contact-support") continue;
       test("interaction review " + route + " " + theme + " " + width, async ({ browser }) => {
         test.setTimeout(route === "/contact-support" ? 480_000 : 180_000);
         const folder =
@@ -1064,7 +1069,7 @@ for (const route of interactionRoutes) {
           viewport: { width, height },
           colorScheme: theme,
           reducedMotion: "reduce",
-          hasTouch: width === 390,
+          hasTouch: width < 1024,
           isMobile: width === 390,
         });
         const evidence: {

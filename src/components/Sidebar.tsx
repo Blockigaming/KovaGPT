@@ -1913,30 +1913,32 @@ export function Sidebar({
             inert={!collapsed || navigationCovered}
           >
             <div className="kova-rail-header">
-              <RailTooltip label={compactOnly ? "Back to chat" : "Expand sidebar"}>
-                <button
-                  ref={expandButtonRef}
-                  type="button"
-                  onClick={(event) => {
-                    const keyboardActivated = event.detail === 0;
-                    (onExpand ?? onToggle)();
-                    if (!keyboardActivated) return;
-                    requestAnimationFrame(() =>
-                      drawerRef.current
-                        ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
-                        ?.focus({ preventScroll: true }),
-                    );
-                  }}
-                  className="kova-rail-button kova-sidebar-toggle"
-                  aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
-                >
-                  {compactOnly ? (
-                    <ArrowLeft aria-hidden="true" />
-                  ) : (
-                    <PanelLeft aria-hidden="true" />
-                  )}
-                </button>
-              </RailTooltip>
+              {/* Keep the opener independent of tooltip event handling. */}
+              <button
+                ref={expandButtonRef}
+                type="button"
+                onClick={(event) => {
+                  const keyboardActivated = event.detail === 0;
+                  (onExpand ?? onToggle)();
+                  if (!keyboardActivated) return;
+                  requestAnimationFrame(() =>
+                    drawerRef.current
+                      ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
+                      ?.focus({ preventScroll: true }),
+                  );
+                }}
+                className="kova-rail-button kova-sidebar-toggle"
+                aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
+                title={compactOnly ? "Back to chat" : "Expand sidebar"}
+                aria-controls="kova-primary-navigation"
+                aria-expanded={false}
+              >
+                {compactOnly ? (
+                  <ArrowLeft aria-hidden="true" />
+                ) : (
+                  <PanelLeft aria-hidden="true" />
+                )}
+              </button>
             </div>
             <div className="kova-rail-shortcuts">
               <div
