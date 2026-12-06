@@ -360,6 +360,9 @@
   margin-bottom: 18px;
 }
 [data-public-shell] .learn-review .filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
   padding: 10px 18px;
   background: var(--sub);
@@ -373,6 +376,16 @@
 [data-public-shell] .learn-review .filter[aria-pressed="true"] {
   background: var(--selected);
   color: #161616;
+}
+[data-public-shell] .learn-review .filter-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+[data-public-shell] .learn-review .directory-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
 }
 [data-public-shell] .learn-review .count {
   color: var(--dim);
@@ -634,7 +647,7 @@
   }
   [data-public-shell] .learn-review .filter {
     min-height: 44px;
-    padding: 9px 14px;
+    padding: 9px 11px;
     font-size: 12px;
   }
   [data-public-shell] .learn-review .cards {
@@ -702,140 +715,6 @@
   }
   [data-public-shell] .learn-review .demo-header .eyebrow {
     text-align: left;
-  }
-}
-[data-public-shell] .learn-review .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 36px;
-  max-width: none;
-  margin: 0 0 44px;
-  text-align: left;
-  min-height: 316px;
-  isolation: isolate;
-}
-[data-public-shell] .learn-review .hero-copy {
-  min-width: 0;
-  padding: 12px 0;
-}
-[data-public-shell] .learn-review .hero h1 {
-  font-size: clamp(46px, 4.8vw, 68px);
-  line-height: 1.12;
-  max-width: 600px;
-  text-wrap: balance;
-}
-[data-public-shell] .learn-review .hero .lead {
-  margin: 0;
-  max-width: 520px;
-  text-wrap: pretty;
-}
-[data-public-shell] .learn-review .hero .actions {
-  justify-content: flex-start;
-  margin: 24px 0 0;
-}
-[data-public-shell] .learn-review .hero-art {
-  height: 340px;
-  min-width: 0;
-  position: relative;
-  pointer-events: none;
-  user-select: none;
-}
-[data-public-shell] .learn-review .hero-art img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-}
-[data-public-shell] .learn-review .hero-art-left {
-  position: absolute;
-  left: 0;
-  bottom: 13px;
-  width: 49%;
-  z-index: 1;
-}
-[data-public-shell] .learn-review .hero-art-right {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 68%;
-  transform: translateY(-50%);
-}
-@media (max-width: 1023px) {
-  [data-public-shell] .learn-review .hero {
-    gap: 24px;
-    min-height: 250px;
-    margin-bottom: 32px;
-  }
-  [data-public-shell] .learn-review .hero h1 {
-    font-size: clamp(40px, 5vw, 54px);
-  }
-  [data-public-shell] .learn-review .hero-art {
-    height: 290px;
-  }
-  [data-public-shell] .learn-review .hero-art-left {
-    bottom: 24px;
-    width: 54%;
-  }
-  [data-public-shell] .learn-review .hero-art-right {
-    width: 77%;
-  }
-}
-@media (max-width: 767px) {
-  [data-public-shell] .learn-review .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    min-height: 0;
-    margin-bottom: 24px;
-  }
-  [data-public-shell] .learn-review .hero-copy {
-    padding: 0;
-  }
-  [data-public-shell] .learn-review .hero h1 {
-    font-size: 39px;
-    line-height: 1.08;
-    text-wrap: balance;
-    margin: 12px 0 14px;
-    max-width: 470px;
-  }
-  [data-public-shell] .learn-review .hero .lead {
-    font-size: 16px;
-    line-height: 1.55;
-  }
-  [data-public-shell] .learn-review .hero .actions {
-    margin: 19px 0 0;
-  }
-  [data-public-shell] .learn-review .hero-art {
-    height: 174px;
-    width: min(100%, 400px);
-    margin: 0 auto;
-  }
-  [data-public-shell] .learn-review .hero-art-left {
-    width: 46%;
-    bottom: 10px;
-    left: 1%;
-  }
-  [data-public-shell] .learn-review .hero-art-right {
-    width: min(55%, 195px);
-    right: 1%;
-  }
-}
-@media (max-width: 767px) {
-  [data-public-shell] .learn-review .hero {
-    text-align: center;
-  }
-  [data-public-shell] .learn-review .hero h1 {
-    margin-inline: auto;
-  }
-  [data-public-shell] .learn-review .hero .lead {
-    margin-inline: auto;
-    text-wrap: balance;
-  }
-  [data-public-shell] .learn-review .hero .actions {
-    justify-content: center;
-  }
-  [data-public-shell] .learn-review .hero-art {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

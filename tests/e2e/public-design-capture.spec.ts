@@ -3789,6 +3789,32 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+async function assertCenteredLearnHero(hero: Locator, width: number) {
+  await expect(hero).toHaveCSS("text-align", "center");
+  await expect(hero.locator("img, .hero-art")).toHaveCount(0);
+  const bounds = (await hero.boundingBox())!;
+  expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThanOrEqual(2);
+}
+
+async function assertLearnCategoryCounts(filters: Locator) {
+  for (const [name, count] of [
+    ["All", "18"],
+    ["Work", "6"],
+    ["Learning", "6"],
+    ["Everyday", "6"],
+  ] as const) {
+    const button = filters.getByRole("button", { name, exact: true });
+    await expect(button.locator(".filter-count")).toHaveText(count);
+  }
+}
+
+async function assertLearnInitialMix(cards: Locator) {
+  const categories = await cards.locator(".card-category").allTextContents();
+  for (const group of ["Work", "Learning", "Everyday"]) {
+    expect(categories.filter((name) => name === group)).toHaveLength(3);
+  }
+}
+
 async function assertLearnArtwork(cards: Locator, count: number) {
   await expect(cards).toHaveCount(count);
   const art = cards.locator(".card-art img");
@@ -3864,27 +3890,31 @@ for (const theme of ["light", "dark"] as const) {
         const hero = main.locator(".hero");
         const title = hero.getByRole("heading", { level: 1 });
         await expect(title).toHaveText("Discover what you can do.");
-        await expect(hero).toHaveCSS("text-align", width === 390 ? "center" : "left");
-        const artwork = hero.locator(".hero-art");
-        if (width === 390) {
-          await expect(artwork).toBeHidden();
-        } else {
-          await expect(artwork).toBeVisible();
-          for (const image of await artwork.locator("img").all()) {
-            await expect
-              .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
-              .toBeGreaterThan(0);
-          }
-          const copy = (await hero.locator(".hero-copy").boundingBox())!;
-          const art = (await artwork.boundingBox())!;
-          expect(copy.x + copy.width).toBeLessThanOrEqual(art.x);
-        }
+        await assertCenteredLearnHero(hero, width);
         const cards = main.locator(".use-card");
-        await assertLearnArtwork(cards, 14);
+        const filters = main.getByRole("group", { name: "Use case categories" });
+        await assertLearnCategoryCounts(filters);
+        await assertLearnArtwork(cards, 9);
+        await assertLearnInitialMix(cards);
+        await expect(main.locator(".count")).toHaveText("Showing 9 of 18 use cases");
         const directory = (await main.locator("#directory").boundingBox())!;
         const demo = (await main.locator(".demo").boundingBox())!;
         expect(directory.y + directory.height).toBeLessThan(demo.y);
         await capture("default");
+        const showAll = main.getByRole("button", { name: "Show all", exact: true });
+        await expect(showAll).toHaveAttribute("aria-expanded", "false");
+        await showAll.focus();
+        await showAll.press("Enter");
+        await assertLearnArtwork(cards, 18);
+        await expect(main.locator(".count")).toHaveText("18 use cases");
+        const showLess = main.getByRole("button", { name: "Show less", exact: true });
+        await expect(showLess).toHaveAttribute("aria-expanded", "true");
+        await expect(showLess).toBeFocused();
+        await capture("show-all");
+        await activate(showLess);
+        await assertLearnArtwork(cards, 9);
+        await assertLearnInitialMix(cards);
+        await capture("show-less");
         const tabs = main.getByRole("group", { name: "Example workflows" });
         const status = main.locator(".copy-status");
         for (const name of ["Writing", "Learning", "Coding", "Research", "Planning"]) {
@@ -3913,15 +3943,21 @@ for (const theme of ["light", "dark"] as const) {
         await activate(main.getByRole("button", { name: "Copy prompt" }));
         await expect(status).toHaveText("Could not copy. Select the prompt manually.");
         await capture("copy-error");
-        const filters = main.getByRole("group", { name: "Use case categories" });
         for (const [name, count] of [
-          ["All", 14],
-          ["Work", 5],
-          ["Learning", 4],
-          ["Everyday", 5],
+          ["All", 9],
+          ["Work", 6],
+          ["Learning", 6],
+          ["Everyday", 6],
         ] as const) {
           await activate(filters.getByRole("button", { name, exact: true }));
           await assertLearnArtwork(cards, count);
+          if (name !== "All") {
+            await expect(showAll).toHaveCount(0);
+            await expect(main.locator(".count")).toHaveText("6 use cases");
+            for (const label of await cards.locator(".card-category").all()) {
+              await expect(label).toHaveText(name);
+            }
+          }
           await capture("filter-" + name.toLowerCase());
         }
         const search = main.getByRole("textbox", { name: "Search use cases" });
@@ -3930,7 +3966,8 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.getByRole("heading", { name: "No matching use cases" })).toBeVisible();
         await capture("search-empty");
         await activate(main.getByRole("button", { name: "Reset filters" }));
-        await expect(cards).toHaveCount(14);
+        await assertLearnArtwork(cards, 9);
+        await expect(showAll).toBeVisible();
         await expect(filters.getByRole("button", { name: "All", exact: true })).toBeFocused();
         await search.fill("coding");
         await assertLearnArtwork(cards, 1);
@@ -3938,7 +3975,13 @@ for (const theme of ["light", "dark"] as const) {
         await capture("search-result");
         await activate(main.getByRole("button", { name: "Clear search" }));
         await expect(search).toBeFocused();
-        await expect(cards).toHaveCount(14);
+        await assertLearnArtwork(cards, 9);
+        await activate(showAll);
+        await assertLearnArtwork(cards, 18);
+        await activate(filters.getByRole("button", { name: "Work", exact: true }));
+        await assertLearnArtwork(cards, 6);
+        await activate(filters.getByRole("button", { name: "All", exact: true }));
+        await assertLearnArtwork(cards, 9);
         await assertPublicFooter(page);
         await activate(main.locator(".end").getByRole("link", { name: "Getting started" }));
         await expect(page).toHaveURL(/\/getting-started$/);
@@ -3972,14 +4015,23 @@ for (const theme of ["light", "dark"] as const) {
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         await openReviewedPage(page, "/use-cases");
         const main = page.locator("main.learn-review");
+        await assertCenteredLearnHero(main.locator(".hero"), width);
         const cards = main.locator(".use-card");
-        await assertLearnArtwork(cards, 14);
-        await captureFullPage(page, { path: folder + "/default.png" });
         const filters = main.getByRole("group", { name: "Use case categories" });
+        await assertLearnCategoryCounts(filters);
+        await assertLearnArtwork(cards, 9);
+        await assertLearnInitialMix(cards);
+        await captureFullPage(page, { path: folder + "/default.png" });
+        await main.getByRole("button", { name: "Show all", exact: true }).click();
+        await assertLearnArtwork(cards, 18);
+        await captureFullPage(page, { path: folder + "/show-all.png" });
+        await main.getByRole("button", { name: "Show less", exact: true }).click();
+        await assertLearnArtwork(cards, 9);
+        await captureFullPage(page, { path: folder + "/show-less.png" });
         for (const [name, count] of [
-          ["Work", 5],
-          ["Learning", 4],
-          ["Everyday", 5],
+          ["Work", 6],
+          ["Learning", 6],
+          ["Everyday", 6],
         ] as const) {
           await filters.getByRole("button", { name, exact: true }).click();
           await assertLearnArtwork(cards, count);

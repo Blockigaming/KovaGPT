@@ -133,28 +133,6 @@ const examples = [
 
 const cards = [
   ["Writing", "Work", "Turn rough ideas into a reviewable first draft.", "/ai-writer", "write"],
-  ["Coding", "Work", "Work through code, errors and focused tests.", "/code-helper", "code"],
-  [
-    "Research",
-    "Work",
-    "Compare evidence and organize reliable sources.",
-    "/research-assistant",
-    "research",
-  ],
-  [
-    "Presentations",
-    "Work",
-    "Plan, review, and refine a clear narrative.",
-    "/use-cases/chat-with-presentations",
-    "slides",
-  ],
-  [
-    "Spreadsheets",
-    "Work",
-    "Reason about structured data and calculations.",
-    "/use-cases/chat-with-spreadsheets",
-    "sheet",
-  ],
   [
     "Students",
     "Learning",
@@ -163,32 +141,19 @@ const cards = [
     "student",
   ],
   [
-    "Teachers",
-    "Learning",
-    "Draft learning materials with educator review.",
-    "/use-cases/teachers",
-    "teach",
-  ],
-  [
-    "University educators",
-    "Learning",
-    "Support course and research workflows.",
-    "/use-cases/university-educators",
-    "university",
-  ],
-  [
-    "Science and medicine",
-    "Learning",
-    "Explore evidence with uncertainty visible.",
-    "/use-cases/science-medicine",
-    "science",
-  ],
-  [
     "Cooking",
     "Everyday",
     "Plan and adapt recipes with food safety in view.",
     "/use-cases/recipes-cooking",
     "cook",
+  ],
+  ["Coding", "Work", "Work through code, errors and focused tests.", "/code-helper", "code"],
+  [
+    "Teachers",
+    "Learning",
+    "Draft learning materials with educator review.",
+    "/use-cases/teachers",
+    "teach",
   ],
   [
     "Travel",
@@ -198,11 +163,39 @@ const cards = [
     "travel",
   ],
   [
+    "Research",
+    "Work",
+    "Compare evidence and organize reliable sources.",
+    "/research-assistant",
+    "research",
+  ],
+  [
+    "University educators",
+    "Learning",
+    "Support course and research workflows.",
+    "/use-cases/university-educators",
+    "university",
+  ],
+  [
     "Health",
     "Everyday",
     "Organize general information with safety boundaries.",
     "/use-cases/fitness-wellness-and-health",
     "health",
+  ],
+  [
+    "Presentations",
+    "Work",
+    "Plan, review, and refine a clear narrative.",
+    "/use-cases/chat-with-presentations",
+    "slides",
+  ],
+  [
+    "Science and medicine",
+    "Learning",
+    "Explore evidence with uncertainty visible.",
+    "/use-cases/science-medicine",
+    "science",
   ],
   [
     "Money",
@@ -212,15 +205,51 @@ const cards = [
     "money",
   ],
   [
+    "Spreadsheets",
+    "Work",
+    "Reason about structured data and calculations.",
+    "/use-cases/chat-with-spreadsheets",
+    "sheet",
+  ],
+  [
+    "Study practice",
+    "Learning",
+    "Request explanations and practice questions, then check your answers.",
+    "/study-assistant",
+    "practice",
+  ],
+  [
     "Veterans",
     "Everyday",
     "Organize questions around official resources.",
     "/use-cases/veterans",
     "veteran",
   ],
+  [
+    "Files and documents",
+    "Work",
+    "Review supported files and verify extracted information.",
+    "/features/files",
+    "documents",
+  ],
+  [
+    "AI fundamentals",
+    "Learning",
+    "Learn practical AI skills and how to review results.",
+    "/academy",
+    "academy",
+  ],
+  [
+    "Creative images",
+    "Everyday",
+    "Explore visual ideas and image generation when available.",
+    "/ai-image-generator",
+    "creative",
+  ],
 ] as const;
 
 const categories = ["All", "Work", "Learning", "Everyday"] as const;
+const INITIAL_CARD_COUNT = 9;
 type Category = (typeof categories)[number];
 type CopyStatus = "idle" | "copied" | "error";
 
@@ -244,6 +273,7 @@ export function ExplorePage() {
   const [active, setActive] = useState(0);
   const [category, setCategory] = useState<Category>("All");
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const sequence = useRef(0);
   const search = useRef<HTMLInputElement>(null);
@@ -255,6 +285,8 @@ export function ExplorePage() {
       (category === "All" || category === card[1]) &&
       (!normalized || card.slice(0, 3).join(" ").toLowerCase().includes(normalized)),
   );
+  const visibleCards = expanded ? filtered : filtered.slice(0, INITIAL_CARD_COUNT);
+  const canExpand = filtered.length > INITIAL_CARD_COUNT;
 
   function selectExample(index: number) {
     sequence.current++;
@@ -292,26 +324,6 @@ export function ExplorePage() {
               </Link>
             </div>
           </div>
-          <div aria-hidden="true" className="hero-art">
-            <div className="hero-art-left">
-              <picture>
-                <source
-                  media="(max-width: 767px)"
-                  srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-                />
-                <img src="/artwork/learn-ribbon.webp" alt="" width={700} height={443} />
-              </picture>
-            </div>
-            <div className="hero-art-right">
-              <picture>
-                <source
-                  media="(max-width: 767px)"
-                  srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-                />
-                <img src="/artwork/learn-orbit.webp" alt="" width={700} height={611} />
-              </picture>
-            </div>
-          </div>
         </section>
         <section aria-labelledby="directory-title" id="directory">
           <div className="section-head">
@@ -328,7 +340,10 @@ export function ExplorePage() {
                 placeholder="Search use cases"
                 type="text"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setExpanded(false);
+                }}
               />
               <button
                 aria-label="Clear search"
@@ -337,6 +352,7 @@ export function ExplorePage() {
                 type="button"
                 onClick={() => {
                   setQuery("");
+                  setExpanded(false);
                   search.current?.focus();
                 }}
               >
@@ -352,17 +368,25 @@ export function ExplorePage() {
                 key={name}
                 ref={index === 0 ? firstFilter : undefined}
                 aria-pressed={category === name}
-                onClick={() => setCategory(name)}
+                onClick={() => {
+                  setCategory(name);
+                  setExpanded(false);
+                }}
               >
                 {name}
+                <span className="filter-count" aria-hidden="true">
+                  {name === "All" ? cards.length : cards.filter((card) => card[1] === name).length}
+                </span>
               </button>
             ))}
           </div>
           <p className="count" role="status">
-            {filtered.length} {filtered.length === 1 ? "use case" : "use cases"}
+            {visibleCards.length < filtered.length
+              ? `Showing ${visibleCards.length} of ${filtered.length} use cases`
+              : `${filtered.length} ${filtered.length === 1 ? "use case" : "use cases"}`}
           </p>
-          <div className="cards">
-            {filtered.map(([title, group, summary, path, icon]) => (
+          <div className="cards" id="learn-use-case-cards">
+            {visibleCards.map(([title, group, summary, path, icon]) => (
               <Link className="use-card" key={path} to={path as never}>
                 <div className="card-art" aria-hidden="true">
                   <img
@@ -386,6 +410,19 @@ export function ExplorePage() {
               </Link>
             ))}
           </div>
+          {canExpand && (
+            <div className="directory-actions">
+              <button
+                className="pill secondary"
+                type="button"
+                aria-controls="learn-use-case-cards"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? "Show less" : "Show all"}
+              </button>
+            </div>
+          )}
           <section className="empty" hidden={filtered.length > 0}>
             <h3>No matching use cases</h3>
             <p>Try a different search or reset your filters to explore all available ideas.</p>
@@ -395,6 +432,7 @@ export function ExplorePage() {
               onClick={() => {
                 setCategory("All");
                 setQuery("");
+                setExpanded(false);
                 firstFilter.current?.focus();
               }}
             >
