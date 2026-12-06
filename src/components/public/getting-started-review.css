@@ -255,18 +255,48 @@
   color: var(--gs-dim);
   margin: 0 0 22px;
 }
+/* Match the Connections directory's single rounded segmented selector. */
 .getting-started-review .gs-categories {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  width: min(100%, 550px);
+  min-width: 0;
+  gap: 4px;
   flex-wrap: wrap;
+  padding: 4px;
   margin-bottom: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  box-shadow: none;
 }
 .getting-started-review .gs-category {
+  flex: 1 1 auto;
+  min-width: max-content;
   min-height: 44px;
-  padding: 10px 18px;
-  background: var(--gs-sub);
+  padding: 8px 12px;
+  border: 0;
   border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  box-shadow: none;
   font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: center;
+  white-space: nowrap;
+}
+.getting-started-review .gs-category:hover:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+.getting-started-review .gs-category[aria-pressed="true"] {
+  background: var(--surface-selected, var(--accent));
+  color: var(--foreground);
+}
+.getting-started-review .gs-category:focus-visible {
+  outline-offset: 2px;
 }
 .getting-started-review .gs-prompt-card {
   padding: 28px 30px;
@@ -452,11 +482,11 @@
     margin-bottom: 14px;
   }
   .getting-started-review .gs-categories {
-    gap: 6px;
+    gap: 2px;
   }
   .getting-started-review .gs-category {
-    padding: 9px 12px;
-    font-size: 12px;
+    padding: 8px 6px;
+    font-size: 13px;
     min-height: 44px;
   }
   .getting-started-review .gs-prompt-card {
@@ -485,6 +515,11 @@
   }
   .getting-started-review .gs-support h2 {
     font-size: 24px;
+  }
+}
+@media (max-width: 359px) {
+  .getting-started-review .gs-categories {
+    border-radius: 24px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

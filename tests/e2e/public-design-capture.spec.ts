@@ -3416,6 +3416,62 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+async function assertStarterPromptSelector(categories: Locator) {
+  await expect(categories).toHaveCSS("border-width", "0px");
+  await expect(categories).toHaveCSS("padding", "4px");
+  await expect(categories).toHaveCSS("box-shadow", "none");
+  await expect(categories.getByRole("button")).toHaveCount(5);
+  await expect(categories.locator('[aria-pressed="true"]')).toHaveCount(1);
+  const layout = await categories.evaluate((node) => {
+    const group = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const buttons = Array.from(node.querySelectorAll("button"));
+    return {
+      group: { left: group.left, right: group.right, top: group.top, bottom: group.bottom },
+      background: style.backgroundColor,
+      viewportWidth: window.innerWidth,
+      buttons: buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        const computed = getComputedStyle(button);
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const content = text.getBoundingClientRect();
+        return {
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+          height: box.height,
+          textLeft: content.left,
+          textRight: content.right,
+          background: computed.backgroundColor,
+          border: computed.borderTopWidth,
+          radius: computed.borderTopLeftRadius,
+          pressed: button.getAttribute("aria-pressed") === "true",
+        };
+      }),
+    };
+  });
+  expect(layout.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(layout.group.left).toBeGreaterThanOrEqual(0);
+  expect(layout.group.right).toBeLessThanOrEqual(layout.viewportWidth + 1);
+  for (const button of layout.buttons) {
+    expect(button.left).toBeGreaterThanOrEqual(layout.group.left + 3);
+    expect(button.right).toBeLessThanOrEqual(layout.group.right - 3);
+    expect(button.top).toBeGreaterThanOrEqual(layout.group.top + 3);
+    expect(button.bottom).toBeLessThanOrEqual(layout.group.bottom - 3);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.textLeft).toBeGreaterThanOrEqual(button.left);
+    expect(button.textRight).toBeLessThanOrEqual(button.right);
+    expect(button.border).toBe("0px");
+    expect(button.radius).toBe("999px");
+    if (button.pressed) {
+      expect(button.background).not.toBe("rgba(0, 0, 0, 0)");
+      expect(button.background).not.toBe(layout.background);
+    }
+  }
+}
+
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
@@ -3517,7 +3573,7 @@ for (const theme of ["light", "dark"] as const) {
           ["Images", "/images"],
         ] as const;
         const status = prompts.getByRole("status");
-        await expect(categories.getByRole("button")).toHaveCount(5);
+        await assertStarterPromptSelector(categories);
         for (const [index, [name, destination]] of destinations.entries()) {
           const category = categories.getByRole("button", { name, exact: true });
           if (width === 1440) {
@@ -3534,7 +3590,9 @@ for (const theme of ["light", "dark"] as const) {
           const promptLink = prompts.getByRole("heading", { level: 3 }).getByRole("link");
           await expect(promptLink).toHaveAttribute("href", destination);
           await expect(status).toBeEmpty();
+          await assertStarterPromptSelector(categories);
           await capture("prompt-" + index, prompts);
+          await capture("prompt-" + index + "-full");
           const promptText = await prompts.locator("blockquote").innerText();
           await activate(prompts.getByRole("button", { name: "Copy prompt" }));
           await expect(status).toHaveText("Copied to clipboard");
@@ -3590,6 +3648,46 @@ for (const theme of ["light", "dark"] as const) {
             null,
             2,
           ),
+        );
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [320, 720],
+    [768, 1024],
+  ] as const) {
+    test("Page 015 narrow prompt selector " + theme + " " + width, async ({ browser }) => {
+      const folder = "artifacts/public-design/page-015/" + theme + "-" + width;
+      await mkdir(folder, { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
+        hasTouch: width === 320,
+        isMobile: width === 320,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/getting-started");
+        const categories = page.getByRole("group", { name: "Starter prompt categories" });
+        await assertStarterPromptSelector(categories);
+        await captureFullPage(page, { path: folder + "/default.png" });
+        for (const name of ["Writing", "Learning", "Coding", "Research", "Images"]) {
+          const control = categories.getByRole("button", { name, exact: true });
+          await control.click();
+          await expect(control).toHaveAttribute("aria-pressed", "true");
+          await assertStarterPromptSelector(categories);
+          await captureFullPage(page, { path: folder + "/" + name.toLowerCase() + ".png" });
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
         );
       } finally {
         await context.close();
