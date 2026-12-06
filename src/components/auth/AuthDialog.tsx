@@ -49,6 +49,7 @@ export function AuthDialog({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState<Step>("identify");
   const [email, setEmail] = useState("");
+  const [emailEntryReady, setEmailEntryReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
     "email" | "google" | "hosted-google" | "github" | null
@@ -67,6 +68,7 @@ export function AuthDialog({
     setEmail("");
     setEmailTouched(false);
     setCooldown(0);
+    setEmailEntryReady(true);
   }, [initialMode, open]);
 
   useEffect(() => {
@@ -346,6 +348,7 @@ export function AuthDialog({
           </label>
           <input
             id="public-sign-in-email"
+            disabled={!emailEntryReady}
             type="email"
             autoComplete="email"
             required
@@ -362,7 +365,7 @@ export function AuthDialog({
               Enter a valid email address.
             </p>
           )}
-          <button className="public-primary" type="submit" disabled={loading}>
+          <button className="public-primary" type="submit" disabled={!emailEntryReady || loading}>
             Continue with email
           </button>
         </form>
