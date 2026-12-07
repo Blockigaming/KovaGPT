@@ -4006,7 +4006,10 @@ for (const theme of ["light", "dark"] as const) {
         await activate(filters.getByRole("button", { name: "All", exact: true }));
         await assertLearnArtwork(cards, initialCount);
         const footer = await assertPublicFooter(page);
-        await footer.screenshot({ path: folder + "/footer-default.png", style: sectionCaptureStyle });
+        await footer.screenshot({
+          path: folder + "/footer-default.png",
+          style: sectionCaptureStyle,
+        });
         const groups = footer.getByRole("button");
         for (const group of await groups.all()) {
           if (!(await group.isVisible())) continue;
