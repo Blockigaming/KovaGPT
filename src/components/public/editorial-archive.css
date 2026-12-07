@@ -214,8 +214,18 @@
   color: var(--editorial-dim);
   margin-top: 22px;
 }
+.editorial-cover-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
 .editorial-model {
-  color: #16132b;
+  position: relative;
+  z-index: 2;
+  color: #fff;
   font-weight: 600;
   font-size: 17cqw;
   line-height: 1;
@@ -223,25 +233,23 @@
   text-align: center;
   white-space: nowrap;
   padding: 0 5%;
+  text-shadow:
+    0 1px 2px #17132b88,
+    0 4px 18px #17132b77;
 }
-.editorial-cover[data-cover-treatment="argon"] .editorial-model {
-  color: #fff;
-  text-shadow: 0 1px 20px #25185155;
-}
-.editorial-cover[data-cover-treatment="argon"]::before {
+.editorial-cover[data-cover-treatment="argon"]::after,
+.editorial-cover[data-cover-treatment="neon"]::after,
+.editorial-cover[data-cover-treatment="xenon"]::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(125deg, #25154c24, #27175b22);
-  z-index: -1;
-}
-.editorial-cover[data-cover-treatment="neon"] .editorial-model {
-  color: #101936;
-}
-.editorial-cover[data-cover-treatment="xenon"] .editorial-model {
-  color: #1b1747;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, #1b17476b, #1b174733 43%, transparent 82%);
 }
 .editorial-lock {
+  position: relative;
+  z-index: 2;
   width: 31%;
   max-width: 160px;
   height: auto;

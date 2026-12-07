@@ -4310,18 +4310,19 @@ for (const [width, height] of [
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
   ] as const) {
     test("Page 017 article archive " + theme + " " + width, async ({ browser }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(480_000);
       const folder = "artifacts/public-design/page-017/" + theme + "-" + width;
-      await mkdir(folder, { recursive: true });
+      await mkdir(folder + "/readers", { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
+        hasTouch: width < 1024,
         isMobile: width === 390,
       });
       try {
@@ -4332,12 +4333,14 @@ for (const theme of ["light", "dark"] as const) {
         const cards = archive.locator(".editorial-card");
         const pages = archive.getByRole("navigation", { name: "Article pages" });
         const filters = archive.getByRole("group", { name: "Article categories" });
-        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
         await expect(cards).toHaveCount(9);
         await expect(archive.getByRole("heading", { level: 1 })).toHaveText("What’s new");
         await expect(archive.getByRole("status")).toHaveText("100 articles");
         for (const model of ["argon", "neon", "xenon"]) {
-          await expect(archive.locator('[data-cover-treatment="' + model + '"]')).toBeVisible();
+          const cover = archive.locator('[data-cover-treatment="' + model + '"]');
+          await expect(cover).toBeVisible();
+          await expect(cover.locator(".editorial-model")).toHaveCSS("color", "rgb(255, 255, 255)");
         }
         const lock = archive.locator(".editorial-shackle");
         await expect(lock).toBeVisible();
@@ -4346,8 +4349,12 @@ for (const theme of ["light", "dark"] as const) {
         const columns = await grid.evaluate((node) =>
           getComputedStyle(node).gridTemplateColumns.split(" "),
         );
-        expect(columns).toHaveLength(width === 1440 ? 3 : 1);
+        expect(columns).toHaveLength(width === 1440 ? 3 : width === 768 ? 2 : 1);
         const seen = new Set<string>();
+        const seenArt = new Set<string>();
+        const seenCompositions = new Set<string>();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
         for (let index = 1; index <= 12; index++) {
           await activate(pages.getByRole("button", { name: "Page " + index, exact: true }));
           const currentPage = pages.getByRole("button", { name: "Page " + index, exact: true });
@@ -4358,38 +4365,107 @@ for (const theme of ["light", "dark"] as const) {
             expect(href).toMatch(/^\/changelog\/[a-z0-9-]+$/);
             expect(seen.has(href)).toBe(false);
             seen.add(href);
+            const art = card.locator(".editorial-cover-art");
+            await expect(art).toBeVisible();
+            await expect(art.locator("g path")).toHaveCount(8);
+            const artId = (await art.getAttribute("data-cover-art"))!;
+            expect(artId).toMatch(/^\d+$/);
+            expect(seenArt.has(artId)).toBe(false);
+            seenArt.add(artId);
+            const pattern = await art.getAttribute("data-cover-pattern");
+            const transform = await art.locator("g").first().getAttribute("transform");
+            const composition = pattern + ":" + transform;
+            expect(seenCompositions.has(composition)).toBe(false);
+            seenCompositions.add(composition);
           }
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
           await captureFullPage(page, { path: folder + "/archive-" + index + ".png" });
+          const count = await cards.count();
+          for (let cardIndex = 0; cardIndex < count; cardIndex++) {
+            const card = cards.nth(cardIndex);
+            const href = (await card.getAttribute("href"))!;
+            const title = await card.locator("h2").innerText();
+            const artId = (await card
+              .locator(".editorial-cover-art")
+              .getAttribute("data-cover-art"))!;
+            if (index === 1 && cardIndex === 0) {
+              await card.focus();
+              await expect(card).toBeFocused();
+              await card.press("Enter");
+            } else {
+              await activate(card);
+            }
+            await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+            const reader = archive.locator(".editorial-reader");
+            await expect(reader.getByRole("heading", { level: 1 })).toHaveText(title);
+            await expect(reader.locator(".editorial-cover-art")).toHaveAttribute(
+              "data-cover-art",
+              artId,
+            );
+            await expect(reader.locator(".editorial-meta")).toContainText("Unpublished draft");
+            await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+              "content",
+              "noindex, nofollow",
+            );
+            await expect(reader.locator(".editorial-body p").first()).toBeVisible();
+            await page.evaluate(() => document.fonts.ready);
+            const readerWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+            expect(readerWidth).toBeLessThanOrEqual(width + 1);
+            const slug = href.split("/").pop()!;
+            await captureFullPage(page, { path: folder + "/readers/" + slug + ".png" });
+            if (index === 1 && cardIndex === 0) {
+              await expect(reader.locator(".editorial-body p")).toHaveCount(3);
+              await captureFullPage(page, { path: folder + "/reader.png" });
+            }
+            await activate(reader.getByRole("link", { name: "Back to what’s new" }));
+            await expect(cards).toHaveCount(count);
+            await expect(currentPage).toHaveAttribute("aria-current", "page");
+          }
         }
         expect(seen.size).toBe(100);
+        expect(seenArt.size).toBe(100);
+        expect(seenCompositions.size).toBe(100);
         await expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
-        await activate(filters.getByRole("button", { name: "Models", exact: true }));
-        await expect(filters.getByRole("button", { name: "Models", exact: true })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
-        for (const card of await cards.all()) {
-          await expect(card.locator(".editorial-meta")).toContainText("Models");
+        for (const category of [
+          "Company",
+          "Product",
+          "Models",
+          "Privacy",
+          "Security",
+          "Design",
+          "Engineering",
+          "Research",
+          "Learning",
+          "Connections",
+          "Safety",
+          "Guides",
+        ]) {
+          const filter = filters.getByRole("button", { name: category, exact: true });
+          await activate(filter);
+          await expect(filter).toHaveAttribute("aria-pressed", "true");
+          await expect(pages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute(
+            "aria-current",
+            "page",
+          );
+          const count = Number.parseInt(await archive.getByRole("status").innerText(), 10);
+          expect(count).toBeGreaterThan(0);
+          for (let index = 1; index <= Math.ceil(count / 9); index++) {
+            const currentPage = pages.getByRole("button", { name: "Page " + index, exact: true });
+            await activate(currentPage);
+            await expect(currentPage).toHaveAttribute("aria-current", "page");
+            await expect(cards).toHaveCount(Math.min(9, count - (index - 1) * 9));
+            for (const card of await cards.all()) {
+              await expect(card.locator(".editorial-meta")).toContainText(category);
+            }
+            await captureFullPage(page, {
+              path: folder + "/filter-" + category.toLowerCase() + "-" + index + ".png",
+            });
+          }
         }
         await activate(filters.getByRole("button", { name: "All", exact: true }));
         await expect(cards).toHaveCount(9);
-        const first = cards.first();
-        await first.focus();
-        await expect(first).toBeFocused();
-        await first.press("Enter");
-        await waitForKovaHydration(page);
-        await expect(page).toHaveURL(/\/changelog\/introducing-kovagpt$/);
-        await expect(archive.locator(".editorial-body p")).toHaveCount(3);
-        await expect(archive.locator(".editorial-meta")).toContainText("Unpublished draft");
-        await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-          "content",
-          "noindex, nofollow",
-        );
-        await captureFullPage(page, { path: folder + "/reader.png" });
-        await activate(archive.getByRole("link", { name: "Back to what’s new" }));
-        await expect(cards).toHaveCount(9);
+        expect(errors).toEqual([]);
         await assertPublicFooter(page);
       } finally {
         await context.close();

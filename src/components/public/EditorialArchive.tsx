@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import { PublicShell } from "@/components/public/PublicShell";
+import { EditorialCoverArt } from "./EditorialCoverArt";
 import {
   EDITORIAL_CATEGORIES,
   EDITORIAL_DRAFTS,
@@ -27,6 +28,7 @@ function EditorialCover({ item }: { item: EditorialDraft }) {
       data-cover-treatment={treatment}
       style={{ "--cover": item.cover } as CSSProperties}
     >
+      <EditorialCoverArt articleId={item.id} />
       {label ? <span className="editorial-model">{label}</span> : null}
       {privacy ? (
         <svg className="editorial-lock" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
