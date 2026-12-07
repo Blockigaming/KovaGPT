@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { PublicShell } from "./PublicShell";
 import "./learn-review.css";
 
@@ -250,6 +250,23 @@ const cards = [
 
 const categories = ["All", "Work", "Learning", "Everyday"] as const;
 const INITIAL_CARD_COUNT = 9;
+// Match the two-column range in learn-review.css. Phones and desktops keep nine.
+const TABLET_CARD_QUERY = "(min-width: 768px) and (max-width: 1023px)";
+
+function subscribeToCardLimit(notify: () => void) {
+  const media = window.matchMedia(TABLET_CARD_QUERY);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+function getInitialCardCount() {
+  return window.matchMedia(TABLET_CARD_QUERY).matches ? 8 : INITIAL_CARD_COUNT;
+}
+
+function getServerCardCount() {
+  return INITIAL_CARD_COUNT;
+}
+
 type Category = (typeof categories)[number];
 type CopyStatus = "idle" | "copied" | "error";
 
@@ -285,8 +302,13 @@ export function ExplorePage() {
       (category === "All" || category === card[1]) &&
       (!normalized || card.slice(0, 3).join(" ").toLowerCase().includes(normalized)),
   );
-  const visibleCards = expanded ? filtered : filtered.slice(0, INITIAL_CARD_COUNT);
-  const canExpand = filtered.length > INITIAL_CARD_COUNT;
+  const initialCardCount = useSyncExternalStore(
+    subscribeToCardLimit,
+    getInitialCardCount,
+    getServerCardCount,
+  );
+  const visibleCards = expanded ? filtered : filtered.slice(0, initialCardCount);
+  const canExpand = filtered.length > initialCardCount;
 
   function selectExample(index: number) {
     sequence.current++;

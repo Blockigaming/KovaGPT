@@ -3813,10 +3813,18 @@ async function assertLearnCategoryCounts(filters: Locator) {
   }
 }
 
-async function assertLearnInitialMix(cards: Locator) {
+function initialLearnCount(width: number) {
+  return width >= 768 && width < 1024 ? 8 : 9;
+}
+
+async function assertLearnInitialMix(cards: Locator, width: number) {
+  const count = initialLearnCount(width);
   const categories = await cards.locator(".card-category").allTextContents();
+  expect(categories).toHaveLength(count);
   for (const group of ["Work", "Learning", "Everyday"]) {
-    expect(categories.filter((name) => name === group)).toHaveLength(3);
+    expect(categories.filter((name) => name === group)).toHaveLength(
+      count === 8 && group === "Everyday" ? 2 : 3,
+    );
   }
 }
 
@@ -3867,18 +3875,21 @@ async function assertLearnArtwork(cards: Locator, count: number) {
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
+    [320, 720],
   ] as const) {
     test("Page 016 Learn " + theme + " " + width, async ({ browser }) => {
       const folder = "artifacts/public-design/page-016/" + theme + "-" + width;
+      const initialCount = initialLearnCount(width);
       await mkdir(folder, { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
         permissions: ["clipboard-read", "clipboard-write"],
       });
       try {
@@ -3886,7 +3897,7 @@ for (const theme of ["light", "dark"] as const) {
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         await openReviewedPage(page, "/use-cases");
         const main = page.locator("main.learn-review");
-        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
         const capture = async (name: string) => {
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
@@ -3899,9 +3910,11 @@ for (const theme of ["light", "dark"] as const) {
         const cards = main.locator(".use-card");
         const filters = main.getByRole("group", { name: "Use case categories" });
         await assertLearnCategoryCounts(filters);
-        await assertLearnArtwork(cards, 9);
-        await assertLearnInitialMix(cards);
-        await expect(main.locator(".count")).toHaveText("Showing 9 of 18 use cases");
+        await assertLearnArtwork(cards, initialCount);
+        await assertLearnInitialMix(cards, width);
+        await expect(main.locator(".count")).toHaveText(
+          `Showing ${initialCount} of 18 use cases`,
+        );
         const directory = (await main.locator("#directory").boundingBox())!;
         const demo = (await main.locator(".demo").boundingBox())!;
         expect(directory.y + directory.height).toBeLessThan(demo.y);
@@ -3917,8 +3930,8 @@ for (const theme of ["light", "dark"] as const) {
         await expect(showLess).toBeFocused();
         await capture("show-all");
         await activate(showLess);
-        await assertLearnArtwork(cards, 9);
-        await assertLearnInitialMix(cards);
+        await assertLearnArtwork(cards, initialCount);
+        await assertLearnInitialMix(cards, width);
         await capture("show-less");
         const tabs = main.getByRole("group", { name: "Example workflows" });
         const status = main.locator(".copy-status");
@@ -3937,6 +3950,7 @@ for (const theme of ["light", "dark"] as const) {
           await activate(main.getByRole("button", { name: "Copy prompt" }));
           await expect(status).toHaveText("Copied to clipboard");
           expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
+          await capture("copied-" + name.toLowerCase());
         }
         await page.evaluate(() => {
           Object.defineProperty(navigator.clipboard, "writeText", {
@@ -3948,8 +3962,12 @@ for (const theme of ["light", "dark"] as const) {
         await activate(main.getByRole("button", { name: "Copy prompt" }));
         await expect(status).toHaveText("Could not copy. Select the prompt manually.");
         await capture("copy-error");
+        await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, "writeText"));
+        await activate(main.getByRole("button", { name: "Try again", exact: true }));
+        await expect(status).toHaveText("Copied to clipboard");
+        await capture("copy-retry");
         for (const [name, count] of [
-          ["All", 9],
+          ["All", initialCount],
           ["Work", 6],
           ["Learning", 6],
           ["Everyday", 6],
@@ -3971,27 +3989,63 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.getByRole("heading", { name: "No matching use cases" })).toBeVisible();
         await capture("search-empty");
         await activate(main.getByRole("button", { name: "Reset filters" }));
-        await assertLearnArtwork(cards, 9);
+        await assertLearnArtwork(cards, initialCount);
         await expect(showAll).toBeVisible();
         await expect(filters.getByRole("button", { name: "All", exact: true })).toBeFocused();
+        await capture("search-reset");
         await search.fill("coding");
         await assertLearnArtwork(cards, 1);
         await expect(cards.first()).toHaveAttribute("href", "/code-helper");
         await capture("search-result");
         await activate(main.getByRole("button", { name: "Clear search" }));
         await expect(search).toBeFocused();
-        await assertLearnArtwork(cards, 9);
+        await assertLearnArtwork(cards, initialCount);
+        await capture("search-cleared");
         await activate(showAll);
         await assertLearnArtwork(cards, 18);
         await activate(filters.getByRole("button", { name: "Work", exact: true }));
         await assertLearnArtwork(cards, 6);
         await activate(filters.getByRole("button", { name: "All", exact: true }));
-        await assertLearnArtwork(cards, 9);
-        await assertPublicFooter(page);
+        await assertLearnArtwork(cards, initialCount);
+        const footer = await assertPublicFooter(page);
+        await footer.screenshot({ path: folder + "/footer-default.png", style: sectionCaptureStyle });
+        const groups = footer.getByRole("button");
+        for (const group of await groups.all()) {
+          if (!(await group.isVisible())) continue;
+          const name = (await group.innerText()).trim().toLowerCase().replaceAll(" ", "-");
+          await activate(group);
+          await expect(group).toHaveAttribute("aria-expanded", "true");
+          await footer.screenshot({
+            path: folder + "/footer-" + name + "-expanded.png",
+            style: sectionCaptureStyle,
+          });
+          await activate(group);
+          await expect(group).toHaveAttribute("aria-expanded", "false");
+        }
         await activate(main.locator(".end").getByRole("link", { name: "Getting started" }));
         await expect(page).toHaveURL(/\/getting-started$/);
         await waitForKovaHydration(page);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await capture("destination-getting-started");
+        await openReviewedPage(page, "/use-cases");
+        await activate(main.getByRole("link", { name: "Explore use cases" }));
+        await expect(page).toHaveURL(/#directory$/);
+        await expect(main.locator("#directory")).toBeInViewport();
+        await page.screenshot({ path: folder + "/hero-directory-anchor.png" });
+        await openReviewedPage(page, "/use-cases");
+        const header = page.locator(".kova-public-header");
+        await header.screenshot({ path: folder + "/header-default.png" });
+        const menu = header.getByRole("button", { name: "Open navigation" });
+        if (await menu.isVisible()) {
+          await activate(menu);
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
+          await page.screenshot({ path: folder + "/header-menu-open.png" });
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeFocused();
+          await page.screenshot({ path: folder + "/header-menu-closed.png" });
+        }
       } finally {
         await context.close();
       }
@@ -3999,52 +4053,138 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+// Resize the live directory across both column breakpoints. Expansion and
+// search state must survive, and the count must always match the visible cards.
+test("Page 016 live responsive card limit", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 768, height: 1024 } });
+  try {
+    const page = await context.newPage();
+    await openReviewedPage(page, "/use-cases");
+    const main = page.locator("main.learn-review");
+    const cards = main.locator(".use-card");
+    const showAll = main.getByRole("button", { name: "Show all", exact: true });
+    for (const width of [768, 1023, 1024, 767, 768]) {
+      await page.setViewportSize({ width, height: 1024 });
+      const count = initialLearnCount(width);
+      await expect(cards).toHaveCount(count);
+      await expect(main.locator(".count")).toHaveText(`Showing ${count} of 18 use cases`);
+    }
+    await showAll.click();
+    await page.setViewportSize({ width: 1024, height: 1024 });
+    await expect(cards).toHaveCount(18);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(cards).toHaveCount(18);
+    await main.getByRole("button", { name: "Show less", exact: true }).click();
+    await expect(cards).toHaveCount(8);
+  } finally {
+    await context.close();
+  }
+});
+
+const learnDestinations = [
+  "/ai-writer",
+  "/use-cases/students",
+  "/use-cases/recipes-cooking",
+  "/code-helper",
+  "/use-cases/teachers",
+  "/use-cases/travel-and-exploration",
+  "/research-assistant",
+  "/use-cases/university-educators",
+  "/use-cases/fitness-wellness-and-health",
+  "/use-cases/chat-with-presentations",
+  "/use-cases/science-medicine",
+  "/use-cases/money-and-finances",
+  "/use-cases/chat-with-spreadsheets",
+  "/study-assistant",
+  "/use-cases/veterans",
+  "/features/files",
+  "/academy",
+  "/ai-image-generator",
+] as const;
+
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
-    [320, 720],
+    [1440, 900],
     [768, 1024],
+    [390, 844],
+    [320, 720],
   ] as const) {
-    test("Page 016 responsive artwork " + theme + " " + width, async ({ browser }) => {
-      const folder = "artifacts/public-design/page-016/" + theme + "-" + width;
+    test("Page 016 linked article review " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(360_000);
+      const folder = "artifacts/public-design/page-016/" + theme + "-" + width + "/destinations";
       await mkdir(folder, { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 320,
-        isMobile: width === 320,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
       });
       try {
         const page = await context.newPage();
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-        await openReviewedPage(page, "/use-cases");
-        const main = page.locator("main.learn-review");
-        await assertCenteredLearnHero(main.locator(".hero"), width);
-        const cards = main.locator(".use-card");
-        const filters = main.getByRole("group", { name: "Use case categories" });
-        await assertLearnCategoryCounts(filters);
-        await assertLearnArtwork(cards, 9);
-        await assertLearnInitialMix(cards);
-        await captureFullPage(page, { path: folder + "/default.png" });
-        await main.getByRole("button", { name: "Show all", exact: true }).click();
-        await assertLearnArtwork(cards, 18);
-        await captureFullPage(page, { path: folder + "/show-all.png" });
-        await main.getByRole("button", { name: "Show less", exact: true }).click();
-        await assertLearnArtwork(cards, 9);
-        await captureFullPage(page, { path: folder + "/show-less.png" });
-        for (const [name, count] of [
-          ["Work", 6],
-          ["Learning", 6],
-          ["Everyday", 6],
-        ] as const) {
-          await filters.getByRole("button", { name, exact: true }).click();
-          await assertLearnArtwork(cards, count);
-          await captureFullPage(page, { path: folder + "/filter-" + name.toLowerCase() + ".png" });
+        const main = page.getByRole("main");
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
+        const manifest: { route: string; title: string; files: string[] }[] = [];
+        for (const [index, route] of learnDestinations.entries()) {
+          await openReviewedPage(page, "/use-cases");
+          await activate(main.getByRole("button", { name: "Show all", exact: true }));
+          const cards = main.locator(".use-card");
+          await expect(cards).toHaveCount(18);
+          await expect
+            .poll(() => cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
+            .toEqual([...learnDestinations]);
+          await activate(cards.locator("xpath=self::a[@href='" + route + "']"));
+          await expect.poll(() => new URL(page.url()).pathname).toBe(route);
+          await waitForKovaHydration(page);
+          const title = main.getByRole("heading", { level: 1 });
+          await expect(title).toBeVisible();
+          await expect(title).not.toHaveText(/not found|page unavailable/i);
+          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          await page.evaluate(() => document.fonts.ready);
+          const slug = String(index + 1).padStart(2, "0") + "-" + route.slice(1).replaceAll("/", "-");
+          const evidence = { route, title: await title.innerText(), files: [] as string[] };
+          const capture = async (state: string) => {
+            const file = slug + "-" + state + ".png";
+            await captureFullPage(page, { path: folder + "/" + file });
+            evidence.files.push(file);
+          };
+          await capture("default");
+          for (const [detailIndex, detail] of (await main.locator("details").all()).entries()) {
+            const summary = detail.locator(":scope > summary");
+            if (!(await summary.isVisible()) || (await detail.getAttribute("open")) !== null)
+              continue;
+            await activate(summary);
+            await expect(detail).toHaveAttribute("open", "");
+            await capture("expanded-" + (detailIndex + 1));
+            await activate(summary);
+            await expect(detail).not.toHaveAttribute("open", "");
+          }
+          manifest.push(evidence);
+          await writeFile(folder + "/manifest.json", JSON.stringify(manifest, null, 2));
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          width + 1,
-        );
+        // These five example links reuse the same destination pages. Verify each
+        // link separately rather than inferring navigation from the directory.
+        for (const [name, route] of [
+          ["Writing", "/ai-writer"],
+          ["Learning", "/study-assistant"],
+          ["Coding", "/code-helper"],
+          ["Research", "/research-assistant"],
+          ["Planning", "/use-cases/travel-and-exploration"],
+        ] as const) {
+          await openReviewedPage(page, "/use-cases");
+          await activate(
+            main.getByRole("group", { name: "Example workflows" }).getByRole("button", {
+              name,
+              exact: true,
+            }),
+          );
+          await activate(main.locator(".example-link"));
+          await expect.poll(() => new URL(page.url()).pathname).toBe(route);
+          await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+        }
+        await expect(manifest).toHaveLength(18);
       } finally {
         await context.close();
       }
