@@ -1,0 +1,52 @@
+name: Transfer reviewed auth visual evidence
+on:
+  push:
+    branches: [evidence-transfer-a381608]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: a381608e6af9b7a4bd2f9ae24d125c3be12e5d5e
+      - name: Download exact inspected CI artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 47835663746 --repo "$GITHUB_REPOSITORY" --name assistant-auth-visual-a381608e6af9b7a4bd2f9ae24d125c3be12e5d5e --dir "$RUNNER_TEMP/auth-evidence"
+          gh run download 47835663746 --repo "$GITHUB_REPOSITORY" --name assistant-quality-phone-390x844-a381608e6af9b7a4bd2f9ae24d125c3be12e5d5e --dir "$RUNNER_TEMP/phone-evidence"
+      - name: Verify and install only the four reviewed screenshots
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import os
+          import pathlib
+          import shutil
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          entries = [
+              ("auth-evidence", "auth-visual-regression-guest-auth-dialog-visual-baseline-desktop-1440x900", "guest-auth-dialog-actual.png", "tests/e2e/auth-visual-regression.spec.ts-snapshots/guest-auth-dialog-desktop-1440x900-linux.png", "1fb9061369f899b528f11b6981d09e2cde07a996cf136719b97e8aa0083aaff3"),
+              ("auth-evidence", "auth-visual-regression-guest-auth-dialog-visual-baseline-phone-390x844", "guest-auth-dialog-actual.png", "tests/e2e/auth-visual-regression.spec.ts-snapshots/guest-auth-dialog-phone-390x844-linux.png", "df4c104ef15a7a83958c6e2bd5364cab736684210f4cb82664659135cce2564f"),
+              ("phone-evidence", "ui-quality-guest-core-shell-visual-baseline-in-dark-mode-phone-390x844", "account-entry-dark-actual.png", "tests/e2e/ui-quality.spec.ts-snapshots/account-entry-dark-phone-390x844-linux.png", "5c4349a2a48ccad9313967c372d9a44470b13f5c0fece49837bbf537fb4dc638"),
+              ("phone-evidence", "ui-quality-guest-core-shell-visual-baseline-in-light-mode-phone-390x844", "account-entry-light-actual.png", "tests/e2e/ui-quality.spec.ts-snapshots/account-entry-light-phone-390x844-linux.png", "378251ee10603c96a0151a2644c4bc36eca226af0386799190618a0d8e785363"),
+          ]
+          for directory, case, name, destination, digest in entries:
+              matches = [p for p in (root / directory).rglob(name) if p.parent.name == case]
+              assert len(matches) == 1, (case, matches)
+              data = matches[0].read_bytes()
+              assert hashlib.sha256(data).hexdigest() == digest, case
+              shutil.copyfile(matches[0], destination)
+              print(f"Verified {destination}: {digest}")
+          PY
+          git diff --stat
+          git add tests/e2e/auth-visual-regression.spec.ts-snapshots/guest-auth-dialog-desktop-1440x900-linux.png tests/e2e/auth-visual-regression.spec.ts-snapshots/guest-auth-dialog-phone-390x844-linux.png tests/e2e/ui-quality.spec.ts-snapshots/account-entry-dark-phone-390x844-linux.png tests/e2e/ui-quality.spec.ts-snapshots/account-entry-light-phone-390x844-linux.png
+          test "$(git diff --cached --name-only | wc -l)" -eq 4
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record reviewed combined auth visual baselines"
+          git push origin HEAD:refs/heads/reviewed-auth-baselines-a381608
