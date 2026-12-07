@@ -4,7 +4,7 @@
 
 ## Restarted owner review — December 6, 2026
 
-The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–020 are design-approved (20/25); Page 021 Contact is active.** Page 021 retains historical approval pending renewed review; Pages 022–025 are pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
+The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–021 are design-approved (21/25); Page 022 Academy is active.** Pages 023–025 are pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
 
 For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
 
@@ -549,3 +549,7 @@ The isolated assembled candidate 0ab92d7 includes the verified JP/KR font files 
 ## December 7 — Page 020 renewed owner approval
 
 Owner explicitly approved Page 020 Supported languages in the review conversation after viewing current candidate 0ea66602307adcc8e97689d8452f66c1a89f4223 and the passing eight-layout language-review job 146965293733. Renewed design approvals: 20/25. Exhaustive character coverage, translation accuracy, persistence and applicable integrated/production gates remain separate and are not waived by this approval. Page 021 Contact is now active for full browser and interaction review. No production merge or deployment authorized.
+
+## December 7 — Page 021 renewed owner approval
+
+Owner explicitly approved the Contact directory after review of the 20 actual browser captures from candidate 44314b69c5364aa1991bdff8378dfc1270bb05c1. Renewed design approvals: 21/25. Individual link activation, hover/focus states, 320px layout and real email delivery remain separate functional gates. Page 022 Academy is active. No production merge or deployment authorized.
