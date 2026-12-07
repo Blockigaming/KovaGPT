@@ -616,7 +616,7 @@ export function AuthDialog({
                 Already have an account?{" "}
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center rounded-full px-4 font-medium text-foreground underline underline-offset-2"
+                  className="relative isolate -my-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1.5 font-medium text-foreground underline underline-offset-2 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-lg before:content-[''] hover:before:bg-foreground/10"
                   onClick={() => {
                     setMode("sign-in");
                     setStep("identify");
@@ -630,7 +630,7 @@ export function AuthDialog({
                 New to KovaGPT?{" "}
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center rounded-full px-4 font-medium text-foreground underline underline-offset-2"
+                  className="relative isolate -my-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1.5 font-medium text-foreground underline underline-offset-2 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-lg before:content-[''] hover:before:bg-foreground/10"
                   onClick={() => {
                     setMode("sign-up");
                     setStep("identify");

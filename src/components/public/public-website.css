@@ -154,13 +154,44 @@
   font-size: 12px;
   margin: 12px 0 0;
 }
-.public-auth-switch :is(button, a) {
+/* Keep the Enterprise SSO link readable against the public sign-in surface. */
+.public-auth-switch a {
   text-decoration: underline;
   color: #ededed;
   padding: 6px 3px;
   min-height: 44px;
   background: transparent;
   border: 0;
+}
+/* The toggle sits inside a sentence. It stays a real 44px touch target, but
+   negative block margins keep it from stretching the text line, so selecting
+   the sentence highlights one line instead of a 44px band. The rounded hover
+   is painted by a text-sized layer behind the label, not by the 44px box. */
+.public-auth-switch button {
+  position: relative;
+  isolation: isolate;
+  text-decoration: underline;
+  color: #ededed;
+  padding: 0 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -13px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+.public-auth-switch button::before {
+  content: "";
+  position: absolute;
+  inset: 11px 0;
+  z-index: -1;
+  border-radius: 8px;
+}
+.public-sign-in .public-auth-switch button:enabled:hover {
+  background: transparent;
+}
+.public-sign-in .public-auth-switch button:enabled:hover::before {
+  background: rgb(255 255 255 / 10%);
 }
 .public-primary,
 .public-sign-in button.public-primary {
@@ -637,9 +668,6 @@
   }
   .public-sign-in input {
     font-size: 16px;
-  }
-  .public-auth-switch button {
-    min-height: 44px;
   }
   .public-classroom {
     width: min(100%, 448px);

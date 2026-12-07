@@ -125,6 +125,10 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   border-color: transparent !important;
 }
 
+/* Controls keep their own outline. Buttons that declare a border (the outline
+   variant of Button and any raw button using the border utility) are control
+   boundaries, not decorative hairlines, so each keeps the color its component
+   chooses, including selected and error states. */
 :is(
   button[data-slot="button"],
   a[data-slot="button"],
@@ -134,6 +138,6 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   [data-slot="dialog-content"] button,
   [data-slot="alert-dialog-content"] button,
   [data-slot="sheet-content"] button
-):not(:focus-visible) {
+):not(.border, :focus-visible) {
   border-color: transparent !important;
 }

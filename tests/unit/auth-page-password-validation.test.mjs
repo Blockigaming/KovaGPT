@@ -24,6 +24,10 @@ function fixture() {
   let cursor = 0;
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
+    "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
+    "@/lib/breached-password-client": {
+      checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
+    },
     react: {
       useState(initial) {
         const index = cursor++;
