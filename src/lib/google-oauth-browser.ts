@@ -1,6 +1,6 @@
 import { nativeKovaPlatform } from "@/lib/kova-native";
 import { browserKovaAuthOrigin } from "@/lib/kova-auth-browser";
-import { getOAuthReturnRedirectUri } from "@/lib/oauth-session";
+import { getOAuthRedirectUri } from "@/lib/oauth-session";
 
 export function isOwnedGoogleConfigured(): boolean {
   return import.meta.env.VITE_KOVA_GOOGLE_AUTH_ENABLED === "true";
@@ -30,7 +30,7 @@ export async function startGoogleOAuth(useKovaAuth: boolean, returnTo?: string) 
 
   const { providerAuth } = await import("@/integrations/provider-auth");
   const result = await providerAuth.auth.signInWithOAuth("google", {
-    redirect_uri: getOAuthReturnRedirectUri(),
+    redirect_uri: getOAuthRedirectUri(),
   });
   if (result.error) throw result.error;
   return result;
