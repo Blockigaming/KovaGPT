@@ -11,24 +11,28 @@ function rule(selector) {
   return css.slice(start, css.indexOf("}", start));
 }
 
-test("the Log in / Create an account toggle is text-sized with a rounded hover", () => {
+test("the toggle stays a 44px touch target without stretching the sentence", () => {
   const base = rule(".public-auth-switch button");
-  assert.match(base, /min-height: 0/, "must not stretch the sentence's line box");
+  assert.match(base, /min-height: 44px/, "the control itself must stay a 44px target");
+  assert.match(base, /min-width: 44px/);
+  assert.match(base, /margin-block: -13px/, "negative margins keep the text line short");
   assert.match(base, /border-radius: 8px/);
-  assert.doesNotMatch(base, /min-height: 44px/);
-  assert.doesNotMatch(css, /\.public-auth-switch button \{\s*min-height: 44px/);
-  const hover = rule(".public-sign-in .public-auth-switch button:enabled:hover");
-  assert.match(hover, /rgb\(255 255 255 \/ 10%\)/);
 });
 
-test("the 44px touch target lives in an invisible pseudo-element", () => {
-  const target = rule(".public-auth-switch button::after");
-  assert.match(target, /position: absolute/);
-  assert.match(target, /inset: -14px -6px/);
+test("hover is a rounded, text-sized layer behind the label", () => {
+  const layer = rule(".public-auth-switch button::before");
+  assert.match(layer, /inset: 11px 0/);
+  assert.match(layer, /z-index: -1/);
+  assert.match(layer, /border-radius: 8px/);
+  const flat = rule(".public-sign-in .public-auth-switch button:enabled:hover");
+  assert.match(flat, /background: transparent/, "the square 44px hover fill must be gone");
+  const fill = rule(".public-sign-in .public-auth-switch button:enabled:hover::before");
+  assert.match(fill, /rgb\(255 255 255 \/ 10%\)/);
 });
 
-test("the sign-in dialog footer toggles use the same short rounded control", () => {
-  assert.equal(dialog.match(/after:absolute after:-inset-x-1\.5 after:-inset-y-3\.5/g)?.length, 2);
-  assert.equal(dialog.match(/hover:bg-foreground\/10/g)?.length, 2);
-  assert.doesNotMatch(dialog, /inline-flex min-h-11 items-center rounded-full px-4 font-medium/);
+test("the sign-in dialog footer toggles use the same pattern", () => {
+  assert.equal(dialog.match(/-my-3 inline-flex min-h-11 min-w-11/g)?.length, 2);
+  assert.equal(dialog.match(/hover:before:bg-foreground\/10/g)?.length, 2);
+  assert.equal(dialog.match(/before:inset-y-2\.5 before:-z-10 before:rounded-lg/g)?.length, 2);
+  assert.doesNotMatch(dialog, /rounded-full px-4 font-medium text-foreground underline/);
 });

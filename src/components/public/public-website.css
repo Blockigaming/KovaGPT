@@ -154,31 +154,35 @@
   font-size: 12px;
   margin: 12px 0 0;
 }
-/* The toggle sits inside a sentence, so it must not stretch the text line:
-   a 44px-tall button made hover and text selection 44px tall and square. Keep
-   the visible control the size of its text with rounded corners, and keep the
-   44px touch target in an invisible pseudo-element that adds no height. */
+/* The toggle sits inside a sentence. It stays a real 44px touch target, but
+   negative block margins keep it from stretching the text line, so selecting
+   the sentence highlights one line instead of a 44px band. The rounded hover
+   is painted by a text-sized layer behind the label, not by the 44px box. */
 .public-auth-switch button {
   position: relative;
+  isolation: isolate;
   text-decoration: underline;
   color: #ededed;
-  padding: 2px 6px;
-  margin-block: -2px;
-  min-height: 0;
+  padding: 0 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -13px;
   background: transparent;
   border: 0;
   border-radius: 8px;
 }
-.public-auth-switch button::after {
+.public-auth-switch button::before {
   content: "";
   position: absolute;
-  inset: -14px -6px;
+  inset: 11px 0;
+  z-index: -1;
+  border-radius: 8px;
 }
 .public-sign-in .public-auth-switch button:enabled:hover {
-  background: rgb(255 255 255 / 10%);
+  background: transparent;
 }
-.public-sign-in .public-auth-switch button:focus-visible {
-  outline-offset: 0;
+.public-sign-in .public-auth-switch button:enabled:hover::before {
+  background: rgb(255 255 255 / 10%);
 }
 .public-primary,
 .public-sign-in button.public-primary {
