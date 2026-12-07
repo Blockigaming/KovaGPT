@@ -34,5 +34,6 @@
   --font-ui: "Kova DM Sans", "Kova Website Japanese", "Hiragino Sans", "Yu Gothic", sans-serif;
 }
 [data-public-shell] .public-localized-home:lang(ko) {
-  --font-ui: "Kova DM Sans", "Kova Website Korean", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-ui:
+    "Kova DM Sans", "Kova Website Korean", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
