@@ -31,6 +31,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-fonttools python3-brotli
           /usr/bin/python3 scripts/prepare-public-language-fonts.py
           cat public/fonts/kova-website-languages-provenance.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: verified-language-assets
+          path: |
+            public/fonts/kova-website-japanese.woff2
+            public/fonts/kova-website-korean.woff2
+            public/fonts/OFL-Noto-CJK.txt
+            public/fonts/kova-website-languages-provenance.json
+          if-no-files-found: error
+          retention-days: 14
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Format only candidate files and validate repository formatting
         run: |
@@ -42,7 +52,11 @@ jobs:
           set -euo pipefail
           git reset --soft "$BASE_SHA"
           git rm -f -- .github/workflows/prepare-page-020.yml
-          git add src/components/public/supported-languages.css src/components/public/SupportedLanguages.tsx src/components/public/PublicShell.tsx src/components/public/public-language-fonts.css tests/e2e/public-design-capture.spec.ts docs/public-page-approvals.md .github/workflows/public-design-captures.yml scripts/prepare-public-language-fonts.py public/fonts/kova-website-japanese.woff2 public/fonts/kova-website-korean.woff2 public/fonts/OFL-Noto-CJK.txt public/fonts/kova-website-languages-provenance.json
+          # Keep workflow changes out of the bot-published candidate.
+          # The reviewed workflow can be added later through the repository connector.
+          git restore --source="$BASE_SHA" --staged --worktree -- .github/workflows/public-design-captures.yml
+          git add src/components/public/supported-languages.css src/components/public/SupportedLanguages.tsx src/components/public/PublicShell.tsx src/components/public/public-language-fonts.css tests/e2e/public-design-capture.spec.ts docs/public-page-approvals.md scripts/prepare-public-language-fonts.py public/fonts/kova-website-japanese.woff2 public/fonts/kova-website-korean.woff2 public/fonts/OFL-Noto-CJK.txt public/fonts/kova-website-languages-provenance.json
+          test -z "$(git diff --cached --name-only -- .github/workflows)"
           git diff --cached --check
           git diff --cached --stat
           git config user.name "github-actions[bot]"

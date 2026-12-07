@@ -103,7 +103,10 @@ def main():
                 "bytes": len(result),
                 "codepoints": [f"U+{code:04X}" for code in sorted(covered)],
             })
-        (OUT / "OFL-Noto-CJK.txt").write_bytes(download("notosansjp", "OFL.txt", LICENSE_BLOB))
+        # Verify the original bytes first, then normalize trailing spaces only.
+        license_text = download("notosansjp", "OFL.txt", LICENSE_BLOB).decode("utf-8")
+        license_text = "\n".join(line.rstrip() for line in license_text.splitlines()) + "\n"
+        (OUT / "OFL-Noto-CJK.txt").write_text(license_text, encoding="utf-8")
     (OUT / "kova-website-languages-provenance.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
