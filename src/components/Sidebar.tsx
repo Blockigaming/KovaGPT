@@ -1929,6 +1929,22 @@ export function Sidebar({
               <button
                 ref={expandButtonRef}
                 type="button"
+                onPointerUp={(event) => {
+                  // WebKit can lose the synthesized click during a concurrent
+                  // workspace update. Complete a primary mouse release on the
+                  // actual opener using the explicit, idempotent open action.
+                  // Touch and keyboard retain their native click activation.
+                  if (
+                    !compactOnly &&
+                    onExpand &&
+                    event.pointerType === "mouse" &&
+                    event.isPrimary &&
+                    event.button === 0 &&
+                    event.currentTarget.contains(event.target as Node)
+                  ) {
+                    onExpand();
+                  }
+                }}
                 onClick={(event) => {
                   railKeyboardTriggerRef.current = event.detail === 0 ? event.currentTarget : null;
                   (onExpand ?? onToggle)();
