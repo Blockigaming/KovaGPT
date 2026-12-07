@@ -115,19 +115,27 @@ async function sales<T>(
       ...(body ? { body: JSON.stringify(body) } : {}),
     },
   );
-  const value = await response.json();
-  if (!response.ok)
-    throw new Error(
-      value.error === "enterprise_revision_changed"
-        ? "This request changed. Refresh and try again."
-        : value.error === "enterprise_billing_unavailable" ||
-            value.error === "enterprise_contract_billing_required"
-          ? "Online checkout is unavailable for this quote. Contact Enterprise sales."
-          : Array.isArray(value.fields)
-            ? `Review these fields: ${value.fields.join(", ")}`
-            : "This Enterprise request or action is unavailable.",
-    );
-  return value as T;
+  if (response.ok) return (await response.json()) as T;
+
+  const value = await response.json().catch(() => null);
+  const code = value?.error;
+  if (response.status === 401)
+    throw new Error("Your sign-in session has expired. Sign in again to continue.");
+  if (code === "forbidden" || code === "enterprise_sales_forbidden")
+    throw new Error("This account does not have administrator access to Enterprise sales.");
+  if (code === "diagnostics_unavailable")
+    throw new Error("Administrator access is not configured on this deployment.");
+  if (code === "Authentication is temporarily unavailable.")
+    throw new Error("Authentication is temporarily unavailable. Please try again.");
+  if (code === "enterprise_sales_unavailable")
+    throw new Error("The Enterprise sales service could not load this request. Please try again.");
+  if (code === "enterprise_revision_changed")
+    throw new Error("This request changed. Refresh and try again.");
+  if (code === "enterprise_billing_unavailable" || code === "enterprise_contract_billing_required")
+    throw new Error("Online checkout is unavailable for this quote. Contact Enterprise sales.");
+  if (Array.isArray(value?.fields))
+    throw new Error(`Review these fields: ${value.fields.join(", ")}`);
+  throw new Error(`This Enterprise request or action is unavailable (HTTP ${response.status}).`);
 }
 function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
