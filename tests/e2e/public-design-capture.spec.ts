@@ -173,8 +173,8 @@ async function openReviewedPage(page: Page, route: string) {
   await expect(page).toHaveURL(new RegExp(route + "$"));
   await waitForKovaHydration(page);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-  // Vite may reload after discovering a dependency on the first visit.
-  // A one-off evaluation can race that navigation; wait for a stable document.
+  // Capture the settled built document, including loaded fonts, rather than
+  // collecting an intermediate frame during route navigation.
   await expect
     .poll(async () => {
       try {
@@ -1132,9 +1132,9 @@ for (const route of interactionRoutes) {
   }
 }
 
-// The guest landing module is lazy-loaded by AppAccountGate. Delay delivery of
-// that actual module in a fresh context, not the production UI or account
-// result, so the loading surface stays mounted throughout its capture.
+// The guest landing module is lazy-loaded by AppAccountGate. Delay the actual
+// built browser chunk after the source page has settled, not the production UI
+// or account result. This avoids development-server dependency reloads.
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
@@ -1157,14 +1157,14 @@ for (const theme of ["light", "dark"] as const) {
       try {
         const page = await context.newPage();
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/contact-support");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         let requested = false;
-        await page.route("**/AccountWelcome.tsx*", async (route) => {
+        await page.route(/\/assets\/AccountWelcome-[^/?]+\.js(?:\?|$)/, async (route) => {
           requested = true;
           await heldModule;
           await route.continue();
         });
-        await openReviewedPage(page, "/contact-support");
-        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         await page.locator(".kova-public-header .kova-public-launch").click();
         await expect.poll(() => new URL(page.url()).pathname).toBe("/");
         await expect.poll(() => requested, { timeout: 30_000 }).toBe(true);
@@ -1382,7 +1382,7 @@ for (const theme of ["light", "dark"] as const) {
         await openReviewedPage(page, "/legal");
         let requested = false;
         await page.route(
-          /\/(?:routes\/contact-support\.tsx\?.*tsr-split|lib\/help-center-data\.ts(?:\?|$))/,
+          /\/assets\/(?:contact-support|help-center-data)-[^/?]+\.js(?:\?|$)/,
           async (route) => {
             requested = true;
             await gate;
