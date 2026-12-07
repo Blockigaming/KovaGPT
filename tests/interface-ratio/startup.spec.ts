@@ -46,12 +46,23 @@ test("an in-flight analytics batch does not disrupt a narrow phone reload", asyn
       return originalFetch(input, init);
     };
   }, `/_serverFn/${analyticsId}`);
-  const batch = page.waitForRequest(analyticsRoute);
+  const historyResponse = () =>
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/chat/history");
   try {
-    await page.goto("/");
-    await batch;
-    await page.reload({ waitUntil: "load" });
+    // Leave the analytics batch pending, but finish the fixture's initial
+    // history response before tearing down the old document in WebKit.
+    const [history] = await Promise.all([
+      historyResponse(),
+      page.waitForRequest(analyticsRoute),
+      page.goto("/"),
+    ]);
+    expect(await history.finished()).toBeNull();
+    const [reloadedHistory] = await Promise.all([
+      historyResponse(),
+      page.reload({ waitUntil: "load" }),
+    ]);
     releaseBatch();
+    expect(await reloadedHistory.finished()).toBeNull();
     await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
     expect(await page.evaluate(() => sessionStorage.getItem("analytics-keepalive"))).toBe("true");
     expect(errors).toEqual([]);
