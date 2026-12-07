@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           git reset --soft "$BASE_SHA"
-          git rm .github/workflows/prepare-page-020.yml
+          git rm -f -- .github/workflows/prepare-page-020.yml
           git add src/components/public/supported-languages.css src/components/public/SupportedLanguages.tsx src/components/public/PublicShell.tsx src/components/public/public-language-fonts.css tests/e2e/public-design-capture.spec.ts docs/public-page-approvals.md .github/workflows/public-design-captures.yml scripts/prepare-public-language-fonts.py public/fonts/kova-website-japanese.woff2 public/fonts/kova-website-korean.woff2 public/fonts/OFL-Noto-CJK.txt public/fonts/kova-website-languages-provenance.json
           git diff --cached --check
           git diff --cached --stat
