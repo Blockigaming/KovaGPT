@@ -1,0 +1,29 @@
+/* Small, licensed subsets of the authored Japanese and Korean website copy.
+   These assets are local; no font CDN or external runtime request is needed. */
+@font-face {
+  font-family: "Kova Website Japanese";
+  src: url("/fonts/kova-website-japanese.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kova Website Korean";
+  src: url("/fonts/kova-website-korean.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+.lang-main
+  :is(.lang-native, .lang-art, .lang-art span, #lang-localized, #lang-localized *):lang(ja),
+.public-localized-home:lang(ja),
+.public-localized-home:lang(ja) :is(h1, p, a) {
+  font-family: "Kova DM Sans", "Kova Website Japanese", "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+.lang-main
+  :is(.lang-native, .lang-art, .lang-art span, #lang-localized, #lang-localized *):lang(ko),
+.public-localized-home:lang(ko),
+.public-localized-home:lang(ko) :is(h1, p, a) {
+  font-family:
+    "Kova DM Sans", "Kova Website Korean", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}

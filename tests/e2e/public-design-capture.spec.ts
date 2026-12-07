@@ -4648,18 +4648,21 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
+    [320, 720],
   ] as const) {
     test("Page 020 website language directory " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(240_000);
       const folder = "artifacts/public-design/page-020/" + theme + "-" + width;
-      await mkdir(folder, { recursive: true });
+      await mkdir(folder + "/destinations", { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
       });
       try {
         const page = await context.newPage();
@@ -4669,35 +4672,113 @@ for (const theme of ["light", "dark"] as const) {
         const search = main.getByRole("searchbox", { name: "Search languages" });
         const choices = main.locator(".lang-option");
         const localized = main.locator("#lang-localized");
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
+        const capture = async (name: string) => {
+          await page.evaluate(() => document.fonts.ready);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width + 1);
+          await captureFullPage(page, { path: folder + "/" + name + ".png" });
+        };
+        const assertFont = async (target: Locator, code: string) => {
+          const family = code === "ja" ? "Kova Website Japanese" : "Kova Website Korean";
+          const loaded = await target.evaluate(async (node, font) => {
+            const text = node.textContent ?? "";
+            const faces = await document.fonts.load('500 24px "' + font + '"', text);
+            await document.fonts.ready;
+            return {
+              family: getComputedStyle(node).fontFamily,
+              loaded: faces.some((face) => face.status === "loaded"),
+            };
+          }, family);
+          expect(loaded.family).toContain(family);
+          expect(loaded.loaded).toBe(true);
+        };
+        const assertBorderless = async (choice: Locator) => {
+          await expect(choice).toHaveAttribute("aria-pressed", "true");
+          await expect(choice).toHaveCSS("border-radius", "999px");
+          await expect(choice).toHaveCSS("outline-style", "none");
+          await expect(choice).toHaveCSS("box-shadow", "none");
+          await expect(choice).toHaveCSS("border-top-width", "0px");
+          await expect(main.locator('.lang-option[aria-pressed="true"]')).toHaveCount(1);
+        };
         await expect(choices).toHaveCount(8);
         await expect(main.getByRole("status")).toHaveText("8 languages");
         const paths = ["/", "/es-ES", "/fr-FR", "/de-DE", "/pt-BR", "/ja-JP", "/ko-KR", "/ar"];
         const codes = ["en", "es", "fr", "de", "pt-BR", "ja", "ko", "ar"];
         for (const [index, code] of codes.entries()) {
           const choice = choices.nth(index);
-          await choice.focus();
-          await choice.press("Enter");
-          await expect(choice).toHaveAttribute("aria-pressed", "true");
-          await expect(choice).toHaveCSS("border-radius", "999px");
+          await activate(choice);
+          await assertBorderless(choice);
           await expect(localized).toHaveAttribute("lang", code);
           await expect(localized).toHaveAttribute("dir", code === "ar" ? "rtl" : "ltr");
           await expect(localized.getByRole("link")).toHaveAttribute("href", paths[index]);
-          await captureFullPage(page, { path: folder + "/" + code + ".png" });
+          if (code === "ja" || code === "ko") {
+            await assertFont(choice.locator(".lang-native"), code);
+            await assertFont(main.locator(".lang-art span"), code);
+            await assertFont(localized.getByRole("heading"), code);
+            await assertFont(localized.locator("p"), code);
+            await assertFont(localized.getByRole("link"), code);
+          }
+          await capture(code);
+          await search.focus();
+          for (let step = 0; step <= index; step++) await page.keyboard.press("Tab");
+          await expect(choice).toBeFocused();
+          await choice.press("Enter");
+          await assertBorderless(choice);
+          await expect(choice.locator("span").first()).toHaveCSS(
+            "text-decoration-line",
+            "underline",
+          );
+          await capture(code + "-keyboard");
         }
         await search.fill("japanese");
         await expect(choices).toHaveCount(1);
+        await capture("search");
         await search.press("ArrowDown");
         await expect(choices.first()).toBeFocused();
         await choices.first().press("Enter");
         await expect(localized).toHaveAttribute("lang", "ja");
         await search.fill("no-such-language-123");
         await expect(main.getByRole("heading", { name: "No matching languages" })).toBeVisible();
+        await capture("empty");
+        await activate(main.locator(".lang-empty button"));
+        await expect(choices).toHaveCount(8);
+        await search.fill("Español");
+        await expect(choices).toHaveCount(1);
+        await activate(main.getByRole("button", { name: "Clear search" }));
+        await expect(choices).toHaveCount(8);
+        await search.fill("no-such-language-123");
         await search.press("Escape");
         await expect(choices).toHaveCount(8);
         await expect(search).toBeFocused();
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(scrollWidth).toBeLessThanOrEqual(width + 1);
         await assertPublicFooter(page);
+        await capture("cleared");
+        for (const [index, code] of codes.entries()) {
+          await openReviewedPage(page, "/resources/supported-languages");
+          await activate(choices.nth(index));
+          const link = localized.getByRole("link");
+          await expect(link).toHaveAttribute("href", paths[index]);
+          const title = await localized.getByRole("heading").innerText();
+          await activate(link);
+          await expect.poll(() => new URL(page.url()).pathname).toBe(paths[index]);
+          await waitForKovaHydration(page);
+          const destination = page.getByRole("main").getByRole("heading", { level: 1 });
+          await expect(destination).toBeVisible();
+          if (code !== "en") await expect(destination).toHaveText(title);
+          if (code === "ja" || code === "ko") await assertFont(destination, code);
+          await capture("destinations/" + code);
+        }
+        for (const href of ["/resources/faq", "/use-cases", "/contact-support"]) {
+          await openReviewedPage(page, "/resources/supported-languages");
+          await activate(main.locator('.lang-info a[href="' + href + '"]'));
+          await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await capture("destinations/" + href.slice(1).replaceAll("/", "-"));
+        }
       } finally {
         await context.close();
       }

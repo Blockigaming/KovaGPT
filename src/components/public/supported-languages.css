@@ -170,6 +170,7 @@
   gap: 4px;
 }
 .lang-main .lang-option {
+  --kova-keyboard-outline: none;
   width: 100%;
   display: flex;
   align-items: center;
@@ -183,6 +184,15 @@
 }
 .lang-main .lang-option:hover {
   background: var(--lang-surface);
+}
+.lang-main .lang-option:focus {
+  outline: none;
+  box-shadow: none;
+}
+.lang-main .lang-option:focus-visible > span:first-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 .lang-main .lang-option[aria-pressed="true"] {
   background: var(--lang-selected);

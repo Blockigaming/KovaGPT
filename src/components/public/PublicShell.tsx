@@ -1,4 +1,5 @@
 import "./public-foundation.css";
+import "./public-language-fonts.css";
 import "./spec400-public.css";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
