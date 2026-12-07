@@ -4721,7 +4721,9 @@ for (const theme of ["light", "dark"] as const) {
             await assertFont(localized.getByRole("link"), code);
           }
           await capture(code);
-          await choice.focus();
+          await search.focus();
+          for (let step = 0; step <= index; step++) await page.keyboard.press("Tab");
+          await expect(choice).toBeFocused();
           await choice.press("Enter");
           await assertBorderless(choice);
           await expect(choice.locator("span").first()).toHaveCSS(
