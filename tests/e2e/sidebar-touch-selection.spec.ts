@@ -153,11 +153,13 @@ test("the 1024px rail opens on the first native activation", async ({ page }) =>
   await expand.click();
   await expect(sidebar).toHaveAttribute("data-state", "open");
   const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
-  await collapse.click();
-  await expect(sidebar).toHaveAttribute("data-state", "closed");
-  await expand.press("Enter");
-  await expect(sidebar).toHaveAttribute("data-state", "open");
-  await expect(collapse).toBeFocused();
+  for (let index = 0; index < 3; index++) {
+    await collapse.click();
+    await expect(sidebar).toHaveAttribute("data-state", "closed");
+    await expand.press("Enter");
+    await expect(sidebar).toHaveAttribute("data-state", "open");
+    await expect(collapse).toBeFocused();
+  }
 });
 
 test("search takes keyboard focus before the next animation frame", async ({ page }) => {

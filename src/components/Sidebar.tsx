@@ -97,6 +97,7 @@ import {
 } from "@/lib/sidebar-layout.mjs";
 import "@/styles/sidebar-personalization.css";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
+import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 import { isClearSidebarSwipe } from "@/lib/sidebar-swipe.mjs";
 
 const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
@@ -264,6 +265,7 @@ export function Sidebar({
   const { tier, status: tierStatus } = useTier();
   const drawerRef = useRef<HTMLElement | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const railKeyboardTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const navigationOwnsFocusRef = useRef(false);
   const renameDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -388,6 +390,16 @@ export function Sidebar({
     "--sidebar-expanded": `${layout.width}px`,
   } as React.CSSProperties;
   const collapsed = !open;
+  useLayoutEffect(() => {
+    const trigger = railKeyboardTriggerRef.current;
+    railKeyboardTriggerRef.current = null;
+    if (!open || !trigger || navigationCovered || compactOnly || isMobileViewport()) return;
+    return focusReopenedSidebar(
+      trigger,
+      () =>
+        drawerRef.current?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]') ?? null,
+    );
+  }, [open, navigationCovered, compactOnly, pathname]);
   const chatActionContext = `${user?.id ?? ""}:${isLoaded}:${isSignedIn}:${pathname}:${open}`;
   const chatActionContextRef = useRef(chatActionContext);
   chatActionContextRef.current = chatActionContext;
@@ -1918,14 +1930,8 @@ export function Sidebar({
                 ref={expandButtonRef}
                 type="button"
                 onClick={(event) => {
-                  const keyboardActivated = event.detail === 0;
+                  railKeyboardTriggerRef.current = event.detail === 0 ? event.currentTarget : null;
                   (onExpand ?? onToggle)();
-                  if (!keyboardActivated) return;
-                  requestAnimationFrame(() =>
-                    drawerRef.current
-                      ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
-                      ?.focus({ preventScroll: true }),
-                  );
                 }}
                 className="kova-rail-button kova-sidebar-toggle"
                 aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}

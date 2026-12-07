@@ -85,6 +85,7 @@ function fixture(options = {}) {
     onOpenHelp: () => calls.push(["help"]),
     setLogoutConfirmOpen: (next) => calls.push(["logout", next]),
     expandButtonRef: { current: null },
+    railKeyboardTriggerRef: { current: null },
     drawerRef: { current: null },
     onNew: () => calls.push(["new"]),
     onToggle: () => calls.push(["toggle"]),
@@ -460,4 +461,14 @@ test("collapsed rail explicitly opens rather than toggling a restored sidebar cl
   f.find("Expand sidebar").props.onClick({ detail: 1 });
   assert.equal(expansions, 1);
   assert.equal(open, true);
+});
+
+test("keyboard rail activation records the trigger for the committed sidebar focus handoff", () => {
+  const trigger = {};
+  const f = fixture();
+  f.find("Expand sidebar").props.onClick({ detail: 0, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, trigger);
+  assert.deepEqual(f.calls, [["toggle"]]);
+  f.find("Expand sidebar").props.onClick({ detail: 1, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, null);
 });

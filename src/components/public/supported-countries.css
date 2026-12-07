@@ -175,6 +175,8 @@
   align-content: start;
 }
 .countries-main .country-option {
+  /* Override the shared important focus rule only for this picker. */
+  --kova-keyboard-outline: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
