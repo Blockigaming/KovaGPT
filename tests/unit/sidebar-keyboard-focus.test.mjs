@@ -65,10 +65,9 @@ function fixture() {
     },
     getComputedStyle: () => ({ visibility: visible ? "visible" : "hidden" }),
   };
-  const focusReopenedSidebar = new Function(
-    ...Object.keys(dependencies),
-    compiled,
-  )(...Object.values(dependencies));
+  const focusReopenedSidebar = new Function(...Object.keys(dependencies), compiled)(
+    ...Object.values(dependencies),
+  );
   const cancel = focusReopenedSidebar(trigger, () => target);
   return {
     document,
