@@ -29,7 +29,8 @@ export function focusReopenedSidebar(
     frame = null;
     if (cancelled) return;
     const active = document.activeElement;
-    if ((!neutral(active) && active !== trigger) || performance.now() >= deadline || attempts >= 60) {
+    const expired = performance.now() >= deadline || attempts >= 60;
+    if (expired || (!neutral(active) && active !== trigger)) {
       cancel();
       return;
     }
