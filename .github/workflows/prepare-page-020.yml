@@ -1,0 +1,73 @@
+name: Prepare Page 020 language correction
+on:
+  push:
+    branches: [prepare-language-review-9fe63cb]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BASE_SHA: 9fe63cb56f609c019c73b32a4132b2459e04f374
+      KOVA_BROWSER_PREVIEW: node
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install subset tooling and generate verified licensed local fonts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends python3-fonttools python3-brotli
+          /usr/bin/python3 scripts/prepare-public-language-fonts.py
+          cat public/fonts/kova-website-languages-provenance.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Format only candidate files and validate repository formatting
+        run: |
+          set -euo pipefail
+          npx prettier --write src/components/public/supported-languages.css src/components/public/SupportedLanguages.tsx src/components/public/PublicShell.tsx src/components/public/public-language-fonts.css tests/e2e/public-design-capture.spec.ts docs/public-page-approvals.md .github/workflows/public-design-captures.yml public/fonts/kova-website-languages-provenance.json
+          npm run format:check
+      - name: Assemble exact candidate without preparation workflow
+        run: |
+          set -euo pipefail
+          git reset --soft "$BASE_SHA"
+          git rm .github/workflows/prepare-page-020.yml
+          git add src/components/public/supported-languages.css src/components/public/SupportedLanguages.tsx src/components/public/PublicShell.tsx src/components/public/public-language-fonts.css tests/e2e/public-design-capture.spec.ts docs/public-page-approvals.md .github/workflows/public-design-captures.yml scripts/prepare-public-language-fonts.py public/fonts/kova-website-japanese.woff2 public/fonts/kova-website-korean.woff2 public/fonts/OFL-Noto-CJK.txt public/fonts/kova-website-languages-provenance.json
+          git diff --cached --check
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fix language selection and render authored Japanese and Korean website copy"
+          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          echo "KOVA_BUILD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Publish isolated candidate commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git push origin HEAD:refs/heads/language-candidate-9fe63cb
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Verify and capture the actual corrected candidate
+        run: npx playwright test --config playwright.public-design.config.ts --grep "Page 020" --workers=2
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: prepared-language-review
+          path: artifacts/public-design/page-020
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: prepared-language-review-failure
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14

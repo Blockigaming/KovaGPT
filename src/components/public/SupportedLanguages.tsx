@@ -107,7 +107,7 @@ export function SupportedLanguages() {
               <span>Website preview</span>
               <span id="lang-preview-name">{item.name}</span>
             </div>
-            <div className="lang-art" aria-hidden="true">
+            <div className="lang-art" lang={item.code} aria-hidden="true">
               <span>{item.glyph}</span>
             </div>
             <div id="lang-localized" lang={item.code} dir={item.direction} aria-live="polite">
