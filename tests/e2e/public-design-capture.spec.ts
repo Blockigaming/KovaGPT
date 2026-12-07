@@ -3912,9 +3912,7 @@ for (const theme of ["light", "dark"] as const) {
         await assertLearnCategoryCounts(filters);
         await assertLearnArtwork(cards, initialCount);
         await assertLearnInitialMix(cards, width);
-        await expect(main.locator(".count")).toHaveText(
-          `Showing ${initialCount} of 18 use cases`,
-        );
+        await expect(main.locator(".count")).toHaveText(`Showing ${initialCount} of 18 use cases`);
         const directory = (await main.locator("#directory").boundingBox())!;
         const demo = (await main.locator(".demo").boundingBox())!;
         expect(directory.y + directory.height).toBeLessThan(demo.y);
@@ -4056,7 +4054,10 @@ for (const theme of ["light", "dark"] as const) {
 // Resize the live directory across both column breakpoints. Expansion and
 // search state must survive, and the count must always match the visible cards.
 test("Page 016 live responsive card limit", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 768, height: 1024 } });
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4189",
+    viewport: { width: 768, height: 1024 },
+  });
   try {
     const page = await context.newPage();
     await openReviewedPage(page, "/use-cases");
@@ -4075,6 +4076,15 @@ test("Page 016 live responsive card limit", async ({ browser }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await expect(cards).toHaveCount(18);
     await main.getByRole("button", { name: "Show less", exact: true }).click();
+    await expect(cards).toHaveCount(8);
+    const search = main.getByRole("textbox", { name: "Search use cases" });
+    await search.fill("coding");
+    await page.setViewportSize({ width: 1024, height: 1024 });
+    await expect(search).toHaveValue("coding");
+    await expect(cards).toHaveCount(1);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(cards).toHaveCount(1);
+    await main.getByRole("button", { name: "Clear search", exact: true }).click();
     await expect(cards).toHaveCount(8);
   } finally {
     await context.close();
@@ -4132,18 +4142,21 @@ for (const theme of ["light", "dark"] as const) {
           await activate(main.getByRole("button", { name: "Show all", exact: true }));
           const cards = main.locator(".use-card");
           await expect(cards).toHaveCount(18);
-          await expect
-            .poll(() => cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
-            .toEqual([...learnDestinations]);
-          await activate(cards.locator("xpath=self::a[@href='" + route + "']"));
+          const links = await cards.evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("href")),
+          );
+          expect(links).toEqual([...learnDestinations]);
+          await activate(main.locator('.use-card[href="' + route + '"]'));
           await expect.poll(() => new URL(page.url()).pathname).toBe(route);
           await waitForKovaHydration(page);
+          await expect(page.locator("main.learn-review")).toHaveCount(0);
           const title = main.getByRole("heading", { level: 1 });
           await expect(title).toBeVisible();
           await expect(title).not.toHaveText(/not found|page unavailable/i);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           await page.evaluate(() => document.fonts.ready);
-          const slug = String(index + 1).padStart(2, "0") + "-" + route.slice(1).replaceAll("/", "-");
+          const number = String(index + 1).padStart(2, "0");
+          const slug = number + "-" + route.slice(1).replaceAll("/", "-");
           const evidence = { route, title: await title.innerText(), files: [] as string[] };
           const capture = async (state: string) => {
             const file = slug + "-" + state + ".png";
@@ -4153,8 +4166,8 @@ for (const theme of ["light", "dark"] as const) {
           await capture("default");
           for (const [detailIndex, detail] of (await main.locator("details").all()).entries()) {
             const summary = detail.locator(":scope > summary");
-            if (!(await summary.isVisible()) || (await detail.getAttribute("open")) !== null)
-              continue;
+            if (!(await summary.isVisible())) continue;
+            if ((await detail.getAttribute("open")) !== null) continue;
             await activate(summary);
             await expect(detail).toHaveAttribute("open", "");
             await capture("expanded-" + (detailIndex + 1));
@@ -4182,6 +4195,7 @@ for (const theme of ["light", "dark"] as const) {
           );
           await activate(main.locator(".example-link"));
           await expect.poll(() => new URL(page.url()).pathname).toBe(route);
+          await expect(page.locator("main.learn-review")).toHaveCount(0);
           await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
         }
         await expect(manifest).toHaveLength(18);
