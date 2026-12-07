@@ -273,7 +273,14 @@ function KovaGPT() {
     principal: string | null;
     items: Conversation[];
   }>({ principal: null, items: [] });
-  const principalReady = isLoaded && conversationState.principal === storagePrincipal;
+  // History sync may publish a principal before account initialization commits.
+  // Only accept input after both local workspace initialization and history
+  // identity agree with the current authenticated principal.
+  const [initializedPrincipal, setInitializedPrincipal] = useState<string | null>(null);
+  const principalReady =
+    isLoaded &&
+    initializedPrincipal === storagePrincipal &&
+    conversationState.principal === storagePrincipal;
   const historyReady = canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : EMPTY_CONVERSATIONS;
   const setConversations = useCallback(
@@ -912,11 +919,13 @@ function KovaGPT() {
     scheduleResultFocus(origin, "conversation", null);
   };
 
-  // Load (or reload) settings whenever the signed-in user changes so each
-  // account gets its own personalization, behavior, appearance, etc.
-  useEffect(() => {
+  // Initialize the account and reset the outgoing draft before the browser
+  // can deliver input to the newly enabled composer or sidebar. A passive
+  // reset can otherwise race the first native interaction on startup.
+  useLayoutEffect(() => {
     readingPositionsRef.current = new Map();
     if (!isLoaded) {
+      setInitializedPrincipal(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
       setConversationState({ principal: null, items: [] });
@@ -977,6 +986,7 @@ function KovaGPT() {
     } catch {
       /* ignore */
     }
+    setInitializedPrincipal(storagePrincipal);
   }, [
     isLoaded,
     userKey,
@@ -3302,7 +3312,7 @@ function KovaGPT() {
   const showSidebar = sidebarOpen && !(sidebarIsDrawer && settingsOpen);
   return (
     <div
-      data-sidebar-ready={sidebarReady && isLoaded}
+      data-sidebar-ready={sidebarReady && principalReady}
       data-compact-chat-home={showEmptyChat || undefined}
       className="kova-assistant flex h-screen w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
