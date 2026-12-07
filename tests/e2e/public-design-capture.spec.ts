@@ -4212,7 +4212,12 @@ for (const theme of ["light", "dark"] as const) {
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           const number = String(index + 1).padStart(2, "0");
           const slug = number + "-" + route.slice(1).replaceAll("/", "-");
-          const evidence = { route, title: await title.innerText(), readyMs, files: [] as string[] };
+          const evidence = {
+            route,
+            title: await title.innerText(),
+            readyMs,
+            files: [] as string[],
+          };
           const capture = async (state: string) => {
             const file = slug + "-" + state + ".png";
             await captureFullPage(page, { path: folder + "/" + file });
