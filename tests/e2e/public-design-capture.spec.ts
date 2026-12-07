@@ -4477,19 +4477,22 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
+    [320, 720],
   ] as const) {
     test("Page 018 searchable FAQ " + theme + " " + width, async ({ browser }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(480_000);
       const folder = "artifacts/public-design/page-018/" + theme + "-" + width;
-      await mkdir(folder, { recursive: true });
+      await mkdir(folder + "/answers", { recursive: true });
+      await mkdir(folder + "/destinations", { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
       });
       try {
         const page = await context.newPage();
@@ -4502,7 +4505,7 @@ for (const theme of ["light", "dark"] as const) {
         const expand = main.getByRole("button", { name: "Expand all" });
         const collapse = main.getByRole("button", { name: "Collapse all" });
         const count = main.getByRole("status");
-        const activate = (target: Locator) => (width === 390 ? target.tap() : target.click());
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
         const capture = async (name: string) => {
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth).toBeLessThanOrEqual(width + 1);
@@ -4513,13 +4516,17 @@ for (const theme of ["light", "dark"] as const) {
         await expect(collapse).toBeDisabled();
         await expect(topics.locator('[aria-pressed="true"]')).toHaveCSS("border-radius", "999px");
         await capture("collapsed");
-        for (const row of await rows.all()) {
+        for (const [index, row] of (await rows.all()).entries()) {
           const summary = row.locator("summary");
           const answer = row.locator(".kova-faq-answer");
           await summary.focus();
           await summary.press("Enter");
           await expect(answer).toBeVisible();
           await expect(answer.getByRole("link")).toHaveAttribute("href", /^\//);
+          await row.screenshot({
+            path: folder + "/answers/" + String(index + 1).padStart(2, "0") + ".png",
+            animations: "disabled",
+          });
           await activate(summary);
           await expect(answer).toBeHidden();
         }
@@ -4532,6 +4539,7 @@ for (const theme of ["light", "dark"] as const) {
         await capture("all-expanded");
         await activate(collapse);
         await expect(main.locator("details[open]")).toHaveCount(0);
+        await capture("all-collapsed");
         for (const [index, expected] of [23, 5, 5, 5, 4, 4].entries()) {
           await activate(topics.getByRole("button").nth(index));
           await expect(rows).toHaveCount(expected);
@@ -4543,6 +4551,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(rows).toHaveCount(1);
         await expect(count).toHaveText("1 question");
         await capture("search");
+        await activate(rows.first().locator("summary"));
+        await capture("search-expanded");
+        await activate(rows.first().locator("summary"));
         await search.fill("no-such-question-123");
         await expect(rows).toHaveCount(0);
         await expect(expand).toBeDisabled();
@@ -4556,7 +4567,57 @@ for (const theme of ["light", "dark"] as const) {
         await activate(main.getByRole("button", { name: "Clear search" }));
         await expect(rows).toHaveCount(23);
         await expect(search).toBeFocused();
-        await assertPublicFooter(page);
+        await capture("search-cleared");
+        await search.fill("cancel");
+        await search.press("Escape");
+        await expect(search).toHaveValue("");
+        await expect(rows).toHaveCount(23);
+        await capture("escape-cleared");
+        const footer = await assertPublicFooter(page);
+        await footer.screenshot({ path: folder + "/footer.png" });
+        for (const group of await footer.getByRole("button").all()) {
+          if (!(await group.isVisible())) continue;
+          const name = (await group.innerText()).trim().toLowerCase().replaceAll(" ", "-");
+          await activate(group);
+          await expect(group).toHaveAttribute("aria-expanded", "true");
+          await footer.screenshot({ path: folder + "/footer-" + name + "-expanded.png" });
+          await activate(group);
+          await expect(group).toHaveAttribute("aria-expanded", "false");
+        }
+        const visited = new Set<string>();
+        const manifest: { question: string; href: string; title: string }[] = [];
+        for (let index = 0; index < 23; index++) {
+          await openReviewedPage(page, "/resources/faq");
+          const row = rows.nth(index);
+          const question = await row.locator("summary").innerText();
+          await activate(row.locator("summary"));
+          const link = row.locator(".kova-faq-answer a");
+          const href = (await link.getAttribute("href"))!;
+          const url = new URL(href, page.url()).href;
+          await activate(link);
+          await expect(page).toHaveURL(url);
+          await waitForKovaHydration(page);
+          const title = page.getByRole("main").getByRole("heading", { level: 1 });
+          await expect(title).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          manifest.push({ question, href, title: await title.innerText() });
+          if (!visited.has(href)) {
+            const slug = href.slice(1).replaceAll("/", "-").replaceAll("#", "-");
+            await captureFullPage(page, { path: folder + "/destinations/" + slug + ".png" });
+            visited.add(href);
+          }
+          await writeFile(folder + "/destinations/manifest.json", JSON.stringify(manifest, null, 2));
+        }
+        for (const label of ["Help Center", "Contact support"]) {
+          await openReviewedPage(page, "/resources/faq");
+          const link = main.locator(".kova-faq-actions").getByRole("link", { name: label });
+          const href = (await link.getAttribute("href"))!;
+          const url = new URL(href, page.url()).href;
+          await activate(link);
+          await expect(page).toHaveURL(url);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+        }
       } finally {
         await context.close();
       }
