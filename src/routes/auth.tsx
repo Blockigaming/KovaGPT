@@ -31,6 +31,8 @@ import { useAuthProviders } from "@/hooks/useAuthProviders";
 import githubLogo from "@/assets/plugins/github.svg";
 import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-redirect.mjs";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
+import { BREACHED_PASSWORD_MESSAGE } from "@/lib/breached-password.mjs";
+import { checkPasswordAgainstBreaches } from "@/lib/breached-password-client";
 
 type AuthSearch = {
   email?: string;
@@ -271,6 +273,13 @@ function AuthPage() {
     const feedbackRevision = authFeedbackRef.current.revision;
     const normalizedEmail = email.trim().toLowerCase();
     try {
+      if (isSignUp) {
+        const breach = await checkPasswordAgainstBreaches(password);
+        if (breach.status === "breached") {
+          showAuthError(BREACHED_PASSWORD_MESSAGE, feedbackRevision, "password");
+          return;
+        }
+      }
       if (useKovaAuth) {
         const response = await kovaPublicAuthJson(
           isSignUp ? "/api/auth/signup" : "/api/auth/login",

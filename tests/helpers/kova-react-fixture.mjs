@@ -92,6 +92,14 @@ export function reactFixture(path, select, options = {}) {
         error: (m) => messages.push(["error", m]),
       },
     },
+    // Password screens check new passwords against known breaches; default to clear.
+    "@/lib/breached-password.mjs": {
+      BREACHED_PASSWORD_MESSAGE:
+        "This password has appeared in a known data breach. Please choose a different one.",
+    },
+    "@/lib/breached-password-client": {
+      checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
+    },
     ...options.modules,
   };
   const compiled = ts.transpileModule(
