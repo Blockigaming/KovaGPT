@@ -79,6 +79,14 @@ export function rememberPostAuthRedirect() {
   }
 }
 
+export function getOAuthReturnRedirectUri(): string {
+  const next = peekPostAuthRedirect();
+  if (next === "/") return getOAuthRedirectUri();
+  const callback = new URL(getOAuthRedirectUri());
+  callback.searchParams.set(POST_AUTH_REDIRECT_PARAM, next);
+  return callback.toString();
+}
+
 export function getEmailAuthRedirectUri(): string {
   const callback = new URL(getOAuthRedirectUri());
   const baseOrigin = typeof window === "undefined" ? callback.origin : window.location.origin;

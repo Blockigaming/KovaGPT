@@ -13,7 +13,7 @@ import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   getEmailAuthRedirectUri,
-  getOAuthRedirectUri,
+  getOAuthReturnRedirectUri,
   rememberPostAuthRedirect,
 } from "@/lib/oauth-session";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
@@ -183,7 +183,7 @@ export function AuthDialog({
       const { data, error } = await context.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: getOAuthRedirectUri(),
+          redirectTo: getOAuthReturnRedirectUri(),
           skipBrowserRedirect: true,
         },
       });
@@ -217,7 +217,7 @@ export function AuthDialog({
       rememberPostAuthRedirect();
       const { data, error } = await context.auth.signInWithOAuth({
         provider: "github",
-        options: { redirectTo: getOAuthRedirectUri(), skipBrowserRedirect: true },
+        options: { redirectTo: getOAuthReturnRedirectUri(), skipBrowserRedirect: true },
       });
       context.assertCurrent();
       if (error) throw error;
