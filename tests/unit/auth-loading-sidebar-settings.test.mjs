@@ -30,9 +30,13 @@ test("unresolved account state renders a neutral shell on home and protected rou
   pathname = "/library";
   const library = AppAccountGate({ children: "account-page" });
   assert.equal(library.props.fallback.type.name, "SessionLoading");
-  pathname = "/about";
-  status = { isLoaded: false, isSignedIn: false };
-  assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+  for (const path of ["/about", "/code-helper", "/research-assistant"]) {
+    pathname = path;
+    status = { isLoaded: false, isSignedIn: false };
+    assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+    status = { isLoaded: true, isSignedIn: false };
+    assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+  }
 });
 test("settings block every sidebar setter without overwriting the saved preference", () => {
   const hooks = createHookHarness(),

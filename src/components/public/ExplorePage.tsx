@@ -409,7 +409,7 @@ export function ExplorePage() {
           </p>
           <div className="cards" id="learn-use-case-cards">
             {visibleCards.map(([title, group, summary, path, icon]) => (
-              <Link className="use-card" key={path} to={path as never}>
+              <Link className="use-card" key={path} to={path as never} preload="intent">
                 <div className="card-art" aria-hidden="true">
                   <img
                     src={"/artwork/learn-card-" + icon + ".svg"}
@@ -529,7 +529,7 @@ export function ExplorePage() {
                   </li>
                 ))}
               </ol>
-              <Link className="example-link" to={example.path as never}>
+              <Link className="example-link" to={example.path as never} preload="intent">
                 {example.link} <span aria-hidden="true">↗</span>
               </Link>
             </article>

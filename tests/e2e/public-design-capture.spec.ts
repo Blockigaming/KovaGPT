@@ -4115,6 +4115,58 @@ const learnDestinations = [
   "/ai-image-generator",
 ] as const;
 
+// Assert the actual destination, not merely the requested URL or any heading.
+// In particular the signed-out account landing page is not an article.
+const learnDestinationTitles: Record<(typeof learnDestinations)[number], string> = {
+  "/ai-writer": "Draft and revise writing with KovaGPT",
+  "/use-cases/students": "KovaGPT for students",
+  "/use-cases/recipes-cooking": "Recipes and cooking",
+  "/code-helper": "AI Code Helper for Debugging and Drafting",
+  "/use-cases/teachers": "KovaGPT for teachers",
+  "/use-cases/travel-and-exploration": "Travel and exploration",
+  "/research-assistant": "AI Research Assistant for Organizing Sources and Drafting Insights",
+  "/use-cases/university-educators": "KovaGPT for university educators",
+  "/use-cases/fitness-wellness-and-health": "Fitness, wellness, and health",
+  "/use-cases/chat-with-presentations": "Work with presentations",
+  "/use-cases/science-medicine": "Science and medicine",
+  "/use-cases/money-and-finances": "Money and finances",
+  "/use-cases/chat-with-spreadsheets": "Work with spreadsheets",
+  "/study-assistant": "AI Study Assistant for Explanations and Practice",
+  "/use-cases/veterans": "KovaGPT for veterans",
+  "/features/files": "Work with files",
+  "/academy": "KovaGPT Academy",
+  "/ai-image-generator": "AI Image Generator: Text to Image",
+};
+
+// Local candidate navigation budget, not a production/network performance claim.
+const LEARN_READY_BUDGET_MS = 10_000;
+
+async function assertLearnDestination(page: Page, route: (typeof learnDestinations)[number]) {
+  const main = page.locator("[data-public-shell] main#main-content");
+  const title = main.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(learnDestinationTitles[route]);
+  await expect(title).toBeVisible();
+  await waitForKovaHydration(page);
+  await expect(page.locator("[data-kova-account-entry], .kova-session-shell")).toHaveCount(0);
+  await expect(page.locator(".kova-route-loading")).toHaveCount(0);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const layout = await title.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return {
+      fits: bounds.left >= -1 && bounds.right <= innerWidth + 1,
+      wraps: node.scrollWidth <= node.clientWidth + 1,
+      overflow: document.documentElement.scrollWidth > innerWidth + 1,
+      brokenImages: Array.from(document.images).filter(
+        (image) => image.complete && image.naturalWidth === 0 && image.getClientRects().length,
+      ).length,
+    };
+  });
+  expect(layout, route).toEqual({ fits: true, wraps: true, overflow: false, brokenImages: 0 });
+  return title;
+}
+
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
@@ -4139,7 +4191,9 @@ for (const theme of ["light", "dark"] as const) {
         await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
         const main = page.getByRole("main");
         const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
-        const manifest: { route: string; title: string; files: string[] }[] = [];
+        const manifest: { route: string; title: string; readyMs: number; files: string[] }[] = [];
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
         for (const [index, route] of learnDestinations.entries()) {
           await openReviewedPage(page, "/use-cases");
           await activate(main.getByRole("button", { name: "Show all", exact: true }));
@@ -4149,18 +4203,16 @@ for (const theme of ["light", "dark"] as const) {
             nodes.map((node) => node.getAttribute("href")),
           );
           expect(links).toEqual([...learnDestinations]);
+          const started = Date.now();
           await activate(main.locator('.use-card[href="' + route + '"]'));
           await expect.poll(() => new URL(page.url()).pathname).toBe(route);
-          await waitForKovaHydration(page);
-          await expect(page.locator("main.learn-review")).toHaveCount(0);
-          const title = main.getByRole("heading", { level: 1 });
-          await expect(title).toBeVisible();
-          await expect(title).not.toHaveText(/not found|page unavailable/i);
+          const title = await assertLearnDestination(page, route);
+          const readyMs = Date.now() - started;
+          expect(readyMs, route).toBeLessThanOrEqual(LEARN_READY_BUDGET_MS);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-          await page.evaluate(() => document.fonts.ready);
           const number = String(index + 1).padStart(2, "0");
           const slug = number + "-" + route.slice(1).replaceAll("/", "-");
-          const evidence = { route, title: await title.innerText(), files: [] as string[] };
+          const evidence = { route, title: await title.innerText(), readyMs, files: [] as string[] };
           const capture = async (state: string) => {
             const file = slug + "-" + state + ".png";
             await captureFullPage(page, { path: folder + "/" + file });
@@ -4198,15 +4250,56 @@ for (const theme of ["light", "dark"] as const) {
           );
           await activate(main.locator(".example-link"));
           await expect.poll(() => new URL(page.url()).pathname).toBe(route);
-          await expect(page.locator("main.learn-review")).toHaveCount(0);
-          await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+          await assertLearnDestination(page, route);
         }
         await expect(manifest).toHaveLength(18);
+        expect(errors).toEqual([]);
       } finally {
         await context.close();
       }
     });
   }
+}
+
+// A new browser context per route avoids counting a warm application bundle
+// as a cold visit. Use normal motion and a real signed-out candidate.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test("Page 016 cold article loading " + width, async ({ browser }) => {
+    test.setTimeout(360_000);
+    const folder = "artifacts/public-design/page-016/performance";
+    await mkdir(folder, { recursive: true });
+    const results: { route: string; readyMs: number }[] = [];
+    for (const route of learnDestinations) {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: "light",
+        reducedMotion: "no-preference",
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      });
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        const started = Date.now();
+        const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+        expect(response?.ok(), route).toBe(true);
+        await assertLearnDestination(page, route);
+        const readyMs = Date.now() - started;
+        results.push({ route, readyMs });
+        await writeFile(folder + "/cold-" + width + ".json", JSON.stringify(results, null, 2));
+        expect(readyMs, route).toBeLessThanOrEqual(LEARN_READY_BUDGET_MS);
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+    expect(results).toHaveLength(18);
+  });
 }
 
 for (const theme of ["light", "dark"] as const) {
