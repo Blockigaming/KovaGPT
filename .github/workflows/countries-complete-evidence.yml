@@ -1,0 +1,40 @@
+name: Page 019 complete review evidence
+on:
+  push:
+    branches: [countries-evidence-f04bb19]
+permissions:
+  contents: read
+jobs:
+  countries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: f04bb1940d2d0e25e430ed7d0673eebf5bdd3723
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Capture country directory states and verify every selection
+        run: npx playwright test --config playwright.public-design.config.ts --grep "Page 019" --workers=2
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: countries-complete-f04bb19
+          path: artifacts/public-design/page-019
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: countries-review-failure-f04bb19
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14

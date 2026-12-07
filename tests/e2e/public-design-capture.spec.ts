@@ -4567,18 +4567,21 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
+    [320, 720],
   ] as const) {
     test("Page 019 country directory " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(240_000);
       const folder = "artifacts/public-design/page-019/" + theme + "-" + width;
-      await mkdir(folder, { recursive: true });
+      await mkdir(folder + "/destinations", { recursive: true });
       const context = await browser.newContext({
         baseURL: "http://127.0.0.1:4189",
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
       });
       try {
         const page = await context.newPage();
@@ -4587,10 +4590,26 @@ for (const theme of ["light", "dark"] as const) {
         const main = page.locator("main.countries-main");
         const search = main.getByRole("searchbox", { name: "Search countries and regions" });
         const choices = main.locator(".country-option");
+        const result = main.locator(".countries-result");
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
+        const capture = async (name: string) => {
+          await page.evaluate(() => document.fonts.ready);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+            width + 1,
+          );
+          await captureFullPage(page, { path: folder + "/" + name + ".png" });
+        };
         await expect(choices).toHaveCount(249);
         await expect(main.getByRole("status")).toHaveText("249 results");
-        await captureFullPage(page, { path: folder + "/default.png" });
+        await capture("default");
+        await main.locator(".countries-list").evaluate((list) => {
+          list.scrollTop = list.scrollHeight;
+        });
+        await expect(choices.last()).toBeInViewport();
+        await capture("list-end");
         await search.fill("USA");
+        await expect(choices).toHaveCount(1);
+        await capture("search-alias");
         await search.press("ArrowDown");
         await expect(choices.first()).toBeFocused();
         await choices.first().press("Enter");
@@ -4598,22 +4617,83 @@ for (const theme of ["light", "dark"] as const) {
         await expect(main.locator(".countries-result")).toContainText("not yet been confirmed");
         await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
         await expect(choices.first()).toHaveCSS("border-radius", "999px");
-        await captureFullPage(page, { path: folder + "/selected.png" });
+        await capture("selected");
+        await search.fill("cote");
+        await expect(choices.first()).toBeVisible();
+        await capture("accent-insensitive-search");
+        await activate(main.locator(".countries-search button"));
+        await expect(search).toBeFocused();
+        await expect(choices).toHaveCount(249);
+        await capture("cleared-with-selection");
         await search.fill("no-such-country-123");
         await expect(main.getByRole("heading", { name: "No matching countries" })).toBeVisible();
-        await captureFullPage(page, { path: folder + "/empty.png" });
+        await capture("empty");
+        await activate(main.locator(".countries-empty button"));
+        await expect(choices).toHaveCount(249);
+        await capture("empty-cleared");
+        await search.fill("no-such-country-123");
         await search.press("Escape");
         await expect(choices).toHaveCount(249);
         await expect(search).toBeFocused();
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(scrollWidth).toBeLessThanOrEqual(width + 1);
         await assertPublicFooter(page);
+        // Check the longest label with a real selection at each breakpoint.
+        const names = await choices.locator("span:first-child").allTextContents();
+        const longest = names.reduce((a, b) => (a.length >= b.length ? a : b));
+        await search.fill(longest);
+        const match = choices.filter({ has: page.getByText(longest, { exact: true }) });
+        await expect(match).toHaveCount(1);
+        await activate(match);
+        await expect(result.getByRole("heading", { level: 2 })).toHaveText(longest);
+        await capture("long-country-name");
+        const links = [
+          "/contact-support",
+          "/terms",
+          "/getting-started",
+          "/pricing",
+          "/help",
+        ] as const;
+        for (const href of links) {
+          await openReviewedPage(page, "/resources/supported-countries");
+          const link = main.locator('a[href="' + href + '"]');
+          await expect(link).toHaveCount(1);
+          const url = new URL(href, page.url()).href;
+          await activate(link);
+          await expect(page).toHaveURL(url);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          await captureFullPage(page, {
+            path: folder + "/destinations/" + href.slice(1) + ".png",
+          });
+        }
       } finally {
         await context.close();
       }
     });
   }
 }
+
+test("Page 019 every country selection retains truthful availability", async ({ page }) => {
+  test.setTimeout(240_000);
+  await openReviewedPage(page, "/resources/supported-countries");
+  const main = page.locator("main.countries-main");
+  const choices = main.locator(".country-option");
+  const result = main.locator(".countries-result");
+  await expect(choices).toHaveCount(249);
+  const codes = await choices.locator(".country-code").allTextContents();
+  expect(new Set(codes).size).toBe(249);
+  const names = await choices.locator("span:first-child").allTextContents();
+  for (let index = 0; index < names.length; index++) {
+    const choice = choices.nth(index);
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(main.locator('.country-option[aria-pressed="true"]')).toHaveCount(1);
+    await expect(result.getByRole("heading", { level: 2 })).toHaveText(names[index]);
+    await expect(result).toContainText("Availability has not yet been confirmed");
+  }
+});
 
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
