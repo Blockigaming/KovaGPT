@@ -188,6 +188,17 @@
 .countries-main .country-option:hover {
   background: var(--country-surface);
 }
+/* Keep the pill borderless. Keyboard focus is indicated on its label, not
+   by a large ring around the selection or a clipped outline in the list. */
+.countries-main .country-option:focus {
+  outline: none;
+  box-shadow: none;
+}
+.countries-main .country-option:focus-visible > span:first-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
 .countries-main .country-option[aria-pressed="true"] {
   background: var(--country-selected);
   color: #161616;

@@ -4567,7 +4567,9 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   for (const [width, height] of [
     [1440, 900],
+    [768, 1024],
     [390, 844],
+    [320, 720],
   ] as const) {
     test("Page 019 country directory " + theme + " " + width, async ({ browser }) => {
       const folder = "artifacts/public-design/page-019/" + theme + "-" + width;
@@ -4577,8 +4579,8 @@ for (const theme of ["light", "dark"] as const) {
         viewport: { width, height },
         colorScheme: theme,
         reducedMotion: "reduce",
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 1024,
+        isMobile: width < 768,
       });
       try {
         const page = await context.newPage();
@@ -4587,6 +4589,19 @@ for (const theme of ["light", "dark"] as const) {
         const main = page.locator("main.countries-main");
         const search = main.getByRole("searchbox", { name: "Search countries and regions" });
         const choices = main.locator(".country-option");
+        const activate = (target: Locator) => (width < 1024 ? target.tap() : target.click());
+        const assertBorderless = async (choice: Locator) => {
+          await expect(choice).toHaveAttribute("aria-pressed", "true");
+          await expect(choice).toHaveCSS("border-radius", "999px");
+          await expect(choice).toHaveCSS("border-top-width", "0px");
+          await expect(choice).toHaveCSS("outline-style", "none");
+          await expect(choice).toHaveCSS("box-shadow", "none");
+          await expect(choice).toHaveCSS(
+            "background-color",
+            theme === "dark" ? "rgb(244, 244, 244)" : "rgb(212, 212, 212)",
+          );
+          await expect(main.locator('.country-option[aria-pressed="true"]')).toHaveCount(1);
+        };
         await expect(choices).toHaveCount(249);
         await expect(main.getByRole("status")).toHaveText("249 results");
         await captureFullPage(page, { path: folder + "/default.png" });
@@ -4596,8 +4611,23 @@ for (const theme of ["light", "dark"] as const) {
         await choices.first().press("Enter");
         await expect(main.locator(".countries-result h2")).toHaveText("United States");
         await expect(main.locator(".countries-result")).toContainText("not yet been confirmed");
-        await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
-        await expect(choices.first()).toHaveCSS("border-radius", "999px");
+        await assertBorderless(choices.first());
+        await expect(choices.first()).toBeFocused();
+        await expect(choices.first().locator("span").first()).toHaveCSS(
+          "text-decoration-line",
+          "underline",
+        );
+        await captureFullPage(page, { path: folder + "/selected-keyboard.png" });
+
+        await search.fill("Canada");
+        await expect(choices.first()).toContainText("Canada");
+        await activate(choices.first());
+        await expect(main.locator(".countries-result h2")).toHaveText("Canada");
+        await assertBorderless(choices.first());
+        await search.fill("USA");
+        await activate(choices.first());
+        await expect(main.locator(".countries-result h2")).toHaveText("United States");
+        await assertBorderless(choices.first());
         await captureFullPage(page, { path: folder + "/selected.png" });
         await search.fill("no-such-country-123");
         await expect(main.getByRole("heading", { name: "No matching countries" })).toBeVisible();
