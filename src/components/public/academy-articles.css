@@ -10,6 +10,11 @@
   padding-block: clamp(56px, 9vw, 120px);
 }
 
+/* Give the introduction its own screen before the article sequence begins. */
+.academy-hero {
+  min-height: calc(100svh - var(--kova-public-header-height, 72px));
+}
+
 .academy-kicker,
 .academy-article-kicker {
   color: var(--muted-foreground);
@@ -73,8 +78,9 @@
   align-items: end;
   justify-content: space-between;
   gap: 12px 24px;
-  width: min(1180px, calc(100% - 2 * var(--public-page-gutter)));
-  margin: 0 auto 24px;
+  margin-bottom: 24px;
+  margin-inline-start: max(var(--public-page-gutter), calc((100% - 1180px) / 2));
+  margin-inline-end: clamp(16px, 2vw, 24px);
 }
 
 .academy-panel h2,
@@ -95,7 +101,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  margin-inline-start: auto;
 }
 
 .academy-controls a {
