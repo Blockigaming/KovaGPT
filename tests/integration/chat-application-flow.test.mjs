@@ -429,7 +429,15 @@ function fixture({
     post: async (override) => {
       const selected = override ?? request;
       applicationBody = await selected.clone().text();
-      return context.module.exports.Route.server.handlers.POST({ request: selected });
+      // Nitro exposes a Request proxy. Field access works, while passing the proxy
+      // to the native Request constructor fails its private-state brand check.
+      const ingress = new Proxy(selected, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      return context.module.exports.Route.server.handlers.POST({ request: ingress });
     },
     calls,
     hostedBodies,

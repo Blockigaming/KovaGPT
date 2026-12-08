@@ -604,7 +604,17 @@ export const Route = createFileRoute("/api/chat")({
           request.headers.get("X-Kova-Search-Progress") === "1"
             ? createSearchProgressStream(request.signal, requestId, sseEvent)
             : undefined;
-        if (searchProgress) request = new Request(request, { signal: searchProgress.signal });
+        if (searchProgress) {
+          // Nitro supplies a Request proxy. Build from its public fields so
+          // Undici never tries to read the proxy's private Request state.
+          request = new Request(request.url, {
+            method: request.method,
+            headers: request.headers,
+            body: request.body,
+            duplex: "half",
+            signal: searchProgress.signal,
+          } as RequestInit & { duplex: "half" });
+        }
         const withRequestId = async (res: Response): Promise<Response> => {
           try {
             const h = new Headers(res.headers);
