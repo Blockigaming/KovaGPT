@@ -4944,6 +4944,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(links).toHaveCount(37);
         const artwork = links.locator(".editorial-cover-art");
         await expect(artwork).toHaveCount(37);
+        await expect(links.locator('[data-cover-flow="true"]')).toHaveCount(37);
         const ids = await artwork.evaluateAll((nodes) =>
           nodes.map((node) => node.getAttribute("data-cover-art")),
         );
@@ -5022,6 +5023,7 @@ for (const theme of ["light", "dark"] as const) {
           await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
           const readerCover = page.locator(".academy-reader-cover .academy-cover");
           await expect(readerCover.locator("svg")).toHaveAttribute("data-cover-art", artId);
+          await expect(readerCover.locator("svg")).toHaveAttribute("data-cover-flow", "true");
           await expect(readerCover).toHaveCSS("background-image", background);
           await captureFullPage(page, { path: folder + "/articles/" + index + "-reader.png" });
           await openReviewedPage(page, "/academy");

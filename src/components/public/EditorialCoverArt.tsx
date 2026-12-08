@@ -45,7 +45,30 @@ const FORMS = [
   ],
 ];
 
-export function EditorialCoverArt({ articleId }: { articleId: number }) {
+// Academy uses an additional pair of softly folded ribbons. The archive's
+// approved art is unchanged unless the caller opts in to this treatment.
+const FLOW_FORMS = [
+  [
+    "M-85 288C82 340 148 118 300 99S510 257 723 54L723 110C513 309 411 147 303 152S110 402-85 335Z",
+    "M-70 370C84 439 166 264 270 248S450 308 710 180L710 207C453 345 371 275 274 281S91 463-70 398Z",
+  ],
+  [
+    "M-70 40C124 191 168 28 300 78S433 345 717 232L717 290C451 413 357 191 281 139S104 230-70 95Z",
+    "M-80 107C108 282 169 151 255 185S393 378 718 318L718 343C399 409 348 240 253 209S95 305-80 132Z",
+  ],
+  [
+    "M-74 333C43 149 157 55 324 66S512 240 428 291C360 332 301 282 328 240C344 215 376 214 398 233C363 177 294 220 290 271C286 358 417 380 478 313C598 179 475-8 319 6S57 82-74 254Z",
+    "M-65 421C86 270 151 235 221 255S331 399 510 350S633 233 713 226L713 251C643 262 631 335 515 380S303 402 218 285 66 340-65 447Z",
+  ],
+  [
+    "M-85 252C55 41 210 140 317 238S519 351 717 88L717 147C524 408 406 355 293 285S93 111-85 316Z",
+    "M-75 192C44 35 177 57 303 154S493 301 718 20L718 44C493 327 406 260 290 177S57 57-75 220Z",
+  ],
+];
+
+type EditorialCoverArtProps = { articleId: number; flowing?: boolean };
+
+export function EditorialCoverArt({ articleId, flowing = false }: EditorialCoverArtProps) {
   const id = useId();
   const pattern = (articleId - 1) % FORMS.length;
   const angle = ((articleId * 17) % 51) - 25;
@@ -54,12 +77,15 @@ export function EditorialCoverArt({ articleId }: { articleId: number }) {
   const glass = id + "-glass";
   const shade = id + "-shade";
   const glow = id + "-glow";
+  const silk = id + "-silk";
+  const flowPaths = FLOW_FORMS[(articleId + Math.floor(articleId / 8)) % FLOW_FORMS.length];
   const transform = `translate(${320 + shift} 210) rotate(${angle}) scale(1.2) translate(-320 -210)`;
   return (
     <svg
       className="editorial-cover-art"
       data-cover-art={articleId}
       data-cover-pattern={pattern}
+      data-cover-flow={flowing ? "true" : undefined}
       viewBox="0 0 640 420"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
@@ -80,6 +106,14 @@ export function EditorialCoverArt({ articleId }: { articleId: number }) {
           <stop stopColor="white" stopOpacity="0.38" />
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </radialGradient>
+        {flowing ? (
+          <linearGradient id={silk} x1="0.08" y1="0" x2="0.92" y2="1">
+            <stop stopColor="white" stopOpacity="0.62" />
+            <stop offset="0.36" stopColor="white" stopOpacity="0.19" />
+            <stop offset="0.72" stopColor="#30244d" stopOpacity="0.17" />
+            <stop offset="1" stopColor="white" stopOpacity="0.48" />
+          </linearGradient>
+        ) : null}
       </defs>
       <g transform={transform}>
         <ellipse cx="154" cy="105" rx="208" ry="134" fill={`url(#${glow})`} />
@@ -98,6 +132,24 @@ export function EditorialCoverArt({ articleId }: { articleId: number }) {
             <path key={line} d={paths[0]} transform={`translate(${line * 5} ${line * 8})`} />
           ))}
         </g>
+        {flowing ? (
+          <g opacity="0.86">
+            <path
+              d={flowPaths[1]}
+              fill={`url(#${shade})`}
+              stroke="white"
+              strokeOpacity="0.3"
+              strokeWidth="1"
+            />
+            <path
+              d={flowPaths[0]}
+              fill={`url(#${silk})`}
+              stroke="white"
+              strokeOpacity="0.52"
+              strokeWidth="1.5"
+            />
+          </g>
+        ) : null}
         <ellipse
           cx={470 + shift}
           cy="125"

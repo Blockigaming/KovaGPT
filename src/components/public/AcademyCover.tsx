@@ -32,7 +32,7 @@ export function AcademyCover({ slug }: { slug: string }) {
       aria-hidden="true"
       style={{ background: PALETTES[seed % PALETTES.length] }}
     >
-      <EditorialCoverArt articleId={articleId} />
+      <EditorialCoverArt articleId={articleId} flowing />
     </div>
   );
 }
