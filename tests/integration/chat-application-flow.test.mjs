@@ -1,3 +1,4 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
@@ -707,6 +708,8 @@ function composer(f) {
     // Current mounted Home callback also owns the next-message/quota recovery
     // scope. Keep these fixture state bindings in step with its real closure.
     ...nextPromptHelpers,
+    ...conversationLimits,
+    getMode: (mode) => ({ reasoning: mode === "instant" ? undefined : "high" }),
     nextPromptScopeRef: ref({
       principal: ownerId,
       conversationId: f.chatId,

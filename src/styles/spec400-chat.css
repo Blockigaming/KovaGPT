@@ -248,6 +248,7 @@
 }
 .spec400-expand-input {
   position: absolute;
+  z-index: 1;
   right: 0;
   top: 0;
   translate: 4px -6px;
@@ -255,6 +256,7 @@
   opacity: 0;
   pointer-events: none;
 }
+.spec400-composer[data-long-draft="true"] .spec400-expand-input,
 .spec400-composer:has(.spec400-composer-input[data-multiline="true"]) .spec400-expand-input,
 .spec400-expand-input:focus-visible {
   opacity: 1;

@@ -405,7 +405,9 @@ for (const theme of ["light", "dark"] as const) {
         { length: 24 },
         (_, i) => `Line ${i + 1}: preserve this mobile draft.`,
       ).join("\n");
+      await input.focus();
       await input.fill(draft);
+      await expect(page.locator(".spec400-composer")).toHaveAttribute("data-long-draft", "true");
       await page.getByLabel("Choose files", { exact: true }).setInputFiles([
         {
           name: "Mobile draft notes.txt",
@@ -489,7 +491,9 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
+    await input.focus();
     await input.fill(draft);
+    await expect(page.locator(".spec400-composer")).toHaveAttribute("data-long-draft", "true");
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Rotation notes.txt",
       mimeType: "text/plain",
