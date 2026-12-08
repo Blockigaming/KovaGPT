@@ -24,6 +24,7 @@ import {
   snapshotNextPrompt,
   replacementHistory,
   matchesNextPromptDraft,
+  keptQuotaDraftLimitMessage,
   type NextPrompt,
   type NextPromptScope,
 } from "@/lib/chat-send-next";
@@ -174,8 +175,8 @@ import { getUsage } from "@/lib/limits";
 import { useUser, useClerkSafe, clerkEnabled } from "@/components/auth/ClerkSafe";
 import { getMode, type ModeId } from "@/lib/modes";
 import {
-  CONVERSATION_LIMIT_MESSAGE,
-  conversationTextTokens,
+  conversationHistoryForSend,
+  conversationSendLimitMessage,
   conversationTokenLimit,
   conversationTokens,
 } from "@/lib/conversation-limits.mjs";
@@ -1829,14 +1830,13 @@ function KovaGPT() {
           editingMessage)
       )
         return;
-      const keptQuotaDrafts = quotaRejectedDraftsRef.current.filter((draft) =>
-        sameNextPromptScope(draft.scope, nextPromptScopeRef.current),
+      const quotaMessage = keptQuotaDraftLimitMessage(
+        quotaRejectedDraftsRef.current,
+        nextPromptScopeRef.current,
       );
-      if (keptQuotaDrafts.length >= 3) {
-        const reason =
-          "Three messages are kept after usage limits. Restore or discard a kept version before sending another message.";
-        if (queuedSend) updateNextPrompt(holdNextPrompt(queuedSend, reason));
-        toast.error(reason);
+      if (quotaMessage) {
+        if (queuedSend) updateNextPrompt(holdNextPrompt(queuedSend, quotaMessage));
+        toast.error(quotaMessage);
         return;
       }
       const clearComposer =
@@ -1846,28 +1846,20 @@ function KovaGPT() {
         !requestId &&
         (!queuedSend || matchesNextPromptDraft(queuedSend, composerDraftRef.current));
       const requestMode = quickAnswer ? "instant" : (queuedSend?.mode ?? mode);
-      const target = conversations.find(
+      const existingConversation = conversations.find(
         (conversation) => conversation.id === (retryConversationId ?? activeId),
       );
-      const editIndexForLimit =
-        target && editingMessage?.conversationId === target.id
-          ? target.messages.findIndex((message) => message.id === editingMessage.messageId)
-          : -1;
-      const transcript =
-        retryHistory ??
-        (editIndexForLimit >= 0
-          ? target?.messages.slice(0, editIndexForLimit)
-          : target?.messages) ??
-        [];
-      const usedTokens = conversationTokens(transcript);
-      const tokenLimit = conversationTokenLimit(tier, Boolean(getMode(requestMode).reasoning));
-      if (usedTokens >= tokenLimit || usedTokens + conversationTextTokens(trimmed) > tokenLimit) {
-        const message =
-          usedTokens >= tokenLimit
-            ? CONVERSATION_LIMIT_MESSAGE
-            : "This message would exceed the conversation limit. Shorten it or start a new chat.";
-        if (queuedSend) updateNextPrompt(holdNextPrompt(queuedSend, message));
-        toast.error(message);
+      const priorMessages =
+        retryHistory ?? conversationHistoryForSend(existingConversation, editingMessage);
+      const limitMessage = conversationSendLimitMessage(
+        priorMessages,
+        trimmed,
+        tier,
+        Boolean(getMode(requestMode).reasoning),
+      );
+      if (limitMessage) {
+        if (queuedSend) updateNextPrompt(holdNextPrompt(queuedSend, limitMessage));
+        toast.error(limitMessage);
         return;
       }
 
@@ -1917,9 +1909,6 @@ function KovaGPT() {
         setProjectSelection({ ...projectSelection, chat: nextConvId });
       if (activePluginContexts.length && pluginSelection)
         setPluginSelection({ ...pluginSelection, chat: nextConvId });
-      const existingConversation = nextConvId
-        ? conversations.find((conversation) => conversation.id === nextConvId)
-        : undefined;
       const requestHostedModel = existingConversation?.kova
         ? undefined
         : (queuedSend?.hostedModel ?? hostedModel);
@@ -1958,20 +1947,6 @@ function KovaGPT() {
         status: "held",
       };
       let clearedComposerRevision: number | null = null;
-      const editIndex =
-        existingConversation && editingMessage?.conversationId === existingConversation.id
-          ? existingConversation.messages.findIndex(
-              (message) => message.id === editingMessage.messageId,
-            )
-          : -1;
-      const priorMessages =
-        retryHistory ??
-        (existingConversation
-          ? editIndex >= 0
-            ? existingConversation.messages.slice(0, editIndex)
-            : existingConversation.messages.slice()
-          : []);
-
       setConversations((prev) => {
         if (isNewConversation) {
           const c: Conversation = {

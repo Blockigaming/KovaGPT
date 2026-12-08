@@ -24,3 +24,21 @@ export function conversationTokenLimit(tier, reasoning) {
     : CONVERSATION_TOKEN_LIMITS.free;
   return reasoning ? limits.reasoning : limits.instant;
 }
+
+export function conversationSendLimitMessage(messages, draft, tier, reasoning) {
+  const used = conversationTokens(messages);
+  const limit = conversationTokenLimit(tier, reasoning);
+  if (used >= limit) return CONVERSATION_LIMIT_MESSAGE;
+  if (used + conversationTextTokens(draft) > limit) {
+    return "This message would exceed the conversation limit. Shorten it or start a new chat.";
+  }
+  return null;
+}
+
+export function conversationHistoryForSend(conversation, edit) {
+  if (!conversation) return [];
+  const { id, messages } = conversation;
+  if (edit?.conversationId !== id) return messages;
+  const editIndex = messages.findIndex((message) => message.id === edit.messageId);
+  return editIndex < 0 ? messages : messages.slice(0, editIndex);
+}

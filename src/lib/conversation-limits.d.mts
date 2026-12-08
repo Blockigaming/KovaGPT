@@ -5,3 +5,13 @@ export const CONVERSATION_LIMIT_MESSAGE: string;
 export function conversationTextTokens(text: string): number;
 export function conversationTokens(messages: readonly { content: string }[]): number;
 export function conversationTokenLimit(tier: string | null | undefined, reasoning: boolean): number;
+export function conversationSendLimitMessage(
+  messages: readonly { content: string }[],
+  draft: string,
+  tier: string | null | undefined,
+  reasoning: boolean,
+): string | null;
+export function conversationHistoryForSend<Message extends { id: string }>(
+  conversation: { id: string; messages: Message[] } | undefined,
+  edit: { conversationId: string; messageId: string } | null,
+): Message[];
