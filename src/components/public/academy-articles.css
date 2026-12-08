@@ -285,6 +285,36 @@
   }
 }
 
+/* Keep the full article sequence inside compact phone viewports without
+   truncating article titles or summaries. */
+@media (max-width: 360px) {
+  .academy-panel {
+    padding-block: 12px;
+  }
+
+  .academy-panel-head {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .academy-article .academy-cover {
+    aspect-ratio: 2.05;
+    margin-bottom: 12px;
+  }
+
+  .academy-article h3 {
+    margin-block: 7px 8px;
+  }
+
+  .academy-article p {
+    margin-bottom: 12px;
+  }
+
+  .academy-progress {
+    margin-top: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .academy-sequence[data-pinned="true"] .academy-panel {
     position: static;
