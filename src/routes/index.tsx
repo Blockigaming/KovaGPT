@@ -172,7 +172,13 @@ import {
 import { getUsage } from "@/lib/limits";
 
 import { useUser, useClerkSafe, clerkEnabled } from "@/components/auth/ClerkSafe";
-import { type ModeId } from "@/lib/modes";
+import { getMode, type ModeId } from "@/lib/modes";
+import {
+  CONVERSATION_LIMIT_MESSAGE,
+  conversationTextTokens,
+  conversationTokenLimit,
+  conversationTokens,
+} from "@/lib/conversation-limits.mjs";
 import {
   type Conversation,
   type Message,
@@ -1207,6 +1213,12 @@ function KovaGPT() {
     () => conversations.find((c) => c.id === activeId) ?? null,
     [conversations, activeId],
   );
+  const transcriptTokens = useMemo(
+    () => conversationTokens(active?.messages ?? []),
+    [active?.messages],
+  );
+  const conversationAtLimit =
+    transcriptTokens >= conversationTokenLimit(tier, Boolean(getMode(mode).reasoning));
   const [modelChoice, setModelChoice] = useState<{
     principal: string;
     conversationId: string | null;
@@ -1834,6 +1846,31 @@ function KovaGPT() {
         !requestId &&
         (!queuedSend || matchesNextPromptDraft(queuedSend, composerDraftRef.current));
       const requestMode = quickAnswer ? "instant" : (queuedSend?.mode ?? mode);
+      const target = conversations.find(
+        (conversation) => conversation.id === (retryConversationId ?? activeId),
+      );
+      const editIndexForLimit =
+        target && editingMessage?.conversationId === target.id
+          ? target.messages.findIndex((message) => message.id === editingMessage.messageId)
+          : -1;
+      const transcript =
+        retryHistory ??
+        (editIndexForLimit >= 0
+          ? target?.messages.slice(0, editIndexForLimit)
+          : target?.messages) ??
+        [];
+      const usedTokens = conversationTokens(transcript);
+      const tokenLimit = conversationTokenLimit(tier, Boolean(getMode(requestMode).reasoning));
+      if (usedTokens >= tokenLimit || usedTokens + conversationTextTokens(trimmed) > tokenLimit) {
+        const message =
+          usedTokens >= tokenLimit
+            ? CONVERSATION_LIMIT_MESSAGE
+            : "This message would exceed the conversation limit. Shorten it or start a new chat.";
+        if (queuedSend) updateNextPrompt(holdNextPrompt(queuedSend, message));
+        toast.error(message);
+        return;
+      }
+
       if (queuedSend) updateNextPrompt(null);
       else if (nextPromptRef.current)
         updateNextPrompt(
@@ -3252,6 +3289,7 @@ function KovaGPT() {
         isStreaming && principalReady && userKey && !visibleNextPrompt && !editingMessage,
       )}
       messageCount={isSignedIn ? (active?.messages.length ?? 0) : undefined}
+      onConversationLimitNewChat={conversationAtLimit ? startNewChat : undefined}
       onAskAttachment={canAskAboutAttachment ? askAboutAttachment : undefined}
       onStop={stop}
 

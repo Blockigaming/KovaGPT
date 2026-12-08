@@ -111,6 +111,11 @@ import {
   FreeConnectorBudget,
   connectedToolsUnavailableMessages,
 } from "@/lib/ai/free-connector-budget.server";
+import {
+  CONVERSATION_LIMIT_MESSAGE,
+  conversationTokenLimit,
+  conversationTokens,
+} from "@/lib/conversation-limits.mjs";
 import { planAllowance } from "@/lib/plan-usage-policy.mjs";
 
 import { routeAiModel, modelForRole } from "@/lib/ai/model-router.server";
@@ -1080,6 +1085,32 @@ export const Route = createFileRoute("/api/chat")({
               if (!customKova.allows("images")) isImageRequest = false;
             }
 
+            // SECURITY: Server-side tier enforcement. Client-supplied `mode` is
+            // only honored if the user's resolved tier permits it; anything
+            // above a paid tier is downgraded to "auto". Free requests were rejected
+            // above before quota/provider work. Owner resolves to the Pro tier.
+            // Study needs enough structured-output capacity for its six-card JSON.
+            // Select it from the server-authoritative tier so paid users do not
+            // silently fall back when the client sends the Free Study mode.
+            const requested = getMode(
+              !customKova && clientTool === "study" && auth
+                ? studyModeForTier(callerTier)
+                : (customKova?.config.mode ?? mode ?? "auto"),
+            );
+            const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
+            // Guests always receive the basic instant agent, even if a custom
+            // client attempts to submit a higher mode directly to the API.
+            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
+            if (
+              conversationTokens(messages) >
+              conversationTokenLimit(callerTier, Boolean(m.reasoning))
+            ) {
+              return Response.json(
+                { code: "conversation_limit_reached", error: CONVERSATION_LIMIT_MESSAGE },
+                { status: 413 },
+              );
+            }
+
             // Workflow skills are exact, owner-scoped instruction/resource
             // snapshots. Resolving one never changes tools, credentials,
             // entitlements, model access, or approval policy.
@@ -1179,22 +1210,6 @@ export const Route = createFileRoute("/api/chat")({
               await assertSelectedContextsCurrent(request.signal);
             }
 
-            // SECURITY: Server-side tier enforcement. Client-supplied `mode` is
-            // only honored if the user's resolved tier permits it; anything
-            // above a paid tier is downgraded to "auto". Free requests were rejected
-            // above before quota/provider work. Owner resolves to the Pro tier.
-            // Study needs enough structured-output capacity for its six-card JSON.
-            // Select it from the server-authoritative tier so paid users do not
-            // silently fall back when the client sends the Free Study mode.
-            const requested = getMode(
-              !customKova && clientTool === "study" && auth
-                ? studyModeForTier(callerTier)
-                : (customKova?.config.mode ?? mode ?? "auto"),
-            );
-            const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
-            // Guests always receive the basic instant agent, even if a custom
-            // client attempts to submit a higher mode directly to the API.
-            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
             const MAX_ATTACHMENTS_PER_REQUEST = 2;
             // Quotas apply to files submitted in this turn, not attachments in
             // older conversation history. This also keeps edit/regenerate from

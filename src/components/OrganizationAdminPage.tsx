@@ -804,8 +804,8 @@ function OrganizationContent({ userId }: { userId: string }) {
                     <section className={"kova-tool-panel " + "rounded-xl border p-4"}>
                       <h2 className="font-semibold">Retention proposal</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Saved as a draft. This does not delete content or activate retention
-                        enforcement.
+                        Kova keeps organization data until the organization is deleted. If your
+                        organization wants a shorter retention period, save a proposal for review.
                       </p>
                       <p className="mt-2 text-sm">
                         Current proposal:{" "}

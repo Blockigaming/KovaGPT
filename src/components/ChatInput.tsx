@@ -102,7 +102,7 @@ import {
   type Ref,
 } from "react";
 import { toast } from "sonner";
-import { conversationLimitMessage, conversationLimitReached } from "@/lib/conversation-limits.mjs";
+import { CONVERSATION_LIMIT_MESSAGE } from "@/lib/conversation-limits.mjs";
 import {
   preloadActiveChatTranscript,
   preloadConversationView,
@@ -289,6 +289,7 @@ export function ChatInput({
   recommendedModelSelection = false,
   userTier = "free",
   messageCount,
+  onConversationLimitNewChat,
   canChangeAgent = true,
   showModelStatus = false,
   readOnlyContext,
@@ -351,6 +352,7 @@ export function ChatInput({
   userTier?: Tier;
   /** Messages in the open conversation; undefined when signed out. */
   messageCount?: number;
+  onConversationLimitNewChat?: () => void;
   /** Guests use the basic agent and cannot change versions or reasoning levels. */
   canChangeAgent?: boolean;
   /** Show grounded availability information without enabling model or agent selection. */
@@ -633,7 +635,9 @@ export function ChatInput({
   }
   const voiceScope = voiceIdentityRef.current;
   const previousVoiceScopeRef = useRef(voiceScope);
+  const conversationAtLimit = Boolean(onConversationLimitNewChat);
   const voiceOpeningBlocked =
+    conversationAtLimit ||
     Boolean(pasteOffer) ||
     uploadBatchRef.current ||
     documentReadsRef.current.size > 0 ||
@@ -666,13 +670,18 @@ export function ChatInput({
     voiceCallbacksRef.current.onVoiceModeChange?.(next);
   };
   useEffect(() => {
-    if (previousVoiceScopeRef.current !== voiceScope || disabled || !online) {
+    if (
+      previousVoiceScopeRef.current !== voiceScope ||
+      disabled ||
+      (conversationAtLimit && !isStreaming) ||
+      !online
+    ) {
       previousVoiceScopeRef.current = voiceScope;
       voiceModeRef.current = null;
       setLocalVoiceMode(null);
       voiceCallbacksRef.current.onVoiceModeChange?.(null);
     }
-  }, [voiceScope, disabled, online]);
+  }, [voiceScope, disabled, conversationAtLimit, isStreaming, online]);
   const openVoice = useCallback(
     (next: "dictate" | "voice", trigger: HTMLElement) => {
       const latest = voiceCallbacksRef.current;
@@ -962,15 +971,16 @@ export function ChatInput({
   };
 
   const triggerSubmit = () => {
-    if (disabled || submittingRef.current || (isStreaming && !canQueue) || pasteOffer) return;
+    if (
+      disabled ||
+      conversationAtLimit ||
+      submittingRef.current ||
+      (isStreaming && !canQueue) ||
+      pasteOffer
+    )
+      return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
-      const limitMessage = conversationLimitMessage(userTier);
-      setUploadAnnouncement(limitMessage);
-      toast.error(limitMessage);
-      return;
-    }
     if (
       (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
       !requireFileAccount()
@@ -2166,6 +2176,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !conversationAtLimit &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2507,6 +2518,18 @@ export function ChatInput({
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
+      {onConversationLimitNewChat && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          <p role="status">{CONVERSATION_LIMIT_MESSAGE}</p>
+          <button
+            type="button"
+            className="rounded-lg border border-border px-3 py-1.5"
+            onClick={onConversationLimitNewChat}
+          >
+            New chat
+          </button>
+        </div>
+      )}
       {!online && (
         <p role="status" className="spec400-connection-status">
           Offline. Your draft is preserved. Reconnect to send.
@@ -2885,7 +2908,12 @@ export function ChatInput({
                 aria-controls="kova-inline-dictation"
                 aria-expanded={activeVoiceMode === "dictate"}
                 disabled={
-                  disabled || isStreaming || !isLoaded || !online || activeVoiceMode === "voice"
+                  disabled ||
+                  conversationAtLimit ||
+                  isStreaming ||
+                  !isLoaded ||
+                  !online ||
+                  activeVoiceMode === "voice"
                 }
                 title="Type with voice"
                 onClick={(event) => openVoice("dictate", event.currentTarget)}
@@ -2897,7 +2925,9 @@ export function ChatInput({
                 type="button"
                 data-testid="voice-button"
                 className="spec400-send-button spec400-primary-voice"
-                hidden={activeVoiceMode !== "voice" && (hasDraft || isStreaming)}
+                hidden={
+                  !conversationAtLimit && activeVoiceMode !== "voice" && (hasDraft || isStreaming)
+                }
                 aria-label={activeVoiceMode === "voice" ? "Stop voice" : "Voice"}
                 aria-controls={activeVoiceMode === "voice" ? "kova-inline-voice" : undefined}
                 aria-expanded={activeVoiceMode === "voice"}
@@ -2991,7 +3021,7 @@ export function ChatInput({
                     triggerSubmit();
                   }}
                   className="spec400-send-button"
-                  hidden={!hasDraft}
+                  hidden={!hasDraft && !conversationAtLimit}
                   aria-label={isStreaming ? "Queue message" : "Send message"}
                   data-testid="send-button"
                   title={

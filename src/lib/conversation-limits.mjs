@@ -1,22 +1,26 @@
-// Longest saved conversation (user + assistant messages) each plan can keep
-// growing. Pro is the highest, Plus is in the middle, Free is the lowest. The
-// stored-history policy still caps every plan at CHAT_HISTORY_LIMITS.messages.
-export const CONVERSATION_MESSAGE_LIMITS = Object.freeze({
-  free: 60,
-  plus: 300,
-  pro: 1000,
+export const CONVERSATION_TOKEN_LIMITS = Object.freeze({
+  free: Object.freeze({ instant: 27_000, reasoning: 27_000 }),
+  plus: Object.freeze({ instant: 54_000, reasoning: 256_000 }),
+  pro: Object.freeze({ instant: 128_000, reasoning: 400_000 }),
 });
 
-export function conversationMessageLimit(tier) {
-  return CONVERSATION_MESSAGE_LIMITS[tier] ?? CONVERSATION_MESSAGE_LIMITS.free;
+export const CONVERSATION_LIMIT_MESSAGE =
+  "You've reached the maximum length for this conversation. Start a new chat to keep talking.";
+
+const encoder = new TextEncoder();
+
+/** Estimate transcript tokens consistently across browsers and the chat API. */
+export function conversationTextTokens(text) {
+  return Math.ceil(encoder.encode(text).byteLength / 3);
 }
 
-export function conversationLimitReached(tier, messageCount) {
-  return Number.isFinite(messageCount) && messageCount >= conversationMessageLimit(tier);
+export function conversationTokens(messages) {
+  return messages.reduce((total, message) => total + conversationTextTokens(message.content), 0);
 }
 
-export function conversationLimitMessage(tier) {
-  const limit = conversationMessageLimit(tier);
-  const upgrade = tier === "pro" ? "" : " Upgrade your plan for longer conversations, or";
-  return `This conversation reached its ${limit}-message limit.${upgrade} Start a new chat to keep going.`;
+export function conversationTokenLimit(tier, reasoning) {
+  const limits = Object.hasOwn(CONVERSATION_TOKEN_LIMITS, tier)
+    ? CONVERSATION_TOKEN_LIMITS[tier]
+    : CONVERSATION_TOKEN_LIMITS.free;
+  return reasoning ? limits.reasoning : limits.instant;
 }
