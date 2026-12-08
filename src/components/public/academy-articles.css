@@ -10,9 +10,9 @@
   padding-block: clamp(56px, 9vw, 120px);
 }
 
-/* Give the introduction its own screen before the article sequence begins. */
+/* Keep the introduction spacious without hiding the first article covers. */
 .academy-hero {
-  min-height: calc(100svh - var(--kova-public-header-height, 72px));
+  padding-block: clamp(32px, 4.5vw, 64px) clamp(24px, 4vw, 56px);
 }
 
 .academy-kicker,
@@ -296,6 +296,10 @@
 /* Keep the full article sequence inside compact phone viewports without
    truncating article titles or summaries. */
 @media (max-width: 360px) {
+  .academy-hero {
+    padding-block: 20px 12px;
+  }
+
   .academy-panel {
     padding-block: 12px;
   }

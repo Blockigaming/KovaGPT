@@ -4954,6 +4954,12 @@ for (const theme of ["light", "dark"] as const) {
         const maxLeft = await rail.evaluate((node) => node.scrollWidth - node.clientWidth);
         expect(maxLeft).toBeGreaterThan(0);
         await expect(sequence).toHaveAttribute("data-pinned", "true");
+        // The initial viewport must contain the first guide's actual cover and title.
+        await expect(links.first().locator(".academy-cover")).toBeInViewport({ ratio: 0.95 });
+        await expect(links.first().getByRole("heading")).toBeInViewport({ ratio: 0.95 });
+        const controls = await main.locator(".academy-controls").boundingBox();
+        expect(controls).not.toBeNull();
+        expect(width - (controls!.x + controls!.width)).toBeLessThanOrEqual(25);
         await page.screenshot({ path: folder + "/intro.png" });
         const start = await sequence.evaluate((node) => {
           const panel = node.querySelector<HTMLElement>(".academy-panel")!;
