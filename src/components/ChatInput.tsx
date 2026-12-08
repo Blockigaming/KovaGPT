@@ -2592,11 +2592,16 @@ export function ChatInput({
             <textarea
               ref={ref}
               value={editor.text}
-              onChange={(event) => {
+              onInput={(event) => {
+                // Consume the browser's input event directly. The change-event
+                // value tracker can miss the first edit during Firefox startup.
+                const field = event.currentTarget;
+                const text = field.value;
+                const caret = field.selectionStart;
                 setSlashDismissed(false);
                 setSlashModels(false);
                 setSlashIndex(0);
-                updateComposerText(event.target.value, event.target.selectionStart);
+                updateComposerText(text, caret);
               }}
               onKeyDown={handleKey}
               disabled={disabled}
