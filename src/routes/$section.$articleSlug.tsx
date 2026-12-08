@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicDetailPageView, PublicPageView } from "@/components/public/PublicSite";
+import { AcademyCover } from "@/components/public/AcademyCover";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import { ReviewWorkspace } from "@/components/public/ReviewWorkspace";
 import { EditorialArticle } from "@/components/public/EditorialArchive";
@@ -120,7 +121,13 @@ function Article() {
   const data = Route.useLoaderData();
   if (data.kind === "website") return <PublicWebsiteArticle item={data.item} />;
   if (data.kind === "review") return <ReviewWorkspace key={data.item.slug} page={data.item} />;
-  if (data.kind === "detail") return <PublicDetailPageView item={data.item} />;
+  if (data.kind === "detail")
+    return (
+      <PublicDetailPageView
+        item={data.item}
+        cover={data.item.section === "academy" ? <AcademyCover slug={data.item.slug} /> : undefined}
+      />
+    );
   if (data.kind === "editorial") return <EditorialArticle item={data.item} />;
   const item = data.item;
   return (

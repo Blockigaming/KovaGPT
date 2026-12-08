@@ -4942,6 +4942,12 @@ for (const theme of ["light", "dark"] as const) {
         const previous = main.getByRole("button", { name: "Previous articles" });
         const footer = await assertPublicFooter(page);
         await expect(links).toHaveCount(37);
+        const artwork = links.locator(".editorial-cover-art");
+        await expect(artwork).toHaveCount(37);
+        const ids = await artwork.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("data-cover-art")),
+        );
+        expect(new Set(ids).size).toBe(37);
         await expect(previous).toBeDisabled();
         await expect(next).toBeEnabled();
         const scrollLeft = () => rail.evaluate((node) => node.scrollLeft);
@@ -4952,7 +4958,9 @@ for (const theme of ["light", "dark"] as const) {
         const start = await sequence.evaluate((node) => {
           const panel = node.querySelector<HTMLElement>(".academy-panel")!;
           return (
-            window.scrollY + node.getBoundingClientRect().top - parseFloat(getComputedStyle(panel).top)
+            window.scrollY +
+            node.getBoundingClientRect().top -
+            parseFloat(getComputedStyle(panel).top)
           );
         });
         const scrollTo = async (offset: number) => {
@@ -4985,6 +4993,9 @@ for (const theme of ["light", "dark"] as const) {
           const link = links.nth(index);
           const title = await link.getByRole("heading").innerText();
           const href = (await link.getAttribute("href"))!;
+          const cover = link.locator(".academy-cover");
+          const artId = (await cover.locator("svg").getAttribute("data-cover-art"))!;
+          const background = await cover.evaluate((node) => getComputedStyle(node).backgroundImage);
           await link.focus();
           await expect(link).toBeFocused();
           await link.screenshot({ path: folder + "/articles/" + index + ".png" });
@@ -4992,6 +5003,9 @@ for (const theme of ["light", "dark"] as const) {
           await expect.poll(() => new URL(page.url()).pathname).toBe(href);
           await waitForKovaHydration(page);
           await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
+          const readerCover = page.locator(".academy-reader-cover .academy-cover");
+          await expect(readerCover.locator("svg")).toHaveAttribute("data-cover-art", artId);
+          await expect(readerCover).toHaveCSS("background-image", background);
           await captureFullPage(page, { path: folder + "/articles/" + index + "-reader.png" });
           await openReviewedPage(page, "/academy");
         }

@@ -160,46 +160,40 @@
 }
 
 .academy-cover {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1.52;
   margin-bottom: 16px;
-  padding: 18px;
-  border-radius: 16px;
-  background: #e6dcd2;
-  color: #302b26;
+  border-radius: 7px;
   overflow: hidden;
 }
 
-.academy-article:nth-child(4n + 2) .academy-cover {
-  background: #cbdce6;
-  color: #243748;
+.academy-cover .editorial-cover-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.academy-article:nth-child(4n + 3) .academy-cover {
-  background: #d7e2d1;
-  color: #27392a;
+.academy-article a:is(:hover, :focus-visible) .academy-cover {
+  opacity: 0.9;
 }
 
-.academy-article:nth-child(4n + 4) .academy-cover {
-  background: #e4d6e6;
-  color: #3c2d49;
+.academy-reader-cover {
+  width: min(100%, 810px);
+  margin-block: 32px 0;
 }
 
-.academy-cover > span {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+.academy-reader-cover .academy-cover {
+  aspect-ratio: 2.05;
+  margin: 0;
 }
 
-.academy-cover strong {
-  align-self: end;
-  font-size: clamp(3rem, 6vw, 5rem);
-  line-height: 0.9;
-  font-weight: 500;
-  letter-spacing: -0.07em;
+.academy-landing :is(a, button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
 }
 
 .academy-article h3 {
@@ -275,6 +269,14 @@
 
   .academy-article {
     flex-basis: min(82vw, 20rem);
+  }
+
+  .academy-article .academy-cover {
+    aspect-ratio: 1.8;
+  }
+
+  .academy-reader-cover {
+    margin-top: 24px;
   }
 
   .academy-principles > div {

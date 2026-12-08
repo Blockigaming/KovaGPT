@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { PublicShell } from "@/components/public/PublicShell";
-import "@/components/public/academy-articles.css";
+import { AcademyCover } from "@/components/public/AcademyCover";
 import { PUBLIC_ACADEMY_PAGES } from "@/lib/public-academy-content";
 
 const academy = {
@@ -46,6 +46,10 @@ export const Route = createFileRoute("/academy")({
 });
 
 const SCROLL_RATIO = 2;
+const startAcademy = {
+  label: "Start Academy guides",
+  to: "/academy/ai-fundamentals",
+} as const;
 
 function AcademyPage() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -142,8 +146,8 @@ function AcademyPage() {
           <p className="academy-kicker">{academy.eyebrow}</p>
           <h1>{academy.title}</h1>
           <p className="academy-intro">{academy.summary}</p>
-          <Link className="academy-start" data-public-primary to="/academy/ai-fundamentals">
-            Start Academy guides <ArrowRight size={18} aria-hidden="true" />
+          <Link className="academy-start" data-public-primary to={startAcademy.to as never}>
+            {startAcademy.label} <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>
         <section ref={sectionRef} className="academy-sequence" aria-labelledby="academy-guides">
@@ -197,10 +201,7 @@ function AcademyPage() {
                     data-academy-article
                     aria-labelledby={`academy-article-${index}`}
                   >
-                    <span className="academy-cover" aria-hidden="true">
-                      <span>KOVA / ACADEMY</span>
-                      <strong>{String(index + 1).padStart(2, "0")}</strong>
-                    </span>
+                    <AcademyCover slug={page.slug} />
                     <span className="academy-article-kicker">Academy guide</span>
                     <h3 id={`academy-article-${index}`}>{page.title}</h3>
                     <p>{page.summary}</p>
