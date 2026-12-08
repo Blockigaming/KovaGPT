@@ -4948,6 +4948,17 @@ for (const theme of ["light", "dark"] as const) {
           nodes.map((node) => node.getAttribute("data-cover-art")),
         );
         expect(new Set(ids).size).toBe(37);
+        const coverSizes = await links.locator(".academy-cover").evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { width, height } = node.getBoundingClientRect();
+            return { width, height };
+          }),
+        );
+        expect(coverSizes).toHaveLength(37);
+        for (const size of coverSizes) {
+          expect(size.width).toBeGreaterThan(0);
+          expect(Math.abs(size.width - size.height)).toBeLessThanOrEqual(1);
+        }
         await expect(previous).toBeDisabled();
         await expect(next).toBeEnabled();
         const scrollLeft = () => rail.evaluate((node) => node.scrollLeft);

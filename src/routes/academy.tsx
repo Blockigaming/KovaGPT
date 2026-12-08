@@ -202,9 +202,7 @@ function AcademyPage() {
                     aria-labelledby={`academy-article-${index}`}
                   >
                     <AcademyCover slug={page.slug} />
-                    <span className="academy-article-kicker">Academy guide</span>
                     <h3 id={`academy-article-${index}`}>{page.title}</h3>
-                    <p>{page.summary}</p>
                     <span className="academy-read">
                       Read article <ArrowRight size={16} aria-hidden="true" />
                     </span>

@@ -15,8 +15,7 @@
   padding-block: clamp(32px, 4.5vw, 64px) clamp(24px, 4vw, 56px);
 }
 
-.academy-kicker,
-.academy-article-kicker {
+.academy-kicker {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -152,7 +151,7 @@
 }
 
 .academy-article {
-  flex: 0 0 clamp(16rem, 28vw, 22rem);
+  flex: 0 0 clamp(208px, 20vw, 256px);
   min-width: 0;
 }
 
@@ -171,7 +170,8 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 1.52;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
   margin-bottom: 16px;
   border-radius: 7px;
   overflow: hidden;
@@ -205,18 +205,11 @@
 }
 
 .academy-article h3 {
-  margin: 9px 0 10px;
+  margin: 0 0 12px;
   font-size: clamp(1.25rem, 2vw, 1.6rem);
   line-height: 1.2;
   font-weight: 500;
   letter-spacing: -0.025em;
-}
-
-.academy-article p {
-  margin-bottom: 18px;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--muted-foreground);
 }
 
 .academy-read {
@@ -275,12 +268,12 @@
     margin-bottom: 16px;
   }
 
-  .academy-article {
-    flex-basis: min(82vw, 20rem);
+  .academy-hero {
+    padding-block: 24px 16px;
   }
 
-  .academy-article .academy-cover {
-    aspect-ratio: 1.8;
+  .academy-article {
+    flex-basis: min(64vw, 224px);
   }
 
   .academy-reader-cover {
@@ -297,7 +290,25 @@
    truncating article titles or summaries. */
 @media (max-width: 360px) {
   .academy-hero {
-    padding-block: 20px 12px;
+    padding-block: 8px 4px;
+  }
+
+  .academy-hero h1 {
+    font-size: 32px;
+    margin-block: 6px 8px;
+  }
+
+  .academy-intro {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  .academy-start {
+    margin-top: 12px;
+  }
+
+  .academy-article {
+    flex-basis: 176px;
   }
 
   .academy-panel {
@@ -310,16 +321,12 @@
   }
 
   .academy-article .academy-cover {
-    aspect-ratio: 2.05;
     margin-bottom: 12px;
   }
 
   .academy-article h3 {
-    margin-block: 7px 8px;
-  }
-
-  .academy-article p {
-    margin-bottom: 12px;
+    margin-block: 0 8px;
+    font-size: 1.125rem;
   }
 
   .academy-progress {
