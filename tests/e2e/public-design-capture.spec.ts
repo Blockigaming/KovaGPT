@@ -4909,3 +4909,105 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+    [320, 720],
+  ] as const) {
+    test("Page 022 academy article sequence " + theme + " " + width, async ({ browser }) => {
+      test.setTimeout(600_000);
+      const folder = "artifacts/public-design/page-022/" + theme + "-" + width;
+      await mkdir(folder + "/articles", { recursive: true });
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "no-preference",
+        hasTouch: width < 1024,
+        isMobile: width < 768,
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await openReviewedPage(page, "/academy");
+        const main = page.locator("main.academy-landing");
+        const sequence = main.locator(".academy-sequence");
+        const panel = main.locator(".academy-panel");
+        const rail = main.locator(".academy-rail");
+        const links = rail.locator("[data-academy-article]");
+        const next = main.getByRole("button", { name: "Next articles" });
+        const previous = main.getByRole("button", { name: "Previous articles" });
+        const footer = await assertPublicFooter(page);
+        await expect(links).toHaveCount(37);
+        await expect(previous).toBeDisabled();
+        await expect(next).toBeEnabled();
+        const scrollLeft = () => rail.evaluate((node) => node.scrollLeft);
+        const maxLeft = await rail.evaluate((node) => node.scrollWidth - node.clientWidth);
+        expect(maxLeft).toBeGreaterThan(0);
+        await expect(sequence).toHaveAttribute("data-pinned", "true");
+        await page.screenshot({ path: folder + "/intro.png" });
+        const start = await sequence.evaluate((node) => {
+          const panel = node.querySelector<HTMLElement>(".academy-panel")!;
+          return (
+            window.scrollY + node.getBoundingClientRect().top - parseFloat(getComputedStyle(panel).top)
+          );
+        });
+        const scrollTo = async (offset: number) => {
+          await page.evaluate((top) => window.scrollTo(0, top), Math.ceil(start + offset / 2));
+          await expect.poll(scrollLeft).toBeGreaterThanOrEqual(Math.max(0, offset - 3));
+        };
+        await scrollTo(0);
+        await expect.poll(scrollLeft).toBeLessThanOrEqual(3);
+        await page.screenshot({ path: folder + "/first.png" });
+        const initialTop = (await panel.boundingBox())!.y;
+        await page.mouse.move(width / 2, height / 2);
+        await page.mouse.wheel(0, 240);
+        await expect.poll(scrollLeft).toBeGreaterThan(300);
+        expect(Math.abs((await panel.boundingBox())!.y - initialTop)).toBeLessThanOrEqual(2);
+        await scrollTo(maxLeft / 2);
+        await page.screenshot({ path: folder + "/middle.png" });
+        await scrollTo(maxLeft);
+        await expect(next).toBeDisabled();
+        await page.screenshot({ path: folder + "/last.png" });
+        await page.mouse.wheel(0, 500);
+        await expect.poll(async () => (await panel.boundingBox())!.y).toBeLessThan(initialTop - 50);
+        await page.screenshot({ path: folder + "/after.png" });
+        await scrollTo(0);
+        await expect.poll(scrollLeft).toBeLessThanOrEqual(3);
+        await next.click();
+        await expect.poll(scrollLeft).toBeGreaterThan(10);
+        await previous.click();
+        await expect.poll(scrollLeft).toBeLessThanOrEqual(3);
+        for (let index = 0; index < 37; index++) {
+          const link = links.nth(index);
+          const title = await link.getByRole("heading").innerText();
+          const href = (await link.getAttribute("href"))!;
+          await link.focus();
+          await expect(link).toBeFocused();
+          await link.screenshot({ path: folder + "/articles/" + index + ".png" });
+          await link.press("Enter");
+          await expect.poll(() => new URL(page.url()).pathname).toBe(href);
+          await waitForKovaHydration(page);
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
+          await captureFullPage(page, { path: folder + "/articles/" + index + "-reader.png" });
+          await openReviewedPage(page, "/academy");
+        }
+        await main.getByRole("link", { name: "Skip articles" }).click();
+        await expect(page.locator("#academy-principles")).toBeInViewport();
+        await footer.screenshot({ path: folder + "/footer.png", style: sectionCaptureStyle });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(sequence).toHaveAttribute("data-pinned", "false");
+        await openReviewedPage(page, "/academy");
+        await captureFullPage(page, { path: folder + "/reduced-motion.png" });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
