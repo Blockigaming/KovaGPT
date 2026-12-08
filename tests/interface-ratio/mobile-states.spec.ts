@@ -608,9 +608,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("tablet composer accepts the first native keyboard edit and replacement", async ({
-  page,
-}) => {
+test("tablet composer accepts the first native keyboard edit and replacement", async ({ page }) => {
   test.skip(page.viewportSize()?.width !== 768, "Exact tablet input regression");
   await fixture(page, "dark", true, false, "plus");
   await page.goto("/", { waitUntil: "domcontentloaded" });
