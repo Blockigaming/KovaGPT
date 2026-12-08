@@ -1,3 +1,4 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
@@ -268,6 +269,8 @@ function fixture() {
     TypeError,
     safeLocale: () => "en-US",
     tier: "free",
+    ...conversationLimits,
+    getMode: (mode) => ({ reasoning: mode === "instant" ? undefined : "high" }),
     personalityToInstruction: () => "",
     loadPersonality: () => null,
     withResponsePresentation: (profile) => profile,
@@ -366,6 +369,19 @@ function fixture() {
     },
   };
 }
+
+test("an at-limit conversation preserves the draft and never dispatches", async () => {
+  const f = fixture();
+  const conversation = f.context.conversations[0];
+  conversation.messages = [{ role: "assistant", content: "a".repeat(27_000 * 3) }];
+  const draft = "Keep this draft";
+  f.type(draft);
+  await f.context.send(draft, [], null);
+  assert.equal(f.requests.length, 0);
+  assert.equal(f.context.input, draft);
+  assert.equal(conversation.messages.length, 1);
+  assert.equal(f.errors.at(-1)[0], conversationLimits.CONVERSATION_LIMIT_MESSAGE);
+});
 
 test("a signed-in first send keeps its draft until lazy history initialization completes", async () => {
   const f = fixture();
