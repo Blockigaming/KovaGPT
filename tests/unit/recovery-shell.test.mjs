@@ -12,8 +12,6 @@ test("principal transitions invalidate pending retry callbacks and dismiss accou
   for (const statement of [
     "storageGenerationRef.current += 1;",
     "retryGenerationRef.current += 1;",
-    "retryActionEpochRef.current.clear();",
-    "retryableFailedResponsesRef.current.clear();",
     "updateRequestNotice(null);",
     "toast.dismiss();",
     "abortRef.current?.abort();",

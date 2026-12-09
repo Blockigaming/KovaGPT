@@ -152,7 +152,7 @@ test("a transient history storage failure recovers without reloading or losing t
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   const draft = "Keep this draft across a browser storage retry.";
-  const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
+  const retry = page.getByRole("button", { name: "Sync now", exact: true });
   await expect(retry).toBeEnabled();
   await input.fill(draft);
   const send = page.getByRole("button", { name: "Send message", exact: true });
@@ -195,7 +195,7 @@ test("a transient history storage failure recovers automatically without a retry
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   const draft = "Keep this draft across a browser storage retry.";
-  const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
+  const retry = page.getByRole("button", { name: "Sync now", exact: true });
   await input.fill(draft);
   await expect(retry).toHaveCount(0);
   const send = page.getByRole("button", { name: "Send message", exact: true });

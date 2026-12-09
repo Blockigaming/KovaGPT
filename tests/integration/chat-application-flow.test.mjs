@@ -712,7 +712,6 @@ function composer(f) {
     activeIdRef: ref(null),
     abortRef: ref(null),
     inFlightTargetRef: ref(null),
-    retryActionEpochRef: ref(new Map()),
     // Current mounted Home callback also owns the next-message/quota recovery
     // scope. Keep these fixture state bindings in step with its real closure.
     ...nextPromptHelpers,
@@ -730,7 +729,6 @@ function composer(f) {
     quotaRejectedDraftsRef: ref([]),
     composerDraftRef: ref({ text: "", attachments: [], tool: null }),
     composerRevisionRef: ref(0),
-    retryableFailedResponsesRef: ref(new Set()),
     stopComposerVoiceRequestRef: ref(no),
     updateNextPrompt: (value) => {
       context.nextPromptRef.current = value;
@@ -887,7 +885,7 @@ for (const mode of ["provider-error", "headers-timeout"]) {
     assert.equal(ui.items[0].messages[1].generationStatus, "failed");
     assert.equal(ui.httpCalls, 1);
     assert.equal(ui.retryTimers.length, 0);
-    assert.equal(ui.errors.length, 1);
+    assert.equal(ui.errors.length, 0);
   });
 }
 
@@ -909,7 +907,7 @@ test("actual composer cancellation clears loading and aborts downstream provider
   assert.equal(ui.retryTimers.length, 0);
 });
 
-test("partial provider failure retains visible output, exits loading and requires explicit Retry", async () => {
+test("partial provider failure retains visible output, exits loading without replay", async () => {
   const f = fixture(),
     ui = composer(f);
   const sending = ui.send();

@@ -390,7 +390,7 @@ test("transient history failures retry quietly without a reconnect banner", asyn
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Retry chat sync", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toHaveCount(0);
 });
 
 test("browser handoff reopens the same leased session and explicitly ends it", async ({ page }) => {

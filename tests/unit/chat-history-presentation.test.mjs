@@ -146,21 +146,21 @@ test("temporary sync failures do not show manual retry controls during pending m
   for (const phase of ["offline", "rate_limited"]) {
     const rendered = notice({ ...state(phase), migration: 2, recoveryPhase: phase });
     assert.ok(rendered, "The earlier-device-chat migration decision remains available");
-    assert.doesNotMatch(JSON.stringify(rendered), /Retry chat sync/);
+    assert.doesNotMatch(JSON.stringify(rendered), /Sync now/);
   }
   for (const phase of ["blocked", "device_error", "auth_required"]) {
     const rendered = notice({ ...state(phase), migration: 2, recoveryPhase: phase });
     assert.ok(rendered, "Actionable recovery stays visible");
-    assert.match(JSON.stringify(rendered), /Retry chat sync/);
+    assert.match(JSON.stringify(rendered), /Sync now/);
   }
 });
 
 test("transient retries stay quiet while critical recovery remains actionable", () => {
   const migration = notice({ ...state("pending"), migration: 1, recoveryPhase: "offline" });
   assert.ok(migration, "unsaved device migration must stay visible");
-  assert.doesNotMatch(JSON.stringify(migration), /Retry chat sync/);
+  assert.doesNotMatch(JSON.stringify(migration), /Sync now/);
 
   const critical = notice({ ...state("pending"), recoveryPhase: "device_error" });
   assert.ok(critical, "device save failure must remain visible during retry");
-  assert.match(JSON.stringify(critical), /Retry chat sync/);
+  assert.match(JSON.stringify(critical), /Sync now/);
 });

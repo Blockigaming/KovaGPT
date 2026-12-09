@@ -245,7 +245,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByLabel("Remove Keep.txt", { exact: true })).toBeVisible();
     if (page.viewportSize()!.height <= 500) {
       // Routine account reconnection stays silent, including compact landscape.
-      await expect(page.getByText("Retry chat sync", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Sync now", { exact: true })).toHaveCount(0);
       await expect
         .poll(async () => {
           const dock = await page.locator(".spec400-composer-dock").boundingBox();

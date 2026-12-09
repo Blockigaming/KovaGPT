@@ -96,7 +96,7 @@ const retryResponse = find(
   (node) =>
     ts.isJsxAttribute(node) &&
     node.name.getText(ast) === "onRetry" &&
-    node.initializer?.getText(ast).includes("retryableFailedResponsesRef"),
+    node.initializer?.getText(ast).includes('m.generationStatus !== "failed"'),
 );
 const quotaScopeEffect = effects.find(
   (effect) => effect.includes("quotaRejectedDraftsRef.current") && effect.includes("retained"),
@@ -174,7 +174,6 @@ function fixture() {
       context.requestNotice = value;
       context.requestNoticeRef.current = value;
     },
-    retryableFailedResponsesRef: { current: new Set() },
     principalReady: true,
     userKey: "owner-a",
     isSignedIn: true,
@@ -197,7 +196,6 @@ function fixture() {
     inFlightTargetRef: { current: null },
     abortRef: { current: null },
     retryTimerRef: { current: null },
-    retryActionEpochRef: { current: new Map() },
     guestPromptTurnsRef: { current: 0 },
     activeId: "chat-a",
     activeIdRef: { current: "chat-a" },
@@ -416,10 +414,8 @@ for (const errorFields of [
     f.type("Later draft", [], "web_search");
     await f.fail(Object.assign(new Error("Synthetic failure"), errorFields));
     await pending;
-    assert.equal(f.errors.length, 1);
-    assert.equal(f.errors[0][1].action, undefined);
+    assert.equal(f.errors.length, 0);
     assert.equal(f.timers.length, 0);
-    assert.equal(f.context.retryableFailedResponsesRef.current.size, 0);
     assert.equal(f.context.input, "Later draft");
     assert.equal(f.context.selectedTool, "web_search");
     const html = f.renderNotice();
@@ -433,11 +429,10 @@ for (const errorFields of [
   });
 }
 
-test("transient failure keeps partial output and a newer draft until one explicit Retry reuses the original intent", async () => {
+test("transient failure keeps partial output and a newer draft without a retry toast", async () => {
   const f = fixture();
   const { pending } = await f.start();
   const firstRequestId = f.requests[0].args.headers["Idempotency-Key"];
-  const originalPayload = JSON.parse(f.requests[0].args.body);
   const failedAssistantId = f.context.conversations[0].messages[1].id;
   assert.ok(firstRequestId);
   f.requests[0].resolve({ ok: true, body: { cancel: async () => {} } });
@@ -473,106 +468,14 @@ test("transient failure keeps partial output and a newer draft until one explici
   assert.equal(failedTurn[0].id, firstRequestId);
   assert.equal(failedTurn[0].content, "First message");
   assert.equal(failedTurn[1].id, failedAssistantId);
-  assert.equal(failedTurn[1].content, "Partial answer kept.");
+  assert.ok(failedTurn[1].content.startsWith("Partial answer kept."));
   assert.equal(failedTurn[1].generationStatus, "failed");
   assert.equal(f.context.input, "Later draft");
   assert.equal(f.context.attachments, laterFiles);
   assert.equal(f.context.selectedTool, "web_search");
 
-  const retry = f.errors.at(-1)[1].action;
-  assert.equal(retry.label, "Retry");
-  retry.onClick();
-  retry.onClick();
-  assert.equal(f.requests.length, 1, "clicking Retry waits for its guarded dispatch");
-  assert.equal(f.timers.length, 1, "the toast action is single-use");
-  assert.equal(f.delays[0], 100);
-  assert.equal(f.context.conversations[0].messages, failedTurn);
-  f.timers[0]();
-  await settle();
-  assert.equal(f.context.requestNotice, null);
-  assert.equal(f.requests.length, 2);
-  assert.equal(
-    f.requests[1].args.headers["Idempotency-Key"],
-    `${firstRequestId}:${f.context.conversations[0].messages[1].id}`,
-  );
-  assert.deepEqual(JSON.parse(f.requests[1].args.body), originalPayload);
-  const resentTurn = f.context.conversations[0].messages;
-  assert.equal(
-    resentTurn.length,
-    2,
-    "resending replaces the failed turn instead of duplicating it",
-  );
-  assert.equal(resentTurn.filter((message) => message.id === firstRequestId).length, 1);
-  assert.equal(resentTurn[0].content, "First message");
-  assert.equal(
-    resentTurn.some((message) => message.id === failedAssistantId),
-    false,
-  );
-  assert.notEqual(resentTurn[1].id, failedAssistantId);
-  retry.onClick();
-  assert.equal(f.timers.length, 1, "a stale toast cannot schedule another replay");
-  await f.respond(1);
-  assert.equal(f.context.conversations[0].messages.length, 2);
-  assert.equal(f.context.conversations[0].messages[1].content, "Synthetic answer");
-  assert.equal(f.requests.length, 2);
-  assert.equal(f.timers.length, 1);
-  assert.equal(f.context.input, "Later draft");
-  assert.equal(f.context.attachments, laterFiles);
-  assert.equal(f.context.selectedTool, "web_search");
+  assert.equal(f.errors.length, 0);
 });
-
-for (const boundary of ["chat", "principal", "temporaryContext", "unmount", "stop", "new send"]) {
-  test(`retry timer and status cannot revive after ${boundary}`, async () => {
-    const f = fixture();
-    const { pending } = await f.start();
-    await f.fail(
-      Object.assign(new Error("Transient failure"), {
-        status: 503,
-        retryable: true,
-        category: "model_provider_failure",
-      }),
-    );
-    await pending;
-    assert.equal(f.timers.length, 0);
-    const retry = f.errors.at(-1)[1].action;
-    assert.equal(retry.label, "Retry");
-    retry.onClick();
-    assert.equal(f.timers.length, 1);
-    assert.equal(f.delays[0], 100);
-    const oldTimer = f.timers[0];
-    f.type("Kept draft");
-    if (boundary === "unmount") f.cleanup();
-    else if (boundary === "stop") f.context.stop();
-    else if (boundary === "new send") {
-      void f.context.send("Replacement", [], null);
-      await settle();
-      await f.respond();
-    } else {
-      const key = boundary === "chat" ? "conversationId" : boundary;
-      const original = f.context.nextPromptScopeRef.current;
-      f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(original, {
-        ...original,
-        [key]: "other",
-      });
-      f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(
-        f.context.nextPromptScopeRef.current,
-        original,
-      );
-      assert.equal(f.renderNotice(), "");
-      f.context.reconcileNotice();
-      assert.equal(f.context.requestNotice, null);
-    }
-    const before = f.requests.length;
-    retry.onClick();
-    assert.equal(f.timers.length, 1, "a stale Retry action cannot schedule another timer");
-    oldTimer();
-    await settle();
-    assert.equal(f.requests.length, before);
-    if (boundary !== "new send") assert.equal(f.context.input, "Kept draft");
-    if (boundary === "stop")
-      assert.equal(f.context.conversations[0].messages[0].content, "First message");
-  });
-}
 
 test("session notice hides immediately on scope change and clears on a valid new send without sending on sign-in", async () => {
   const f = fixture();
@@ -599,50 +502,10 @@ test("failed response control fails closed without retry authority, while regene
     m: { id: "response-a", generationStatus: "failed" },
   });
   assert.equal(f.context.readResponseRetry(), undefined);
-  f.context.retryableFailedResponsesRef.current.add(
-    JSON.stringify(["owner-a", "chat-a", "response-a"]),
-  );
-  assert.equal(typeof f.context.readResponseRetry(), "function");
-  f.context.storagePrincipal = "owner-b";
-  assert.equal(f.context.readResponseRetry(), undefined);
   f.context.m.generationStatus = "stopped";
   assert.equal(typeof f.context.readResponseRetry(), "function");
   delete f.context.m.generationStatus;
   assert.equal(typeof f.context.readResponseRetry(), "function");
-});
-
-test("manual Retry is single use, reuses the original ID and rejects an A to B to A callback", async () => {
-  const f = fixture();
-  const pending = f.context.send("Retry me", [], null, 0, "chat-a", []);
-  await settle();
-  await f.fail(Object.assign(new Error("Temporary error"), { status: 503, retryable: true }));
-  await pending;
-  const action = f.errors.at(-1)[1].action;
-  const requestId = f.requests[0].args.headers["Idempotency-Key"];
-  action.onClick();
-  action.onClick();
-  assert.equal(f.timers.length, 1);
-  assert.equal(f.context.conversations[0].messages[0].content, "Retry me");
-  f.timers[0]();
-  await settle();
-  assert.equal(f.requests.length, 2);
-  assert.equal(
-    f.requests[1].args.headers["Idempotency-Key"],
-    `${requestId}:${f.context.conversations[0].messages[1].id}`,
-  );
-  await f.fail(Object.assign(new Error("Temporary error"), { status: 503, retryable: true }));
-  const currentAction = f.errors.at(-1)[1].action;
-  const original = f.context.nextPromptScopeRef.current;
-  f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(original, {
-    ...original,
-    principal: "owner-b",
-  });
-  f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(
-    f.context.nextPromptScopeRef.current,
-    original,
-  );
-  currentAction.onClick();
-  assert.equal(f.timers.length, 1);
 });
 
 test("late authentication failure cannot expose a session notice in another chat", async () => {
@@ -659,40 +522,7 @@ test("late authentication failure cannot expose a session notice in another chat
   assert.equal(f.errors.length, 0);
 });
 
-test("new-chat creation is an authorized retry scope transition", async () => {
-  const f = fixture();
-  f.context.activeId = null;
-  f.context.activeIdRef.current = null;
-  f.context.conversations = [];
-  f.context.nextPromptScope = { ...scope(), conversationId: null };
-  f.context.nextPromptScopeRef.current = f.context.nextPromptScope;
-  const { pending } = await f.start();
-  await f.fail(
-    Object.assign(new Error("Temporary error"), {
-      status: 503,
-      category: "model_provider_failure",
-      retryable: true,
-    }),
-  );
-  await pending;
-  assert.equal(f.renderNotice(), "");
-  assert.equal(f.timers.length, 0);
-  const retry = f.errors.at(-1)[1].action;
-  assert.equal(retry.label, "Retry");
-  retry.onClick();
-  assert.equal(f.timers.length, 1);
-  assert.equal(f.delays[0], 100);
-  f.timers[0]();
-  await settle();
-  assert.equal(f.requests.length, 2);
-  assert.equal(
-    f.requests[1].args.headers["Idempotency-Key"],
-    `${f.requests[0].args.headers["Idempotency-Key"]}:${f.context.conversations[0].messages[1].id}`,
-  );
-  await f.respond();
-});
-
-test("old explicit Retry and session actions cannot operate on a new request or unmounted composer", async () => {
+test("an old session action cannot operate on an unmounted composer", async () => {
   const f = fixture();
   const { pending } = await f.start();
   await f.fail(
@@ -704,10 +534,9 @@ test("old explicit Retry and session actions cannot operate on a new request or 
   );
   await pending;
   assert.equal(f.renderNotice(), "");
-  const oldRetry = f.errors.at(-1)[1].action.onClick;
+  assert.equal(f.errors.length, 0);
   void f.context.send("Replacement", [], null);
   await settle();
-  oldRetry();
   assert.equal(f.timers.length, 0);
   assert.equal(f.requests.length, 2);
   assert.equal(f.context.inFlightRef.current, true);
@@ -815,7 +644,6 @@ for (const [status, code, kind] of [
     );
     assert.equal(f.context.input, "");
     assert.equal(f.errors.length, 0);
-    assert.equal(f.context.retryableFailedResponsesRef.current.size, 0);
     assert.equal(f.timers.length, 0);
   });
 }
@@ -871,7 +699,6 @@ for (const fields of [
     assert.equal(f.context.selectedTool, "web_search");
     assert.equal(f.context.limitDialogs.length, 1);
     assert.equal(f.context.quotaRejectedDrafts.length, 0);
-    assert.equal(f.context.retryableFailedResponsesRef.current.size, 0);
     assert.equal(f.errors.length, 0);
     assert.equal(f.timers.length, 0);
     f.context.dispatch();
