@@ -95,6 +95,7 @@ const responseHeaders = new Set([
   "cache-control",
   "set-cookie",
   "location",
+  "cross-origin-opener-policy",
   "access-control-allow-origin",
   "access-control-allow-credentials",
   "access-control-allow-headers",

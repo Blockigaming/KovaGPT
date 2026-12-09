@@ -29,6 +29,7 @@ import {
   type BrowserLinkGrant,
 } from "@/lib/chat-browser-resume";
 import { browserIdentityLink, createBrowserIdentityScope } from "@/lib/chat-browser-identity";
+import { createChatBrowserPopupScope } from "@/lib/chat-browser-popup";
 import {
   createChatBrowserNetwork,
   observeChatBrowserPopup,
@@ -89,6 +90,8 @@ type ActiveChatBrowser = {
   identity: ReturnType<typeof createBrowserIdentityScope>;
   takeover: boolean;
   privateAuth?: boolean;
+  popupScope?: ReturnType<typeof createChatBrowserPopupScope>;
+  popup?: { page: Page; opener: Page; openerTabId: string; tabId?: string };
   privateInputPending?: boolean;
   sharedLinks?: BrowserLinkGrant;
   readNavigation?: string;
@@ -191,12 +194,13 @@ async function openChatBrowser(
   const userId = caller.userId;
   const apiKey = process.env.BROWSERBASE_API_KEY?.trim();
   const projectId = process.env.BROWSERBASE_PROJECT_ID?.trim();
+  const isolatedChromiumPath = process.env.KOVA_CHAT_BROWSER_ISOLATED_CHROMIUM_PATH?.trim();
   const unavailable = () =>
     chatBrowserFailure(
       "cloud_browser_unavailable",
       "Cloud Browser is temporarily unavailable. Try again shortly.",
     );
-  if (!apiKey || !projectId) throw unavailable();
+  if (!isolatedChromiumPath && (!apiKey || !projectId)) throw unavailable();
   const db = database(caller);
   const runtime = getBrowserRuntime();
   const requestId = randomUUID();
@@ -228,7 +232,9 @@ async function openChatBrowser(
         403,
       );
     }
-    const capacity = await readBrowserCapacity({ projectId, apiKey });
+    const capacity = isolatedChromiumPath
+      ? 1
+      : await readBrowserCapacity({ projectId: projectId!, apiKey: apiKey! });
     signal.throwIfAborted();
     if (capacity === 0) throw unavailable();
     const previous = active.get(userId);
@@ -277,6 +283,7 @@ async function openChatBrowser(
       await delay(550, undefined, { signal });
     }
     const descriptor = await runtime.createSession({
+      isolatedChromiumPath,
       ownerId: userId,
       workspaceId: chatId ?? requestId,
       chatId,
@@ -293,6 +300,7 @@ async function openChatBrowser(
     opened = true;
     signal.throwIfAborted();
     const { context } = runtime.sessions.get(sessionId, userId, false);
+    const popupScope = isolatedChromiumPath ? createChatBrowserPopupScope(context) : undefined;
     // Owner sign-in keeps its cookie context while every request still crosses
     // the public-address/DNS-pinned broker. Initial and resumed pages are read-only.
     const identity = createBrowserIdentityScope(url.origin);
@@ -324,6 +332,14 @@ async function openChatBrowser(
           ...interactive,
         }),
         signal: browserSignal,
+        holdPopup: popupScope?.holdRequest,
+        allowPopups: (page, target) =>
+          Boolean(
+            popupScope &&
+            !interactive?.popup &&
+            interactive?.page === page &&
+            target.origin === url.origin,
+          ),
         authorizeDestination: async (destination) => {
           const rules = await readCloudBrowserRules(caller.supabaseAdmin, userId);
           assertCloudBrowserDestination(rules, destination);
@@ -335,7 +351,9 @@ async function openChatBrowser(
       }),
     );
     await context.routeWebSocket("**/*", (socket) => socket.close());
-    const tab = await runtime.createTab(sessionId, userId);
+    const tab = await (popupScope
+      ? popupScope.createTab(() => runtime.createTab(descriptor.id, userId))
+      : runtime.createTab(sessionId, userId));
     await sealChatBrowserNetwork(
       runtime.sessions.get(sessionId, userId, false).tabs.get(tab.id)!.page,
     );
@@ -350,6 +368,7 @@ async function openChatBrowser(
       page,
       origin: url.origin,
       identity,
+      popupScope,
       takeover: false,
       busy: false,
       controls,
@@ -786,6 +805,7 @@ async function resumeLocalChatBrowser(
       409,
     );
   if (
+    current.popup ||
     current.identity.pending ||
     !canResumeBrowserPage({
       actualChatId: session.descriptor.chatId,
@@ -928,7 +948,45 @@ async function controlLocalChatBrowser(
       current.identity.stage({ id: randomUUID(), sourceOrigin, target });
       return true;
     };
-    if (stage(await page.evaluate(browserIdentityLink, point))) return;
+    const link = await page.evaluate(browserIdentityLink, point);
+    const popupScope = current.popupScope;
+    if (popupScope && !current.popup && sourceOrigin === current.origin) {
+      const opener = page;
+      const session = getSession();
+      const openerTabId = session.descriptor.activeTabId;
+      if (!openerTabId || session.tabs.size >= 15) return activate();
+      let fallback = link;
+      const launch = () =>
+        observeChatBrowserPopup(opener, activate, (href) => {
+          fallback ??= href;
+        });
+      await popupScope.capture(opener, launch, (candidate, target) => {
+        if (!stage(target.href)) return false;
+        const popup: NonNullable<ActiveChatBrowser["popup"]> = {
+          page: candidate,
+          opener,
+          openerTabId,
+        };
+        current.popup = popup;
+        candidate.once("close", () => {
+          if (current.popup !== popup) return;
+          current.popup = undefined;
+          current.identity.clear();
+          current.frame = undefined;
+          if (popup.tabId) {
+            if (!opener.isClosed() && session.tabs.get(openerTabId)?.page === opener) {
+              runtime.switchTab(current.sessionId, ownerId, openerTabId);
+              current.page = opener;
+            }
+            void runtime.closeTab(current.sessionId, ownerId, popup.tabId).catch(() => undefined);
+          }
+        });
+        return true;
+      });
+      if (!current.popup) stage(fallback);
+      return;
+    }
+    if (stage(link)) return;
     await observeChatBrowserPopup(page, activate, stage);
   }
   async function enterPrivateSignIn() {
@@ -1044,11 +1102,26 @@ async function controlLocalChatBrowser(
         );
       if (action.kind === "dismiss-identity-redirect") {
         current.identity.clear();
+        if (current.popup && !current.popup.tabId) await current.popup.page.close();
       } else {
         const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
+        const popup = current.popup?.tabId === undefined ? current.popup : undefined;
         try {
           assertCloudBrowserDestination(rules, pending.sourceOrigin);
           assertCloudBrowserDestination(rules, pending.target.href);
+          if (popup) {
+            if (popup.opener !== page || popup.page.isClosed()) throw browserExpired();
+            await sealChatBrowserNetwork(popup.page);
+            const tab = await runtime.attachTab(current.sessionId, ownerId, popup.page);
+            if (popup.page.isClosed() || current.popup !== popup) {
+              await runtime.closeTab(current.sessionId, ownerId, tab.id);
+              runtime.switchTab(current.sessionId, ownerId, popup.openerTabId);
+              throw browserExpired();
+            }
+            popup.tabId = tab.id;
+            current.page = popup.page;
+            page = popup.page;
+          }
           current.identity.approve(action.redirectId, page);
         } catch {
           throw chatBrowserFailure(
@@ -1062,10 +1135,13 @@ async function controlLocalChatBrowser(
         try {
           await page.goto(pending.target.href, { waitUntil: "domcontentloaded", timeout: 4500 });
         } catch {
-          // Ambiguous cross-site navigation must not automatically replay.
-          current.controls.abort();
-          await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
-          throw browserExpired();
+          // A callback may close the approved window before goto completes.
+          if (!popup || !popup.page.isClosed() || current.page !== popup.opener) {
+            current.controls.abort();
+            await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
+            throw browserExpired();
+          }
+          page = current.page;
         }
       }
       current.frame = undefined;
@@ -1090,6 +1166,13 @@ async function controlLocalChatBrowser(
         action.kind === "switch-tab" ||
         action.kind === "close-tab"
       ) {
+        const popup = current.popup;
+        if (popup && (action.kind !== "close-tab" || action.tabId !== popup.tabId))
+          throw chatBrowserFailure(
+            "cloud_browser_identity_pending",
+            "Finish or close the sign-in window first.",
+            409,
+          );
         const rules = await readCloudBrowserRules(current.supabaseAdmin, ownerId);
         try {
           assertCloudBrowserDestination(rules, current.origin);
@@ -1114,7 +1197,11 @@ async function controlLocalChatBrowser(
               tabIds: [...session.tabs.keys()],
               activeTabId: session.descriptor.activeTabId ?? "",
             }),
-            create: async () => (await runtime.createTab(current.sessionId, ownerId)).id,
+            create: async () => {
+              const create = () => runtime.createTab(current.sessionId, ownerId);
+              return (await (current.popupScope ? current.popupScope.createTab(create) : create()))
+                .id;
+            },
             openHome: async (id) => {
               const created = session.tabs.get(id);
               if (!created) throw browserExpired();
@@ -1238,7 +1325,8 @@ async function controlLocalChatBrowser(
     }
     if (action.kind !== "frame" && action.kind !== "scroll" && action.kind !== "input")
       await page.waitForLoadState("networkidle", { timeout: 1500 }).catch(() => undefined);
-    if (!current.identity.allows(new URL(page.url()).origin))
+    page = current.page;
+    if (page.isClosed() || !current.identity.allows(new URL(page.url()).origin))
       throw chatBrowserFailure(
         "cloud_browser_site_denied",
         "Cloud Browser stays on the site opened in this chat.",
@@ -1308,10 +1396,13 @@ export async function readChatBrowserPreview(caller: AuthedCaller, requestId: st
 export async function chatBrowserReadiness(caller: AuthedCaller) {
   const apiKey = process.env.BROWSERBASE_API_KEY?.trim();
   const projectId = process.env.BROWSERBASE_PROJECT_ID?.trim();
-  if (!apiKey || !projectId) return false;
+  const isolated = process.env.KOVA_CHAT_BROWSER_ISOLATED_CHROMIUM_PATH?.trim();
+  if (!isolated && (!apiKey || !projectId)) return false;
   try {
     const [capacity, queue] = await Promise.all([
-      readBrowserCapacity({ projectId, apiKey }),
+      isolated
+        ? Promise.resolve(1)
+        : readBrowserCapacity({ projectId: projectId!, apiKey: apiKey! }),
       database(caller)
         .from("browserbase_queue")
         .select("request_id,quota_reserved_ms")

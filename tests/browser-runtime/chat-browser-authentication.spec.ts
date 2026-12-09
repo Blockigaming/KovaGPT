@@ -15,6 +15,7 @@ import {
   setChatBrowserScripts,
   type BrowserNetworkState,
 } from "../../src/lib/chat-browser-network";
+import { createChatBrowserPopupScope } from "../../src/lib/chat-browser-popup";
 import {
   canResumeBrowserPage,
   consumeBrowserLinkGrant,
@@ -45,14 +46,21 @@ const response = (
   bodyBase64: Buffer.from(body).toString("base64"),
 });
 
-async function fixture(browser: Browser, exchange: (request: ExchangeRequest) => ExchangeResponse) {
+async function fixture(
+  browser: Browser,
+  exchange: (request: ExchangeRequest) => ExchangeResponse,
+  nativePopups = false,
+) {
   const context = await browser.newContext({
     javaScriptEnabled: true,
     serviceWorkers: "block",
     offline: true,
   });
   await context.addInitScript(restrictChatBrowserTransports);
-  const page = await context.newPage();
+  const popupScope = nativePopups ? createChatBrowserPopupScope(context) : undefined;
+  const page = await (popupScope
+    ? popupScope.createTab(() => context.newPage())
+    : context.newPage());
   await sealChatBrowserNetwork(page);
   const state: BrowserNetworkState = {
     loading: true,
@@ -69,6 +77,8 @@ async function fixture(browser: Browser, exchange: (request: ExchangeRequest) =>
     "**/*",
     createChatBrowserNetwork({
       state: () => state,
+      holdPopup: popupScope?.holdRequest,
+      allowPopups: (target) => Boolean(popupScope && target === page),
       signal: () => {
         if (!state.loading && !state.takeover && !state.readNavigation)
           throw new Error("not_in_control");
@@ -90,6 +100,7 @@ async function fixture(browser: Browser, exchange: (request: ExchangeRequest) =>
   return {
     context,
     page,
+    popupScope,
     state,
     requests,
     abort: () => controller.abort(),
@@ -803,6 +814,79 @@ test("an owner can review a script-opened sign-in in the same sandboxed tab", as
       "private",
     );
     expect(context.pages()).toEqual([page]);
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("native popup waits for approval and returns to its original Chat browser page", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  const destination = new URL(provider + "/authorize");
+  destination.search = new URLSearchParams({
+    client_id: "chat-fixture",
+    response_type: "code",
+    redirect_uri: origin + "/callback",
+    state: "native-popup-fixture-state",
+  }).toString();
+  const current = await fixture(
+    browser,
+    ({ url }) => {
+      if (url === destination.href) {
+        return response(
+          `<button onclick='window.opener.postMessage("signed-in", "${origin}"); window.close()'>Finish</button>`,
+        );
+      }
+      return response(`<p id="status">Signed out</p>
+      <button onclick='window.open(${JSON.stringify(destination.href)}, "chat-sign-in")'>Sign in</button>
+      <script>window.addEventListener("message", (event) => {
+        if (event.origin === "${provider}" && event.data === "signed-in")
+          document.getElementById("status").textContent = "Signed in";
+      });</script>`);
+    },
+    true,
+  );
+  try {
+    await current.page.goto(origin);
+    await current.owner();
+    const capture = async (id: string) => {
+      const held: Page[] = [];
+      await current.popupScope!.capture(
+        current.page,
+        () => current.page.getByRole("button", { name: "Sign in" }).click(),
+        (candidate, target) => {
+          expect(target.href).toBe(destination.href);
+          expect(current.state.identity.canStagePopupLink(origin, target)).toBe(true);
+          current.state.identity.stage({ id, sourceOrigin: origin, target });
+          held.push(candidate);
+          return true;
+        },
+      );
+      expect(held).toHaveLength(1);
+      return held[0]!;
+    };
+
+    const denied = await capture("denied");
+    await denied.close();
+    current.state.identity.clear();
+    expect(current.requests.some(({ url }) => url === destination.href)).toBe(false);
+
+    const popup = await capture("approved");
+    expect(await popup.opener()).toBe(current.page);
+    expect(current.requests.some(({ url }) => url === destination.href)).toBe(false);
+    await sealChatBrowserNetwork(popup);
+    current.state.identity.approve("approved", popup);
+    current.state.page = popup;
+    popup.once("close", () => {
+      current.state.page = current.page;
+    });
+    await popup.goto(destination.href);
+    expect(current.requests.filter(({ url }) => url === destination.href)).toHaveLength(1);
+    await popup.getByRole("button", { name: "Finish" }).click();
+    await expect(current.page.locator("#status")).toHaveText("Signed in");
+    expect(current.state.page).toBe(current.page);
   } finally {
     await current.context.close();
   }

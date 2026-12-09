@@ -202,13 +202,17 @@ export function authorizeChatBrowserRequest(input: {
   return { headers, bodyBase64: body.toString("base64"), allowWrites: owner && write };
 }
 
-export function chatBrowserContentPolicy(ownerScripts: boolean, origins: string[]) {
-  // CSP sandbox also denies popups, downloads, device access and frames. Only the
-  // existing private takeover page executes scripts; the model receives text.
+export function chatBrowserContentPolicy(
+  ownerScripts: boolean,
+  origins: string[],
+  allowPopups = false,
+) {
+  // Only the private takeover page executes scripts. Popups also require
+  // the separately isolated browser, even while the owner has control.
   const common =
     "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'";
   return ownerScripts
-    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action ${origins.join(" ")}`
+    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms${allowPopups ? " allow-popups" : ""}; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action ${origins.join(" ")}`
     : `${common}; form-action 'self'`;
 }
 
@@ -303,6 +307,8 @@ export function createChatBrowserNetwork(options: {
   authorizeDestination: (url: string) => Promise<void>;
   didSubmit: () => void;
   exchange?: ReturnType<typeof createBrowserEgress>;
+  holdPopup?: (route: Route) => Promise<boolean>;
+  allowPopups?: (page: Page, url: URL) => boolean;
 }) {
   let requests = 0;
   let inflight = 0;
@@ -319,11 +325,20 @@ export function createChatBrowserNetwork(options: {
       const signal = options.signal();
       signal.throwIfAborted();
       const request = route.request();
-      const frame = request.frame();
-      // A context route also receives requests from new browser targets. Bind
-      // authority to the actual requesting page before inspecting its request.
+      // Playwright can receive a popup navigation before it exposes its Page.
+      // Only the isolated popup scope may fulfill such a request, locally.
+      let frame;
+      try {
+        frame = request.frame();
+      } catch {
+        if (await options.holdPopup?.(route)) return;
+        return denied();
+      }
       const page = frame.page();
-      if (state.page !== undefined && state.page !== page) denied();
+      if (state.page !== undefined && state.page !== page) {
+        if (await options.holdPopup?.(route)) return;
+        denied();
+      }
       const mainFrame = frame === page.mainFrame();
       const navigation = request.isNavigationRequest();
       const url = new URL(request.url());
@@ -417,7 +432,11 @@ export function createChatBrowserNetwork(options: {
         "content-security-policy": chatBrowserContentPolicy(
           Boolean(owner),
           state.identity.origins(),
+          Boolean(owner && options.allowPopups?.(page, url)),
         ),
+        ...(result.headers["cross-origin-opener-policy"]
+          ? { "cross-origin-opener-policy": result.headers["cross-origin-opener-policy"] }
+          : {}),
         ...(result.headers["content-type"]
           ? { "content-type": result.headers["content-type"] }
           : {}),
