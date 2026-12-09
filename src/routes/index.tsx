@@ -2260,7 +2260,8 @@ function KovaGPT() {
         flushAssistant();
         controller.signal.throwIfAborted();
         if (!assembledReply.trim() && !waitingForConfirmation)
-          throw Object.assign(new Error("KovaGPT returned an empty response. Try again."), {
+          throw Object.assign(new Error("KovaGPT returned an empty response."), {
+            code: "empty_chat_response",
             retryable: true,
           });
         requestSucceeded = !controller.signal.aborted && !waitingForConfirmation;
@@ -2383,6 +2384,8 @@ function KovaGPT() {
                 signedIn: isSignedIn,
               });
             }
+          } else if (err.code === "empty_chat_response") {
+            friendly = "KovaGPT returned an empty response.";
           } else if (err.category === "model_timeout") {
             friendly = "The model stopped responding before it could finish.";
           } else if (
@@ -2421,6 +2424,8 @@ function KovaGPT() {
               throw err;
           } else {
             updateAssistant(`\n\n_${detail}_`);
+            if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
+            flushAssistant();
           }
         }
       } finally {

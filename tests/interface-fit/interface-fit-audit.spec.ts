@@ -220,7 +220,7 @@ if (scope === "public") {
       expect(layout.reachesLastButton).toBe(true);
       expect(layout.buttons.map((button) => button.name)).toEqual([
         "Save existing chats to my account",
-        "Retry chat sync",
+        "Sync now",
       ]);
       for (const button of layout.buttons) {
         expect(button.left).toBeGreaterThanOrEqual(layout.left);

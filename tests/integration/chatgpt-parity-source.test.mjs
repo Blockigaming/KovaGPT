@@ -239,7 +239,7 @@ test("compact composer groups actions and preserves message editing and markdown
   );
 });
 
-test("sending snapshots history and serializes automatic retries", () => {
+test("sending snapshots history and never schedules an automatic replay", () => {
   const snapshot = route.indexOf("const priorMessages =");
   const optimisticUpdate = route.indexOf("setConversations((prev) => {", snapshot);
   assert.ok(snapshot >= 0 && optimisticUpdate > snapshot);
@@ -251,9 +251,8 @@ test("sending snapshots history and serializes automatic retries", () => {
   assert.doesNotMatch(route, /\[\.\.\.priorMessages, userMsg\]\.map/);
   assert.match(route, /inFlightRef\.current = true;/);
   assert.match(route, /inFlightRef\.current = false;/);
-  assert.match(route, /retryTimerRef\.current = window\.setTimeout/);
+  assert.doesNotMatch(route, /retryTimerRef\.current = window\.setTimeout/);
   assert.match(route, /window\.clearTimeout\(retryTimerRef\.current\)/);
-  assert.match(route, /activeIdRef\.current !== nextConvId/);
   assert.match(route, /const retryHistory = active\.messages\.slice\(0, -2\);/);
   assert.match(route, /active\.id,\s+retryHistory,/);
   assert.doesNotMatch(route, /const attemptLabel|_Reconnecting…/);
