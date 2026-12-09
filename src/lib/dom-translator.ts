@@ -24,14 +24,18 @@ function skipped(element: Element | null) {
   return !element || Boolean(element.closest(SKIP));
 }
 
+function translatedLabel(source: string) {
+  return Object.hasOwn(dictionary, source) ? dictionary[source] : undefined;
+}
+
 function translateText(node: Text) {
   const value = node.nodeValue ?? "";
   const trimmed = value.trim();
   if (!trimmed || skipped(node.parentElement)) return;
   const source = reverse.get(trimmed) ?? trimmed;
-  const next = dictionary[source];
+  const next = translatedLabel(source);
   if (!next || next === trimmed) return;
-  if (!original.has(node)) original.set(node, source);
+  original.set(node, source);
   node.nodeValue = value.replace(trimmed, next);
 }
 
@@ -41,7 +45,7 @@ function translateAttributes(element: Element) {
     const value = element.getAttribute(name);
     if (!value) continue;
     const source = reverse.get(value) ?? value;
-    const next = dictionary[source];
+    const next = translatedLabel(source);
     if (next && next !== value) {
       element.setAttribute(`data-kova-i18n-${name}`, source);
       element.setAttribute(name, next);
@@ -83,14 +87,20 @@ function restore() {
       const source = original.get(node);
       if (source) {
         const value = node.nodeValue ?? "";
-        node.nodeValue = value.replace(value.trim(), source);
+        const trimmed = value.trim();
+        if (trimmed === translatedLabel(source)) {
+          node.nodeValue = value.replace(trimmed, source);
+        }
         original.delete(node);
       }
     } else {
       for (const name of ATTRIBUTES) {
         const source = (node as Element).getAttribute(`data-kova-i18n-${name}`);
         if (source) {
-          (node as Element).setAttribute(name, source);
+          const element = node as Element;
+          if (element.getAttribute(name) === translatedLabel(source)) {
+            element.setAttribute(name, source);
+          }
           (node as Element).removeAttribute(`data-kova-i18n-${name}`);
         }
       }
