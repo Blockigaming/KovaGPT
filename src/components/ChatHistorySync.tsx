@@ -456,8 +456,7 @@ export function ChatHistorySyncStatus() {
     syncing: "Synchronizing chat history…",
     pending: "Chat changes are waiting to sync",
     saved: "Chat history is up to date",
-    auth_required:
-      "Sign in again to resume syncing chat history to your account.",
+    auth_required: "Sign in again to resume syncing chat history to your account.",
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
