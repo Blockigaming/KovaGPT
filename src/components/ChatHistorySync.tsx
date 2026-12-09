@@ -449,7 +449,7 @@ export function ChatHistorySyncStatus() {
   if (!user || state.ownerId !== user.id) return null;
   const labels: Record<string, string> = {
     local: "Earlier chat history remains on this device",
-    blocked: "Some chat changes could not sync. Check available storage and retry.",
+    blocked: "Chat history is available on this device. Account sync is paused.",
     conflict: "Chat versions need your choice before syncing.",
     connecting: "Connecting chat history…",
     saving_device: "Saving chat on this device…",
@@ -457,7 +457,7 @@ export function ChatHistorySyncStatus() {
     pending: "Chat changes are waiting to sync",
     saved: "Chat history is up to date",
     auth_required:
-      "Your session needs verification before chat sync can resume. Sign in again, then retry.",
+      "Sign in again to resume syncing chat history to your account.",
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
@@ -574,7 +574,7 @@ export function ChatHistorySyncStatus() {
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent" />
             )}
           </span>
-          Retry chat sync
+          Sync now
         </Button>
       )}
       {state.conflicts.slice(0, 10).map((conflict) => (
