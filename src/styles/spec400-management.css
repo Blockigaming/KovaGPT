@@ -1118,6 +1118,26 @@ html[data-kova-density="compact"]
   }
 }
 
+/* At 320px the sort control only gets ~80px between the favorites and view
+   buttons, which hides most of a translated label. Give it its own full-width
+   row and keep the two buttons on the row below, at either end. */
+@media (max-width: 360px) {
+  .kova-core-page.kova-file-directory.spec400-library
+    .spec400-library-display-controls
+    .kova-library-sort {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .spec400-library-display-controls > :not(.kova-library-sort):not(.kova-file-view-toggle) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .spec400-library-display-controls > .kova-file-view-toggle {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
 .kova-page :is(#library-title, #projects-title, #scheduled-tasks-title, #apps-title) {
   font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
   font-weight: 600;

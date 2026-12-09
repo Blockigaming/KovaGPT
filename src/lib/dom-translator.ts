@@ -8,9 +8,11 @@
  */
 const SKIP =
   ".prose-chat, .kova-user-message, [data-message-role='user'], [data-no-translate], pre, code, kbd, textarea, input, select, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
+// A user's message row still holds app-owned buttons ("Copy prompt", "Edit message"), so
+// the walk goes into it; the row stays in SKIP above, which keeps every text node there as typed.
 // Form fields have no translatable text of their own, but their placeholders are labels.
 const WALK_SKIP =
-  ".prose-chat, .kova-user-message, [data-message-role='user'], [data-no-translate], pre, code, kbd, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
+  ".prose-chat, .kova-user-message, [data-no-translate], pre, code, kbd, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
 const ATTRIBUTES = ["placeholder", "title", "aria-label"] as const;
 
 let dictionary: Record<string, string> = {};

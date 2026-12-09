@@ -1179,7 +1179,7 @@ export function Sidebar({
           event.preventDefault();
           beginRename(conversation, event.currentTarget);
         }}
-        aria-label={`Open chat ${conversation.title}`}
+        aria-label={`${t("Open chat")} ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
           unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
@@ -2451,7 +2451,7 @@ export function Sidebar({
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        aria-label={`Open chat ${conversation.title}`}
+                        aria-label={`${t("Open chat")} ${conversation.title}`}
                         onClick={() => {
                           searchReturnFocusRef.current = null;
                           closeChatSearch();
