@@ -460,7 +460,12 @@ test("authenticated send reaches the actual request path and reports provider fa
     const isOriginal = (node: Node): boolean => {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() === "Original";
       if (!(node instanceof Element)) return false;
-      if (node.matches('img[alt="Original"], [aria-label="Original"]')) return true;
+      if (
+        node.matches(
+          'img[alt="Original"], [aria-label="Original"], [aria-label^="Chat branch: Original."]',
+        )
+      )
+        return true;
       if (node.textContent?.trim() === "Original") return true;
       return Array.from(node.childNodes).some(isOriginal);
     };
