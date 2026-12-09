@@ -104,12 +104,12 @@ export function LegalDoc({
       </details>
 
       <div className="legal-layout mt-8 lg:mt-0">
-        <aside className="legal-toc-aside">
+        <div className="legal-toc-aside">
           <p className="legal-toc-title">On this page</p>
           <nav aria-label="Page sections">
             <LegalTocList sections={sections} activeId={activeId} />
           </nav>
-        </aside>
+        </div>
         <div className="legal-body [&_p+p]:mt-5" ref={bodyRef}>
           {children}
         </div>

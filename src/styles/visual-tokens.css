@@ -264,3 +264,28 @@
     --text-disabled: var(--muted-foreground);
   }
 }
+
+/* Red text failed AA contrast (4.5:1 for 14px text): 3.3:1 on dark surfaces and
+   about 4:1 on its own faint red tint in either theme. Mixing some of the
+   foreground color into the red lifts it to about 5:1 while keeping the hue.
+   Buttons use text-destructive-foreground on a red fill, so they are unaffected. */
+:root.dark .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 65%, var(--foreground));
+}
+.text-destructive.bg-destructive\/5,
+.text-destructive.bg-destructive\/10 {
+  color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));
+}
+
+/* White text on the bright dark-theme red fill measured 3.81:1. Deepen only the
+   filled destructive buttons so their label reaches AA; the red used for text,
+   borders and icons is unchanged. Phones are excluded because their tokens
+   (phone-equivalence.css) already pair a brighter red with dark label text. */
+@media (width >= 768px) and (not ((width < 1024px) and (height <= 500px) and (pointer: coarse))) {
+  :root.dark .bg-destructive.text-destructive-foreground {
+    background-color: color-mix(in srgb, var(--destructive) 75%, black);
+  }
+  :root.dark .bg-destructive.text-destructive-foreground:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--destructive) 80%, black);
+  }
+}

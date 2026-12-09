@@ -1523,8 +1523,12 @@ export function SettingsDialog({
               </div>
               <TabsList className="kova-settings-nav" aria-orientation="vertical">
                 {groups.map((group) => (
-                  <section key={group.title} aria-label={group.title}>
-                    <p className="kova-settings-nav-group">{t(group.title)}</p>
+                  // The tablist must own its tabs directly, so the group wrapper and its
+                  // visible title are presentational; each tab keeps its own accessible name.
+                  <section key={group.title} role="presentation">
+                    <p className="kova-settings-nav-group" role="presentation">
+                      {t(group.title)}
+                    </p>
                     {group.tabs.map(({ v, icon: Icon, label }) => (
                       <TabsTrigger
                         key={v}

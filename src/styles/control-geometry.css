@@ -162,15 +162,15 @@ input[type="radio"]:not([aria-hidden="true"]):disabled {
    devices get a 16px floor. Pointer devices keep their compact sizes. */
 @media (pointer: coarse) {
   input:is(
-      [type="text"],
-      [type="search"],
-      [type="email"],
-      [type="password"],
-      [type="url"],
-      [type="tel"],
-      [type="number"],
-      :not([type])
-    ),
+    [type="text"],
+    [type="search"],
+    [type="email"],
+    [type="password"],
+    [type="url"],
+    [type="tel"],
+    [type="number"],
+    :not([type])
+  ),
   textarea,
   select {
     font-size: max(16px, 1em) !important;
