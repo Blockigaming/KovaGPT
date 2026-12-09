@@ -502,6 +502,38 @@ type MarkdownActions = {
   imageActions?: ChatImageActions;
 };
 
+function labelTaskCheckboxes() {
+  const taskText = (node: RootContent): string => {
+    if (node.type === "text") return node.value;
+    if (node.type !== "element" || node.tagName === "ul" || node.tagName === "ol") return "";
+    return node.children.map(taskText).join("");
+  };
+
+  return (tree: Root) => {
+    const visit = (node: Root | Element) => {
+      if (node.type === "element" && node.tagName === "li") {
+        const paragraph = node.children.find(
+          (child) => child.type === "element" && child.tagName === "p",
+        );
+        const content = paragraph?.type === "element" ? paragraph.children : node.children;
+        const checkbox = content.find(
+          (child) =>
+            child.type === "element" &&
+            child.tagName === "input" &&
+            child.properties.type === "checkbox",
+        );
+        if (checkbox?.type === "element") {
+          checkbox.properties.ariaLabel = content.map(taskText).join("").trim() || "Checklist item";
+        }
+      }
+      for (const child of node.children) {
+        if (child.type === "element") visit(child);
+      }
+    };
+    visit(tree);
+  };
+}
+
 const MarkdownActionsContext = createContext<MarkdownActions>({});
 
 function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<"a"> & ExtraProps) {
@@ -704,6 +736,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
         ]}
         rehypePlugins={[
           markLinkedImages,
+          labelTaskCheckboxes,
           [separateTextOutputs, { boxLongProse }],
           [rehypeKatex, { trust: false, maxExpand: 300, maxSize: 20, strict: "ignore" }],
         ]}
