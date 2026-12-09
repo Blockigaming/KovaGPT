@@ -2384,6 +2384,11 @@ function KovaGPT() {
                 signedIn: isSignedIn,
               });
             }
+          } else if (
+            err.code === "provider_unavailable" &&
+            raw === "KovaGPT generation is temporarily disabled."
+          ) {
+            friendly = raw;
           } else if (err.code === "empty_chat_response") {
             friendly = "KovaGPT returned an empty response.";
           } else if (err.category === "model_timeout") {
