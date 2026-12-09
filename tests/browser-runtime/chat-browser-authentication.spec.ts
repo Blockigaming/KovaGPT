@@ -50,6 +50,7 @@ async function fixture(
   browser: Browser,
   exchange: (request: ExchangeRequest) => ExchangeResponse,
   nativePopups = false,
+  reviewFrames = false,
 ) {
   const context = await browser.newContext({
     javaScriptEnabled: true,
@@ -70,6 +71,7 @@ async function fixture(
     takeover: false,
     busy: false,
   };
+  const reviewedFrames = new Map<string, { frame: import("playwright").Frame; url: URL }>();
   let controller = new AbortController();
   const requests: ExchangeRequest[] = [];
   let allowed = true;
@@ -79,6 +81,14 @@ async function fixture(
       state: () => state,
       holdPopup: popupScope?.holdRequest,
       allowPopups: (target) => Boolean(popupScope && target === page),
+      reviewIdentityFrame: reviewFrames
+        ? (frame, url) => {
+            if (!state.identity.canStagePopupLink(origin, url)) return;
+            const id = "embedded-fixture";
+            reviewedFrames.set(id, { frame, url });
+            state.identity.stage({ id, sourceOrigin: origin, target: url });
+          }
+        : undefined,
       signal: () => {
         if (!state.loading && !state.takeover && !state.readNavigation)
           throw new Error("not_in_control");
@@ -89,6 +99,7 @@ async function fixture(
       },
       didSubmit: () => {
         state.privateInputPending = false;
+        state.privateInputFrame = undefined;
       },
       exchange: async (request: ExchangeRequest) => {
         requests.push(request);
@@ -101,6 +112,7 @@ async function fixture(
     context,
     page,
     popupScope,
+    reviewedFrames,
     state,
     requests,
     abort: () => controller.abort(),
@@ -910,6 +922,97 @@ test("native popup waits for approval and returns to its original Chat browser p
     expect(
       (await current.context.cookies(origin)).find(({ name }) => name === "account")?.value,
     ).toBe("verified");
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("an approved embedded identity frame authenticates without granting its origin to sibling frames", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  const destination = new URL(provider + "/authorize");
+  destination.search = new URLSearchParams({
+    client_id: "embedded-fixture",
+    response_type: "code",
+    redirect_uri: origin + "/callback",
+    state: "embedded-fixture-state",
+  }).toString();
+  const sibling = provider + "/unreviewed";
+  const current = await fixture(
+    browser,
+    (request) => {
+      if (request.url === destination.href) {
+        return response(`<input type="password" aria-label="Password">
+        <button onclick='fetch("/session", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ password: document.querySelector("input").value })
+        }).then(r => { if (r.ok) parent.postMessage("signed-in", "${origin}") })'>Sign in</button>`);
+      }
+      if (request.url === provider + "/session") {
+        expect(JSON.parse(Buffer.from(request.bodyBase64, "base64").toString())).toEqual({
+          password: "fixture-only",
+        });
+        return response("signed in");
+      }
+      if (request.url === provider + "/check") {
+        expect(request.headers.origin).toBe(origin);
+        return response("verified", {
+          "access-control-allow-origin": origin,
+          "access-control-allow-credentials": "true",
+        });
+      }
+      return response(`<p id="status">Signed out</p>
+      <button onclick='document.body.append(Object.assign(document.createElement("iframe"),{title:"Sign-in frame", src:${JSON.stringify(destination.href)}}))'>Open sign-in</button>
+      <script>window.addEventListener("message", async event => {
+        if (event.origin !== "${provider}" || event.data !== "signed-in") return;
+        const result = await fetch("${provider}/check", { credentials: "include" });
+        if (!result.ok) return;
+        document.getElementById("status").textContent = "Signed in";
+        document.querySelector('iframe[title="Sign-in frame"]').remove();
+      });</script>`);
+    },
+    false,
+    true,
+  );
+  try {
+    await current.page.goto(origin);
+    await current.owner();
+    const unreviewedCors = await current.page.evaluate(
+      (url) =>
+        fetch(url, { credentials: "include" }).then(
+          () => true,
+          () => false,
+        ),
+      provider + "/check",
+    );
+    expect(unreviewedCors).toBe(false);
+    expect(current.requests.some(({ url }) => url === provider + "/check")).toBe(false);
+    await current.page.getByRole("button", { name: "Open sign-in" }).click();
+    await expect.poll(() => current.state.identity.pending?.id).toBe("embedded-fixture");
+    const approved = current.reviewedFrames.get("embedded-fixture")!;
+    expect(current.requests.some(({ url }) => url === destination.href)).toBe(false);
+    current.state.identity.approve("embedded-fixture", approved.frame);
+    current.state.embeddedIdentity = {
+      frame: approved.frame,
+      ownerUrl: current.page.url(),
+      origin: provider,
+      entryUrl: approved.url.href,
+    };
+    await approved.frame.goto(approved.url.href);
+    await current.page.evaluate(
+      (src) => document.body.append(Object.assign(document.createElement("iframe"), { src })),
+      sibling,
+    );
+    await expect(approved.frame.getByRole("button", { name: "Sign in" })).toBeVisible();
+    current.state.privateInputPending = true;
+    current.state.privateInputFrame = approved.frame;
+    await approved.frame.getByLabel("Password").fill("fixture-only");
+    await approved.frame.getByRole("button", { name: "Sign in" }).click();
+    await expect(current.page.locator("#status")).toHaveText("Signed in");
+    expect(current.requests.some(({ url }) => url === sibling)).toBe(false);
+    expect(current.requests.some(({ url }) => url === provider + "/check")).toBe(true);
+    expect(approved.frame.isDetached()).toBe(true);
   } finally {
     await current.context.close();
   }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Page } from "playwright";
+import type { Frame, Page } from "playwright";
 import { RealtimeClient, type SupabaseClient } from "@supabase/supabase-js";
 import { BrowserRuntime } from "@/browser-runtime/runtime";
 import type { AuthedCaller } from "@/lib/api-auth.server";
@@ -94,6 +94,9 @@ type ActiveChatBrowser = {
   popupScope?: ReturnType<typeof createChatBrowserPopupScope>;
   popup?: { page: Page; opener: Page; openerTabId: string; tabId?: string };
   popupCallback?: BrowserNetworkState["popupCallback"];
+  pendingEmbedding?: { frame: Frame; ownerUrl: string; id: string };
+  embeddedIdentity?: BrowserNetworkState["embeddedIdentity"];
+  privateInputFrame?: Frame;
   privateInputPending?: boolean;
   sharedLinks?: BrowserLinkGrant;
   readNavigation?: string;
@@ -342,13 +345,33 @@ async function openChatBrowser(
             interactive?.page === page &&
             target.origin === url.origin,
           ),
+        reviewIdentityFrame: popupScope
+          ? (frame, target) => {
+              if (
+                !interactive ||
+                interactive.popup ||
+                interactive.identity.pending ||
+                (interactive.embeddedIdentity &&
+                  !interactive.embeddedIdentity.frame.isDetached()) ||
+                frame.page() !== interactive.page ||
+                !interactive.identity.canStagePopupLink(url.origin, target)
+              )
+                return;
+              const id = randomUUID();
+              interactive.identity.stage({ id, sourceOrigin: url.origin, target });
+              interactive.pendingEmbedding = { frame, ownerUrl: interactive.page.url(), id };
+            }
+          : undefined,
         authorizeDestination: async (destination) => {
           const rules = await readCloudBrowserRules(caller.supabaseAdmin, userId);
           assertCloudBrowserDestination(rules, destination);
           if (!loading && interactive) runtime.sessions.get(interactive.sessionId, userId, false);
         },
         didSubmit: () => {
-          if (interactive) interactive.privateInputPending = false;
+          if (interactive) {
+            interactive.privateInputPending = false;
+            interactive.privateInputFrame = undefined;
+          }
         },
       }),
     );
@@ -997,6 +1020,13 @@ async function controlLocalChatBrowser(
     if (stage(link)) return;
     await observeChatBrowserPopup(page, activate, stage);
   }
+  function controlledIdentityDocuments() {
+    const embedded = current.embeddedIdentity;
+    return embedded && !embedded.frame.isDetached() && embedded.ownerUrl === page.url()
+      ? [page.mainFrame(), embedded.frame]
+      : [page.mainFrame()];
+  }
+
   async function enterPrivateSignIn() {
     if (current.privateAuth) return;
     current.privateAuth = true;
@@ -1108,7 +1138,10 @@ async function controlLocalChatBrowser(
           "The sign-in destination changed. Review the current page again.",
           409,
         );
+      const embedding =
+        current.pendingEmbedding?.id === pending.id ? current.pendingEmbedding : undefined;
       if (action.kind === "dismiss-identity-redirect") {
+        current.pendingEmbedding = undefined;
         current.identity.clear();
         if (current.popup && !current.popup.tabId) await current.popup.page.close();
       } else {
@@ -1117,6 +1150,16 @@ async function controlLocalChatBrowser(
         try {
           assertCloudBrowserDestination(rules, pending.sourceOrigin);
           assertCloudBrowserDestination(rules, pending.target.href);
+          if (
+            embedding &&
+            (embedding.frame.isDetached() ||
+              embedding.frame.parentFrame() !== page.mainFrame() ||
+              embedding.ownerUrl !== page.url())
+          ) {
+            current.pendingEmbedding = undefined;
+            current.identity.clear();
+            throw browserExpired();
+          }
           if (popup) {
             if (popup.opener !== page || popup.page.isClosed()) throw browserExpired();
             await sealChatBrowserNetwork(popup.page);
@@ -1131,6 +1174,15 @@ async function controlLocalChatBrowser(
             page = popup.page;
           }
           current.identity.approve(action.redirectId, page);
+          if (embedding) {
+            current.pendingEmbedding = undefined;
+            current.embeddedIdentity = {
+              frame: embedding.frame,
+              ownerUrl: embedding.ownerUrl,
+              origin: pending.target.origin,
+              entryUrl: pending.target.href,
+            };
+          }
           if (popup)
             current.popupCallback = {
               opener: popup.opener,
@@ -1147,10 +1199,14 @@ async function controlLocalChatBrowser(
         current.privateAuth = true;
         getSession(true);
         try {
-          await page.goto(pending.target.href, { waitUntil: "domcontentloaded", timeout: 4500 });
+          await (embedding?.frame ?? page).goto(pending.target.href, {
+            waitUntil: "domcontentloaded",
+            timeout: 4500,
+          });
         } catch {
-          // A callback may close the approved window before goto completes.
-          if (!popup || !popup.page.isClosed() || current.page !== popup.opener) {
+          if (embedding?.frame.isDetached()) {
+            current.embeddedIdentity = undefined;
+          } else if (!popup || !popup.page.isClosed() || current.page !== popup.opener) {
             current.controls.abort();
             await runtime.closeSession(current.sessionId, ownerId).catch(() => undefined);
             throw browserExpired();
@@ -1285,6 +1341,7 @@ async function controlLocalChatBrowser(
         }
         const options = { waitUntil: "domcontentloaded" as const, timeout: 4500 };
         current.privateInputPending = false;
+        current.privateInputFrame = undefined;
         if (action.kind === "navigate") await page.goto(destination.href, options);
         else if (action.kind === "reload") await page.reload(options);
         else if (action.kind === "back") await page.goBack(options);
@@ -1313,17 +1370,18 @@ async function controlLocalChatBrowser(
           await page.mouse.wheel(action.deltaX, action.deltaY);
         }
       } else if (action.kind === "input") {
-        const focused = page.locator(privateBrowserInput).and(page.locator(":focus"));
-        if (await focused.count()) {
-          // JS authentication may have no HTML form at all. The network broker
-          // still permits a private body only to this page's reviewed origin.
-          if (!current.privateAuth || !current.identity.allows(new URL(page.url()).origin))
+        for (const document of controlledIdentityDocuments()) {
+          const focused = document.locator(privateBrowserInput).and(document.locator(":focus"));
+          if (!(await focused.count())) continue;
+          if (!current.privateAuth || !current.identity.allows(new URL(document.url()).origin))
             throw chatBrowserFailure(
               "cloud_browser_private_input_unavailable",
               "Take control of the sign-in page before entering private information.",
               422,
             );
           current.privateInputPending = true;
+          current.privateInputFrame = document;
+          break;
         }
         await page.keyboard.insertText(action.text);
       } else if (action.kind === "key") {
@@ -1355,7 +1413,9 @@ async function controlLocalChatBrowser(
         type: "jpeg",
         quality,
         timeout: 3500,
-        mask: [page.locator(privateBrowserInput).filter({ visible: true })],
+        mask: controlledIdentityDocuments().map((document) =>
+          document.locator(privateBrowserInput).filter({ visible: true }),
+        ),
       });
       if (bytes.length > maxBrowserFrameBytes) continue;
       const live = getSession();

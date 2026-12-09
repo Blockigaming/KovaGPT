@@ -43,3 +43,11 @@ The isolated workspace can hold one reviewed OIDC or SAML sign-in popup for owne
 approval. Popup requests receive a local waiting document until approval. The
 approved window stays in the same browser context and can send a callback to its
 original tab. The regular Browserbase workspace continues to use same-tab sign-in.
+
+The isolated workspace can also review one direct identity-provider frame in the
+original Chat page. Approval binds the actual frame and the initial provider URL.
+The relay applies the provider’s framing restrictions and grants no access to
+other frames. The original page can make credentialed CORS requests to this
+reviewed provider while the authentication document is active, subject to the
+provider's response headers. Requests from unrelated origins and cross-origin
+transmission while private input is pending are blocked.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CDPSession, Page, Route } from "playwright";
+import type { CDPSession, Frame, Page, Route } from "playwright";
 import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "./chat-browser-identity.ts";
 
@@ -27,6 +27,8 @@ export type BrowserNetworkState = {
   sleeping?: boolean;
   readNavigation?: string;
   popupCallback?: { opener: Page; popup: Page; expiresAt: number };
+  embeddedIdentity?: { frame: Frame; ownerUrl: string; origin: string; entryUrl: string };
+  privateInputFrame?: Frame;
 };
 
 const denied = () => {
@@ -66,6 +68,7 @@ export function authorizeChatBrowserRequest(input: {
   headers: Record<string, string>;
   body: Buffer;
   takeFormPost?: (fields: URLSearchParams) => boolean;
+  reviewedCorsOrigin?: string;
 }) {
   const url = new URL(input.url);
   const page = new URL(input.pageUrl);
@@ -83,6 +86,9 @@ export function authorizeChatBrowserRequest(input: {
   const owner = input.lane === "owner";
   const write = !methods.has(input.method);
   const crossOrigin = url.origin !== page.origin;
+  const cors = Boolean(
+    owner && crossOrigin && !input.navigation && url.origin === input.reviewedCorsOrigin,
+  );
   let body = input.body;
   if (!owner) {
     if (
@@ -90,6 +96,29 @@ export function authorizeChatBrowserRequest(input: {
       url.origin !== input.origin ||
       !staticTypes.has(input.resourceType) ||
       (input.lane === "reader" && input.navigation && url.href !== input.readNavigation)
+    )
+      denied();
+  } else if (cors) {
+    const preflight = input.method === "OPTIONS";
+    if (
+      input.privateInputPending ||
+      input.headers.origin !== page.origin ||
+      (input.headers["sec-fetch-mode"] && input.headers["sec-fetch-mode"] !== "cors") ||
+      input.headers.authorization ||
+      input.headers["x-csrf-token"] ||
+      input.headers["x-xsrf-token"] ||
+      input.headers["x-requested-with"] ||
+      (preflight
+        ? body.length > 0 ||
+          !["GET", "POST"].includes(input.headers["access-control-request-method"] ?? "") ||
+          !/^(?:content-type)?$/i.test(input.headers["access-control-request-headers"] ?? "")
+        : !["fetch", "xhr"].includes(input.resourceType) ||
+          !["GET", "POST"].includes(input.method) ||
+          (input.method === "POST" &&
+            (body.length > 8192 ||
+              !/^application\/(?:json|x-www-form-urlencoded)(?:;|$)/i.test(
+                input.headers["content-type"] ?? "",
+              ))))
     )
       denied();
   } else {
@@ -195,9 +224,14 @@ export function authorizeChatBrowserRequest(input: {
       for (const name of ["authorization", "x-csrf-token", "x-xsrf-token", "x-requested-with"])
         if (input.headers[name]) headers[name] = input.headers[name];
     }
-    if (write) {
-      headers.origin = page.origin;
+    if (write || cors) headers.origin = page.origin;
+    if (input.headers["content-type"] && write)
       headers["content-type"] = input.headers["content-type"];
+    if (cors && input.method === "OPTIONS") {
+      delete headers.cookie;
+      for (const name of ["access-control-request-method", "access-control-request-headers"]) {
+        if (input.headers[name]) headers[name] = input.headers[name];
+      }
     }
   }
   return { headers, bodyBase64: body.toString("base64"), allowWrites: owner && write };
@@ -207,13 +241,13 @@ export function chatBrowserContentPolicy(
   ownerScripts: boolean,
   origins: string[],
   allowPopups = false,
+  allowIdentityFrames = false,
 ) {
   // Only the private takeover page executes scripts. Popups also require
   // the separately isolated browser, even while the owner has control.
-  const common =
-    "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'";
+  const common = `default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; object-src 'none'; frame-src ${ownerScripts && allowIdentityFrames ? "https:" : "'none'"}; worker-src 'none'; media-src 'none'; manifest-src 'none'`;
   return ownerScripts
-    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms${allowPopups ? " allow-popups" : ""}; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action ${origins.join(" ")}`
+    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms${allowPopups ? " allow-popups" : ""}; script-src 'self' 'unsafe-inline'; connect-src 'self'${allowIdentityFrames ? " https:" : ""}; form-action ${origins.join(" ")}`
     : `${common}; form-action 'self'`;
 }
 
@@ -310,6 +344,7 @@ export function createChatBrowserNetwork(options: {
   exchange?: ReturnType<typeof createBrowserEgress>;
   holdPopup?: (route: Route) => Promise<boolean>;
   allowPopups?: (page: Page, url: URL) => boolean;
+  reviewIdentityFrame?: (frame: Frame, url: URL) => void;
 }) {
   let requests = 0;
   let inflight = 0;
@@ -365,6 +400,48 @@ export function createChatBrowserNetwork(options: {
       const owner = !state.loading && !state.readNavigation && state.takeover && state.privateAuth;
       if (state.identity.pending || (url.origin !== state.origin && !owner)) denied();
       const sourceOrigin = new URL(page.url()).origin;
+      const embedded = state.embeddedIdentity;
+      const embeddedAllowed = (live: BrowserNetworkState) =>
+        Boolean(
+          embedded &&
+          live.embeddedIdentity === embedded &&
+          embedded.frame === frame &&
+          frame.parentFrame() === page.mainFrame() &&
+          page.url() === embedded.ownerUrl &&
+          embedded.origin === url.origin &&
+          (URL.parse(frame.url())?.origin === embedded.origin ||
+            (navigation && request.method() === "GET" && url.href === embedded.entryUrl)),
+        );
+      if (!mainFrame) {
+        if (!owner || !state.busy) return denied();
+        if (!embeddedAllowed(state)) {
+          if (
+            navigation &&
+            frame.parentFrame() === page.mainFrame() &&
+            request.method() === "GET" &&
+            sourceOrigin === state.origin &&
+            !state.privateInputPending
+          )
+            options.reviewIdentityFrame?.(frame, url);
+          return denied();
+        }
+      }
+      if (state.privateInputFrame && state.privateInputFrame !== frame) return denied();
+      const corsAllowed = (live: BrowserNetworkState) =>
+        Boolean(
+          owner &&
+          mainFrame &&
+          !navigation &&
+          embedded &&
+          live.embeddedIdentity === embedded &&
+          !embedded.frame.isDetached() &&
+          live.page === page &&
+          page.url() === embedded.ownerUrl &&
+          sourceOrigin === live.origin &&
+          url.origin === embedded.origin &&
+          !live.privateInputPending,
+        );
+      const reviewedCors = corsAllowed(state);
       const reviewNavigation =
         owner &&
         state.busy &&
@@ -386,14 +463,19 @@ export function createChatBrowserNetwork(options: {
       const authorized = authorizeChatBrowserRequest({
         lane: state.loading ? "initial" : owner ? "owner" : "reader",
         origin: state.origin,
-        pageUrl: page.url() === "about:blank" ? state.origin : page.url(),
+        pageUrl: mainFrame
+          ? page.url() === "about:blank"
+            ? state.origin
+            : page.url()
+          : embedded!.origin,
         url: request.url(),
         method: request.method(),
         resourceType: request.resourceType(),
-        mainFrame,
+        mainFrame: mainFrame || Boolean(embedded),
         navigation,
         privateInputPending: Boolean(state.privateInputPending),
         readNavigation: state.readNavigation,
+        reviewedCorsOrigin: reviewedCors ? embedded!.origin : undefined,
         headers: await request.allHeaders(),
         body: request.postDataBuffer() ?? Buffer.alloc(0),
         takeFormPost: (fields) =>
@@ -407,6 +489,9 @@ export function createChatBrowserNetwork(options: {
         const live = options.state();
         if (
           live.identity.pending ||
+          (!mainFrame && !embeddedAllowed(live)) ||
+          (reviewedCors && !corsAllowed(live)) ||
+          (live.privateInputFrame && live.privateInputFrame !== frame) ||
           live.loading !== initial ||
           live.readNavigation !== readNavigation ||
           (popupCallback
@@ -436,7 +521,12 @@ export function createChatBrowserNetwork(options: {
       const body = Buffer.from(result.bodyBase64, "base64");
       bytes += body.length;
       if (body.length > 2 * 1024 * 1024 || bytes > 20 * 1024 * 1024) denied();
-      if (authorized.allowWrites && result.status >= 200 && result.status < 400)
+      if (
+        authorized.allowWrites &&
+        request.method() === "POST" &&
+        result.status >= 200 &&
+        result.status < 400
+      )
         options.didSubmit();
       const target = reviewBrowserRedirect({
         source: request.url(),
@@ -451,11 +541,33 @@ export function createChatBrowserNetwork(options: {
         "cache-control": "no-store",
         "permissions-policy":
           "camera=(), microphone=(), geolocation=(), usb=(), serial=(), bluetooth=(), publickey-credentials-create=(), publickey-credentials-get=()",
-        "content-security-policy": chatBrowserContentPolicy(
-          Boolean(owner),
-          state.identity.origins(),
-          Boolean(owner && options.allowPopups?.(page, url)),
-        ),
+        "content-security-policy":
+          chatBrowserContentPolicy(
+            Boolean(owner),
+            state.identity.origins(),
+            Boolean(owner && mainFrame && options.allowPopups?.(page, url)),
+            Boolean(
+              owner && mainFrame && sourceOrigin === state.origin && options.reviewIdentityFrame,
+            ),
+          ) +
+          (!mainFrame && result.headers["content-security-policy"]
+            ? `, ${result.headers["content-security-policy"]}`
+            : ""),
+        ...(!mainFrame && result.headers["x-frame-options"]
+          ? { "x-frame-options": result.headers["x-frame-options"] }
+          : {}),
+        ...(reviewedCors && result.headers["access-control-allow-origin"] === sourceOrigin
+          ? Object.fromEntries(
+              [
+                "access-control-allow-origin",
+                "access-control-allow-credentials",
+                "access-control-allow-headers",
+                "access-control-allow-methods",
+              ]
+                .filter((name) => result.headers[name])
+                .map((name) => [name, result.headers[name]]),
+            )
+          : {}),
         ...(result.headers["cross-origin-opener-policy"]
           ? { "cross-origin-opener-policy": result.headers["cross-origin-opener-policy"] }
           : {}),
@@ -467,11 +579,16 @@ export function createChatBrowserNetwork(options: {
           : {}),
       };
       if (target) {
-        if (state.readNavigation || (popupCallback && target.origin !== state.origin)) denied();
+        if (
+          reviewedCors ||
+          state.readNavigation ||
+          (popupCallback && target.origin !== state.origin)
+        )
+          denied();
         // Background redirects cannot be handed back to Chromium, which could
         // follow later redirects without interception. JS auth uses same-origin
         // JSON responses and a reviewed top-level navigation instead.
-        if (!navigation || !mainFrame) denied();
+        if (!navigation || (!mainFrame && target.origin !== embedded?.origin)) denied();
         if (
           !state.identity.allows(target.origin) ||
           (owner && state.identity.requiresFormPostReview(url.origin, target, page))

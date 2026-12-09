@@ -85,6 +85,8 @@ const requestHeaders = new Set([
   "sec-fetch-dest",
   "sec-fetch-mode",
   "sec-fetch-site",
+  "access-control-request-method",
+  "access-control-request-headers",
   "x-csrf-token",
   "x-xsrf-token",
   "x-requested-with",

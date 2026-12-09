@@ -366,3 +366,32 @@ test("the cross-origin authorization code return carries no password, bearer, or
   ])
     assert.throws(() => authorizeChatBrowserRequest({ ...request, ...patch }), /request_denied/);
 });
+
+test("approved credentialed CORS binds the source, destination and preflight headers", () => {
+  const request = {
+    ...base,
+    url: provider + "/session",
+    reviewedCorsOrigin: provider,
+    privateInputPending: false,
+    method: "OPTIONS",
+    resourceType: "other",
+    body: Buffer.alloc(0),
+    headers: {
+      origin,
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+      cookie: "provider-session=fixture",
+    },
+  };
+  const approved = authorizeChatBrowserRequest(request);
+  assert.equal(approved.headers.origin, origin);
+  assert.equal(approved.headers["access-control-request-method"], "POST");
+  assert.equal(approved.headers.cookie, undefined);
+  for (const patch of [
+    { privateInputPending: true },
+    { reviewedCorsOrigin: undefined },
+    { headers: { ...request.headers, origin: provider } },
+    { headers: { ...request.headers, "access-control-request-headers": "authorization" } },
+  ])
+    assert.throws(() => authorizeChatBrowserRequest({ ...request, ...patch }), /request_denied/);
+});
