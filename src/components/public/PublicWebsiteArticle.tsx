@@ -1,4 +1,5 @@
 import "./public-website.css";
+import { ChatShowcase } from "./ChatShowcase";
 import { Link } from "@tanstack/react-router";
 import { PhonePageOutline } from "./PhonePageOutline";
 import { LegalDirectory } from "./LegalDirectory";
@@ -39,6 +40,7 @@ export function websitePageHead(item: WebsitePage) {
 }
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/features/chat") return <ChatShowcase item={item} />;
   if (item.path === "/legal") return <LegalDirectory item={item} />;
   if (item.path === "/features") return <FeaturesDirectory item={item} />;
   if (item.path === "/resources/faq") return <PublicFaqDirectory />;

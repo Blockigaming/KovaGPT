@@ -366,97 +366,96 @@ test("legal directory searches real policy entries and navigates to their docume
   }
 });
 
-test("catalog articles inherit the light theme at every review viewport", async ({
+test("approved Chat showcase aligns cards and inherits both themes at every review viewport", async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const evidence = evidenceDirectory(testInfo.project.name);
   for (const [width, height] of [
     [1440, 900],
-    [768, 1024],
     [1024, 768],
+    [768, 1024],
     [390, 844],
     [320, 700],
   ]) {
-    const context = await browser.newContext({
-      baseURL: "http://127.0.0.1:4189",
-      viewport: { width, height },
-      colorScheme: "light",
-      reducedMotion: "reduce",
-    });
-    try {
-      const page = await context.newPage();
-      await page.addInitScript(() => localStorage.setItem("kova-theme-mode", "light"));
-      await page.goto("/features/chat");
-      await waitForKovaHydration(page);
-      const main = page.locator("main.public-website-article");
-      await expect(main.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
-      await expect(main.locator(".public-article-label")).toHaveCount(0);
-      await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(
-        "KovaGPT / Chat",
-      );
-      await expect(main.locator(".public-article-body section")).toHaveCount(2);
-      await expect(main.locator(".public-article-body aside")).toBeHidden();
-      const layout = await main.evaluate((node) => {
-        const cards = Array.from(node.querySelectorAll(".public-article-body section"));
-        const [first, second] = cards.map((card) => card.getBoundingClientRect());
-        return {
-          gap: second.top - first.bottom,
-          center: (first.left + first.right) / 2,
-          heading: getComputedStyle(node.querySelector("h1")!).textAlign,
-          copy: getComputedStyle(node.querySelector(".public-article-body section p")!).textAlign,
-        };
+    for (const theme of ["dark", "light"] as const) {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:4189",
+        viewport: { width, height },
+        colorScheme: theme,
+        reducedMotion: "reduce",
       });
-      expect(Math.abs(layout.center - width / 2)).toBeLessThanOrEqual(1);
-      expect(layout.gap).toBeCloseTo(width < 768 ? 12 : 16, 0);
-      if (width >= 768 && width < 1200) {
-        expect(layout.heading).toBe("center");
-        expect(layout.copy).toBe("center");
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await page.goto("/features/chat");
+        await waitForKovaHydration(page);
+        await page.evaluate(() => document.fonts.ready);
+        const main = page.locator("main.chat-pop");
+        await expect(main.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
+        await expect(main.locator(".public-article-label")).toHaveCount(0);
+        await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(
+          "KovaGPT / Chat",
+        );
+        await expect(main.locator(".pop-card")).toHaveCount(2);
+        await expect(main.locator(".pop-card h2").first()).toHaveText("Describe the outcome");
+        await expect(main.locator(".pop-card h2").last()).toHaveText("Keep the useful context");
+        await expect(main.getByRole("link", { name: "Start chatting", exact: true })).toHaveAttribute(
+          "href",
+          "/",
+        );
+        const layout = await main.evaluate((node) => {
+          const cards = Array.from(node.querySelectorAll(".pop-card"));
+          const [first, second] = cards.map((card) => card.getBoundingClientRect());
+          const tops = (selector: string) =>
+            cards.map((card) => card.querySelector(selector)!.getBoundingClientRect().top);
+          const [headingA, headingB] = tops(".pop-text h2");
+          const [copyA, copyB] = tops(".pop-text p");
+          const style = getComputedStyle(node);
+          const accent = getComputedStyle(node.querySelector(".pop-hero strong")!).color;
+          const muted = getComputedStyle(node.querySelector(".pop-text p")!).color;
+          return {
+            widthDifference: Math.abs(first.width - second.width),
+            heightDifference: Math.abs(first.height - second.height),
+            headingDifference: Math.abs(headingA - headingB),
+            copyDifference: Math.abs(copyA - copyB),
+            gap: innerWidth >= 768 ? second.left - first.right : second.top - first.bottom,
+            equalPanels: getComputedStyle(cards[0]).backgroundColor === getComputedStyle(cards[1]).backgroundColor,
+            neutralIcons: Array.from(node.querySelectorAll(".pop-symbol, .pop-layer-icon, .pop-links svg")).every(
+              (element) => getComputedStyle(element).color === muted,
+            ),
+            accentDistinct: accent !== muted && accent !== style.color,
+            fits: document.documentElement.scrollWidth <= innerWidth + 1,
+          };
+        });
+        expect(layout.equalPanels).toBe(true);
+        expect(layout.neutralIcons).toBe(true);
+        expect(layout.accentDistinct).toBe(true);
+        expect(layout.fits).toBe(true);
+        expect(layout.gap).toBeCloseTo(width < 768 ? 12 : 16, 0);
+        if (width >= 768) {
+          expect(layout.widthDifference).toBeLessThanOrEqual(1);
+          expect(layout.heightDifference).toBeLessThanOrEqual(1);
+          expect(layout.headingDifference).toBeLessThanOrEqual(1);
+          expect(layout.copyDifference).toBeLessThanOrEqual(1);
+        }
+        await page.screenshot({ path: `${evidence}/chat-${theme}-${width}.png`, fullPage: true });
+        for (const link of await main.getByRole("link").all()) {
+          const href = await link.getAttribute("href");
+          expect(href).toBeTruthy();
+          await link.focus();
+          await expect(link).toBeFocused();
+          if (href?.startsWith("/")) {
+            const response = await context.request.get(href);
+            expect(response.ok(), href).toBe(true);
+          }
+        }
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
       }
-      await expect
-        .poll(() =>
-          main.evaluate((node) => {
-            const style = getComputedStyle(node);
-            const shell = getComputedStyle(node.closest("[data-public-shell]")!);
-            return (
-              style.colorScheme === "light" &&
-              style.backgroundColor === shell.backgroundColor &&
-              style.color === shell.color
-            );
-          }),
-        )
-        .toBe(true);
-      if (width < 768) {
-        await main.locator(".public-phone-outline summary").click();
-      }
-      const colors = await main.evaluate((node) => {
-        const foreground = getComputedStyle(node).color;
-        const probe = document.createElement("span");
-        probe.style.color = "var(--muted-foreground)";
-        node.append(probe);
-        const muted = getComputedStyle(probe).color;
-        probe.remove();
-        const matches = (selector: string, color: string) =>
-          Array.from(node.querySelectorAll(selector)).every(
-            (element) => getComputedStyle(element).color === color,
-          );
-        return {
-          headings: matches("h1, .public-article-body section h2", foreground),
-          links: matches("a, summary", foreground),
-          copy: matches(
-            ".public-article-lede, .public-article-body section p, .public-article-body li",
-            muted,
-          ),
-          fits: document.documentElement.scrollWidth <= innerWidth + 1,
-        };
-      });
-      expect(colors).toEqual({ headings: true, links: true, copy: true, fits: true });
-      await page.screenshot({
-        path: `${evidence}/chat-light-${width}.png`,
-        fullPage: true,
-      });
-    } finally {
-      await context.close();
     }
   }
 });
