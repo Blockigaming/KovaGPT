@@ -204,15 +204,23 @@ test("an untracked page cannot borrow the active page's network authority", asyn
       busy: true,
     }),
     signal: () => controller.signal,
-    authorizeDestination: async () => { calls.push("authorize"); },
-    didSubmit: () => { calls.push("submit"); },
-    exchange: async () => { calls.push("exchange"); },
+    authorizeDestination: async () => {
+      calls.push("authorize");
+    },
+    didSubmit: () => {
+      calls.push("submit");
+    },
+    exchange: async () => {
+      calls.push("exchange");
+    },
   });
   await handle({
     request: () => ({
       frame: () => ({ page: () => ({}) }),
     }),
-    abort: async (reason) => { calls.push(reason); },
+    abort: async (reason) => {
+      calls.push(reason);
+    },
   });
   assert.deepEqual(calls, ["aborted"]);
 });
