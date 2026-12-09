@@ -60,15 +60,17 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
           <span aria-hidden="true"> / </span>
           <span aria-current="page">{item.title}</span>
         </nav>
-        <p className="public-article-label">
-          {category === "help"
-            ? "Help Center"
-            : category === "developers"
-              ? "Developers"
-              : category === "connections"
-                ? "Connections"
-                : "KovaGPT"}
-        </p>
+        {item.path !== "/features/chat" && (
+          <p className="public-article-label">
+            {category === "help"
+              ? "Help Center"
+              : category === "developers"
+                ? "Developers"
+                : category === "connections"
+                  ? "Connections"
+                  : "KovaGPT"}
+          </p>
+        )}
         <h1>{item.title}</h1>
         <p className="public-article-lede">{item.description}</p>
         {item.availability && <p className="public-availability">{item.availability}</p>}

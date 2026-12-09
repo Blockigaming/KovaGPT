@@ -391,6 +391,10 @@ test("catalog articles inherit the light theme at every review viewport", async 
       await waitForKovaHydration(page);
       const main = page.locator("main.public-website-article");
       await expect(main.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
+      await expect(main.locator(".public-article-label")).toHaveCount(0);
+      await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(
+        "KovaGPT / Chat",
+      );
       await expect(main.locator(".public-article-body section")).toHaveCount(2);
       await expect(main.locator(".public-article-body aside")).toBeHidden();
       const layout = await main.evaluate((node) => {
