@@ -217,6 +217,7 @@ test("an untracked page cannot borrow the active page's network authority", asyn
   await handle({
     request: () => ({
       frame: () => ({ page: () => ({}) }),
+      url: () => origin + "/other-tab",
     }),
     abort: async (reason) => {
       calls.push(reason);

@@ -37,6 +37,7 @@ import {
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
   setChatBrowserScripts,
+  type BrowserNetworkState,
 } from "@/lib/chat-browser-network";
 import {
   manageCloudBrowserTabs,
@@ -92,6 +93,7 @@ type ActiveChatBrowser = {
   privateAuth?: boolean;
   popupScope?: ReturnType<typeof createChatBrowserPopupScope>;
   popup?: { page: Page; opener: Page; openerTabId: string; tabId?: string };
+  popupCallback?: BrowserNetworkState["popupCallback"];
   privateInputPending?: boolean;
   sharedLinks?: BrowserLinkGrant;
   readNavigation?: string;
@@ -967,10 +969,16 @@ async function controlLocalChatBrowser(
           opener,
           openerTabId,
         };
+        current.popupCallback = undefined;
         current.popup = popup;
         candidate.once("close", () => {
           if (current.popup !== popup) return;
           current.popup = undefined;
+          if (current.popupCallback?.popup === candidate)
+            current.popupCallback.expiresAt = Math.min(
+              current.popupCallback.expiresAt,
+              Date.now() + 5000,
+            );
           current.identity.clear();
           current.frame = undefined;
           if (popup.tabId) {
@@ -1123,6 +1131,12 @@ async function controlLocalChatBrowser(
             page = popup.page;
           }
           current.identity.approve(action.redirectId, page);
+          if (popup)
+            current.popupCallback = {
+              opener: popup.opener,
+              popup: popup.page,
+              expiresAt: Date.now() + 5 * 60_000,
+            };
         } catch {
           throw chatBrowserFailure(
             "cloud_browser_site_denied",

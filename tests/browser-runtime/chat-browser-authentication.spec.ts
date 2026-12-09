@@ -833,17 +833,35 @@ test("native popup waits for approval and returns to its original Chat browser p
   }).toString();
   const current = await fixture(
     browser,
-    ({ url }) => {
+    ({ url, method, bodyBase64 }) => {
+      if (url === origin + "/exchange") {
+        expect(method).toBe("POST");
+        expect(JSON.parse(Buffer.from(bodyBase64, "base64").toString())).toEqual({
+          code: "fixture-code",
+        });
+        return response("session created", {
+          "set-cookie": "account=verified; Path=/; Secure; HttpOnly",
+        });
+      }
       if (url === destination.href) {
         return response(
-          `<button onclick='window.opener.postMessage("signed-in", "${origin}"); window.close()'>Finish</button>`,
+          `<button onclick='window.opener.postMessage("fixture-code", "${origin}")'>Finish</button>
+          <script>window.addEventListener("message", event => {
+            if (event.origin === "${origin}" && event.data === "session-created") window.close();
+          });</script>`,
         );
       }
       return response(`<p id="status">Signed out</p>
       <button onclick='window.open(${JSON.stringify(destination.href)}, "chat-sign-in")'>Sign in</button>
-      <script>window.addEventListener("message", (event) => {
-        if (event.origin === "${provider}" && event.data === "signed-in")
-          document.getElementById("status").textContent = "Signed in";
+      <script>window.addEventListener("message", async (event) => {
+        if (event.origin !== "${provider}" || event.data !== "fixture-code") return;
+        const response = await fetch("/exchange", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: event.data })
+        });
+        if (!response.ok) return;
+        document.getElementById("status").textContent = "Signed in";
+        event.source.postMessage("session-created", "${provider}");
       });</script>`);
     },
     true,
@@ -879,14 +897,19 @@ test("native popup waits for approval and returns to its original Chat browser p
     await sealChatBrowserNetwork(popup);
     current.state.identity.approve("approved", popup);
     current.state.page = popup;
+    current.state.popupCallback = { opener: current.page, popup, expiresAt: Date.now() + 5000 };
     popup.once("close", () => {
       current.state.page = current.page;
     });
     await popup.goto(destination.href);
     expect(current.requests.filter(({ url }) => url === destination.href)).toHaveLength(1);
+    current.state.busy = false;
     await popup.getByRole("button", { name: "Finish" }).click();
     await expect(current.page.locator("#status")).toHaveText("Signed in");
-    expect(current.state.page).toBe(current.page);
+    await expect.poll(() => current.state.page).toBe(current.page);
+    expect(
+      (await current.context.cookies(origin)).find(({ name }) => name === "account")?.value,
+    ).toBe("verified");
   } finally {
     await current.context.close();
   }

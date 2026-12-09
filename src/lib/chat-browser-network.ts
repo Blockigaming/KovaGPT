@@ -26,6 +26,7 @@ export type BrowserNetworkState = {
   busy: boolean;
   sleeping?: boolean;
   readNavigation?: string;
+  popupCallback?: { opener: Page; popup: Page; expiresAt: number };
 };
 
 const denied = () => {
@@ -335,13 +336,32 @@ export function createChatBrowserNetwork(options: {
         return denied();
       }
       const page = frame.page();
-      if (state.page !== undefined && state.page !== page) {
+      const url = new URL(request.url());
+      const callbackAllowed = (live: BrowserNetworkState) => {
+        const grant = live.popupCallback;
+        return Boolean(
+          grant &&
+          grant === state.popupCallback &&
+          grant.opener === page &&
+          (live.page === grant.popup || live.page === page) &&
+          grant.expiresAt > Date.now() &&
+          live.takeover &&
+          live.privateAuth &&
+          !live.readNavigation &&
+          !live.sleeping &&
+          !live.privateInputPending &&
+          frame === page.mainFrame() &&
+          url.origin === live.origin &&
+          new URL(page.url()).origin === live.origin,
+        );
+      };
+      const popupCallback = callbackAllowed(state);
+      if (state.page !== undefined && state.page !== page && !popupCallback) {
         if (await options.holdPopup?.(route)) return;
         denied();
       }
       const mainFrame = frame === page.mainFrame();
       const navigation = request.isNavigationRequest();
-      const url = new URL(request.url());
       const owner = !state.loading && !state.readNavigation && state.takeover && state.privateAuth;
       if (state.identity.pending || (url.origin !== state.origin && !owner)) denied();
       const sourceOrigin = new URL(page.url()).origin;
@@ -362,7 +382,7 @@ export function createChatBrowserNetwork(options: {
           state.identity.stage({ id: randomUUID(), sourceOrigin, target: url });
         denied();
       }
-      if (owner && !state.busy) denied();
+      if (owner && !state.busy && !popupCallback) denied();
       const authorized = authorizeChatBrowserRequest({
         lane: state.loading ? "initial" : owner ? "owner" : "reader",
         origin: state.origin,
@@ -389,11 +409,13 @@ export function createChatBrowserNetwork(options: {
           live.identity.pending ||
           live.loading !== initial ||
           live.readNavigation !== readNavigation ||
-          (live.page !== undefined && live.page !== page) ||
+          (popupCallback
+            ? !callbackAllowed(live)
+            : live.page !== undefined && live.page !== page) ||
           (owner &&
             (!live.takeover ||
               !live.privateAuth ||
-              !live.busy ||
+              (!live.busy && !popupCallback) ||
               (live.privateInputPending && !authorized.allowWrites)))
         )
           denied();
@@ -445,7 +467,7 @@ export function createChatBrowserNetwork(options: {
           : {}),
       };
       if (target) {
-        if (state.readNavigation) denied();
+        if (state.readNavigation || (popupCallback && target.origin !== state.origin)) denied();
         // Background redirects cannot be handed back to Chromium, which could
         // follow later redirects without interception. JS auth uses same-origin
         // JSON responses and a reviewed top-level navigation instead.
