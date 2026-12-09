@@ -51,3 +51,9 @@ other frames. The original page can make credentialed CORS requests to this
 reviewed provider while the authentication document is active, subject to the
 provider's response headers. Requests from unrelated origins and cross-origin
 transmission while private input is pending are blocked.
+
+The isolated workspace can hold a direct Cloudflare Turnstile challenge frame
+for owner review. The public Turnstile loader is fetched without cookies or
+credential headers. The approved frame presents its controls to the owner and
+the website validates the resulting token. Cross-origin credentialed requests
+from the original page cannot use the challenge-frame approval.

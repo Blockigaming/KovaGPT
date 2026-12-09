@@ -8,6 +8,7 @@ import {
 } from "../../src/lib/chat-browser-identity";
 import {
   createChatBrowserNetwork,
+  isTurnstileFrame,
   observeChatBrowserPopup,
   privateBrowserInput,
   restrictChatBrowserTransports,
@@ -83,7 +84,7 @@ async function fixture(
       allowPopups: (target) => Boolean(popupScope && target === page),
       reviewIdentityFrame: reviewFrames
         ? (frame, url) => {
-            if (!state.identity.canStagePopupLink(origin, url)) return;
+            if (!state.identity.canStagePopupLink(origin, url) && !isTurnstileFrame(url)) return;
             const id = "embedded-fixture";
             reviewedFrames.set(id, { frame, url });
             state.identity.stage({ id, sourceOrigin: origin, target: url });
@@ -1013,6 +1014,64 @@ test("an approved embedded identity frame authenticates without granting its ori
     expect(current.requests.some(({ url }) => url === sibling)).toBe(false);
     expect(current.requests.some(({ url }) => url === provider + "/check")).toBe(true);
     expect(approved.frame.isDetached()).toBe(true);
+  } finally {
+    await current.context.close();
+  }
+});
+
+test("a Turnstile-style challenge waits for approval and preserves the owner's manual interaction", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium");
+  const challengeOrigin = "https://challenges.cloudflare.com";
+  const loader = challengeOrigin + "/turnstile/v0/api.js";
+  const widget = challengeOrigin + "/cdn-cgi/challenge-platform/fixture/frame";
+  const current = await fixture(
+    browser,
+    (request) => {
+      if (request.url === loader) {
+        expect(request.headers.cookie).toBeUndefined();
+        return response(
+          `document.querySelector("button").onclick = () =>
+          document.body.append(Object.assign(document.createElement("iframe"), { src: "${widget}" }));`,
+          { "content-type": "application/javascript" },
+        );
+      }
+      if (request.url === widget)
+        return response(
+          `<button onclick='parent.postMessage("fixture-token", "${origin}")'>Verify</button>`,
+        );
+      return response(`<p id="status">Waiting</p><button>Open verification</button>
+      <script>
+        window.addEventListener("message", event => {
+          if (event.origin === "${challengeOrigin}" && event.data === "fixture-token")
+            document.getElementById("status").textContent = "Verified";
+        });
+      </script><script src="${loader}"></script>`);
+    },
+    false,
+    true,
+  );
+  try {
+    await current.page.goto(origin);
+    await current.owner();
+    await current.page.getByRole("button", { name: "Open verification" }).click();
+    await expect.poll(() => current.state.identity.pending?.id).toBe("embedded-fixture");
+    const { frame, url } = current.reviewedFrames.get("embedded-fixture")!;
+    expect(current.requests.some((request) => request.url === widget)).toBe(false);
+    current.state.identity.approve("embedded-fixture", frame);
+    current.state.embeddedIdentity = {
+      frame,
+      ownerUrl: current.page.url(),
+      origin: challengeOrigin,
+      entryUrl: url.href,
+      interactiveChallenge: true,
+    };
+    await frame.goto(widget);
+    await expect(current.page.locator("#status")).toHaveText("Waiting");
+    await frame.getByRole("button", { name: "Verify" }).click();
+    await expect(current.page.locator("#status")).toHaveText("Verified");
   } finally {
     await current.context.close();
   }

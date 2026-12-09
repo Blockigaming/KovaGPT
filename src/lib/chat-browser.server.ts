@@ -32,6 +32,7 @@ import { browserIdentityLink, createBrowserIdentityScope } from "@/lib/chat-brow
 import { createChatBrowserPopupScope } from "@/lib/chat-browser-popup";
 import {
   createChatBrowserNetwork,
+  isTurnstileFrame,
   observeChatBrowserPopup,
   privateBrowserInput,
   restrictChatBrowserTransports,
@@ -354,7 +355,8 @@ async function openChatBrowser(
                 (interactive.embeddedIdentity &&
                   !interactive.embeddedIdentity.frame.isDetached()) ||
                 frame.page() !== interactive.page ||
-                !interactive.identity.canStagePopupLink(url.origin, target)
+                (!interactive.identity.canStagePopupLink(url.origin, target) &&
+                  !isTurnstileFrame(target))
               )
                 return;
               const id = randomUUID();
@@ -1181,6 +1183,7 @@ async function controlLocalChatBrowser(
               ownerUrl: embedding.ownerUrl,
               origin: pending.target.origin,
               entryUrl: pending.target.href,
+              interactiveChallenge: isTurnstileFrame(pending.target),
             };
           }
           if (popup)

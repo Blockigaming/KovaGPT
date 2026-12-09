@@ -3,6 +3,19 @@ import type { CDPSession, Frame, Page, Route } from "playwright";
 import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
 import { createBrowserIdentityScope, reviewBrowserRedirect } from "./chat-browser-identity.ts";
 
+const turnstileOrigin = "https://challenges.cloudflare.com";
+const turnstileScriptPath = "/turnstile/v0/api.js";
+
+export function isTurnstileFrame(url: URL) {
+  return (
+    url.origin === turnstileOrigin &&
+    url.pathname.startsWith("/cdn-cgi/challenge-platform/") &&
+    !url.username &&
+    !url.password &&
+    url.href.length <= 4096
+  );
+}
+
 export const privateBrowserInput = [
   'input[type="password"]',
   'input[autocomplete~="username"]',
@@ -27,7 +40,13 @@ export type BrowserNetworkState = {
   sleeping?: boolean;
   readNavigation?: string;
   popupCallback?: { opener: Page; popup: Page; expiresAt: number };
-  embeddedIdentity?: { frame: Frame; ownerUrl: string; origin: string; entryUrl: string };
+  embeddedIdentity?: {
+    frame: Frame;
+    ownerUrl: string;
+    origin: string;
+    entryUrl: string;
+    interactiveChallenge?: boolean;
+  };
   privateInputFrame?: Frame;
 };
 
@@ -69,6 +88,7 @@ export function authorizeChatBrowserRequest(input: {
   body: Buffer;
   takeFormPost?: (fields: URLSearchParams) => boolean;
   reviewedCorsOrigin?: string;
+  publicChallengeScript?: boolean;
 }) {
   const url = new URL(input.url);
   const page = new URL(input.pageUrl);
@@ -98,6 +118,18 @@ export function authorizeChatBrowserRequest(input: {
       (input.lane === "reader" && input.navigation && url.href !== input.readNavigation)
     )
       denied();
+  } else if (input.publicChallengeScript) {
+    if (
+      !crossOrigin ||
+      input.navigation ||
+      input.privateInputPending ||
+      input.method !== "GET" ||
+      input.resourceType !== "script" ||
+      url.origin !== turnstileOrigin ||
+      url.pathname !== turnstileScriptPath
+    )
+      denied();
+    return { headers: {}, bodyBase64: "", allowWrites: false };
   } else if (cors) {
     const preflight = input.method === "OPTIONS";
     if (
@@ -247,7 +279,7 @@ export function chatBrowserContentPolicy(
   // the separately isolated browser, even while the owner has control.
   const common = `default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; object-src 'none'; frame-src ${ownerScripts && allowIdentityFrames ? "https:" : "'none'"}; worker-src 'none'; media-src 'none'; manifest-src 'none'`;
   return ownerScripts
-    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms${allowPopups ? " allow-popups" : ""}; script-src 'self' 'unsafe-inline'; connect-src 'self'${allowIdentityFrames ? " https:" : ""}; form-action ${origins.join(" ")}`
+    ? `${common}; sandbox allow-scripts allow-same-origin allow-forms${allowPopups ? " allow-popups" : ""}; script-src 'self' 'unsafe-inline'${allowIdentityFrames ? ` ${turnstileOrigin}${turnstileScriptPath}` : ""}; connect-src 'self'${allowIdentityFrames ? " https:" : ""}; form-action ${origins.join(" ")}`
     : `${common}; form-action 'self'`;
 }
 
@@ -400,6 +432,18 @@ export function createChatBrowserNetwork(options: {
       const owner = !state.loading && !state.readNavigation && state.takeover && state.privateAuth;
       if (state.identity.pending || (url.origin !== state.origin && !owner)) denied();
       const sourceOrigin = new URL(page.url()).origin;
+      const publicChallengeScript = Boolean(
+        owner &&
+        mainFrame &&
+        !navigation &&
+        options.reviewIdentityFrame &&
+        sourceOrigin === state.origin &&
+        url.origin === turnstileOrigin &&
+        url.pathname === turnstileScriptPath &&
+        request.resourceType() === "script" &&
+        request.method() === "GET" &&
+        !state.privateInputPending,
+      );
       const embedded = state.embeddedIdentity;
       const embeddedAllowed = (live: BrowserNetworkState) =>
         Boolean(
@@ -434,6 +478,7 @@ export function createChatBrowserNetwork(options: {
           !navigation &&
           embedded &&
           live.embeddedIdentity === embedded &&
+          !embedded.interactiveChallenge &&
           !embedded.frame.isDetached() &&
           live.page === page &&
           page.url() === embedded.ownerUrl &&
@@ -450,7 +495,7 @@ export function createChatBrowserNetwork(options: {
         request.method() === "GET" &&
         !state.privateInputPending;
       if (
-        !state.identity.allows(url.origin) ||
+        (!publicChallengeScript && !state.identity.allows(url.origin)) ||
         (reviewNavigation && state.identity.requiresFormPostReview(sourceOrigin, url, page))
       ) {
         // JS location changes and ordinary identity links have the same review
@@ -476,6 +521,7 @@ export function createChatBrowserNetwork(options: {
         privateInputPending: Boolean(state.privateInputPending),
         readNavigation: state.readNavigation,
         reviewedCorsOrigin: reviewedCors ? embedded!.origin : undefined,
+        publicChallengeScript,
         headers: await request.allHeaders(),
         body: request.postDataBuffer() ?? Buffer.alloc(0),
         takeFormPost: (fields) =>
@@ -509,7 +555,7 @@ export function createChatBrowserNetwork(options: {
       const fetchPage =
         options.exchange ??
         createBrowserEgress({
-          origins: state.identity.origins(),
+          origins: publicChallengeScript ? [turnstileOrigin] : state.identity.origins(),
           assertAuthority,
           reviewExternalRedirects: true,
         });
@@ -574,7 +620,7 @@ export function createChatBrowserNetwork(options: {
         ...(result.headers["content-type"]
           ? { "content-type": result.headers["content-type"] }
           : {}),
-        ...(!state.loading && result.headers["set-cookie"]
+        ...(!state.loading && !publicChallengeScript && result.headers["set-cookie"]
           ? { "set-cookie": result.headers["set-cookie"] }
           : {}),
       };
