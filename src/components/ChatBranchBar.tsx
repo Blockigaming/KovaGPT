@@ -63,7 +63,7 @@ export function ChatBranchBar({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const hasBranchChoices = branches.length > 1;
-  if (!hasBranchChoices && !error) return null;
+  if (!hasBranchChoices) return null;
 
   const label = activeBranch
     ? branchName(
@@ -163,7 +163,7 @@ export function ChatBranchBar({
 
   return (
     <div className="mx-auto flex w-full max-w-[48rem] items-center gap-2 px-3 pt-2 lg:px-0">
-      {!hasBranchChoices ? null : isMobile ? (
+      {isMobile ? (
         <>
           <Button
             data-ui-reference="chatgpt.chat-branches.control"

@@ -167,6 +167,13 @@ function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) 
     branches: [original],
   });
   assert.equal(unbranched, null, "a chat with only its original path has no branch picker");
+  const unavailable = pickerHooks.render(ChatBranchBar, {
+    ...bar.props,
+    branches: [],
+    activeBranch: null,
+    error: "Something went wrong. Please try again.",
+  });
+  assert.equal(unavailable, null, "a failed branch lookup does not show a banner on a new chat");
   const picker = pickerHooks.render(ChatBranchBar, bar.props);
   const options = elements(picker, (node) => node.type === "DropdownMenuRadioGroup")[0];
   assert.ok(options, "the real picker must expose branch selection");
