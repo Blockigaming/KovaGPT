@@ -60,15 +60,10 @@
 }
 
 .academy-panel {
-  top: var(--kova-public-header-height, 72px);
-  z-index: 2;
+  position: relative;
   min-width: 0;
   padding-block: 24px;
   background: var(--background);
-}
-
-.academy-sequence[data-pinned="true"] .academy-panel {
-  position: sticky;
 }
 
 .academy-panel-head {
@@ -175,14 +170,6 @@
   margin-bottom: 16px;
   border-radius: 7px;
   overflow: hidden;
-}
-
-.academy-cover .editorial-cover-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
 
 .academy-article a:is(:hover, :focus-visible) .academy-cover {
@@ -334,8 +321,68 @@
   }
 }
 
+/* Reserve scroll travel after the footer, never between page sections. */
+[data-public-shell][data-academy-scroll="true"] {
+  padding-bottom: var(--academy-scroll-distance, 0px);
+  overflow-anchor: none;
+}
+
+[data-public-shell][data-academy-scroll="true"] :is(.academy-sequence, .academy-principles),
+[data-public-shell][data-academy-scroll="true"] > footer {
+  will-change: transform;
+}
+
+.academy-more-control {
+  width: min(1180px, calc(100% - 2 * var(--public-page-gutter)));
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 0 0 8px;
+}
+
+.academy-view-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 20px;
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.academy-view-more:hover {
+  background: var(--accent);
+}
+
+.academy-more-grid:not([hidden]) {
+  width: min(1180px, calc(100% - 2 * var(--public-page-gutter)));
+  margin: 18px auto 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr));
+  gap: 36px;
+}
+
+.academy-principles {
+  padding-block-start: clamp(24px, 3vw, 48px);
+}
+
+.academy-progress span {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.academy-rail,
+.academy-cover {
+  contain: paint;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .academy-sequence[data-pinned="true"] .academy-panel {
-    position: static;
+  .academy-progress span {
+    will-change: auto;
   }
 }

@@ -4,7 +4,7 @@
 
 ## Restarted owner review — December 6, 2026
 
-The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–021 are design-approved (21/25); Page 022 Academy is active.** Pages 023–025 are pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
+The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–022 are design-approved (22/25); Page 023 Chat is active.** Pages 024–025 are pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
 
 For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
 
@@ -31,7 +31,7 @@ For each page, present the entire actual browser-rendered page (header, every se
 | 019 — Supported countries    | /resources/supported-countries | Approved                         | Pending — hosted checks         | Pending    |
 | 020 — Supported languages    | /resources/supported-languages | Approved                         | Pending — hosted checks         | Pending    |
 | 021 — Contact                | /contact                       | Approved                         | Pending — hosted checks         | Pending    |
-| 022 — Academy                | /academy                       | Pending                          | Pending                         | Pending    |
+| 022 — Academy                | /academy                       | Approved                          | Pending — built verification                         | Pending    |
 | 023 — Chat                   | /features/chat                 | Pending                          | Pending                         | Pending    |
 | 024 — Models and modes       | /modes                         | Pending                          | Pending                         | Pending    |
 | 025 — Web search             | /features/search               | Pending                          | Pending                         | Pending    |
@@ -553,3 +553,7 @@ Owner explicitly approved Page 020 Supported languages in the review conversatio
 ## December 7 — Page 021 renewed owner approval
 
 Owner explicitly approved the Contact directory after review of the 20 actual browser captures from candidate 44314b69c5364aa1991bdff8378dfc1270bb05c1. Renewed design approvals: 21/25. Individual link activation, hover/focus states, 320px layout and real email delivery remain separate functional gates. Page 022 Academy is active. No production merge or deployment authorized.
+
+## December 8 — Page 022 Academy owner approval
+
+The owner explicitly approved the source-built Academy preview after final color-field refinements. Preserve exactly 15 initial sideways-scrolling articles, the View more/View fewer control for the remaining 22, the 37 stable three-color compositions with feathered round, elongated and tilted fields, all article titles and reader links, and the unchanged shared header/footer. On desktop and tablet, vertical scrolling advances the horizontal rail without changing the position of content below it; after the last article, normal vertical scrolling resumes. On phones and with reduced motion, retain native horizontal browsing. The owner reviewed the isolated source-built preview, not a full production-runtime build. Fresh candidate formatting, browser captures, all 37 reader checks and applicable release verification are required; no merge or deployment is authorized. Renewed design approvals: 22/25. Page 023 Chat is active.

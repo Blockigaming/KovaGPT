@@ -1,38 +1,396 @@
-import { EditorialCoverArt } from "./EditorialCoverArt";
+import { PUBLIC_ACADEMY_PAGES } from "@/lib/public-academy-content";
 import "./academy-articles.css";
 
-// Match the approved What's new art direction using the same original vector
-// compositions and layered gradient palette. Slugs keep each cover stable
-// across the landing, the reader, and any future reordering of the guides.
-const PALETTES = [
-  "radial-gradient(ellipse at 9% 5%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 76% 94%, #e3f5c1 0%, transparent 68%), linear-gradient(170deg, #d2f7fa 0%, #b4b5f0 100%)",
-  "radial-gradient(ellipse at 20% 95%, #f8d39b 0%, transparent 64%), radial-gradient(ellipse at 90% 12%, #9897da 0%, transparent 66%), linear-gradient(160deg, #b3b9eb, #efbed3 58%, #f5b38b)",
-  "radial-gradient(ellipse at 14% 6%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 84% 98%, #709cdb 0%, transparent 68%), linear-gradient(155deg, #c8ecfa 0%, #83c8f0 100%)",
-  "radial-gradient(ellipse at 2% 10%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 92% 92%, #4bcf8e 0%, transparent 68%), linear-gradient(210deg, #8de6c5 0%, #3bc2d9 100%)",
-  "radial-gradient(ellipse at 14% 83%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 97% 8%, #f4ccaf 0%, transparent 68%), linear-gradient(110deg, #e7bde5 0%, #ada7f7 100%)",
-  "radial-gradient(ellipse at 12% 12%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 96% 95%, #515acb 0%, transparent 68%), linear-gradient(290deg, #c3baf5 0%, #8272ed 100%)",
-  "radial-gradient(ellipse at 6% 70%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 91% 6%, #d3c0ef 0%, transparent 68%), linear-gradient(225deg, #f7db92 0%, #f6ab93 100%)",
-  "radial-gradient(ellipse at 10% 10%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 92% 98%, #8f80dc 0%, transparent 68%), linear-gradient(260deg, #8ac4e6 0%, #6699e8 100%)",
-  "radial-gradient(ellipse at 1% 55%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 66% 101%, #d4a7cb 0%, transparent 68%), linear-gradient(260deg, #f9ecd8 0%, #f0b4a1 100%)",
-  "radial-gradient(ellipse at -4% 43%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 104% 24%, #499e9d 0%, transparent 68%), linear-gradient(125deg, #d5e8c1 0%, #7ebd9b 100%)",
-  "radial-gradient(ellipse at 4% 66%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 89% 5%, #697bcf 0%, transparent 68%), linear-gradient(125deg, #c9c6ed 0%, #949be3 100%)",
-  "radial-gradient(ellipse at 11% 95%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 122% 37%, #b897b9 0%, transparent 68%), linear-gradient(125deg, #eddcb6 0%, #e1b976 100%)",
-  "radial-gradient(ellipse at 4% 92%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 65% 16%, #527e9c 0%, transparent 68%), linear-gradient(155deg, #b3dbe4 0%, #5d9fbd 100%)",
-  "radial-gradient(ellipse at -16% 93%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 62% 113%, #be9bd7 0%, transparent 68%), linear-gradient(170deg, #f6d9dc 0%, #e8aacd 100%)",
+type ColorField = readonly [number, number, number, number, number, 0 | 1];
+type Composition = readonly [readonly [string, string, string], readonly ColorField[]];
+
+// Owner-approved, fixed compositions: three harmonious colors, with different
+// feathered round, tall, wide and diagonal fields. No illustration overlays.
+const COMPOSITIONS: readonly Composition[] = [
+  [
+    ["#EC8057", "#F7B36B", "#D34C58"],
+    [
+      [69, 39, 18, 91, -23, 0],
+      [8, 90, 80, 27, 17, 1],
+      [8, 4, 49, 51, 0, 0],
+      [101, 97, 61, 56, -9, 1],
+    ],
+  ],
+  [
+    ["#8878CD", "#B4A2E8", "#617CBA"],
+    [
+      [14, 44, 19, 105, 6, 0],
+      [74, 10, 65, 29, -24, 1],
+      [79, 79, 39, 48, -18, 0],
+      [42, 48, 19, 22, 12, 1],
+    ],
+  ],
+  [
+    ["#53BDB0", "#519DCE", "#9CD6AF"],
+    [
+      [49, 17, 94, 26, 14, 0],
+      [84, 71, 24, 76, 39, 1],
+      [4, 88, 51, 46, -15, 0],
+      [49, 72, 16, 23, -8, 1],
+    ],
+  ],
+  [
+    ["#9B6AC1", "#E9AACB", "#CB7CAD"],
+    [
+      [80, 57, 20, 94, -32, 0],
+      [10, 7, 68, 39, -12, 1],
+      [33, 100, 78, 23, 14, 0],
+      [27, 49, 29, 36, 25, 1],
+    ],
+  ],
+  [
+    ["#DFB257", "#EAD480", "#D48A58"],
+    [
+      [17, 73, 39, 50, 20, 0],
+      [76, 87, 87, 26, -42, 1],
+      [87, 7, 42, 36, 0, 0],
+      [43, 28, 16, 16, 0, 1],
+      [0, 1, 29, 31, 0, 1],
+    ],
+  ],
+  [
+    ["#82C9DC", "#7277BE", "#689BCF"],
+    [
+      [49, 49, 17, 104, 28, 0],
+      [3, 25, 49, 71, 14, 1],
+      [90, 86, 63, 24, -13, 1],
+      [97, 0, 37, 46, 0, 0],
+    ],
+  ],
+  [
+    ["#CB638B", "#F2C0A2", "#E78B82"],
+    [
+      [38, 5, 82, 27, -9, 0],
+      [22, 72, 27, 80, -37, 1],
+      [86, 60, 49, 54, 0, 0],
+      [78, 107, 58, 21, 17, 1],
+    ],
+  ],
+  [
+    ["#61AE92", "#D0DA83", "#9DC57D"],
+    [
+      [90, 27, 23, 96, 21, 0],
+      [28, 29, 36, 35, 0, 1],
+      [10, 98, 74, 27, -33, 0],
+      [59, 72, 20, 36, 42, 1],
+      [69, -7, 42, 32, 0, 0],
+    ],
+  ],
+  [
+    ["#A86ABA", "#CE7DB0", "#C1A0DA"],
+    [
+      [3, 53, 20, 97, -12, 0],
+      [59, 86, 94, 25, 28, 1],
+      [84, 12, 49, 43, -8, 0],
+      [36, 25, 24, 41, -28, 1],
+    ],
+  ],
+  [
+    ["#DB775C", "#F0AE78", "#C45D57"],
+    [
+      [65, 22, 85, 24, -32, 0],
+      [31, 74, 25, 85, -18, 1],
+      [97, 97, 45, 47, 0, 0],
+      [89, 52, 16, 32, 23, 1],
+    ],
+  ],
+  [
+    ["#7CC8D9", "#67B996", "#479FB9"],
+    [
+      [81, 67, 22, 95, 39, 0],
+      [12, 28, 47, 40, 0, 1],
+      [40, 100, 84, 22, 4, 1],
+      [40, 40, 22, 23, 0, 0],
+      [96, 3, 35, 35, 0, 0],
+    ],
+  ],
+  [
+    ["#D8A15F", "#F0D796", "#EBC16A"],
+    [
+      [30, 7, 29, 82, 25, 0],
+      [72, 83, 90, 27, -12, 1],
+      [100, 37, 38, 41, 0, 0],
+      [8, 65, 24, 27, 0, 1],
+    ],
+  ],
+  [
+    ["#B2B8E9", "#A881CC", "#7A8DCD"],
+    [
+      [49, 46, 92, 19, -27, 0],
+      [9, 6, 39, 49, -18, 1],
+      [93, 81, 25, 77, -21, 1],
+      [36, 89, 30, 28, 0, 0],
+    ],
+  ],
+  [
+    ["#ECAAC6", "#CC6278", "#E3819E"],
+    [
+      [15, 88, 47, 56, 0, 0],
+      [54, 39, 19, 105, -4, 1],
+      [86, 15, 67, 23, 33, 0],
+      [95, 87, 31, 38, 0, 1],
+      [22, 24, 18, 19, 0, 0],
+    ],
+  ],
+  [
+    ["#72C2A2", "#66B6C7", "#B4D7A0"],
+    [
+      [81, 19, 32, 64, 41, 0],
+      [20, 52, 83, 23, 25, 1],
+      [92, 87, 59, 34, 10, 0],
+      [15, 91, 22, 69, -23, 1],
+    ],
+  ],
+  [
+    ["#D87953", "#F1C29B", "#EBA269"],
+    [
+      [73, 33, 12, 89, -24, 0],
+      [8, 94, 80, 20, 26, 1],
+      [-3, -5, 47, 48, 12, 0],
+      [110, 104, 57, 53, 0, 1],
+    ],
+  ],
+  [
+    ["#A8CFE9", "#677DB7", "#739ACD"],
+    [
+      [16, 44, 25, 106, -8, 0],
+      [84, 4, 63, 37, -25, 1],
+      [79, 89, 41, 55, -29, 0],
+      [32, 47, 25, 31, 22, 1],
+    ],
+  ],
+  [
+    ["#D7A5DC", "#B277C8", "#876DBA"],
+    [
+      [40, 15, 99, 32, 31, 0],
+      [85, 71, 18, 83, 54, 1],
+      [5, 88, 58, 55, -29, 0],
+      [45, 66, 17, 20, 12, 1],
+    ],
+  ],
+  [
+    ["#AEC97C", "#D6DB91", "#70B38A"],
+    [
+      [70, 47, 22, 98, -51, 0],
+      [6, 9, 71, 40, -25, 1],
+      [24, 89, 77, 25, 2, 0],
+      [31, 40, 33, 38, 42, 1],
+    ],
+  ],
+  [
+    ["#F2B4A3", "#CF6277", "#E78D83"],
+    [
+      [27, 71, 47, 46, 1, 0],
+      [71, 78, 91, 32, -22, 1],
+      [95, 1, 48, 39, 3, 0],
+      [33, 28, 17, 14, 2, 1],
+      [-2, 10, 26, 28, 5, 1],
+    ],
+  ],
+  [
+    ["#579AAE", "#65B7C7", "#92CEDA"],
+    [
+      [53, 55, 23, 97, 21, 0],
+      [4, 19, 46, 65, 33, 1],
+      [91, 81, 63, 30, 2, 1],
+      [88, -5, 33, 51, 8, 0],
+    ],
+  ],
+  [
+    ["#CC9560", "#E8D393", "#DBB972"],
+    [
+      [37, 9, 88, 21, 3, 0],
+      [28, 74, 23, 73, -57, 1],
+      [86, 62, 53, 61, -4, 0],
+      [67, 100, 65, 27, 22, 1],
+    ],
+  ],
+  [
+    ["#BCB2E7", "#B579C4", "#9580CF"],
+    [
+      [100, 29, 15, 100, 37, 0],
+      [30, 22, 45, 31, -7, 1],
+      [10, 107, 76, 26, -26, 0],
+      [64, 82, 24, 39, 58, 1],
+      [68, -7, 46, 37, -12, 0],
+    ],
+  ],
+  [
+    ["#A0D6B4", "#60BFA6", "#5CA9B5"],
+    [
+      [11, 52, 12, 89, 2, 0],
+      [51, 89, 88, 22, 39, 1],
+      [87, 8, 58, 47, -19, 0],
+      [34, 33, 24, 47, -24, 1],
+    ],
+  ],
+  [
+    ["#E88C62", "#F0B58D", "#CA5E62"],
+    [
+      [59, 13, 92, 29, -19, 0],
+      [22, 66, 19, 82, -18, 1],
+      [88, 93, 51, 50, -15, 0],
+      [84, 48, 21, 39, 24, 1],
+    ],
+  ],
+  [
+    ["#6D78BD", "#B3C1E8", "#7F9BD2"],
+    [
+      [72, 64, 18, 100, 31, 0],
+      [15, 23, 48, 41, 14, 1],
+      [32, 89, 90, 29, 8, 1],
+      [40, 45, 23, 29, 17, 0],
+      [101, 10, 31, 31, 18, 0],
+    ],
+  ],
+  [
+    ["#CE83B8", "#A875C3", "#E5B1D6"],
+    [
+      [19, 3, 34, 90, 14, 0],
+      [63, 83, 83, 33, -28, 1],
+      [106, 35, 34, 43, 15, 0],
+      [12, 76, 24, 19, -10, 1],
+    ],
+  ],
+  [
+    ["#C7D995", "#7BB69A", "#A9CB83"],
+    [
+      [53, 57, 101, 12, -20, 0],
+      [0, 10, 33, 54, -12, 1],
+      [99, 70, 27, 79, -22, 1],
+      [36, 95, 22, 25, 9, 0],
+    ],
+  ],
+  [
+    ["#DC865C", "#F2CA8F", "#EAB069"],
+    [
+      [21, 85, 39, 52, 14, 0],
+      [44, 49, 17, 98, -14, 1],
+      [79, 18, 70, 17, 34, 0],
+      [93, 88, 34, 35, -5, 1],
+      [25, 13, 21, 14, 9, 0],
+    ],
+  ],
+  [
+    ["#66ABCE", "#95D0E1", "#6594C7"],
+    [
+      [85, 11, 39, 61, 58, 0],
+      [31, 41, 92, 19, 45, 1],
+      [102, 86, 59, 37, 15, 0],
+      [11, 101, 23, 75, -6, 1],
+    ],
+  ],
+  [
+    ["#E38D9B", "#EDB0B7", "#CE6F92"],
+    [
+      [72, 48, 24, 88, -25, 0],
+      [19, 89, 76, 27, 23, 1],
+      [0, -5, 53, 43, 12, 0],
+      [104, 92, 59, 57, -4, 1],
+    ],
+  ],
+  [
+    ["#7378BF", "#B7B1E8", "#9082CF"],
+    [
+      [11, 34, 23, 111, 22, 0],
+      [81, 19, 70, 27, -9, 1],
+      [83, 82, 42, 55, -11, 0],
+      [35, 37, 23, 27, 16, 1],
+    ],
+  ],
+  [
+    ["#52A9B1", "#70C39B", "#A0D5A6"],
+    [
+      [53, 17, 101, 23, -5, 0],
+      [73, 66, 29, 76, 35, 1],
+      [8, 83, 53, 46, -16, 0],
+      [48, 69, 19, 20, -16, 1],
+    ],
+  ],
+  [
+    ["#DA776B", "#F2BDA0", "#E7A178"],
+    [
+      [86, 56, 24, 96, -43, 0],
+      [8, 12, 75, 37, -6, 1],
+      [34, 104, 79, 31, 34, 0],
+      [38, 39, 29, 30, 39, 1],
+    ],
+  ],
+  [
+    ["#8F76C1", "#CFB0DF", "#AD83CE"],
+    [
+      [18, 81, 39, 46, 24, 0],
+      [77, 90, 86, 19, -43, 1],
+      [96, 13, 40, 34, -12, 0],
+      [52, 39, 12, 20, -1, 1],
+      [1, -7, 24, 32, 20, 1],
+    ],
+  ],
+  [
+    ["#E9DB99", "#DCBF78", "#C3BA77"],
+    [
+      [54, 51, 12, 105, 24, 0],
+      [8, 14, 54, 75, 30, 1],
+      [84, 81, 66, 22, -3, 1],
+      [108, 4, 43, 44, -1, 0],
+    ],
+  ],
+  [
+    ["#61B6C3", "#9ACCE1", "#72BAA1"],
+    [
+      [47, -3, 87, 34, -2, 0],
+      [13, 73, 23, 75, -31, 1],
+      [84, 67, 51, 49, 2, 0],
+      [87, 108, 65, 19, 18, 1],
+    ],
+  ],
 ];
 
+const backgrounds = new Map(
+  PUBLIC_ACADEMY_PAGES.map((page, index) => {
+    const [colors, fields] = COMPOSITIONS[index % COMPOSITIONS.length];
+    const stops = fields.map((field, position) => {
+      const color = colors[field[5]];
+      const core = [25, 37, 31, 22, 35][(index + position) % 5];
+      const edge = [62, 67, 65, 59][(index + position) % 4];
+      return (
+        `<radialGradient id="g${position}"><stop stop-color="${color}" offset="0"/>` +
+        `<stop stop-color="${color}" offset="${core}%"/>` +
+        `<stop stop-color="${color}" stop-opacity=".82" offset="${edge}%"/>` +
+        `<stop stop-color="${color}" stop-opacity=".34" offset="85%"/>` +
+        `<stop stop-color="${color}" stop-opacity="0" offset="100%"/></radialGradient>`
+      );
+    });
+    const shapes = fields
+      .map(
+        ([x, y, rx, ry, angle], position) =>
+          `<ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" transform="translate(${x} ${y}) rotate(${angle})" fill="url(#g${position})"/>`,
+      )
+      .reverse();
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">' +
+      `<defs>${stops.join("")}</defs><path fill="${colors[2]}" d="M0 0H100V100H0Z"/>` +
+      shapes.join("") +
+      "</svg>";
+    return [
+      page.slug,
+      `url("data:image/svg+xml,${encodeURIComponent(svg)}") center/cover no-repeat ${colors[2]}`,
+    ] as const;
+  }),
+);
+
 export function AcademyCover({ slug }: { slug: string }) {
-  let seed = 0;
-  for (const character of slug) seed = (Math.imul(seed, 31) + character.charCodeAt(0)) >>> 0;
-  const articleId = (seed % 100000) + 101;
   return (
     <div
       className="academy-cover"
       data-academy-cover={slug}
       aria-hidden="true"
-      style={{ background: PALETTES[seed % PALETTES.length] }}
-    >
-      <EditorialCoverArt articleId={articleId} flowing />
-    </div>
+      style={{ background: backgrounds.get(slug) }}
+    />
   );
 }

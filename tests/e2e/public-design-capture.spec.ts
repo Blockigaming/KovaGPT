@@ -4941,15 +4941,21 @@ for (const theme of ["light", "dark"] as const) {
         const next = main.getByRole("button", { name: "Next articles" });
         const previous = main.getByRole("button", { name: "Previous articles" });
         const footer = await assertPublicFooter(page);
-        await expect(links).toHaveCount(37);
-        const artwork = links.locator(".editorial-cover-art");
-        await expect(artwork).toHaveCount(37);
-        await expect(links.locator('[data-cover-flow="true"]')).toHaveCount(37);
-        const ids = await artwork.evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("data-cover-art")),
+        const allLinks = main.locator("[data-academy-article]");
+        const more = main.getByRole("button", { name: "View more" });
+        await expect(links).toHaveCount(15);
+        await expect(allLinks).toHaveCount(15);
+        await expect(more).toHaveAttribute("aria-expanded", "false");
+        await more.click();
+        await expect(allLinks).toHaveCount(37);
+        await expect(main.locator(".academy-more-grid [data-academy-article]")).toHaveCount(22);
+        await expect(allLinks.locator(".editorial-cover-art")).toHaveCount(0);
+        const backgrounds = await allLinks.locator(".academy-cover").evaluateAll((nodes) =>
+          nodes.map((node) => getComputedStyle(node).backgroundImage),
         );
-        expect(new Set(ids).size).toBe(37);
-        const coverSizes = await links.locator(".academy-cover").evaluateAll((nodes) =>
+        expect(backgrounds.every((background) => background.startsWith("url("))).toBe(true);
+        expect(new Set(backgrounds).size).toBe(37);
+        const coverSizes = await allLinks.locator(".academy-cover").evaluateAll((nodes) =>
           nodes.map((node) => {
             const { width, height } = node.getBoundingClientRect();
             return { width, height };
@@ -4960,12 +4966,17 @@ for (const theme of ["light", "dark"] as const) {
           expect(size.width).toBeGreaterThan(0);
           expect(Math.abs(size.width - size.height)).toBeLessThanOrEqual(1);
         }
+        await page.screenshot({ path: folder + "/expanded.png", fullPage: true });
+        await main.getByRole("button", { name: "View fewer" }).click();
+        await expect(allLinks).toHaveCount(15);
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expect(previous).toBeDisabled();
         await expect(next).toBeEnabled();
         const scrollLeft = () => rail.evaluate((node) => node.scrollLeft);
         const maxLeft = await rail.evaluate((node) => node.scrollWidth - node.clientWidth);
         expect(maxLeft).toBeGreaterThan(0);
-        await expect(sequence).toHaveAttribute("data-pinned", "true");
+        const pinned = width >= 768;
+        await expect(sequence).toHaveAttribute("data-pinned", String(pinned));
         // The initial viewport must contain the first guide's actual cover and title.
         await expect(links.first().locator(".academy-cover")).toBeInViewport({ ratio: 0.95 });
         await expect(links.first().getByRole("heading")).toBeInViewport({ ratio: 0.95 });
@@ -4974,27 +4985,52 @@ for (const theme of ["light", "dark"] as const) {
         expect(width - (controls!.x + controls!.width)).toBeLessThanOrEqual(25);
         await page.screenshot({ path: folder + "/intro.png" });
         const start = await sequence.evaluate((node) => {
-          const panel = node.querySelector<HTMLElement>(".academy-panel")!;
+          const header = document.querySelector(".kova-public-header")!;
           return (
-            window.scrollY +
-            node.getBoundingClientRect().top -
-            parseFloat(getComputedStyle(panel).top)
+            window.scrollY + node.getBoundingClientRect().top - header.getBoundingClientRect().height
           );
         });
         const scrollTo = async (offset: number) => {
-          await page.evaluate((top) => window.scrollTo(0, top), Math.ceil(start + offset / 2));
+          if (pinned) {
+            await page.evaluate((top) => window.scrollTo(0, top), Math.ceil(start + offset / 2));
+          } else {
+            await rail.evaluate((node, left) => {
+              node.scrollLeft = left;
+            }, offset);
+          }
           await expect.poll(scrollLeft).toBeGreaterThanOrEqual(Math.max(0, offset - 3));
         };
         await scrollTo(0);
         await expect.poll(scrollLeft).toBeLessThanOrEqual(3);
         await page.screenshot({ path: folder + "/first.png" });
         const initialTop = (await panel.boundingBox())!.y;
-        await page.mouse.move(width / 2, height / 2);
-        await page.mouse.wheel(0, 240);
-        await expect.poll(scrollLeft).toBeGreaterThan(300);
-        expect(Math.abs((await panel.boundingBox())!.y - initialTop)).toBeLessThanOrEqual(2);
-        await scrollTo(maxLeft / 2);
-        await page.screenshot({ path: folder + "/middle.png" });
+        const principles = main.locator(".academy-principles");
+        const lowerTop = (await principles.boundingBox())!.y;
+        const footerTop = (await footer.boundingBox())!.y;
+        if (pinned) {
+          await page.mouse.move(width / 2, height / 2);
+          await page.mouse.wheel(0, 240);
+          await expect.poll(scrollLeft).toBeGreaterThan(300);
+          await expect
+            .poll(async () => Math.abs((await panel.boundingBox())!.y - initialTop))
+            .toBeLessThanOrEqual(2);
+        }
+        for (const [fraction, name] of [
+          [0.25, "quarter"],
+          [0.5, "middle"],
+          [0.75, "three-quarter"],
+        ] as const) {
+          await scrollTo(maxLeft * fraction);
+          if (pinned) {
+            await expect
+              .poll(async () => Math.abs((await principles.boundingBox())!.y - lowerTop))
+              .toBeLessThanOrEqual(2);
+            await expect
+              .poll(async () => Math.abs((await footer.boundingBox())!.y - footerTop))
+              .toBeLessThanOrEqual(2);
+          }
+          await page.screenshot({ path: folder + "/" + name + ".png" });
+        }
         await scrollTo(maxLeft);
         await expect(next).toBeDisabled();
         await page.screenshot({ path: folder + "/last.png" });
@@ -5008,11 +5044,11 @@ for (const theme of ["light", "dark"] as const) {
         await previous.click();
         await expect.poll(scrollLeft).toBeLessThanOrEqual(3);
         for (let index = 0; index < 37; index++) {
-          const link = links.nth(index);
+          if (index >= 15) await more.click();
+          const link = allLinks.nth(index);
           const title = await link.getByRole("heading").innerText();
           const href = (await link.getAttribute("href"))!;
           const cover = link.locator(".academy-cover");
-          const artId = (await cover.locator("svg").getAttribute("data-cover-art"))!;
           const background = await cover.evaluate((node) => getComputedStyle(node).backgroundImage);
           await link.focus();
           await expect(link).toBeFocused();
@@ -5022,8 +5058,7 @@ for (const theme of ["light", "dark"] as const) {
           await waitForKovaHydration(page);
           await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
           const readerCover = page.locator(".academy-reader-cover .academy-cover");
-          await expect(readerCover.locator("svg")).toHaveAttribute("data-cover-art", artId);
-          await expect(readerCover.locator("svg")).toHaveAttribute("data-cover-flow", "true");
+          await expect(readerCover.locator(".editorial-cover-art")).toHaveCount(0);
           await expect(readerCover).toHaveCSS("background-image", background);
           await captureFullPage(page, { path: folder + "/articles/" + index + "-reader.png" });
           await openReviewedPage(page, "/academy");
