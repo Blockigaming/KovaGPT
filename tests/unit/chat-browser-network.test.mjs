@@ -189,8 +189,36 @@ test("redirect continuations escape markup and never relay an HTTP Location head
   assert.doesNotMatch(html, /<script|\bLocation:/i);
 });
 
+test("an untracked page cannot borrow the active page's network authority", async () => {
+  const calls = [];
+  const page = { mainFrame: () => calls.push("inspect active page") };
+  const controller = new AbortController();
+  const handle = createChatBrowserNetwork({
+    state: () => ({
+      loading: false,
+      origin,
+      page,
+      identity: createBrowserIdentityScope(origin),
+      takeover: true,
+      privateAuth: true,
+      busy: true,
+    }),
+    signal: () => controller.signal,
+    authorizeDestination: async () => { calls.push("authorize"); },
+    didSubmit: () => { calls.push("submit"); },
+    exchange: async () => { calls.push("exchange"); },
+  });
+  await handle({
+    request: () => ({
+      frame: () => ({ page: () => ({}) }),
+    }),
+    abort: async (reason) => { calls.push(reason); },
+  });
+  assert.deepEqual(calls, ["aborted"]);
+});
+
 test("a late owner response cannot cross into a renewed reader command or restore private cookies", async () => {
-  const frame = {};
+  const frame = { page: () => page };
   const page = { url: () => origin + "/account", mainFrame: () => frame };
   let controller = new AbortController();
   const state = {

@@ -320,7 +320,10 @@ export function createChatBrowserNetwork(options: {
       signal.throwIfAborted();
       const request = route.request();
       const frame = request.frame();
-      const page = state.page ?? frame.page();
+      // A context route also receives requests from new browser targets. Bind
+      // authority to the actual requesting page before inspecting its request.
+      const page = frame.page();
+      if (state.page !== undefined && state.page !== page) denied();
       const mainFrame = frame === page.mainFrame();
       const navigation = request.isNavigationRequest();
       const url = new URL(request.url());
