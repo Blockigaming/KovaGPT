@@ -52,6 +52,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
         id="main-content"
         tabIndex={-1}
         data-legal-guidance={category === "legal" ? "" : undefined}
+        data-public-feature={item.path === "/features/chat" ? "chat" : undefined}
         className="public-website public-website-article"
       >
         <nav className="public-website-breadcrumb" aria-label="Breadcrumb">

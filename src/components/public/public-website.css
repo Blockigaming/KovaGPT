@@ -1684,3 +1684,56 @@ html:not(.dark)
   :is(button, a, input, summary):focus-visible {
   outline-color: var(--ring);
 }
+
+/* Chat has two short sections; a second desktop outline only duplicates them. */
+[data-public-shell] .public-website-article[data-public-feature="chat"] {
+  width: 100%;
+  max-width: 824px;
+  margin-inline: auto;
+}
+
+[data-public-shell] [data-public-feature="chat"] .public-article-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-block-start: 32px;
+}
+
+[data-public-shell] [data-public-feature="chat"] .public-article-body > div {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+[data-public-shell] [data-public-feature="chat"] .public-article-body section {
+  margin: 0;
+}
+
+[data-public-shell] [data-public-feature="chat"] .public-article-body aside {
+  display: none;
+}
+
+@media (768px <= width < 1200px) {
+  [data-public-shell] .public-website-article[data-public-feature="chat"] {
+    text-align: center;
+  }
+
+  [data-public-shell] [data-public-feature="chat"]
+    :is(h1, .public-article-lede, .public-article-body section p) {
+    margin-inline: auto;
+  }
+
+  [data-public-shell] [data-public-feature="chat"] .public-article-body section ul {
+    padding-inline-start: 0;
+    list-style-position: inside;
+  }
+}
+
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  [data-public-shell] [data-public-feature="chat"] .public-article-body {
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] [data-public-feature="chat"] .public-article-body > div {
+    gap: 12px;
+  }
+}

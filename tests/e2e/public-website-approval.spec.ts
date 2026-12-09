@@ -374,6 +374,7 @@ test("catalog articles inherit the light theme at every review viewport", async 
   for (const [width, height] of [
     [1440, 900],
     [768, 1024],
+    [1024, 768],
     [390, 844],
     [320, 700],
   ]) {
@@ -391,6 +392,23 @@ test("catalog articles inherit the light theme at every review viewport", async 
       const main = page.locator("main.public-website-article");
       await expect(main.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
       await expect(main.locator(".public-article-body section")).toHaveCount(2);
+      await expect(main.locator(".public-article-body aside")).toBeHidden();
+      const layout = await main.evaluate((node) => {
+        const cards = Array.from(node.querySelectorAll(".public-article-body section"));
+        const [first, second] = cards.map((card) => card.getBoundingClientRect());
+        return {
+          gap: second.top - first.bottom,
+          center: (first.left + first.right) / 2,
+          heading: getComputedStyle(node.querySelector("h1")!).textAlign,
+          copy: getComputedStyle(node.querySelector(".public-article-body section p")!).textAlign,
+        };
+      });
+      expect(Math.abs(layout.center - width / 2)).toBeLessThanOrEqual(1);
+      expect(layout.gap).toBeCloseTo(width < 768 ? 12 : 16, 0);
+      if (width >= 768 && width < 1200) {
+        expect(layout.heading).toBe("center");
+        expect(layout.copy).toBe("center");
+      }
       await expect
         .poll(() =>
           main.evaluate((node) => {
