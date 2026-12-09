@@ -790,6 +790,7 @@ export function ChatInput({
         el.style.overflowY = "hidden";
         return;
       }
+      const hasExplicitLineBreak = el.value.includes("\n");
       const metrics = window.getComputedStyle(el);
       const singleLine = Math.max(
         parseFloat(metrics.minHeight) || 0,
@@ -830,12 +831,12 @@ export function ChatInput({
         const previousWidth = el.style.width;
         el.style.width = `${compactWidth}px`;
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
         el.style.width = previousWidth;
       } else {
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
       }
       const contentHeight = el.scrollHeight;
