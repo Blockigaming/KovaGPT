@@ -458,9 +458,9 @@ test("authenticated send reaches the actual request path and reports provider fa
   await input.fill("Review this authenticated draft");
   await page.getByTestId("send-button").click();
   await expect.poll(() => requests).toBe(1);
-  await expect(
-    page.getByText(/Provider unavailable|AI provider had a hiccup/).first(),
-  ).toBeVisible();
+  await expect(page.getByText(/KovaGPT couldn't finish this response/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry response", exact: true })).toHaveCount(0);
 });
 
 test("voice stays disconnected while typing, attachments and Stop retain their contracts", async ({
