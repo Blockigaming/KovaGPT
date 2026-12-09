@@ -1095,9 +1095,8 @@ html[data-kova-density="compact"]
     font-size: 13px;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-library-sort > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-file-row {
     min-height: 88px;
