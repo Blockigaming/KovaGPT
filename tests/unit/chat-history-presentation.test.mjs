@@ -97,7 +97,7 @@ test("background sync without a migration remains quiet and critical errors rema
     assert.equal(notice(state(phase)), null, phase);
   const rendered = notice({ ...state("auth_required"), migration: 2 });
   const heading = rendered.children.find((node) => node?.props?.role === "status");
-  assert.match(heading.children.join(""), /Your session needs verification/);
+  assert.match(heading.children.join(""), /Sign in again to resume syncing chat history/);
 });
 
 test("a migration notice never appears for a different or signed-out account", () => {
