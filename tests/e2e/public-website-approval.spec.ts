@@ -365,3 +365,76 @@ test("legal directory searches real policy entries and navigates to their docume
     }
   }
 });
+
+test("catalog articles inherit the light theme at every review viewport", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const evidence = evidenceDirectory(testInfo.project.name);
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+    [320, 700],
+  ]) {
+    const context = await browser.newContext({
+      baseURL: "http://127.0.0.1:4189",
+      viewport: { width, height },
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => localStorage.setItem("kova-theme-mode", "light"));
+      await page.goto("/features/chat");
+      await waitForKovaHydration(page);
+      const main = page.locator("main.public-website-article");
+      await expect(main.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
+      await expect(main.locator(".public-article-body section")).toHaveCount(2);
+      await expect
+        .poll(() =>
+          main.evaluate((node) => {
+            const style = getComputedStyle(node);
+            const shell = getComputedStyle(node.closest("[data-public-shell]")!);
+            return (
+              style.colorScheme === "light" &&
+              style.backgroundColor === shell.backgroundColor &&
+              style.color === shell.color
+            );
+          }),
+        )
+        .toBe(true);
+      if (width < 768) {
+        await main.locator(".public-phone-outline summary").click();
+      }
+      const colors = await main.evaluate((node) => {
+        const foreground = getComputedStyle(node).color;
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted-foreground)";
+        node.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        const matches = (selector: string, color: string) =>
+          Array.from(node.querySelectorAll(selector)).every(
+            (element) => getComputedStyle(element).color === color,
+          );
+        return {
+          headings: matches("h1, .public-article-body section h2", foreground),
+          links: matches("a, summary", foreground),
+          copy: matches(
+            ".public-article-lede, .public-article-body section p, .public-article-body li",
+            muted,
+          ),
+          fits: document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      });
+      expect(colors).toEqual({ headings: true, links: true, copy: true, fits: true });
+      await page.screenshot({
+        path: `${evidence}/chat-light-${width}.png`,
+        fullPage: true,
+      });
+    } finally {
+      await context.close();
+    }
+  }
+});

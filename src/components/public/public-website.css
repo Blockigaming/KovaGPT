@@ -1635,3 +1635,52 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
     line-height: 24px;
   }
 }
+
+/* Generic catalog articles must follow the public shell in light mode. The
+   dark landing-page defaults otherwise leak into their text and canvas. */
+html:not(.dark) [data-public-shell] .public-website-article:not([data-legal-guidance]) {
+  color-scheme: light;
+  --public-bg: var(--background);
+  --public-card: var(--card);
+  --public-muted: var(--muted-foreground);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html:not(.dark)
+  [data-public-shell]
+  .public-website-article:not([data-legal-guidance])
+  :is(h1, h2, a, summary, .public-availability) {
+  color: var(--foreground);
+}
+
+html:not(.dark)
+  [data-public-shell]
+  .public-website-article:not([data-legal-guidance])
+  :is(
+    .public-website-breadcrumb,
+    .public-article-label,
+    .public-article-lede,
+    .public-article-body section p,
+    .public-article-body ul,
+    .public-article-body ol,
+    .public-article-body li,
+    .public-article-body aside h2,
+    .public-directory-links span
+  ) {
+  color: var(--muted-foreground);
+}
+
+html:not(.dark)
+  [data-public-shell]
+  .public-website-article:not([data-legal-guidance])
+  :is(.public-directory-links a, .public-availability, .public-article-body aside) {
+  border-color: var(--border);
+}
+
+html:not(.dark)
+  [data-public-shell]
+  .public-website-article:not([data-legal-guidance])
+  :is(button, a, input, summary):focus-visible {
+  outline-color: var(--ring);
+}
