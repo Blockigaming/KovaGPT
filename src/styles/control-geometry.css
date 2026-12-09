@@ -156,3 +156,23 @@ input[type="radio"]:not([aria-hidden="true"]):disabled {
   outline-offset: -2px;
   box-shadow: none;
 }
+
+/* iOS Safari zooms the page when a text field with a font size under 16px is
+   focused. Several directory and dialog fields were set to 13-15px, so touch
+   devices get a 16px floor. Pointer devices keep their compact sizes. */
+@media (pointer: coarse) {
+  input:is(
+      [type="text"],
+      [type="search"],
+      [type="email"],
+      [type="password"],
+      [type="url"],
+      [type="tel"],
+      [type="number"],
+      :not([type])
+    ),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}
