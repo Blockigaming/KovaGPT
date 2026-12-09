@@ -164,14 +164,14 @@ input[type="radio"] {
 .prose-chat li {
   margin: 0.25em 0;
 }
-.prose-chat ul li {
+.prose-chat ul > li {
   list-style: disc;
 }
 
 .prose-chat :where(ul, ol) :where(ul, ol) {
   margin-block: 0.25rem;
 }
-.prose-chat ol li {
+.prose-chat ol > li {
   list-style: decimal;
 }
 .prose-chat a {
