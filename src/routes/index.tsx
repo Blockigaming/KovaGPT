@@ -705,9 +705,6 @@ function KovaGPT() {
   ]);
   const retryGenerationRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
-  const retryActionEpochRef = useRef(new Map<string, number>());
-  // Retry permission is known only for failures observed in this mounted account.
-  const retryableFailedResponsesRef = useRef(new Set<string>());
   const [requestNotice, setRequestNotice] = useState<ChatRequestNotice | null>(null);
   const requestNoticeRef = useRef<ChatRequestNotice | null>(null);
   const updateRequestNotice = useCallback((next: ChatRequestNotice | null) => {
@@ -923,8 +920,6 @@ function KovaGPT() {
     storageGenerationRef.current += 1;
     updateNextPrompt(null);
     retryGenerationRef.current += 1;
-    retryActionEpochRef.current.clear();
-    retryableFailedResponsesRef.current.clear();
     updateRequestNotice(null);
     toast.dismiss();
     abortRef.current?.abort();
@@ -1350,15 +1345,8 @@ function KovaGPT() {
 
   const clearWorkflowSkill = useCallback(() => {
     clearRetryTimer(retryTimerRef);
-    // A queued automatic retry and an already-rendered Retry toast both capture
-    // the old skill selection. Make each closure inert before clearing it.
+    // Invalidate queued work that captured the previous skill.
     retryGenerationRef.current += 1;
-    if (active?.id) {
-      retryActionEpochRef.current.set(
-        active.id,
-        (retryActionEpochRef.current.get(active.id) ?? 0) + 1,
-      );
-    }
     setPendingWorkflowSkill(null);
     if (!active?.skill) return;
     setConversations((previous) =>
@@ -1662,16 +1650,8 @@ function KovaGPT() {
       });
       return;
     }
-    // Invalidate both queued retries and already-rendered Retry toast actions.
     // A callback created in temporary mode must never edit the converted chat.
     retryGenerationRef.current += 1;
-    // A terminal-error toast can outlive the temporary request that created it.
-    // Invalidate only this conversation's old callback before it becomes regular
-    // so clicking that toast cannot replay the temporary-context closure.
-    retryActionEpochRef.current.set(
-      active.id,
-      (retryActionEpochRef.current.get(active.id) ?? 0) + 1,
-    );
     setConversations(nextConversations);
     setTempChat(false);
     setTempChatContext("clean");
@@ -2360,7 +2340,7 @@ function KovaGPT() {
             code?: string;
             retryAfter?: number;
           };
-          const raw = err.message || "Something went wrong";
+          const raw = err.message || "KovaGPT couldn't finish this response.";
           const quotaRejected = err.status === 429 && err.category === "quota_exceeded";
           if (quotaRejected && isCurrentRetryScope()) {
             if (
@@ -2388,94 +2368,39 @@ function KovaGPT() {
                 : "chat";
             setLimitDialog({ open: true, kind, message: raw });
           }
-          const isNetwork =
-            /load failed|networkerror|failed to fetch|network request failed/i.test(raw) ||
-            e instanceof TypeError;
-          const category = err.category || (isNetwork ? "network_failure" : undefined);
-          const retryableCategory =
-            category === "model_timeout" ||
-            category === "streaming_interruption" ||
-            category === "network_failure" ||
-            category === "model_provider_failure";
-          // Respect the server's retryability signal. Configuration and
-          // authentication failures cannot heal through repeated requests and
-          // previously made the composer look stuck while it silently retried.
           const sessionExpired = err.status === 401 || err.code === "authentication_required";
-          const canManualRetry =
-            !resumeBrowserSessionId &&
-            !quotaRejected &&
-            !sessionExpired &&
-            err.status !== 403 &&
-            err.retryable !== false &&
-            (err.retryable === true || retryableCategory);
-          const failedResponseKey = JSON.stringify([requestPrincipal, nextConvId, assistantMsg.id]);
-          if (canManualRetry) retryableFailedResponsesRef.current.add(failedResponseKey);
-          else retryableFailedResponsesRef.current.delete(failedResponseKey);
           updateAssistantMessage((message) => ({ ...message, generationStatus: "failed" }));
 
-          // A failed transport/stream may already have generated billable output.
-          // Keep the partial response and require an explicit Retry action;
-          // silently replaying with a new message ID can duplicate generation.
-          const requestId = err.requestId;
-          const friendly = sessionExpired
-            ? isSignedIn
-              ? "Your session could not be verified. Sign in again to continue."
-              : "Sign in is required for this request."
-            : !canManualRetry
-              ? raw
-              : category === "rate_limit"
-                ? "You're going a bit fast — try again in a moment."
-                : category === "quota_exceeded"
-                  ? "You've hit your plan's limit. Try again later or upgrade."
-                  : category === "model_timeout"
-                    ? "The model took too long to respond. Tap retry."
-                    : category === "model_provider_failure"
-                      ? err.retryable === false
-                        ? raw
-                        : "KovaGPT is temporarily unavailable. Tap retry."
-                      : category === "streaming_interruption"
-                        ? "The connection dropped mid-response. Tap retry."
-                        : isNetwork
-                          ? "Connection lost while generating a response. Check your internet and tap retry."
-                          : raw;
-          const detail = requestId ? `${friendly} (ref: ${requestId})` : friendly;
+          let friendly: string;
+          if (sessionExpired) {
+            friendly = isSignedIn
+              ? "Your session expired. Sign in again to continue."
+              : "Sign in to continue with this request.";
+            if (isCurrentRetryScope()) {
+              updateRequestNotice({
+                scope: requestScope,
+                kind: "session-expired",
+                signedIn: isSignedIn,
+              });
+            }
+          } else if (err.category === "model_timeout") {
+            friendly = "The model stopped responding before it could finish.";
+          } else if (
+            err.category === "streaming_interruption" ||
+            err.category === "network_failure" ||
+            /load failed|networkerror|failed to fetch|network request failed/i.test(raw) ||
+            e instanceof TypeError
+          ) {
+            friendly = "The connection dropped before KovaGPT could finish.";
+          } else if (err.category === "rate_limit") {
+            friendly = "Too many requests arrived at once.";
+          } else if (err.status && err.status < 500 && !/something went wrong/i.test(raw)) {
+            friendly = raw;
+          } else {
+            friendly = "KovaGPT couldn't finish this response.";
+          }
+          const detail = err.requestId ? `${friendly} (ref: ${err.requestId})` : friendly;
 
-          const retryActionEpoch = retryActionEpochRef.current.get(nextConvId) ?? 0;
-          if (sessionExpired && isCurrentRetryScope())
-            updateRequestNotice({
-              scope: requestScope,
-              kind: "session-expired",
-              signedIn: isSignedIn,
-            });
-          if (isCurrentRetryScope() && !quotaRejected)
-            toast.error(friendly, {
-              description: requestId ? `Reference ID: ${requestId}` : undefined,
-              action: canManualRetry
-                ? {
-                    label: "Retry",
-                    onClick: () => {
-                      if (
-                        !isCurrentRetryScope() ||
-                        activeIdRef.current !== nextConvId ||
-                        inFlightRef.current ||
-                        retryTimerRef.current !== null
-                      )
-                        return;
-                      if ((retryActionEpochRef.current.get(nextConvId) ?? 0) !== retryActionEpoch) {
-                        return;
-                      }
-                      // A retry toast is single-use. This also makes older toasts for
-                      // the same conversation inert once a newer retry is scheduled.
-                      retryActionEpochRef.current.set(nextConvId, retryActionEpoch + 1);
-                      retryTimerRef.current = window.setTimeout(() => {
-                        if (!isCurrentRetryScope() || activeIdRef.current !== nextConvId) return;
-                        retryTimerRef.current = null;
-                        send(text, atts, retryTool, 0, nextConvId, priorMessages, userMsg.id);
-                      }, 100);
-                    },
-                  }
-                : undefined,
-            });
           if (quotaRejected) {
             controller.abort();
             if (!assembledReply.trim()) {
@@ -3113,10 +3038,7 @@ function KovaGPT() {
           !isStreaming &&
           retryTimerRef.current === null &&
           priorUser &&
-          (m.generationStatus !== "failed" ||
-            retryableFailedResponsesRef.current.has(
-              JSON.stringify([storagePrincipal, active.id, m.id]),
-            ))
+          m.generationStatus !== "failed"
             ? (options) => {
                 if (
                   !nextPromptMountedRef.current ||
@@ -3133,7 +3055,7 @@ function KovaGPT() {
                   0,
                   active.id,
                   retryHistory,
-                  m.generationStatus === "failed" ? priorUser.id : undefined,
+                  undefined,
                   undefined,
                   undefined,
                   false,
