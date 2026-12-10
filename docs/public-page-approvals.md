@@ -4,7 +4,7 @@
 
 ## Restarted owner review — December 6, 2026
 
-The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–024 are design-approved (24/25); Page 025 Web search is active.** The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
+The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–025 are design-approved (25/25); owner has authorized release after the functional and production gates pass.** The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
 
 For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
 
@@ -34,7 +34,7 @@ For each page, present the entire actual browser-rendered page (header, every se
 | 022 — Academy                | /academy                       | Approved                          | Pending — built verification                         | Pending    |
 | 023 — Chat                   | /features/chat                 | Approved                          | Pending — built verification                         | Pending    |
 | 024 — Models and modes       | /modes                         | Approved                          | Pending — source integration and built verification                         | Pending    |
-| 025 — Web search             | /features/search               | Pending                          | Pending                         | Pending    |
+| 025 — Web search             | /features/search               | Approved                          | Pending — source integration and built verification                         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
 
@@ -565,3 +565,7 @@ The owner explicitly approved the aligned-card Chat design after reviewing all t
 ## December 9 — Page 024 Models owner approval
 
 The owner approved the final seven-model directory and article design, including distinct Academy-style abstract covers with family/version labels (without the Kova prefix), a full-width six-stop configuration slider with continuous dragging and a quick 180 ms eased tap/snap, a borderless configuration panel, and a real editable Try composer. Preserve the desktop/tablet miniature chat pane and wide composer. On phones only, omit the outer pane and miniature brand icon/text, retain the greeting, and use equal 32 px plus/model-pill heights with content-sized model-pill width. The isolated preview and prepared source bundle are the approved design evidence, not proof of a built candidate or a live inference request. Source integration, built regression checks, authenticated handoff and inference verification, and deployment are still pending. Page 023 remains approved and unchanged. Design approvals: 24/25. Page 025 Web search is now active. No merge or deployment in this approval step.
+
+## December 10 — Page 025 owner approval and release authorization
+
+The owner explicitly approved the final centered Web search design and requested all 25 pages go live. Preserve the centered title, lede, unframed editable search composer, borderless content cards and related links; the Plus and Search controls have neutral hover-only backgrounds, no desktop or phone outline, and normal CSS pixel sizing. Preserve the approved model articles and mobile composer treatment on Page 024, the shared shell and all earlier approvals. The isolated previews and prepared bundles are design evidence only. Integrate the final source and verify all 25 built states, including the 250 viewport/theme checks, authenticated launch behavior and all required CI, before release through GitHub to Azure. Design approvals: 25/25. Production is not yet verified.
