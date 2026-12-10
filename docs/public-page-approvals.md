@@ -4,7 +4,7 @@
 
 ## Restarted owner review — December 6, 2026
 
-The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–023 are design-approved (23/25); Page 024 Models and modes is active.** Page 025 is pending. The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
+The owner clarified that the renewed approvals and edits from December 4–6 remain valid. **Pages 001–024 are design-approved (24/25); Page 025 Web search is active.** The detailed dated entries below govern. Do not restart at Page 001 or discard approved unchanged states. Functional, missing evidence and production gates remain separate.
 
 For each page, present the entire actual browser-rendered page (header, every section, footer) at desktop, tablet, and phone widths in both light and dark themes. Include every individual named control, every distinct interaction state, all menus, expandable content, keyboard/focus states, links and destinations. Inspect typography and wrapping visually as well as programmatically. Enumerate any missing individual FAQ/interaction evidence; do not substitute representative captures for requested exhaustive review. Record the exact candidate commit and separate fixture-only evidence from real integration and production verification. Any design change invalidates affected review evidence until fresh captures and renewed owner approval. No merge or deployment until the complete 25-page batch and applicable release gates are accepted. Preserve existing implementation and keep future batches in separate PRs.
 
@@ -33,7 +33,7 @@ For each page, present the entire actual browser-rendered page (header, every se
 | 021 — Contact                | /contact                       | Approved                         | Pending — hosted checks         | Pending    |
 | 022 — Academy                | /academy                       | Approved                          | Pending — built verification                         | Pending    |
 | 023 — Chat                   | /features/chat                 | Approved                          | Pending — built verification                         | Pending    |
-| 024 — Models and modes       | /modes                         | Pending                          | Pending                         | Pending    |
+| 024 — Models and modes       | /modes                         | Approved                          | Pending — source integration and built verification                         | Pending    |
 | 025 — Web search             | /features/search               | Pending                          | Pending                         | Pending    |
 
 The status dashboard measures application liveness only. Provider availability and incident history are not monitored by the existing health endpoint. No fictional incident data or uptime is displayed.
@@ -561,3 +561,7 @@ The owner explicitly approved the source-built Academy preview after final color
 ## December 9 — Page 023 Chat owner approval
 
 The owner explicitly approved the aligned-card Chat design after reviewing all ten device/theme combinations. Preserve the KovaGPT / Chat breadcrumb, the original article text and links, monochrome illustrations and controls, the single subdued blue phrase in the hero, equal-width and equal-height desktop/tablet cards, aligned heading and copy baselines, centered tablet copy, and neutral card surfaces. This is a dedicated Chat showcase, not an interactive AI simulation. Keep the existing shared header and footer. The approved evidence was an isolated source-based browser preview; built-candidate regression tests and actual destination verification remain required. Design approvals: 23/25. Page 024 Models and modes is active. No merge or deployment is authorized.
+
+## December 9 — Page 024 Models owner approval
+
+The owner approved the final seven-model directory and article design, including distinct Academy-style abstract covers with family/version labels (without the Kova prefix), a full-width six-stop configuration slider with continuous dragging and a quick 180 ms eased tap/snap, a borderless configuration panel, and a real editable Try composer. Preserve the desktop/tablet miniature chat pane and wide composer. On phones only, omit the outer pane and miniature brand icon/text, retain the greeting, and use equal 32 px plus/model-pill heights with content-sized model-pill width. The isolated preview and prepared source bundle are the approved design evidence, not proof of a built candidate or a live inference request. Source integration, built regression checks, authenticated handoff and inference verification, and deployment are still pending. Page 023 remains approved and unchanged. Design approvals: 24/25. Page 025 Web search is now active. No merge or deployment in this approval step.
