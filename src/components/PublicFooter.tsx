@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
-import { PUBLIC_WEBSITE_FOOTER } from "@/lib/public-website-catalog.mjs";
+import { PUBLIC_WEBSITE_FOOTER } from "@/lib/public-website-footer.mjs";
 
 export function PublicFooter() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });

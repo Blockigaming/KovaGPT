@@ -1,12 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { DEVELOPER_DOC_BY_SLUG } from "@/lib/developer-docs";
 import { PublicPageView } from "@/components/public/PublicSite";
-import { PUBLIC_WEBSITE_PAGE_BY_PATH } from "@/lib/public-website-catalog.mjs";
-import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
+import { loadPublicWebsitePage } from "@/lib/public-website-paths.mjs";
+import { PublicWebsiteArticle } from "@/components/public/PublicWebsiteArticle";
+import { websitePageHead } from "@/lib/public-website-head";
 export const Route = createFileRoute("/developers/$docSlug")({
-  loader: ({ params }) => {
-    const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(`/developers/${params.docSlug}`);
+  loader: async ({ params }) => {
+    const websitePage = await loadPublicWebsitePage(`/developers/${params.docSlug}`);
     if (websitePage) return { kind: "website" as const, item: websitePage };
+    const { DEVELOPER_DOC_BY_SLUG } = await import("@/lib/developer-docs");
     const doc = DEVELOPER_DOC_BY_SLUG.get(params.docSlug);
     if (!doc) throw notFound();
     return { kind: "legacy" as const, item: doc };

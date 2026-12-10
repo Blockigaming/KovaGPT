@@ -114,6 +114,11 @@ const WorkspacePaneDivider = named(
   () => import("@/components/WorkspacePaneDivider"),
   "WorkspacePaneDivider",
 );
+// A failed optional chunk must not take down the workspace. The pending launch
+// still expires through the parent timer, without sending a request.
+const PublicModelLaunchController = lazy(() =>
+  import("@/components/PublicModelLaunchController").catch(() => ({ default: () => null })),
+);
 const DesktopChatToolbar = lazy(() => import("@/components/DesktopChatToolbar"));
 const NextChatPromptPanel = lazy(() => import("@/components/NextChatPromptPanel"));
 const ChatRequestStatus = lazy(() => import("@/components/ChatRequestStatus"));
@@ -197,11 +202,8 @@ import {
 } from "@/lib/chat-store";
 import { toast } from "sonner";
 import { useTier } from "@/hooks/useTier";
-import {
-  consumePublicModelLaunch,
-  publicModelLaunchAllowed,
-  type PublicModelLaunch,
-} from "@/lib/public-model-launch.mjs";
+import { consumePublicModelLaunch } from "@/lib/public-model-launch.mjs";
+import type { PublicModelLaunchState } from "@/components/PublicModelLaunchController";
 import {
   consumePrincipalHandoff,
   contextPackHandoffPrompt,
@@ -287,14 +289,7 @@ function KovaGPT() {
     initializedPrincipal === storagePrincipal &&
     conversationState.principal === storagePrincipal;
   const historyReady = canSendChatHistory(userKey);
-  const [publicModelLaunch, setPublicModelLaunch] = useState<{
-    principal: string;
-    value: PublicModelLaunch;
-    createdAt: number;
-    phase: "prepare" | "armed";
-    revision?: number;
-    preserveDraft?: boolean;
-  } | null>(null);
+  const [publicModelLaunch, setPublicModelLaunch] = useState<PublicModelLaunchState | null>(null);
   const dispatchedPublicLaunch = useRef<number | null>(null);
   const conversations = principalReady ? conversationState.items : EMPTY_CONVERSATIONS;
   const setConversations = useCallback(
@@ -938,6 +933,7 @@ function KovaGPT() {
   // reset can otherwise race the first native interaction on startup.
   useLayoutEffect(() => {
     readingPositionsRef.current = new Map();
+    setPublicModelLaunch(null);
     if (!isLoaded) {
       setInitializedPrincipal(null);
       storageGenerationRef.current += 1;
@@ -2604,143 +2600,6 @@ function KovaGPT() {
     ],
   );
 
-  // The public composer records an explicit, account-bound Send action. Wait for
-  // the same authenticated workspace and verified plan before invoking the real
-  // chat sender. Do not use URL query text, silently downgrade, or replay sends.
-  useEffect(() => {
-    const launch = publicModelLaunch;
-    if (!launch) return;
-    if (!isLoaded || !principalReady) return;
-    if (!isSignedIn || !userKey || launch.principal !== storagePrincipal) {
-      setPublicModelLaunch(null);
-      return;
-    }
-    if (!settingsReady || publicLaunchPlanStatus === "loading") return;
-    if (isStreaming || inFlightRef.current) {
-      setPublicModelLaunch(null);
-      toast.error("Your model prompt was not sent because another response is active.");
-      return;
-    }
-    const { prompt, modelId, modeId, tool } = launch.value;
-    const launchTool = tool ?? null;
-    const eligible =
-      publicLaunchPlanStatus === "ready" && publicModelLaunchAllowed(launch.value, tier);
-    if (!eligible) {
-      setPublicModelLaunch(null);
-      // Never append to a previous conversation or replace an unrelated draft.
-      if (!activeId && !input.trim() && !attachments.length) setInput(prompt);
-      toast.error(
-        "This configuration is not available on your current plan. Your prompt was not sent.",
-        {
-          action: {
-            label: "Copy prompt",
-            onClick: () => {
-              void navigator.clipboard
-                .writeText(prompt)
-                .catch(() => toast.error("Could not copy the prompt."));
-            },
-          },
-        },
-      );
-      return;
-    }
-    if (launch.phase === "prepare") {
-      if (
-        activeId !== null ||
-        tempChat ||
-        editingMessage ||
-        projectContext ||
-        pluginContexts.length ||
-        pendingWorkflowSkill
-      ) {
-        newChat();
-        setTempChat(false);
-        setTempChatConfirmed(false);
-        setSelectedTool(null);
-        return;
-      }
-      if (pendingDraftLoadRef.current) return;
-      const preserveDraft = Boolean((input.trim() && input !== prompt) || attachments.length);
-      if (!preserveDraft) setInput(prompt);
-      setSelectedTool(launchTool);
-      setMode(modeId);
-      setModelChoice({
-        principal: storagePrincipal,
-        conversationId: null,
-        id: modelId,
-        recommended: false,
-      });
-      setPublicModelLaunch({
-        ...launch,
-        phase: "armed",
-        revision: composerRevisionRef.current,
-        preserveDraft,
-      });
-      return;
-    }
-    if (
-      activeId !== null ||
-      tempChat ||
-      editingMessage ||
-      projectContext ||
-      pluginContexts.length ||
-      pendingWorkflowSkill ||
-      hostedModel !== modelId ||
-      mode !== modeId ||
-      selectedTool !== launchTool ||
-      composerRevisionRef.current !== launch.revision
-    ) {
-      setPublicModelLaunch(null);
-      toast.error("The model prompt was not sent because your chat selection changed.");
-      return;
-    }
-    if (!historyReady || !canSendChatHistory(userKey)) return;
-    if (dispatchedPublicLaunch.current === launch.createdAt) return;
-    dispatchedPublicLaunch.current = launch.createdAt;
-    setPublicModelLaunch(null);
-    void send(
-      prompt,
-      [],
-      launchTool,
-      0,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      false,
-      tool === "web_search" ? true : undefined,
-      { preserveDraft: launch.preserveDraft },
-    );
-  }, [
-    publicModelLaunch,
-    isLoaded,
-    principalReady,
-    isSignedIn,
-    userKey,
-    storagePrincipal,
-    settingsReady,
-    publicLaunchPlanStatus,
-    tier,
-    isStreaming,
-    activeId,
-    tempChat,
-    editingMessage,
-    projectContext,
-    pluginContexts,
-    pendingWorkflowSkill,
-    hostedModel,
-    mode,
-    selectedTool,
-    input,
-    attachments.length,
-    historyReady,
-    newChat,
-    setInput,
-    setSelectedTool,
-    send,
-  ]);
-
   // An interrupted or blocked navigation must not unexpectedly send later.
   useEffect(() => {
     if (!publicModelLaunch) return;
@@ -3497,6 +3356,77 @@ function KovaGPT() {
       <p className="sr-only" aria-live="polite">
         {streamAnnouncement}
       </p>
+      {publicModelLaunch && (
+        <Suspense fallback={null}>
+          <PublicModelLaunchController
+            launch={publicModelLaunch}
+            principal={isLoaded && principalReady ? storagePrincipal : null}
+            owner={isSignedIn ? userKey : null}
+            plan={
+              !settingsReady || publicLaunchPlanStatus === "loading"
+                ? undefined
+                : publicLaunchPlanStatus === "ready"
+                  ? tier
+                  : null
+            }
+            streaming={isStreaming}
+            inFlight={inFlightRef}
+            occupied={Boolean(
+              activeId !== null ||
+              tempChat ||
+              editingMessage ||
+              projectContext ||
+              pluginContexts.length ||
+              pendingWorkflowSkill,
+            )}
+            hasConversation={activeId !== null}
+            selected={
+              hostedModel === publicModelLaunch.value.modelId &&
+              mode === publicModelLaunch.value.modeId &&
+              selectedTool === (publicModelLaunch.value.tool ?? null)
+            }
+            draft={composerDraftRef}
+            revision={composerRevisionRef}
+            pendingDraft={pendingDraftLoadRef}
+            dispatched={dispatchedPublicLaunch}
+            historyReady={historyReady}
+            setLaunch={setPublicModelLaunch}
+            setInput={setInput}
+            reset={() => {
+              newChat();
+              setTempChat(false);
+              setTempChatConfirmed(false);
+              setSelectedTool(null);
+            }}
+            select={({ modelId, modeId, tool }) => {
+              setSelectedTool(tool ?? null);
+              setMode(modeId);
+              setModelChoice({
+                principal: storagePrincipal,
+                conversationId: null,
+                id: modelId,
+                recommended: false,
+              });
+            }}
+            dispatch={(prompt, tool, preserveDraft) => {
+              void send(
+                prompt,
+                [],
+                tool,
+                0,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                false,
+                tool === "web_search" ? true : undefined,
+                { preserveDraft },
+              );
+            }}
+          />
+        </Suspense>
+      )}
       <Sidebar
         conversations={historyConversations}
         trackBackgroundReplies={principalReady}

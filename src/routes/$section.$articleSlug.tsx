@@ -4,12 +4,13 @@ import { AcademyCover } from "@/components/public/AcademyCover";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import { ReviewWorkspace } from "@/components/public/ReviewWorkspace";
 import { EditorialArticle } from "@/components/public/EditorialArchive";
-import { PUBLIC_WEBSITE_PAGE_BY_PATH } from "@/lib/public-website-catalog.mjs";
-import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
+import { loadPublicWebsitePage } from "@/lib/public-website-paths.mjs";
+import { PublicWebsiteArticle } from "@/components/public/PublicWebsiteArticle";
+import { websitePageHead } from "@/lib/public-website-head";
 export const Route = createFileRoute("/$section/$articleSlug")({
   loader: async ({ params }) => {
     const key = `${params.section}/${params.articleSlug}`;
-    const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(`/${key}`);
+    const websitePage = await loadPublicWebsitePage(`/${key}`);
     if (websitePage) return { kind: "website" as const, item: websitePage };
     const { findReviewPage } = await import("@/lib/review-page-content");
     const reviewPage = findReviewPage(key);

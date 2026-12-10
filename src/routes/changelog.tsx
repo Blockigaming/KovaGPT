@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EditorialArchive } from "@/components/public/EditorialArchive";
-import { editorialCategory, editorialPage, type EditorialCategory } from "@/lib/editorial-drafts";
+import { editorialCategory, editorialPage, type EditorialCategory } from "@/lib/editorial-search";
 
 export const Route = createFileRoute("/changelog")({
   validateSearch: (

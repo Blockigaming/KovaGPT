@@ -13,7 +13,7 @@ function fixture(initialPath = "/features") {
   let focusCount = 0;
   const dependencies = {
     "./public/public-website.css": {},
-    "@/lib/public-website-catalog.mjs": publicCatalog,
+    "@/lib/public-website-footer.mjs": publicCatalog,
     "@/lib/seo-policy.mjs": seoPolicy,
     "@/lib/app-access-policy.mjs": appAccess,
     react: { ...hooks.react, useMemo: (factory) => factory() },
