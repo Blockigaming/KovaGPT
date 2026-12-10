@@ -373,15 +373,19 @@ test("legacy Images is filtered without losing other stored choices", () => {
   assert.match(source, /<legend>Navigation items<\/legend>/);
 });
 
-test("every collapsed action is wrapped in the shared pointer-and-keyboard Tooltip primitive", () => {
+test("collapsed destinations use shared tooltips while the opener stays independently operable", () => {
   const f = fixture({
     railShortcuts: ["images", "discovery", "maps"],
     mapsReleaseApproved: true,
   });
   const wrappers = all(f.tree).filter(({ type }) => type === "RailTooltip");
-  // The account dropdown trigger owns its own focus and menu affordance.
+  // The account menu and WebKit-safe opener own their native event handling.
+  const opener = f.find("Expand sidebar");
+  assert.equal(opener.props.title, "Expand sidebar");
+  assert.equal(typeof opener.props.onPointerUp, "function");
   const navigationControls = controls(f.tree).filter(
-    ({ props }) => props["aria-label"] && props["aria-label"] !== "Account menu",
+    ({ props }) =>
+      props["aria-label"] && !["Account menu", "Expand sidebar"].includes(props["aria-label"]),
   );
   assert.equal(wrappers.length, navigationControls.length);
   for (const wrapper of wrappers) {

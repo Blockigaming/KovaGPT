@@ -59,19 +59,28 @@ test("general browser checks share the origin allowed by private application fix
 });
 
 test("the general Playwright matrix excludes dedicated QA specs", async () => {
-  const [generalConfig, authVisualConfig, deployedAuditConfig, azureConfig, azureWorkflow] =
-    await Promise.all([
-      readRootFile("playwright.config.ts"),
-      readRootFile("playwright.auth-visual.config.ts"),
-      readRootFile("playwright.deployed-audit.config.ts"),
-      readRootFile("playwright.azure.config.ts"),
-      readRootFile(".github/workflows/azure-container-ci.yml"),
-    ]);
+  const [
+    generalConfig,
+    authVisualConfig,
+    deployedAuditConfig,
+    azureConfig,
+    azureWorkflow,
+    publicWebsiteConfig,
+  ] = await Promise.all([
+    readRootFile("playwright.config.ts"),
+    readRootFile("playwright.auth-visual.config.ts"),
+    readRootFile("playwright.deployed-audit.config.ts"),
+    readRootFile("playwright.azure.config.ts"),
+    readRootFile(".github/workflows/azure-container-ci.yml"),
+    readRootFile("playwright.public-website.config.ts"),
+  ]);
 
   const dedicatedSpecs = [
     "**/auth-visual-regression.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
+    "**/public-page-sizing.spec.ts",
+    "**/public-try-launch.spec.ts",
   ];
   const publicSpecs = [
     "**/public-surface-matrix.spec.ts",
@@ -93,6 +102,12 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
       suite === "public" ? publicSpecs : undefined,
     );
   }
+  const website = evaluateGeneralConfig(publicWebsiteConfig);
+  assert.deepEqual(Array.from(website.testMatch), [
+    "public-website-approval.spec.ts",
+    "public-page-sizing.spec.ts",
+    "public-try-launch.spec.ts",
+  ]);
   assert.match(authVisualConfig, /testMatch:\s*"auth-visual-regression\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /testMatch:\s*"deployed-baseline-audit\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /timeout:\s*90_000/u);

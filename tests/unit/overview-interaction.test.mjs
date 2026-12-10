@@ -7,6 +7,13 @@ test("overview example selection updates the response and exposes a single selec
   const { ProductOverview } = loadUiModule("src/components/public/ProductOverview.tsx", {
     react: hooks.react,
     "./overview-story.css": {},
+    "./overview-editorial.css": {},
+    "./OverviewArtwork": { OverviewArtwork: "OverviewArtwork" },
+    "./overview-gallery-scroll": {
+      connectOverviewGallery: () => {
+        throw new Error("The DOM gallery controller requires the browser suite");
+      },
+    },
     "./OverviewDemos": {
       OverviewProductDemo: "OverviewProductDemo",
       OverviewReplay: "OverviewReplay",
@@ -84,7 +91,7 @@ test("overview example selection updates the response and exposes a single selec
       (action) => action.props.to === "/" && text(action) === "Start your own conversation",
     ),
   );
-  assert.equal(actions.length, 47);
+  assert.equal(actions.length, 48);
   const productCards = elements(tree, (node) => node.props.className === "public-product-card");
   assert.deepEqual(
     Array.from(productCards, (card) => card.props["data-product"]),
@@ -133,6 +140,7 @@ test("overview example selection updates the response and exposes a single selec
     "/consumer-privacy",
     "/features/security",
     "/data-controls",
+    "/safety",
   ]) {
     assert.ok(
       actions.some((action) => action.props.to === destination),
@@ -176,6 +184,7 @@ test("comparison keeps each tier's mode and allowance data in the correct column
   const plans = Object.fromEntries(tiers.map((tier) => [tier, { name: tier }]));
   const modesByTier = Object.fromEntries(tiers.map((tier) => [tier, [{ label: `${tier}-mode` }]]));
   const { PlanComparison } = loadUiModule("src/components/public/PlanComparison.tsx", {
+    react: createHookHarness().react,
     "@/lib/plan-usage-policy.mjs": {
       PLAN_USAGE_FACTOR: { free: 0.2, plus: 1, pro: 20 },
     },

@@ -131,7 +131,9 @@ function fixture(pathname = "/features") {
         },
       },
       "./public-foundation.css": {},
+      "./public-language-fonts.css": {},
       "./spec400-public.css": {},
+      "./public-size-normalization.css": {},
     },
     globals,
   );

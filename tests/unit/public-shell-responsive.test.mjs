@@ -32,7 +32,9 @@ function fixture(initialPath = "/features") {
       ...dependencies,
       "@/components/PublicFooter": { PublicFooter },
       "./public-foundation.css": {},
+      "./public-language-fonts.css": {},
       "./spec400-public.css": {},
+      "./public-size-normalization.css": {},
     },
     {
       document: {
@@ -172,8 +174,8 @@ test("footer columns adapt to available text width while preserving legal and he
   const nav = elements(tree, (node) => node.props["aria-label"] === "Footer navigation")[0];
   includesClasses(nav, ["kova-footer-nav"]);
   const links = elements(nav, (node) => node.type === "Link");
-  assert.equal(links.length, 61);
   const expected = publicCatalog.PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links);
+  assert.equal(links.length, expected.length);
   assert.deepEqual(
     links.map((link) => ({ label: text(link).trim(), to: link.props.to })),
     expected,
@@ -189,6 +191,8 @@ test("footer columns adapt to available text width while preserving legal and he
     "/legal",
     "/privacy",
     "/terms",
+    "/refund",
+    "/features/reasoning",
     "/security",
     "/accessibility",
   ]) {

@@ -26,11 +26,19 @@ const compiled = ts.transpileModule(`return (${handler.getText(file)});`, {
 function fixture(pathname = "/") {
   const calls = [];
   const window = { location: { pathname } };
-  const startNewChat = new Function("useCallback", "newChat", "navigate", "window", compiled)(
+  const startNewChat = new Function(
+    "useCallback",
+    "newChat",
+    "navigate",
+    "window",
+    "setPublicModelLaunch",
+    compiled,
+  )(
     (callback) => callback,
     () => calls.push("reset"),
     (destination) => calls.push(destination),
     window,
+    (launch) => calls.push({ launch }),
   );
   return { calls, window, startNewChat };
 }
@@ -38,7 +46,7 @@ function fixture(pathname = "/") {
 test("New chat on the chat route resets once without another route transition", () => {
   const f = fixture();
   f.startNewChat();
-  assert.deepEqual(f.calls, ["reset"]);
+  assert.deepEqual(f.calls, [{ launch: null }, "reset"]);
 });
 
 test("New chat returns home when another destination starts before the chat shell unmounts", () => {
@@ -47,5 +55,5 @@ test("New chat returns home when another destination starts before the chat shel
   // browser history while its lazy route is still loading.
   f.window.location.pathname = "/work";
   f.startNewChat();
-  assert.deepEqual(f.calls, ["reset", { to: "/" }]);
+  assert.deepEqual(f.calls, [{ launch: null }, "reset", { to: "/" }]);
 });
