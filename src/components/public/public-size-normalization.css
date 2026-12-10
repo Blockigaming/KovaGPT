@@ -2,7 +2,7 @@
    Compact desktop mouse links; retain touch-sized links and phone accordions. */
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   [data-public-shell] .kova-public-footer .kova-footer-nav a {
-    min-height: 28px;
+    min-height: 44px;
     padding-block: 3px;
   }
   [data-public-shell] .kova-public-footer .kova-footer-inner {

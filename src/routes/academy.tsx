@@ -74,7 +74,7 @@ function AcademyPage() {
     if (!shell || !principles || !bar) return;
     const layers = [section, principles, ...(footer ? [footer] : [])];
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const desktop = window.matchMedia("(min-width: 768px), (hover: hover) and (pointer: fine)");
+    const desktop = window.matchMedia("(min-width: 768px)");
     let pinned = false;
     let distance = 0;
     let start = 0;
