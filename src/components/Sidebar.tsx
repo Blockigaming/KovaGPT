@@ -946,7 +946,9 @@ export function Sidebar({
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
           document
-            .querySelector<HTMLElement>('[aria-label="Open menu"], [aria-label="Open sidebar"]')
+            .querySelector<HTMLElement>(
+              '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
+            )
             ?.focus();
       });
     };
