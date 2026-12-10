@@ -146,6 +146,8 @@ function GoalsPage() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         className="kova-page kova-secondary-page kova-goals-page"
         data-ui-reference="chatgpt.tasks.goal-list"
       >

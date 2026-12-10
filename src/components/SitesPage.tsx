@@ -22,6 +22,8 @@ export default function SitesPage() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="claude.artifacts.sites"
         className={"kova-tool-page " + "mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6"}
       >

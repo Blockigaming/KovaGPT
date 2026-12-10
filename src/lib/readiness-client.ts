@@ -134,5 +134,7 @@ export function useReadiness() {
 }
 
 export function capabilityState(report: ClientReadiness | undefined, name: string) {
-  return report?.capabilities[name]?.state ?? "loading";
+  // The readiness response can arrive without a capabilities list (an error body from a
+  // proxy or a degraded server), which used to crash the Omega page.
+  return report?.capabilities?.[name]?.state ?? "loading";
 }

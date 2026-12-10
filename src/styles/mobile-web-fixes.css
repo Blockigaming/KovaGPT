@@ -401,3 +401,13 @@
     border-radius: 20px;
   }
 }
+
+/* Sonner's close button is a 20px circle. Keep it that size visually, but give touch
+   screens a 44px hit area around it. */
+@media (pointer: coarse) {
+  [data-sonner-toast] [data-close-button]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}

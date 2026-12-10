@@ -428,7 +428,9 @@ function SummaryPage() {
 
   return (
     <AppShell>
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="gemini.daily-brief.overview"
         className="kova-tool-page mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8"
       >
@@ -924,7 +926,7 @@ function SummaryPage() {
             </Button>
           </div>
         )}
-      </div>
+      </main>
     </AppShell>
   );
 }
