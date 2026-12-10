@@ -10,16 +10,14 @@ const ICON_PATHS = {
   folder: ["M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"],
   check: ["m5 12 4 4L19 6"],
   spark: ["M12 3 14.3 9.7 21 12 14.3 14.3 12 21 9.7 14.3 3 12 9.7 9.7Z"],
-  help: ["M9 9a3 3 0 1 1 5 2.2c-1.4 1-2 1.8-2 3", "M12 18h.01", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"],
+  help: [
+    "M9 9a3 3 0 1 1 5 2.2c-1.4 1-2 1.8-2 3",
+    "M12 18h.01",
+    "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  ],
 } as const;
 
-function PopIcon({
-  name,
-  size = 18,
-}: {
-  name: keyof typeof ICON_PATHS;
-  size?: number;
-}) {
+function PopIcon({ name, size = 18 }: { name: keyof typeof ICON_PATHS; size?: number }) {
   return (
     <svg
       width={size}
@@ -87,11 +85,13 @@ export function ChatShowcase({ item }: { item: WebsitePage }) {
                   </div>
                 ) : (
                   <div className="pop-stack">
-                    {([
-                      ["chat", "New chat"],
-                      ["folder", "Projects"],
-                      ["check", "Review and refine"],
-                    ] as const).map(([name, label]) => (
+                    {(
+                      [
+                        ["chat", "New chat"],
+                        ["folder", "Projects"],
+                        ["check", "Review and refine"],
+                      ] as const
+                    ).map(([name, label]) => (
                       <div className="pop-layer" key={name}>
                         <span className="pop-layer-icon">
                           <PopIcon name={name} size={18} />

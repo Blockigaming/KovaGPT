@@ -3,8 +3,13 @@ import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test(`public model directory and all configurations remain interactive at ${width}px`, async ({ page }) => {
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test(`public model directory and all configurations remain interactive at ${width}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/modes");
     await waitForKovaHydration(page);
@@ -15,9 +20,15 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       const slider = page.getByRole("slider", { name: "Response effort" });
       await expect(slider).toBeVisible();
       for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
-        await page.locator(".models-effort-labels").getByRole("button", { name: label, exact: true }).click();
+        await page
+          .locator(".models-effort-labels")
+          .getByRole("button", { name: label, exact: true })
+          .click();
         await expect(slider).toHaveAttribute("aria-valuetext", label);
-        await expect(page.locator(".models-config-content")).toHaveAttribute("data-configuration", label);
+        await expect(page.locator(".models-config-content")).toHaveAttribute(
+          "data-configuration",
+          label,
+        );
         await expect(page.locator("[data-try-selection]")).toContainText(label);
       }
       await slider.focus();
@@ -33,7 +44,9 @@ for (const scenario of [
   { path: "/modes#kova-xenon-6.1", model: "kova-xenon-6.1", mode: "ultra", search: false },
   { path: "/features/search", model: "kova-argon-4.6", mode: "instant", search: true },
 ]) {
-  test(`public composer reaches the real chat request boundary: ${scenario.path}`, async ({ page }) => {
+  test(`public composer reaches the real chat request boundary: ${scenario.path}`, async ({
+    page,
+  }) => {
     await installAuthenticatedFixture(page, { tier: "pro", preserveStorageOnReload: true });
     const requests: Array<Record<string, unknown>> = [];
     await page.route("**/api/chat", async (route) => {
@@ -44,11 +57,16 @@ for (const scenario of [
         body: 'data: {"choices":[{"delta":{"content":"Public launch fixture response"}}]}\n\ndata: [DONE]\n\n',
       });
     });
-    await page.route("**/api/title", (route) => route.fulfill({ json: { title: "Public launch" } }));
+    await page.route("**/api/title", (route) =>
+      route.fulfill({ json: { title: "Public launch" } }),
+    );
     await page.goto(scenario.path);
     await waitForKovaHydration(page);
     if (!scenario.search) {
-      await page.locator(".models-effort-labels").getByRole("button", { name: "Ultra", exact: true }).click();
+      await page
+        .locator(".models-effort-labels")
+        .getByRole("button", { name: "Ultra", exact: true })
+        .click();
     }
     const prompt = "A public composer launch test & a question?";
     await page.locator(".public-try-composer textarea").fill(prompt);

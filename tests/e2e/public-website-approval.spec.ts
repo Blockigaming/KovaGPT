@@ -402,10 +402,9 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
         await expect(main.locator(".pop-card")).toHaveCount(2);
         await expect(main.locator(".pop-card h2").first()).toHaveText("Describe the outcome");
         await expect(main.locator(".pop-card h2").last()).toHaveText("Keep the useful context");
-        await expect(main.getByRole("link", { name: "Start chatting", exact: true })).toHaveAttribute(
-          "href",
-          "/",
-        );
+        await expect(
+          main.getByRole("link", { name: "Start chatting", exact: true }),
+        ).toHaveAttribute("href", "/");
         const layout = await main.evaluate((node) => {
           const cards = Array.from(node.querySelectorAll(".pop-card"));
           const [first, second] = cards.map((card) => card.getBoundingClientRect());
@@ -422,10 +421,12 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
             headingDifference: Math.abs(headingA - headingB),
             copyDifference: Math.abs(copyA - copyB),
             gap: innerWidth >= 768 ? second.left - first.right : second.top - first.bottom,
-            equalPanels: getComputedStyle(cards[0]).backgroundColor === getComputedStyle(cards[1]).backgroundColor,
-            neutralIcons: Array.from(node.querySelectorAll(".pop-symbol, .pop-layer-icon, .pop-links svg")).every(
-              (element) => getComputedStyle(element).color === muted,
-            ),
+            equalPanels:
+              getComputedStyle(cards[0]).backgroundColor ===
+              getComputedStyle(cards[1]).backgroundColor,
+            neutralIcons: Array.from(
+              node.querySelectorAll(".pop-symbol, .pop-layer-icon, .pop-links svg"),
+            ).every((element) => getComputedStyle(element).color === muted),
             accentDistinct: accent !== muted && accent !== style.color,
             fits: document.documentElement.scrollWidth <= innerWidth + 1,
           };

@@ -1717,7 +1717,8 @@ html:not(.dark)
     text-align: center;
   }
 
-  [data-public-shell] [data-public-feature="chat"]
+  [data-public-shell]
+    [data-public-feature="chat"]
     :is(h1, .public-article-lede, .public-article-body section p) {
     margin-inline: auto;
   }

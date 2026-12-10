@@ -197,7 +197,11 @@ import {
 } from "@/lib/chat-store";
 import { toast } from "sonner";
 import { useTier } from "@/hooks/useTier";
-import { consumePublicModelLaunch, publicModelLaunchAllowed, type PublicModelLaunch } from "@/lib/public-model-launch.mjs";
+import {
+  consumePublicModelLaunch,
+  publicModelLaunchAllowed,
+  type PublicModelLaunch,
+} from "@/lib/public-model-launch.mjs";
 import {
   consumePrincipalHandoff,
   contextPackHandoffPrompt,
@@ -1235,12 +1239,13 @@ function KovaGPT() {
     if (modelLaunch) {
       candidates.push({
         createdAt: modelLaunch.createdAt,
-        apply: () => setPublicModelLaunch({
-          principal: chatStoragePrincipal(userKey),
-          value: modelLaunch.value,
-          createdAt: modelLaunch.createdAt,
-          phase: "prepare",
-        }),
+        apply: () =>
+          setPublicModelLaunch({
+            principal: chatStoragePrincipal(userKey),
+            value: modelLaunch.value,
+            createdAt: modelLaunch.createdAt,
+            phase: "prepare",
+          }),
       });
     }
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
@@ -2618,18 +2623,36 @@ function KovaGPT() {
     }
     const { prompt, modelId, modeId, tool } = launch.value;
     const launchTool = tool ?? null;
-    const eligible = publicLaunchPlanStatus === "ready" && publicModelLaunchAllowed(launch.value, tier);
+    const eligible =
+      publicLaunchPlanStatus === "ready" && publicModelLaunchAllowed(launch.value, tier);
     if (!eligible) {
       setPublicModelLaunch(null);
       // Never append to a previous conversation or replace an unrelated draft.
       if (!activeId && !input.trim() && !attachments.length) setInput(prompt);
-      toast.error("This configuration is not available on your current plan. Your prompt was not sent.", {
-        action: { label: "Copy prompt", onClick: () => { void navigator.clipboard.writeText(prompt).catch(() => toast.error("Could not copy the prompt.")); } },
-      });
+      toast.error(
+        "This configuration is not available on your current plan. Your prompt was not sent.",
+        {
+          action: {
+            label: "Copy prompt",
+            onClick: () => {
+              void navigator.clipboard
+                .writeText(prompt)
+                .catch(() => toast.error("Could not copy the prompt."));
+            },
+          },
+        },
+      );
       return;
     }
     if (launch.phase === "prepare") {
-      if (activeId !== null || tempChat || editingMessage || projectContext || pluginContexts.length || pendingWorkflowSkill) {
+      if (
+        activeId !== null ||
+        tempChat ||
+        editingMessage ||
+        projectContext ||
+        pluginContexts.length ||
+        pendingWorkflowSkill
+      ) {
         newChat();
         setTempChat(false);
         setTempChatConfirmed(false);
@@ -2641,13 +2664,30 @@ function KovaGPT() {
       if (!preserveDraft) setInput(prompt);
       setSelectedTool(launchTool);
       setMode(modeId);
-      setModelChoice({ principal: storagePrincipal, conversationId: null, id: modelId, recommended: false });
-      setPublicModelLaunch({ ...launch, phase: "armed", revision: composerRevisionRef.current, preserveDraft });
+      setModelChoice({
+        principal: storagePrincipal,
+        conversationId: null,
+        id: modelId,
+        recommended: false,
+      });
+      setPublicModelLaunch({
+        ...launch,
+        phase: "armed",
+        revision: composerRevisionRef.current,
+        preserveDraft,
+      });
       return;
     }
     if (
-      activeId !== null || tempChat || editingMessage || projectContext || pluginContexts.length || pendingWorkflowSkill ||
-      hostedModel !== modelId || mode !== modeId || selectedTool !== launchTool ||
+      activeId !== null ||
+      tempChat ||
+      editingMessage ||
+      projectContext ||
+      pluginContexts.length ||
+      pendingWorkflowSkill ||
+      hostedModel !== modelId ||
+      mode !== modeId ||
+      selectedTool !== launchTool ||
       composerRevisionRef.current !== launch.revision
     ) {
       setPublicModelLaunch(null);
@@ -2658,8 +2698,48 @@ function KovaGPT() {
     if (dispatchedPublicLaunch.current === launch.createdAt) return;
     dispatchedPublicLaunch.current = launch.createdAt;
     setPublicModelLaunch(null);
-    void send(prompt, [], launchTool, 0, undefined, undefined, undefined, undefined, undefined, false, tool === "web_search" ? true : undefined, { preserveDraft: launch.preserveDraft });
-  }, [publicModelLaunch, isLoaded, principalReady, isSignedIn, userKey, storagePrincipal, settingsReady, publicLaunchPlanStatus, tier, isStreaming, activeId, tempChat, editingMessage, projectContext, pluginContexts, pendingWorkflowSkill, hostedModel, mode, selectedTool, input, attachments.length, historyReady, newChat, setInput, setSelectedTool, send]);
+    void send(
+      prompt,
+      [],
+      launchTool,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      tool === "web_search" ? true : undefined,
+      { preserveDraft: launch.preserveDraft },
+    );
+  }, [
+    publicModelLaunch,
+    isLoaded,
+    principalReady,
+    isSignedIn,
+    userKey,
+    storagePrincipal,
+    settingsReady,
+    publicLaunchPlanStatus,
+    tier,
+    isStreaming,
+    activeId,
+    tempChat,
+    editingMessage,
+    projectContext,
+    pluginContexts,
+    pendingWorkflowSkill,
+    hostedModel,
+    mode,
+    selectedTool,
+    input,
+    attachments.length,
+    historyReady,
+    newChat,
+    setInput,
+    setSelectedTool,
+    send,
+  ]);
 
   // An interrupted or blocked navigation must not unexpectedly send later.
   useEffect(() => {

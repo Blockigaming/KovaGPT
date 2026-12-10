@@ -56,7 +56,10 @@ for (const [id, path] of pages) {
         });
         try {
           const page = await context.newPage();
-          await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+          await page.addInitScript(
+            (value) => localStorage.setItem("kova-theme-mode", value),
+            theme,
+          );
           const response = await page.goto(path);
           expect(response?.ok(), path).toBe(true);
           await waitForKovaHydration(page);
@@ -64,7 +67,8 @@ for (const [id, path] of pages) {
           if (id === "013") {
             const comparison = page.locator(".pricing-detailed-comparison");
             await expect(comparison).toBeVisible();
-            if (!(await comparison.getAttribute("open"))) await comparison.locator("summary").click();
+            if (!(await comparison.getAttribute("open")))
+              await comparison.locator("summary").click();
             await expect(comparison).toHaveAttribute("open", "");
           }
           const geometry = await page.evaluate(() => {
@@ -111,21 +115,34 @@ for (const [id, path] of pages) {
                 const { left, right } = el.getBoundingClientRect();
                 return (left + right) / 2;
               };
-              const blocks = [...main.querySelectorAll(
-                "h1, .public-article-lede, .public-try-composer, .public-article-body section, .public-directory-links",
-              )];
+              const blocks = [
+                ...main.querySelectorAll(
+                  "h1, .public-article-lede, .public-try-composer, .public-article-body section, .public-directory-links",
+                ),
+              ];
               return {
                 centered: blocks.every((el) => Math.abs(center(el) - innerWidth / 2) <= 1),
-                centeredText: [...main.querySelectorAll("h1, .public-article-lede, .public-article-body section h2, .public-article-body section p")].every(
-                  (el) => getComputedStyle(el).textAlign === "center" && Math.abs(center(el) - innerWidth / 2) <= 1,
+                centeredText: [
+                  ...main.querySelectorAll(
+                    "h1, .public-article-lede, .public-article-body section h2, .public-article-body section p",
+                  ),
+                ].every(
+                  (el) =>
+                    getComputedStyle(el).textAlign === "center" &&
+                    Math.abs(center(el) - innerWidth / 2) <= 1,
                 ),
                 promptFont: getComputedStyle(main.querySelector("textarea")!).fontSize,
-                borderless: [...main.querySelectorAll(".public-article-body section, .public-try-composer")].every(
-                  (el) => getComputedStyle(el).borderTopWidth === "0px",
-                ),
+                borderless: [
+                  ...main.querySelectorAll(".public-article-body section, .public-try-composer"),
+                ].every((el) => getComputedStyle(el).borderTopWidth === "0px"),
               };
             });
-            expect(alignment).toEqual({ centered: true, centeredText: true, promptFont: "16px", borderless: true });
+            expect(alignment).toEqual({
+              centered: true,
+              centeredText: true,
+              promptFont: "16px",
+              borderless: true,
+            });
           }
           await page.screenshot({ path: `${directory}/${device}-${theme}.png`, fullPage: true });
         } finally {

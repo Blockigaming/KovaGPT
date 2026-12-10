@@ -4950,9 +4950,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(allLinks).toHaveCount(37);
         await expect(main.locator(".academy-more-grid [data-academy-article]")).toHaveCount(22);
         await expect(allLinks.locator(".editorial-cover-art")).toHaveCount(0);
-        const backgrounds = await allLinks.locator(".academy-cover").evaluateAll((nodes) =>
-          nodes.map((node) => getComputedStyle(node).backgroundImage),
-        );
+        const backgrounds = await allLinks
+          .locator(".academy-cover")
+          .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundImage));
         expect(backgrounds.every((background) => background.startsWith("url("))).toBe(true);
         expect(new Set(backgrounds).size).toBe(37);
         const coverSizes = await allLinks.locator(".academy-cover").evaluateAll((nodes) =>
@@ -4987,7 +4987,9 @@ for (const theme of ["light", "dark"] as const) {
         const start = await sequence.evaluate((node) => {
           const header = document.querySelector(".kova-public-header")!;
           return (
-            window.scrollY + node.getBoundingClientRect().top - header.getBoundingClientRect().height
+            window.scrollY +
+            node.getBoundingClientRect().top -
+            header.getBoundingClientRect().height
           );
         });
         const scrollTo = async (offset: number) => {
