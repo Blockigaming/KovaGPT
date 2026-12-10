@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { installAuthenticatedFixture } from "./authenticated-fixture";
+import { waitForKovaHydration } from "./hydration";
+import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`public model directory and all configurations remain interactive at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/modes");
+    await waitForKovaHydration(page);
+    await expect(page.locator(".models-card")).toHaveCount(7);
+    for (const model of CONSUMER_MODELS) {
+      await page.locator(`.models-card [data-model-article="${model.id}"]`).click();
+      await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
+      const slider = page.getByRole("slider", { name: "Response effort" });
+      await expect(slider).toBeVisible();
+      for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
+        await page.locator(".models-effort-labels").getByRole("button", { name: label, exact: true }).click();
+        await expect(slider).toHaveAttribute("aria-valuetext", label);
+        await expect(page.locator(".models-config-content")).toHaveAttribute("data-configuration", label);
+        await expect(page.locator("[data-try-selection]")).toContainText(label);
+      }
+      await slider.focus();
+      await slider.press("Home");
+      await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+      await page.getByRole("link", { name: "All models" }).click();
+      await expect(page.locator(".models-card")).toHaveCount(7);
+    }
+  });
+}
+
+for (const scenario of [
+  { path: "/modes#kova-xenon-6.1", model: "kova-xenon-6.1", mode: "ultra", search: false },
+  { path: "/features/search", model: "kova-argon-4.6", mode: "instant", search: true },
+]) {
+  test(`public composer reaches the real chat request boundary: ${scenario.path}`, async ({ page }) => {
+    await installAuthenticatedFixture(page, { tier: "pro", preserveStorageOnReload: true });
+    const requests: Array<Record<string, unknown>> = [];
+    await page.route("**/api/chat", async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: 'data: {"choices":[{"delta":{"content":"Public launch fixture response"}}]}\n\ndata: [DONE]\n\n',
+      });
+    });
+    await page.route("**/api/title", (route) => route.fulfill({ json: { title: "Public launch" } }));
+    await page.goto(scenario.path);
+    await waitForKovaHydration(page);
+    if (!scenario.search) {
+      await page.locator(".models-effort-labels").getByRole("button", { name: "Ultra", exact: true }).click();
+    }
+    const prompt = "A public composer launch test & a question?";
+    await page.locator(".public-try-composer textarea").fill(prompt);
+    const send = page.getByRole("button", { name: "Send prompt to KovaGPT" });
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect.poll(() => requests.length, { timeout: 30_000 }).toBe(1);
+    expect(requests[0].hostedModel).toBe(scenario.model);
+    expect(requests[0].mode).toBe(scenario.mode);
+    expect(JSON.stringify(requests[0])).toContain(prompt);
+    if (scenario.search) expect(requests[0].clientTool).toBe("web_search");
+    await expect(page.getByText("Public launch fixture response", { exact: true })).toBeVisible();
+    expect(new URL(page.url()).search).not.toContain(encodeURIComponent(prompt));
+    expect(requests).toHaveLength(1);
+  });
+}

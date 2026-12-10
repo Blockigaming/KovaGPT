@@ -13,7 +13,7 @@ const directMainRoutes = [
   "src/routes/connect.tsx",
   "src/routes/getting-started.tsx",
   "src/routes/help.tsx",
-  "src/routes/modes.tsx",
+  "src/components/public/ModelsPage.tsx",
   "src/routes/pricing.tsx",
   "src/routes/status.tsx",
   "src/routes/terms.tsx",

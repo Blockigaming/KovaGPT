@@ -23,6 +23,9 @@ export default defineConfig({
     "**/auth-visual-regression.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
+    // These tests cover their own full device matrix in the public website evidence workflow.
+    "**/public-page-sizing.spec.ts",
+    "**/public-try-launch.spec.ts",
     ...(browserSuite === "core" ? publicSuitePatterns : []),
   ],
   ...(browserSuite === "public" ? { testMatch: publicSuitePatterns } : {}),

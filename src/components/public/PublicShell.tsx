@@ -1,6 +1,7 @@
 import "./public-foundation.css";
 import "./public-language-fonts.css";
 import "./spec400-public.css";
+import "./public-size-normalization.css";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";

@@ -197,6 +197,7 @@ import {
 } from "@/lib/chat-store";
 import { toast } from "sonner";
 import { useTier } from "@/hooks/useTier";
+import { consumePublicModelLaunch, publicModelLaunchAllowed, type PublicModelLaunch } from "@/lib/public-model-launch.mjs";
 import {
   consumePrincipalHandoff,
   contextPackHandoffPrompt,
@@ -261,7 +262,7 @@ const EMPTY_PLUGIN_CONTEXTS: { id: string; label: string }[] = [];
 
 function KovaGPT() {
   const { isSignedIn, isLoaded, user } = useUser();
-  const { tier } = useTier();
+  const { tier, status: publicLaunchPlanStatus } = useTier();
   const navigate = useNavigate();
   const { openSignUp, openSignIn } = useClerkSafe();
   const userKey = user?.id ?? null;
@@ -282,6 +283,15 @@ function KovaGPT() {
     initializedPrincipal === storagePrincipal &&
     conversationState.principal === storagePrincipal;
   const historyReady = canSendChatHistory(userKey);
+  const [publicModelLaunch, setPublicModelLaunch] = useState<{
+    principal: string;
+    value: PublicModelLaunch;
+    createdAt: number;
+    phase: "prepare" | "armed";
+    revision?: number;
+    preserveDraft?: boolean;
+  } | null>(null);
+  const dispatchedPublicLaunch = useRef<number | null>(null);
   const conversations = principalReady ? conversationState.items : EMPTY_CONVERSATIONS;
   const setConversations = useCallback(
     (next: SetStateAction<Conversation[]>) => {
@@ -1090,6 +1100,7 @@ function KovaGPT() {
     const handlePrincipalReset = (event: Event) => {
       if (!isPrincipalBrowserStorageClearedEvent(event, userKey)) return;
       readingPositionsRef.current = new Map();
+      setPublicModelLaunch(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
       abortRef.current?.abort();
@@ -1220,6 +1231,18 @@ function KovaGPT() {
       return () => setInput(`${launch.prompt}${context}`);
     });
 
+    const modelLaunch = consumePublicModelLaunch(storage, userKey);
+    if (modelLaunch) {
+      candidates.push({
+        createdAt: modelLaunch.createdAt,
+        apply: () => setPublicModelLaunch({
+          principal: chatStoragePrincipal(userKey),
+          value: modelLaunch.value,
+          createdAt: modelLaunch.createdAt,
+          phase: "prepare",
+        }),
+      });
+    }
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
     if (newest) newest.apply();
     if (rejectedHandoff) toast.error("Saved workspace context could not be attached");
@@ -1582,6 +1605,7 @@ function KovaGPT() {
   }, [setConversations, setInput, setAttachments]);
 
   const startNewChat = useCallback(() => {
+    setPublicModelLaunch(null);
     newChat();
     // A destination URL can update while this chat shell is still rendering.
     // A new-chat action must cancel that pending navigation as well as reset chat.
@@ -2574,6 +2598,79 @@ function KovaGPT() {
       setSelectedTool,
     ],
   );
+
+  // The public composer records an explicit, account-bound Send action. Wait for
+  // the same authenticated workspace and verified plan before invoking the real
+  // chat sender. Do not use URL query text, silently downgrade, or replay sends.
+  useEffect(() => {
+    const launch = publicModelLaunch;
+    if (!launch) return;
+    if (!isLoaded || !principalReady) return;
+    if (!isSignedIn || !userKey || launch.principal !== storagePrincipal) {
+      setPublicModelLaunch(null);
+      return;
+    }
+    if (!settingsReady || publicLaunchPlanStatus === "loading") return;
+    if (isStreaming || inFlightRef.current) {
+      setPublicModelLaunch(null);
+      toast.error("Your model prompt was not sent because another response is active.");
+      return;
+    }
+    const { prompt, modelId, modeId, tool } = launch.value;
+    const launchTool = tool ?? null;
+    const eligible = publicLaunchPlanStatus === "ready" && publicModelLaunchAllowed(launch.value, tier);
+    if (!eligible) {
+      setPublicModelLaunch(null);
+      // Never append to a previous conversation or replace an unrelated draft.
+      if (!activeId && !input.trim() && !attachments.length) setInput(prompt);
+      toast.error("This configuration is not available on your current plan. Your prompt was not sent.", {
+        action: { label: "Copy prompt", onClick: () => { void navigator.clipboard.writeText(prompt).catch(() => toast.error("Could not copy the prompt.")); } },
+      });
+      return;
+    }
+    if (launch.phase === "prepare") {
+      if (activeId !== null || tempChat || editingMessage || projectContext || pluginContexts.length || pendingWorkflowSkill) {
+        newChat();
+        setTempChat(false);
+        setTempChatConfirmed(false);
+        setSelectedTool(null);
+        return;
+      }
+      if (pendingDraftLoadRef.current) return;
+      const preserveDraft = Boolean((input.trim() && input !== prompt) || attachments.length);
+      if (!preserveDraft) setInput(prompt);
+      setSelectedTool(launchTool);
+      setMode(modeId);
+      setModelChoice({ principal: storagePrincipal, conversationId: null, id: modelId, recommended: false });
+      setPublicModelLaunch({ ...launch, phase: "armed", revision: composerRevisionRef.current, preserveDraft });
+      return;
+    }
+    if (
+      activeId !== null || tempChat || editingMessage || projectContext || pluginContexts.length || pendingWorkflowSkill ||
+      hostedModel !== modelId || mode !== modeId || selectedTool !== launchTool ||
+      composerRevisionRef.current !== launch.revision
+    ) {
+      setPublicModelLaunch(null);
+      toast.error("The model prompt was not sent because your chat selection changed.");
+      return;
+    }
+    if (!historyReady || !canSendChatHistory(userKey)) return;
+    if (dispatchedPublicLaunch.current === launch.createdAt) return;
+    dispatchedPublicLaunch.current = launch.createdAt;
+    setPublicModelLaunch(null);
+    void send(prompt, [], launchTool, 0, undefined, undefined, undefined, undefined, undefined, false, tool === "web_search" ? true : undefined, { preserveDraft: launch.preserveDraft });
+  }, [publicModelLaunch, isLoaded, principalReady, isSignedIn, userKey, storagePrincipal, settingsReady, publicLaunchPlanStatus, tier, isStreaming, activeId, tempChat, editingMessage, projectContext, pluginContexts, pendingWorkflowSkill, hostedModel, mode, selectedTool, input, attachments.length, historyReady, newChat, setInput, setSelectedTool, send]);
+
+  // An interrupted or blocked navigation must not unexpectedly send later.
+  useEffect(() => {
+    if (!publicModelLaunch) return;
+    const remaining = Math.max(0, publicModelLaunch.createdAt + 30_000 - Date.now());
+    const timeout = window.setTimeout(() => {
+      setPublicModelLaunch(null);
+      toast.error("The automatic model send timed out. No additional request was sent.");
+    }, remaining);
+    return () => window.clearTimeout(timeout);
+  }, [publicModelLaunch]);
 
   const scheduleNextPromptFocus = useCallback(
     (
