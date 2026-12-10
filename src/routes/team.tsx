@@ -28,7 +28,7 @@ const money = (cents: number) =>
     currency: "USD",
     maximumFractionDigits: 2,
   }).format(cents / 100);
-const pill = "min-h-11 rounded-full px-5";
+const pill = "h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2 text-center";
 const field = "mt-2 min-h-12 w-full rounded-2xl border border-border bg-background px-4";
 export const Route = createFileRoute("/team")({ component: TeamPage });
 export function TeamPage() {
