@@ -370,6 +370,15 @@ function RootInputModality() {
   return null;
 }
 
+// The saved language was only applied by the sidebar, settings and public pages, so standalone
+// routes such as /team stayed in English. Starting it here covers every page; it runs once.
+function RootLocalization() {
+  useEffect(() => {
+    void import("@/lib/localization").then((module) => module.startLocalization());
+  }, []);
+  return null;
+}
+
 function RootThemeManager() {
   const { isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
@@ -435,6 +444,7 @@ function RootComponent() {
         </a>
         <DrawerNavigationFocus />
         <RootInputModality />
+        <RootLocalization />
         <RootThemeManager />
         <PlatformRuntime />
         <DestinationOutlet />
