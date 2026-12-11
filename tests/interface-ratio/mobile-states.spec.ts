@@ -608,6 +608,24 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("tablet composer accepts the first native keyboard edit and replacement", async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 768, "Exact tablet input regression");
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEnabled();
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
+  await expect(input).toHaveValue("Open browser");
+  await input.fill("Open a website");
+  await expect(input).toHaveValue("Open a website");
+  await input.press("End");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("Open a websit");
+});
+
 test("mobile browser handoff fits its response and opens a contained workspace", async ({
   page,
 }) => {
@@ -642,7 +660,11 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect(input).toBeEnabled();
-  await input.fill("Open browser");
+  // Exercise the handoff through the same focused native typing path as the
+  // tablet input regression above, rather than an unfocused bulk value insert.
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();

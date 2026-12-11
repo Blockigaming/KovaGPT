@@ -106,6 +106,22 @@ test("subscription preview rejects test prices, mixed intervals, pending changes
   sub.items.data[0].price = { ...price, unit_amount: 1 };
   assert.throws(() => teamSubscriptionSnapshot(sub, "cus_team"));
 });
+test("new Business and grandfathered Team seats both settle against the exact paid price", async () => {
+  const f = fixture();
+  const current = {
+    ...price,
+    lookup_key: "kova_business_standard_monthly",
+    unit_amount: 2000,
+  };
+  f.sub.items.data[0].price = current;
+  assert.equal(teamSubscriptionSnapshot(f.sub, "cus_team").standard, 2);
+  assert.equal((await settleTeamInvitation(f.invite, f.deps)).ready, true);
+  const mismatch = fixture();
+  mismatch.sub.items.data[0].price = { ...current, unit_amount: 2500 };
+  await assert.rejects(settleTeamInvitation(mismatch.invite, mismatch.deps), /pricing/);
+  assert.ok(!mismatch.calls.some((entry) => typeof entry === "object"));
+});
+
 test("free paid capacity sends without a Stripe subscription write", async () => {
   const f = fixture({ needsSeat: false });
   assert.deepEqual(await settleTeamInvitation(f.invite, f.deps), { ready: true, paymentUrl: null });

@@ -1,0 +1,1646 @@
+/* Page 009: an independent editorial experience. Only this route opts in. */
+[data-public-shell] .public-overview-story {
+  --overview-color-1: #eda455;
+  --overview-color-2: #f6dbac;
+  --overview-color-3: #d87148;
+  --story-gutter: clamp(20px, 5vw, 84px);
+  --story-width: 1440px;
+  --story-surface: color-mix(in srgb, var(--background) 94%, var(--foreground) 6%);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+[data-public-shell] .public-overview-story .overview-atmosphere {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100svh;
+  margin-bottom: -100svh;
+  overflow: clip;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--background) 68%, var(--overview-color-2));
+}
+.overview-atmosphere > div {
+  position: absolute;
+  width: 72vw;
+  height: 78svh;
+  border-radius: 53% 47% 64% 36% / 46% 64% 36% 54%;
+  filter: blur(clamp(60px, 9vw, 150px));
+  opacity: 0.68;
+  background: var(--overview-color-1);
+  top: -22%;
+  left: -20%;
+  transform: rotate(-18deg);
+}
+.overview-atmosphere > div:nth-child(2) {
+  width: 76vw;
+  top: 16%;
+  left: 50%;
+  background: var(--overview-color-2);
+  opacity: 0.95;
+  transform: rotate(28deg);
+}
+.overview-atmosphere > div:nth-child(3) {
+  width: 65vw;
+  height: 64svh;
+  top: 65%;
+  left: 10%;
+  background: var(--overview-color-3);
+  opacity: 0.35;
+  transform: rotate(38deg);
+}
+.overview-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.76' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: 0.14;
+  mix-blend-mode: soft-light;
+}
+.dark [data-public-shell] .public-overview-story .overview-atmosphere {
+  background: color-mix(in srgb, var(--background) 88%, var(--overview-color-1));
+}
+.dark .overview-atmosphere > div {
+  opacity: 0.31;
+}
+.dark .overview-atmosphere > div:nth-child(2) {
+  opacity: 0.17;
+}
+.dark .overview-atmosphere > div:nth-child(3) {
+  opacity: 0.24;
+}
+/* The approved header geometry stays exactly as it was. */
+[data-public-shell]:has(.public-overview-story) .kova-public-header {
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(130%);
+}
+[data-public-shell]
+  .public-overview-story
+  > :is(
+    .overview-hero-stage,
+    .public-product-suite,
+    .public-organization-suite,
+    .public-control-section,
+    .public-plan-band,
+    .public-closing
+  ) {
+  width: min(100%, var(--story-width));
+  margin-inline: auto;
+  padding-inline: var(--story-gutter);
+}
+[data-public-shell] .public-overview-story .overview-hero-stage {
+  padding-block: 16px clamp(70px, 9vw, 144px);
+  min-height: calc(100svh - var(--kova-public-header-height, 64px));
+}
+.overview-motion-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+[data-public-shell] .public-overview-story .overview-motion-bar button {
+  min-height: 44px;
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+  color: var(--foreground);
+  backdrop-filter: blur(18px);
+  font-size: 12px;
+  border-radius: 9999px;
+  padding-inline: 16px;
+}
+[data-public-shell] .public-overview-story .public-hero {
+  text-align: center;
+  padding-block: clamp(50px, 6vw, 104px) clamp(30px, 5vw, 64px);
+}
+[data-public-shell] .public-overview-story .public-hero h1 {
+  font-size: clamp(46px, 7.5vw, 112px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  max-width: 1140px;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+[data-public-shell] .public-overview-story .public-hero-description {
+  max-width: 610px;
+  margin: 24px auto 0;
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.5;
+  color: var(--foreground);
+  opacity: 0.82;
+}
+[data-public-shell] .public-overview-story .public-hero .public-actions {
+  justify-content: center;
+  margin-top: 28px;
+}
+[data-public-shell] .public-overview-story .public-hero .public-action {
+  padding-inline: 22px;
+  min-height: 48px;
+}
+[data-public-shell] .public-overview-story .public-hero .public-action.is-secondary {
+  background: color-mix(in srgb, var(--background) 76%, transparent);
+  backdrop-filter: blur(20px);
+}
+[data-public-shell] .public-overview-story .public-workflow-example {
+  display: grid;
+  grid-template-columns: minmax(150px, 215px) minmax(0, 1fr);
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+  border: 0;
+  border-radius: 32px;
+  gap: 0;
+  padding: 12px;
+  width: min(100%, 1100px);
+  margin-inline: auto;
+  box-shadow: 0 24px 80px #142b3920;
+  backdrop-filter: blur(20px);
+  overflow: hidden;
+}
+.dark [data-public-shell] .public-overview-story .public-workflow-example {
+  box-shadow: 0 24px 80px #0005;
+}
+[data-public-shell] .public-overview-story .public-example-sidebar {
+  border: 0;
+  padding: 22px 12px;
+  background: transparent;
+}
+[data-public-shell] .public-overview-story .public-example-sidebar > small {
+  font-size: 12px;
+}
+[data-public-shell] .public-overview-story .public-example-options button {
+  min-height: 44px;
+  border-radius: 9999px;
+}
+[data-public-shell] .public-overview-story .public-example-main {
+  background: var(--background);
+  margin: 0;
+  border-radius: 24px;
+  justify-content: start;
+  min-width: 0;
+  animation: none;
+  overflow: clip;
+}
+[data-public-shell] .public-overview-story .public-example-toolbar {
+  border: 0;
+  padding: 24px 28px 0;
+}
+[data-public-shell] .public-overview-story .public-example-toolbar h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .public-example-conversation {
+  display: block;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  padding: 24px 28px;
+}
+.overview-replay {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+[data-public-shell] .public-overview-story .overview-replay > .public-example-prompt {
+  justify-self: end;
+  max-width: 85%;
+  padding: 14px 18px;
+  background: var(--muted);
+  border-radius: 20px 20px 4px 20px;
+  font-size: 15px;
+  color: var(--foreground);
+  margin: 0;
+}
+.overview-replay-answer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.overview-response-brand,
+.overview-audio-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .overview-replay-answer h3 {
+  font-size: clamp(22px, 2.5vw, 30px);
+  line-height: 1.16;
+  margin: 0;
+}
+[data-public-shell] .public-overview-story .overview-replay-text {
+  white-space: pre-wrap;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+.overview-replay-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overview-replay-footer small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-overview-story .public-example-start {
+  padding: 0 28px 24px;
+}
+[data-public-shell] .public-overview-story .public-example-caption {
+  border: 0;
+  padding: 0;
+  text-align: start;
+}
+[data-public-shell] .public-overview-story .public-product-suite {
+  padding-block: clamp(60px, 9vw, 140px);
+}
+[data-public-shell] .public-overview-story .public-section-heading {
+  margin-bottom: clamp(32px, 5vw, 64px);
+}
+[data-public-shell] .public-overview-story .public-section-heading h2,
+[data-public-shell] .public-overview-story .public-gallery-heading h2 {
+  font-size: clamp(38px, 5.6vw, 80px);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  max-width: 1000px;
+}
+[data-public-shell] .public-overview-story .public-section-heading p {
+  max-width: 660px;
+  font-size: clamp(16px, 1.5vw, 19px);
+  color: var(--foreground);
+  opacity: 0.78;
+  margin-top: 18px;
+}
+[data-public-shell] .public-overview-story .public-product-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(70px, 11vw, 172px);
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.78fr);
+  gap: clamp(24px, 5vw, 80px);
+  min-height: clamp(460px, 70svh, 720px);
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card:nth-child(even) {
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-preview {
+  background: color-mix(in srgb, var(--background) 48%, transparent);
+  padding: clamp(12px, 2vw, 28px);
+  min-height: 0;
+  border-radius: 30px;
+  overflow: visible;
+  backdrop-filter: blur(18px);
+  animation: none;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card
+  .public-product-copy {
+  padding: 0;
+  gap: 18px;
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-copy h3 {
+  font-size: clamp(36px, 4.7vw, 69px);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-copy
+  > p:not(.public-product-name) {
+  font-size: clamp(16px, 1.5vw, 19px);
+  line-height: 1.6;
+  color: var(--foreground);
+  opacity: 0.83;
+}
+[data-public-shell] .public-overview-story .public-product-name,
+.overview-chapter-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+  letter-spacing: 0;
+}
+[data-public-shell] .public-overview-story .public-product-links .public-action {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--background) 80%, transparent);
+  border: 0;
+  min-height: 44px;
+}
+[data-public-shell] .public-overview-story .public-product-window {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(16px, 2.4vw, 32px);
+  border: 0;
+  border-radius: 22px;
+  background: var(--background);
+  box-shadow: none;
+  animation: none;
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-window {
+  padding: clamp(16px, 2.4vw, 32px);
+  min-height: 0;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  padding-inline: 0;
+  align-items: start;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-copy {
+  grid-row: 1;
+  max-width: 900px;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-preview {
+  grid-row: 2;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-window {
+  padding: 12px;
+}
+.overview-native-demo {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.overview-demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overview-demo-tabs button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.overview-source-sample {
+  display: grid;
+  gap: 12px;
+}
+.overview-source-sample > small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+[data-public-shell] .public-overview-story .kova-conversation-sources {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--muted);
+  border-radius: 18px;
+}
+[data-public-shell] .public-overview-story .kova-source-group > summary {
+  min-height: 44px;
+}
+[data-public-shell] .public-overview-story .kova-source-group a {
+  min-height: 44px;
+}
+[data-public-shell] .public-overview-story .overview-demo-note {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-overview-story [data-overview-demo="simulation"] > section,
+[data-public-shell] .public-overview-story [data-overview-demo="research"] > section {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+[data-public-shell] .public-overview-story [data-overview-demo="simulation"] svg {
+  height: clamp(180px, 20vw, 265px);
+  color: #6577d4;
+}
+.dark [data-public-shell] .public-overview-story [data-overview-demo="simulation"] svg {
+  color: #aabaff;
+}
+[data-public-shell] .public-overview-story [data-overview-demo="simulation"] input[type="range"] {
+  accent-color: #6577d4;
+}
+[data-public-shell] .public-overview-story .kova-generative-canvas {
+  border: 0;
+  margin: 0;
+}
+[data-public-shell] .public-overview-story .kova-generative-heading {
+  padding: 0 0 12px;
+  border: 0;
+}
+[data-public-shell] .public-overview-story .kova-generative-body {
+  padding: 0;
+}
+[data-public-shell] .public-overview-story .kova-generative-footer {
+  padding: 16px 0 0;
+}
+[data-public-shell] .public-overview-story .kova-generative-text-editor textarea {
+  min-height: 260px;
+}
+[data-public-shell] .public-overview-story .kova-generative-canvas button {
+  min-height: 44px;
+}
+[data-public-shell] .public-overview-story .kova-generative-title h3 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+.overview-image-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 178px);
+  gap: 14px;
+}
+.overview-image-stage {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--muted);
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  min-height: clamp(320px, 43vw, 580px);
+}
+.overview-image-stage > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 580px;
+  object-fit: contain;
+}
+.overview-image-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.overview-image-options button {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  min-width: 0;
+  text-align: start;
+  background: var(--muted);
+  border: 0;
+  border-radius: 14px;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.overview-image-options button img {
+  width: 100%;
+  height: clamp(60px, 9vw, 125px);
+  border-radius: 8px;
+  object-fit: cover;
+}
+.overview-image-options button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--foreground);
+}
+.overview-image-demo .overview-demo-note,
+.overview-image-download {
+  grid-column: 1/-1;
+}
+.overview-image-download {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-public-shell] .public-overview-story .overview-gallery-chapter {
+  padding-top: clamp(76px, 12vw, 166px);
+}
+[data-public-shell] .public-overview-story .public-gallery-heading {
+  margin-top: 0;
+  align-items: end;
+}
+[data-public-shell] .public-overview-story .public-gallery-chapters button,
+[data-public-shell] .public-overview-story .public-gallery-controls button {
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+}
+[data-public-shell] .public-overview-story .public-gallery-chapters button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-public-shell] .public-overview-story .public-product-gallery {
+  grid-auto-columns: min(86%, 790px);
+  align-items: start;
+  margin-inline: calc(var(--story-gutter) * -1);
+  padding-inline: var(--story-gutter);
+  scroll-padding-inline: var(--story-gutter);
+  gap: 20px;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 45%, transparent) transparent;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+  border: 0;
+  background: color-mix(in srgb, var(--background) 80%, transparent);
+  padding: 24px;
+  gap: 24px;
+  border-radius: 30px;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-copy {
+  order: -1;
+  padding: 0;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-copy h3 {
+  font-size: clamp(29px, 3vw, 42px);
+  line-height: 1.12;
+  font-weight: 400;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-preview {
+  background: transparent;
+  min-height: 0;
+  padding: 0;
+}
+.overview-audio-demo {
+  display: grid;
+  gap: 18px;
+}
+.overview-audio-caption h4 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+}
+.overview-audio-caption small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.overview-audio-demo audio {
+  width: 100%;
+  min-width: 0;
+}
+.overview-request {
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.7;
+}
+[data-public-shell] .public-overview-story .public-organization-suite {
+  padding-block: clamp(75px, 9vw, 142px);
+}
+[data-public-shell] .public-overview-story .public-organization-grid article {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  border: 0;
+}
+[data-public-shell] .public-overview-story .public-plan-band {
+  margin-block: 0;
+  padding-block: clamp(60px, 8vw, 100px);
+  background: color-mix(in srgb, var(--background) 84%, transparent);
+  border-radius: 0;
+}
+[data-public-shell] .public-overview-story .public-control-section {
+  padding-block: clamp(65px, 9vw, 120px);
+}
+[data-public-shell] .public-overview-story .public-control-grid article {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  border: 0;
+}
+[data-public-shell] .public-overview-story .public-closing {
+  width: 100%;
+  max-width: none;
+  background: #111318;
+  color: #f4f5f8;
+  margin-block: 0;
+  border-radius: 0;
+  border: 0;
+  min-height: 420px;
+  justify-content: center;
+  padding-block: clamp(65px, 10vw, 160px);
+}
+[data-public-shell] .public-overview-story .public-closing h2 {
+  font-size: clamp(46px, 7vw, 90px);
+  font-weight: 400;
+}
+[data-public-shell] .public-overview-story .public-closing .public-action {
+  background: #f4f5f8;
+  color: #111318;
+}
+/* Native scrolling: no interception, wheel traps, or JS layout animation. */
+@media (min-width: 1024px) and (min-height: 900px) and (prefers-reduced-motion: no-preference) {
+  [data-public-shell]
+    .public-overview-story[data-overview-motion="on"]
+    .public-product-story
+    .public-product-card[data-product="research"] {
+    min-height: 120svh;
+    align-items: start;
+    padding-block: 10vh 27vh;
+  }
+  [data-public-shell]
+    .public-overview-story[data-overview-motion="on"]
+    .public-product-story
+    .public-product-card[data-product="research"]
+    .public-product-preview {
+    position: sticky;
+    top: calc(var(--kova-public-header-height, 64px) + 24px);
+    align-self: start;
+  }
+  [data-public-shell]
+    .public-overview-story[data-overview-motion="on"]
+    .public-product-story
+    .public-product-card[data-product="research"]
+    .public-product-copy {
+    padding-top: 16vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .public-overview-story[data-overview-motion="on"] .overview-atmosphere > div {
+    animation: overview-organic-drift 18s ease-in-out infinite alternate;
+  }
+  .public-overview-story[data-overview-motion="on"] .overview-atmosphere > div:nth-child(2) {
+    animation-delay: -7s;
+    animation-duration: 22s;
+  }
+  .public-overview-story[data-overview-motion="on"] .overview-atmosphere > div:nth-child(3) {
+    animation-delay: -11s;
+    animation-duration: 25s;
+  }
+  .public-overview-story[data-overview-motion="on"] .overview-image-stage img {
+    animation: overview-image-appear 0.55s ease-out both;
+  }
+  @media (hover: hover) {
+    .public-overview-story[data-overview-motion="on"] .overview-image-options button {
+      transition:
+        transform 0.18s ease,
+        background-color 0.18s ease;
+    }
+    .public-overview-story[data-overview-motion="on"] .overview-image-options button:hover {
+      transform: translateY(-3px);
+    }
+  }
+  @supports (animation-timeline: view()) {
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-window {
+      animation: overview-surface-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 29%;
+    }
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-copy
+      h3 {
+      animation: overview-heading-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-card:focus-within
+      .public-product-window {
+      animation: none;
+    }
+  }
+}
+@keyframes overview-organic-drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) rotate(-13deg) scale(0.98);
+  }
+  to {
+    transform: translate3d(9%, 7%, 0) rotate(18deg) scale(1.12);
+  }
+}
+@keyframes overview-surface-reveal {
+  from {
+    transform: translateY(38px) scale(0.965);
+    opacity: 0.72;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes overview-heading-reveal {
+  from {
+    transform: translateY(24px);
+    clip-path: inset(0 0 27% 0);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    clip-path: inset(0);
+    opacity: 1;
+  }
+}
+@keyframes overview-image-appear {
+  from {
+    opacity: 0.4;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview-story {
+    --story-gutter: 18px;
+  }
+  [data-public-shell] .public-overview-story .overview-hero-stage {
+    padding-top: 8px;
+  }
+  [data-public-shell] .public-overview-story .public-hero {
+    padding-block: 44px 34px;
+  }
+  [data-public-shell] .public-overview-story .public-hero h1 {
+    font-size: clamp(40px, 10.5vw, 55px);
+  }
+  [data-public-shell] .public-overview-story .public-hero-description {
+    font-size: 16px;
+    margin-top: 18px;
+  }
+  [data-public-shell] .public-overview-story .public-hero .public-actions {
+    margin-top: 20px;
+    gap: 8px;
+  }
+  [data-public-shell] .public-overview-story .public-hero .public-action {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+  [data-public-shell] .public-overview-story .public-workflow-example {
+    display: flex;
+    flex-direction: column;
+    padding: 7px;
+    border-radius: 24px;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar {
+    padding: 10px 5px;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar-brand {
+    margin: 0;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar > small {
+    display: none;
+  }
+  [data-public-shell] .public-overview-story .public-example-main {
+    border-radius: 18px;
+  }
+  [data-public-shell] .public-overview-story .public-example-toolbar {
+    padding: 18px 14px 0;
+  }
+  [data-public-shell] .public-overview-story .public-example-conversation {
+    padding: 18px 14px;
+  }
+  [data-public-shell] .public-overview-story .public-example-start {
+    padding: 0 14px 16px;
+  }
+  [data-public-shell] .public-overview-story .overview-replay > .public-example-prompt {
+    max-width: 95%;
+  }
+  [data-public-shell] .public-overview-story .public-product-story {
+    gap: 76px;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-card,
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card:nth-child(even) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    min-height: 0;
+    padding-block: 0;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-copy {
+    order: -1;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-copy h3 {
+    font-size: 38px;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-preview {
+    padding: 7px;
+    border-radius: 24px;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-window {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .overview-image-demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-image-stage {
+    min-height: 290px;
+  }
+  .overview-image-stage > img {
+    max-height: 400px;
+  }
+  .overview-image-options {
+    flex-direction: row;
+  }
+  .overview-image-options button {
+    flex: 1;
+    font-size: 11px;
+    padding: 5px;
+  }
+  .overview-image-options button img {
+    height: 70px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery {
+    grid-auto-columns: min(92%, 420px);
+    gap: 12px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+    padding: 14px;
+    border-radius: 22px;
+    gap: 16px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-window {
+    padding: 14px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-copy h3 {
+    font-size: 30px;
+  }
+  [data-public-shell] .public-overview-story .public-closing {
+    min-height: 310px;
+  }
+  .overview-atmosphere > div {
+    width: 110vw;
+    filter: blur(65px);
+  }
+}
+.public-overview-story[data-overview-motion="off"] *,
+.public-overview-story[data-overview-motion="off"] *::before,
+.public-overview-story[data-overview-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell] .public-overview-story *,
+  [data-public-shell] .public-overview-story *::before,
+  [data-public-shell] .public-overview-story *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="research"] {
+    min-height: 0;
+    padding-block: 0;
+    align-items: center;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="research"]
+    .public-product-preview {
+    position: relative;
+    top: auto;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="research"]
+    .public-product-copy {
+    padding-top: 0;
+  }
+}
+
+/* Chromatic editorial layout: the color is a moving frame and a stage for
+   actual product components, not a tint applied over all of the page copy.
+   Inspired by the reference's spatial hierarchy; all visual assets are Kova's. */
+[data-public-shell] .public-overview-story {
+  --story-gutter: clamp(24px, 4vw, 64px);
+  --story-width: 1360px;
+  --overview-color-1: #ec516d;
+  --overview-color-2: #ffc46a;
+  --overview-color-3: #7563d9;
+  --overview-paper: var(--background);
+  --overview-soft: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  font-family: "Kova DM Sans", Arial, sans-serif;
+}
+[data-public-shell] .public-overview-story .overview-atmosphere {
+  background: var(--overview-color-3);
+}
+[data-public-shell] .public-overview-story .overview-atmosphere > div {
+  opacity: 0.95;
+  filter: blur(clamp(50px, 7vw, 120px));
+}
+[data-public-shell] .public-overview-story .overview-atmosphere > div:nth-child(2) {
+  opacity: 0.88;
+}
+[data-public-shell] .public-overview-story .overview-atmosphere > div:nth-child(3) {
+  opacity: 0.9;
+}
+.dark [data-public-shell] .public-overview-story .overview-atmosphere {
+  background: var(--overview-color-3);
+}
+[data-public-shell] .public-overview-story .overview-hero-stage {
+  width: 100%;
+  padding: 12px;
+  max-width: none;
+  min-height: 0;
+}
+[data-public-shell] .public-overview-story .overview-hero-inset {
+  background: var(--overview-paper);
+  border-radius: 16px;
+  padding: clamp(30px, 5vw, 78px) max(32px, calc((100% - 1200px) / 2));
+  padding-bottom: 16px;
+  overflow: hidden;
+}
+.overview-hero-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: end;
+  margin-bottom: 38px;
+}
+.overview-brand-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 19px;
+}
+[data-public-shell] .public-overview-story .overview-brand-line {
+  font-size: 13px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .overview-hero-title h1 {
+  font-size: clamp(40px, 4.8vw, 69px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+  margin: 0;
+  max-width: 840px;
+}
+[data-public-shell] .public-overview-story .overview-hero-intro > p {
+  font-size: 17px;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+  margin: 0 0 22px;
+}
+[data-public-shell] .public-overview-story .overview-hero-intro .public-actions {
+  justify-content: flex-start;
+  margin: 0;
+  gap: 8px;
+}
+[data-public-shell] .public-overview-story .overview-hero-intro .public-action {
+  padding-inline: 19px;
+  min-height: 44px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .overview-hero-intro .public-action.is-secondary {
+  background: var(--overview-soft);
+}
+.overview-application-stage,
+[data-chromatic-stage] {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  --stage-a: #d65492;
+  --stage-b: #ed9f69;
+  --stage-c: #6474d7;
+  --stage-d: #dfdad3;
+  background: var(--stage-a);
+}
+.overview-application-stage[data-scenario="1"] {
+  --stage-a: #2f55b6;
+  --stage-b: #a2dbf0;
+  --stage-c: #4aafb1;
+  --stage-d: #90a0df;
+}
+.overview-application-stage[data-scenario="2"] {
+  --stage-a: #238d79;
+  --stage-b: #b8db91;
+  --stage-c: #5678a5;
+  --stage-d: #e0d39c;
+}
+.overview-stage-light {
+  position: absolute;
+  z-index: -1;
+  inset: -15%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 14% 18%, var(--stage-a), transparent 52%),
+    radial-gradient(ellipse at 88% 6%, var(--stage-b), transparent 48%),
+    radial-gradient(ellipse at 90% 90%, var(--stage-c), transparent 56%),
+    radial-gradient(ellipse at 5% 94%, var(--stage-d), transparent 56%),
+    linear-gradient(120deg, var(--stage-b), var(--stage-c));
+}
+.overview-stage-light::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.52' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.7'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  opacity: 0.23;
+}
+.overview-application-stage {
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 42px);
+}
+[data-public-shell] .public-overview-story .overview-application-stage .public-workflow-example {
+  width: 100%;
+  max-width: none;
+  min-height: 430px;
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+  padding: 0;
+  gap: 0;
+  border-radius: 14px;
+  background: var(--overview-soft);
+  box-shadow: 0 24px 70px #17202b40;
+  backdrop-filter: none;
+}
+[data-public-shell] .public-overview-story .public-example-sidebar {
+  padding: 24px 12px;
+}
+[data-public-shell] .public-overview-story .public-example-sidebar-brand {
+  margin: 0 8px 28px;
+  font-size: 14px;
+}
+[data-public-shell] .public-overview-story .public-example-sidebar > small {
+  display: block;
+  padding: 0 8px;
+  margin: 0 0 10px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-overview-story .public-example-options button {
+  gap: 10px;
+  border-radius: 10px;
+  text-align: left;
+  justify-content: flex-start;
+  padding-inline: 10px;
+}
+[data-public-shell] .public-overview-story .public-example-options button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--foreground) 11%, var(--background));
+  color: var(--foreground);
+}
+.overview-scenario-mark {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: #e48c58;
+}
+.overview-scenario-mark[data-scenario="1"] {
+  background: #4b82d8;
+}
+.overview-scenario-mark[data-scenario="2"] {
+  background: #389d83;
+}
+[data-public-shell] .public-overview-story .public-example-main {
+  border-radius: 0;
+  background: var(--background);
+}
+[data-public-shell] .public-overview-story .public-example-toolbar {
+  padding: 18px 24px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+[data-public-shell] .public-overview-story .public-example-toolbar h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .public-example-conversation {
+  padding: 24px;
+}
+[data-public-shell] .public-overview-story .overview-replay-answer h3 {
+  font-size: 24px;
+  font-weight: 500;
+}
+[data-public-shell] .public-overview-story .public-example-start {
+  padding: 14px 24px 18px;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  margin-top: auto;
+}
+[data-public-shell] .public-overview-story .public-example-caption {
+  font-size: 12px;
+}
+.overview-motion-bar {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.overview-motion-bar > span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+[data-public-shell] .public-overview-story .overview-motion-bar button {
+  background: transparent;
+  color: var(--muted-foreground);
+  padding-inline: 10px;
+}
+/* The full editorial canvas remains neutral in either theme; each product
+   demonstration gets a large, saturated, distinct visual environment. */
+[data-public-shell]
+  .public-overview-story
+  > :is(
+    .public-product-suite,
+    .public-organization-suite,
+    .public-control-section,
+    .public-plan-band,
+    .public-closing
+  ) {
+  background: var(--overview-paper);
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: max(var(--story-gutter), calc((100% - 1200px) / 2));
+}
+[data-public-shell] .public-overview-story .public-product-suite {
+  padding-block: clamp(72px, 8vw, 112px);
+}
+[data-public-shell] .public-overview-story .public-section-heading.overview-editorial-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr);
+  gap: 32px;
+  align-items: end;
+  max-width: none;
+  margin-bottom: 40px;
+}
+[data-public-shell] .public-overview-story .overview-editorial-heading .overview-chapter-label {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  margin: 0 0 14px;
+}
+[data-public-shell] .public-overview-story .public-section-heading h2,
+[data-public-shell] .public-overview-story .public-gallery-heading h2 {
+  font-size: clamp(34px, 4vw, 54px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+[data-public-shell] .public-overview-story .public-section-heading p {
+  color: var(--muted-foreground);
+  font-size: 16px;
+  opacity: 1;
+}
+[data-public-shell] .public-overview-story .public-product-story {
+  gap: clamp(56px, 7vw, 104px);
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-card {
+  min-height: 0;
+  gap: clamp(24px, 4vw, 64px);
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-copy h3 {
+  font-size: clamp(32px, 3.6vw, 51px);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-copy
+  > p:not(.public-product-name) {
+  color: var(--muted-foreground);
+  font-size: 16px;
+  opacity: 1;
+}
+[data-public-shell] .public-overview-story .public-product-name {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-preview {
+  background: var(--stage-a);
+  border-radius: 24px;
+  min-height: 410px;
+  padding: clamp(22px, 3vw, 42px);
+  overflow: clip;
+  backdrop-filter: none;
+}
+[data-chromatic-stage="models"] {
+  --stage-a: #3545b8;
+  --stage-b: #badffb;
+  --stage-c: #7585e7;
+  --stage-d: #64babd;
+}
+[data-chromatic-stage="research"] {
+  --stage-a: #148a80;
+  --stage-b: #cbdf92;
+  --stage-c: #69bc9f;
+  --stage-d: #9ab6e7;
+}
+[data-chromatic-stage="create"] {
+  --stage-a: #f06c5b;
+  --stage-b: #fed08c;
+  --stage-c: #ca499b;
+  --stage-d: #754daf;
+}
+[data-chromatic-stage="work"] {
+  --stage-a: #7950d2;
+  --stage-b: #c5aff8;
+  --stage-c: #a35dba;
+  --stage-d: #f0aab0;
+}
+[data-chromatic-stage="voice"] {
+  --stage-a: #bd579b;
+  --stage-b: #ffd1a0;
+  --stage-c: #818bd4;
+  --stage-d: #f3b8b9;
+}
+[data-chromatic-stage="workspace"] {
+  --stage-a: #347ba5;
+  --stage-b: #a9e5d1;
+  --stage-c: #6469bf;
+  --stage-d: #aabaf2;
+}
+[data-chromatic-stage="connections"] {
+  --stage-a: #358d79;
+  --stage-b: #e8dc9c;
+  --stage-c: #55b0b3;
+  --stage-d: #b7d39c;
+}
+[data-chromatic-stage="api"] {
+  --stage-a: #26364d;
+  --stage-b: #8b91ca;
+  --stage-c: #3e65b6;
+  --stage-d: #8571bc;
+}
+[data-public-shell] .public-overview-story .public-product-story .public-product-window {
+  border-radius: 16px;
+  padding: clamp(18px, 2.4vw, 30px);
+  box-shadow: 0 16px 44px #131c3933;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-links
+  .public-action {
+  background: var(--overview-soft);
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"] {
+  gap: 28px;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-copy {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 12px 32px;
+  align-items: start;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-name {
+  grid-column: 1/-1;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-copy
+  h3 {
+  grid-row: 2 / span 2;
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-preview {
+  padding: clamp(22px, 4vw, 60px);
+}
+[data-public-shell]
+  .public-overview-story
+  .public-product-story
+  .public-product-card[data-product="create"]
+  .public-product-window {
+  padding: 20px;
+}
+[data-public-shell] .public-overview-story .public-gallery-chapters button,
+[data-public-shell] .public-overview-story .public-gallery-controls button {
+  background: var(--overview-soft);
+}
+[data-public-shell] .public-overview-story .public-product-gallery {
+  grid-auto-columns: min(86%, 760px);
+  gap: 20px;
+  scroll-padding-inline: var(--story-gutter);
+}
+[data-public-shell] .public-overview-story .public-product-gallery::after {
+  content: "";
+  width: 1px;
+}
+[data-public-shell] .public-overview-story .public-product-gallery {
+  grid-template-rows: auto;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+  background: var(--overview-soft);
+  padding: 20px;
+  border-radius: 22px;
+  align-self: stretch;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-preview {
+  background: var(--stage-a);
+  padding: 26px;
+  border-radius: 16px;
+  min-height: 250px;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-window {
+  padding: 20px;
+  border-radius: 12px;
+}
+[data-public-shell] .public-overview-story .public-organization-grid article,
+[data-public-shell] .public-overview-story .public-control-grid article {
+  background: var(--overview-soft);
+}
+[data-public-shell] .public-overview-story .public-plan-band {
+  background: var(--overview-soft);
+}
+[data-public-shell] .public-overview-story .public-closing {
+  background: #111318;
+  color: #fff;
+  min-height: 330px;
+}
+[data-public-shell] .public-overview-story .public-closing h2 {
+  font-size: clamp(40px, 5vw, 68px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .public-overview-story[data-overview-motion="on"] .overview-stage-light {
+    animation: overview-chromatic-drift 22s ease-in-out infinite alternate;
+    transition: background 0.4s ease;
+  }
+  .public-overview-story[data-overview-motion="on"]
+    .overview-application-stage:focus-within
+    .overview-stage-light,
+  .public-overview-story[data-overview-motion="on"]
+    .public-product-preview:focus-within
+    .overview-stage-light {
+    animation-play-state: paused;
+  }
+  @supports (animation-timeline: view()) {
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-card[data-product="models"]
+      .public-product-window {
+      animation-name: overview-chromatic-left;
+    }
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-card[data-product="research"]
+      .public-product-window {
+      animation-name: overview-chromatic-right;
+    }
+    [data-public-shell]
+      .public-overview-story[data-overview-motion="on"]
+      .public-product-story
+      .public-product-card:focus-within
+      .public-product-window {
+      animation: none;
+    }
+  }
+}
+@keyframes overview-chromatic-drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) rotate(-7deg) scale(1.04);
+  }
+  to {
+    transform: translate3d(5%, 4%, 0) rotate(10deg) scale(1.18);
+  }
+}
+@keyframes overview-chromatic-left {
+  from {
+    transform: translateX(-32px) scale(0.96);
+    opacity: 0.72;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes overview-chromatic-right {
+  from {
+    transform: translateX(32px) scale(0.96);
+    opacity: 0.72;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (min-width: 1024px) and (min-height: 900px) and (prefers-reduced-motion: no-preference) {
+  [data-public-shell]
+    .public-overview-story[data-overview-motion="on"]
+    .public-product-story
+    .public-product-card[data-product="research"] {
+    min-height: 95svh;
+    padding-block: 8vh 18vh;
+  }
+  [data-public-shell]
+    .public-overview-story[data-overview-motion="on"]
+    .public-product-story
+    .public-product-card[data-product="research"]
+    .public-product-copy {
+    padding-top: 12vh;
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-overview-story {
+    --story-gutter: 18px;
+  }
+  [data-public-shell] .public-overview-story .overview-hero-stage {
+    padding: 7px;
+  }
+  [data-public-shell] .public-overview-story .overview-hero-inset {
+    border-radius: 12px;
+    padding: 26px 14px 10px;
+  }
+  .overview-hero-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+    margin-bottom: 22px;
+  }
+  .overview-brand-line {
+    margin-bottom: 13px;
+  }
+  [data-public-shell] .public-overview-story .overview-hero-title h1 {
+    font-size: clamp(36px, 9.5vw, 47px);
+  }
+  [data-public-shell] .public-overview-story .overview-hero-intro > p {
+    font-size: 15px;
+    margin-bottom: 17px;
+  }
+  [data-public-shell] .public-overview-story .overview-hero-intro .public-action {
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  .overview-application-stage {
+    padding: 8px;
+    border-radius: 15px;
+  }
+  [data-public-shell] .public-overview-story .overview-application-stage .public-workflow-example {
+    min-height: 0;
+    border-radius: 11px;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar {
+    padding: 9px 8px;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar-brand {
+    margin: 0 0 5px;
+  }
+  [data-public-shell] .public-overview-story .public-example-sidebar > small {
+    display: none;
+  }
+  [data-public-shell] .public-overview-story .public-example-options button {
+    justify-content: center;
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  [data-public-shell] .public-overview-story .public-example-toolbar {
+    padding: 12px;
+  }
+  [data-public-shell] .public-overview-story .public-example-toolbar h2 {
+    font-size: 14px;
+  }
+  [data-public-shell] .public-overview-story .public-example-conversation {
+    padding: 14px 12px;
+  }
+  [data-public-shell] .public-overview-story .overview-replay-answer h3 {
+    font-size: 21px;
+  }
+  [data-public-shell] .public-overview-story .public-example-start {
+    padding: 12px;
+  }
+  .overview-motion-bar > span {
+    font-size: 11px;
+    max-width: 155px;
+    line-height: 1.3;
+  }
+  [data-public-shell] .public-overview-story .public-section-heading.overview-editorial-heading {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="create"]
+    .public-product-copy {
+    display: flex;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-preview {
+    min-height: 0;
+    padding: 12px;
+    border-radius: 20px;
+  }
+  [data-public-shell] .public-overview-story .public-product-story .public-product-window {
+    padding: 14px;
+    border-radius: 13px;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="create"]
+    .public-product-preview {
+    padding: 12px;
+  }
+  [data-public-shell]
+    .public-overview-story
+    .public-product-story
+    .public-product-card[data-product="create"]
+    .public-product-window {
+    padding: 12px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery {
+    grid-auto-columns: min(90%, 420px);
+    gap: 12px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+    padding: 14px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-preview {
+    padding: 14px;
+    min-height: 0;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-window {
+    padding: 14px;
+  }
+}
+/* Keep the live palette visible at the outer edges as chapters change. */
+[data-public-shell]
+  .public-overview-story
+  > :is(
+    .public-product-suite,
+    .public-organization-suite,
+    .public-control-section,
+    .public-plan-band,
+    .public-closing
+  ) {
+  width: calc(100% - 24px);
+  margin-inline: 12px;
+}
+[data-public-shell] .public-overview-story .public-product-gallery {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  padding: 4px 0 16px;
+  margin-inline: 0;
+  scroll-padding-inline: 0;
+}
+[data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+  flex: 0 0 min(82%, 760px);
+  scroll-snap-align: start;
+  scroll-margin-inline: 0;
+}
+[data-public-shell] .public-overview-story .public-product-gallery::after {
+  content: none;
+}
+[data-public-shell] .public-overview-story .public-closing {
+  margin-bottom: 12px;
+  border-radius: 0 0 16px 16px;
+}
+@media (max-width: 767px) {
+  [data-public-shell]
+    .public-overview-story
+    > :is(
+      .public-product-suite,
+      .public-organization-suite,
+      .public-control-section,
+      .public-plan-band,
+      .public-closing
+    ) {
+    width: calc(100% - 14px);
+    margin-inline: 7px;
+    padding-inline: 14px;
+  }
+  [data-public-shell] .public-overview-story .public-product-gallery .public-product-card {
+    flex-basis: 92%;
+  }
+  [data-public-shell] .public-overview-story .public-closing {
+    margin-bottom: 7px;
+  }
+}
+.overview-replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}

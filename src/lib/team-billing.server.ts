@@ -2,7 +2,11 @@ import type Stripe from "stripe";
 import { loose } from "./supabase-loose";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createStripeClient } from "./stripe.server";
-import { TEAM_PRICES, validateTeamPrice } from "./team-billing-policy.mjs";
+import {
+  findTeamSubscriptionPrice,
+  validateTeamSubscriptionPrice,
+  type TeamCheckoutConfig,
+} from "./team-billing-policy.mjs";
 
 export async function teamRpc(name: string, args: Record<string, unknown>) {
   const result = await loose(supabaseAdmin).rpc(name, args).abortSignal(AbortSignal.timeout(10000));
@@ -30,7 +34,7 @@ export type TeamRow = {
   premium_seats: number;
   paid_until: string | null;
   checkout_generation: string;
-  checkout_config: { standard: number; premium: number; interval: "month" | "year" } | null;
+  checkout_config: TeamCheckoutConfig | null;
   checkout_session: string | null;
   checkout_started_at: string;
 };
@@ -47,9 +51,7 @@ export async function reconcileTeam(
   });
   if (subscriptions.has_more) throw new Error("Team billing requires reconciliation.");
   const matches = subscriptions.data.filter((sub) =>
-    sub.items.data.some((item) =>
-      Object.values(TEAM_PRICES).some((p) => item.price.lookup_key === p.key),
-    ),
+    sub.items.data.some((item) => Boolean(findTeamSubscriptionPrice(item.price.lookup_key))),
   );
   const active = matches.filter((sub) =>
     ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"].includes(sub.status),
@@ -68,15 +70,12 @@ export async function reconcileTeam(
   const periods: number[] = [];
   const seen = new Set<string>();
   for (const item of subscription.items.data) {
-    const definition = Object.entries(TEAM_PRICES).find(
-      ([, value]) => value.key === item.price.lookup_key,
-    );
-    if (!definition || seen.has(definition[0].split("_")[0]))
-      throw new Error("Unexpected Team subscription item.");
-    validateTeamPrice(item.price, definition[1]);
+    const match = findTeamSubscriptionPrice(item.price.lookup_key);
+    if (!match || seen.has(match.kind)) throw new Error("Unexpected Team subscription item.");
+    validateTeamSubscriptionPrice(item.price, match.definition);
     if (!Number.isInteger(item.quantity) || item.quantity! < 1 || item.quantity! > 150)
       throw new Error("Invalid Team seat count.");
-    const kind = definition[0].split("_")[0];
+    const { kind } = match;
     seen.add(kind);
     if (kind === "standard") standard += item.quantity!;
     else premium += item.quantity!;

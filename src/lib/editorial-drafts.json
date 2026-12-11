@@ -1,0 +1,1802 @@
+[
+  {
+    "id": 1,
+    "title": "Introducing KovaGPT: A space for what comes next",
+    "slug": "introducing-kovagpt",
+    "category": "Company",
+    "description": "A workspace for questions, ideas and work.",
+    "body": [
+      "KovaGPT begins with a conversation. A question can become an explanation, a rough idea can become a draft, and a collection of notes can become an organized plan. Our aim is to make the distance between an idea and a useful result smaller without taking judgment away from the person doing the work.",
+      "The workspace brings conversation, supported files, image tools, projects and saved work into a common experience. Rather than making every task fit a single response style, KovaGPT offers different levels of reasoning and tools appropriate to different requests.",
+      "We are building an independent AI product with clear account controls and honest capability boundaries. Some experiences depend on plan eligibility and service availability. We want people to know what the product can do, what it cannot do, and when an answer needs further review."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 9% 5%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 76% 94%, #e3f5c1 0%, transparent 68%), linear-gradient(170deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 26,
+    "title": "Meet Argon 4.6: Intelligence for the everyday",
+    "slug": "argon-4-6-in-everyday-work",
+    "category": "Models",
+    "description": "A product family for ordinary assistant tasks.",
+    "body": [
+      "The source-defined Kova identity catalog includes Argon 4.6. The family is associated with everyday conversation and supported image-analysis roles in that catalog.",
+      "An everyday assistant should help with common questions, rewriting, organizing notes and explaining unfamiliar material. Clear requests and concise feedback often improve the usefulness of these tasks more than elaborate prompting.",
+      "The family name identifies the Kova product experience. It should not be read as a promise of independently trained foundation weights or a claim that a particular capability is active in every account. Inspect the live selector and available tools for the current configuration."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 18% 66%, #f3a7e2 0%, transparent 60%), radial-gradient(ellipse at 90% 6%, #6356d7 0%, transparent 72%), linear-gradient(145deg, #483c83, #b468d9 62%, #6e68d6)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 3,
+    "title": "Privacy at Kova: Your data, your choices",
+    "slug": "privacy-at-kova",
+    "category": "Privacy",
+    "description": "Understanding the information involved in using KovaGPT.",
+    "body": [
+      "Privacy begins with knowing what information a task requires. A conversation may include prompts, files or images; an account may contain history, preferences and saved work. These are different kinds of information with different purposes and controls.",
+      "KovaGPT's published policy describes processing by the service and its configured providers, including those involved in delivering AI, search and images. Sharing a document with an assistant is not equivalent to keeping it exclusively on a device. Only include the information necessary for the task.",
+      "Review the Privacy Policy and Settings before using sensitive information. Memory, history, connected services and account deletion are separate controls. Our goal is to make those distinctions understandable, rather than offer a blanket promise that all information is handled identically."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 12% 12%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 100% 90%, #2b9e9a 0%, transparent 68%), linear-gradient(155deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 27,
+    "title": "Meet Neon 4.6: A deeper way to think",
+    "slug": "understanding-neon-4-6",
+    "category": "Models",
+    "description": "A product identity associated with advanced reasoning.",
+    "body": [
+      "Neon 4.6 appears in the Kova identity catalog as a family associated with advanced-reasoning roles. That naming gives people a recognizable way to discuss a more involved part of the assistant experience.",
+      "Work that calls for advanced reasoning often has competing objectives, several constraints or a need for careful verification. For example, comparing a set of approaches is more useful when the evaluation criteria are stated before the comparison begins.",
+      "Availability and exact model routing depend on the configured service and account. No performance ranking or training claim follows from the Neon name alone. Evaluate the result against the requirements of the actual task."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 2% 96%, #e9a4e9 0%, transparent 62%), radial-gradient(ellipse at 92% 18%, #53cfed 0%, transparent 66%), linear-gradient(155deg, #353dbe, #9585e5 57%, #537cdb)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 2,
+    "title": "Where it all began: The story of KovaGPT",
+    "slug": "where-kova-came-from",
+    "category": "Company",
+    "description": "The beginning of a product built around useful intelligence.",
+    "body": [
+      "The KovaGPT project began on December 31, 2025. Its starting point was a practical question: how can an AI assistant become a useful everyday workspace rather than simply another place to type a question?",
+      "That distinction shapes the product. Conversation is the entry point, while projects, saved materials, model choices and account controls help connect individual questions to longer work. The public website reflects the same idea by making features and limitations easier to discover.",
+      "A project's starting date is not the same thing as a public launch date. The history of KovaGPT will be documented through verified milestones as they become available, rather than through retrospective claims about releases, growth or achievements."
+    ],
+    "relatedPath": "/about",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 20% 95%, #f8d39b 0%, transparent 64%), radial-gradient(ellipse at 90% 12%, #9897da 0%, transparent 66%), linear-gradient(160deg, #b3b9eb, #efbed3 58%, #f5b38b)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 5,
+    "title": "Less, but better: The design of KovaGPT",
+    "slug": "designing-kovagpt",
+    "category": "Design",
+    "description": "Less visual noise, more space for the work.",
+    "body": [
+      "The interface of an assistant has an unusual job: it must support quick questions and demanding multi-step work without making either feel cumbersome. A simple starting screen, readable messages and recognizable controls make it easier to begin.",
+      "Our public website uses the same principles. Navigation stays in predictable positions, pages make their main purpose obvious, and rounded controls distinguish choices without surrounding everything with borders. Light and dark themes give people a way to choose the environment they prefer.",
+      "Design is also about what happens after a click. Keyboard focus, errors, unavailable states and small-screen layouts matter just as much as a polished desktop screenshot. These details are part of the experience we aim to refine."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 14% 6%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 84% 98%, #709cdb 0%, transparent 68%), linear-gradient(155deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 7,
+    "title": "Think deeper: Choosing the right reasoning mode",
+    "slug": "the-thinking-behind-thinking",
+    "category": "Models",
+    "description": "Choosing response depth to match a question.",
+    "body": [
+      "Some questions benefit from a quick response; others need a more deliberate comparison of alternatives. A request to name a file is different from a request to evaluate a long plan with several constraints.",
+      "Thinking is useful when the result needs structure, assumptions or checks. Give the assistant a definition of success and ask it to identify unresolved questions. Higher response effort is not a substitute for accurate evidence or an opportunity to ignore a clear deadline.",
+      "The available effort settings depend on the plan. Start with the simplest mode that serves the task, then switch to a deeper setting when the problem warrants it. Review important calculations and conclusions independently."
+    ],
+    "relatedPath": "/features/reasoning",
+    "sourcePath": "src/lib/modes.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 2% 10%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 92% 92%, #4bcf8e 0%, transparent 68%), linear-gradient(210deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 8,
+    "title": "From imagination to image",
+    "slug": "making-a-first-image",
+    "category": "Product",
+    "description": "From a written description to a visual starting point.",
+    "body": [
+      "An image request works best when it describes a specific subject, composition and intended use. A request for a poster should say what the poster is for, what text matters, and how much space should be available around the main subject.",
+      "Image generation can provide a visual starting point, while editing lets you refine an existing supported image. Evaluate one result before adding more instructions; changing the framing, lighting or colors separately often makes revisions easier to judge.",
+      "Generating an image requires a signed-in account, available image allowance and a configured image service. Inspect small details, spelling and permissions before using an image in a public or consequential setting."
+    ],
+    "relatedPath": "/features/images",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 14% 83%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 97% 8%, #f4ccaf 0%, transparent 68%), linear-gradient(110deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 28,
+    "title": "Meet Xenon 5: Reasoning for bigger challenges",
+    "slug": "understanding-xenon-5",
+    "category": "Models",
+    "description": "A product identity for premium reasoning roles.",
+    "body": [
+      "Xenon 5 is the third family listed in the Kova identity catalog, associated with premium-reasoning roles. The version name distinguishes the product family, not an independently established training milestone.",
+      "A demanding reasoning task may involve reconciling conflicting information, planning a complicated workflow or producing a carefully reviewed report. Give the assistant the material it needs and make the required checks explicit.",
+      "The product catalog alone is not evidence of deployment, speed or benchmark superiority. Available model choices and actual execution must be confirmed in the service. Use the name as a navigation aid rather than as a substitute for evidence."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 9% 12%, #d8ebfa 0%, transparent 66%), radial-gradient(ellipse at 97% 94%, #7763c5 0%, transparent 65%), linear-gradient(140deg, #80bbeb, #a6a2e2 59%, #647dbb)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 4,
+    "title": "Three model families. One KovaGPT.",
+    "slug": "meet-the-kova-model-families",
+    "category": "Models",
+    "description": "Argon 4.6, Neon 4.6 and Xenon 5.",
+    "body": [
+      "The Kova model catalog identifies three product families: Argon 4.6, Neon 4.6 and Xenon 5. They provide recognizable names for different parts of the KovaGPT experience, from everyday conversation to more involved reasoning.",
+      "A model family is not the same as a response effort setting. The product also offers levels such as Lite, Medium, High, Extra High, Max and Ultra, depending on account entitlement. Users should choose a suitable combination for the work rather than assume the longest answer is the best one.",
+      "These are Kova product labels, not a claim that separate foundation models were trained from scratch. Available options follow the live selector and account configuration. The catalog can evolve as we refine the product."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 12% 12%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 96% 95%, #515acb 0%, transparent 68%), linear-gradient(290deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 6,
+    "title": "Give your biggest ideas a place to grow",
+    "slug": "one-place-for-ongoing-work",
+    "category": "Product",
+    "description": "How Projects help connect related conversations and files.",
+    "body": [
+      "Many useful tasks take longer than one conversation. A class assignment, website redesign or research question may involve notes, drafts, corrections and decisions spread over several days. Projects give related materials a place to stay together.",
+      "A useful project has a clearly defined purpose, a small collection of relevant source files and instructions that describe what a good result looks like. As a task changes, revise the instructions rather than accumulating conflicting requirements in old conversations.",
+      "Projects can organize supported chats, files, images, notes and instructions. Membership, account permissions and supported file processing determine what is actually available. A project is a working space, not a guarantee that every previous detail will be included in every response."
+    ],
+    "relatedPath": "/features/projects",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 6% 70%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 91% 6%, #d3c0ef 0%, transparent 68%), linear-gradient(225deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 9,
+    "title": "A different way to learn",
+    "slug": "learning-with-kovagpt",
+    "category": "Learning",
+    "description": "Using conversation to build understanding.",
+    "body": [
+      "Good learning involves doing more than receiving a correct answer. Ask for a short explanation, attempt an example yourself, and then use the assistant to inspect where your reasoning went wrong.",
+      "A useful study conversation can begin with a specific goal such as understanding a geometry proof or comparing two historical events. Ask for one practice question at a time and request a hint before seeing a complete solution. Explain the result back in your own words.",
+      "KovaGPT can help organize this process, but it does not replace a teacher, reliable textbook or the rules of an assignment. Check the explanation against the material you are studying and make the final work your own."
+    ],
+    "relatedPath": "/study-assistant",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 10% 10%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 92% 98%, #8f80dc 0%, transparent 68%), linear-gradient(260deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 10,
+    "title": "Moving forward, responsibly",
+    "slug": "our-approach-to-responsible-progress",
+    "category": "Company",
+    "description": "Useful capabilities must be paired with meaningful limits.",
+    "body": [
+      "The value of an AI product is not measured only by the number of things listed on a feature page. It also depends on whether people can understand the results, recognize errors and make informed choices about important actions.",
+      "We aim to consider risk before expanding capabilities. That means respecting access permissions, showing when something is unavailable and avoiding interfaces that imply a task succeeded when it has not been verified.",
+      "Responsible progress includes a willingness to correct mistakes. Public descriptions should reflect evidence about the current product, not aspirations presented as completed work. Human judgment remains especially important when decisions affect health, finances, legal rights or other people."
+    ],
+    "relatedPath": "/about",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 36% 0%, #7894cf 0%, transparent 64%), radial-gradient(ellipse at 102% 63%, #385d9b 0%, transparent 68%), linear-gradient(290deg, #141f3d 0%, #344c79 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 11,
+    "title": "Making intelligence more accessible",
+    "slug": "what-we-mean-by-accessible-ai",
+    "category": "Company",
+    "description": "Useful intelligence should be understandable, not just powerful.",
+    "body": [
+      "Access begins with a clear way to ask for help. People should not need to master a specialized vocabulary before asking a question, exploring an unfamiliar topic or drafting something for the first time.",
+      "Accessibility also involves readable text, keyboard controls, sensible mobile layouts and clear descriptions of plan limits. A sophisticated feature is less useful if its entry point or error messages are difficult to understand.",
+      "Our mission is to make artificial intelligence accessible, useful and responsible for long-term human benefit. We treat that as a direction for product decisions, not a claim that every accessibility challenge has already been solved."
+    ],
+    "relatedPath": "/mission",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 1% 55%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 66% 101%, #d4a7cb 0%, transparent 68%), linear-gradient(260deg, #f9ecd8 0%, #f0b4a1 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 12,
+    "title": "Why human judgment still matters",
+    "slug": "the-importance-of-human-judgment",
+    "category": "Safety",
+    "description": "Keeping people in control of consequential decisions.",
+    "body": [
+      "An assistant can help compare options, explain technical terms or organize a complex decision. It cannot guarantee that the facts are complete or that the choice is appropriate for every situation.",
+      "For consequential work, distinguish the assistant's suggestions from evidence you have inspected yourself. Check dates, assumptions, calculations and applicable rules. Ask a qualified person when the subject requires professional judgment.",
+      "The strongest workflow uses AI to make the decision easier to understand while leaving the actual decision with an accountable person. Confidence in a response should come from its evidence and reasoning, not simply from its polished presentation."
+    ],
+    "relatedPath": "/trust",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -4% 43%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 104% 24%, #499e9d 0%, transparent 68%), linear-gradient(125deg, #d5e8c1 0%, #7ebd9b 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 13,
+    "title": "What makes Kova, Kova?",
+    "slug": "an-independent-product-identity",
+    "category": "Company",
+    "description": "What the Kova name represents.",
+    "body": [
+      "KovaGPT is an independent AI product. The Kova name describes the assistant experience: its interface, product choices, instructions, tools and the way those elements work together.",
+      "Product identity and the systems used to deliver a response are not identical. A model label on a website does not establish independent training, model ownership or the exact configuration behind every request. Those claims require evidence beyond a public brand name.",
+      "We want product descriptions to explain useful capabilities without confusing branding with technical provenance. Users should be able to understand the assistant they are choosing and receive accurate technical information when they request it."
+    ],
+    "relatedPath": "/about",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 4% 66%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 89% 5%, #697bcf 0%, transparent 68%), linear-gradient(125deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 14,
+    "title": "Behind the preview: What you're actually seeing",
+    "slug": "what-a-public-preview-means",
+    "category": "Engineering",
+    "description": "A preview should make boundaries visible.",
+    "body": [
+      "A preview lets people examine an interface or proposed workflow before every part of it is available for ordinary use. That can be useful for feedback, but only if the preview is clearly distinguished from a working production feature.",
+      "An interface might show a button, a sample result or a planned control while access still depends on account permission, configuration or further testing. The presence of the control alone is not evidence that the underlying action completed.",
+      "When we describe a capability, we aim to distinguish supported behavior from illustrative examples and unavailable states. The same standard applies to release notes: a tested development change is not automatically a public release."
+    ],
+    "relatedPath": "/features",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 11% 95%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 122% 37%, #b897b9 0%, transparent 68%), linear-gradient(125deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 15,
+    "title": "How your feedback shapes what comes next",
+    "slug": "why-feedback-matters",
+    "category": "Company",
+    "description": "Useful feedback makes a product problem easier to reproduce.",
+    "body": [
+      "The most actionable feedback starts with a concrete observation. Instead of saying that a feature feels broken, describe the page, the action you took, the result you expected and the result you saw.",
+      "Device type, browser, theme and the approximate time of a problem can help distinguish a display issue from a service issue. A screenshot may be useful, but remove private messages, credentials and account details before sharing it.",
+      "KovaGPT's support routes provide a way to ask for help or report problems. A report does not guarantee a particular delivery date for a fix, but it can give the issue a clearer starting point for investigation."
+    ],
+    "relatedPath": "/contact-support",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 4% 92%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 65% 16%, #527e9c 0%, transparent 68%), linear-gradient(155deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 16,
+    "title": "It starts with a question",
+    "slug": "a-workspace-that-starts-with-conversation",
+    "category": "Product",
+    "description": "Make the first question count.",
+    "body": [
+      "A chat is a flexible starting point because it does not require selecting an entire workflow in advance. You can begin with an idea, refine the goal and move toward a document, plan or explanation as the task becomes clearer.",
+      "A useful first message describes the outcome, audience and any constraints. For example, a request for a short email with a specific purpose and tone is easier to answer than a request to write something about a broad topic.",
+      "Follow-up questions are part of the process. Ask for a revision, a different explanation or a narrower focus instead of treating the first response as final. Start a new conversation when the previous context is no longer relevant."
+    ],
+    "relatedPath": "/features/chat",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -16% 93%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 62% 113%, #be9bd7 0%, transparent 68%), linear-gradient(170deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 17,
+    "title": "Finding more with less: Rethinking the sidebar",
+    "slug": "the-value-of-a-clean-sidebar",
+    "category": "Design",
+    "description": "Finding the right part of a workspace quickly.",
+    "body": [
+      "A sidebar should help people move between current work and saved materials without competing with the main conversation. Clear names and familiar navigation patterns matter because the same controls may be used dozens of times in a day.",
+      "Useful organization separates a new conversation from an existing project, a saved file from a temporary draft, and settings from the work itself. These distinctions become more important as the workspace grows.",
+      "On small screens, a sidebar must also respect the space available for reading and typing. Our design direction favors controls that are easy to reach when needed and can get out of the way when they are not."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 3% 58%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 67% 65%, #e3f5c1 0%, transparent 68%), linear-gradient(210deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 18,
+    "title": "A home for the work worth keeping",
+    "slug": "the-role-of-the-library",
+    "category": "Product",
+    "description": "A home for work you choose to keep.",
+    "body": [
+      "The Library is intended for material worth finding again. Instead of treating every conversation as a permanent file archive, it brings supported items that have been saved or uploaded into a place for retrieval.",
+      "Give important items recognizable names, revisit the original before sharing a quotation, and retain an independent copy of files that you cannot afford to lose. A collection is more useful when its contents are easy to distinguish.",
+      "Library availability depends on item type and account state. A document's extracted text is not the same as its original file. Review the actual saved item and the available download or preview controls when accuracy matters."
+    ],
+    "relatedPath": "/features/library",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 27% 25%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 73% 31%, #f7c7aa 0%, transparent 68%), linear-gradient(210deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 19,
+    "title": "Start a project with a clearer vision",
+    "slug": "creating-a-useful-project-brief",
+    "category": "Guides",
+    "description": "Turn a broad goal into instructions that travel with your work.",
+    "body": [
+      "A project brief tells the assistant what the ongoing work is about. Start with the result you want, the people who will use it and the constraints that should remain stable across conversations.",
+      "For a website project, useful instructions might specify the design system, target devices, existing features to preserve and what counts as completion. Attach the relevant specification rather than rely on a collection of unrelated past messages.",
+      "Review the brief when the project changes direction. Remove outdated instructions and separate decisions from ideas still being considered. The goal is a concise, current reference that helps each new conversation begin with fewer assumptions."
+    ],
+    "relatedPath": "/features/projects",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -8% 61%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 100% 15%, #2b9e9a 0%, transparent 68%), linear-gradient(210deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 20,
+    "title": "Meet Kovas: A conversation with a purpose",
+    "slug": "a-guide-to-kovas",
+    "category": "Product",
+    "description": "Specialized conversations with a clear purpose.",
+    "body": [
+      "A specialized chat is useful when the same type of request recurs. Rather than describe a preferred approach every time, define the kind of help the conversation is intended to provide.",
+      "For example, a writing-focused Kova can be given a consistent audience and editorial style. A study-focused conversation can prioritize hints, practice and explanations. The quality of the setup depends on useful instructions, not a complicated name.",
+      "Kovas are best understood as specialized chats. Their actual controls and availability follow the product interface. A specialized purpose does not by itself grant a conversation additional permissions or access to tools."
+    ],
+    "relatedPath": "/features",
+    "sourcePath": "docs/kovagpt-complete-website-sitemap.md",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 3% 60%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 107% 30%, #515acb 0%, transparent 68%), linear-gradient(240deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 21,
+    "title": "Quick answer or deeper thought? Lite and Medium explained",
+    "slug": "choosing-between-lite-and-medium",
+    "category": "Models",
+    "description": "Start with the level of effort the task requires.",
+    "body": [
+      "Lite is designed for concise, speed-focused responses. It is a sensible starting point for a simple definition, a short rewrite or a request for a straightforward next step.",
+      "Medium is intended for more careful work. Use it when you need a multi-step explanation, a comparison or a result whose assumptions should be made explicit. Ask for a check of the important parts rather than simply asking for a longer answer.",
+      "Both options appear in the source-defined Free entitlement set. Actual service availability still matters. The best mode is the one that produces a useful result for the particular task, not the one with the strongest-sounding label."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/mode-entitlements.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 23% 93%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 70% 26%, #709cdb 0%, transparent 68%), linear-gradient(210deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 22,
+    "title": "When a question deserves more: Kova High",
+    "slug": "when-to-choose-high",
+    "category": "Models",
+    "description": "More deliberate work for a complex request.",
+    "body": [
+      "High is a response-effort option in the Plus and Pro plan menus. It is intended for tasks where completeness and a deliberate approach matter more than a minimal reply.",
+      "A useful High request might involve comparing a proposed implementation against several requirements or checking the assumptions in a research plan. Include the requirements and explain what evidence the answer should use.",
+      "Higher effort does not turn uncertain information into verified information. When the result depends on a source, inspect that source. When the work includes a calculation, check the units and arithmetic. Use the setting to support a better process, not replace review."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/mode-entitlements.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 4% 23%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 82% 101%, #d3c0ef 0%, transparent 68%), linear-gradient(240deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 23,
+    "title": "Going further with Max",
+    "slug": "understanding-max",
+    "category": "Models",
+    "description": "Depth, context and a finished result.",
+    "body": [
+      "Max is intended for demanding requests that benefit from completeness and a polished outcome. It is included in the source-defined Plus and Pro effort menus.",
+      "A good use case is a substantial analysis with a defined audience, several source documents and a clear final format. Describe the important tradeoffs and ask for unresolved issues to be called out in the result.",
+      "Max remains a single-assistant response effort in the documented design. It is not a guarantee of independent agents, unlimited context or error-free output. Choose it when a detailed response is valuable and verify the aspects that matter most."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/modes.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 14% 49%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 113% 19%, #4bcf8e 0%, transparent 68%), linear-gradient(290deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 24,
+    "title": "Ultra: Exploring the hardest questions",
+    "slug": "a-closer-look-at-ultra",
+    "category": "Models",
+    "description": "An effort option for the most demanding work.",
+    "body": [
+      "Ultra is the deepest named response-effort option in the source-defined Pro menu. Its intended purpose is comprehensive reasoning, careful consideration of important assumptions and detailed answers.",
+      "A useful Ultra task has enough information to justify the additional depth. Provide the inputs, define completion and distinguish essential requirements from preferences. Ask for evidence when the task depends on a source or an external action.",
+      "The name describes an intended response behavior, not a benchmark result or a guarantee of accuracy. Runtime configuration and remaining usage still determine what can be executed. A well-scoped request remains important at every effort level."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/modes.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -9% 67%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 102% 61%, #f4ccaf 0%, transparent 68%), linear-gradient(125deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 25,
+    "title": "Two choices that shape every answer",
+    "slug": "model-selection-and-response-effort",
+    "category": "Models",
+    "description": "Two related choices that should not be confused.",
+    "body": [
+      "A model family identifies a product option. A response effort controls how the assistant is asked to approach a task. They are related, but a label on one control does not establish the behavior of every other control.",
+      "This matters when comparing answers. If a quick response and a detailed response differ, the difference may involve effort instructions, selected context or the request itself. It should not automatically be attributed to a different trained model.",
+      "Consult the current model selector and plan guidance for supported combinations. For a meaningful comparison, use the same prompt, evaluate the same success criteria and keep track of the actual settings used."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -13% 15%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 115% 61%, #8f80dc 0%, transparent 68%), linear-gradient(210deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 29,
+    "title": "Is that answer actually right?",
+    "slug": "evaluating-an-ai-response",
+    "category": "Safety",
+    "description": "How to judge whether an answer is actually useful.",
+    "body": [
+      "A fluent answer is easy to read, but fluency does not prove accuracy. Start by identifying the main claim and ask whether the response supplies enough evidence to support it.",
+      "For a factual question, check dates, named sources and important quotations. For a calculation, verify the inputs, units and method. For a written draft, compare it with the original intent and requirements rather than merely judging the style.",
+      "A useful evaluation makes problems actionable. Say which claim is wrong, which condition was missed or which part of the answer needs evidence. This gives a follow-up conversation a more precise goal."
+    ],
+    "relatedPath": "/trust",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -14% 43%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 121% 105%, #697bcf 0%, transparent 68%), linear-gradient(260deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 30,
+    "title": "Beyond the model name: What really matters",
+    "slug": "what-model-names-do-not-tell-you",
+    "category": "Models",
+    "description": "Why product labels are not benchmark results.",
+    "body": [
+      "A recognizable model name can make a selector easier to use, but it cannot tell you everything about an AI system. It does not establish the training data, the configuration used for a particular response or a measured performance result.",
+      "Responsible comparisons specify the task, version, conditions, grading method and sample size. Even a strong result on one evaluation may not transfer to a different kind of work.",
+      "KovaGPT's model names describe product identities. We distinguish that identity from technical provenance and runtime configuration. The most useful information is what a particular option can do under verified conditions, not assumptions drawn from its name."
+    ],
+    "relatedPath": "/modes",
+    "sourcePath": "src/lib/kova-model-identity.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 10% 48%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 82% 21%, #b897b9 0%, transparent 68%), linear-gradient(290deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 31,
+    "title": "The art of asking a better question",
+    "slug": "how-to-give-a-good-prompt",
+    "category": "Guides",
+    "description": "Describe the result instead of just naming the subject.",
+    "body": [
+      "A useful prompt starts with what you want to accomplish. State the topic, but also name the result: an explanation, a comparison, a draft, a checklist or a concrete plan.",
+      "Add context that changes the answer. For a written document, specify the audience and tone. For a technical question, describe the environment and error. For a study task, mention the concept you are trying to understand.",
+      "Give the assistant permission to identify missing information instead of inventing it. After reading the first response, ask for a targeted improvement. Specific feedback often matters more than a long list of abstract prompting rules."
+    ],
+    "relatedPath": "/getting-started",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 34% 77%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 71% 29%, #527e9c 0%, transparent 68%), linear-gradient(225deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 32,
+    "title": "Make the first draft the beginning, not the end",
+    "slug": "writing-a-better-first-draft",
+    "category": "Guides",
+    "description": "Use the assistant as an editor, not a replacement for intent.",
+    "body": [
+      "A first draft often contains the right ideas in the wrong order. An assistant can help reorganize it, reduce repetition and make the main point easier to find.",
+      "Before asking for a rewrite, decide what must remain unchanged. Include the intended audience, desired length and any wording that has a specific meaning. Ask the assistant to flag unclear facts rather than fill gaps with plausible details.",
+      "Read the revised draft against the original. Check whether the tone fits, whether facts remain accurate and whether any important nuance disappeared. Treat the response as a draft for review rather than a final document that must be accepted unchanged."
+    ],
+    "relatedPath": "/ai-writer",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -13% 53%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 68% 55%, #be9bd7 0%, transparent 68%), linear-gradient(210deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 33,
+    "title": "From scattered notes to your next move",
+    "slug": "from-notes-to-a-practical-plan",
+    "category": "Guides",
+    "description": "Move from scattered information to clear next steps.",
+    "body": [
+      "Notes often mix goals, questions, decisions and actions. Ask the assistant to separate these categories before turning them into a plan. This makes it easier to see which decisions are already settled and which remain open.",
+      "A good plan identifies the next action, any dependency and a reasonable order. If a deadline or a cost matters, state it clearly. Avoid asking for precise estimates when the underlying information is not available.",
+      "Review the resulting plan with the people who will carry it out. Remove tasks that are unnecessary, verify assumptions and assign responsibility where appropriate. The assistant can help structure the work, but the plan becomes useful through actual execution."
+    ],
+    "relatedPath": "/use-cases",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 22% 31%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 81% 96%, #e3f5c1 0%, transparent 68%), linear-gradient(210deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 34,
+    "title": "Making the hard choices a little clearer",
+    "slug": "comparing-options-without-losing-context",
+    "category": "Guides",
+    "description": "Choose the criteria before asking for a recommendation.",
+    "body": [
+      "A comparison is only meaningful when the criteria match the decision. A cheaper tool may be a worse choice if it cannot handle a required format; a more capable tool may not be worth the cost for occasional use.",
+      "List the requirements, distinguish them from preferences and identify information that still needs verification. Ask the assistant to show the tradeoffs rather than force every option into a single unexplained score.",
+      "A recommendation should reflect the evidence available at the time. If prices, features or circumstances can change, check the current details before acting. Revise the criteria if you discover an important constraint during the comparison."
+    ],
+    "relatedPath": "/use-cases",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 11% 40%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 106% 10%, #f7c7aa 0%, transparent 68%), linear-gradient(170deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 35,
+    "title": "A presentation worth remembering",
+    "slug": "using-kovagpt-to-prepare-a-presentation",
+    "category": "Guides",
+    "description": "Start with the message the audience should remember.",
+    "body": [
+      "Before designing slides, decide what the audience should understand or do afterward. Give the assistant that outcome along with the presentation's duration, audience and source material.",
+      "Ask for a sequence of ideas with one main point per slide. Identify where a diagram, example or chart would communicate more clearly than a paragraph. Review the order before spending time on the visual treatment.",
+      "Check all names, numbers and quotations against the original sources. If the assistant suggests graphics, ensure they serve the message. A presentation outline is a useful step toward a deck, not proof that a finished file or visual has already been created."
+    ],
+    "relatedPath": "/use-cases/chat-with-presentations",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 5% -10%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 86% 47%, #2b9e9a 0%, transparent 68%), linear-gradient(210deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 36,
+    "title": "See the story inside your spreadsheet",
+    "slug": "working-with-spreadsheets-in-a-conversation",
+    "category": "Guides",
+    "description": "Use structured inputs to ask more precise questions.",
+    "body": [
+      "A spreadsheet can contain hundreds of values without immediately explaining what matters. Start by describing the question, the meaning of each important column and the unit represented by a row. Include the time period when it affects the interpretation.",
+      "Ask for a calculation or comparison that can be checked against the original data. A small sample may help explain a method, but it is not automatically representative of the complete file.",
+      "KovaGPT's documented attachment tools can reason over supported extracted spreadsheet content and produce tables or charts. They do not establish that a general spreadsheet execution environment is available. Check formulas and totals in the original workbook before using the result."
+    ],
+    "relatedPath": "/use-cases/chat-with-spreadsheets",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -17% 77%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 96% 62%, #515acb 0%, transparent 68%), linear-gradient(195deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 37,
+    "title": "What is that chart really telling you?",
+    "slug": "understanding-a-chart",
+    "category": "Guides",
+    "description": "Make the visual answer the same question as the numbers.",
+    "body": [
+      "A chart should help a reader understand a relationship. Before creating one, decide whether the task is to compare categories, show a change over time or describe a distribution.",
+      "Use meaningful axis labels, clear units and a scale that does not distort the difference being shown. A chart of totals can tell a different story from a chart of rates, so state which measure is appropriate.",
+      "Ask KovaGPT to explain what the chart supports and what it cannot establish. Check the underlying data before publishing the graphic, particularly when an apparent pattern could be caused by missing records or a small sample."
+    ],
+    "relatedPath": "/use-cases/chat-with-spreadsheets",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 29% 54%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 87% 61%, #709cdb 0%, transparent 68%), linear-gradient(260deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 38,
+    "title": "Good research starts with a better question",
+    "slug": "preparing-useful-research-questions",
+    "category": "Research",
+    "description": "Turn a broad topic into a question evidence can answer.",
+    "body": [
+      "Research becomes easier to organize when the question has a defined scope. A request about renewable energy, for example, could focus on cost, deployment, reliability or a particular technology and region.",
+      "Identify the time period, the types of evidence that would be persuasive and any distinctions that matter. Ask for sources that address the question directly instead of a long collection of loosely related links.",
+      "KovaGPT can help develop this structure and work with supported sources. When live search is available, open the cited pages yourself. A research plan is a method for finding evidence, not a guarantee that the answer already exists."
+    ],
+    "relatedPath": "/research-assistant",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 26% 20%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 69% 94%, #d3c0ef 0%, transparent 68%), linear-gradient(125deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 39,
+    "title": "A citation is only the beginning",
+    "slug": "reading-citations-critically",
+    "category": "Research",
+    "description": "Check the link, not just the citation marker.",
+    "body": [
+      "A citation should connect a claim with the evidence that supports it. The existence of a link does not establish that the linked page confirms the exact number, quotation or conclusion in the answer.",
+      "Open the source and examine the relevant passage. Check its publication date, whether it is a primary source and whether the author is reporting an observed event or offering an interpretation. Compare conflicting sources instead of counting them as equivalent votes.",
+      "If the cited material does not support the claim, ask for a correction or a narrower statement. A useful research workflow makes uncertainty visible rather than hiding it behind a large reference list."
+    ],
+    "relatedPath": "/features/search",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 34% -16%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 74% 13%, #4bcf8e 0%, transparent 68%), linear-gradient(210deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 40,
+    "title": "What changes when information changes?",
+    "slug": "understanding-current-information",
+    "category": "Research",
+    "description": "Separate what is known from what might have changed.",
+    "body": [
+      "Some questions can be answered from established concepts, while others depend on a recent event, price, rule or product release. Treat those categories differently when preparing a request.",
+      "For a current question, include the relevant date range and ask the assistant to distinguish the date an event happened from the date it was reported. A recent article can still describe an old development.",
+      "Web search depends on the availability of configured services. When a source cannot be checked, a useful answer should say so. Verify time-sensitive details before making a purchase, changing a plan or relying on a new requirement."
+    ],
+    "relatedPath": "/features/search",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 4% 25%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 76% 87%, #f4ccaf 0%, transparent 68%), linear-gradient(195deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 41,
+    "title": "Find the bug. Prove the fix.",
+    "slug": "from-a-bug-report-to-a-reproducible-test",
+    "category": "Engineering",
+    "description": "Make software problems specific enough to investigate.",
+    "body": [
+      "A bug report becomes much more useful when another person can reproduce it. Describe the environment, the steps leading to the issue, the expected result and the actual result. Include a short error message when it adds evidence.",
+      "Ask an assistant to identify possible causes and propose a test that distinguishes them. Start with the smallest reproduction rather than making many changes at once. Preserve the behavior that already works.",
+      "A suggested patch is not a verified fix. Run the appropriate tests, inspect failures and review the change before merging it. Remove secrets and unrelated private data from logs or code shared in a conversation."
+    ],
+    "relatedPath": "/code-helper",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -13% -13%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 85% 100%, #8f80dc 0%, transparent 68%), linear-gradient(155deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 42,
+    "title": "Beyond the syntax: A smarter code review",
+    "slug": "using-ai-for-code-review",
+    "category": "Engineering",
+    "description": "Review behavior, not only syntax.",
+    "body": [
+      "A useful code review begins with the intended behavior of a change. Describe what the patch should accomplish, what must remain compatible and which risks are worth investigating.",
+      "Ask the assistant to examine edge cases, error handling, authorization boundaries and the relationship between tests and implementation. A specific example of a failing path is more useful than a broad statement that code could be cleaner.",
+      "Review suggested changes against the actual repository. Test the original issue and relevant regressions. AI can help identify concerns, but repository access, build results and the decision to merge are separate matters."
+    ],
+    "relatedPath": "/code-helper",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 9% 52%, #7894cf 0%, transparent 64%), radial-gradient(ellipse at 80% 115%, #385d9b 0%, transparent 68%), linear-gradient(155deg, #141f3d 0%, #344c79 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 43,
+    "title": "Bring your files into the conversation",
+    "slug": "working-with-file-attachments",
+    "category": "Product",
+    "description": "Understand what the assistant can read from a file.",
+    "body": [
+      "KovaGPT supports several attachment types, including text, code, CSV, JSON and images, as well as extracted text from supported documents. Choose an attachment because it contains information needed for a task, not simply because it is available.",
+      "When asking about a document, identify the page, section or question that matters. Extracted text may not include complex formatting, scanned content or every part of an original file. This can change the meaning of a table or diagram.",
+      "Review the original whenever the layout or exact wording is important. The documented extraction limit is 10 MB; account controls and file-processing availability also apply. Avoid adding unrelated personal information to an attachment."
+    ],
+    "relatedPath": "/features/files",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 3% 15%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 120% 65%, #d4a7cb 0%, transparent 68%), linear-gradient(110deg, #f9ecd8 0%, #f0b4a1 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 44,
+    "title": "What happens when you upload a PDF?",
+    "slug": "understanding-pdf-extraction",
+    "category": "Guides",
+    "description": "A readable document is not always a completely extracted document.",
+    "body": [
+      "A PDF can contain selectable text, scanned pages, images or a mixture of all three. A system that extracts text may not preserve the visual arrangement that makes a page understandable.",
+      "For important questions, refer to a particular page or section. Check whether the extracted passage preserves headings, footnotes and table relationships. If a page cannot be read, avoid treating the missing text as evidence that information is absent.",
+      "KovaGPT distinguishes supported text extraction from viewing an original file. Use the original document for layout-sensitive or high-stakes review, and confirm the details that a conversation relies on."
+    ],
+    "relatedPath": "/features/files",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 16% 87%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 100% 6%, #499e9d 0%, transparent 68%), linear-gradient(195deg, #d5e8c1 0%, #7ebd9b 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 45,
+    "title": "Look closer: What an image can tell you",
+    "slug": "from-an-image-to-a-useful-explanation",
+    "category": "Guides",
+    "description": "Ask about the visible details that matter.",
+    "body": [
+      "An uploaded image can be a useful starting point for understanding a diagram, an interface or an object. Begin by identifying what you want to learn from it rather than asking for a completely unrestricted description.",
+      "For example, if you upload a screenshot of a setting, ask what a particular control does and describe what happened before the screenshot was taken. For a diagram, identify which relationship or label is confusing.",
+      "Image interpretation can be incomplete or mistaken, especially when text is small or something is outside the frame. Avoid including sensitive information unnecessarily, and inspect the original image before relying on a conclusion."
+    ],
+    "relatedPath": "/features/images",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 29% 3%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 78% 50%, #697bcf 0%, transparent 68%), linear-gradient(290deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 46,
+    "title": "One image. A world of possible changes.",
+    "slug": "refining-an-image-through-editing",
+    "category": "Product",
+    "description": "Change the part that needs improvement.",
+    "body": [
+      "A useful image edit has a clear target. Instead of asking for an entirely better image, identify the element that should change and the parts that should remain consistent, such as framing, typography or lighting.",
+      "Where supported, a mask can help indicate an area to revise. It is still important to describe the desired change and inspect whether the rest of the image was preserved. Save an original copy before replacing a useful result.",
+      "Image editing depends on configured model access and usage allowance. Fine details can vary across edits, so compare the result with the source before approving it for public use."
+    ],
+    "relatedPath": "/features/images",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 30% 92%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 92% 84%, #b897b9 0%, transparent 68%), linear-gradient(110deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 47,
+    "title": "Before you create, imagine the direction",
+    "slug": "planning-a-visual-concept",
+    "category": "Guides",
+    "description": "Establish direction before creating multiple variations.",
+    "body": [
+      "A visual brief should describe the message, intended format and feeling of the work. A website cover might need room for a headline, while a standalone illustration may use the full canvas.",
+      "Choose a small set of visual references for the properties you want to explore, such as color, lighting or composition. Explain which qualities should be retained and which should be different. Avoid confusing inspiration with permission to reproduce someone else's distinctive branding.",
+      "Compare a few deliberate variations before making detailed refinements. The final design should serve the content, fit its placement and remain legible on the intended device."
+    ],
+    "relatedPath": "/use-cases",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 29% -19%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 108% 106%, #527e9c 0%, transparent 68%), linear-gradient(145deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 48,
+    "title": "Meet Adaptive Memory: Context that can carry forward",
+    "slug": "introducing-adaptive-memory",
+    "category": "Product",
+    "description": "Retain useful context with deliberate controls.",
+    "body": [
+      "Memory is intended to reduce the need to repeat stable information. A writing preference, recurring project constraint or frequently used format may be useful across several conversations.",
+      "Choose what you want retained carefully. A temporary fact may become misleading after circumstances change, while sensitive information may not be appropriate to save at all. Review and update saved notes when they no longer reflect your preferences.",
+      "The documented Memory controls allow saved notes to be edited or deleted when supported. Availability and capacity depend on the plan. Memory is bounded, and a saved preference is not a guarantee that all past context will be available in every response."
+    ],
+    "relatedPath": "/features/memory",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 29% 9%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 69% 42%, #be9bd7 0%, transparent 68%), linear-gradient(290deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 49,
+    "title": "A fresh start with Temporary Chat",
+    "slug": "temporary-chat-and-when-to-use-it",
+    "category": "Privacy",
+    "description": "Separate a short-lived conversation from ordinary history and memory.",
+    "body": [
+      "Some tasks do not need to become part of your ongoing workspace. A one-off question, an exploratory draft or a discussion whose context should not shape future conversations may be better suited to Temporary Chat.",
+      "Temporary Chat is designed to stay out of ordinary conversation history and not use or update Memory. Those are product behavior distinctions, not a promise that all operational or provider records immediately disappear.",
+      "Before sharing sensitive material, read the applicable Privacy Policy and minimize the information in the request. Choose Temporary Chat for its intended context controls rather than assuming it provides an unrestricted privacy guarantee."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -14% 55%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 114% 32%, #e3f5c1 0%, transparent 68%), linear-gradient(125deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 50,
+    "title": "What KovaGPT remembers, and what your history keeps",
+    "slug": "memory-versus-conversation-history",
+    "category": "Privacy",
+    "description": "Two different ways information can remain available.",
+    "body": [
+      "Conversation history preserves ordinary chats for later use when synchronization is available. Memory stores useful notes intended to provide context across conversations. The controls serve different purposes and should not be treated as one switch.",
+      "Deleting a chat does not necessarily remove every saved preference derived from it. Turning Memory off does not automatically remove all existing notes. Inspect the controls relevant to the information you want to change.",
+      "If a detail should no longer be used, review both the saved notes and the source conversations. Consult the Privacy Policy for information about deletion and records that may remain under applicable requirements."
+    ],
+    "relatedPath": "/data-controls",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 27% -15%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 77% 100%, #f7c7aa 0%, transparent 68%), linear-gradient(240deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 51,
+    "title": "Your information: Share only what matters",
+    "slug": "sharing-only-the-data-you-need",
+    "category": "Privacy",
+    "description": "Data minimization is a practical everyday habit.",
+    "body": [
+      "Before attaching a file or connecting a service, ask what information the task actually requires. A request to explain a table might need several rows and column labels, not an entire account export.",
+      "Remove unrelated identifiers, private messages and credentials. Where possible, replace sensitive examples with non-sensitive sample values that preserve the structure of the question. This can make the task both clearer and more privacy-conscious.",
+      "The service's processing depends on the features used and their configured providers. Data minimization remains valuable even when a particular feature has account controls or is designed for a limited purpose."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 35% 32%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 68% 91%, #2b9e9a 0%, transparent 68%), linear-gradient(145deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 52,
+    "title": "Take control of the information you keep",
+    "slug": "managing-saved-information",
+    "category": "Privacy",
+    "description": "Review the places where work is stored.",
+    "body": [
+      "A workspace can contain several kinds of saved material: account history, project files, Library items, preferences and connected-service data. A useful cleanup begins by identifying which of these holds the information you want to change.",
+      "Use the relevant controls to remove outdated material. If you have shared a file or sent it to a connected service, consider whether that external copy must be managed separately. Removing a local shortcut does not necessarily remove an original file.",
+      "Review the applicable retention and deletion provisions. Account controls, device storage and external systems are distinct, and their available actions may differ."
+    ],
+    "relatedPath": "/data-controls",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 1% 16%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 71% 85%, #515acb 0%, transparent 68%), linear-gradient(210deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 53,
+    "title": "What account deletion actually means",
+    "slug": "understanding-account-deletion",
+    "category": "Privacy",
+    "description": "Know what an account-data request covers.",
+    "body": [
+      "Deleting an account is different from signing out, clearing browser storage or removing a conversation. Before taking that step, decide which materials you need to retain and whether you have shared any work with other people or services.",
+      "Use the available account deletion controls or contact support for an account-data request that is not covered in the product. Check the status rather than assuming a request completed simply because you can no longer see an item.",
+      "Some records may be retained for legal, operational or security reasons, or under the practices of an external provider. The Privacy Policy describes those boundaries. Avoid assuming account deletion removes every copy that was previously shared."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -5% 78%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 112% 28%, #709cdb 0%, transparent 68%), linear-gradient(290deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 54,
+    "title": "Your work, ready to take with you",
+    "slug": "exporting-your-work",
+    "category": "Privacy",
+    "description": "Plan for a copy of the material you need.",
+    "body": [
+      "Exporting information is useful before switching devices, reorganizing a workspace or closing an account. Decide which conversations, files or other records are important and identify the relevant export or download control.",
+      "Review the exported material to make sure it is readable and contains the expected items. A device export may differ from a full archive of all account or provider records. Keep a copy in a secure place you control.",
+      "KovaGPT's published privacy guidance describes the scope of data export and account-data requests. Where an in-product export does not cover a needed record, consult support about the available process."
+    ],
+    "relatedPath": "/data-controls",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 4% 25%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 103% 79%, #d3c0ef 0%, transparent 68%), linear-gradient(145deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 55,
+    "title": "What your browser remembers after you leave",
+    "slug": "cookies-and-browser-storage-explained",
+    "category": "Privacy",
+    "description": "Why a browser can remember some things after a visit.",
+    "body": [
+      "A web application may use cookies, local storage and IndexedDB to maintain a session, remember preferences or hold device-local state. These technologies have different roles, and some settings may remain on the device after a page closes.",
+      "Clearing browser data can sign you out or remove a local draft. It is not equivalent to requesting deletion of server-side account, billing or external-provider records. Think about which outcome you need before choosing a control.",
+      "Review the Cookie Policy and Privacy Policy for the current practices. Use the relevant account controls for server-side information rather than relying on browser cleanup alone."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 28% 59%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 89% 111%, #4bcf8e 0%, transparent 68%), linear-gradient(195deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 56,
+    "title": "Behind the connection: What access means",
+    "slug": "what-happens-when-you-connect-an-app",
+    "category": "Connections",
+    "description": "A connection is a permission, not unlimited access.",
+    "body": [
+      "A connected service can make relevant information available inside a workflow when the connection and requested action are supported. Authorizing a service is not the same as authorizing every possible action on that service.",
+      "Review the sign-in screen, the account you selected and the access scopes requested. Give a task only the permissions it needs. When reviewing a result, distinguish information read from an external service from changes actually made to it.",
+      "Available connections and actions depend on configured credentials, granted permissions and service availability. Disconnecting a service can stop future access, but it does not necessarily delete information already sent to that service."
+    ],
+    "relatedPath": "/features/plugins",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 15% 63%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 99% 25%, #f4ccaf 0%, transparent 68%), linear-gradient(225deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 57,
+    "title": "Disconnecting an app: What changes next?",
+    "slug": "disconnecting-a-connected-service",
+    "category": "Privacy",
+    "description": "Understand the difference between ending access and deleting data.",
+    "body": [
+      "When you no longer need a connection, remove it through the supported account controls. A connection that is useful for one project may not be necessary for unrelated work.",
+      "For additional assurance, review authorization in the external service's own security settings. Revocation and disconnection can have different effects depending on how the service manages access.",
+      "Removing a connection is not a retroactive deletion of data that was already transmitted or shared. If you also need to remove external copies, inspect the external service or recipient's controls and the applicable privacy terms."
+    ],
+    "relatedPath": "/connections",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -16% 44%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 89% 11%, #8f80dc 0%, transparent 68%), linear-gradient(155deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 58,
+    "title": "The things you should never paste into a chat",
+    "slug": "protecting-credentials-and-api-keys",
+    "category": "Security",
+    "description": "Keep authentication secrets out of ordinary requests.",
+    "body": [
+      "Credentials are designed to prove access, not to serve as content in a conversation. Passwords, recovery codes, private tokens and API keys should not be pasted into a prompt merely to explain a technical issue.",
+      "Replace secrets with clearly marked placeholders when sharing logs or configuration examples. If a real secret has been exposed, follow the appropriate service's rotation or revocation process and review related access.",
+      "A product's ability to process text or files does not make every input suitable for that workflow. Use the service's dedicated authentication controls and share only the details necessary to investigate a problem."
+    ],
+    "relatedPath": "/security",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -18% 49%, #7894cf 0%, transparent 64%), radial-gradient(ellipse at 84% 108%, #385d9b 0%, transparent 68%), linear-gradient(110deg, #141f3d 0%, #344c79 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 59,
+    "title": "An extra layer of protection for your account",
+    "slug": "multi-factor-authentication",
+    "category": "Security",
+    "description": "Add a separate verification step to supported accounts.",
+    "body": [
+      "Multi-factor authentication adds another verification requirement beyond a password or an initial sign-in step. This can reduce the risk that possession of a single credential is enough to enter an account.",
+      "Review the available security options in Settings. The exact enrollment process depends on the sign-in method and supported configuration. Store recovery material securely outside the account it protects.",
+      "Additional verification does not eliminate all security risks. Continue to review suspicious sign-in prompts, protect credentials and report unexpected account activity. KovaGPT exposes MFA management where the account's sign-in method supports it."
+    ],
+    "relatedPath": "/security",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 14% 40%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 105% 5%, #d4a7cb 0%, transparent 68%), linear-gradient(225deg, #f9ecd8 0%, #f0b4a1 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 60,
+    "title": "Who can access what? A closer look at permissions",
+    "slug": "why-account-permissions-matter",
+    "category": "Security",
+    "description": "Access to a workspace should follow actual authorization.",
+    "body": [
+      "A user interface can make a resource visible, but visibility alone should never authorize an operation. Access decisions need to consider the authenticated account, applicable permissions and the resource being requested.",
+      "This distinction matters for saved chats, project membership, files and connected services. A person who can open a shared link should not automatically receive permission to edit the original or view unrelated material.",
+      "KovaGPT's documented approach separates account entitlement and server authorization from client-side controls. Review permissions before sharing information or carrying out an important change."
+    ],
+    "relatedPath": "/security",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 9% 56%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 69% 109%, #499e9d 0%, transparent 68%), linear-gradient(240deg, #d5e8c1 0%, #7ebd9b 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 61,
+    "title": "Before you click: How to spot a misleading link",
+    "slug": "recognizing-misleading-links",
+    "category": "Security",
+    "description": "Be deliberate about the pages where you sign in.",
+    "body": [
+      "Links in messages and search results can lead to legitimate services or misleading imitations. Before entering credentials, inspect the destination and check whether it is the service you intended to open.",
+      "Be particularly cautious when a page requests a password, recovery code or unexpected access permission. Do not treat a convincing logo or familiar visual style as proof of authenticity.",
+      "KovaGPT can help explain a suspicious message when you provide non-sensitive details, but an explanation is not a definitive security assessment. Use the official service's own sign-in and support channels when verifying account access."
+    ],
+    "relatedPath": "/security",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 28% 74%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 67% 104%, #697bcf 0%, transparent 68%), linear-gradient(225deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 62,
+    "title": "Share the conversation, not more than you intend",
+    "slug": "using-shared-conversations-thoughtfully",
+    "category": "Privacy",
+    "description": "Review the material before making it accessible to someone else.",
+    "body": [
+      "Sharing a conversation can make a useful explanation or project discussion available to another person. Before creating a link, read the material that the link is intended to expose and check for personal details, unrelated attachments or private context.",
+      "Understand whether the link permits viewing or additional actions, and who can access it. Sharing one conversation should be a deliberate decision rather than an assumption that everything in a workspace remains private.",
+      "The Privacy Policy explains that recipients and providers can access information you choose to share. Review the applicable sharing controls and remove access when it is no longer needed."
+    ],
+    "relatedPath": "/privacy",
+    "sourcePath": "src/routes/privacy.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -11% 71%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 66% 18%, #b897b9 0%, transparent 68%), linear-gradient(145deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 63,
+    "title": "An action isn't finished until it's verified",
+    "slug": "keeping-connected-actions-accountable",
+    "category": "Connections",
+    "description": "Separate a proposed change from an executed change.",
+    "body": [
+      "A conversation can help prepare an email, outline a calendar event or describe a change to a repository. Preparing the result is not the same as sending, scheduling or committing it.",
+      "Before an external action, inspect the intended recipient, destination and content. Review the requested permissions and any irreversible consequences. Afterward, check the service's actual confirmation instead of relying on a generic progress message.",
+      "The available actions depend on the connected service and configuration. A clear workflow distinguishes what was drafted, what was authorized and what was actually completed."
+    ],
+    "relatedPath": "/connections",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 18% 20%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 121% 2%, #527e9c 0%, transparent 68%), linear-gradient(145deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 64,
+    "title": "Scheduled Tasks: From a plan to an actual run",
+    "slug": "scheduled-tasks-plans-and-execution",
+    "category": "Product",
+    "description": "A saved schedule and a successful run are different things.",
+    "body": [
+      "A recurring task begins with a defined prompt, schedule and time zone. It may also need relevant context and permission to use a connected service. These are the inputs that make an intended task understandable.",
+      "Execution depends on supported scheduling infrastructure and an available runtime. A saved record or a visible schedule does not prove that an action has run. Review the actual execution history and any reported failures.",
+      "The documented KovaGPT capability registry distinguishes managing existing records from background execution when a scheduler is unavailable. Use that distinction when planning a deadline or relying on a future action."
+    ],
+    "relatedPath": "/features/scheduled-tasks",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 35% 100%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 75% 74%, #be9bd7 0%, transparent 68%), linear-gradient(240deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 65,
+    "title": "Canvas: Where a draft becomes a finished idea",
+    "slug": "working-with-canvas",
+    "category": "Product",
+    "description": "Make revisions visible while you develop an artifact.",
+    "body": [
+      "An editor can be helpful when a piece of writing or code needs several targeted changes. Instead of producing a disconnected answer for every revision, use a supported artifact editor to inspect the material you are developing.",
+      "Keep track of the changes that matter and compare them with the original goal. For a technical artifact, check behavior as well as appearance. For writing, preserve the intended facts and voice.",
+      "KovaGPT's documented Canvas workflow supports certain generated writing, code and website artifacts, with export and session-only versions. Save or export important work before closing an editor; session versions are not promised to remain available afterward."
+    ],
+    "relatedPath": "/features",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 28% 26%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 66% 13%, #e3f5c1 0%, transparent 68%), linear-gradient(240deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 66,
+    "title": "Bring order to your next research project",
+    "slug": "organizing-a-research-project",
+    "category": "Research",
+    "description": "Keep questions, evidence and conclusions separate.",
+    "body": [
+      "A research project can become difficult to follow when sources, draft findings and unanswered questions are mixed together. Begin with a concise statement of what you are trying to establish.",
+      "Collect the relevant materials and distinguish primary evidence from commentary. Record questions that still need investigation and avoid treating early hypotheses as settled findings. Keep source links or file references with the conclusions they support.",
+      "Use Projects to organize supported material and related conversations. Review permissions and context availability, and keep important originals independently. A well-organized research workspace makes later verification easier."
+    ],
+    "relatedPath": "/features/projects",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -15% 8%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 90% 51%, #f7c7aa 0%, transparent 68%), linear-gradient(290deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 67,
+    "title": "Make a study plan you can actually follow",
+    "slug": "making-a-study-schedule",
+    "category": "Learning",
+    "description": "Practice what you need, at a pace you can sustain.",
+    "body": [
+      "A study plan should start with the topics you need to learn and the time you actually have. Separate concepts you understand from the ones that still cause mistakes.",
+      "Work in manageable sessions with specific goals. Mix reviewing explanations, recalling information without notes and attempting practice questions. Leave room to revisit mistakes rather than moving forward merely because a section was scheduled.",
+      "Ask KovaGPT for a plan that fits your school requirements and available time. Adjust the plan when you discover a gap in understanding, and preserve enough time for rest and other responsibilities."
+    ],
+    "relatedPath": "/study-assistant",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 10% -8%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 72% 17%, #2b9e9a 0%, transparent 68%), linear-gradient(195deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 68,
+    "title": "Find out what you really know",
+    "slug": "building-a-useful-practice-quiz",
+    "category": "Learning",
+    "description": "Check understanding one question at a time.",
+    "body": [
+      "A quiz is more useful when it tests the knowledge you are actually expected to learn. Give the assistant the topic list, relevant source material and expected difficulty. Ask it to avoid unrelated content.",
+      "Try answering before revealing the solution. When a response is incorrect, request an explanation of the specific mistake and a similar question to practice the corrected concept. This makes feedback part of learning rather than a simple score.",
+      "Check that questions and answers match your course materials. An assistant can generate practice material, but the teacher's instructions and verified sources determine the appropriate standard."
+    ],
+    "relatedPath": "/study-assistant",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 25% 40%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 63% 23%, #515acb 0%, transparent 68%), linear-gradient(260deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 69,
+    "title": "When an explanation finally clicks",
+    "slug": "learning-through-explanations",
+    "category": "Learning",
+    "description": "Ask for a different representation when an idea is unclear.",
+    "body": [
+      "Sometimes a definition is correct but not helpful. A concept may become easier to understand through an example, a comparison, a diagram or an explanation that connects it with something familiar.",
+      "Tell the assistant where you lost track of the reasoning. Ask it to explain that step without skipping over the assumptions. Then try applying the idea to a new example rather than simply rereading the explanation.",
+      "Different explanations can support understanding, but they can also contain mistakes. Compare them with the material you are learning and ask for clarification when a statement conflicts with your course."
+    ],
+    "relatedPath": "/study-assistant",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -17% -1%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 90% 100%, #709cdb 0%, transparent 68%), linear-gradient(170deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 70,
+    "title": "Learning with AI without losing your own voice",
+    "slug": "academic-integrity-and-ai",
+    "category": "Learning",
+    "description": "Use assistance in a way that respects course expectations.",
+    "body": [
+      "AI can support learning through explanations, practice questions, feedback and help organizing ideas. It can also make it easy to produce work without understanding the underlying material. The distinction matters in an educational setting.",
+      "Review the rules of the assignment before deciding how to use an assistant. Where independent work is required, ask for conceptual guidance rather than a completed submission. Keep track of sources and assistance if your school requires disclosure.",
+      "A useful learning workflow should leave you more able to explain the result yourself. The assistant's role is to support that understanding, not replace the effort that an assignment is intended to develop."
+    ],
+    "relatedPath": "/use-cases/students",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 20% 23%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 109% 95%, #d3c0ef 0%, transparent 68%), linear-gradient(260deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 71,
+    "title": "A new starting point for classroom preparation",
+    "slug": "helping-teachers-prepare-classroom-material",
+    "category": "Learning",
+    "description": "A starting point for material that educators can review.",
+    "body": [
+      "A teacher may need several explanations of the same concept, a set of practice questions or a lesson outline that fits a particular class period. AI can help prepare a first draft of that material.",
+      "Specify the learning objective, age group, prior knowledge and available time. Ask for examples that can be checked and for an explanation of what each activity is intended to teach. Avoid adding student records when a general example is enough.",
+      "Review every answer, question and source before using the material in a classroom. The educator remains responsible for selecting appropriate content, protecting student information and adapting the lesson to the people learning it."
+    ],
+    "relatedPath": "/use-cases/teachers",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 3% 75%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 83% 24%, #4bcf8e 0%, transparent 68%), linear-gradient(240deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 72,
+    "title": "From a destination to a realistic itinerary",
+    "slug": "planning-a-trip-with-kovagpt",
+    "category": "Guides",
+    "description": "Build an itinerary that leaves room for uncertainty.",
+    "body": [
+      "A useful itinerary starts with the destination, travel dates, interests and practical constraints. Before asking for a long list of attractions, decide how much travel time and flexibility you want each day.",
+      "Ask for nearby activities to be grouped together and for any assumptions about transport or opening times to be identified. If web search is available, request links to current official information. Leave enough time for changes rather than filling every minute.",
+      "Verify reservations, schedules, accessibility information and local requirements directly with the relevant providers. A proposed itinerary is a planning document, not proof that a reservation has been made."
+    ],
+    "relatedPath": "/use-cases/travel-and-exploration",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 30% 42%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 112% 57%, #f4ccaf 0%, transparent 68%), linear-gradient(260deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 73,
+    "title": "Cook with what you have",
+    "slug": "recipes-as-adaptable-plans",
+    "category": "Guides",
+    "description": "Use the ingredients you have and understand the substitutions.",
+    "body": [
+      "A recipe is easier to adapt when you understand the role of each ingredient. Give the assistant your available ingredients, equipment, number of servings and any dietary requirements that matter.",
+      "Ask which substitutions preserve texture and flavor and which could change the way a recipe behaves. Check measurements and cooking instructions, particularly when scaling a recipe or adapting a method you have not used before.",
+      "Food safety and allergies require independent attention. Consult reliable guidance for safe storage, cooking and handling. KovaGPT can help organize options, but it cannot inspect the condition of ingredients or guarantee that a substitution is safe for everyone."
+    ],
+    "relatedPath": "/use-cases/recipes-cooking",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 17% 79%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 88% 49%, #8f80dc 0%, transparent 68%), linear-gradient(225deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 74,
+    "title": "Make room for the work that matters",
+    "slug": "planning-a-week-of-work",
+    "category": "Guides",
+    "description": "Make a realistic plan rather than a perfect-looking list.",
+    "body": [
+      "A long task list can make a week look organized while leaving the real priorities unclear. Begin with the deadlines, fixed commitments and outcomes that matter most. Separate the tasks that can wait from the ones other work depends on.",
+      "Ask the assistant to group related work and identify realistic next steps. Include breaks and time for unexpected changes. A schedule that depends on uninterrupted attention for an entire day is unlikely to be useful.",
+      "Review the plan as the week progresses. Use the assistant to revise an existing plan rather than rebuild it after every small change. The goal is a manageable set of decisions, not a schedule that looks impressive on paper."
+    ],
+    "relatedPath": "/use-cases",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -14% 36%, #7894cf 0%, transparent 64%), radial-gradient(ellipse at 65% 89%, #385d9b 0%, transparent 68%), linear-gradient(110deg, #141f3d 0%, #344c79 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 75,
+    "title": "Your workspace, wherever you go",
+    "slug": "kovagpt-on-your-devices",
+    "category": "Product",
+    "description": "Access the same web workspace from different supported devices.",
+    "body": [
+      "KovaGPT can be opened in a supported web browser. The documented installation guidance also describes ways to add the web app to a device, allowing it to open from a dedicated shortcut or application window.",
+      "Choose the instructions that match the device and browser you actually use. A browser installation prompt is not always available; some platforms offer a manual command to add the website instead.",
+      "An installed web app is not necessarily a native application distributed through an app store. Review the available installation options on the Download page, and use the account and synchronization controls when moving between devices."
+    ],
+    "relatedPath": "/download",
+    "sourcePath": "src/routes/download.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 24% 88%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 91% 13%, #d4a7cb 0%, transparent 68%), linear-gradient(210deg, #f9ecd8 0%, #f0b4a1 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 76,
+    "title": "Make room for KovaGPT on your Mac",
+    "slug": "using-kovagpt-on-a-mac",
+    "category": "Product",
+    "description": "Create a convenient way to open the web workspace.",
+    "body": [
+      "On a Mac, the browser remains a straightforward way to use KovaGPT. Supported browsers may also offer an option to install a web app or add a website to the Dock.",
+      "The documented Download page explains the Safari Add to Dock option, along with browser installation where Chrome or Edge makes it available. Follow the instructions shown by your own browser, since the exact menu can vary by version.",
+      "An installed shortcut gives the service a convenient entry point, but does not by itself grant offline capability or a separate account. Important work still depends on the actual service and available account features."
+    ],
+    "relatedPath": "/download",
+    "sourcePath": "src/routes/download.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 0% -1%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 101% 87%, #499e9d 0%, transparent 68%), linear-gradient(195deg, #d5e8c1 0%, #7ebd9b 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 77,
+    "title": "KovaGPT in its own window on Windows",
+    "slug": "using-kovagpt-on-windows",
+    "category": "Product",
+    "description": "Keep a browser-based workspace in its own window.",
+    "body": [
+      "Windows users can visit KovaGPT through a supported browser and may be able to install its web app when the browser offers that option. A dedicated window can make a frequently used workspace easier to find.",
+      "Open the Download page and follow the Windows guidance for Chrome or Edge. If the installation option is not shown, continue using the normal browser experience rather than looking for an unverified installer.",
+      "Review sign-in and synchronization when accessing saved work from another device. Installing the web app changes how it opens, not which account capabilities or service allowances are available."
+    ],
+    "relatedPath": "/download",
+    "sourcePath": "src/routes/download.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 5% 85%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 70% 36%, #697bcf 0%, transparent 68%), linear-gradient(210deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 78,
+    "title": "KovaGPT, right from your Home Screen",
+    "slug": "using-kovagpt-on-iphone-and-ipad",
+    "category": "Product",
+    "description": "Keep the workspace within reach on a mobile device.",
+    "body": [
+      "KovaGPT's iPhone and iPad guidance describes adding the website to the Home Screen from Safari. This provides a convenient shortcut without requiring a separate app-store listing.",
+      "Open the site in Safari, use the Share menu and select Add to Home Screen when that option is available. Confirm the shortcut before opening it from the device's Home Screen. The browser interface may vary across operating-system versions.",
+      "Mobile layouts prioritize readable conversation, reachable controls and limited screen space. A shortcut does not change account permissions or guarantee that every desktop workflow is available on the device."
+    ],
+    "relatedPath": "/download",
+    "sourcePath": "src/routes/download.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -14% -11%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 92% 36%, #b897b9 0%, transparent 68%), linear-gradient(260deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 79,
+    "title": "Keep KovaGPT within reach on Android",
+    "slug": "using-kovagpt-on-android",
+    "category": "Product",
+    "description": "Open the web app from your Home Screen.",
+    "body": [
+      "The Android instructions on KovaGPT's Download page describe using Chrome to install the web app or add a shortcut to the Home Screen. The available wording and options depend on the browser and device.",
+      "Visit the website, open the browser menu and follow the install or add-to-home-screen option when it is offered. Use the new shortcut to access the workspace, or continue opening it directly in the browser.",
+      "This guidance concerns the web experience. It does not establish that a native app-store version exists or that every feature works offline. Check the currently available account controls and service status when using the application."
+    ],
+    "relatedPath": "/download",
+    "sourcePath": "src/routes/download.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -10% -18%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 62% 34%, #527e9c 0%, transparent 68%), linear-gradient(170deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 80,
+    "title": "Two themes. One familiar experience.",
+    "slug": "why-light-and-dark-themes-matter",
+    "category": "Design",
+    "description": "Keep the same experience comfortable in different settings.",
+    "body": [
+      "A theme should change the visual environment without changing the meaning of the interface. The same navigation, actions and content should remain easy to find whether a user prefers a light or dark workspace.",
+      "Color choices affect contrast, readability and the visibility of disabled, selected and focused controls. A design that simply inverts every color may make some elements harder to understand. Each theme needs its own review.",
+      "KovaGPT's public design direction supports both themes. We aim to preserve clear typography and recognizable interaction states across them, rather than treating dark mode as a decorative variation of the light interface."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 0% 67%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 95% 32%, #be9bd7 0%, transparent 68%), linear-gradient(110deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 81,
+    "title": "Small screen. Big ideas.",
+    "slug": "designing-for-smaller-screens",
+    "category": "Design",
+    "description": "Prioritize the task when space is limited.",
+    "body": [
+      "A small screen changes the amount of information that can be visible at once. It does not change the importance of readable text, reliable navigation and a clear primary action.",
+      "A useful responsive design can rearrange content, hide nonessential decorative elements and reduce unnecessary spacing while preserving the actual functionality. It should not force users to scroll sideways to find a button or read a line of text.",
+      "KovaGPT's website design approach includes desktop, tablet and phone review. The aim is to keep essential controls accessible in each layout, rather than shrink a desktop composition until it fits."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 1% 19%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 77% 82%, #e3f5c1 0%, transparent 68%), linear-gradient(110deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 82,
+    "title": "Beyond the mouse: Designing for keyboard navigation",
+    "slug": "keyboard-friendly-interfaces",
+    "category": "Design",
+    "description": "Make navigation work beyond pointer input.",
+    "body": [
+      "A control that works with a mouse is not automatically accessible to everyone. Keyboard users need a predictable order of navigation, clear labels and visible focus when moving through a page.",
+      "Interactive elements should support their expected keyboard behavior. A dialog or menu should make it clear when it is open, provide a way to close it and return focus to the appropriate control when possible.",
+      "Our design review considers keyboard operation alongside pointer and touch interaction. These practices support a more usable interface, but they are not a substitute for independent accessibility testing across assistive technologies and devices."
+    ],
+    "relatedPath": "/accessibility",
+    "sourcePath": "docs/kovagpt-complete-website-sitemap.md",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 26% 83%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 117% 34%, #f7c7aa 0%, transparent 68%), linear-gradient(210deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 83,
+    "title": "What happens when a feature isn't available?",
+    "slug": "making-unavailable-states-understandable",
+    "category": "Design",
+    "description": "A missing capability should have an explanation.",
+    "body": [
+      "An unavailable control should not leave users guessing whether they need a different plan, a different account, a permission or simply a working service. Clear wording makes these conditions easier to distinguish.",
+      "A useful unavailable state explains what is missing and, when possible, identifies a relevant alternative. If a feature depends on configuration that is not active, presenting a simulated success can create a misleading impression of what happened.",
+      "KovaGPT's design approach treats these states as part of the product, not exceptions to the design. We want an interface to communicate limitations as clearly as it communicates available actions."
+    ],
+    "relatedPath": "/features",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -16% 14%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 103% 13%, #2b9e9a 0%, transparent 68%), linear-gradient(290deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 84,
+    "title": "An error message should tell you what's next",
+    "slug": "a-useful-error-message",
+    "category": "Design",
+    "description": "Explain the problem and the next available action.",
+    "body": [
+      "An error message should help someone decide what to do next. A generic statement that something went wrong may be technically correct but leave the actual problem difficult to investigate.",
+      "When information is available, distinguish an invalid input from a missing permission, exhausted allowance or unavailable external service. Preserve useful work where possible and avoid asking someone to repeat an action without explaining why that might help.",
+      "If a problem persists, record the relevant steps and contact support with non-sensitive details. The aim of an error state is to make recovery and investigation easier, not to make an incomplete operation look successful."
+    ],
+    "relatedPath": "/help",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 23% 98%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 109% 45%, #515acb 0%, transparent 68%), linear-gradient(155deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 85,
+    "title": "The moments between asking and answering",
+    "slug": "why-a-loading-state-matters",
+    "category": "Design",
+    "description": "Make an unfinished operation feel predictable.",
+    "body": [
+      "A loading state tells a person that work has begun but has not finished. It is useful only when it accurately reflects the operation and does not imply progress that has not been observed.",
+      "Different tasks need different feedback. Opening a page may require a short transition, while a longer operation may need clearer status or a way to cancel. The controls shown should reflect what is actually available during that state.",
+      "A finished result should replace the loading state only when it can be displayed or verified. Our design direction favors honest feedback and a stable layout over elaborate animation that distracts from the work."
+    ],
+    "relatedPath": "/overview",
+    "sourcePath": "docs/kovagpt-complete-website-sitemap.md",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 35% 15%, #d7e5fb 0%, transparent 64%), radial-gradient(ellipse at 89% 61%, #709cdb 0%, transparent 68%), linear-gradient(110deg, #c8ecfa 0%, #83c8f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 86,
+    "title": "What's really new? Reading release notes",
+    "slug": "how-to-read-kovagpt-release-notes",
+    "category": "Company",
+    "description": "Distinguish a published release from a proposed change.",
+    "body": [
+      "Release notes are valuable when they explain what changed, when it changed and who can use it. A development proposal, an open pull request and a completed public deployment are different stages.",
+      "When reading an update, look for scope and availability. A change may improve part of an interface without altering account permissions, billing or the underlying service. A preview may be limited to particular circumstances.",
+      "KovaGPT's changelog is intended to record public updates. We aim to use dated entries for verified releases and clear descriptions for development work, rather than assign publication dates to features that have not been confirmed as released."
+    ],
+    "relatedPath": "/changelog",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 30% -8%, #f7edc6 0%, transparent 64%), radial-gradient(ellipse at 79% 34%, #d3c0ef 0%, transparent 68%), linear-gradient(260deg, #f7db92 0%, #f6ab93 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 87,
+    "title": "Is KovaGPT working? Understanding the status page",
+    "slug": "understanding-the-status-page",
+    "category": "Product",
+    "description": "Service liveness is not the same as universal feature availability.",
+    "body": [
+      "A status page can help identify whether a service is responding, but a successful application health check does not establish that every external dependency or account feature is functioning.",
+      "When experiencing a problem, check whether it affects the entire application or a particular operation, such as search, sign-in or image generation. A useful report describes the affected feature and the approximate time of the issue.",
+      "The current KovaGPT status design is based on application liveness. It should not be treated as a comprehensive measurement of every provider or as a source of invented incident history. Consult support for problems that the status information does not explain."
+    ],
+    "relatedPath": "/status",
+    "sourcePath": "docs/kovagpt-complete-website-sitemap.md",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 5% 2%, #d7f5ca 0%, transparent 64%), radial-gradient(ellipse at 78% 8%, #4bcf8e 0%, transparent 68%), linear-gradient(290deg, #8de6c5 0%, #3bc2d9 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 88,
+    "title": "Free: A place to begin",
+    "slug": "understanding-the-free-plan",
+    "category": "Product",
+    "description": "An entry point with defined allowances.",
+    "body": [
+      "The Free plan is intended to provide access to the core assistant experience within published limits. The documented effort menu includes Lite and Medium, giving people a choice between concise answers and more deliberate work.",
+      "Use the plan details and usage controls to understand the allowances available to your account. Features such as search and image generation also depend on configured service availability. A feature listed on a plan page is not a guarantee that it will succeed at every moment.",
+      "For an occasional user, the most relevant question is whether the available limits fit the tasks they need to complete. Review the current plan comparison rather than assuming an upgrade is necessary."
+    ],
+    "relatedPath": "/pricing",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 23% 85%, #d5dff7 0%, transparent 64%), radial-gradient(ellipse at 118% 41%, #f4ccaf 0%, transparent 68%), linear-gradient(210deg, #e7bde5 0%, #ada7f7 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 89,
+    "title": "Plus: More room for your ideas",
+    "slug": "what-plus-is-designed-for",
+    "category": "Product",
+    "description": "Additional capacity and more response-effort choices.",
+    "body": [
+      "Plus extends the published individual plan experience with higher allowances and additional reasoning settings. The source-defined effort menu includes High, Extra High and Max alongside Lite and Medium.",
+      "These options can be useful when a person regularly works on longer drafts, more demanding questions or tasks that benefit from extra context and careful review. Choosing a higher effort level remains a task-specific decision.",
+      "Plan features and limits should be checked against the current pricing and account usage pages. A subscription does not remove the need for available service configuration or make AI-generated results automatically accurate."
+    ],
+    "relatedPath": "/pricing",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 14% -5%, #cae6fb 0%, transparent 64%), radial-gradient(ellipse at 89% 40%, #8f80dc 0%, transparent 68%), linear-gradient(155deg, #8ac4e6 0%, #6699e8 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 90,
+    "title": "Pro: For the work that asks more of you",
+    "slug": "what-pro-is-designed-for",
+    "category": "Product",
+    "description": "A plan for more demanding individual workflows.",
+    "body": [
+      "Pro is the highest named individual tier in the documented plan catalog. It includes the Ultra effort option in addition to the other published reasoning levels and provides expanded dynamic usage allowances.",
+      "A person considering a higher tier should evaluate their actual workload: how often they reach a limit, which effort options they need and what kinds of work the assistant helps them complete. More capacity is valuable only when it serves those requirements.",
+      "Review the current pricing, usage and subscription controls before making a decision. Plan allowances and runtime availability remain distinct, and a higher tier should not be interpreted as unrestricted access to every possible tool."
+    ],
+    "relatedPath": "/pricing",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 0% 40%, #7894cf 0%, transparent 64%), radial-gradient(ellipse at 108% 33%, #385d9b 0%, transparent 68%), linear-gradient(260deg, #141f3d 0%, #344c79 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 91,
+    "title": "Why even AI needs usage limits",
+    "slug": "why-usage-limits-exist",
+    "category": "Product",
+    "description": "Make capacity and account allowances understandable.",
+    "body": [
+      "AI services require computing resources, and different tasks can have different resource requirements. Usage limits help define the capacity available to a plan and provide a way to manage access to those resources.",
+      "KovaGPT's source-defined usage policies distinguish several allowances and time windows. The practical effect may depend on the selected task, model and account configuration. Check the usage interface for the applicable limit and reset information.",
+      "A useful limit message should describe which allowance has been reached and what options remain. Users should not need to infer a reset time from a vague error or assume that a more expensive plan removes every restriction."
+    ],
+    "relatedPath": "/pricing",
+    "sourcePath": "src/lib/plan-usage-policy.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -11% 96%, #fbf6e9 0%, transparent 64%), radial-gradient(ellipse at 90% 105%, #d4a7cb 0%, transparent 68%), linear-gradient(290deg, #f9ecd8 0%, #f0b4a1 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 92,
+    "title": "Which KovaGPT plan fits your work?",
+    "slug": "reading-the-plan-comparison",
+    "category": "Guides",
+    "description": "Compare the features you use rather than the largest feature count.",
+    "body": [
+      "A plan comparison is easier to understand when it begins with your actual needs. Decide whether your work depends on additional reasoning levels, file allowances, image tools or ongoing project organization.",
+      "Look for the limits and account requirements attached to each relevant feature. An advertised capability may also depend on external service availability. Compare the current pricing and subscription terms instead of relying on an older screenshot.",
+      "The right plan is the one that fits the workflow and budget. Review cancellation and billing information before subscribing, and use the account's usage controls to evaluate whether an existing plan is meeting your needs."
+    ],
+    "relatedPath": "/pricing",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 24% 100%, #b4dfc5 0%, transparent 64%), radial-gradient(ellipse at 85% 107%, #499e9d 0%, transparent 68%), linear-gradient(240deg, #d5e8c1 0%, #7ebd9b 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 93,
+    "title": "From typing to talking: Understanding voice",
+    "slug": "voice-and-text-in-the-workspace",
+    "category": "Product",
+    "description": "Understand the different ways speech can support a conversation.",
+    "body": [
+      "Speech input can make a conversation more convenient when typing is difficult or when an idea is easier to express aloud. Speech output can offer another way to review an answer. These are distinct from holding a continuous voice conversation.",
+      "The documented voice capability depends on configured access, browser permissions and remaining allowance. Review the microphone permission and any transcript before submitting it. Do not assume a visible information page establishes that a voice service is currently active.",
+      "If the necessary control is unavailable, use the text interface. The choice of input method should support the task without obscuring how the information is captured or processed."
+    ],
+    "relatedPath": "/features/voice",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 12% 76%, #ebd6f1 0%, transparent 64%), radial-gradient(ellipse at 76% 95%, #697bcf 0%, transparent 68%), linear-gradient(195deg, #c9c6ed 0%, #949be3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 94,
+    "title": "What makes a Cloud Browser different?",
+    "slug": "what-a-cloud-browser-does",
+    "category": "Product",
+    "description": "A browser session differs from a list of search results.",
+    "body": [
+      "Web search retrieves sources for a question. A browser session, when supported, can interact with a website's interface and may be useful when a task involves navigating several screens.",
+      "Define the destination, the actions that are permitted and the information the task needs. Keep authentication inside the appropriate service interface. Review consequential actions before allowing them and verify results directly at the destination.",
+      "Cloud-browser capabilities depend on supported runtime access, permissions and deployment. An illustrative demonstration does not establish that a real session is available, and a progress message is not proof that a website action has completed."
+    ],
+    "relatedPath": "/features/cloud-browser",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 22% 43%, #f5ead5 0%, transparent 64%), radial-gradient(ellipse at 72% 27%, #b897b9 0%, transparent 68%), linear-gradient(125deg, #eddcb6 0%, #e1b976 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 95,
+    "title": "Give an agent a goal, not an unlimited pass",
+    "slug": "giving-an-agent-a-clear-assignment",
+    "category": "Guides",
+    "description": "Define the goal and boundaries before delegating work.",
+    "body": [
+      "A multi-step assignment needs more than a broad instruction to get something done. Describe the final result, the permitted sources, the limits on external changes and the conditions that should cause the work to stop.",
+      "For example, an assignment to investigate a software issue can specify the repository, the failing behavior, the tests that must pass and whether any changes may be pushed. A well-scoped task gives both the assistant and the reviewer a clear definition of completion.",
+      "Agent execution depends on available infrastructure and account permissions. Inspect actual results and confirmations before treating delegated work as complete, especially when it changes information outside the conversation."
+    ],
+    "relatedPath": "/features/agents",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -15% 65%, #c0e3e4 0%, transparent 64%), radial-gradient(ellipse at 114% 11%, #527e9c 0%, transparent 68%), linear-gradient(195deg, #b3dbe4 0%, #5d9fbd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 96,
+    "title": "What happens to your work across devices?",
+    "slug": "what-synchronization-can-and-cannot-do",
+    "category": "Product",
+    "description": "Keep account-backed work and device-local changes distinct.",
+    "body": [
+      "Synchronization can help make ordinary saved work available across devices when the relevant account service is operating. A device may still hold changes that have not been acknowledged by that service, particularly when connectivity is interrupted.",
+      "Before switching devices, confirm that important work appears in the intended account and that any relevant file has been saved or exported. Keep a separate copy of irreplaceable information.",
+      "The documented KovaGPT history capability distinguishes account-backed ordinary conversations from device-local edits and Temporary Chat. It does not guarantee that every local draft has already been transferred to another device."
+    ],
+    "relatedPath": "/features/library",
+    "sourcePath": "src/lib/capability-registry.ts",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 23% 88%, #f3e8ee 0%, transparent 64%), radial-gradient(ellipse at 80% 45%, #be9bd7 0%, transparent 68%), linear-gradient(290deg, #f6d9dc 0%, #e8aacd 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 97,
+    "title": "Know when to start a new conversation",
+    "slug": "keeping-a-conversation-focused",
+    "category": "Guides",
+    "description": "Start over when the context no longer serves the task.",
+    "body": [
+      "A conversation can become less useful as unrelated questions and old instructions accumulate. If the task has changed, a new chat with a concise statement of the relevant context may be clearer than another long follow-up.",
+      "For continuing work, summarize the decisions that remain valid and link or attach the material the next step requires. Separate facts from preferences and unresolved questions. This makes it easier to see where a response is making an assumption.",
+      "Projects can help organize related conversations, while a separate chat can preserve a narrower focus. Neither is a promise of unlimited context. Keep important requirements in a form you can inspect and reuse."
+    ],
+    "relatedPath": "/features/chat",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 28% 71%, #f1f9ea 0%, transparent 64%), radial-gradient(ellipse at 86% 92%, #e3f5c1 0%, transparent 68%), linear-gradient(110deg, #d2f7fa 0%, #b4b5f0 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 98,
+    "title": "How to get a more useful answer from Support",
+    "slug": "preparing-a-support-request",
+    "category": "Guides",
+    "description": "Give support enough information to understand a problem.",
+    "body": [
+      "A good support request describes a specific issue rather than an entire history of unrelated difficulties. Include the page or feature, the expected behavior, what actually happened and the steps that reproduce it.",
+      "Mention the device, browser and relevant theme or account state if those details change the problem. Attach a screenshot only when it helps explain the issue, and remove credentials, personal records and unrelated conversation content.",
+      "Check the Help Center for guidance that may resolve the issue. If you still need assistance, use the available support contact and retain any reference information. A support request is a starting point for investigation, not a guaranteed resolution time."
+    ],
+    "relatedPath": "/contact-support",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at 32% 32%, #f8e4db 0%, transparent 64%), radial-gradient(ellipse at 113% 46%, #f7c7aa 0%, transparent 68%), linear-gradient(240deg, #eecbe8 0%, #9ba8ec 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 99,
+    "title": "The best help is the help you can find",
+    "slug": "building-a-useful-help-center",
+    "category": "Company",
+    "description": "Put answers where people can find them.",
+    "body": [
+      "A help center should support people at the moment they need guidance. Common questions should have clear titles, direct answers and links to relevant controls instead of requiring readers to navigate a long marketing explanation.",
+      "Useful documentation distinguishes ordinary instructions from troubleshooting, eligibility requirements and limitations. It should also make clear when a user needs to contact support rather than repeat a step that has already failed.",
+      "KovaGPT's help routes are intended to organize product guidance around these needs. As the product changes, documentation needs to remain consistent with the actual interface and supported behavior."
+    ],
+    "relatedPath": "/help",
+    "sourcePath": "src/lib/public-website-catalog.mjs",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -4% 66%, #bce6db 0%, transparent 64%), radial-gradient(ellipse at 77% 87%, #2b9e9a 0%, transparent 68%), linear-gradient(170deg, #b7efd7 0%, #5eccc3 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  },
+  {
+    "id": 100,
+    "title": "What we promise, and what we can prove",
+    "slug": "transparency-in-product-descriptions",
+    "category": "Company",
+    "description": "Describe what people can actually verify.",
+    "body": [
+      "A product description should answer a practical question: what can someone use, under what conditions, and what should they expect? Broad claims can be less helpful than a precise explanation of a supported workflow.",
+      "For AI products, it is especially important to distinguish a model label, a design preview, a configured feature and a measured result. These describe different kinds of evidence. A polished demonstration should not be mistaken for verification of a production service.",
+      "KovaGPT's public information aims to make capabilities and limitations clear. We will continue to treat accuracy, meaningful permissions and human review as part of the product experience, rather than separate concerns."
+    ],
+    "relatedPath": "/trust",
+    "sourcePath": "src/components/public/AboutPage.tsx",
+    "publishedAt": null,
+    "cover": "radial-gradient(ellipse at -10% 87%, #f3cef8 0%, transparent 64%), radial-gradient(ellipse at 99% 75%, #515acb 0%, transparent 68%), linear-gradient(290deg, #c3baf5 0%, #8272ed 100%)",
+    "coverStatus": "approved",
+    "status": "draft"
+  }
+]

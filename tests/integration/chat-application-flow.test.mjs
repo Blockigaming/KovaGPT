@@ -2,7 +2,12 @@ import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
 } from "../../src/lib/chat-browser-policy.mjs";
-import { browserAddressReply, chatRequestHeaders } from "../../src/lib/chat-summary-snapshot.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
 import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -799,6 +804,8 @@ function composer(f) {
         chatResponseError,
         cloudBrowserErrorKind,
         browserAddressReply,
+        createHomeChatStreamReceiver,
+        homeChatFailureMessage,
         consumeChatSse,
         completedChatReply,
         chatRequestHeaders,

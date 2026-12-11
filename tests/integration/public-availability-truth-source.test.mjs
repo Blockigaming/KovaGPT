@@ -47,7 +47,7 @@ test("external assistant and developer surfaces do not publish unfinished integr
 test("draft review pages cannot be returned through the generic public route", () => {
   const route = read("src/routes/$slug.tsx");
   const reviewGuard = route.indexOf("if (item?.review) throw notFound()");
-  const publicReturn = route.indexOf('if (item) return { kind: "page" as const, item,');
+  const publicReturn = route.indexOf('return { kind: "page" as const, item, related:');
 
   assert.ok(reviewGuard >= 0, "review content must have an explicit not-found guard");
   assert.ok(
@@ -97,7 +97,7 @@ test("install metadata is complete and support identity is consistent", () => {
   assert.doesNotMatch(help, /Settings → Subscription/);
 });
 
-test("enterprise inquiry form is labeled and describes the email handoff truthfully", () => {
+test("enterprise inquiry form is labeled and describes direct submission truthfully", () => {
   const dialog = read("src/components/EnterpriseContactDialog.tsx");
   const submit = dialog.slice(dialog.indexOf("const submit"), dialog.indexOf("return ("));
 
@@ -111,12 +111,12 @@ test("enterprise inquiry form is labeled and describes the email handoff truthfu
     assert.match(dialog, new RegExp(`htmlFor="${id}"`));
     assert.match(dialog, new RegExp(`id="${id}"`));
   }
-  assert.match(dialog, /Nothing is sent until you review/);
-  assert.match(dialog, /Nothing has been sent by KovaGPT/);
+  assert.match(dialog, /This does not start a subscription or charge you/);
+  assert.match(dialog, /accepted for delivery/);
   assert.match(dialog, /grid-cols-1.*sm:grid-cols-2/);
-  assert.match(
-    dialog,
-    /useEffect\(\(\) => \{\s*if \(!open\) setMailDraftOpened\(false\);\s*\}, \[open\]\)/u,
-  );
+  assert.match(dialog, /"\/api\/public\/help-submit"/);
+  assert.match(dialog, /variant: "enterprise"/);
+  assert.match(dialog, /inFlight\.current/);
+  assert.doesNotMatch(dialog, /mailto:|window\.location\.href\s*=/);
   assert.doesNotMatch(submit, /onOpenChange\(false\)/);
 });

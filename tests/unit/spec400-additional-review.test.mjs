@@ -13,26 +13,25 @@ const selectComponents = Object.fromEntries(
     name,
   ]),
 );
-const familySurface = loadUiModule("src/components/public/ReviewFamilySurface.tsx", {
-  "@tanstack/react-router": { Link: "Link" },
-  "lucide-react": voiceIcons,
-  "@/components/ui/select": selectComponents,
-});
+const loadFamilySurface = (react, globals = {}) =>
+  loadUiModule(
+    "src/components/public/ReviewFamilySurface.tsx",
+    {
+      react,
+      "@/components/EnterpriseContactDialog": { EnterpriseContactDialog: "enterprise-dialog" },
+      "@tanstack/react-router": { Link: "Link" },
+      "lucide-react": voiceIcons,
+      "@/components/ui/select": selectComponents,
+    },
+    globals,
+  );
+const familyHooks = createHookHarness();
+const familySurface = loadFamilySurface(familyHooks.react);
 const registry = loadUiModule("src/lib/review-page-content.ts", {});
 const button = (tree, label) => elements(tree, (n) => n.type === "button" && text(n) === label)[0];
 function harness(slug, principal = "owner-a", saved = new Map(), globals = {}) {
   const hooks = createHookHarness();
-  const surface = Object.keys(globals).length
-    ? loadUiModule(
-        "src/components/public/ReviewFamilySurface.tsx",
-        {
-          "@tanstack/react-router": { Link: "Link" },
-          "lucide-react": voiceIcons,
-          "@/components/ui/select": selectComponents,
-        },
-        globals,
-      )
-    : familySurface;
+  const surface = loadFamilySurface(hooks.react, globals);
   const module = loadUiModule(
     "src/components/public/ReviewWorkspace.tsx",
     {
@@ -208,8 +207,24 @@ test("review runtime has no service calls, recording, billing or fake shared lin
   );
   assert.match(source, /serviceConnected:false|serviceConnected: false/);
   const css = readFileSync("src/components/public/spec400-public.css", "utf8");
-  assert.doesNotMatch(css, /#(?:[a-fA-F0-9]{3,8})\b/);
   const sheet = postcss.parse(css);
+  const editorialColors = [];
+  sheet.walkDecls((declaration) => {
+    const colors = declaration.value.match(/#(?:[a-fA-F0-9]{3,8})\b/g);
+    if (!colors) return;
+    assert.match(declaration.parent.selector, /^\[data-public-shell\]\s+\.public-overview\b/);
+    editorialColors.push(...colors);
+  });
+  assert.deepEqual(editorialColors, [
+    "#6c92d9",
+    "#68ac99",
+    "#c7a077",
+    "#867ac7",
+    "#c4d8e7",
+    "#5279ae",
+    "#d69b66",
+    "#739a8b",
+  ]);
   const headingSelector = "[data-public-shell] :is(main h1, .public-hero h1, .legal-hero h1)";
   const heading = sheet.nodes.find(
     (node) => node.type === "rule" && node.selector === headingSelector,
@@ -277,11 +292,11 @@ test("all local review configurations resolve through the existing detail loader
       PUBLICATION_BY_KEY: new Map(),
     },
     "@/components/public/PublicSite": { PublicDetailPageView: "Detail", PublicPageView: "Page" },
-    "@/lib/public-website-catalog.mjs": { PUBLIC_WEBSITE_PAGE_BY_PATH: new Map() },
-    "@/components/public/PublicWebsiteArticle": {
-      PublicWebsiteArticle: "Website",
-      websitePageHead: () => ({}),
-    },
+    "@/components/public/AcademyCover": { AcademyCover: "AcademyCover" },
+    "@/components/public/EditorialArchive": { EditorialArticle: "EditorialArticle" },
+    "@/lib/public-website-paths.mjs": { loadPublicWebsitePage: async () => undefined },
+    "@/components/public/PublicWebsiteArticle": { PublicWebsiteArticle: "Website" },
+    "@/lib/public-website-head": { websitePageHead: () => ({}) },
     "@/components/public/ReviewWorkspace": { ReviewWorkspace: "Review" },
     "@/lib/review-page-content": registry,
     "@/lib/seo-policy.mjs": { isPublicIndexableRoute: () => false },
@@ -436,19 +451,21 @@ test("assistant notifications show only their actual service state", () => {
 test("removing a local media reference clears and focuses its chooser without changing instructions", () => {
   const calls = [];
   const input = { value: "reference.png", focus: () => calls.push("focus") };
-  const tree = familySurface.ReviewFamilySurface({
-    page: registry.REVIEW_PAGE_BY_SLUG.get("media-photo-edit"),
-    draft: { ratio: "1:1", notes: "Keep the composition" },
-    update: () => {
-      throw Error("Instructions must remain unchanged");
-    },
-    reference: { name: "reference.png", url: "blob:local-fixture" },
-    referenceInputRef: { current: input },
-    setReference: (value) => calls.push(value),
-    setStatus: (value) => calls.push(value),
-    call: "idle",
-    setCall: () => {},
-  });
+  const tree = familyHooks.render(() =>
+    familySurface.ReviewFamilySurface({
+      page: registry.REVIEW_PAGE_BY_SLUG.get("media-photo-edit"),
+      draft: { ratio: "1:1", notes: "Keep the composition" },
+      update: () => {
+        throw Error("Instructions must remain unchanged");
+      },
+      reference: { name: "reference.png", url: "blob:local-fixture" },
+      referenceInputRef: { current: input },
+      setReference: (value) => calls.push(value),
+      setStatus: (value) => calls.push(value),
+      call: "idle",
+      setCall: () => {},
+    }),
+  );
   button(tree, "Remove local reference").props.onClick({
     currentTarget: { closest: () => ({ querySelector: () => input }) },
   });

@@ -8,6 +8,12 @@ on:
       - "src/components/auth/AuthDialog.tsx"
       - "src/lib/public-website-catalog*"
       - "tests/e2e/public-website-approval.spec.ts"
+      - "tests/e2e/public-page-sizing.spec.ts"
+      - "tests/e2e/public-try-launch.spec.ts"
+      - "src/routes/modes.tsx"
+      - "src/routes/index.tsx"
+      - "src/lib/public-model-launch.*"
+      - "src/lib/principal-browser-storage.mjs"
       - "playwright.public-website.config.ts"
       - "playwright.public-website-regression.config.ts"
       - ".github/workflows/public-website-preview.yml"
@@ -19,7 +25,7 @@ concurrency:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
@@ -43,6 +49,7 @@ jobs:
           name: public-website-evidence-${{ github.event.pull_request.head.sha }}
           path: |
             artifacts/public-website
+            artifacts/public-page-sizing
             public-website-report
             public-website-regression-report
             test-results

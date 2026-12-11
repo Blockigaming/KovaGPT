@@ -1,3 +1,4 @@
+import "./privacy.css";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalDoc, LegalDocEndnote, LegalDocHero } from "@/components/public/LegalDoc";
 import type { LegalDocSection } from "@/components/public/LegalDoc";
@@ -36,22 +37,35 @@ export const Route = createFileRoute("/terms")({
       { name: "twitter:card", content: "summary" },
       { property: "og:url", content: "https://kovagpt.com/terms" },
     ],
-    links: [{ rel: "canonical", href: "https://kovagpt.com/terms" }],
+    links: [
+      { rel: "canonical", href: "https://kovagpt.com/terms" },
+      {
+        rel: "preload",
+        href: "/fonts/dm-sans-variable.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+    ],
   }),
   component: TermsPage,
 });
 
 function TermsPage() {
   return (
-    <PublicShell>
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+    <PublicShell fullWidthHeader decorativeMotion={false}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="kova-privacy-page min-w-0 flex-1 [overflow-wrap:anywhere]"
+      >
         <LegalDocHero
           eyebrow="KovaGPT legal"
           title="Terms of Service"
           meta="Last updated: November 5, 2026"
           description="By using KovaGPT, you agree to use the service responsibly and follow these terms."
         />
-        <LegalDoc sections={SECTIONS}>
+        <LegalDoc sections={SECTIONS} trackSectionOnScroll={true}>
           <section id="use" data-legal-section className="legal-section">
             <h2>Use of KovaGPT</h2>
             <p>
@@ -125,6 +139,14 @@ function TermsPage() {
               can cancel using the Stripe billing portal from your account settings; canceling stops
               future renewals but your current plan may remain active until the end of the billing
               period.
+            </p>
+            <p>
+              If an Enterprise agreement includes monthly API credits, the agreed allocation is
+              between $100 and $10,000 per paid monthly billing period, as stated in the agreement.
+              Unused included API credits expire at the end of that billing period and do not roll
+              over. They are not cash balances and cannot be transferred or exchanged for cash. No
+              included credits are granted solely by requesting a subscription or a quote. Purchased
+              credits and any rights required by applicable law are governed separately.
             </p>
           </section>
 
