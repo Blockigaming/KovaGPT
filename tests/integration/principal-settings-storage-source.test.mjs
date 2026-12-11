@@ -19,9 +19,7 @@ test("settings wait for an authenticated principal and never render stale accoun
     home.indexOf("const loaded = loadSettings(userKey, { migrateLegacyGuest:"),
   );
   assert.match(principalReset, /setPublicModelLaunch\(null\)/);
-  const unresolved = principalReset.match(
-    /if \(!isLoaded\) \{([\s\S]*?)\n\s*return;\n\s*\}/,
-  )?.[1];
+  const unresolved = principalReset.match(/if \(!isLoaded\) \{([\s\S]*?)\n\s*return;\n\s*\}/)?.[1];
   assert.ok(unresolved, "unresolved auth must return before loading account data");
   assert.match(unresolved, /setInitializedPrincipal\(null\)/);
   assert.match(unresolved, /setConversationState\(\{ principal: null, items: \[\] \}\)/);
