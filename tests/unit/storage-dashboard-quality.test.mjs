@@ -132,6 +132,13 @@ function storageServer({
     "src/lib/billing-entitlement.server.ts",
     {
       "@/lib/supabase-loose": { loose: (client) => client },
+      "@/lib/apple-store.server": {
+        refreshAppleEntitlements: async (client, userId) => {
+          assert.equal(client, admin);
+          assert.equal(userId, "current-owner");
+          // There are no Apple subscriptions to refresh in these storage cases.
+        },
+      },
     },
     { AbortSignal },
   );

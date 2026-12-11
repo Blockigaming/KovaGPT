@@ -124,6 +124,7 @@ function fixture(pathname = "/features") {
       "lucide-react": { Menu: "Menu", X: "X" },
       "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
       "@/components/PublicFooter": { PublicFooter: "PublicFooter" },
+      "@/hooks/use-ios-app": { useIOSApp: () => false },
       "@/lib/drawer-navigation-focus": {
         requestDrawerNavigationFocus: (request) => {
           requests.push(request);

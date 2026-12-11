@@ -57,6 +57,12 @@ async function checkout({
     AbortSignal,
     URL,
     supabaseAdmin: {},
+    appleStoreSubscriptionSummary: async (admin, userId) => {
+      assert.equal(admin, context.supabaseAdmin);
+      assert.equal(userId, "fixtureUser");
+      // These fixtures exercise Stripe authority without an Apple subscription.
+      return null;
+    },
     loose: (client) => client,
     BILLING_ENV,
     resolveBillingPlan,

@@ -23,6 +23,7 @@ function fixture(initialPath = "/features") {
     },
     "lucide-react": { Menu: "Menu", X: "X" },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
+    "@/hooks/use-ios-app": { useIOSApp: () => false },
     "@/lib/drawer-navigation-focus": { requestDrawerNavigationFocus: () => true },
   };
   const { PublicFooter } = loadUiModule("src/components/PublicFooter.tsx", dependencies);
