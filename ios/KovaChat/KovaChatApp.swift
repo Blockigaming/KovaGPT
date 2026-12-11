@@ -54,12 +54,49 @@ private struct KovaChatWindow: View {
     @State private var unlocked = !UserDefaults.standard.bool(forKey: "kova.device-lock")
     @State private var verifying = false
     @State private var error: String?
+    @State private var navigationState: KovaNavigationState = .loading
+    @State private var retryID: UUID?
 
     var body: some View {
         ZStack {
-            KovaChatWebView(request: request, unlocked: unlocked, changeLock: changeLock)
-                .accessibilityHidden(!unlocked)
-                .opacity(unlocked && scenePhase == .active ? 1 : 0)
+            KovaChatWebView(
+                request: request, unlocked: unlocked, retryID: retryID,
+                changeLock: changeLock, reportNavigation: { navigationState = $0 }
+            )
+                .accessibilityHidden(!unlocked || scenePhase != .active || navigationState != .ready)
+                .opacity(unlocked && scenePhase == .active && navigationState == .ready ? 1 : 0)
+                .allowsHitTesting(unlocked && scenePhase == .active && navigationState == .ready)
+            if unlocked && scenePhase == .active {
+                switch navigationState {
+                case .loading:
+                    ProgressView("Opening KovaGPT…")
+                        .padding(24)
+                case .ready:
+                    EmptyView()
+                case .failed(let issue):
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Image(systemName: issue == .offline ? "wifi.slash" : "arrow.clockwise")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            Text(issue.title)
+                                .font(.title2.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text(issue.message)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                            Button("Try again") { retryID = UUID() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                        }
+                        .frame(maxWidth: 420)
+                        .padding(24)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .defaultScrollAnchor(.center)
+                }
+            }
             if !unlocked && scenePhase == .active {
                 VStack(spacing: 20) {
                     Image(systemName: "lock").font(.largeTitle).accessibilityHidden(true)

@@ -29,3 +29,35 @@ for path in fixtures["deny"] ?? [] {
     precondition(!KovaDestination.isAssistantDestination(URL(string: "https://kovagpt.com" + path)), "Expected website-only route: " + path)
 }
 precondition(!KovaDestination.isAssistantDestination(URL(string: "https://untrusted.example/projects")))
+
+func recover(_ value: String, method: String? = "GET") -> URL {
+    KovaDestination.recoveryURL(for: URL(string: value), method: method)
+}
+precondition(recover("https://kovagpt.com/images?private=value#fragment").absoluteString == "https://kovagpt.com/images")
+precondition(recover("https://kovagpt.com/projects/example/chat/123?draft=secret").absoluteString == "https://kovagpt.com/projects/example/chat/123")
+for unsafe in [
+    "https://kovagpt.com/api/auth/google/exchange?handoff=one-use",
+    "https://kovagpt.com/~oauth/callback?code=one-use",
+    "https://kovagpt.com/share/private-token",
+    "https://kovagpt.com/subscribe?plan=plus",
+    "https://kovagpt.com/reset-password?token=secret",
+    "https://kovagpt.com/api/private-files/private-token",
+    "https://evil.invalid/images"
+] {
+    precondition(recover(unsafe) == KovaDestination.chat.url)
+}
+precondition(recover("https://kovagpt.com/projects/example", method: "POST") == KovaDestination.chat.url)
+precondition(recover("https://kovagpt.com/images", method: nil) == KovaDestination.chat.url)
+precondition(KovaDestination.recoveryURL(for: nil) == KovaDestination.chat.url)
+for code in [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorDataNotAllowed] {
+    precondition(KovaNavigationIssue.from(NSError(domain: NSURLErrorDomain, code: code)) == .offline)
+}
+precondition(KovaNavigationIssue.from(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)) == nil)
+precondition(KovaNavigationIssue.from(NSError(domain: "WebKitErrorDomain", code: 102)) == nil)
+precondition(KovaNavigationIssue.from(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)) == .unavailable)
+for status in [500, 502, 503, 504, 599] {
+    precondition(KovaNavigationIssue.fromHTTPStatus(status) == .unavailable)
+}
+for status in [200, 302, 401, 403, 404, 429] {
+    precondition(KovaNavigationIssue.fromHTTPStatus(status) == nil)
+}

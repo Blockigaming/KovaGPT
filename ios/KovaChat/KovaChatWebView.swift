@@ -7,9 +7,15 @@ import WebKit
 struct KovaChatWebView: UIViewRepresentable {
     let request: KovaLaunch.Request
     let unlocked: Bool
+    let retryID: UUID?
     let changeLock: () -> Void
+    let reportNavigation: (KovaNavigationState) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(changeLock: changeLock) }
+    func makeCoordinator() -> Coordinator {
+        let coordinator = Coordinator(changeLock: changeLock)
+        coordinator.reportNavigation = reportNavigation
+        return coordinator
+    }
 
     func makeUIView(context: Context) -> WKWebView { Self.makeWebView(coordinator: context.coordinator) }
 
@@ -38,6 +44,7 @@ struct KovaChatWebView: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.changeLock = changeLock
+        coordinator.reportNavigation = reportNavigation
         if !unlocked && coordinator.unlocked {
             coordinator.cancelDictation()
             coordinator.endBackgroundReply()
@@ -45,12 +52,19 @@ struct KovaChatWebView: UIViewRepresentable {
             coordinator.signal("kova-native-audio-interruption")
         }
         coordinator.unlocked = unlocked
-        guard unlocked, coordinator.request != request.id else { return }
-        coordinator.request = request.id
-        if request.destination == .voice, KovaDestination.isTrusted(web.url), web.url?.path == "/" {
-            coordinator.signal("kova-native-open-voice")
-        } else {
-            web.load(URLRequest(url: request.exchangeURL ?? request.destination.url))
+        guard unlocked else { return }
+        if coordinator.request != request.id {
+            coordinator.request = request.id
+            coordinator.retryID = retryID
+            if request.destination == .voice, coordinator.isPageReady,
+               KovaDestination.isTrusted(web.url), web.url?.path == "/" {
+                coordinator.signal("kova-native-open-voice")
+            } else {
+                coordinator.openPage(request.exchangeURL ?? request.destination.url, in: web)
+            }
+        } else if coordinator.retryID != retryID {
+            coordinator.retryID = retryID
+            coordinator.retryPage(in: web)
         }
     }
 
@@ -65,6 +79,12 @@ struct KovaChatWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler,
         WKScriptMessageHandlerWithReply, AVAudioPlayerDelegate, AVAudioRecorderDelegate, ASWebAuthenticationPresentationContextProviding {
         var request: UUID?
+        var retryID: UUID?
+        var reportNavigation: ((KovaNavigationState) -> Void)?
+        private var navigationState: KovaNavigationState = .loading
+        private var activeNavigation: WKNavigation?
+        private var recoveryURL = KovaDestination.chat.url
+        var isPageReady: Bool { navigationState == .ready }
         var unlocked = false
         var carPlay = false
         var onCarPlayState: ((String) -> Void)?
@@ -233,14 +253,61 @@ struct KovaChatWebView: UIViewRepresentable {
             )
         }
 
+        private func report(_ state: KovaNavigationState) {
+            navigationState = state
+            if !carPlay { reportNavigation?(state) }
+        }
+
+        func openPage(_ url: URL, in web: WKWebView) {
+            recoveryURL = KovaDestination.recoveryURL(for: url)
+            activeNavigation = nil
+            if web.load(URLRequest(url: url)) == nil {
+                Task { @MainActor [weak self] in self?.report(.failed(.unavailable)) }
+            }
+        }
+
+        func retryPage(in web: WKWebView) {
+            guard unlocked, !carPlay else { return }
+            // A fresh GET deliberately discards any one-time auth or form payload.
+            openPage(recoveryURL, in: web)
+        }
+
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
             applyDynamicType()
+            guard let navigation, navigation === activeNavigation else { return }
+            activeNavigation = nil
+            report(.ready)
         }
 
         func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            activeNavigation = navigation
+            if !isPageReady { report(.loading) }
             cancelDictation()
             endBackgroundReply()
             stopReading()
+        }
+
+        private func navigationFailed(_ navigation: WKNavigation?, error: Error) {
+            guard let navigation, navigation === activeNavigation else { return }
+            activeNavigation = nil
+            guard let issue = KovaNavigationIssue.from(error as NSError) else { return }
+            report(.failed(issue))
+        }
+
+        func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            navigationFailed(navigation, error: error)
+        }
+
+        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            navigationFailed(navigation, error: error)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            activeNavigation = nil
+            cancelDictation()
+            endBackgroundReply()
+            stopReading()
+            report(.failed(.interrupted))
         }
 
         func cancelDictation() {
@@ -506,6 +573,7 @@ struct KovaChatWebView: UIViewRepresentable {
                     }
                     return
                 }
+                recoveryURL = KovaDestination.recoveryURL(for: url, method: action.request.httpMethod)
                 if action.targetFrame == nil {
                     decisionHandler(.cancel)
                     web.load(action.request)
@@ -524,7 +592,22 @@ struct KovaChatWebView: UIViewRepresentable {
         func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             guard response.isForMainFrame else { decisionHandler(.allow); return }
-            decisionHandler(KovaDestination.isAssistantDestination(response.response.url) ? .allow : .cancel)
+            guard KovaDestination.isAssistantDestination(response.response.url) else {
+                decisionHandler(.cancel)
+                if !carPlay && !isPageReady {
+                    activeNavigation = nil
+                    report(.failed(.unavailable))
+                }
+                return
+            }
+            if !carPlay, let http = response.response as? HTTPURLResponse,
+               let issue = KovaNavigationIssue.fromHTTPStatus(http.statusCode) {
+                activeNavigation = nil
+                decisionHandler(.cancel)
+                report(.failed(issue))
+                return
+            }
+            decisionHandler(.allow)
         }
 
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,

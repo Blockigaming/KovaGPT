@@ -87,9 +87,72 @@ enum KovaDestination: String, CaseIterable {
         return false
     }
 
+    /// Recovery always creates a new GET, never replays a form, auth exchange or shared token.
+    static func recoveryURL(for url: URL?, method: String? = "GET") -> URL {
+        guard method == "GET", isAssistantDestination(url), let url,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return chat.url
+        }
+        let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let safePages: Set<String> = [
+            "", "apps", "brain", "context-packs", "discovery", "files", "goals",
+            "help", "images", "inbox", "knowledge-graph", "kovas", "library",
+            "maps", "memory", "notifications", "omega", "privacy", "projects",
+            "prompt-studio", "refund", "scheduled-tasks", "sites", "study",
+            "summary", "terms", "work", "write", "contact-support"
+        ]
+        let project = path.hasPrefix("projects/")
+        guard safePages.contains(path) || project else { return chat.url }
+        components.query = nil
+        components.fragment = nil
+        return components.url ?? chat.url
+    }
+
     static func isTrusted(_ url: URL?) -> Bool {
         guard let url else { return false }
         return url.scheme == "https" && url.host == "kovagpt.com" &&
             url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
     }
+}
+
+enum KovaNavigationIssue: Equatable {
+    case offline, unavailable, interrupted
+
+    var title: String {
+        switch self {
+        case .offline: "You're offline"
+        case .unavailable: "Couldn't open KovaGPT"
+        case .interrupted: "KovaGPT was interrupted"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .offline: "Check your Wi-Fi or cellular connection, then try again."
+        case .unavailable: "KovaGPT couldn't load this page. Try again or sign in again if needed."
+        case .interrupted: "The app's page stopped responding. Reopen it to continue."
+        }
+    }
+
+    static func from(_ error: NSError) -> Self? {
+        if error.domain == NSURLErrorDomain {
+            switch error.code {
+            case NSURLErrorCancelled: return nil
+            case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost,
+                 NSURLErrorDataNotAllowed: return .offline
+            default: return .unavailable
+            }
+        }
+        // WebKit reports policy-driven cancellations as frame-load interruption.
+        if error.domain == "WebKitErrorDomain" && error.code == 102 { return nil }
+        return .unavailable
+    }
+
+    static func fromHTTPStatus(_ status: Int) -> Self? {
+        (500...599).contains(status) ? .unavailable : nil
+    }
+}
+
+enum KovaNavigationState: Equatable {
+    case loading, ready, failed(KovaNavigationIssue)
 }
