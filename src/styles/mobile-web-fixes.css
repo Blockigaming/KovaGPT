@@ -402,6 +402,10 @@
   [data-radix-popper-content-wrapper] > .kova-effort-popover {
     width: 100% !important;
     max-width: none !important;
+    /* On very short screens (a zoomed-in desktop) the popup scrolls instead of
+       running past the top of the window. */
+    max-height: calc(var(--kova-composer-top, 60dvh) - 16px) !important;
+    overflow-y: auto;
     border-radius: var(--kova-composer-radius, var(--chat-composer-corner, 21px));
   }
   /* Settings rows: fully rounded on hover, press and focus. */
