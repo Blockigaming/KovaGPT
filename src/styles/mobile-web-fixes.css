@@ -233,8 +233,8 @@
       [role="menu"],
       [role="listbox"]
     ):not(:where(.kova-profile-menu)) {
-    /* Stay inside the centered frame; a popup sized to its anchor (the
-       composer's Attach menu) was 8px wider than the frame and sat off-center. */
+    /* Stay inside the centered frame, so a popup sized to its anchor cannot
+       spill past the frame and sit off-center. */
     max-width: calc(100vw - 2rem) !important;
     box-shadow:
       0 0 0 100vmax rgb(0 0 0 / 0.4),
@@ -246,6 +246,16 @@
     @starting-style {
       pointer-events: none;
     }
+  }
+
+  /* The composer's full menus match the composer's own width (12px from each
+     edge), which is wider than the 1rem frame above. Give their frame the same
+     room so the menu stays centered over the composer instead of spilling right. */
+  [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    max-width: calc(100vw - 16px) !important;
+  }
+  [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 16px) !important;
   }
 
   /* Voice dialog: centered card, not a full-height bottom sheet */
