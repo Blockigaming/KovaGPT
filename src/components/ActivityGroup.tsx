@@ -29,7 +29,15 @@ export function ActivityGroup({
       data-running={running || undefined}
       open={defaultOpen || undefined}
     >
-      <summary>
+      <summary
+        onClick={(event) => {
+          // Explicitly toggle the disclosure: WebKit can focus a flex summary
+          // without performing its native activation after a scrolled click.
+          event.preventDefault();
+          const group = event.currentTarget.parentElement;
+          if (group instanceof HTMLDetailsElement) group.open = !group.open;
+        }}
+      >
         <ResponseSourceIcon
           className="kova-step-group-icon"
           hostname={lead.browser?.hostname}
