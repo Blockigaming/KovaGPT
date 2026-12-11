@@ -21,9 +21,9 @@ final class KovaLaunch: ObservableObject {
               query.allSatisfy({ ($0.value?.utf8.count ?? 0) > 0 && ($0.value?.utf8.count ?? 0) <= 4096 })
         else { return }
         parts.scheme = "https"
-        parts.host = "kovagpt.com"
+        parts.host = KovaChatDeployment.origin?.host
         parts.path = "/api/auth/google/exchange"
-        guard let url = parts.url else { return }
+        guard let url = parts.url, KovaDestination.isTrusted(url) else { return }
         request = Request(destination: .chat, exchangeURL: url)
     }
 

@@ -14,6 +14,7 @@ import { NovaLogo } from "@/components/NovaLogo";
 import {
   getEmailAuthRedirectUri,
   getOAuthRedirectUri,
+  getSafePostAuthRedirect,
   rememberPostAuthRedirect,
 } from "@/lib/oauth-session";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
@@ -23,6 +24,7 @@ import { browserKovaAuthEnabled, browserKovaAuthMode } from "@/lib/kova-auth-bro
 
 import { startGoogleOAuth } from "@/lib/google-oauth-browser";
 import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
+import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 type Mode = "sign-in" | "sign-up";
 type Step = "identify" | "magic-sent";
@@ -57,9 +59,24 @@ export function AuthDialog({
   const [emailTouched, setEmailTouched] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const submittingRef = useRef(false);
+  const nativeOAuthRequest = useRef<AbortController | null>(null);
   const navigate = useNavigate();
   const providers = useAuthProviders(open);
   const useKovaAuth = browserKovaAuthEnabled();
+
+  useEffect(
+    () => () => {
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      if (request) {
+        request.abort();
+        submittingRef.current = false;
+        setLoading(false);
+        setLoadingMethod(null);
+      }
+    },
+    [open, initialMode, mode],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +96,9 @@ export function AuthDialog({
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      request?.abort();
       submittingRef.current = false;
       setLoading(false);
       setLoadingMethod(null);
@@ -116,6 +136,25 @@ export function AuthDialog({
     setLoadingMethod(null);
   };
 
+  const beginNativeOAuth = (hosted = true) => {
+    if (!hosted || !usesNativeHostedOAuth()) return null;
+    const request = new AbortController();
+    nativeOAuthRequest.current = request;
+    return request;
+  };
+  const nativeCurrent = (request: AbortController | null) =>
+    !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+  const finishNative = (request: AbortController | null) => {
+    if (!request) return true;
+    if (nativeOAuthRequest.current !== request) return false;
+    nativeOAuthRequest.current = null;
+    return true;
+  };
+  const acceptNative = () => {
+    window.location.replace(getSafePostAuthRedirect());
+    onOpenChange(false);
+  };
+
   const handleContinueEmail = (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current) return;
@@ -138,22 +177,29 @@ export function AuthDialog({
       return;
     }
     if (!guard("google")) return;
+    const request = beginNativeOAuth(!useKovaAuth);
     let redirecting = false;
     try {
       rememberPostAuthRedirect();
-      const result = await startGoogleOAuth(useKovaAuth);
+      const result = await startGoogleOAuth(useKovaAuth, undefined, request?.signal);
+      if (!nativeCurrent(request)) return;
+      if ("nativeResult" in result && result.nativeResult) {
+        if (result.nativeResult === "signed-in") acceptNative();
+        return;
+      }
       if (result.redirected) {
         redirecting = true;
         return;
       }
       onOpenChange(false);
     } catch (err) {
+      if (!nativeCurrent(request) || (err instanceof Error && err.name === "AbortError")) return;
       console.error("[KovaAuth] Google authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
       toast.error("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 
@@ -163,8 +209,15 @@ export function AuthDialog({
       return;
     }
     if (!guard("hosted-google")) return;
+    const request = beginNativeOAuth();
     let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("google", request.signal);
+        if (nativeCurrent(request) && result.status === "signed-in") acceptNative();
+        return;
+      }
       // The shared authority gate rejects active/rejected owned cookies and
       // unavailable probes. It never forces the client onto hosted authority.
       const context = await resolveLegacyAuthContext();
@@ -183,12 +236,13 @@ export function AuthDialog({
       window.location.assign(data.url);
       redirecting = true;
     } catch (err) {
+      if (!nativeCurrent(request) || (err instanceof Error && err.name === "AbortError")) return;
       console.error("[KovaAuth] Existing Google authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
       toast.error("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 
@@ -200,8 +254,15 @@ export function AuthDialog({
       return;
     }
     if (!guard("github")) return;
+    const request = beginNativeOAuth();
     let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("github", request.signal);
+        if (nativeCurrent(request) && result.status === "signed-in") acceptNative();
+        return;
+      }
       const context = await resolveLegacyAuthContext();
       context.assertCurrent();
       rememberPostAuthRedirect();
@@ -216,10 +277,12 @@ export function AuthDialog({
         validateHostedGitHubLoginRedirect(data.url, SUPABASE_BROWSER_CONFIG.url),
       );
       redirecting = true;
-    } catch {
+    } catch (error) {
+      if (!nativeCurrent(request) || (error instanceof Error && error.name === "AbortError"))
+        return;
       toast.error("GitHub sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 

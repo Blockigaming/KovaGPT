@@ -57,6 +57,7 @@ function fixture({
   };
   const modules = {
     "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     react: {
       useState: (initial) => [initial, () => {}],
       useEffect: () => {},

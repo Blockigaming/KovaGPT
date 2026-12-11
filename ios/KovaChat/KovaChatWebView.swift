@@ -32,7 +32,7 @@ struct KovaChatWebView: UIViewRepresentable {
             coordinator, contentWorld: .page, name: "kovaDictation"
         )
         if !coordinator.carPlay {
-            for name in ["kovaAppleSignIn", "kovaNotifications", "kovaStoreKit"] {
+            for name in ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"] {
                 configuration.userContentController.addScriptMessageHandler(
                     coordinator, contentWorld: .page, name: name
                 )
@@ -49,8 +49,8 @@ struct KovaChatWebView: UIViewRepresentable {
             guard let coordinator, coordinator.unlocked, let web = coordinator.web,
                   KovaDestination.isTrusted(web.url) else { return }
             web.callAsyncJavaScript(
-                "if (location.origin === 'https://kovagpt.com') window.dispatchEvent(new CustomEvent('kova-native-transaction', {detail: value}));",
-                arguments: ["value": value], in: nil, in: .page
+                "if (location.origin === origin) window.dispatchEvent(new CustomEvent('kova-native-transaction', {detail: value}));",
+                arguments: ["value": value, "origin": KovaDestination.origin.absoluteString], in: nil, in: .page
             )
         }
         return web
@@ -63,6 +63,7 @@ struct KovaChatWebView: UIViewRepresentable {
         coordinator.reportNavigation = reportNavigation
         if !unlocked && coordinator.unlocked {
             coordinator.appleSignIn.cancel()
+            coordinator.resetHostedOAuth()
             coordinator.resetStoreKit()
             coordinator.cancelDictation()
             coordinator.endBackgroundReply()
@@ -94,6 +95,7 @@ struct KovaChatWebView: UIViewRepresentable {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaReadAloud", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaDictation", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaAppleSignIn", contentWorld: .page)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaHostedOAuth", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNotifications", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaStoreKit", contentWorld: .page)
         coordinator.stop()
@@ -135,6 +137,8 @@ struct KovaChatWebView: UIViewRepresentable {
         private var googleSession: ASWebAuthenticationSession?
         private var googleSessionID: UUID?
         let appleSignIn = KovaAppleSignIn()
+        let hostedOAuth = KovaHostedOAuth()
+        private var hostedOAuthGeneration = UUID()
         let storeKit = KovaStoreKit()
         private var storeKitGeneration = UUID()
 
@@ -175,6 +179,9 @@ struct KovaChatWebView: UIViewRepresentable {
             ) { [weak self] _ in
                 Task { @MainActor in
                     guard let self, !self.carPlay else { return }
+                    if UserDefaults.standard.bool(forKey: "kova.device-lock") {
+                        self.resetHostedOAuth()
+                    }
                     if UserDefaults.standard.bool(forKey: "kova.device-lock") ||
                         (self.dictationID != nil && self.dictationLifetime?.handsFree != true) {
                         self.interruptAudio()
@@ -187,8 +194,14 @@ struct KovaChatWebView: UIViewRepresentable {
             ) { [weak self] _ in
                 Task { @MainActor in
                     guard let self, !self.carPlay else { return }
+                    self.hostedOAuth.resumeIfActive()
                     self.signal("kova-native-foreground")
                 }
+            })
+            audioObservers.append(center.addObserver(
+                forName: UIScene.didActivateNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.hostedOAuth.resumeIfActive() }
             })
         }
 
@@ -202,6 +215,7 @@ struct KovaChatWebView: UIViewRepresentable {
 
         func stop() {
             appleSignIn.cancel()
+            resetHostedOAuth()
             resetStoreKit()
             if let textSizeObserver { NotificationCenter.default.removeObserver(textSizeObserver) }
             textSizeObserver = nil
@@ -218,6 +232,11 @@ struct KovaChatWebView: UIViewRepresentable {
         func resetStoreKit() {
             storeKitGeneration = UUID()
             storeKit.reset()
+        }
+
+        func resetHostedOAuth() {
+            hostedOAuthGeneration = UUID()
+            hostedOAuth.cancel(error: "hosted_oauth_context_changed")
         }
 
         func endBackgroundReply() {
@@ -253,8 +272,8 @@ struct KovaChatWebView: UIViewRepresentable {
         func signal(_ event: String) {
             guard let web, KovaDestination.isTrusted(web.url) else { return }
             web.callAsyncJavaScript(
-                "if (location.origin === 'https://kovagpt.com') window.dispatchEvent(new Event(name));",
-                arguments: ["name": event], in: nil, in: .page
+                "if (location.origin === origin) window.dispatchEvent(new Event(name));",
+                arguments: ["name": event, "origin": KovaDestination.origin.absoluteString], in: nil, in: .page
             )
         }
 
@@ -274,11 +293,11 @@ struct KovaChatWebView: UIViewRepresentable {
             guard let web, KovaDestination.isTrusted(web.url) else { return }
             web.callAsyncJavaScript(
                 """
-                if (location.origin === 'https://kovagpt.com') {
+                if (location.origin === origin) {
                     window.dispatchEvent(new CustomEvent('kova-native-read-aloud', { detail: {id, success} }));
                 }
                 """,
-                arguments: ["id": id, "success": success], in: nil, in: .page
+                arguments: ["id": id, "success": success, "origin": KovaDestination.origin.absoluteString], in: nil, in: .page
             )
         }
 
@@ -308,11 +327,11 @@ struct KovaChatWebView: UIViewRepresentable {
             let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 16)
             web.callAsyncJavaScript(
                 """
-                if (location.origin === 'https://kovagpt.com') {
+                if (location.origin === origin) {
                     document.documentElement.style.setProperty('--kova-native-font-size', size + 'px');
                 }
                 """,
-                arguments: ["size": Double(size)], in: nil, in: .page
+                arguments: ["size": Double(size), "origin": KovaDestination.origin.absoluteString], in: nil, in: .page
             )
         }
 
@@ -322,6 +341,10 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         func openPage(_ url: URL, in web: WKWebView) {
+            guard KovaDestination.isAssistantDestination(url) else {
+                Task { @MainActor [weak self] in self?.report(.failed(.unavailable)) }
+                return
+            }
             recoveryURL = KovaDestination.recoveryURL(for: url)
             activeNavigation = nil
             if web.load(URLRequest(url: url)) == nil {
@@ -344,6 +367,7 @@ struct KovaChatWebView: UIViewRepresentable {
 
         func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             appleSignIn.cancel()
+            resetHostedOAuth()
             activeNavigation = navigation
             if !isPageReady { report(.loading) }
             cancelDictation()
@@ -352,6 +376,7 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
+            resetHostedOAuth()
             // A cancelled provisional navigation preserves the old document and
             // its billing state. Invalidate it only when a new document commits.
             resetStoreKit()
@@ -374,6 +399,7 @@ struct KovaChatWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
             appleSignIn.cancel()
+            resetHostedOAuth()
             resetStoreKit()
             activeNavigation = nil
             cancelDictation()
@@ -545,11 +571,11 @@ struct KovaChatWebView: UIViewRepresentable {
             }
             web.callAsyncJavaScript(
                 """
-                if (location.origin === 'https://kovagpt.com') {
+                if (location.origin === origin) {
                     window.dispatchEvent(new CustomEvent('kova-native-dictation', { detail: {id, audio, backgroundProcessing} }));
                 }
                 """,
-                arguments: ["id": id, "audio": audio, "backgroundProcessing": backgroundProcessing],
+                arguments: ["id": id, "audio": audio, "backgroundProcessing": backgroundProcessing, "origin": KovaDestination.origin.absoluteString],
                 in: nil, in: .page
             )
         }
@@ -615,6 +641,31 @@ struct KovaChatWebView: UIViewRepresentable {
             }
             guard let value = body as? [String: String] else {
                 replyHandler(false, nil)
+                return
+            }
+            if message.name == "kovaHostedOAuth", !carPlay {
+                if value["action"] == "cancel" {
+                    hostedOAuth.cancel(id: id)
+                    replyHandler(true, nil)
+                    return
+                }
+                guard unlocked, UIApplication.shared.applicationState == .active,
+                      activeNavigation == nil, KovaDestination.isTrusted(web?.url),
+                      value["action"] == "start", let provider = value["provider"],
+                      let url = value["url"], let callback = value["callbackURL"],
+                      let request = KovaHostedOAuthRequest(id: id, provider: provider, url: url, callbackURL: callback),
+                      let window = web?.window else { replyHandler(nil, "hosted_oauth_unavailable"); return }
+                let generation = hostedOAuthGeneration
+                hostedOAuth.start(request, window: window) { [weak self] result, error in
+                    guard let self, self.unlocked, generation == self.hostedOAuthGeneration,
+                          self.activeNavigation == nil,
+                          (result as? [String: String])?["status"] != "authorized" || UIApplication.shared.applicationState == .active,
+                          KovaDestination.isTrusted(self.web?.url), self.web?.window === window else {
+                        replyHandler(nil, "hosted_oauth_context_changed")
+                        return
+                    }
+                    replyHandler(result, error)
+                }
                 return
             }
             if message.name == "kovaAppleSignIn" {
@@ -815,7 +866,7 @@ struct KovaChatWebView: UIViewRepresentable {
                      initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                      decisionHandler: @escaping (WKPermissionDecision) -> Void) {
             let trusted = unlocked && UIApplication.shared.applicationState == .active && frame.isMainFrame && KovaDestination.isTrusted(frame.request.url) &&
-                origin.protocol == "https" && origin.host == "kovagpt.com" &&
+                origin.protocol == "https" && origin.host == KovaChatDeployment.origin?.host &&
                 (origin.port == 0 || origin.port == 443)
             decisionHandler(trusted ? .prompt : .deny)
         }

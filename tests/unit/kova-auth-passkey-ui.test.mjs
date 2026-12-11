@@ -276,6 +276,7 @@ function loginSurface(dialog, options = {}) {
     "@/assets/plugins/github.svg": { default: "github.svg" },
     "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
     "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     "@/lib/google-oauth-browser": { isOwnedGoogleConfigured: () => false },
     "@/components/NovaLogo": { NovaLogo: "logo" },
     "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "forgot" },

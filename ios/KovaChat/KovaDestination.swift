@@ -1,14 +1,45 @@
 import Foundation
 
+enum KovaChatDeployment {
+    static let productionOrigin = URL(string: "https://kovagpt.com")!
+
+    static func selectOrigin(stagingHost: String?, debug: Bool) -> URL? {
+        guard debug, let host = stagingHost, !host.isEmpty else { return productionOrigin }
+        guard host.utf8.count <= 253 else { return nil }
+        let azureStaging = "^ca-kovagpt-staging\\.[a-z0-9-]+\\.[a-z0-9-]+\\.azurecontainerapps\\.io$"
+        guard host == "staging.kovagpt.com" ||
+              host.range(of: azureStaging, options: .regularExpression) == (host.startIndex..<host.endIndex)
+        else { return nil }
+        return URL(string: "https://" + host)
+    }
+
+    static func configuredOrigin(stagingHost: String?) -> URL? {
+        #if DEBUG
+        return selectOrigin(stagingHost: stagingHost, debug: true)
+        #else
+        return productionOrigin
+        #endif
+    }
+
+    static let origin = configuredOrigin(stagingHost: Bundle.main.object(forInfoDictionaryKey: "KovaChatStagingHost") as? String)
+
+    static func isTrusted(_ url: URL?, origin: URL?) -> Bool {
+        guard let url, let origin else { return false }
+        return url.scheme == "https" && url.host == origin.host &&
+            url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
+    }
+}
+
 enum KovaDestination: String, CaseIterable {
     case chat, voice, images, tasks
 
-    static let origin = URL(string: "https://kovagpt.com")!
+    // An invalid Debug setting trusts no origin and opens no remote page.
+    static let origin = KovaChatDeployment.origin ?? URL(string: "about:blank")!
 
     var url: URL {
         switch self {
         case .chat: Self.origin.appending(path: "/")
-        case .voice: URL(string: "https://kovagpt.com/?native_voice=1")!
+        case .voice: Self.origin.appending(path: "/").appending(queryItems: [URLQueryItem(name: "native_voice", value: "1")])
         case .images: Self.origin.appending(path: "images")
         case .tasks: Self.origin.appending(path: "scheduled-tasks")
         }
@@ -109,9 +140,7 @@ enum KovaDestination: String, CaseIterable {
     }
 
     static func isTrusted(_ url: URL?) -> Bool {
-        guard let url else { return false }
-        return url.scheme == "https" && url.host == "kovagpt.com" &&
-            url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
+        KovaChatDeployment.isTrusted(url, origin: KovaChatDeployment.origin)
     }
 }
 
