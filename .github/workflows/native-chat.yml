@@ -18,9 +18,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Test shortcut URLs and first-party origin checks
+      - name: Test native navigation and recording lifecycle policies
         run: |
-          swiftc ios/KovaChat/KovaDestination.swift tests/native/ios/main.swift -o "$RUNNER_TEMP/kova-ios-navigation"
+          swiftc ios/KovaChat/KovaDestination.swift ios/KovaChat/KovaVoiceLifetime.swift tests/native/ios/main.swift -o "$RUNNER_TEMP/kova-ios-navigation"
           "$RUNNER_TEMP/kova-ios-navigation"
       - name: Build KovaGPT and its WidgetKit extension without signing
         run: |

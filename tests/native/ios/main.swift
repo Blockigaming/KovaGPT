@@ -61,3 +61,22 @@ for status in [500, 502, 503, 504, 599] {
 for status in [200, 302, 401, 403, 404, 429] {
     precondition(KovaNavigationIssue.fromHTTPStatus(status) == nil)
 }
+
+var voice = KovaVoiceLifetime(startedAt: 100, handsFree: true)
+precondition(voice.handsFree)
+precondition(voice.remaining(at: 100) == 59)
+precondition(voice.remaining(at: 90) == 59)
+precondition(voice.remaining(at: 120) == 39)
+precondition(voice.canResume(at: 158.5))
+precondition(!voice.canResume(at: 159))
+precondition(voice.remaining(at: 200) == 0)
+precondition(voice.beginFinishing())
+precondition(!voice.beginFinishing())
+precondition(!voice.canResume(at: 101))
+var dictation = KovaVoiceLifetime(startedAt: 500, handsFree: false)
+precondition(!dictation.handsFree)
+precondition(dictation.canResume(at: 558))
+precondition(!dictation.canResume(at: 559))
+precondition(dictation.beginFinishing())
+precondition(!dictation.beginFinishing())
+precondition(KovaVoiceLifetime.completionTimeout == 4)

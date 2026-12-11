@@ -95,6 +95,8 @@ struct KovaChatWebView: UIViewRepresentable {
         private var dictation: AVAudioRecorder?
         private var dictationID: String?
         private var dictationTimer: Timer?
+        private var dictationLifetime: KovaVoiceLifetime?
+        private var dictationCompletionWatchdog: Task<Void, Never>?
         private var speechBegan: TimeInterval?
         private var lastSpeech: TimeInterval?
         private var heardSpeech = false
@@ -124,10 +126,7 @@ struct KovaChatWebView: UIViewRepresentable {
                 guard notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ==
                     AVAudioSession.InterruptionType.began.rawValue else { return }
                 Task { @MainActor in
-                    self?.cancelDictation()
-                    self?.stopReading(notifyPage: true)
-                    self?.signal("kova-native-audio-interruption")
-                    self?.onCarPlayState?("ended")
+                    self?.interruptAudio()
                 }
             })
             audioObservers.append(center.addObserver(
@@ -136,12 +135,42 @@ struct KovaChatWebView: UIViewRepresentable {
                 guard notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ==
                     AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
                 Task { @MainActor in
-                    self?.cancelDictation()
-                    self?.stopReading(notifyPage: true)
-                    self?.signal("kova-native-audio-interruption")
-                    self?.onCarPlayState?("ended")
+                    self?.interruptAudio()
                 }
             })
+            audioObservers.append(center.addObserver(
+                forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.interruptAudio() }
+            })
+            audioObservers.append(center.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, !self.carPlay else { return }
+                    if UserDefaults.standard.bool(forKey: "kova.device-lock") ||
+                        (self.dictationID != nil && self.dictationLifetime?.handsFree != true) {
+                        self.interruptAudio()
+                    }
+                    self.signal("kova-native-background")
+                }
+            })
+            audioObservers.append(center.addObserver(
+                forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, !self.carPlay else { return }
+                    self.signal("kova-native-foreground")
+                }
+            })
+        }
+
+        private func interruptAudio() {
+            cancelDictation()
+            endBackgroundReply()
+            stopReading(notifyPage: true)
+            signal("kova-native-audio-interruption")
+            onCarPlayState?("ended")
         }
 
         func stop() {
@@ -314,6 +343,9 @@ struct KovaChatWebView: UIViewRepresentable {
             dictationID = nil
             dictationTimer?.invalidate()
             dictationTimer = nil
+            dictationLifetime = nil
+            dictationCompletionWatchdog?.cancel()
+            dictationCompletionWatchdog = nil
             speechBegan = nil
             lastSpeech = nil
             heardSpeech = false
@@ -376,11 +408,16 @@ struct KovaChatWebView: UIViewRepresentable {
                 ])
                 dictation = recorder
                 recorder.delegate = self
-                guard recorder.record(forDuration: 59) else { cancelDictation(); return false }
-                if handsFree {
-                    recorder.isMeteringEnabled = true
-                    startVoiceMeter(id)
+                let lifetime = KovaVoiceLifetime(
+                    startedAt: ProcessInfo.processInfo.systemUptime, handsFree: handsFree
+                )
+                dictationLifetime = lifetime
+                guard recorder.record(forDuration: KovaVoiceLifetime.maximumDuration) else {
+                    cancelDictation()
+                    return false
                 }
+                recorder.isMeteringEnabled = handsFree
+                startVoiceMeter(id)
                 onCarPlayState?("listening")
                 return true
             } catch {
@@ -392,21 +429,22 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         private func startVoiceMeter(_ id: String) {
-            let deadline = ProcessInfo.processInfo.systemUptime + 59
-            dictationTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) {
-                [weak self] _ in
-                Task { @MainActor in self?.checkVoiceMeter(id, deadline: deadline) }
+            let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.checkVoiceMeter(id) }
             }
+            dictationTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
         }
 
-        private func checkVoiceMeter(_ id: String, deadline: TimeInterval) {
-            guard dictationID == id, let recorder = dictation else { return }
+        private func checkVoiceMeter(_ id: String) {
+            guard dictationID == id, let recorder = dictation,
+                  let lifetime = dictationLifetime, !lifetime.finishing else { return }
             let now = ProcessInfo.processInfo.systemUptime
-            if now >= deadline {
-                recorder.stop()
+            if lifetime.remaining(at: now) == 0 {
+                _ = finishDictation(id)
                 return
             }
-            guard recorder.isRecording, !dictationMuted else { return }
+            guard lifetime.handsFree, recorder.isRecording, !dictationMuted else { return }
             recorder.updateMeters()
             if recorder.averagePower(forChannel: 0) >= -35 {
                 if speechBegan == nil { speechBegan = now }
@@ -415,36 +453,62 @@ struct KovaChatWebView: UIViewRepresentable {
             } else if !heardSpeech {
                 speechBegan = nil
             } else if let lastSpeech, now - lastSpeech >= 1.15 {
-                recorder.stop()
+                _ = finishDictation(id)
             }
+        }
+
+        private func finishDictation(_ id: String) -> Bool {
+            guard unlocked, id == dictationID, let recorder = dictation,
+                  var lifetime = dictationLifetime else { return false }
+            // Manual Finish may arrive during an automatic stop; acknowledge it
+            // without stopping the same recorder or emitting a second result.
+            guard lifetime.beginFinishing() else { return true }
+            dictationLifetime = lifetime
+            dictationTimer?.invalidate()
+            let recorderID = ObjectIdentifier(recorder)
+            dictationCompletionWatchdog = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(KovaVoiceLifetime.completionTimeout))
+                } catch { return }
+                self?.completeDictation(recorderID, success: false)
+            }
+            recorder.stop()
+            return true
         }
 
         nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
             let recorderID = ObjectIdentifier(recorder)
-            Task { @MainActor in
-                guard let current = self.dictation, ObjectIdentifier(current) == recorderID,
-                      let id = self.dictationID else { return }
-                let file = flag ? try? Data(contentsOf: current.url) : nil
-                let audio = file.flatMap {
-                    !$0.isEmpty && $0.count <= 2 * 1024 * 1024 ? $0.base64EncodedString() : nil
-                } ?? ""
-                let backgroundProcessing = !audio.isEmpty && self.dictationTimer != nil &&
-                    self.beginBackgroundReply(id, completingNativeRecording: true)
-                self.cancelDictation()
-                guard let web = self.web, self.unlocked, KovaDestination.isTrusted(web.url) else {
-                    if backgroundProcessing { self.endBackgroundReply() }
-                    return
-                }
-                web.callAsyncJavaScript(
-                    """
-                    if (location.origin === 'https://kovagpt.com') {
-                        window.dispatchEvent(new CustomEvent('kova-native-dictation', { detail: {id, audio, backgroundProcessing} }));
-                    }
-                    """,
-                    arguments: ["id": id, "audio": audio, "backgroundProcessing": backgroundProcessing],
-                    in: nil, in: .page
-                )
+            Task { @MainActor in self.completeDictation(recorderID, success: flag) }
+        }
+
+        nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+            let recorderID = ObjectIdentifier(recorder)
+            Task { @MainActor in self.completeDictation(recorderID, success: false) }
+        }
+
+        private func completeDictation(_ recorderID: ObjectIdentifier, success: Bool) {
+            guard let current = dictation, ObjectIdentifier(current) == recorderID,
+                  let id = dictationID else { return }
+            let file = success ? try? Data(contentsOf: current.url) : nil
+            let audio = file.flatMap {
+                !$0.isEmpty && $0.count <= 2 * 1024 * 1024 ? $0.base64EncodedString() : nil
+            } ?? ""
+            let backgroundProcessing = !audio.isEmpty && dictationLifetime?.handsFree == true &&
+                beginBackgroundReply(id, completingNativeRecording: true)
+            cancelDictation()
+            guard let web, unlocked, KovaDestination.isTrusted(web.url) else {
+                if backgroundProcessing { endBackgroundReply() }
+                return
             }
+            web.callAsyncJavaScript(
+                """
+                if (location.origin === 'https://kovagpt.com') {
+                    window.dispatchEvent(new CustomEvent('kova-native-dictation', { detail: {id, audio, backgroundProcessing} }));
+                }
+                """,
+                arguments: ["id": id, "audio": audio, "backgroundProcessing": backgroundProcessing],
+                in: nil, in: .page
+            )
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
@@ -461,7 +525,8 @@ struct KovaChatWebView: UIViewRepresentable {
                 case "start", "start-voice":
                     startDictation(id, handsFree: value["action"] == "start-voice", reply: replyHandler)
                 case "mute":
-                    guard id == dictationID, let recorder = dictation, recorder.isRecording else {
+                    guard unlocked, id == dictationID, let recorder = dictation,
+                          dictationLifetime?.finishing == false, recorder.isRecording else {
                         replyHandler(false, nil)
                         return
                     }
@@ -471,16 +536,23 @@ struct KovaChatWebView: UIViewRepresentable {
                     lastSpeech = nil
                     replyHandler(true, nil)
                 case "unmute":
-                    guard id == dictationID, let recorder = dictation, dictationMuted else {
+                    guard unlocked, id == dictationID, let recorder = dictation, dictationMuted,
+                          let lifetime = dictationLifetime else {
                         replyHandler(false, nil)
                         return
                     }
-                    let resumed = recorder.record()
+                    let now = ProcessInfo.processInfo.systemUptime
+                    guard lifetime.canResume(at: now) else {
+                        _ = finishDictation(id)
+                        replyHandler(false, nil)
+                        return
+                    }
+                    let resumed = recorder.record(forDuration: lifetime.remaining(at: now))
                     dictationMuted = !resumed
+                    if !resumed { completeDictation(ObjectIdentifier(recorder), success: false) }
                     replyHandler(resumed, nil)
                 case "finish":
-                    if id == dictationID { dictation?.stop() }
-                    replyHandler(id == dictationID, nil)
+                    replyHandler(finishDictation(id), nil)
                 case "cancel":
                     if id == dictationID { cancelDictation() }
                     replyHandler(true, nil)
