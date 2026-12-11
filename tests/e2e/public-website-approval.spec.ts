@@ -165,15 +165,20 @@ test("every information route and footer destination resolves with meaningful co
   }
 });
 
-test("desktop article outline keeps the destination below the sticky header", async ({ page }) => {
+test("article outline keeps the destination below the sticky header", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/help/files");
   const section = page.locator("#section-1");
   const header = page.locator(".kova-public-header");
-  const link = page
+  let link = page
     .getByRole("complementary", { name: "On this page" })
     .locator('a[href="#section-1"]');
 
+  // Phones hide the side outline and show the folding "On this page" list instead.
+  if (!(await link.isVisible())) {
+    await page.locator(".public-phone-outline > summary").click();
+    link = page.getByRole("navigation", { name: "Page sections" }).locator('a[href="#section-1"]');
+  }
   await link.press("Enter");
   await expect(page).toHaveURL(/#section-1$/u);
   await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
