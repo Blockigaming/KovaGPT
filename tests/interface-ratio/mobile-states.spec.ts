@@ -673,8 +673,11 @@ test("a late history notice cannot move an activity disclosure during its press"
   await expect(group).toHaveAttribute("open", "");
 });
 
-test("tablet composer accepts the first native keyboard edit and replacement", async ({ page }) => {
-  test.skip(page.viewportSize()?.width !== 768, "Exact tablet input regression");
+test("composer accepts the first native keyboard edit and replacement", async ({ page }) => {
+  test.skip(
+    ![320, 768].includes(page.viewportSize()?.width ?? 0),
+    "Narrow phone and tablet input regression",
+  );
   await fixture(page, "dark", true, false, "plus");
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
@@ -791,10 +794,15 @@ test("a browser request without a URL keeps its address form within the chat", a
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  await page
-    .getByRole("textbox", { name: "Message KovaGPT", exact: true })
-    .fill("Open cloud browser");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(composer).toBeEnabled();
+  await composer.click();
+  await expect(composer).toBeFocused();
+  await composer.pressSequentially("Open cloud browser");
+  await expect(composer).toHaveValue("Open cloud browser");
+  const send = page.getByRole("button", { name: "Send message", exact: true });
+  await expect(send).toBeEnabled();
+  await send.click();
   const form = page.locator(".kova-browser-destination-form");
   await expect(form).toBeVisible();
   const input = form.getByRole("textbox", { name: "Website address" });
