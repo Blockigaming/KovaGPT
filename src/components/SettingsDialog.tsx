@@ -2100,8 +2100,8 @@ export function SettingsDialog({
                                 : "Plan status is unavailable."}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        Plan purchases and changes are not available in this iOS build.
-                        Your existing account access is unchanged.
+                        Plan purchases and changes are not available in this iOS build. Your existing
+                        account access is unchanged.
                       </p>
                       {loggedIn && (
                         <Button

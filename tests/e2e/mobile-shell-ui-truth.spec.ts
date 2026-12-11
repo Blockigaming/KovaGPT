@@ -421,3 +421,36 @@ test("touch home keeps the greeting centered and the composer text inset", async
     expect(greeting!.y + greeting!.height / 2).toBeGreaterThan(height * 0.3);
   expect(greeting!.y + greeting!.height).toBeLessThan(frame!.y);
 });
+
+test("iOS assistant keeps support and billing in the app without web marketing", async ({ page }) => {
+  await fixture(page, "dark", true, false, "free", { preserveStorageOnReload: true });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "webkit", {
+      configurable: true,
+      value: { messageHandlers: { kovaNative: { postMessage: () => {} } } },
+    });
+  });
+
+  await page.goto("/help", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("link", { name: "Back to KovaGPT" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Public navigation" })).toHaveCount(0);
+  await expect(page.locator("[data-public-shell]")).toHaveCount(0);
+
+  await page.goto("/pricing", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("heading", { name: "This page is available on the web" })).toBeVisible();
+  await page.getByRole("link", { name: "Return to chat" }).click();
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+  await expect(page.locator("[data-free-introductory-offer]")).toHaveCount(0);
+
+  await page.goto("/?settings=billing", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const billing = page.getByRole("region", { name: "iOS subscription status" });
+  await expect(billing).toBeVisible();
+  await expect(
+    billing.getByText("Plan purchases and changes are not available", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "View plans" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Manage subscription" })).toHaveCount(0);
+});
