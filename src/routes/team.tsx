@@ -13,11 +13,17 @@ import {
   mutateTeamMember,
   reviewTeamInvitation,
   sendTeamInvitation,
+  sendCheckoutTeamInvitation,
   manageTeamInvitation,
   type TeamWorkspaceView,
   type TeamInvitationReview,
 } from "@/lib/team-billing.functions";
-import { validateTeamSelection, teamCheckoutUrl } from "@/lib/team-billing-policy.mjs";
+import {
+  TEAM_PRICES,
+  validateTeamCheckoutConfig,
+  teamCheckoutUrl,
+  type TeamCheckoutInvitee,
+} from "@/lib/team-billing-policy.mjs";
 import { teamInvoicePaymentUrl } from "@/lib/team-invitation-policy.mjs";
 import { parseAllowedBillingPortalUrl } from "@/lib/billing-portal-url.mjs";
 
@@ -45,7 +51,7 @@ export function TeamPage() {
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Your workspace
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">KovaGPT Team</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">KovaGPT Business</h1>
           <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
             One place for your people, invitations, and shared billing.
           </p>
@@ -61,7 +67,7 @@ export function TeamPage() {
         <p role="status">Loading your account…</p>
       ) : !owner ? (
         <SignInButton mode="modal">
-          <Button className={pill}>Sign in to manage your team</Button>
+          <Button className={pill}>Sign in to manage your Business workspace</Button>
         </SignInButton>
       ) : (
         <TeamWorkspace key={owner} owner={owner} />
@@ -80,7 +86,8 @@ function TeamWorkspace({ owner }: { owner: string }) {
     portal = useServerFn(createTeamPortal),
     cancel = useServerFn(cancelTeamCheckout),
     mutate = useServerFn(mutateTeamMember),
-    manage = useServerFn(manageTeamInvitation);
+    manage = useServerFn(manageTeamInvitation),
+    sendCheckoutInvite = useServerFn(sendCheckoutTeamInvitation);
   async function refresh() {
     const result = await read();
     if (active.current) setWorkspace(result);
@@ -252,6 +259,50 @@ function TeamWorkspace({ owner }: { owner: string }) {
                     </div>
                   ))}
                 </div>
+                {Boolean(team.checkoutInvitations?.length) && (
+                  <section className="space-y-3" aria-label="Invitations selected at checkout">
+                    <h3 className="font-medium">Invitations selected at checkout</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Confirm delivery after your payment. These invitations use included seats
+                      only; sending them will not increase your subscription.
+                    </p>
+                    <ul className="divide-y divide-border rounded-2xl border border-border px-4">
+                      {team.checkoutInvitations?.map((invite) => (
+                        <li
+                          key={invite.email}
+                          className="flex flex-wrap items-center justify-between gap-3 py-4"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-all text-sm font-medium">{invite.email}</p>
+                            <p className="text-xs capitalize text-muted-foreground">
+                              {invite.seat} · {invite.state.replaceAll("_", " ")}
+                            </p>
+                          </div>
+                          {enabled && ["ready", "draft", "billing"].includes(invite.state) && (
+                            <Button
+                              className={pill}
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                void act(async () => {
+                                  await sendCheckoutInvite({
+                                    data: { teamId: team.id, email: invite.email },
+                                  });
+                                  await refresh();
+                                  setNotice(
+                                    "Invitation processed. Check its delivery status below.",
+                                  );
+                                })
+                              }
+                            >
+                              Send invitation
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
                 {enabled && (
                   <InviteComposer
                     team={team}
@@ -597,18 +648,19 @@ function StartTeam({
     [standard, setStandard] = useState(2),
     [premium, setPremium] = useState(0),
     [interval, setInterval] = useState<"month" | "year">("month");
+  const [invitees, setInvitees] = useState<TeamCheckoutInvitee[]>([]);
   const checkout = useServerFn(createTeamCheckout),
     total =
-      standard * (interval === "year" ? 24000 : 2500) +
-      premium * (interval === "year" ? 120000 : 12500);
+      standard * TEAM_PRICES[`standard_${interval}`].amount +
+      premium * TEAM_PRICES[`premium_${interval}`].amount;
   return (
     <form
       className="space-y-6 rounded-[28px] border border-border p-5 sm:p-7"
       onSubmit={(e) => {
         e.preventDefault();
         void act(async () => {
-          validateTeamSelection({ standard, premium, interval });
-          const result = await checkout({ data: { name, standard, premium, interval } });
+          const selection = validateTeamCheckoutConfig({ standard, premium, interval, invitees });
+          const result = await checkout({ data: { name, ...selection } });
           navigate(teamCheckoutUrl(result.url));
         });
       }}
@@ -618,9 +670,9 @@ function StartTeam({
           <Sparkles aria-hidden className="size-5" />
         </span>
         <div>
-          <h2 className="text-xl font-semibold">Start a team</h2>
+          <h2 className="text-xl font-semibold">Start a Business workspace</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Choose your seats. Invite your people after checkout.
+            Choose your seats and add the people you want to invite.
           </p>
         </div>
       </div>
@@ -658,15 +710,8 @@ function StartTeam({
               )}
             </span>
             <span className="mt-2 block text-sm text-muted-foreground">
-              $
-              {kind === "standard"
-                ? interval === "year"
-                  ? 20
-                  : 25
-                : interval === "year"
-                  ? 100
-                  : 125}{" "}
-              / seat / month{interval === "year" ? ", billed annually" : ""}
+              ${TEAM_PRICES[`${kind}_${interval}`].amount / (interval === "year" ? 1200 : 100)} /
+              seat / month{interval === "year" ? ", billed annually" : ""}
             </span>
             <Input
               aria-label={`${kind === "standard" ? "Standard" : "Premium"} seats`}
@@ -682,6 +727,78 @@ function StartTeam({
           </label>
         ))}
       </div>
+      <section className="space-y-3" aria-label="Members to invite">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-medium">Invite members</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your own seat is included. Invitations are saved with checkout and released only after
+              payment, with your confirmation.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className={pill}
+            disabled={busy || invitees.length >= standard + premium - 1 || invitees.length >= 149}
+            onClick={() =>
+              setInvitees((current) => [
+                ...current,
+                { email: "", seat: standard > 1 ? "standard" : "premium" },
+              ])
+            }
+          >
+            Add member
+          </Button>
+        </div>
+        {invitees.map((invite, index) => (
+          <div
+            key={index}
+            className="grid gap-3 rounded-2xl bg-muted/20 p-3 sm:grid-cols-[1fr_9rem_auto]"
+          >
+            <Input
+              type="email"
+              required
+              maxLength={254}
+              aria-label={`Member ${index + 1} email`}
+              placeholder="name@company.com"
+              value={invite.email}
+              onChange={(event) =>
+                setInvitees((current) =>
+                  current.map((entry, i) =>
+                    i === index ? { ...entry, email: event.target.value } : entry,
+                  ),
+                )
+              }
+            />
+            <select
+              aria-label={`Member ${index + 1} seat`}
+              className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"
+              value={invite.seat}
+              onChange={(event) => {
+                const seat = event.target.value as TeamCheckoutInvitee["seat"];
+                setInvitees((current) =>
+                  current.map((entry, i) => (i === index ? { ...entry, seat } : entry)),
+                );
+              }}
+            >
+              <option value="standard">Standard</option>
+              <option value="premium">Premium</option>
+            </select>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Remove member ${index + 1}`}
+              onClick={() => setInvitees((current) => current.filter((_, i) => i !== index))}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">
+          {invitees.length} of {Math.max(0, standard + premium - 1)} additional seats selected
+        </p>
+      </section>
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-muted/30 p-5">
         <div>
           <p className="text-xs text-muted-foreground">
@@ -696,7 +813,7 @@ function StartTeam({
           </p>
         </div>
         <Button className={pill} type="submit" disabled={busy}>
-          {busy ? "Opening…" : "Continue to Team payment"}
+          {busy ? "Opening…" : "Continue to Business payment"}
           <ArrowUpRight aria-hidden className="ml-2 size-4" />
         </Button>
       </div>

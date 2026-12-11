@@ -60,11 +60,21 @@ test("Refund uses the explicit legal article while retaining policy text and des
     modules: {
       "@tanstack/react-router": { createFileRoute: () => (config) => config, Link: "link" },
       "@/components/public/PublicShell": { PublicShell: "shell" },
-      "@/components/LegalArticle": { LegalArticle: "legal-article" },
+      "./privacy.css": {},
+      "@/components/public/LegalDoc": {
+        LegalDoc: "legal-doc",
+        LegalDocHero: "legal-hero",
+        LegalDocEndnote: "legal-endnote",
+      },
     },
   });
   await f.flush();
-  f.find("legal-article");
+  const legal = f.find("legal-doc");
+  assert.equal(legal.props.trackSectionOnScroll, true);
+  assert.deepEqual(
+    Array.from(legal.props.sections, ({ id }) => id),
+    ["refunds", "payments", "cancel-subscription"],
+  );
   const normalize = (value) => value.replace(/\s+/g, " ").trim();
   const paragraphs = f
     .nodes()
@@ -78,17 +88,22 @@ test("Refund uses the explicit legal article while retaining policy text and des
     "Nothing in this policy limits a refund or other consumer right that applies under law. Do not send a full payment-card number, password or security code when requesting billing support.",
     "Paid subscriptions are processed through a secure payment provider. KovaGPT does not directly store your full credit card number.",
     "You can cancel your KovaGPT subscription from your account settings. Canceling stops future renewals, but your current plan may remain active until the end of the billing period. If you need help canceling, contact support@kovagpt.com.",
-    "← Back to KovaGPT",
   ]);
-  assert.equal(f.find("h1").props.children, "Refund Policy");
+  assert.equal(f.find("legal-hero").props.title, "Refund Policy");
   assert.deepEqual(
     f
       .nodes()
       .filter((node) => node.type === "h2")
       .map(text),
-    ["Payments", "Cancel Subscription"],
+    ["Refund requests", "Payments", "Cancel Subscription"],
   );
   for (const anchor of f.nodes().filter((node) => node.type === "a"))
     assert.equal(anchor.props.href, "mailto:support@kovagpt.com");
-  assert.equal(f.find("link").props.to, "/");
+  assert.deepEqual(
+    f
+      .nodes()
+      .filter((node) => node.type === "link")
+      .map((node) => node.props.to),
+    ["/", "/privacy", "/terms"],
+  );
 });

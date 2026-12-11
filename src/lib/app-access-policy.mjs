@@ -53,6 +53,8 @@ const PRIVATE_ROOTS = new Set([
 // authenticated app. Their tool workspaces and connection actions stay private.
 const PUBLIC_INFORMATION_PATHS = new Set([
   "/connect",
+  "/code-helper",
+  "/research-assistant",
   "/ai-writer",
   "/ai-image-generator",
   "/ai-humanizer",

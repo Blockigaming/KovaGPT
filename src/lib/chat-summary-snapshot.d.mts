@@ -79,6 +79,35 @@ export function chatRequestProfile(
 
 export { withResponsePresentation } from "./spec400-response-preferences.mjs";
 export { chatResponseError, cloudBrowserErrorKind, consumeChatSse } from "./chat-sse-client.mjs";
+export function createHomeChatStreamReceiver(options: {
+  isCurrentRequest: () => boolean;
+  receiveMemorySources: (delta: Record<string, unknown> | undefined) => void;
+  voiceRequest?: import("./composer-voice-turn").VoiceTurnEvents;
+  updateAssistantMessage: (
+    update: (message: import("./chat-store.ts").Message) => import("./chat-store.ts").Message,
+    touch?: boolean,
+  ) => void;
+  normalizeResponseSources: typeof import("./response-sources").normalizeResponseSources;
+  markPendingImage: () => void;
+  userKey: string | null;
+  nextConvId: string;
+  assistantMsg: Pick<import("./chat-store.ts").Message, "id">;
+  getReplyLength: () => number;
+  onVoiceReceipt: (receipt: string) => void;
+  onConfirmation: () => void;
+  onContent: (content: string) => void;
+}): (parsed: Record<string, unknown>) => Promise<void>;
+
+export function homeChatFailureMessage(
+  raw: string,
+  category: string | undefined,
+  sessionExpired: boolean,
+  isSignedIn: boolean,
+  canManualRetry: boolean,
+  retryable: boolean | undefined,
+  isNetwork: boolean,
+): string;
+
 export function browserAddressReply(
   error: unknown,
 ): Pick<import("./chat-store.ts").Message, "content" | "activities"> | null;

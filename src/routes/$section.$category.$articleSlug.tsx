@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicDetailPageView } from "@/components/public/PublicSite";
+import { AcademyCover } from "@/components/public/AcademyCover";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 
 export const Route = createFileRoute("/$section/$category/$articleSlug")({
@@ -72,5 +73,11 @@ export const Route = createFileRoute("/$section/$category/$articleSlug")({
 });
 
 function SolutionDetail() {
-  return <PublicDetailPageView item={Route.useLoaderData()} />;
+  const item = Route.useLoaderData();
+  return (
+    <PublicDetailPageView
+      item={item}
+      cover={item.section === "academy" ? <AcademyCover slug={item.slug} /> : undefined}
+    />
+  );
 }

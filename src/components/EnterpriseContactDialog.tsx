@@ -1,11 +1,4 @@
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -18,15 +11,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useEffect, useRef, useState } from "react";
+import { fetchJsonWithTimeout } from "@/lib/fetch-with-timeout";
+import {
+  ENTERPRISE_TEAM_SIZE_MAX_LENGTH,
+  ENTERPRISE_TEAM_SIZE_PATTERN,
+  isEnterpriseTeamSize,
+} from "@/lib/enterprise-team-size.mjs";
 
-const SALES_EMAIL = "sales@kovagpt.com";
+type InquiryStatus = "idle" | "sending" | "accepted" | "rejected" | "uncertain";
 
 export function EnterpriseContactDialog({
   open,
   onOpenChange,
+  layout,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  layout?: "pricing";
 }) {
   const openerRef = useRef<HTMLElement | null>(null);
   const [company, setCompany] = useState("");
@@ -34,35 +35,99 @@ export function EnterpriseContactDialog({
   const [email, setEmail] = useState("");
   const [teamSize, setTeamSize] = useState("");
   const [needs, setNeeds] = useState("");
-  const [mailDraftOpened, setMailDraftOpened] = useState(false);
+  const [status, setStatus] = useState<InquiryStatus>("idle");
+  const [feedback, setFeedback] = useState("");
+  const [website, setWebsite] = useState("");
+  const mounted = useRef(false);
+  const inFlight = useRef(false);
 
   useEffect(() => {
-    if (!open) setMailDraftOpened(false);
-  }, [open]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    const body = [
-      `Name: ${name}`,
-      `Email: ${email}`,
-      `Company: ${company}`,
-      `Team size: ${teamSize}`,
-      "",
-      "What they're looking for:",
-      needs,
-    ].join("\n");
-    const href = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent(
-      "KovaGPT Enterprise inquiry",
-    )}&body=${encodeURIComponent(body)}`;
-    window.location.href = href;
-    setMailDraftOpened(true);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (
+      inFlight.current ||
+      status === "accepted" ||
+      status === "uncertain" ||
+      !name.trim() ||
+      !email.trim() ||
+      !company.trim() ||
+      !isEnterpriseTeamSize(teamSize) ||
+      !needs.trim()
+    ) {
+      return;
+    }
+    inFlight.current = true;
+    setStatus("sending");
+    setFeedback("Sending your inquiry…");
+    try {
+      const { response, body } = await fetchJsonWithTimeout<{ success?: unknown }>(
+        "/api/public/help-submit",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            variant: "enterprise",
+            name: name.trim(),
+            email: email.trim(),
+            company: company.trim(),
+            teamSize,
+            topic: "Enterprise subscription",
+            message: needs.trim(),
+            website,
+          }),
+        },
+        20_000,
+      );
+      if (!mounted.current) return;
+      if (response.ok && body?.success === true) {
+        setStatus("accepted");
+        setFeedback("Your inquiry was accepted for delivery. We’ll reply to your work email.");
+      } else if (response.status >= 400 && response.status < 500) {
+        setStatus("rejected");
+        setFeedback(
+          response.status === 429
+            ? "Too many requests. Wait before sending again."
+            : "Your inquiry was not accepted. Check your details and try again.",
+        );
+      } else {
+        setStatus("uncertain");
+        setFeedback(
+          "We couldn’t confirm acceptance. Check for a reply before sending another inquiry.",
+        );
+      }
+    } catch {
+      if (!mounted.current) return;
+      setStatus("uncertain");
+      setFeedback(
+        "The connection ended before acceptance could be confirmed. Check for a reply before sending again.",
+      );
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const reset = () => {
+    setCompany("");
+    setName("");
+    setEmail("");
+    setTeamSize("");
+    setNeeds("");
+    setWebsite("");
+    setFeedback("");
+    setStatus("idle");
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-w-xl rounded-[28px] border-border/70 p-7 shadow-2xl"
+        data-pricing-enterprise-dialog={layout === "pricing" ? "" : undefined}
         onOpenAutoFocus={() => {
           openerRef.current =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -79,8 +144,8 @@ export function EnterpriseContactDialog({
             Build your Kova Enterprise workspace
           </DialogTitle>
           <DialogDescription>
-            Enter your details to open a draft in your email app. Nothing is sent until you review
-            and send that email yourself.
+            Send your organization’s requirements directly to KovaGPT. We’ll use your work email to
+            respond. This does not start a subscription or charge you.
           </DialogDescription>
         </DialogHeader>
 
@@ -90,6 +155,7 @@ export function EnterpriseContactDialog({
               <Label htmlFor="enterprise-name">Your name</Label>
               <Input
                 id="enterprise-name"
+                maxLength={120}
                 autoComplete="name"
                 className="h-11 rounded-xl"
                 required
@@ -101,6 +167,7 @@ export function EnterpriseContactDialog({
               <Label htmlFor="enterprise-email">Work email</Label>
               <Input
                 id="enterprise-email"
+                maxLength={254}
                 type="email"
                 autoComplete="email"
                 required
@@ -115,6 +182,7 @@ export function EnterpriseContactDialog({
               <Label htmlFor="enterprise-company">Company</Label>
               <Input
                 id="enterprise-company"
+                maxLength={200}
                 autoComplete="organization"
                 required
                 className="h-11 rounded-xl"
@@ -124,30 +192,26 @@ export function EnterpriseContactDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="enterprise-team-size">Team size</Label>
-              <Select
+              <Input
+                id="enterprise-team-size"
+                type="text"
+                inputMode="numeric"
+                pattern={ENTERPRISE_TEAM_SIZE_PATTERN}
+                maxLength={ENTERPRISE_TEAM_SIZE_MAX_LENGTH}
+                placeholder="Enter team size"
+                title="Enter a positive whole number (up to nine digits)"
+                className="h-11 rounded-xl"
                 required
                 value={teamSize}
-                onValueChange={(value) =>
-                  setTeamSize(value === "__choose_team_size__" ? "" : value)
-                }
-              >
-                <SelectTrigger id="enterprise-team-size" className="min-h-11 w-full">
-                  <SelectValue placeholder="Select a range" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__choose_team_size__">Select a range</SelectItem>
-                  <SelectItem value="2-49">2-49</SelectItem>
-                  <SelectItem value="50-249">50-249</SelectItem>
-                  <SelectItem value="250-999">250-999</SelectItem>
-                  <SelectItem value="1000+">1,000+</SelectItem>
-                </SelectContent>
-              </Select>
+                onChange={(e) => setTeamSize(e.target.value)}
+              />
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="enterprise-needs">What are you looking for?</Label>
             <Textarea
               id="enterprise-needs"
+              maxLength={4000}
               required
               className="min-h-32 rounded-xl"
               placeholder="Use cases, volume, integrations, and security needs"
@@ -156,11 +220,24 @@ export function EnterpriseContactDialog({
               onChange={(e) => setNeeds(e.target.value)}
             />
           </div>
-          {mailDraftOpened ? (
-            <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-              Your email app should have opened a draft. Nothing has been sent by KovaGPT.
+          <input
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+            className="absolute -left-[9999px] size-px"
+            aria-hidden="true"
+          />
+          {feedback && (
+            <p
+              className="text-sm text-muted-foreground"
+              role={status === "rejected" || status === "uncertain" ? "alert" : "status"}
+              aria-live="polite"
+            >
+              {feedback}
             </p>
-          ) : null}
+          )}
           <DialogFooter className="pt-1">
             <Button
               className="rounded-full px-5"
@@ -170,9 +247,19 @@ export function EnterpriseContactDialog({
             >
               Cancel
             </Button>
-            <Button className="rounded-full px-5" type="submit">
-              Contact sales
-            </Button>
+            {status === "accepted" ? (
+              <Button className="rounded-full px-5" type="button" onClick={reset}>
+                Send another inquiry
+              </Button>
+            ) : (
+              <Button
+                className="rounded-full px-5"
+                type="submit"
+                disabled={status === "sending" || status === "uncertain"}
+              >
+                {status === "sending" ? "Sending…" : "Contact sales"}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

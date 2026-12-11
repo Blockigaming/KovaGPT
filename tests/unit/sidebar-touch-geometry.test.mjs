@@ -106,16 +106,17 @@ test("response actions use 28px desktop density and 44px touch targets inside a 
 test("help clear control, count and support action preserve space under text pressure", () => {
   const help = read("src/routes/help.tsx");
   assert.match(help, /<Button\s+variant="ghost"\s+size="icon"[\s\S]*?aria-label="Clear search"/);
-  assert.match(help, /absolute right-1\.5 top-1\/2 -translate-y-1\/2/);
+  assert.match(help, /absolute right-2 top-1\/2 size-11 -translate-y-1\/2/);
   assert.match(read("src/components/ui/button.tsx"), /\[@media\(pointer:coarse\)\]:min-w-11/);
-  assert.match(help, /h-12 rounded-xl border-border bg-muted pl-12 pr-14/);
+  assert.match(help, /kova-help-search h-14 rounded-full border-border bg-muted\/50 pl-14 pr-14/);
   assert.match(help, /id="answers-heading" className="min-w-0 text-xl font-semibold"/);
-  assert.match(
-    help,
-    /shrink-0 whitespace-nowrap text-sm text-muted-foreground">\s*\{results.length\}/,
-  );
+  assert.match(help, /shrink-0 text-sm text-muted-foreground">\s*\{results.length\}/);
   assert.match(read("src/components/HelpSupportForm.tsx"), /h-12 w-full shrink-0 px-6 sm:w-auto/);
-  assert.match(help, /\[overflow-wrap:anywhere\]">\s*No answers found/);
+  assert.match(
+    read("src/routes/help-center.css"),
+    /\.kova-help-answers-header > span\s*\{[^}]*white-space: nowrap/,
+  );
+  assert.match(help, /\[overflow-wrap:anywhere\]">\s*No matching answers/);
   assert.match(
     read("src/components/HelpSupportForm.tsx"),
     /max-w-lg text-left text-sm leading-6 text-muted-foreground \[overflow-wrap:anywhere\]/,

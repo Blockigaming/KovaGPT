@@ -1,0 +1,278 @@
+/* Use the existing Kova display font, including on signed-out support pages. */
+@font-face {
+  font-family: "Kova DM Sans";
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+/* Match the bundled public display face throughout the Support page. Do not
+   compress the glyph advances in headings, selected topics, or answer text. */
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  font-family: var(--font-ui);
+  font-kerning: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+}
+
+[data-public-shell]
+  main[data-ui-reference="chatgpt-support-collections"]
+  :is(h1, h2, h3, button, input, summary, p, a, span) {
+  font-family: var(--font-ui);
+  font-kerning: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] h1.kova-support-heading {
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] #support-topics-heading {
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+
+/* Keep mouse feedback visible across the support surface, including its shared
+   header and footer, without persistent touch hover or geometry changes. */
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    :is(a[href], button:not(:disabled), summary) {
+    cursor: pointer;
+    transition-property:
+      background-color, border-color, color, opacity, box-shadow, text-decoration-color;
+    transition-duration: 150ms;
+  }
+
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    .kova-public-header
+    :is(a:not(.kova-public-launch), button:not(:disabled)):hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    .kova-public-header
+    .kova-public-launch:hover,
+  [data-ui-reference="chatgpt-support-collections"] a[href="/help#support-form"]:hover {
+    background-color: color-mix(in srgb, var(--foreground) 84%, var(--background));
+    color: var(--background);
+    opacity: 1;
+  }
+
+  [data-ui-reference="chatgpt-support-collections"] :is(button:not(:disabled), summary):hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+
+  [data-ui-reference="chatgpt-support-collections"] button.group:hover {
+    border-color: color-mix(in srgb, var(--foreground) 24%, var(--background));
+    background-color: color-mix(in srgb, var(--muted) 65%, var(--background));
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 5%, transparent);
+  }
+
+  [data-ui-reference="chatgpt-support-collections"] a:not([href="/help#support-form"]):hover {
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-ui-reference="chatgpt-support-collections"] a[href^="mailto:"]:hover {
+    background-color: var(--muted);
+    text-decoration: none;
+  }
+
+  [data-ui-reference="chatgpt-support-collections"] input[type="search"]:hover:not(:focus) {
+    border-color: color-mix(in srgb, var(--foreground) 25%, var(--background));
+    background-color: var(--muted);
+  }
+
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    .kova-public-footer
+    a:hover {
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    .kova-public-footer
+    :is(summary, button:not(:disabled)):hover {
+    background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+    color: var(--foreground);
+  }
+
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    .kova-public-footer
+    input[type="search"]:hover:not(:focus) {
+    border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
+    :is(a, button, input, summary, svg) {
+    transition: none;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-public-shell] main[data-ui-reference="chatgpt-support-collections"] .kova-support-popular {
+    display: none;
+  }
+
+  [data-public-shell] main[data-ui-reference="chatgpt-support-collections"] input[type="search"] {
+    border-radius: 9999px;
+  }
+}
+
+/* A question owns its entire expanded surface, rather than sharing a bordered
+   accordion container with unrelated answers. Multiple answers may stay open. */
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answers {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer {
+  min-width: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--muted) 35%, var(--background));
+  overflow-wrap: anywhere;
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer[open] {
+  background: color-mix(in srgb, var(--muted) 85%, var(--background));
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer summary {
+  min-height: 48px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-ui-reference="chatgpt-support-collections"] .kova-support-answer summary:hover {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+
+/* Keep search and its result column aligned across mouse and touch layouts. */
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] {
+  --support-surface: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  --support-open-surface: color-mix(in srgb, var(--foreground) 8%, var(--background));
+}
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] .kova-support-search {
+  border-radius: 9999px;
+}
+
+[data-ui-reference="chatgpt-support-collections"]
+  :is(.kova-support-topic, .kova-support-answer, .kova-support-empty, .kova-support-contact) {
+  background: var(--support-surface);
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer[open] {
+  background: var(--support-open-surface);
+}
+
+[data-ui-reference="chatgpt-support-collections"][data-support-empty="true"] .kova-support-contact {
+  margin-block-start: 16px;
+}
+
+@media (min-width: 1024px) {
+  [data-ui-reference="chatgpt-support-collections"][data-support-browsing="true"]
+    :is(.kova-support-results, .kova-support-contact) {
+    max-width: 42rem;
+    margin-inline: auto;
+  }
+
+  [data-ui-reference="chatgpt-support-collections"][data-support-browsing="true"]
+    .kova-support-results {
+    margin-block-start: 32px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  [data-ui-reference="chatgpt-support-collections"]
+    :is(.kova-support-topic, .kova-support-answer summary):active {
+    background: var(--support-open-surface);
+  }
+}
+
+/* Destination-specific pending geometry. The settled support page is unchanged. */
+[data-kova-support-route-loading] .kova-support-loading-line {
+  display: block;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
+}
+
+[data-kova-support-route-loading] .kova-support-loading-title-frame {
+  height: 1.15em;
+  align-items: center;
+  font-size: clamp(32px, 4.5vw, 58px);
+}
+
+[data-kova-support-route-loading] .kova-support-loading-title {
+  width: min(100%, 414px);
+  height: 0.76em;
+  border-radius: 10px;
+}
+
+[data-kova-support-route-loading] .kova-support-loading-description {
+  min-height: 24px;
+}
+
+[data-kova-support-route-loading] .kova-support-loading-description-second {
+  display: none;
+}
+
+[data-kova-support-route-loading] .kova-support-loading-search {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 20px;
+  background: var(--support-surface);
+}
+
+[data-kova-support-route-loading] [data-support-loading-topic] {
+  min-height: 202px;
+}
+
+@media (max-width: 767px) {
+  [data-kova-support-route-loading] .kova-support-loading-title {
+    width: min(100%, 240px);
+  }
+}
+
+@media (max-width: 639px) {
+  [data-kova-support-route-loading] .kova-support-loading-description {
+    min-height: 48px;
+  }
+
+  [data-kova-support-route-loading] .kova-support-loading-description-second {
+    display: block;
+  }
+
+  [data-kova-support-route-loading] [data-support-loading-topic] {
+    min-height: 194px;
+  }
+}
+
+/* Owner review: borderless Support surfaces, including hover and loading. */
+[data-ui-reference="chatgpt-support-collections"] .kova-support-topic,
+[data-ui-reference="chatgpt-support-collections"] .kova-support-answer,
+[data-ui-reference="chatgpt-support-collections"] .kova-support-empty,
+[data-ui-reference="chatgpt-support-collections"] .kova-support-contact,
+[data-ui-reference="chatgpt-support-collections"] .kova-support-search,
+[data-ui-reference="chatgpt-support-collections"] button,
+[data-ui-reference="chatgpt-support-collections"] a[href^="mailto:"],
+[data-kova-support-route-loading] [data-support-loading-topic],
+[data-kova-support-route-loading] .kova-support-loading-search {
+  border-color: transparent !important;
+}
+
+[data-ui-reference="chatgpt-support-collections"] .kova-support-topic:hover:not(:focus-visible) {
+  box-shadow: none;
+}

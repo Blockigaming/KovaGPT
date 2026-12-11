@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+  <title>Creative - Kova learning artwork</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#78174c"/><stop offset=".56" stop-color="#df4a9f"/><stop offset="1" stop-color="#aa7cff"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#aa7cff"/><stop offset=".36" stop-color="#df4a9f"/><stop offset=".72" stop-color="#ffc960"/><stop offset="1" stop-color="#fff4d0"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4d0"/><stop offset=".42" stop-color="#ffc960"/><stop offset="1" stop-color="#df4a9f"/></linearGradient>
+    <radialGradient id="orb" cx=".27" cy=".22" r=".85"><stop stop-color="#fff4d0"/><stop offset=".4" stop-color="#ffc960"/><stop offset="1" stop-color="#df4a9f"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="44"/></filter>
+    <clipPath id="canvas"><rect width="720" height="300"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="720" height="300" fill="url(#base)"/>
+    <g filter="url(#soft)" opacity=".75"><ellipse cx="110" cy="34" rx="190" ry="115" fill="#ffc960"/><ellipse cx="623" cy="244" rx="180" ry="125" fill="#aa7cff"/><ellipse cx="425" cy="20" rx="155" ry="72" fill="#fff4d0" opacity=".55"/></g>
+    <g transform="translate(360 150) rotate(-15)"><path d="M-280 -20Q-237 -152 -113 -89T59 -118Q161 -154 236 -45T204 101Q109 152 24 94T-164 128Q-270 112 -280 -20Z" fill="url(#ribbon)"/><path d="M-208 6C-176 -106 -80 -109 -25 -26S96 99 186 -10 244 -36 214 39 79 143 -4 82 -127 -20 -176 44 -232 64 -208 6Z" fill="url(#fold)" opacity=".88"/><circle cx="-170" cy="-48" r="61" fill="url(#orb)"/><circle cx="172" cy="56" r="72" fill="#aa7cff" opacity=".69"/><path d="M-260 59C-163 -57 -101 134 27 40S169 -82 267 30" stroke="#fff4d0" stroke-width="2" opacity=".76" fill="none"/></g>
+    <path d="M-40 282Q170 349 373 267T765 208" fill="none" stroke="#fff4d0" stroke-width="1" opacity=".25"/>
+  </g>
+</svg>

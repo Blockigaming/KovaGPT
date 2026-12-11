@@ -70,6 +70,8 @@ function ScheduleBars({ items }: { items: TimelineWidget["items"] }) {
 export type GenerativeCanvasProps = {
   widget: GenerativeWidget;
   expanded?: boolean;
+  /** Public interactive examples can keep all edits local without export tooling. */
+  allowDocumentExport?: boolean;
   onOpenEditor?: (content: string, kind: "writing" | "code", title: string) => void;
   onOpenCanvas?: (widget: GenerativeWidget, trigger?: HTMLElement) => void;
   onDraftChange?: (widget: GenerativeWidget) => void;
@@ -79,6 +81,7 @@ export type GenerativeCanvasProps = {
 export function GenerativeCanvas({
   widget,
   expanded = false,
+  allowDocumentExport = true,
   onOpenEditor,
   onOpenCanvas,
   onDraftChange,
@@ -117,7 +120,8 @@ export function GenerativeCanvas({
     onDraftChange?.(validated);
   };
   const exportDocument = async () => {
-    if (draft.type !== "document" || !validated || exportInProgress.current) return;
+    if (!allowDocumentExport || draft.type !== "document" || !validated || exportInProgress.current)
+      return;
     exportInProgress.current = true;
     setExporting(true);
     setNotice("");
@@ -488,7 +492,7 @@ export function GenerativeCanvas({
           </div>
         )}
 
-        {pdfPreview && draft.type === "document" && (
+        {allowDocumentExport && pdfPreview && draft.type === "document" && (
           <GeneratedPdfPreview key={draft.content} title={draft.title} content={draft.content} />
         )}
         {comparing && (
@@ -523,7 +527,7 @@ export function GenerativeCanvas({
       </div>
 
       <footer className="kova-generative-footer">
-        {draft.type === "document" && (
+        {allowDocumentExport && draft.type === "document" && (
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor={`${fieldId}-export`} className="text-sm">
               Download format

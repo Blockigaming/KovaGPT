@@ -1,0 +1,481 @@
+/* Page 018: owner-approved, fully rounded FAQ category controls. */
+.kova-faq-main {
+  --faq-bg: #fff;
+  --faq-fg: #161616;
+  --faq-dim: #606060;
+  --faq-surface: #ededed;
+  --faq-sub: #f5f5f5;
+  --faq-selected: #d4d4d4;
+  --faq-hover: #e3e3e3;
+  --faq-line: #ededed;
+  --faq-focus: #737373;
+  width: min(1200px, calc(100% - 96px));
+  margin: auto;
+  padding: 64px 0 80px;
+  min-width: 0;
+  color: var(--faq-fg);
+  font-family: "Kova DM Sans", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dark .kova-faq-main {
+  --faq-bg: #191919;
+  --faq-fg: #f4f4f4;
+  --faq-dim: #b2b2b2;
+  --faq-surface: #282828;
+  --faq-sub: #222;
+  --faq-selected: #f4f4f4;
+  --faq-hover: #303030;
+  --faq-line: #323232;
+  --faq-focus: #aaa;
+}
+.kova-faq-main :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.kova-faq-main :is(h1, h2, h3) {
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+.kova-faq-main button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+.kova-faq-main :is(a, button) {
+  transition:
+    background 0.16s,
+    color 0.16s,
+    opacity 0.16s;
+}
+.kova-faq-main :is(a, button):focus-visible {
+  outline: 2px solid var(--faq-focus);
+  outline-offset: 3px;
+}
+.kova-faq-main :is(button, .kova-faq-pill):active {
+  opacity: 0.72;
+}
+.kova-faq-hero {
+  text-align: center;
+  max-width: 780px;
+  margin: auto;
+}
+.kova-faq-main .kova-faq-kicker {
+  color: var(--faq-dim);
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+.kova-faq-hero h1 {
+  font-size: clamp(44px, 5.2vw, 72px);
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.kova-faq-hero .kova-faq-intro {
+  color: var(--faq-dim);
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 19px auto 26px;
+  max-width: 550px;
+  text-wrap: balance;
+}
+.kova-faq-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  max-width: 600px;
+  margin: 0 auto;
+  background: var(--faq-sub);
+  border-radius: 999px;
+  min-height: 58px;
+}
+.kova-faq-search:focus-within {
+  outline: 2px solid var(--faq-focus);
+  outline-offset: 3px;
+}
+.kova-faq-search svg {
+  flex: none;
+  color: var(--faq-dim);
+}
+.kova-faq-search input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--faq-fg);
+  width: 100%;
+  min-width: 0;
+  padding: 14px 0;
+  font-size: 16px;
+}
+.kova-faq-search input::placeholder {
+  color: var(--faq-dim);
+}
+.kova-faq-search input::-webkit-search-cancel-button,
+.kova-faq-search input::-webkit-search-decoration {
+  display: none;
+}
+.kova-faq-search .kova-faq-clear {
+  flex: none;
+  height: 36px;
+  width: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.kova-faq-search .kova-faq-clear:hover {
+  background: var(--faq-surface);
+}
+.kova-faq-content {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 64px;
+  margin-top: 66px;
+}
+.kova-faq-sidebar {
+  align-self: start;
+  position: sticky;
+  top: 94px;
+}
+.kova-faq-sidebar h2 {
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--faq-dim);
+  font-weight: 500;
+  margin: 0 0 13px 14px;
+}
+.kova-faq-cats {
+  display: grid;
+  gap: 5px;
+}
+.kova-faq-main .kova-faq-category {
+  min-height: 46px;
+  border-radius: 999px;
+  text-align: left;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+}
+.kova-faq-main .kova-faq-category:hover {
+  background: var(--faq-sub);
+}
+.kova-faq-main .kova-faq-category[aria-pressed="true"] {
+  background: var(--faq-selected);
+  color: #161616;
+  font-weight: 500;
+}
+.kova-faq-num {
+  font-size: 12px;
+  color: var(--faq-dim);
+}
+.kova-faq-category[aria-pressed="true"] .kova-faq-num {
+  color: #505050;
+}
+.kova-faq-results {
+  min-width: 0;
+}
+.kova-faq-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kova-faq-top h2 {
+  font-size: 30px;
+  line-height: 1.25;
+}
+.kova-faq-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kova-faq-tools button {
+  padding: 9px 13px;
+  border-radius: 999px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--faq-dim);
+}
+.kova-faq-tools button:hover {
+  background: var(--faq-surface);
+  color: var(--faq-fg);
+}
+.kova-faq-tools button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.kova-faq-main .kova-faq-count {
+  font-size: 13px;
+  color: var(--faq-dim);
+  margin-bottom: 25px;
+}
+.kova-faq-group {
+  margin-bottom: 36px;
+}
+.kova-faq-group h3 {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  margin-bottom: 10px;
+}
+.kova-faq-row {
+  border-bottom: 1px solid var(--faq-line);
+}
+.kova-faq-row:first-of-type {
+  border-top: 1px solid var(--faq-line);
+}
+.kova-faq-row summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 0;
+  min-height: 68px;
+  cursor: pointer;
+  line-height: 1.35;
+  font-size: 17px;
+  font-weight: 500;
+}
+.kova-faq-row summary::-webkit-details-marker {
+  display: none;
+}
+.kova-faq-row summary:focus-visible {
+  outline: 2px solid var(--faq-focus);
+  outline-offset: 3px;
+  border-radius: 5px;
+}
+.kova-faq-row summary:hover .kova-faq-question {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.kova-faq-plus {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faq-surface);
+  position: relative;
+}
+.kova-faq-plus::before,
+.kova-faq-plus::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 1.5px;
+  width: 11px;
+  background: var(--faq-fg);
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+}
+.kova-faq-plus::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+  transition: transform 0.18s;
+}
+.kova-faq-row[open] .kova-faq-plus::after {
+  transform: translate(-50%, -50%) rotate(0deg);
+}
+.kova-faq-answer {
+  padding: 0 36px 22px 0;
+  color: var(--faq-dim);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.kova-faq-answer a {
+  display: inline-block;
+  font-size: 14px;
+  margin-top: 12px;
+  color: var(--faq-fg);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.kova-faq-empty {
+  text-align: center;
+  padding: 68px 20px;
+  background: var(--faq-sub);
+  border-radius: 20px;
+}
+.kova-faq-empty h3 {
+  font-size: 24px;
+}
+.kova-faq-empty p {
+  color: var(--faq-dim);
+  margin: 10px auto 18px;
+  max-width: 390px;
+}
+.kova-faq-support {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 36px;
+  padding: 28px 32px;
+  border-radius: 22px;
+  background: var(--faq-sub);
+}
+.kova-faq-support h2 {
+  font-size: 27px;
+}
+.kova-faq-support p {
+  color: var(--faq-dim);
+  margin-top: 7px;
+  font-size: 15px;
+}
+.kova-faq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+.kova-faq-main .kova-faq-pill {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--faq-fg);
+  color: var(--faq-bg);
+  white-space: normal;
+  text-align: center;
+  text-decoration: none;
+}
+.kova-faq-main .kova-faq-pill:hover {
+  opacity: 0.84;
+}
+.kova-faq-main .kova-faq-secondary {
+  background: var(--faq-surface);
+  color: var(--faq-fg);
+}
+.kova-faq-main .kova-faq-secondary:hover {
+  background: var(--faq-hover);
+  opacity: 1;
+}
+@media (max-width: 1100px) {
+  .kova-faq-main {
+    width: calc(100% - 64px);
+  }
+  .kova-faq-content {
+    gap: 36px;
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .kova-faq-main {
+    width: calc(100% - 32px);
+    padding: 38px 0 48px;
+  }
+  .kova-faq-hero h1 {
+    font-size: 43px;
+  }
+  .kova-faq-hero .kova-faq-intro {
+    font-size: 16px;
+    margin: 14px auto 22px;
+  }
+  .kova-faq-main .kova-faq-kicker {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .kova-faq-search {
+    min-height: 52px;
+    padding: 0 15px;
+  }
+  .kova-faq-content {
+    display: block;
+    margin-top: 34px;
+  }
+  .kova-faq-sidebar {
+    position: static;
+    margin-bottom: 28px;
+  }
+  .kova-faq-sidebar h2 {
+    display: none;
+  }
+  .kova-faq-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kova-faq-main .kova-faq-category {
+    font-size: 13px;
+    padding: 8px 12px;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--faq-sub);
+  }
+  .kova-faq-category .kova-faq-num {
+    display: none;
+  }
+  .kova-faq-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .kova-faq-top h2 {
+    font-size: 26px;
+    padding-top: 7px;
+  }
+  .kova-faq-tools {
+    gap: 0;
+  }
+  .kova-faq-tools button {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+  .kova-faq-main .kova-faq-count {
+    margin-bottom: 19px;
+  }
+  .kova-faq-group {
+    margin-bottom: 27px;
+  }
+  .kova-faq-group h3 {
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+  .kova-faq-row summary {
+    font-size: 16px;
+    min-height: 64px;
+    padding: 16px 0;
+    gap: 14px;
+  }
+  .kova-faq-answer {
+    font-size: 14px;
+    padding-right: 12px;
+  }
+  .kova-faq-support {
+    padding: 22px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 17px;
+  }
+  .kova-faq-support h2 {
+    font-size: 24px;
+  }
+  .kova-faq-support p {
+    font-size: 14px;
+  }
+  .kova-faq-main .kova-faq-pill {
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-faq-main :is(a, button),
+  .kova-faq-plus::after {
+    transition: none;
+  }
+}
