@@ -154,7 +154,7 @@ test("pinned Apple G3 root and short-lived request JWT have independently verifi
 });
 
 test("official verifier rejects a decoded but unsigned or forged App Store transaction", async () => {
-  const official = createAppleStoreVerifier(config);
+  const official = await createAppleStoreVerifier(config);
   for (const header of [
     { alg: "none" },
     { alg: "HS256", x5c: [] },
@@ -167,6 +167,33 @@ test("official verifier rejects a decoded but unsigned or forged App Store trans
       ".YQ";
     await assert.rejects(official.verifyAndDecodeTransaction(forged));
   }
+});
+
+test("default reconciliation and notification paths await the official verifier and reject forgery", async () => {
+  const { VerificationException } = await import("@apple/app-store-server-library");
+  const forged =
+    Buffer.from(JSON.stringify({ alg: "none" })).toString("base64url") +
+    "." +
+    Buffer.from(JSON.stringify(transaction())).toString("base64url") +
+    ".YQ";
+  let requests = 0;
+  await assert.rejects(
+    reconcileAppleStoreTransaction({
+      transactionId: "200",
+      accountToken: owner,
+      config,
+      fetchImpl: async () => {
+        requests += 1;
+        return Response.json({ signedTransactionInfo: forged });
+      },
+    }),
+    (error) => error instanceof VerificationException,
+  );
+  assert.equal(requests, 1);
+  await assert.rejects(
+    verifyAppleStoreNotification(forged, config),
+    (error) => error instanceof VerificationException,
+  );
 });
 
 test("a verified current transaction normalizes only the configured product and bound owner", async () => {

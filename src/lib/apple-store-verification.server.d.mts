@@ -26,7 +26,7 @@ export function appleStoreConfig(env?: Record<string, string | undefined>): Appl
 export function createAppleStoreJWT(config: AppleStoreConfig, now?: number): string;
 export function createAppleStoreVerifier(
   config: AppleStoreConfig,
-): import("@apple/app-store-server-library").SignedDataVerifier;
+): Promise<import("@apple/app-store-server-library").SignedDataVerifier>;
 export function reconcileAppleStoreTransaction(options: {
   transactionId?: string;
   originalTransactionId?: string;

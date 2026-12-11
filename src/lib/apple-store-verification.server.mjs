@@ -1,5 +1,4 @@
 import { createPrivateKey, sign } from "node:crypto";
-import { SignedDataVerifier } from "@apple/app-store-server-library";
 import { readResponseBytesBounded } from "./endpoint-reliability.mjs";
 
 export const APPLE_STORE_BUNDLE_ID = "com.kovagpt.chat";
@@ -95,7 +94,10 @@ export function createAppleStoreJWT(config, now = Date.now()) {
   return input + "." + signature.toString("base64url");
 }
 
-export function createAppleStoreVerifier(config) {
+export async function createAppleStoreVerifier(config) {
+  // The library initializes cryptographic randomness while loading. Workers allow
+  // that only inside a request, so importing this module must not load the SDK.
+  const { SignedDataVerifier } = await import("@apple/app-store-server-library");
   // No Xcode / LocalTesting verifier mode is accepted by the server configuration.
   // Online checks include Apple's certificate revocation checks (library timeout: 30s).
   return new SignedDataVerifier(
@@ -234,10 +236,11 @@ export async function reconcileAppleStoreTransaction({
   accountToken,
   config,
   fetchImpl = fetch,
-  verifier = createAppleStoreVerifier(config),
+  verifier,
   signal,
 }) {
   if (!UUID.test(accountToken ?? "")) throw invalid();
+  verifier ??= await createAppleStoreVerifier(config);
   let original = originalTransactionId;
   if (!original) {
     if (!TRANSACTION_ID.test(transactionId ?? "")) throw invalid();
@@ -270,11 +273,8 @@ export async function reconcileAppleStoreTransaction({
   });
 }
 
-export async function verifyAppleStoreNotification(
-  payload,
-  config,
-  verifier = createAppleStoreVerifier(config),
-) {
+export async function verifyAppleStoreNotification(payload, config, verifier) {
+  verifier ??= await createAppleStoreVerifier(config);
   const event = await verifier.verifyAndDecodeNotification(signed(payload));
   if (
     !UUID.test(event.notificationUUID ?? "") ||
