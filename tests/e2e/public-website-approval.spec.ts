@@ -165,6 +165,25 @@ test("every information route and footer destination resolves with meaningful co
   }
 });
 
+test("desktop article outline keeps the destination below the sticky header", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/help/files");
+  const section = page.locator("#section-1");
+  const header = page.locator(".kova-public-header");
+  const link = page
+    .getByRole("complementary", { name: "On this page" })
+    .locator('a[href="#section-1"]');
+
+  await link.press("Enter");
+  await expect(page).toHaveURL(/#section-1$/u);
+  await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(async () => {
+    const destination = await section.boundingBox();
+    const stickyHeader = await header.boundingBox();
+    expect(destination!.y).toBeGreaterThanOrEqual(stickyHeader!.y + stickyHeader!.height);
+  }).toPass({ timeout: 5_000 });
+});
+
 test("email entry uses the existing auth route and does not submit a real account", async ({
   page,
 }, testInfo) => {

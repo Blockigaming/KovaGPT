@@ -462,7 +462,7 @@
 }
 .public-article-body section {
   margin: 0 0 40px;
-  scroll-margin-top: 24px;
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 6rem) + 1.5rem);
 }
 .public-article-body section h2 {
   font-size: 29px;
