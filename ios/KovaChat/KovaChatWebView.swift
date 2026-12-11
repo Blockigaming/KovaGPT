@@ -16,7 +16,8 @@ struct KovaChatWebView: UIViewRepresentable {
     static func makeWebView(coordinator: Coordinator) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
-        configuration.applicationNameForUserAgent = coordinator.carPlay ? "KovaGPTNative/CarPlay" : "KovaGPTNative/iOS"
+        configuration.applicationNameForUserAgent = coordinator.carPlay
+            ? "KovaGPTNative/CarPlay KovaGPTApp/1.0" : "KovaGPTNative/iOS KovaGPTApp/1.0"
         configuration.userContentController.add(coordinator, name: "kovaNative")
         configuration.userContentController.addScriptMessageHandler(
             coordinator, contentWorld: .page, name: "kovaReadAloud"
@@ -484,12 +485,16 @@ struct KovaChatWebView: UIViewRepresentable {
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if carPlay {
-                decisionHandler(KovaDestination.isTrusted(action.request.url) ? .allow : .cancel)
+                decisionHandler(KovaDestination.isAssistantDestination(action.request.url) ? .allow : .cancel)
                 return
             }
             guard action.targetFrame?.isMainFrame != false else { decisionHandler(.allow); return }
             guard let url = action.request.url else { decisionHandler(.cancel); return }
             if KovaDestination.isTrusted(url) {
+                guard KovaDestination.isAssistantDestination(url) else {
+                    decisionHandler(.cancel)
+                    return
+                }
                 if url.path == "/api/auth/google/start",
                    let challenge = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                     .queryItems?.first(where: { $0.name == "native_challenge" })?.value,
@@ -519,7 +524,7 @@ struct KovaChatWebView: UIViewRepresentable {
         func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             guard response.isForMainFrame else { decisionHandler(.allow); return }
-            decisionHandler(KovaDestination.isTrusted(response.response.url) ? .allow : .cancel)
+            decisionHandler(KovaDestination.isAssistantDestination(response.response.url) ? .allow : .cancel)
         }
 
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,

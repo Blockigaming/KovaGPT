@@ -25,6 +25,68 @@ enum KovaDestination: String, CaseIterable {
         self = destination
     }
 
+    /// Presentation policy, not authorization. Unknown pages stay on the web.
+    static func isAssistantDestination(_ url: URL?) -> Bool {
+        guard isTrusted(url), let url else { return false }
+        let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let exact: Set<String> = [
+            "",
+            "apps",
+            "audit-log",
+            "auth",
+            "brain",
+            "contact-support",
+            "context-packs",
+            "discovery",
+            "files",
+            "finances",
+            "goals",
+            "help",
+            "images",
+            "inbox",
+            "knowledge-graph",
+            "kovas",
+            "library",
+            "login",
+            "maps",
+            "memory",
+            "notifications",
+            "omega",
+            "organization",
+            "privacy",
+            "projects",
+            "prompt-studio",
+            "reset-password",
+            "scheduled-tasks",
+            "share-inbox",
+            "signup",
+            "sites",
+            "study",
+            "summary",
+            "team",
+            "terms",
+            "trusted-contacts",
+            "work",
+            "write",
+            "oauth/consent",
+            "~oauth/callback",
+            "policies/privacy-policy",
+            "policies/terms-of-use"
+        ]
+        if exact.contains(path) { return true }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return false }
+        if parts.first == "help" { return parts.count >= 2 }
+        if parts.first == "projects" {
+            return parts.count == 2 || (parts.count == 4 && parts[2] == "chat")
+        }
+        if parts.first == "settings" || parts.first == "share" { return parts.count == 2 }
+        if parts.first == "api", parts.count >= 3 {
+            return ["auth", "private-files", "project-files", "v1"].contains(String(parts[1]))
+        }
+        return false
+    }
+
     static func isTrusted(_ url: URL?) -> Bool {
         guard let url else { return false }
         return url.scheme == "https" && url.host == "kovagpt.com" &&

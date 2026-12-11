@@ -31,7 +31,8 @@ import {
 } from "@/lib/theme";
 import { loadSettings } from "@/lib/use-nova-settings";
 import { isPublicIndexableRoute, robotsDirectiveForRoute } from "@/lib/seo-policy.mjs";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isIOSAssistantPath, nativeKovaPlatform } from "@/lib/kova-native";
 import { installInputModality } from "@/lib/input-modality.mjs";
 import { PlatformRuntime } from "@/components/PlatformRuntime";
 import { DrawerNavigationFocus } from "@/components/DrawerNavigationFocus";
@@ -403,6 +404,10 @@ function RootThemeManager() {
 }
 
 function DestinationOutlet() {
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
   const changingPage = useRouterState({
     select: (state) =>
       state.status === "pending" &&
@@ -411,6 +416,19 @@ function DestinationOutlet() {
       ),
   });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (isIOSApp && !isIOSAssistantPath(pathname)) {
+    return (
+      <main id="main-content" className="kova-state-screen">
+        <section className="kova-state-panel" aria-labelledby="ios-workspace-title">
+          <h1 id="ios-workspace-title">This page is available on the web</h1>
+          <p>Return to your KovaGPT assistant workspace.</p>
+          <Link to="/" className="kova-state-primary">
+            Return to chat
+          </Link>
+        </section>
+      </main>
+    );
+  }
   return changingPage ? (
     <RouteLoading pathname={pathname} />
   ) : (

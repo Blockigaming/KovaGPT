@@ -19,3 +19,13 @@ for unsafe in [
 ] {
     precondition(KovaDestination(shortcutURL: URL(string: unsafe)!) == nil)
 }
+
+let data = try Data(contentsOf: URL(fileURLWithPath: "tests/native/ios/assistant-routes.json"))
+let fixtures = try JSONDecoder().decode([String: [String]].self, from: data)
+for path in fixtures["allow"] ?? [] {
+    precondition(KovaDestination.isAssistantDestination(URL(string: "https://kovagpt.com" + path)), "Expected app route: " + path)
+}
+for path in fixtures["deny"] ?? [] {
+    precondition(!KovaDestination.isAssistantDestination(URL(string: "https://kovagpt.com" + path)), "Expected website-only route: " + path)
+}
+precondition(!KovaDestination.isAssistantDestination(URL(string: "https://untrusted.example/projects")))

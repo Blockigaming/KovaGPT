@@ -352,6 +352,10 @@ export function Sidebar({
     if (renameDiscard) keepRenameRef.current?.focus();
   }, [renameDiscard]);
   const [mobileViewport, setMobileViewport] = useState(false);
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
   const railDialogRef = useRef<HTMLDialogElement | null>(null);
   const railReturnFocusRef = useRef<HTMLElement | null>(null);
   const [railDialogOwner, setRailDialogOwner] = useState<string | null>(null);
@@ -1420,16 +1424,20 @@ export function Sidebar({
           <DropdownMenuItem onSelect={() => onOpenSettings("data")}>
             <ShieldCheck aria-hidden="true" /> Privacy center
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/changelog">
-              <ListChecks aria-hidden="true" /> Release notes
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/download">
-              <Download aria-hidden="true" /> Download apps
-            </Link>
-          </DropdownMenuItem>
+          {!isIOSApp && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to="/changelog">
+                  <ListChecks aria-hidden="true" /> Release notes
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/download">
+                  <Download aria-hidden="true" /> Download apps
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem onSelect={() => onOpenSettings("shortcuts")}>
             <Keyboard aria-hidden="true" /> Keyboard shortcuts
           </DropdownMenuItem>
@@ -1474,12 +1482,14 @@ export function Sidebar({
         </span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link to="/pricing" onClick={() => cancelPendingSelection()}>
-          <Sparkles aria-hidden="true" />
-          {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
-        </Link>
-      </DropdownMenuItem>
+      {!isIOSApp && (
+        <DropdownMenuItem asChild>
+          <Link to="/pricing" onClick={() => cancelPendingSelection()}>
+            <Sparkles aria-hidden="true" />
+            {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
+          </Link>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
