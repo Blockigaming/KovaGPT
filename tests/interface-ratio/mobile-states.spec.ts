@@ -660,7 +660,11 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect(input).toBeEnabled();
-  await input.fill("Open browser");
+  // Exercise the handoff through the same focused native typing path as the
+  // tablet input regression above, rather than an unfocused bulk value insert.
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();
