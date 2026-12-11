@@ -14,7 +14,7 @@ import { TemporaryChatIcon } from "./TemporaryChatIcon";
 
 function HomeChatPlaceholder() {
   return (
-    <HomeChatFrame heading="Welcome back!">
+    <HomeChatFrame heading="Loading KovaGPT…">
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
@@ -93,7 +93,7 @@ export function HomeChatStartup() {
           ))}
         </div>
         <div className="kova-startup-history">
-          <h2>Recent chats</h2>
+          <h2>Workspace</h2>
           {[86, 64, 92, 73].map((width) => (
             <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
           ))}

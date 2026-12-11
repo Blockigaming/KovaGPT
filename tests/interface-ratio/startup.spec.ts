@@ -107,6 +107,8 @@ for (const theme of ["dark", "light"] as const) {
           await expect(input).toHaveCount(0);
           await expect(pending).toHaveCount(1);
           await expect(pending.locator(".spec400-composer")).toHaveCount(1);
+          await expect(pending.locator(".kova-home-greeting-text")).toHaveText("Loading KovaGPT…");
+          await expect(pending.getByText("Recent chats", { exact: true })).toHaveCount(0);
           await expect(entryDialog).toHaveCSS("outline-style", "none");
           if (phone) {
             await expect(pending).toBeVisible();
