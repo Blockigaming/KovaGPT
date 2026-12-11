@@ -365,6 +365,28 @@ if (scope === "public") {
     expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
   });
 
+  test("a chosen language reaches settings text and labels that wrap a name", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.addInitScript(() =>
+      localStorage.setItem("kova:localization:v1", JSON.stringify({ language: "es" })),
+    );
+    await page.goto("/images", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    // The style name is an interface label, so it is translated too.
+    await expect(page.locator('[aria-label="Usar estilo Acuarela"]')).toHaveCount(1);
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    // A person's own title stays as they wrote it.
+    await expect(
+      page.locator('[aria-label="Acciones para Composer review chat"]').first(),
+    ).toBeAttached();
+    await page.goto("/?settings=general", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(
+      page.getByText("Elige un ajuste predefinido y ajusta cinco rasgos de respuesta."),
+    ).toBeVisible();
+  });
+
   test("the Attach menu stays inside the screen and centered on phones", async ({ page }) => {
     await coreFixture(page, "dark", "plus");
     await page.goto("/", { waitUntil: "domcontentloaded" });

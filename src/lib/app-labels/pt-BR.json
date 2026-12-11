@@ -3737,5 +3737,13 @@
   "Reference CRM accounts, contacts, and opportunities.": "Referenciar contas, contatos e oportunidades do CRM.",
   "Find upcoming meetings and their times in your Calendly account.": "Encontrar as próximas reuniões e seus horários na sua conta do Calendly.",
   "Find event titles and times in your default Outlook calendar.": "Encontrar títulos e horários de eventos no seu calendário padrão do Outlook.",
-  "Find SharePoint sites you can access. Requires a work or school account.": "Encontrar sites do SharePoint aos quais você tem acesso. Requer uma conta corporativa ou escolar."
+  "Find SharePoint sites you can access. Requires a work or school account.": "Encontrar sites do SharePoint aos quais você tem acesso. Requer uma conta corporativa ou escolar.",
+  "Choose a preset for how Kova responds.": "Escolha uma predefinição para o jeito como o Kova responde.",
+  "Choose a preset and fine-tune five response traits.": "Escolha uma predefinição e ajuste cinco características de resposta.",
+  "Choose a preset, fine-tune ten response traits, or let Kova adapt to your style.": "Escolha uma predefinição, ajuste dez características de resposta ou deixe o Kova se adaptar ao seu estilo.",
+  "Open navigation": "Abrir navegação",
+  "Close navigation": "Fechar navegação",
+  "Use {name} style": "Usar estilo {name}",
+  "Actions for {name}": "Ações para {name}",
+  "Options for {name}": "Opções para {name}"
 }

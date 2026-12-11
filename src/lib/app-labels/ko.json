@@ -3737,5 +3737,13 @@
   "Reference CRM accounts, contacts, and opportunities.": "CRM 계정, 연락처, 영업 기회 참조.",
   "Find upcoming meetings and their times in your Calendly account.": "Calendly 계정의 예정된 회의와 시간 찾기.",
   "Find event titles and times in your default Outlook calendar.": "기본 Outlook 캘린더의 일정 제목과 시간 찾기.",
-  "Find SharePoint sites you can access. Requires a work or school account.": "접근할 수 있는 SharePoint 사이트 찾기. 회사 또는 학교 계정이 필요합니다."
+  "Find SharePoint sites you can access. Requires a work or school account.": "접근할 수 있는 SharePoint 사이트 찾기. 회사 또는 학교 계정이 필요합니다.",
+  "Choose a preset for how Kova responds.": "Kova의 응답 방식에 맞는 프리셋을 선택하세요.",
+  "Choose a preset and fine-tune five response traits.": "프리셋을 선택하고 다섯 가지 응답 특성을 세부 조정하세요.",
+  "Choose a preset, fine-tune ten response traits, or let Kova adapt to your style.": "프리셋을 선택하거나, 열 가지 응답 특성을 세부 조정하거나, Kova가 내 스타일에 맞추도록 하세요.",
+  "Open navigation": "탐색 열기",
+  "Close navigation": "탐색 닫기",
+  "Use {name} style": "{name} 스타일 사용",
+  "Actions for {name}": "{name} 작업",
+  "Options for {name}": "{name} 옵션"
 }
