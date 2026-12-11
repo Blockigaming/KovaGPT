@@ -361,6 +361,7 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             <SearchablePicker
               id="support-topic"
               aria-label="Topic"
+              className="h-12 w-full"
               value={topic}
               onValueChange={(value) => updateDraft({ topic: value })}
               searchLabel="Search support topics"

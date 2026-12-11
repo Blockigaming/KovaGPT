@@ -570,6 +570,15 @@ test("Library search and guided help use rounded, usable fields", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/help");
   await waitForKovaHydration(page);
+  // The support form's Topic picker fills its row and matches the Email field's height.
+  const field = async (id: string) =>
+    (await page.locator(`#${id}`).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const topic = await field("support-topic");
+  const message = await field("support-message");
+  const email = await field("support-email");
+  expect(Math.abs(topic.x - message.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.width - message.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.height - email.height)).toBeLessThanOrEqual(1);
   await page.getByText("Find a fix for your setup", { exact: true }).click();
   await page.getByLabel("Help browser", { exact: true }).selectOption("safari-iphone");
   await page.getByLabel("Help connection", { exact: true }).selectOption("offline");
