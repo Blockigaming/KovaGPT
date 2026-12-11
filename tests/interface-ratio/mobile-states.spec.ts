@@ -608,6 +608,71 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("a late history notice cannot move an activity disclosure during its press", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "landscape-844", "Short landscape disclosure regression");
+  await fixture(page, "dark", true, true, "plus", {
+    savedMessages: [
+      {
+        id: "ratio-notice-press",
+        role: "assistant",
+        content: "A response with activity to inspect.",
+        workedMs: 2000,
+        activities: [
+          {
+            activityId: "ratio-notice-step",
+            tool: "github_search",
+            label: "Reviewed the repository",
+            status: "done",
+            at: 0,
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator("[data-chat-history-migration]")).toBeVisible();
+  const region = page.locator("[data-chat-notice-region]");
+  const group = page.locator(".kova-step-group").first();
+  const summary = group.locator("summary");
+  await expect(group).toHaveAttribute("open", "");
+  await summary.scrollIntoViewIfNeeded();
+  const before = (await summary.boundingBox())!;
+  const regionHeight = await region.evaluate((element) => element.getBoundingClientRect().height);
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  try {
+    await region.evaluate((element) => {
+      const notice = document.createElement("div");
+      notice.dataset.testLateNotice = "";
+      notice.style.height = "52px";
+      notice.setAttribute("aria-hidden", "true");
+      element.appendChild(notice);
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const held = (await summary.boundingBox())!;
+    expect(Math.abs(held.y - before.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (await region.evaluate((element) => element.getBoundingClientRect().height)) - regionHeight,
+      ),
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() => region.evaluate((element) => element.getBoundingClientRect().height))
+    .toBeGreaterThanOrEqual(regionHeight + 51);
+  await region.locator("[data-test-late-notice]").evaluate((element) => element.remove());
+  await summary.click();
+  await expect(group).toHaveAttribute("open", "");
+});
+
 test("tablet composer accepts the first native keyboard edit and replacement", async ({ page }) => {
   test.skip(page.viewportSize()?.width !== 768, "Exact tablet input regression");
   await fixture(page, "dark", true, false, "plus");
