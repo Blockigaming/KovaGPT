@@ -28,6 +28,7 @@ test("Settings opens over the current transcript and preserves the draft", async
   await waitForKovaHydration(page);
   const transcript = page.locator("[data-chat-transcript]");
   await expect(transcript).toBeVisible();
+  await expect(page.locator("main").getByRole("heading", { level: 1 })).toHaveText("Conversation");
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.fill("Keep this local draft");
   const url = page.url();
