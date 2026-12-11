@@ -8,6 +8,10 @@ import ts from "typescript";
 const source = ts.transpileModule(readFileSync("src/lib/apple-sign-in-browser.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
+const runtimeSource = ts.transpileModule(
+  readFileSync("src/lib/apple-sign-in-browser-runtime.ts", "utf8"),
+  { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+).outputText;
 const challenge = "c".repeat(43);
 const nonce = "n".repeat(43);
 const session = {
@@ -61,7 +65,8 @@ function fixture(options = {}) {
       );
     },
   };
-  vm.runInNewContext(source, {
+  let runtimeExports;
+  const sandbox = {
     exports,
     Error,
     AbortController,
@@ -69,6 +74,15 @@ function fixture(options = {}) {
     crypto: webcrypto,
     window: options.noBridge ? {} : { webkit: { messageHandlers: { kovaAppleSignIn: handler } } },
     require: (name) => {
+      if (name === "./apple-sign-in-browser") return exports;
+      if (name === "./apple-sign-in-browser-runtime") {
+        if (options.failImport) throw new Error("private runtime asset failed");
+        if (!runtimeExports) {
+          runtimeExports = {};
+          vm.runInNewContext(runtimeSource, { ...sandbox, exports: runtimeExports });
+        }
+        return runtimeExports;
+      }
       if (name === "./kova-auth-browser")
         return { browserKovaAuthMode: () => options.mode ?? "supabase" };
       assert.equal(name, "@/integrations/supabase/client");
@@ -97,7 +111,8 @@ function fixture(options = {}) {
       if (options.signOutDuringVerify) listener?.("SIGNED_OUT", null);
       return Response.json(options.result ?? signedIn, { status: options.status ?? 200 });
     },
-  });
+  };
+  vm.runInNewContext(source, sandbox);
   return { ...exports, calls, controller };
 }
 
@@ -135,6 +150,20 @@ test("Apple cancellation does not exchange credentials or announce a session", a
     f.calls.some(([type]) => type === "adopt"),
     false,
   );
+});
+test("cancelling while the Apple runtime loads never starts authorization or session adoption", async () => {
+  const f = fixture();
+  const pending = f.startNativeAppleSignIn(f.controller.signal);
+  f.controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.deepEqual(f.calls, []);
+});
+test("an unavailable Apple runtime reports a usable retry message without starting authorization", async () => {
+  const f = fixture({ failImport: true });
+  await assert.rejects(f.startNativeAppleSignIn(f.controller.signal), {
+    message: "Apple sign-in could not load. Please try again.",
+  });
+  assert.deepEqual(f.calls, []);
 });
 test("leaving the sign-in context cancels native authorization and rejects late credentials", async () => {
   const f = fixture({ abortNative: true });

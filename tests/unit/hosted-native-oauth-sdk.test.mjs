@@ -13,6 +13,7 @@ const compile = (path) =>
   }).outputText;
 const clientSource = compile("src/integrations/supabase/client.ts");
 const nativeSource = compile("src/lib/hosted-native-oauth.ts");
+const runtimeSource = compile("src/lib/hosted-native-oauth-runtime.ts");
 
 function makeSession(origin, provider = "google") {
   const id = randomUUID();
@@ -245,6 +246,14 @@ async function fixture(t, options = {}) {
       controller.abort();
   });
   const native = load(nativeSource);
+  dependencies["./hosted-native-oauth"] = native;
+  let runtime;
+  Object.defineProperty(dependencies, "./hosted-native-oauth-runtime", {
+    get() {
+      runtime ??= load(runtimeSource);
+      return runtime;
+    },
+  });
   return {
     ...native,
     controller,
@@ -265,6 +274,7 @@ async function fixture(t, options = {}) {
       [...storage.entries()]
         .filter(([key]) => key.endsWith("-auth-token"))
         .map(([, value]) => JSON.parse(value)),
+    runtimeLoaded: () => Boolean(runtime),
     listenerCount: (name) => listeners.get(name)?.size ?? 0,
     start: () => native.startNativeHostedOAuth(provider, controller.signal),
   };
@@ -273,7 +283,10 @@ async function fixture(t, options = {}) {
 for (const provider of ["google", "github"])
   test(`${provider}: real SDK PKCE verifier, claims and guarded adoption work together`, async (t) => {
     const f = await fixture(t, { provider });
+    assert.equal(f.usesNativeHostedOAuth(), true);
+    assert.equal(f.runtimeLoaded(), false, "Platform detection must not load the PKCE runtime");
     assert.equal((await f.start()).status, "signed-in");
+    assert.equal(f.runtimeLoaded(), true);
     assert.equal(f.clients.length, 2);
     assert.equal(f.clients[1].settings.auth.persistSession, false);
     assert.equal(f.clients[1].disposed, true);

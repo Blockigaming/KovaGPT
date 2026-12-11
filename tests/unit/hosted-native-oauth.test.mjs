@@ -9,6 +9,10 @@ import { readResponseBytesBounded } from "../../src/lib/endpoint-reliability.mjs
 const compiled = ts.transpileModule(readFileSync("src/lib/hosted-native-oauth.ts", "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
+const runtimeCompiled = ts.transpileModule(
+  readFileSync("src/lib/hosted-native-oauth-runtime.ts", "utf8"),
+  { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+).outputText;
 const origin = "https://auth.example.test";
 const owner = "11111111-1111-4111-8111-111111111111";
 const secondOwner = "22222222-2222-4222-8222-222222222222";
@@ -47,6 +51,7 @@ function fixture(options = {}) {
   let resolveNative;
   let nativeBody;
   let clientOptions;
+  let runtimeExports;
   let startedResolve;
   const started = new Promise((resolve) => {
     startedResolve = resolve;
@@ -89,7 +94,7 @@ function fixture(options = {}) {
       return Promise.resolve(callback(body));
     },
   };
-  vm.runInNewContext(compiled, {
+  const globals = {
     exports,
     Error,
     URL,
@@ -116,6 +121,18 @@ function fixture(options = {}) {
       return options.fetchResponse?.() ?? new Response(null, { status: 204 });
     },
     require(name) {
+      if (name === "./hosted-native-oauth") return exports;
+      if (name === "./hosted-native-oauth-runtime") {
+        calls.push(["load-native-runtime"]);
+        const load = () => {
+          if (!runtimeExports) {
+            runtimeExports = {};
+            vm.runInNewContext(runtimeCompiled, { ...globals, exports: runtimeExports });
+          }
+          return runtimeExports;
+        };
+        return options.runtimeGate ? options.runtimeGate.then(load) : load();
+      }
       if (name === "@/integrations/supabase/config")
         return {
           SUPABASE_BROWSER_CONFIG: { url: origin, publishableKey: "public-test-key" },
@@ -193,7 +210,8 @@ function fixture(options = {}) {
         },
       };
     },
-  });
+  };
+  vm.runInNewContext(compiled, globals);
   return {
     ...exports,
     calls,
@@ -211,6 +229,40 @@ function fixture(options = {}) {
     },
   };
 }
+
+test("public native detection does not load the PKCE implementation", () => {
+  for (const options of [{}, { platform: "android" }, { mode: "kova" }]) {
+    const f = fixture(options);
+    assert.equal(f.usesNativeHostedOAuth(), !options.platform && !options.mode);
+    assert.deepEqual(f.calls, []);
+    assert.equal(f.clientOptions, undefined);
+  }
+});
+
+test("an already cancelled request never loads the native runtime", async () => {
+  const f = fixture();
+  f.controller.abort();
+  await assert.rejects(f.startNativeHostedOAuth("google", f.controller.signal), {
+    name: "AbortError",
+  });
+  assert.deepEqual(f.calls, []);
+});
+
+test("cancelling while the native chunk loads cannot create a client or open a sheet", async () => {
+  let release;
+  const runtimeGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const f = fixture({ runtimeGate });
+  const pending = f.startNativeHostedOAuth("google", f.controller.signal);
+  await Promise.resolve();
+  assert.deepEqual(f.calls, [["load-native-runtime"]]);
+  f.controller.abort();
+  release();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.deepEqual(f.calls, [["load-native-runtime"]]);
+  assert.equal(f.events.size, 0);
+});
 
 for (const provider of ["google", "github"])
   test(`${provider} uses isolated PKCE and guarded hosted session adoption`, async () => {
