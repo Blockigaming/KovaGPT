@@ -29,7 +29,7 @@ test("streaming batches tokens and updates matching activity operations without 
       { activityId: "second", status: "done" },
     ],
   );
-  assert.match(source, /item\.actionId === confirmation\.actionId/);
+  assert.match(receiver, /item\.actionId === confirmation\.actionId/);
   assert.match(source, /KovaGPT response complete/);
 });
 
