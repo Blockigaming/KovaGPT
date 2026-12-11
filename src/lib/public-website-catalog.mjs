@@ -910,6 +910,60 @@ const legalPages = legalRows.map(([slug, title, description, heading, body, to])
 
 const resourcePages = [
   page(
+    "/contact",
+    "Contact KovaGPT",
+    "Find the right channel for product support, business, press and security inquiries.",
+    [
+      section(
+        "Contact options",
+        "For account, subscription and troubleshooting questions, use KovaGPT Support. Explore business and enterprise information, press information, and published vulnerability reporting guidance for other inquiries.",
+      ),
+      section(
+        "Before you reach out",
+        "Email support@kovagpt.com with a concise description, the affected page, and any visible error reference. Never include passwords, API keys, session tokens, or full card details.",
+      ),
+    ],
+    [
+      link("Contact support", "/contact-support"),
+      link("Explore business", "/business/enterprise"),
+      link("Press information", "/company/press"),
+      link("Security information", "/security/vulnerability-reporting"),
+    ],
+  ),
+  page(
+    "/resources/supported-languages",
+    "Supported languages",
+    "Explore the eight documented website languages and multilingual conversation guidance.",
+    [
+      section(
+        "Website and interface",
+        "These eight languages have localized website copy. Other pages and application controls may still appear in English.",
+      ),
+      section(
+        "Conversations and translation",
+        "Specify the language, audience and regional wording you prefer when chatting. Review translations and important details for accuracy.",
+      ),
+    ],
+    [link("FAQ", "/resources/faq"), link("Contact support", "/contact-support")],
+  ),
+  page(
+    "/resources/supported-countries",
+    "Supported countries",
+    "Search countries and regions. A verified availability list has not yet been published.",
+    [
+      section(
+        "Geographic availability",
+        "Website access does not establish country-by-country service availability. Contact support for information about your location and the feature you want to use.",
+      ),
+      section(
+        "Plans and payments",
+        "Confirm applicable subscription and payment options before purchasing a plan. Website access does not guarantee access to every account or feature.",
+      ),
+    ],
+    [link("Contact support", "/contact-support"), link("View terms", "/terms")],
+    { indexable: false },
+  ),
+  page(
     "/company",
     "About KovaGPT",
     "An independent AI workspace for conversations and continuing work.",
@@ -988,7 +1042,7 @@ const resourcePages = [
         "Contact KovaGPT through the published support channel for product questions and asset requests. No customer numbers, funding, awards, or partnerships are asserted here.",
       ),
     ],
-    [link("Contact", "/contact-support"), link("About KovaGPT", "/company")],
+    [link("Contact", "/contact-support"), link("About KovaGPT", "/about")],
   ),
   page(
     "/resources",
@@ -1126,22 +1180,6 @@ const resourcePages = [
     ],
     [link("Connections", "/connections"), link("Changelog", "/changelog")],
     { indexable: false },
-  ),
-  page(
-    "/contact",
-    "Contact KovaGPT",
-    "Choose the existing support channel for account, product, or billing questions.",
-    [
-      section(
-        "Support",
-        "Email support@kovagpt.com with a brief description, affected page, and any visible error reference. Keep passwords, API keys, session tokens, and full card details out of the message.",
-      ),
-      section(
-        "Organization inquiries",
-        "Describe your workflow, expected users, and access requirements. Team and Enterprise subscriptions are not available for direct purchase from this website.",
-      ),
-    ],
-    [link("Support details", "/contact-support"), link("Billing help", "/help/billing")],
   ),
 ];
 
@@ -1474,102 +1512,4 @@ export const PUBLIC_WEBSITE_INDEXABLE_PATHS = Object.freeze(
   PUBLIC_WEBSITE_PAGES.filter((item) => item.indexable).map((item) => item.path),
 );
 
-export const PUBLIC_WEBSITE_FOOTER = Object.freeze(
-  [
-    {
-      label: "Products",
-      links: [
-        ["KovaGPT", "/"],
-        ["Chat", "/features/chat"],
-        ["Projects", "/features/projects"],
-        ["Images", "/features/images"],
-        ["Library", "/features/library"],
-        ["Search", "/features/search"],
-        ["Thinking", "/features/reasoning"],
-        ["Agents", "/features/agents"],
-        ["Cloud Browser", "/features/cloud-browser"],
-        ["Scheduled Tasks", "/features/scheduled-tasks"],
-        ["Connections", "/connections"],
-        ["Pricing", "/pricing"],
-        ["Downloads", "/downloads"],
-        ["Log in", "/login"],
-      ],
-    },
-    {
-      label: "Developers",
-      links: [
-        ["Overview", "/developers"],
-        ["Documentation", "/developers/docs"],
-        ["Quickstart", "/developers/quickstart"],
-        ["Authentication", "/developers/authentication"],
-        ["Models", "/developers/models"],
-        ["Responses", "/developers/responses"],
-        ["Images", "/developers/images"],
-        ["Webhooks", "/developers/webhooks"],
-        ["Rate limits", "/developers/rate-limits"],
-        ["Changelog", "/developers/changelog"],
-      ],
-    },
-    {
-      label: "Resources",
-      links: [
-        ["Help Center", "/help"],
-        ["Getting started", "/help/getting-started"],
-        ["Guides", "/resources/guides"],
-        ["Tutorials", "/resources/tutorials"],
-        ["FAQ", "/resources/faq"],
-        ["Product updates", "/resources/updates"],
-        ["Status", "/status"],
-        ["Contact support", "/help/contact"],
-      ],
-    },
-    {
-      label: "Security and legal",
-      links: [
-        ["Security", "/security"],
-        ["Privacy", "/privacy"],
-        ["Terms", "/terms"],
-        ["Acceptable use", "/legal/acceptable-use"],
-        ["Data retention", "/security/data-retention"],
-        ["Account deletion", "/security/account-deletion"],
-        ["Billing", "/legal/billing"],
-        ["Refunds", "/refund"],
-        ["Cookies and storage", "/legal/cookies"],
-        ["Service providers", "/security/subprocessors"],
-        ["Vulnerability reporting", "/security/vulnerability-reporting"],
-        ["Accessibility", "/accessibility"],
-      ],
-    },
-    {
-      label: "Company",
-      links: [
-        ["About", "/company"],
-        ["Mission", "/company/mission"],
-        ["News", "/company/news"],
-        ["Careers", "/company/careers"],
-        ["Press", "/company/press"],
-        ["Contact", "/contact"],
-        ["Transparency", "/transparency"],
-      ],
-    },
-    {
-      label: "Connections",
-      links: [
-        ["GitHub", "/connections/github"],
-        ["Google Drive", "/connections/google-drive"],
-        ["Gmail", "/connections/gmail"],
-        ["Google Calendar", "/connections/google-calendar"],
-        ["Notion", "/connections/notion"],
-        ["Linear", "/connections/linear"],
-        ["Microsoft Teams", "/connections/microsoft-teams"],
-        ["SharePoint", "/connections/sharepoint"],
-        ["All connections", "/connections"],
-      ],
-    },
-  ].map((group) =>
-    Object.freeze({
-      ...group,
-      links: group.links.map(([label, to]) => Object.freeze({ label, to })),
-    }),
-  ),
-);
+export { PUBLIC_WEBSITE_FOOTER } from "./public-website-footer.mjs";

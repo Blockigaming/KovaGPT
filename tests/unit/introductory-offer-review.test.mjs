@@ -1,4 +1,6 @@
 import * as planUsage from "../../src/lib/plan-usage-policy.mjs";
+import * as teamBilling from "../../src/lib/team-billing-policy.mjs";
+import * as workplaceOfferings from "../../src/lib/workplace-offerings.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -185,6 +187,10 @@ function pricingFixture(isSignedIn) {
       "@/components/NovaLogo": { NovaLogo: "logo" },
       "@/components/EnterpriseContactDialog": { EnterpriseContactDialog: "enterprise-dialog" },
       "@/components/public/public-foundation.css": {},
+      "@/components/public/pricing-review.css": {},
+      "@/components/public/PublicShell": { PublicShell: "shell" },
+      "@/lib/team-billing-policy.mjs": teamBilling,
+      "@/lib/workplace-offerings.mjs": workplaceOfferings,
       "@/components/public/PlanComparison": { PlanComparison: "comparison" },
       "@/components/ui/dialog": {
         Dialog: "dialog",

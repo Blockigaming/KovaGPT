@@ -174,6 +174,15 @@ test("Academy and research landings expose populated destinations", async ({ pag
   const academyPaths = PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path).filter((path) =>
     path.startsWith("/academy/"),
   );
+  // The approved landing initially shows a 15-guide rail; remaining guides
+  // are mounted only after the visitor expands the directory.
+  const viewMore = page.getByRole("button", { name: "View more", exact: true });
+  await expect(viewMore).toHaveAttribute("aria-expanded", "false");
+  await viewMore.click();
+  await expect(page.getByRole("button", { name: "View fewer", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   // Require every active guide plus the separately verified hero link. Compare
   // destinations, not an obsolete count that includes a retired product guide.
   await expect

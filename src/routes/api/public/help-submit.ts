@@ -8,21 +8,37 @@ import type { Database } from "@/integrations/supabase/types";
 import { resolveBackendUrl } from "@/lib/backend-url";
 import { resolveAnonymousClientKey } from "@/lib/chat-ingress.server.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
+import { isEnterpriseTeamSizePayload } from "@/lib/enterprise-team-size.mjs";
 import { sendSupportEmail } from "@/lib/support-email.server.mjs";
 
 const MAX_BODY_BYTES = 32 * 1024;
 
-const BodySchema = z.object({
-  name: z.string().trim().max(120).optional().default(""),
-  email: z.string().trim().email().max(254),
-  topic: z.string().trim().max(200).optional().default(""),
-  message: z.string().trim().min(1).max(4000),
-  variant: z.enum(["help", "bug"]).optional().default("help"),
-  url: z.string().trim().max(500).optional().default(""),
-  userAgent: z.string().trim().max(500).optional().default(""),
-  // Honeypot - bots fill hidden fields; humans don't.
-  website: z.string().max(0).optional().default(""),
-});
+const BodySchema = z
+  .object({
+    name: z.string().trim().max(120).optional().default(""),
+    email: z.string().trim().email().max(254),
+    topic: z.string().trim().max(200).optional().default(""),
+    message: z.string().trim().min(1).max(4000),
+    variant: z.enum(["help", "bug", "enterprise"]).optional().default("help"),
+    company: z.string().trim().max(200).optional().default(""),
+    teamSize: z.string().refine(isEnterpriseTeamSizePayload).optional().default(""),
+    url: z.string().trim().max(500).optional().default(""),
+    userAgent: z.string().trim().max(500).optional().default(""),
+    // Honeypot - bots fill hidden fields; humans don't.
+    website: z.string().max(0).optional().default(""),
+  })
+  .superRefine((body, context) => {
+    if (body.variant !== "enterprise") return;
+    for (const field of ["name", "company", "teamSize"] as const) {
+      if (!body[field]) {
+        context.addIssue({
+          code: "custom",
+          path: [field],
+          message: "This field is required for enterprise inquiries.",
+        });
+      }
+    }
+  });
 
 function randomToken(): string {
   const bytes = new Uint8Array(16);
@@ -153,12 +169,21 @@ export const Route = createFileRoute("/api/public/help-submit")({
           // Public submissions may send only to the template's fixed internal
           // recipient. The submitted address stays in the notification so
           // support can reply manually, but it is never an outbound target.
-          await sendToFixedRecipient({
-            supabase,
-            templateName: "help-contact-notification",
-            data: body,
-            idempotencyKey: `help-notify-${idem}`,
-          });
+          if (body.variant === "enterprise") {
+            await sendToFixedRecipient({
+              supabase,
+              templateName: "enterprise-contact-notification",
+              data: body,
+              idempotencyKey: `enterprise-notify-${idem}`,
+            });
+          } else {
+            await sendToFixedRecipient({
+              supabase,
+              templateName: "help-contact-notification",
+              data: body,
+              idempotencyKey: `help-notify-${idem}`,
+            });
+          }
         } catch (err) {
           console.error(
             "help-submit delivery failed",

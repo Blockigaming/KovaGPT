@@ -100,8 +100,10 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          if (visit === "reload") await page.reload({ waitUntil: "load" });
-          else await page.goto("/", { waitUntil: "load" });
+          // Account readiness is deliberately blocked; do not wait for the load event
+          // while a browser may still be waiting for the intercepted request.
+          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
+          else await page.goto("/", { waitUntil: "domcontentloaded" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);

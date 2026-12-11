@@ -1,0 +1,188 @@
+[
+  {
+    "category": "Getting started",
+    "questions": [
+      {
+        "id": 0,
+        "question": "What is KovaGPT?",
+        "answer": "KovaGPT is an independent AI product designed to help people learn, create, and accomplish everyday work.",
+        "href": "/about",
+        "label": "About KovaGPT"
+      },
+      {
+        "id": 1,
+        "question": "Do I need an account?",
+        "answer": "Protected tools require sign-in. Public help and information pages can be read without opening an account.",
+        "href": "/getting-started",
+        "label": "Get started"
+      },
+      {
+        "id": 2,
+        "question": "Can I use KovaGPT on my phone or computer?",
+        "answer": "The website is the supported entry point on desktop, tablet, and mobile. You can install the web app when your browser supports installation or a Home Screen shortcut.",
+        "href": "/download",
+        "label": "Download and device guides"
+      },
+      {
+        "id": 3,
+        "question": "Is there a native KovaGPT app?",
+        "answer": "The website is the supported entry point. A separate desktop installer or app-store download is not listed here.",
+        "href": "/download",
+        "label": "Download KovaGPT"
+      },
+      {
+        "id": 4,
+        "question": "Will my account be the same on another device?",
+        "answer": "Sign in with the same account to access account-owned work, subject to normal sign-in and security checks.",
+        "href": "/download",
+        "label": "Device guides"
+      }
+    ]
+  },
+  {
+    "category": "Plans & billing",
+    "questions": [
+      {
+        "id": 5,
+        "question": "Can I cancel anytime?",
+        "answer": "Open Billing in Settings to see the options available for your subscription and when a change takes effect.",
+        "href": "/pricing",
+        "label": "View plans"
+      },
+      {
+        "id": 6,
+        "question": "What happens if I hit my limit?",
+        "answer": "Chat pauses when your plan allowance is used. Usage varies with the model and task. Check Usage for your next refresh, or choose an eligible plan for more capacity.",
+        "href": "/pricing",
+        "label": "View plans"
+      },
+      {
+        "id": 7,
+        "question": "Can I switch plans?",
+        "answer": "Available plan changes appear in Billing. Review the portal or checkout confirmation for timing and price before accepting.",
+        "href": "/pricing",
+        "label": "View plans"
+      },
+      {
+        "id": 8,
+        "question": "Do unused credits roll over?",
+        "answer": "Unused allowances do not roll over. Reset schedules appear in Usage.",
+        "href": "/pricing",
+        "label": "View plans"
+      },
+      {
+        "id": 9,
+        "question": "Does a subscription connect other services?",
+        "answer": "No. A paid plan and a third-party connection are separate. Review and authorize the service account and scopes for each connection.",
+        "href": "/connections",
+        "label": "Explore connections"
+      }
+    ]
+  },
+  {
+    "category": "Features & models",
+    "questions": [
+      {
+        "id": 10,
+        "question": "How do I choose a reasoning mode?",
+        "answer": "Choose how much speed and reasoning you want. Mode access follows your current plan; provider availability can still affect a response. Use the mode selector to review the options available to your account.",
+        "href": "/modes",
+        "label": "Explore modes"
+      },
+      {
+        "id": 11,
+        "question": "Can KovaGPT search the web?",
+        "answer": "Search can retrieve current web sources when the configured search and AI providers are available. Open cited links and verify that each source supports the answer.",
+        "href": "/features/search",
+        "label": "Learn about Search"
+      },
+      {
+        "id": 12,
+        "question": "Can I create or edit images?",
+        "answer": "Signed-in users can generate images when the configured image provider is available and their daily allowance remains. Editing a Library image also depends on supported image models and allowances.",
+        "href": "/features/images",
+        "label": "Explore images"
+      },
+      {
+        "id": 13,
+        "question": "What kinds of files can I upload?",
+        "answer": "Chat accepts text, code, CSV, JSON, and image attachments, and extracts readable text from supported PDF, DOCX, XLSX, and PPTX files. Extraction is limited to 10 MB and may omit formatting, scanned content, or unreadable pages.",
+        "href": "/features/files",
+        "label": "Working with files"
+      },
+      {
+        "id": 14,
+        "question": "What are Projects and Library?",
+        "answer": "Projects organize related chats, supported files, images, notes, tasks, memory, and instructions. Library contains items you explicitly save or upload; it is not an automatic copy of every conversation.",
+        "href": "/features/projects",
+        "label": "Explore Projects"
+      }
+    ]
+  },
+  {
+    "category": "Privacy & security",
+    "questions": [
+      {
+        "id": 15,
+        "question": "How does Memory work?",
+        "answer": "Memory can retain useful notes across conversations when enabled in Settings. Review, edit, or delete saved notes as your preferences change. Temporary chats never use or update memory.",
+        "href": "/features/memory",
+        "label": "Learn about Memory"
+      },
+      {
+        "id": 16,
+        "question": "Does Kova sell my chats for advertising?",
+        "answer": "Kova does not sell the contents of your prompts, chats, projects, or files for third-party advertising. External services used to operate the product receive data as described in the Privacy Policy and under their applicable terms.",
+        "href": "/privacy",
+        "label": "Privacy Policy"
+      },
+      {
+        "id": 17,
+        "question": "How can I delete my information?",
+        "answer": "Use the in-product delete controls when available. For an account-data request not covered in the product, email support@kovagpt.com from the address associated with your account. Some records may remain subject to legal, operational, or provider retention requirements.",
+        "href": "/privacy#retention",
+        "label": "Retention and deletion"
+      },
+      {
+        "id": 18,
+        "question": "Can I enable multi-factor authentication?",
+        "answer": "Signed-in users can manage multi-factor authentication from Settings when their sign-in method supports it.",
+        "href": "/security",
+        "label": "Security information"
+      }
+    ]
+  },
+  {
+    "category": "Help & troubleshooting",
+    "questions": [
+      {
+        "id": 19,
+        "question": "Can I rely on every answer?",
+        "answer": "AI output can be incomplete or incorrect. Check important information, citations, calculations, and consequential decisions independently.",
+        "href": "/help",
+        "label": "Help Center"
+      },
+      {
+        "id": 20,
+        "question": "What if the install option does not appear?",
+        "answer": "You can continue using KovaGPT in your browser. Visit the Help Center for help with your device or browser.",
+        "href": "/help",
+        "label": "Help Center"
+      },
+      {
+        "id": 21,
+        "question": "Where can I check service availability?",
+        "answer": "Check the service status page for current service information. If a problem continues, contact Support with the affected page, time, and request reference if available.",
+        "href": "/status",
+        "label": "Service status"
+      },
+      {
+        "id": 22,
+        "question": "How can I get help with my account?",
+        "answer": "Visit the Help Center or contact support@kovagpt.com for account and product assistance.",
+        "href": "/contact-support",
+        "label": "Contact support"
+      }
+    ]
+  }
+]

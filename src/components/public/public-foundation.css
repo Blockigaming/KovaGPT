@@ -1269,3 +1269,114 @@
     transition: none;
   }
 }
+
+/* Reviewed public pages use static content and color-only interaction feedback. */
+html:has([data-public-motion="none"]) {
+  scroll-behavior: auto;
+}
+
+[data-public-shell][data-public-motion="none"]::before,
+[data-public-shell][data-public-motion="none"]
+  :is(.public-hero, main > section:first-of-type)::after,
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  )::before {
+  display: none;
+}
+
+[data-public-shell][data-public-motion="none"] [data-kova-revealed="true"] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ),
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ):hover {
+  transform: none;
+  transition-property: background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell][data-public-motion="none"] * {
+    transition-duration: 0ms;
+  }
+}
+
+/* Shared mobile launch treatment for the seven owner-reviewed routes.
+   Preserve the desktop control and maintain a 44px pointer/touch area. */
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    min-height: 34px;
+    height: 34px;
+    min-width: clamp(96px, 35vw, 112px);
+    padding: 0 18px;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-desktop {
+    display: none;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-phone {
+    display: inline;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] > nav:first-child > button {
+    margin-inline-start: 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-menu {
+    min-height: 44px;
+    border-radius: 9999px;
+  }
+}
+
+/* A single wide, rounded mobile navigation surface, directly below the
+   header. Keep the logo, launch control and close button outside the panel. */
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] #public-mobile-navigation {
+    position: absolute;
+    inset: 100% max(4px, env(safe-area-inset-right)) auto max(4px, env(safe-area-inset-left));
+    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 8px);
+    padding: 6px 6px 12px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--background);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 9%, transparent);
+  }
+}

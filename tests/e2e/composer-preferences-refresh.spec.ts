@@ -233,7 +233,8 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await page.goto("/");
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
-  await expect(input).toBeEnabled();
+  await expect(input).toBeEditable();
+  await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
   const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
   const composer = workspace.locator(".spec400-composer");
   await expect(workspace.locator(".spec400-chat-input")).toHaveAttribute(

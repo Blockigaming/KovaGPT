@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import * as access from "../../src/lib/app-access-policy.mjs";
 import { PUBLIC_WEBSITE_PAGES } from "../../src/lib/public-website-catalog.mjs";
 import * as seo from "../../src/lib/seo-policy.mjs";
 
@@ -93,6 +94,7 @@ test("the actual public matrix retains every route and theme in bounded groups",
       scope ? { KOVA_PUBLIC_MATRIX_SCOPE: scope } : {},
       {
         "@playwright/test": { test: register },
+        "../../src/lib/app-access-policy.mjs": access,
         "../../src/lib/public-website-catalog.mjs": { PUBLIC_WEBSITE_PAGES },
         "../../src/lib/seo-policy.mjs": { PUBLIC_REVIEW_PATHS },
         "./hydration": {},

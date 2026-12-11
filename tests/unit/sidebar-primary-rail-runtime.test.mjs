@@ -85,6 +85,7 @@ function fixture(options = {}) {
     onOpenHelp: () => calls.push(["help"]),
     setLogoutConfirmOpen: (next) => calls.push(["logout", next]),
     expandButtonRef: { current: null },
+    railKeyboardTriggerRef: { current: null },
     drawerRef: { current: null },
     onNew: () => calls.push(["new"]),
     onToggle: () => calls.push(["toggle"]),
@@ -372,15 +373,19 @@ test("legacy Images is filtered without losing other stored choices", () => {
   assert.match(source, /<legend>Navigation items<\/legend>/);
 });
 
-test("every collapsed action is wrapped in the shared pointer-and-keyboard Tooltip primitive", () => {
+test("collapsed destinations use shared tooltips while the opener stays independently operable", () => {
   const f = fixture({
     railShortcuts: ["images", "discovery", "maps"],
     mapsReleaseApproved: true,
   });
   const wrappers = all(f.tree).filter(({ type }) => type === "RailTooltip");
-  // The account dropdown trigger owns its own focus and menu affordance.
+  // The account menu and WebKit-safe opener own their native event handling.
+  const opener = f.find("Expand sidebar");
+  assert.equal(opener.props.title, "Expand sidebar");
+  assert.equal(typeof opener.props.onPointerUp, "function");
   const navigationControls = controls(f.tree).filter(
-    ({ props }) => props["aria-label"] && props["aria-label"] !== "Account menu",
+    ({ props }) =>
+      props["aria-label"] && !["Account menu", "Expand sidebar"].includes(props["aria-label"]),
   );
   assert.equal(wrappers.length, navigationControls.length);
   for (const wrapper of wrappers) {
@@ -460,4 +465,14 @@ test("collapsed rail explicitly opens rather than toggling a restored sidebar cl
   f.find("Expand sidebar").props.onClick({ detail: 1 });
   assert.equal(expansions, 1);
   assert.equal(open, true);
+});
+
+test("keyboard rail activation records the trigger for the committed sidebar focus handoff", () => {
+  const trigger = {};
+  const f = fixture();
+  f.find("Expand sidebar").props.onClick({ detail: 0, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, trigger);
+  assert.deepEqual(f.calls, [["toggle"]]);
+  f.find("Expand sidebar").props.onClick({ detail: 1, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, null);
 });

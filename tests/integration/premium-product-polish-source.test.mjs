@@ -9,11 +9,13 @@ test("streaming batches tokens and updates matching activity operations without 
   const source = await read("src/routes/index.tsx");
   assert.match(source, /pendingContent \+= chunk/);
   assert.match(source, /requestAnimationFrame\(flushAssistant\)/);
+  assert.match(source, /onEvent: transport\.createHomeChatStreamReceiver\(/);
+  const receiver = await read("src/lib/chat-summary-snapshot.mjs");
   assert.match(
-    source,
+    receiver,
     /receiveMessageActivity\(\s*delta,\s*userKey,\s*nextConvId,\s*assistantMsg\.id,?\s*\)/,
   );
-  assert.match(source, /activities: appendActivity\(message\.activities\)/);
+  assert.match(receiver, /activities: appendActivity\(message\.activities\)/);
   const delta = { activity_id: "first", tool: "search_web", label: "Read site", status: "pending" };
   const apply = (rows, event) => receiveMessageActivity(event, "owner", "chat", "reply")(rows);
   let rows = apply([], delta);
@@ -27,7 +29,7 @@ test("streaming batches tokens and updates matching activity operations without 
       { activityId: "second", status: "done" },
     ],
   );
-  assert.match(source, /item\.actionId === confirmation\.actionId/);
+  assert.match(receiver, /item\.actionId === confirmation\.actionId/);
   assert.match(source, /KovaGPT response complete/);
 });
 

@@ -1,10 +1,18 @@
 import "@/components/public/public-foundation.css";
+import "@/components/public/pricing-review.css";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
 import { PlanComparison } from "@/components/public/PlanComparison";
+import { PublicShell } from "@/components/public/PublicShell";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { TEAM_PRICES } from "@/lib/team-billing-policy.mjs";
+import {
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+} from "@/lib/workplace-offerings.mjs";
 
 const PRICING_TIERS = ["free", "plus", "pro"] as const;
 
@@ -119,23 +127,15 @@ function PricingPage() {
   };
 
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col bg-background text-foreground">
-      <header className="mx-auto flex w-full max-w-6xl px-5 pt-4 sm:px-6">
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Back to KovaGPT
-        </Link>
-      </header>
+    <PublicShell>
       <main
         id="main-content"
         tabIndex={-1}
         data-billing-page
         data-ui-reference="chatgpt-pricing"
-        className="kova-secondary-page kova-pricing-page mx-auto w-full max-w-6xl flex-1 px-5 py-14 sm:px-6 sm:py-20"
+        className="kova-secondary-page kova-pricing-page pricing-review"
       >
-        <section aria-labelledby="pricing-title" className="mx-auto max-w-3xl text-center">
+        <section aria-labelledby="pricing-title" className="pricing-intro">
           <p className="mb-4 text-sm font-semibold text-muted-foreground">Plans and pricing</p>
           <h1
             id="pricing-title"
@@ -146,15 +146,11 @@ function PricingPage() {
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
             Choose the plan that fits how you work. Some features depend on connected services.
           </p>
-          <div
-            role="group"
-            aria-label="Plan types"
-            className="mx-auto mt-6 inline-flex gap-1 rounded-full bg-muted p-1"
-          >
+          <div role="group" aria-label="Plan types" className="pricing-plan-switch">
             {(
               [
                 ["individual", "Individual"],
-                ["organizations", "Teams & Enterprise"],
+                ["organizations", "Business & Enterprise"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -174,7 +170,7 @@ function PricingPage() {
           <>
             <section
               aria-label="KovaGPT plans"
-              className="mt-12 grid items-stretch gap-5 md:grid-cols-3"
+              className="pricing-plan-grid grid items-stretch md:grid-cols-3"
             >
               <PlanCard
                 name="Kova Free"
@@ -213,54 +209,70 @@ function PricingPage() {
                 features={CAPABILITY_REGISTRY.plans.pro.features}
               />
             </section>
-            <PlanComparison />
-            <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-muted-foreground">
+            <p className="pricing-checkout-note">
               Stripe hosts checkout. Review your payment, renewal price, tax, and available payment
               methods before purchase.
             </p>
+            <PlanComparison detailed />
           </>
         ) : (
           <OrganizationPlans onContact={() => setEnterpriseOpen(true)} />
         )}
 
-        <section aria-labelledby="pricing-faq-title" className="mt-20 border-t border-border pt-12">
+        <section aria-labelledby="pricing-faq-title" className="pricing-faq">
           <h2 id="pricing-faq-title" className="text-2xl font-semibold tracking-[-0.02em]">
             Pricing FAQ
           </h2>
-          <div className="mt-7 grid gap-x-10 gap-y-8 text-sm sm:grid-cols-2">
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Can I cancel anytime?</h3>
+          <div className="pricing-faq-grid">
+            <details className="pricing-faq-item">
+              <summary>
+                Can I cancel anytime?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Open Billing in Settings to see the options available for your subscription and when
                 a change takes effect.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">What happens if I hit my limit?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                What happens if I hit my limit?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Chat pauses when your plan allowance is used. Usage varies with the model and task.
                 Check Usage for your next refresh, or choose an eligible plan for more capacity.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Can I switch plans?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                Can I switch plans?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Available plan changes appear in Billing. Review the portal or checkout confirmation
                 for timing and price before accepting.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Do unused credits roll over?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                Do unused credits roll over?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Unused allowances do not roll over. Reset schedules appear in Usage.
               </p>
-            </article>
+            </details>
           </div>
         </section>
       </main>
 
-      <EnterpriseContactDialog open={enterpriseOpen} onOpenChange={setEnterpriseOpen} />
-    </div>
+      <EnterpriseContactDialog
+        open={enterpriseOpen}
+        onOpenChange={setEnterpriseOpen}
+        layout="pricing"
+      />
+    </PublicShell>
   );
 }
 
@@ -315,7 +327,7 @@ function PlanCard({
       </div>
       <div className="flex flex-col justify-start md:min-h-[3.25rem]">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <span className="text-[40px] font-medium leading-[48px]">{price}</span>
+          <span className="pricing-price-value">{price}</span>
           <span className="text-sm leading-5 text-muted-foreground">{period}</span>
         </div>
         {taxNotice ? (
@@ -354,55 +366,41 @@ function PlanCard({
   );
 }
 
-const teamTopics = [
-  "Central billing and administration",
-  "Single sign-on",
-  "Organization-wide search",
-  "Microsoft 365 and connector controls",
-  "Managed desktop deployment",
-  "Mixing standard and premium seats",
-];
-const enterpriseTopics = [
-  "User and organization spend limits",
-  "Role-based permissions and SCIM",
-  "Audit logs and compliance reporting",
-  "Custom data retention",
-  "Network access controls and IP allowlisting",
-  "Security and healthcare compliance requirements",
-];
+const teamTopics = WORKPLACE_REQUIREMENTS;
+const enterpriseTopics = ENTERPRISE_REQUIREMENTS;
 
 function OrganizationPlans({ onContact }: { onContact: () => void }) {
   return (
-    <section className="mt-12" aria-labelledby="organization-plans-title">
+    <section className="pricing-organization" aria-labelledby="organization-plans-title">
       <h2 id="organization-plans-title" className="text-center text-3xl font-semibold">
         Plans that grow with you
       </h2>
       <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
-        Choose Team seats directly, or contact sales for Enterprise.
+        Choose Business seats, or contact sales for a custom Enterprise agreement.
       </p>
-      <div className="mt-8 grid gap-5 md:grid-cols-2">
-        <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6">
+      <div className="pricing-organization-grid">
+        <article className="pricing-organization-card">
           <div>
-            <p className="text-sm text-muted-foreground">2–150 users</p>
-            <h3 className="mt-1 text-2xl font-semibold">Team</h3>
+            <p className="text-sm text-muted-foreground">1+ members (planned)</p>
+            <h3 className="mt-1 text-2xl font-semibold">Business</h3>
             <p className="mt-1 text-muted-foreground">Predictable usage per seat</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="pricing-seat-grid">
             {[
               {
                 name: "Standard seat",
-                annual: 20,
-                monthly: 25,
+                annual: TEAM_PRICES.standard_year.amount / 1200,
+                monthly: TEAM_PRICES.standard_month.amount / 100,
                 description: "All Kova models with shared team billing",
               },
               {
                 name: "Premium seat",
-                annual: 100,
-                monthly: 125,
+                annual: TEAM_PRICES.premium_year.amount / 1200,
+                monthly: TEAM_PRICES.premium_month.amount / 100,
                 description: "5× Standard metered usage",
               },
             ].map(({ name, annual, monthly, description }) => (
-              <div key={name} className="rounded-2xl bg-muted p-4 text-left">
+              <div key={name} className="pricing-seat-box text-left">
                 <h4 className="font-medium">{name}</h4>
                 <p className="mt-2">
                   <strong className="text-2xl">${annual}</strong> / seat / mo
@@ -414,25 +412,33 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
             ))}
           </div>
           <p className="text-left text-sm text-muted-foreground">
-            Buy seats, invite verified accounts, and manage billing in your Team workspace.
+            Choose seats and member email addresses at checkout, then manage invitations and billing
+            in your Business workspace.
           </p>
+          <p className="pricing-policy-note">
+            Current self-service checkout supports 2–150 seats. Single-member workspaces and removal
+            of the fixed membership cap are planned.
+          </p>
+          <OrganizationTopics topics={teamTopics} />
           <Link
             to="/team"
             className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border border-border px-5 font-medium hover:bg-accent"
           >
-            Get Team
+            Get Business
           </Link>
         </article>
-        <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6">
+        <article className="pricing-organization-card">
           <div>
-            <p className="text-sm text-muted-foreground">20+ users</p>
+            <p className="text-sm text-muted-foreground">1+ members</p>
             <h3 className="mt-1 text-2xl font-semibold">Enterprise</h3>
             <p className="mt-1 text-muted-foreground">Flexible pooled usage</p>
           </div>
-          <div className="rounded-2xl bg-muted p-4 text-left">
-            <p className="text-lg font-semibold">Seat price + usage at API rates</p>
+          <div className="pricing-seat-box text-left">
+            <p className="text-lg font-semibold">Custom pricing</p>
+            <p className="mt-2 text-sm text-muted-foreground">{ENTERPRISE_API_CREDIT_COPY}</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              $20 per seat per month plus tax, billed annually. Usage costs vary by model and task.
+              One agreed workspace price includes member invitations within the contracted capacity.
+              Everything planned for Business, plus the Enterprise scope below.
             </p>
           </div>
           <OrganizationTopics topics={enterpriseTopics} />
@@ -452,7 +458,7 @@ function OrganizationPlans({ onContact }: { onContact: () => void }) {
 function OrganizationTopics({ topics }: { topics: readonly string[] }) {
   return (
     <div>
-      <h4 className="text-sm font-semibold">Discuss with sales</h4>
+      <h4 className="text-sm font-semibold">Planned capabilities</h4>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
         {topics.map((topic) => (
           <li key={topic}>{topic}</li>

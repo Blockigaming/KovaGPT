@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import {
+  isEnterpriseTeamSize,
+  isEnterpriseTeamSizePayload,
+} from "../../src/lib/enterprise-team-size.mjs";
 
 const route = await readFile("src/routes/api/public/help-submit.ts", "utf8");
 const notification = await readFile(
@@ -30,4 +34,44 @@ test("support delivery goes straight to Resend and not through the owned-auth qu
   assert.match(route, /replyTo:\s*args\.data\.email/u);
   assert.doesNotMatch(route, /enqueue_email|KOVA_EMAIL_QUEUE_ENABLED/u);
   assert.doesNotMatch(route, /\/lovable|legacyLovable/iu);
+});
+
+test("enterprise requests select their own server-owned fixed recipient", async () => {
+  const registry = await readFile("src/lib/email-templates/registry.ts", "utf8");
+  assert.match(notification, /to:\s*"developer@kovagpt\.com"/);
+  assert.match(registry, /"enterprise-contact-notification": enterpriseTemplate/);
+  assert.match(route, /body\.variant === "enterprise"/);
+  assert.match(
+    route,
+    /sendToFixedRecipient\(\{[\s\S]*?templateName: "enterprise-contact-notification"/,
+  );
+  assert.match(route, /sendToFixedRecipient\(\{[\s\S]*?templateName: "help-contact-notification"/);
+  assert.match(route, /replyTo:\s*args\.data\.email/u);
+  assert.doesNotMatch(route, /enqueue_email|KOVA_EMAIL_QUEUE_ENABLED/u);
+  assert.match(route, /\["name", "company", "teamSize"\]/);
+  assert.doesNotMatch(route, /to:\s*body\./);
+  assert.doesNotMatch(route, /templateName:\s*body\./);
+});
+
+test("Enterprise inquiry accepts exact positive headcounts and preserves legacy clients", async () => {
+  const dialog = await readFile("src/components/EnterpriseContactDialog.tsx", "utf8");
+  assert.match(route, /\.refine\(isEnterpriseTeamSizePayload\)/);
+  assert.match(dialog, /id="enterprise-team-size"[\s\S]*?inputMode="numeric"/);
+  assert.match(dialog, /pattern=\{ENTERPRISE_TEAM_SIZE_PATTERN\}/);
+  assert.match(dialog, /!isEnterpriseTeamSize\(teamSize\)/);
+  assert.match(route, /\["name", "company", "teamSize"\]/);
+  for (const value of ["1", "37", "1250", "999999999"]) {
+    assert.equal(isEnterpriseTeamSize(value), true);
+    assert.equal(isEnterpriseTeamSizePayload(value), true);
+  }
+  for (const value of ["2-49", "50-249", "250-999", "1000+"]) {
+    assert.equal(isEnterpriseTeamSize(value), false);
+    assert.equal(isEnterpriseTeamSizePayload(value), true);
+  }
+  assert.equal(isEnterpriseTeamSize(""), false);
+  assert.equal(isEnterpriseTeamSizePayload(""), true);
+  for (const value of ["0", "-1", "1.5", "1e3", "01", "1000000000", "abc", " 1", 1, null]) {
+    assert.equal(isEnterpriseTeamSize(value), false);
+    assert.equal(isEnterpriseTeamSizePayload(value), false);
+  }
 });

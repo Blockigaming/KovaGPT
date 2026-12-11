@@ -1,6 +1,8 @@
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
+import { AboutPage } from "@/components/public/AboutPage";
+import { ExplorePage } from "@/components/public/ExplorePage";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import {
@@ -11,8 +13,9 @@ import {
   type SupportedLocale,
 } from "@/lib/locales";
 import { ReviewDirectory, ReviewWorkspace } from "@/components/public/ReviewWorkspace";
-import { PUBLIC_WEBSITE_PAGE_BY_PATH } from "@/lib/public-website-catalog.mjs";
-import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
+import { loadPublicWebsitePage } from "@/lib/public-website-paths.mjs";
+import { PublicWebsiteArticle } from "@/components/public/PublicWebsiteArticle";
+import { websitePageHead } from "@/lib/public-website-head";
 import { ArrowRight } from "lucide-react";
 import {
   Select,
@@ -72,185 +75,6 @@ const PAGE_ACTIONS = new Map([
   ["trust-and-transparency", { primaryAction: { label: "Open the trust center", to: "/trust" } }],
 ]);
 
-const RELATED_PAGES = new Map<string, readonly { title: string; summary: string; to: string }[]>([
-  [
-    "features",
-    [
-      {
-        title: "Apps",
-        summary: "Connect supported services with explicit permissions.",
-        to: "/features/plugins",
-      },
-      {
-        title: "Study",
-        summary: "Learn through explanations and guided practice.",
-        to: "/features/study-mode",
-      },
-      {
-        title: "Documents",
-        summary: "Ask focused questions against supported files.",
-        to: "/features/chat-with-pdfs",
-      },
-    ],
-  ],
-  [
-    "plans",
-    [
-      { title: "Free", summary: "Core chat with published daily allowances.", to: "/plans/free" },
-      {
-        title: "Plus",
-        summary: "Higher allowances and advanced supported tools.",
-        to: "/plans/plus",
-      },
-      {
-        title: "Pro",
-        summary: "Highest published allowances and reasoning modes.",
-        to: "/plans/pro",
-      },
-    ],
-  ],
-  [
-    "use-cases",
-    [
-      {
-        title: "Presentations",
-        summary: "Plan, review, and refine a clear narrative.",
-        to: "/use-cases/chat-with-presentations",
-      },
-      {
-        title: "Spreadsheets",
-        summary: "Reason about structured data and calculations.",
-        to: "/use-cases/chat-with-spreadsheets",
-      },
-      {
-        title: "Health",
-        summary: "Organize general information with safety boundaries.",
-        to: "/use-cases/fitness-wellness-and-health",
-      },
-      {
-        title: "Money",
-        summary: "Structure comparisons without individualized advice.",
-        to: "/use-cases/money-and-finances",
-      },
-      {
-        title: "Cooking",
-        summary: "Plan and adapt recipes with food safety in view.",
-        to: "/use-cases/recipes-cooking",
-      },
-      {
-        title: "Science and medicine",
-        summary: "Explore evidence with uncertainty visible.",
-        to: "/use-cases/science-medicine",
-      },
-      {
-        title: "Students",
-        summary: "Support learning and academic integrity.",
-        to: "/use-cases/students",
-      },
-      {
-        title: "Teachers",
-        summary: "Draft learning materials with educator review.",
-        to: "/use-cases/teachers",
-      },
-      {
-        title: "Travel",
-        summary: "Plan options and verify live details directly.",
-        to: "/use-cases/travel-and-exploration",
-      },
-      {
-        title: "University educators",
-        summary: "Support course and research workflows.",
-        to: "/use-cases/university-educators",
-      },
-      {
-        title: "Veterans",
-        summary: "Organize questions around official resources.",
-        to: "/use-cases/veterans",
-      },
-    ],
-  ],
-  [
-    "business",
-    [
-      {
-        title: "Data and analytics",
-        summary: "Build reproducible, reviewable analysis workflows.",
-        to: "/business/ai-for-data-science-analytics",
-      },
-      {
-        title: "Engineering",
-        summary: "Support code and planning with tests in control.",
-        to: "/business/ai-for-engineering",
-      },
-      {
-        title: "Finance",
-        summary: "Preserve calculation and approval controls.",
-        to: "/business/ai-for-finance",
-      },
-      {
-        title: "Product",
-        summary: "Connect synthesis to evidence and decisions.",
-        to: "/business/ai-for-product-management",
-      },
-      {
-        title: "Sales and marketing",
-        summary: "Draft with claim, consent, and brand review.",
-        to: "/business/ai-for-sales-marketing",
-      },
-      {
-        title: "Education",
-        summary: "Evaluate privacy, pedagogy, and access needs.",
-        to: "/business/education",
-      },
-      {
-        title: "Enterprise",
-        summary: "Scope identity, security, retention, and support.",
-        to: "/business/enterprise",
-      },
-    ],
-  ],
-  [
-    "education",
-    [
-      {
-        title: "College students",
-        summary: "Learn actively while following course rules.",
-        to: "/college-students",
-      },
-      {
-        title: "Students",
-        summary: "Use explanations, planning, and guided practice.",
-        to: "/use-cases/students",
-      },
-      {
-        title: "Teachers",
-        summary: "Create reviewable learning materials.",
-        to: "/use-cases/teachers",
-      },
-      {
-        title: "University educators",
-        summary: "Support course and research workflows.",
-        to: "/use-cases/university-educators",
-      },
-    ],
-  ],
-  [
-    "families",
-    [
-      {
-        title: "Parent resources",
-        summary: "Discuss privacy, safety, limits, and verification.",
-        to: "/parent-resources",
-      },
-      {
-        title: "Data controls",
-        summary: "Understand history, memory, export, and deletion.",
-        to: "/data-controls",
-      },
-    ],
-  ],
-]);
-
 const label = (value: string) =>
   value
     .split("-")
@@ -258,7 +82,8 @@ const label = (value: string) =>
     .join(" ");
 export const Route = createFileRoute("/$slug")({
   loader: async ({ params }) => {
-    const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(`/${params.slug}`);
+    if (params.slug === "company") throw redirect({ to: "/about" as never, replace: true });
+    const websitePage = await loadPublicWebsitePage(`/${params.slug}`);
     if (websitePage) return { kind: "website" as const, item: websitePage };
     if (["review", "bot", "legal"].includes(params.slug))
       return {
@@ -268,7 +93,6 @@ export const Route = createFileRoute("/$slug")({
     const aliases: Record<string, string> = {
       company: "/about",
       build: "/code-helper",
-      contact: "/contact-support",
       imagine: "/images",
     };
     if (aliases[params.slug]) throw redirect({ to: aliases[params.slug] as never, replace: true });
@@ -292,7 +116,10 @@ export const Route = createFileRoute("/$slug")({
       item = EXPANDED_PUBLIC_PAGE_BY_SLUG.get(params.slug);
     }
     if (item?.review) throw notFound();
-    if (item) return { kind: "page" as const, item, related: RELATED_PAGES.get(item.slug) ?? [] };
+    if (item) {
+      const { RELATED_PAGES } = await import("@/lib/public-legacy-related-pages");
+      return { kind: "page" as const, item, related: RELATED_PAGES.get(item.slug) ?? [] };
+    }
     const { PUBLICATIONS, PUBLICATION_SECTIONS } = await import("@/lib/publications");
     if ((PUBLICATION_SECTIONS as readonly string[]).includes(params.slug))
       return {
@@ -403,6 +230,8 @@ function Page() {
       </PublicPageView>
     );
   const item = data.item;
+  if (item.slug === "about") return <AboutPage />;
+  if (item.slug === "use-cases") return <ExplorePage />;
   if (item.slug === "overview") return <ProductOverview />;
   const actions = PAGE_ACTIONS.get(item.slug);
   const related = data.related;
