@@ -233,6 +233,9 @@
       [role="menu"],
       [role="listbox"]
     ):not(:where(.kova-profile-menu)) {
+    /* Stay inside the centered frame; a popup sized to its anchor (the
+       composer's Attach menu) was 8px wider than the frame and sat off-center. */
+    max-width: calc(100vw - 2rem) !important;
     box-shadow:
       0 0 0 100vmax rgb(0 0 0 / 0.4),
       var(--shadow-floating);
