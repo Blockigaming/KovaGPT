@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { PUBLIC_WEBSITE_PAGES } from "../../src/lib/public-website-catalog.mjs";
 import * as seo from "../../src/lib/seo-policy.mjs";
 
 const { PUBLIC_REVIEW_PATHS } = seo;
@@ -92,6 +93,7 @@ test("the actual public matrix retains every route and theme in bounded groups",
       scope ? { KOVA_PUBLIC_MATRIX_SCOPE: scope } : {},
       {
         "@playwright/test": { test: register },
+        "../../src/lib/public-website-catalog.mjs": { PUBLIC_WEBSITE_PAGES },
         "../../src/lib/seo-policy.mjs": { PUBLIC_REVIEW_PATHS },
         "./hydration": {},
       },
@@ -104,7 +106,11 @@ test("the actual public matrix retains every route and theme in bounded groups",
     assert.ok(groups.every((group) => group.length > 0 && group.length <= 12));
     assert.ok(groups.every((group) => Math.max(4 * 60_000, group.length * 2 * 20_000) <= 480_000));
     assert.deepEqual(Array.from(schedule.verificationProjects), verificationProjects);
-    if (!scope) assert.deepEqual(paths, PUBLIC_REVIEW_PATHS);
+    if (!scope) {
+      const expectedPaths = new Set(PUBLIC_REVIEW_PATHS);
+      for (const { path } of PUBLIC_WEBSITE_PAGES) expectedPaths.add(path);
+      assert.deepEqual(paths, [...expectedPaths]);
+    }
   }
   assert.match(source, /for \(const colorScheme of \["light", "dark"\] as const\)/);
   assert.match(source, /localStorage\.setItem\("kova-theme-mode", "system"\)/);
