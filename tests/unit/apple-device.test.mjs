@@ -11,7 +11,6 @@ const source = ts.transpileModule(readFileSync("src/lib/pwa/apple-device.ts", "u
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 const key = "kova.apple-push.binding";
-const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function fixture() {
   const storage = new Map();
@@ -174,27 +173,36 @@ test("account switch detaches the previous account without enrolling the next ac
   assert.equal(f.api.appleTaskPushEnabled(other), false);
 });
 
-test("logout during an in-flight registration revokes the late receipt", async () => {
-  const f = fixture();
-  let complete;
-  f.deferRegistration(
-    () =>
-      new Promise((resolve) => {
-        complete = resolve;
-      }),
-  );
-  const registration = f.api.enableAppleTaskPush(owner, new AbortController().signal);
-  const rejected = assert.rejects(registration);
-  for (let index = 0; index < 10 && !complete; index++) await flush();
-  assert.ok(complete);
-  await f.api.clearAppleTaskPush(owner);
-  complete(f.result());
-  await rejected;
-  assert.equal(f.revocations.length, 1);
-  assert.equal(f.storage.has(key), false);
-  assert.equal(f.api.appleTaskPushEnabled(owner), false);
-  assert.ok(f.actions.includes("disable"));
-});
+test(
+  "logout during an in-flight registration revokes the late receipt",
+  { timeout: 10_000 },
+  async () => {
+    const f = fixture();
+    let complete;
+    let started;
+    const requestStarted = new Promise((resolve) => {
+      started = resolve;
+    });
+    f.deferRegistration(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+          started();
+        }),
+    );
+    const registration = f.api.enableAppleTaskPush(owner, new AbortController().signal);
+    const rejected = assert.rejects(registration);
+    await requestStarted;
+    assert.ok(complete);
+    await f.api.clearAppleTaskPush(owner);
+    complete(f.result());
+    await rejected;
+    assert.equal(f.revocations.length, 1);
+    assert.equal(f.storage.has(key), false);
+    assert.equal(f.api.appleTaskPushEnabled(owner), false);
+    assert.ok(f.actions.includes("disable"));
+  },
+);
 
 test("offline revoke immediately stops OS delivery and keeps a disabled receipt for retry", async () => {
   const f = fixture();
