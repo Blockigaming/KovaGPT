@@ -175,8 +175,11 @@ test("article outline keeps the destination below the sticky header", async ({ p
     .locator('a[href="#section-1"]');
 
   // Phones hide the side outline and show the folding "On this page" list instead.
-  if (!(await link.isVisible())) {
-    await page.locator(".public-phone-outline > summary").click();
+  // Wait until the article has rendered one of the two before choosing.
+  const phoneOutline = page.locator(".public-phone-outline > summary");
+  await expect(link.or(phoneOutline).filter({ visible: true })).toHaveCount(1);
+  if (await phoneOutline.isVisible()) {
+    await phoneOutline.click();
     link = page.getByRole("navigation", { name: "Page sections" }).locator('a[href="#section-1"]');
   }
   await link.press("Enter");
