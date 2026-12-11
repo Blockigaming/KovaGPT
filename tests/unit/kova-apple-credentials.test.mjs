@@ -132,4 +132,5 @@ test("code exchange pins Apple endpoints and rejects a different subject", async
   await assert.rejects(
     exchangeAppleNativeCredentials({ ...request, identityToken: token({ nonce: "other" }) }),
   );
+  assert.equal(calls.length, previous + 1);
 });
