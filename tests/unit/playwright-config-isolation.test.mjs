@@ -66,6 +66,8 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
     azureConfig,
     azureWorkflow,
     publicWebsiteConfig,
+    publicDesignConfig,
+    publicDesignWorkflow,
   ] = await Promise.all([
     readRootFile("playwright.config.ts"),
     readRootFile("playwright.auth-visual.config.ts"),
@@ -73,12 +75,15 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
     readRootFile("playwright.azure.config.ts"),
     readRootFile(".github/workflows/azure-container-ci.yml"),
     readRootFile("playwright.public-website.config.ts"),
+    readRootFile("playwright.public-design.config.ts"),
+    readRootFile(".github/workflows/public-design-captures.yml"),
   ]);
 
   const dedicatedSpecs = [
     "**/auth-visual-regression.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
+    "**/public-design-capture.spec.ts",
     "**/public-page-sizing.spec.ts",
     "**/public-try-launch.spec.ts",
   ];
@@ -108,6 +113,16 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
     "public-page-sizing.spec.ts",
     "public-try-launch.spec.ts",
   ]);
+  const design = evaluateGeneralConfig(publicDesignConfig);
+  assert.equal(design.testDir, "./tests/e2e");
+  assert.equal(design.testMatch, "public-design-capture.spec.ts");
+  assert.equal(design.testIgnore, undefined);
+  assert.equal(design.projects, undefined);
+  assert.match(
+    publicDesignWorkflow,
+    /run: npx playwright test --config playwright\.public-design\.config\.ts/u,
+  );
+  assert.doesNotMatch(publicDesignWorkflow, /continue-on-error:\s*true/u);
   assert.match(authVisualConfig, /testMatch:\s*"auth-visual-regression\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /testMatch:\s*"deployed-baseline-audit\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /timeout:\s*90_000/u);
