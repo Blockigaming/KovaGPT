@@ -1099,6 +1099,15 @@ export function SettingsDialog({
   const ownSubscriptionWithFamilyUpgrade =
     familyTierUpgrade && subSummary.activeSubscriptionCount > 0;
   const displayedSubscriptionTier = subSummary?.effectiveTier;
+  let nativePlanStatus = "Plan status is unavailable.";
+  if (!loggedIn) {
+    nativePlanStatus = "Sign in to view your plan.";
+  } else if (subscriptionLoading) {
+    nativePlanStatus = "Checking your plan…";
+  } else if (!subscriptionError && !subSummary?.billingConflict && displayedSubscriptionTier) {
+    const names = { free: "Free", plus: "Plus", pro: "Pro" };
+    nativePlanStatus = `KovaGPT ${names[displayedSubscriptionTier]}`;
+  }
 
   // "Saved" indicator: whenever settings change while the dialog is open, show
   // a subtle pill for ~1.5s. Skips the very first render so it doesn't fire on
@@ -2088,20 +2097,10 @@ export function SettingsDialog({
                   nativeSummary={
                     <section className="space-y-4" aria-label="iOS subscription status">
                       <h3>Current plan</h3>
-                      <p role="status">
-                        {!loggedIn
-                          ? "Sign in to view your plan."
-                          : subscriptionLoading
-                            ? "Checking your plan…"
-                            : subscriptionError || subSummary?.billingConflict
-                              ? "Plan status is unavailable."
-                              : displayedSubscriptionTier
-                                ? `KovaGPT ${displayedSubscriptionTier === "free" ? "Free" : displayedSubscriptionTier === "plus" ? "Plus" : "Pro"}`
-                                : "Plan status is unavailable."}
-                      </p>
+                      <p role="status">{nativePlanStatus}</p>
                       <p className="text-sm text-muted-foreground">
-                        Plan purchases and changes are not available in this iOS build. Your existing
-                        account access is unchanged.
+                        Plan purchases and changes are not available in this iOS build. Your
+                        existing account access is unchanged.
                       </p>
                       {loggedIn && (
                         <Button

@@ -422,7 +422,7 @@ test("touch home keeps the greeting centered and the composer text inset", async
   expect(greeting!.y + greeting!.height).toBeLessThan(frame!.y);
 });
 
-test("iOS assistant keeps support and billing in the app without web marketing", async ({ page }) => {
+test("iOS support and billing exclude web marketing", async ({ page }) => {
   await fixture(page, "dark", true, false, "free", { preserveStorageOnReload: true });
   await page.addInitScript(() => {
     Object.defineProperty(window, "webkit", {
@@ -439,7 +439,8 @@ test("iOS assistant keeps support and billing in the app without web marketing",
 
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  await expect(page.getByRole("heading", { name: "This page is available on the web" })).toBeVisible();
+  const blockedHeading = page.getByRole("heading", { name: "This page is available on the web" });
+  await expect(blockedHeading).toBeVisible();
   await page.getByRole("link", { name: "Return to chat" }).click();
   await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
   await expect(page.locator("[data-free-introductory-offer]")).toHaveCount(0);
@@ -448,9 +449,10 @@ test("iOS assistant keeps support and billing in the app without web marketing",
   await waitForKovaHydration(page);
   const billing = page.getByRole("region", { name: "iOS subscription status" });
   await expect(billing).toBeVisible();
-  await expect(
-    billing.getByText("Plan purchases and changes are not available", { exact: false }),
-  ).toBeVisible();
+  const purchaseNotice = billing.getByText("Plan purchases and changes are not available", {
+    exact: false,
+  });
+  await expect(purchaseNotice).toBeVisible();
   await expect(page.getByRole("link", { name: "View plans" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Manage subscription" })).toHaveCount(0);
 });
