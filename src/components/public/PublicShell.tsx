@@ -7,6 +7,7 @@ import { NovaLogo } from "@/components/NovaLogo";
 import { PublicFooter } from "@/components/PublicFooter";
 import { Button } from "@/components/ui/button";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
+import { useIOSApp } from "@/hooks/use-ios-app";
 
 const navigation = [
   { label: "About", to: "/overview" },
@@ -204,6 +205,7 @@ export function PublicHeader() {
 }
 
 export function PublicShell({ children }: { children: ReactNode }) {
+  const isIOSApp = useIOSApp();
   const shellRef = useRef<HTMLDivElement>(null);
   // Public pages load the language settings on demand so the first page stays small.
   useEffect(() => {
@@ -213,7 +215,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = shellRef.current;
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isIOSApp || !root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let frame = 0;
     const renderProgress = () => {
       frame = 0;
@@ -269,7 +271,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       root.removeEventListener("pointermove", onPointerMove);
       root.style.removeProperty("--kova-page-progress");
     };
-  }, [pathname]);
+  }, [isIOSApp, pathname]);
   useEffect(() => {
     const shell = shellRef.current;
     const header = shell?.querySelector("header");
@@ -288,7 +290,20 @@ export function PublicShell({ children }: { children: ReactNode }) {
     }
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
+  }, [isIOSApp]);
+  if (isIOSApp) {
+    return (
+      <div className="flex min-h-dvh min-w-0 flex-col bg-background text-foreground">
+        <header className="sticky top-0 z-40 border-b bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2 px-2 font-medium">
+            <NovaLogo decorative className="h-6 w-6" />
+            Back to KovaGPT
+          </Link>
+        </header>
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      </div>
+    );
+  }
   return (
     <div
       ref={shellRef}

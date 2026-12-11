@@ -63,7 +63,7 @@ enum KovaDestination: String, CaseIterable {
             "sites",
             "study",
             "summary",
-            "team",
+            "refund",
             "terms",
             "trusted-contacts",
             "work",

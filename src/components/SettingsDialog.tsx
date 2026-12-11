@@ -26,6 +26,8 @@ import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
 import { TRASH_RETENTION_OPTIONS } from "@/lib/chat-trash-policy.mjs";
 import { PwaSettings } from "@/components/PwaSettings";
+import { useIOSApp } from "@/hooks/use-ios-app";
+import { nativeKovaPlatform } from "@/lib/kova-native";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -380,6 +382,7 @@ export function SettingsDialog({
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const pendingMobileFocusRef = useRef<"content" | "navigation" | null>(null);
   const [mobileFocusRequest, setMobileFocusRequest] = useState(0);
+  const isIOSApp = useIOSApp();
   const [subSummary, setSubSummary] = useState<SubscriptionSummary | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
@@ -643,6 +646,7 @@ export function SettingsDialog({
   }, [open, loggedIn, tab, userKey]);
 
   const handleManageBilling = async () => {
+    if (nativeKovaPlatform() === "ios") return;
     if (
       !open ||
       !loggedIn ||
@@ -2061,13 +2065,15 @@ export function SettingsDialog({
                     Free and Plus have a 5-hour chat limit and a weekly limit. Pro has a weekly chat
                     limit. Each meter shows its next reset or refresh.
                   </p>
-                  <Link
-                    to="/pricing"
-                    onClick={closeForNavigation}
-                    className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                  >
-                    Compare Kova plans
-                  </Link>
+                  {!isIOSApp && (
+                    <Link
+                      to="/pricing"
+                      onClick={closeForNavigation}
+                      className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                    >
+                      Compare Kova plans
+                    </Link>
+                  )}
                 </section>
               </TabsContent>
 
@@ -2078,6 +2084,38 @@ export function SettingsDialog({
                 className="kova-billing-details kova-adapted-controls"
               >
                 <BillingWorkspace
+                  nativeReadOnly={isIOSApp}
+                  nativeSummary={
+                    <section className="space-y-4" aria-label="iOS subscription status">
+                      <h3>Current plan</h3>
+                      <p role="status">
+                        {!loggedIn
+                          ? "Sign in to view your plan."
+                          : subscriptionLoading
+                            ? "Checking your plan…"
+                            : subscriptionError || subSummary?.billingConflict
+                              ? "Plan status is unavailable."
+                              : displayedSubscriptionTier
+                                ? `KovaGPT ${displayedSubscriptionTier === "free" ? "Free" : displayedSubscriptionTier === "plus" ? "Plus" : "Pro"}`
+                                : "Plan status is unavailable."}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Plan purchases and changes are not available in this iOS build.
+                        Your existing account access is unchanged.
+                      </p>
+                      {loggedIn && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleRestore}
+                          disabled={subscriptionLoading}
+                        >
+                          Refresh billing status
+                        </Button>
+                      )}
+                      {loggedIn && usage && <PlanUsageBars usage={usage} />}
+                    </section>
+                  }
                   key={`${userKey}:${open}`}
                   timeFormat={settings.timeFormat}
                   summary={subSummary}

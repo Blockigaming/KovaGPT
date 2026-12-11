@@ -87,7 +87,7 @@ const IOS_ASSISTANT_PATHS = new Set([
   "sites",
   "study",
   "summary",
-  "team",
+  "refund",
   "terms",
   "trusted-contacts",
   "work",

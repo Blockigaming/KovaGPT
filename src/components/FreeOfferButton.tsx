@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { useIOSApp } from "@/hooks/use-ios-app";
 
 function Gift({ size = 18, ...props }: SVGProps<SVGSVGElement> & { size?: number }) {
   return (
@@ -34,6 +35,8 @@ export function FreeOfferButton() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const price = CAPABILITY_REGISTRY.plans.plus.monthlyPriceUsd;
+  const isIOSApp = useIOSApp();
+  if (isIOSApp) return null;
   return (
     <>
       <button

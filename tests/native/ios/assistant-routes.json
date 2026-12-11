@@ -23,7 +23,8 @@
     "/~oauth/callback",
     "/kovas",
     "/inbox",
-    "/work"
+    "/work",
+    "/refund"
   ],
   "deny": [
     "/advertising",
@@ -47,6 +48,7 @@
     "/unknown-new-campaign",
     "/projects/example/extra",
     "/admin/kovas",
-    "/api/billing/checkout"
+    "/api/billing/checkout",
+    "/team"
   ]
 }

@@ -354,12 +354,23 @@ export function BillingInvoices(props: BillingProps) {
 }
 
 export function BillingWorkspace({
+  nativeReadOnly = false,
+  nativeSummary,
   children,
   onNavigate,
   onViewChange,
   ...props
-}: BillingProps & { children: ReactNode; onNavigate: () => void; onViewChange: () => void }) {
+}: BillingProps & {
+  children: ReactNode;
+  onNavigate: () => void;
+  onViewChange: () => void;
+  nativeReadOnly?: boolean;
+  nativeSummary?: ReactNode;
+}) {
   const [view, setView] = useState("overview");
+  if (nativeReadOnly) {
+    return <div className="kova-billing-workspace">{nativeSummary}</div>;
+  }
   return (
     <Tabs
       value={view}
