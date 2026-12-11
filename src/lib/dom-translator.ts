@@ -19,7 +19,7 @@ let dictionary: Record<string, string> = {};
 let reverse = new Map<string, string>();
 // Labels that wrap a name, such as "Options for {name}". Only attribute values use
 // these, so a sentence in visible text is never rewritten by a loose match.
-let patterns: { match: RegExp; translation: string }[] = [];
+let patterns: { match: RegExp; translation: string; translateName: boolean }[] = [];
 let observer: MutationObserver | null = null;
 const original = new WeakMap<Node, string>();
 
@@ -45,10 +45,12 @@ function translateText(node: Text) {
 function translatedAttribute(source: string) {
   const exact = translatedLabel(source);
   if (exact !== undefined) return exact;
-  for (const { match, translation } of patterns) {
+  for (const { match, translation, translateName } of patterns) {
     const name = match.exec(source)?.[1];
-    // The name is the person's own text unless it is itself an interface label.
-    if (name) return translation.replace("{name}", translatedLabel(name) ?? name);
+    if (name) {
+      const label = translateName ? (translatedLabel(name) ?? name) : name;
+      return translation.replace("{name}", () => label);
+    }
   }
   return undefined;
 }
@@ -135,6 +137,7 @@ export function applyInterfaceTranslation(next: Record<string, string>) {
         `^${english.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{name\\}", "(.+)")}$`,
       ),
       translation,
+      translateName: english === "Use {name} style",
     }));
   if (!Object.keys(next).length) return;
   walk(document.body);

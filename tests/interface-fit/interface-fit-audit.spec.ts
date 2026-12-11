@@ -380,6 +380,17 @@ if (scope === "public") {
     await expect(
       page.locator('[aria-label="Acciones para Composer review chat"]').first(),
     ).toBeAttached();
+    for (const name of ["Research $& Notes", "Watercolor"]) {
+      await page.evaluate((title) => {
+        const button = document.createElement("button");
+        button.id = "translation-title-regression";
+        button.setAttribute("aria-label", `Actions for ${title}`);
+        document.body.append(button);
+      }, name);
+      const action = page.locator("#translation-title-regression");
+      await expect(action).toHaveAttribute("aria-label", `Acciones para ${name}`);
+      await action.evaluate((element) => element.remove());
+    }
     await page.goto("/?settings=general", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     await expect(
