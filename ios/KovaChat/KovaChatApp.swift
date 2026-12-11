@@ -34,6 +34,7 @@ final class KovaLaunch: ObservableObject {
 
 @main
 struct KovaChatApp: App {
+    @UIApplicationDelegateAdaptor(KovaNotificationDelegate.self) private var notificationDelegate
     @StateObject private var launch = KovaLaunch.shared
 
     var body: some Scene {

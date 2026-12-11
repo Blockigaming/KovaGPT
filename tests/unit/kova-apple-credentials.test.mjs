@@ -5,6 +5,7 @@ import {
   createAppleClientSecret,
   exchangeAppleNativeCredentials,
   verifyAppleIdentityToken,
+  revokeAppleRefreshToken,
 } from "../../src/lib/kova-apple-credentials.server.mjs";
 
 const now = 1_800_000_000_000;
@@ -133,4 +134,26 @@ test("code exchange pins Apple endpoints and rejects a different subject", async
     exchangeAppleNativeCredentials({ ...request, identityToken: token({ nonce: "other" }) }),
   );
   assert.equal(calls.length, previous + 1);
+});
+
+test("Apple revocation accepts an empty 200 response, pins the endpoint and rejects failures", async () => {
+  let status = 200;
+  let calls = 0;
+  const fetchImpl = async (url, init) => {
+    calls++;
+    assert.equal(url, "https://appleid.apple.com/auth/revoke");
+    assert.equal(init.method, "POST");
+    assert.equal(init.redirect, "error");
+    assert.equal(init.body.get("client_id"), "com.kovagpt.chat");
+    assert.equal(init.body.get("token"), "fixture-refresh");
+    assert.equal(init.body.get("token_type_hint"), "refresh_token");
+    assert.equal(init.body.get("client_secret").split(".").length, 3);
+    return new Response(null, { status });
+  };
+  const request = { refreshToken: "fixture-refresh", signing, fetchImpl, now };
+  await revokeAppleRefreshToken(request);
+  for (status of [400, 429, 500]) await assert.rejects(revokeAppleRefreshToken(request));
+  assert.equal(calls, 4);
+  await assert.rejects(revokeAppleRefreshToken({ ...request, refreshToken: "invalid\nvalue" }));
+  assert.equal(calls, 4);
 });

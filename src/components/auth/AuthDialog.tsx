@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { browserKovaAuthEnabled, browserKovaAuthMode } from "@/lib/kova-auth-browser";
 
 import { startGoogleOAuth } from "@/lib/google-oauth-browser";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 
 type Mode = "sign-in" | "sign-up";
 type Step = "identify" | "magic-sent";
@@ -51,7 +52,7 @@ export function AuthDialog({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
-    "email" | "google" | "hosted-google" | "github" | null
+    "email" | "google" | "hosted-google" | "github" | "apple" | null
   >(null);
   const [emailTouched, setEmailTouched] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -102,7 +103,7 @@ export function AuthDialog({
     : providers.resolved && !providers.google;
   const googleCheckFailed = !useKovaAuth && Boolean(providers.error);
 
-  const guard = (method: "email" | "google" | "hosted-google" | "github") => {
+  const guard = (method: "email" | "google" | "hosted-google" | "github" | "apple") => {
     if (submittingRef.current) return false;
     submittingRef.current = true;
     setLoading(true);
@@ -257,6 +258,7 @@ export function AuthDialog({
     const showOwnedGoogle = !showHostedGoogle || googleAvailable;
     return (
       <div className="public-sign-in" aria-label="Sign in to KovaGPT">
+        <AppleSignInButton disabled={loading} onStart={() => guard("apple")} onEnd={release} />
         {showOwnedGoogle && (
           <>
             <button
@@ -414,6 +416,11 @@ export function AuthDialog({
         <div className="kova-auth-body kova-auth-dialog-body mt-6 space-y-3">
           {step === "identify" && (
             <>
+              <AppleSignInButton
+                disabled={loading}
+                onStart={() => guard("apple")}
+                onEnd={release}
+              />
               <form onSubmit={handleContinueEmail} className="space-y-3">
                 <div>
                   <label htmlFor="kova-auth-email" className="mb-2 block text-sm">

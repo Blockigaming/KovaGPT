@@ -449,10 +449,87 @@ test("iOS support and billing exclude web marketing", async ({ page }) => {
   await waitForKovaHydration(page);
   const billing = page.getByRole("region", { name: "iOS subscription status" });
   await expect(billing).toBeVisible();
-  const purchaseNotice = billing.getByText("Plan purchases and changes are not available", {
+  const purchaseNotice = billing.getByText("App Store purchases are not available in this build", {
     exact: false,
   });
   await expect(purchaseNotice).toBeVisible();
   await expect(page.getByRole("link", { name: "View plans" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Manage subscription" })).toHaveCount(0);
+});
+
+test("iOS App Store keeps pending purchases free and restores only after server verification", async ({
+  page,
+}) => {
+  await fixture(page, "dark", true, false, "free", { preserveStorageOnReload: true });
+  const productId = "fixture.kova.plus";
+  let verified = false;
+  const submitted: unknown[] = [];
+  await page.route("**/api/billing/apple**", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      expect(body).toEqual({ expectedUserId: owner, transactionId: "101" });
+      submitted.push(body);
+      verified = true;
+      return route.fulfill({ json: { ok: true, tier: "plus" } });
+    }
+    expect(new URL(route.request().url()).searchParams.get("expectedUserId")).toBe(owner);
+    return route.fulfill({
+      json: {
+        enabled: true,
+        accountToken: owner,
+        products: [{ id: productId, tier: "plus" }],
+        purchaseAllowed: !verified,
+        managedByApple: verified,
+        tier: verified ? "plus" : "free",
+      },
+    });
+  });
+  await page.addInitScript(
+    ({ accountToken, productId }) => {
+      Object.defineProperty(window, "webkit", {
+        configurable: true,
+        value: {
+          messageHandlers: {
+            kovaNative: { postMessage: () => {} },
+            kovaStoreKit: {
+              postMessage: async (message: Record<string, unknown>) => {
+                if (message.action === "products")
+                  return {
+                    products: [
+                      {
+                        id: productId,
+                        name: "Plus",
+                        description: "Fixture subscription",
+                        displayPrice: "$9.99",
+                        periodUnit: "month",
+                        periodValue: 1,
+                      },
+                    ],
+                  };
+                if (message.action === "current") return { transactions: [] };
+                if (message.action === "purchase") return { status: "pending" };
+                if (message.action === "restore")
+                  return { transactions: [{ transactionId: "101", productId, accountToken }] };
+                return { ok: true };
+              },
+            },
+          },
+        },
+      });
+    },
+    { accountToken: owner, productId },
+  );
+  await page.goto("/?settings=billing", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const billing = page.getByRole("region", { name: "iOS subscriptions", exact: true });
+  await expect(billing.getByText("$9.99 / month", { exact: true })).toBeVisible();
+  await billing.getByRole("button", { name: "Subscribe with Apple" }).click();
+  await expect(
+    billing.getByText("Your purchase is waiting for App Store approval.", { exact: false }),
+  ).toBeVisible();
+  expect(submitted).toHaveLength(0);
+  await billing.getByRole("button", { name: "Restore purchases" }).click();
+  await expect(billing.getByRole("button", { name: "Manage Apple subscription" })).toBeVisible();
+  await expect(billing.getByRole("button", { name: "Subscribe with Apple" })).toHaveCount(0);
+  expect(submitted).toHaveLength(1);
 });

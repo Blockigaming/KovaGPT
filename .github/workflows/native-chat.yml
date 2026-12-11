@@ -28,6 +28,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/kova-ios" \
             CODE_SIGNING_ALLOWED=NO build
           test -d "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app/PlugIns/KovaChatWidgets.appex"
+          plutil -lint "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app/PrivacyInfo.xcprivacy"
       - name: Install and launch the unsigned app in an iPhone Simulator
         run: |
           device="$(xcrun simctl list devices available -j | python3 -c '

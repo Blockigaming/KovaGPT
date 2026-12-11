@@ -1,6 +1,6 @@
 // Browser Supabase client. Sessions are kept in the browser's own localStorage;
 // there is no editor/preview session brokerage of any kind.
-import { createClient } from "@supabase/supabase-js";
+import { AuthRetryableFetchError, createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 import { SUPABASE_BROWSER_CONFIG } from "./config";
 import {
@@ -17,6 +17,193 @@ import {
 } from "@/lib/kova-auth-browser";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { createKovaDataFetch } from "@/lib/kova-auth-data-fetch";
+
+type LegacySessionAdoption = {
+  ownerId: string;
+  access_token: string;
+  refresh_token: string;
+};
+
+type LegacySessionWrite = {
+  ownerId: string;
+  baselineAccessToken: string | null;
+  tokens?: Pick<LegacySessionAdoption, "access_token" | "refresh_token">;
+};
+
+function guardedLegacySessionStorage(storage: Storage, sessionKey: string, authUrl: URL) {
+  let revision = 0;
+  type Write = LegacySessionWrite & {
+    baseline: string | null;
+    revision: number;
+    assertCurrent: () => void;
+    signal: AbortSignal;
+    failure?: unknown;
+  };
+  const pending = new Map<string, Write>();
+  let removal: { revision: number; replaced: boolean } | null = null;
+  const read = (value: string | null): Partial<Session> | null => {
+    try {
+      return value ? (JSON.parse(value) as Partial<Session>) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const path = new URL(url).pathname;
+      const headers = new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      );
+      const token = headers.get("authorization")?.replace(/^Bearer /iu, "");
+      const guardedRequest =
+        url.startsWith(authUrl.href) &&
+        (path === `${authUrl.pathname}user` ||
+          (path.startsWith(`${authUrl.pathname}factors/`) &&
+            /\/(?:challenge|verify)$/u.test(path)));
+      const operation = guardedRequest
+        ? [...pending.values()].find(
+            (value) =>
+              token &&
+              (token === value.tokens?.access_token || token === value.baselineAccessToken),
+          )
+        : undefined;
+      if (!operation) return fetch(input, init);
+      operation.assertCurrent();
+      const response = await fetch(input, {
+        ...init,
+        signal: AbortSignal.any([
+          operation.signal,
+          ...(init?.signal ? [init.signal] : []),
+          AbortSignal.timeout(30_000),
+        ]),
+      });
+      operation.assertCurrent();
+      if (!response.ok && path === `${authUrl.pathname}user`) {
+        // The SDK treats session_not_found from a user lookup as permission to
+        // clear its current storage. An external credential's failed lookup
+        // must not sign out a different account that arrived while it waited.
+        void response.body?.cancel().catch(() => undefined);
+        throw new AuthRetryableFetchError(
+          "The pending sign-in could not be verified.",
+          response.status,
+        );
+      }
+      return response;
+    },
+    storage: {
+      // A scoped cancellation already removed its exact session. Its following
+      // SDK signOut must not discover and revoke a newly arriving account.
+      getItem: (key: string) => (key === sessionKey && removal ? null : storage.getItem(key)),
+      removeItem: (key: string) => {
+        if (
+          key === sessionKey &&
+          removal &&
+          (revision !== removal.revision || storage.getItem(sessionKey) !== null)
+        ) {
+          removal.replaced = true;
+          throw new AuthRetryableFetchError("The current sign-in must be preserved.", 0);
+        }
+        storage.removeItem(key);
+        if (key === sessionKey) revision++;
+      },
+      setItem: (key: string, value: string) => {
+        if (key === sessionKey) {
+          const candidate = read(value);
+          for (const operation of pending.values()) {
+            if (
+              candidate &&
+              (candidate.user?.id === operation.ownerId ||
+                (operation.tokens &&
+                  (candidate.access_token === operation.tokens.access_token ||
+                    candidate.refresh_token === operation.tokens.refresh_token)))
+            ) {
+              try {
+                // setSession() performs a user lookup before persisting. Fence
+                // the actual synchronous write, before its SIGNED_IN event.
+                operation.assertCurrent();
+                if (
+                  candidate.user?.id !== operation.ownerId ||
+                  (operation.tokens &&
+                    (candidate.access_token !== operation.tokens.access_token ||
+                      candidate.refresh_token !== operation.tokens.refresh_token)) ||
+                  revision !== operation.revision ||
+                  storage.getItem(sessionKey) !== operation.baseline
+                ) {
+                  throw new Error("Your sign-in changed. Please try again.");
+                }
+              } catch (error) {
+                operation.failure = error;
+                // This SDK category preserves existing storage and resolves its
+                // refresh waiters. The helper rethrows the original fence error.
+                throw new AuthRetryableFetchError(
+                  "The sign-in context changed before it was saved.",
+                  0,
+                );
+              }
+            }
+          }
+        }
+        storage.setItem(key, value);
+        if (key === sessionKey) revision++;
+      },
+    },
+    begin(candidate: LegacySessionWrite, assertCurrent: () => void, signal: AbortSignal) {
+      assertCurrent();
+      if (pending.has(candidate.ownerId))
+        throw new Error("Another sign-in is still finishing. Please try again.");
+      const baseline = storage.getItem(sessionKey);
+      if (candidate.baselineAccessToken === null) {
+        if (baseline !== null) throw new Error("Sign out before continuing with Apple.");
+      } else {
+        const previous = read(baseline);
+        if (
+          previous?.user?.id !== candidate.ownerId ||
+          previous?.access_token !== candidate.baselineAccessToken
+        ) {
+          throw new Error("Your sign-in changed. Please try again.");
+        }
+      }
+      const operation: Write = { ...candidate, baseline, revision, assertCurrent, signal };
+      pending.set(candidate.ownerId, operation);
+      return {
+        finish() {
+          if (pending.get(candidate.ownerId) === operation) pending.delete(candidate.ownerId);
+        },
+        assertCurrent() {
+          assertCurrent();
+          if (operation.failure) throw operation.failure;
+        },
+      };
+    },
+    removePending(candidate: Pick<LegacySessionAdoption, "ownerId" | "access_token">) {
+      const previous = read(storage.getItem(sessionKey));
+      if (
+        previous?.user?.id !== candidate.ownerId ||
+        previous?.access_token !== candidate.access_token
+      )
+        return null;
+      storage.removeItem(sessionKey);
+      revision++;
+      const operation = { revision, replaced: false };
+      removal = operation;
+      return {
+        get replaced() {
+          return operation.replaced;
+        },
+        finish() {
+          if (removal === operation) removal = null;
+        },
+      };
+    },
+    ignoreSignOutEvent() {
+      return Boolean(removal && storage.getItem(sessionKey) !== null);
+    },
+  };
+}
+
+let legacySessionStorage: ReturnType<typeof guardedLegacySessionStorage> | undefined;
 
 export function getSupabaseClientConfigStatus() {
   const { url, publishableKey } = SUPABASE_BROWSER_CONFIG;
@@ -57,11 +244,23 @@ function createSupabaseClient(kind: "legacy" | "kova") {
     });
   }
 
+  // Preserve Supabase's default key so existing hosted sessions are unchanged.
+  const storageKey = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+  legacySessionStorage =
+    typeof window === "undefined"
+      ? undefined
+      : guardedLegacySessionStorage(
+          window.localStorage,
+          storageKey,
+          new URL("auth/v1/", url.endsWith("/") ? url : `${url}/`),
+        );
   return createClient<Database>(url, publishableKey, {
+    global: { fetch: legacySessionStorage?.fetch },
     auth: {
       // Undefined on the server: supabase-js then keeps the session in memory,
       // which is what SSR needs.
-      storage: typeof window === "undefined" ? undefined : window.localStorage,
+      storage: legacySessionStorage?.storage,
+      storageKey,
       persistSession: true,
       autoRefreshToken: true,
       // The callback handler owns the single exchange after authority selection.
@@ -100,6 +299,107 @@ export async function resolveLegacyAuthContext() {
   return { auth: _legacySupabase.auth, assertCurrent };
 }
 
+async function beginLegacySessionWrite(
+  context: Awaited<ReturnType<typeof resolveLegacyAuthContext>>,
+  candidate: LegacySessionWrite,
+  signal: AbortSignal,
+) {
+  const assertCurrent = () => {
+    signal.throwIfAborted();
+    context.assertCurrent();
+    if (context.auth !== _legacySupabase?.auth || !legacySessionStorage)
+      throw new Error("Your sign-in changed. Please try again.");
+  };
+  assertCurrent();
+  const { data, error } = await context.auth.getSession();
+  assertCurrent();
+  if (
+    error ||
+    (candidate.baselineAccessToken === null
+      ? data.session !== null
+      : data.session?.user.id !== candidate.ownerId ||
+        data.session?.access_token !== candidate.baselineAccessToken)
+  ) {
+    throw new Error("Your sign-in changed. Please try again.");
+  }
+  return legacySessionStorage!.begin(candidate, assertCurrent, signal);
+}
+
+/** Adopt a native provider result only while its signed-out context is current. */
+export async function adoptLegacyAuthSession(
+  context: Awaited<ReturnType<typeof resolveLegacyAuthContext>>,
+  candidate: LegacySessionAdoption,
+  signal: AbortSignal,
+) {
+  const { finish, assertCurrent } = await beginLegacySessionWrite(
+    context,
+    { ownerId: candidate.ownerId, baselineAccessToken: null, tokens: candidate },
+    signal,
+  );
+  try {
+    const result = await context.auth.setSession({
+      access_token: candidate.access_token,
+      refresh_token: candidate.refresh_token,
+    });
+    assertCurrent();
+    return result;
+  } finally {
+    finish();
+  }
+}
+
+/** A delayed MFA response cannot replace the account selected while it waited. */
+export async function verifyLegacyAuthMfa(
+  context: Awaited<ReturnType<typeof resolveLegacyAuthContext>>,
+  candidate: {
+    ownerId: string;
+    access_token: string;
+    factorId: string;
+    code: string;
+  },
+  signal: AbortSignal,
+) {
+  const { finish, assertCurrent } = await beginLegacySessionWrite(
+    context,
+    { ownerId: candidate.ownerId, baselineAccessToken: candidate.access_token },
+    signal,
+  );
+  try {
+    const result = await context.auth.mfa.challengeAndVerify({
+      factorId: candidate.factorId,
+      code: candidate.code,
+    });
+    assertCurrent();
+    return result;
+  } finally {
+    finish();
+  }
+}
+
+/** Cancel only this pending MFA session, including when another login arrives. */
+export async function cancelLegacyAuthMfa(
+  context: Awaited<ReturnType<typeof resolveLegacyAuthContext>>,
+  candidate: Pick<LegacySessionAdoption, "ownerId" | "access_token">,
+) {
+  context.assertCurrent();
+  if (context.auth !== _legacySupabase?.auth || !legacySessionStorage)
+    throw new Error("Your sign-in changed. Please try again.");
+  const removal = legacySessionStorage.removePending(candidate);
+  if (!removal) return false;
+  try {
+    // The exact local session is already gone. The adapter supplies null to
+    // this SDK cleanup and refuses to remove a subsequent owner's write.
+    await context.auth.signOut({ scope: "local" });
+  } catch (error) {
+    if (!removal.replaced) throw error;
+  } finally {
+    removal.finish();
+  }
+  // Revoke the captured session, never whichever account is now in storage.
+  await context.auth.admin.signOut(candidate.access_token, "local").catch(() => undefined);
+  return true;
+}
+
 export async function signOutLegacySupabaseSession() {
   if (!_legacySupabase) _legacySupabase = createSupabaseClient("legacy");
   return _legacySupabase.auth.signOut({ scope: "local" });
@@ -117,7 +417,10 @@ export function getLegacyAuthValidationClient() {
     getAuthenticatorAssuranceLevel: (token: string) =>
       auth.mfa.getAuthenticatorAssuranceLevel(token),
     onAuthStateChange: (callback: (event: AuthChangeEvent, session: Session | null) => void) =>
-      auth.onAuthStateChange(callback),
+      auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" && legacySessionStorage?.ignoreSignOutEvent()) return;
+        callback(event, session);
+      }),
     signOut: () => auth.signOut({ scope: "local" }),
   };
 }

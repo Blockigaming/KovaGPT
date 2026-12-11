@@ -14,6 +14,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { ClerkProvider } from "@/components/auth/ClerkSafe";
+import { NativeIOSAccount } from "@/components/NativeIOSAccount";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
@@ -445,6 +446,7 @@ function RootComponent() {
   return (
     <ClerkProvider phonePendingSurface={home ? <HomeChatStartup /> : undefined}>
       <QueryClientProvider client={queryClient}>
+        <NativeIOSAccount />
         <a
           href="#main-content"
           className="sr-only fixed left-3 top-3 z-[100] rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground shadow-lg focus:not-sr-only focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

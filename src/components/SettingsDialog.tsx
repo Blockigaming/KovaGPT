@@ -13,6 +13,7 @@ import { PublicShareLinks } from "@/components/PublicShareLinks";
 import { PlanUsageBars } from "@/components/PlanUsageBars";
 import "@/styles/billing-surfaces.css";
 import { BillingWorkspace, BillingSubscriptionFacts } from "@/components/BillingWorkspace";
+import { IOSSubscriptionPanel } from "@/components/IOSSubscriptionPanel";
 import "@/styles/settings-reference.css";
 import "@/styles/settings-page-layout.css";
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
@@ -2096,22 +2097,13 @@ export function SettingsDialog({
                   nativeReadOnly={isIOSApp}
                   nativeSummary={
                     <section className="space-y-4" aria-label="iOS subscription status">
-                      <h3>Current plan</h3>
-                      <p role="status">{nativePlanStatus}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Plan purchases and changes are not available in this iOS build. Your
-                        existing account access is unchanged.
-                      </p>
-                      {loggedIn && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleRestore}
-                          disabled={subscriptionLoading}
-                        >
-                          Refresh billing status
-                        </Button>
-                      )}
+                      <IOSSubscriptionPanel
+                        ownerId={loggedIn ? userKey : null}
+                        planStatus={nativePlanStatus}
+                        onPlanChanged={() => {
+                          void handleRestore();
+                        }}
+                      />
                       {loggedIn && usage && <PlanUsageBars usage={usage} />}
                     </section>
                   }
@@ -2197,11 +2189,13 @@ export function SettingsDialog({
                             ["active", "trialing"].includes(subSummary.status ?? "")) &&
                           !inheritedSubscription && (
                             <div className="kova-billing-copy kova-billing-plan-note">
-                              {subSummary.cancelAtPeriodEnd
-                                ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
-                                : subSummary.trialing
-                                  ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
-                                  : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
+                              {subSummary.managedByApple
+                                ? `Access through ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. Renewal settings are managed by Apple.`
+                                : subSummary.cancelAtPeriodEnd
+                                  ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
+                                  : subSummary.trialing
+                                    ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
+                                    : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
                             </div>
                           )}
                       </div>
@@ -2209,6 +2203,7 @@ export function SettingsDialog({
                         !subscriptionError &&
                         displayedSubscriptionTier === "free" &&
                         !subSummary?.billingConflict &&
+                        !subSummary?.managedByApple &&
                         !subSummary?.hasBillingAccount && (
                           <Link
                             to="/pricing"
@@ -2278,34 +2273,49 @@ export function SettingsDialog({
                               ? "Checking the billing account linked to this KovaGPT account."
                               : subSummary?.billingConflict
                                 ? "A billing conflict was detected. Contact support@kovagpt.com so the subscriptions can be reconciled."
-                                : inheritedSubscription
-                                  ? "This shared plan is managed by the Family Sharing owner."
-                                  : subSummary?.hasBillingAccount &&
-                                      subSummary.billingPortalAvailable
-                                    ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
-                                    : subSummary?.hasBillingAccount
-                                      ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
-                                      : "No Stripe billing account is linked to this KovaGPT account."}
+                                : subSummary?.managedByApple
+                                  ? "Apple manages your subscription and renewal. Any previous Stripe receipts remain in Invoices."
+                                  : inheritedSubscription
+                                    ? "This shared plan is managed by the Family Sharing owner."
+                                    : subSummary?.hasBillingAccount &&
+                                        subSummary.billingPortalAvailable
+                                      ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
+                                      : subSummary?.hasBillingAccount
+                                        ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
+                                        : "No Stripe billing account is linked to this KovaGPT account."}
                         </p>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleManageBilling}
-                        className="kova-billing-manage-button"
-                        disabled={
-                          portalLoading ||
-                          subscriptionLoading ||
-                          !!subscriptionError ||
-                          !subSummary?.hasBillingAccount ||
-                          !subSummary.billingPortalAvailable ||
-                          inheritedSubscription
-                        }
-                        aria-describedby="billing-management-status"
-                      >
-                        <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                        {portalLoading ? "Opening…" : "Manage subscription"}
-                      </Button>
+                      {subSummary?.managedByApple ? (
+                        <a
+                          href="https://apps.apple.com/account/subscriptions"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 underline"
+                          onClick={closeForNavigation}
+                        >
+                          Manage Apple subscription{" "}
+                          <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                        </a>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleManageBilling}
+                          className="kova-billing-manage-button"
+                          disabled={
+                            portalLoading ||
+                            subscriptionLoading ||
+                            !!subscriptionError ||
+                            !subSummary?.hasBillingAccount ||
+                            !subSummary.billingPortalAvailable ||
+                            inheritedSubscription
+                          }
+                          aria-describedby="billing-management-status"
+                        >
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          {portalLoading ? "Opening…" : "Manage subscription"}
+                        </Button>
+                      )}
                     </div>
                     <div className="kova-billing-management-row">
                       <span className="kova-billing-row-label">Billing status</span>
@@ -2324,6 +2334,7 @@ export function SettingsDialog({
                   </section>
 
                   {subSummary?.hasBillingAccount &&
+                    !subSummary.managedByApple &&
                     !inheritedSubscription &&
                     displayedSubscriptionTier !== "free" && (
                       <section className="kova-billing-secondary-section">
@@ -2338,6 +2349,12 @@ export function SettingsDialog({
 
                   <section className="kova-billing-secondary-section">
                     <h3>Account and data deletion</h3>
+                    {subSummary?.managedByApple && (
+                      <p className="text-sm text-muted-foreground">
+                        Deleting your Kova account does not cancel your Apple subscription. Cancel
+                        renewal in Apple subscription settings to stop future charges.
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Use Privacy and data to schedule deletion after a 30-day recovery window.
                       Scheduling and recovery keep your subscription and discount unchanged; use

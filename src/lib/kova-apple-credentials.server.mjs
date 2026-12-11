@@ -104,7 +104,8 @@ export function verifyAppleIdentityToken(token, { keys, expectedNonceDigest, now
     !Number.isSafeInteger(payload.exp) ||
     payload.exp <= nowSeconds ||
     payload.exp <= payload.iat ||
-    (payload.nbf !== undefined && (!Number.isSafeInteger(payload.nbf) || payload.nbf > nowSeconds)) ||
+    (payload.nbf !== undefined &&
+      (!Number.isSafeInteger(payload.nbf) || payload.nbf > nowSeconds)) ||
     !nonceMatches(payload.nonce, expectedNonceDigest) ||
     typeof payload.sub !== "string" ||
     !/^[A-Za-z0-9._-]{1,512}$/u.test(payload.sub)
@@ -154,9 +155,8 @@ async function appleJson(path, options, fetchImpl) {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
-// This primitive is intentionally not exposed through an HTTP route. The future
-// caller must atomically consume the nonce and bind the browser before calling it,
-// persist tokens encrypted, and resolve an account by provider + subject, not email.
+// The HTTP caller consumes the browser-bound server challenge before exchange,
+// stores the refresh token encrypted, and resolves authority by provider + subject.
 export async function exchangeAppleNativeCredentials({
   identityToken,
   authorizationCode,
@@ -199,4 +199,29 @@ export async function exchangeAppleNativeCredentials({
     throw invalid();
   }
   return { identity: exchanged, refreshToken: response.refresh_token };
+}
+
+export async function revokeAppleRefreshToken({
+  refreshToken,
+  signing,
+  fetchImpl = fetch,
+  now = Date.now(),
+}) {
+  if (typeof refreshToken !== "string" || !/^[\x21-\x7e]{1,8192}$/u.test(refreshToken)) {
+    throw invalid();
+  }
+  const response = await fetchImpl(ISSUER + "/auth/revoke", {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      client_id: CLIENT_ID,
+      client_secret: createAppleClientSecret({ ...signing, now }),
+      token: refreshToken,
+      token_type_hint: "refresh_token",
+    }),
+  });
+  await readResponseBytesBounded(response, MAX_RESPONSE_BYTES, { timeoutMs: 5000 });
+  if (response.status !== 200) throw invalid();
 }

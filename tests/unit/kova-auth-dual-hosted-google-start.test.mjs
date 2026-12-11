@@ -56,6 +56,7 @@ function fixture({
       throw new Error("navigation_failed");
   };
   const modules = {
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
     react: {
       useState: (initial) => [initial, () => {}],
       useEffect: () => {},

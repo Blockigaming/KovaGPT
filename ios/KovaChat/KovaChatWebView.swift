@@ -31,6 +31,13 @@ struct KovaChatWebView: UIViewRepresentable {
         configuration.userContentController.addScriptMessageHandler(
             coordinator, contentWorld: .page, name: "kovaDictation"
         )
+        if !coordinator.carPlay {
+            for name in ["kovaAppleSignIn", "kovaNotifications", "kovaStoreKit"] {
+                configuration.userContentController.addScriptMessageHandler(
+                    coordinator, contentWorld: .page, name: name
+                )
+            }
+        }
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         web.navigationDelegate = coordinator
         web.uiDelegate = coordinator
@@ -38,14 +45,25 @@ struct KovaChatWebView: UIViewRepresentable {
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.isOpaque = false
         coordinator.web = web
+        coordinator.storeKit.onTransaction = { [weak coordinator] value in
+            guard let coordinator, coordinator.unlocked, let web = coordinator.web,
+                  KovaDestination.isTrusted(web.url) else { return }
+            web.callAsyncJavaScript(
+                "if (location.origin === 'https://kovagpt.com') window.dispatchEvent(new CustomEvent('kova-native-transaction', {detail: value}));",
+                arguments: ["value": value], in: nil, in: .page
+            )
+        }
         return web
     }
 
     func updateUIView(_ web: WKWebView, context: Context) {
         let coordinator = context.coordinator
+        let wasUnlocked = coordinator.unlocked
         coordinator.changeLock = changeLock
         coordinator.reportNavigation = reportNavigation
         if !unlocked && coordinator.unlocked {
+            coordinator.appleSignIn.cancel()
+            coordinator.resetStoreKit()
             coordinator.cancelDictation()
             coordinator.endBackgroundReply()
             coordinator.stopReading(notifyPage: true)
@@ -53,6 +71,9 @@ struct KovaChatWebView: UIViewRepresentable {
         }
         coordinator.unlocked = unlocked
         guard unlocked else { return }
+        if !wasUnlocked && coordinator.isPageReady {
+            coordinator.signal("kova-native-foreground")
+        }
         if coordinator.request != request.id {
             coordinator.request = request.id
             coordinator.retryID = retryID
@@ -72,6 +93,9 @@ struct KovaChatWebView: UIViewRepresentable {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNative")
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaReadAloud", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaDictation", contentWorld: .page)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaAppleSignIn", contentWorld: .page)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNotifications", contentWorld: .page)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaStoreKit", contentWorld: .page)
         coordinator.stop()
     }
 
@@ -110,6 +134,9 @@ struct KovaChatWebView: UIViewRepresentable {
         private var backgroundReplyID: String?
         private var googleSession: ASWebAuthenticationSession?
         private var googleSessionID: UUID?
+        let appleSignIn = KovaAppleSignIn()
+        let storeKit = KovaStoreKit()
+        private var storeKitGeneration = UUID()
 
         init(changeLock: @escaping () -> Void) {
             self.changeLock = changeLock
@@ -174,6 +201,8 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         func stop() {
+            appleSignIn.cancel()
+            resetStoreKit()
             if let textSizeObserver { NotificationCenter.default.removeObserver(textSizeObserver) }
             textSizeObserver = nil
             googleSessionID = nil
@@ -184,6 +213,11 @@ struct KovaChatWebView: UIViewRepresentable {
             stopReading()
             for observer in audioObservers { NotificationCenter.default.removeObserver(observer) }
             audioObservers.removeAll()
+        }
+
+        func resetStoreKit() {
+            storeKitGeneration = UUID()
+            storeKit.reset()
         }
 
         func endBackgroundReply() {
@@ -309,11 +343,18 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            appleSignIn.cancel()
             activeNavigation = navigation
             if !isPageReady { report(.loading) }
             cancelDictation()
             endBackgroundReply()
             stopReading()
+        }
+
+        func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
+            // A cancelled provisional navigation preserves the old document and
+            // its billing state. Invalidate it only when a new document commits.
+            resetStoreKit()
         }
 
         private func navigationFailed(_ navigation: WKNavigation?, error: Error) {
@@ -332,6 +373,8 @@ struct KovaChatWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            appleSignIn.cancel()
+            resetStoreKit()
             activeNavigation = nil
             cancelDictation()
             endBackgroundReply()
@@ -515,9 +558,83 @@ struct KovaChatWebView: UIViewRepresentable {
                                    replyHandler: @escaping (Any?, String?) -> Void) {
             guard message.webView === web, message.frameInfo.isMainFrame,
                   KovaDestination.isTrusted(message.frameInfo.request.url),
-                  let value = message.body as? [String: String],
-                  let id = value["id"], UUID(uuidString: id) != nil else {
+                  let body = message.body as? [String: Any],
+                  let id = body["id"] as? String, UUID(uuidString: id) != nil else {
                 replyHandler(false, nil)
+                return
+            }
+            if message.name == "kovaNotifications", !carPlay {
+                if body["action"] as? String == "disable" {
+                    KovaNotifications.shared.disable()
+                    replyHandler(true, nil)
+                    return
+                }
+                guard unlocked, UIApplication.shared.applicationState == .active else {
+                    replyHandler(false, nil)
+                    return
+                }
+                switch body["action"] as? String {
+                case "request": KovaNotifications.shared.requestToken(reply: replyHandler)
+                case "refresh": KovaNotifications.shared.refreshToken(reply: replyHandler)
+                case "status": KovaNotifications.shared.authorizationStatus(reply: replyHandler)
+                default: replyHandler(false, nil)
+                }
+                return
+            }
+            if message.name == "kovaStoreKit", !carPlay {
+                if body["action"] as? String == "reset" {
+                    resetStoreKit()
+                    replyHandler(true, nil)
+                    return
+                }
+                guard unlocked, UIApplication.shared.applicationState == .active else {
+                    replyHandler(nil, "storekit_unavailable")
+                    return
+                }
+                let generation = storeKitGeneration
+                Task { @MainActor [weak self] in
+                    guard let self, generation == self.storeKitGeneration,
+                          self.unlocked, UIApplication.shared.applicationState == .active,
+                          KovaDestination.isTrusted(self.web?.url) else {
+                        replyHandler(nil, "storekit_context_changed")
+                        return
+                    }
+                    do {
+                        let result = try await self.storeKit.handle(body)
+                        guard generation == self.storeKitGeneration,
+                              self.unlocked, KovaDestination.isTrusted(self.web?.url) else {
+                            replyHandler(nil, "storekit_context_changed")
+                            return
+                        }
+                        replyHandler(result, nil)
+                    } catch {
+                        replyHandler(nil, "storekit_request_failed")
+                    }
+                }
+                return
+            }
+            guard let value = body as? [String: String] else {
+                replyHandler(false, nil)
+                return
+            }
+            if message.name == "kovaAppleSignIn" {
+                if value["action"] == "cancel" {
+                    appleSignIn.cancel(id: id)
+                    replyHandler(true, nil)
+                    return
+                }
+                guard unlocked, !carPlay, UIApplication.shared.applicationState == .active,
+                      value["action"] == "start", let nonce = value["nonce"],
+                      let challenge = value["challenge"], let window = web?.window
+                else { replyHandler(nil, "apple_sign_in_unavailable"); return }
+                appleSignIn.start(id: id, nonce: nonce, challenge: challenge, window: window) {
+                    [weak self] result, error in
+                    guard let self, self.unlocked, KovaDestination.isTrusted(self.web?.url) else {
+                        replyHandler(nil, "apple_sign_in_context_changed")
+                        return
+                    }
+                    replyHandler(result, error)
+                }
                 return
             }
             if message.name == "kovaDictation" {
@@ -628,10 +745,15 @@ struct KovaChatWebView: UIViewRepresentable {
                 return
             }
             guard action.targetFrame?.isMainFrame != false else { decisionHandler(.allow); return }
-            guard let url = action.request.url else { decisionHandler(.cancel); return }
+            guard let url = action.request.url else {
+                decisionHandler(.cancel)
+                reportBlockedInitialNavigation()
+                return
+            }
             if KovaDestination.isTrusted(url) {
                 guard KovaDestination.isAssistantDestination(url) else {
                     decisionHandler(.cancel)
+                    reportBlockedInitialNavigation()
                     return
                 }
                 if url.path == "/api/auth/google/start",
@@ -655,10 +777,17 @@ struct KovaChatWebView: UIViewRepresentable {
                 return
             }
             decisionHandler(.cancel)
+            reportBlockedInitialNavigation()
             guard action.sourceFrame.isMainFrame, KovaDestination.isTrusted(action.sourceFrame.request.url),
                   url.scheme == "https", url.user == nil, url.password == nil,
                   action.navigationType == .linkActivated || url.host == "accounts.google.com" else { return }
             UIApplication.shared.open(url)
+        }
+
+        private func reportBlockedInitialNavigation() {
+            guard !carPlay, !isPageReady else { return }
+            activeNavigation = nil
+            report(.failed(.unavailable))
         }
 
         func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse,

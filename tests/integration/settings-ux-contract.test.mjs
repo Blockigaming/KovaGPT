@@ -474,6 +474,7 @@ test("Settings polish retains the billing portal safety gates", async () => {
     const scope = { current: { epoch: 1, view: 1 } };
     const dependencies = {
       open: true,
+      nativeKovaPlatform: () => null,
       loggedIn: true,
       portalLoading: false,
       portalPendingRef: { current: false },

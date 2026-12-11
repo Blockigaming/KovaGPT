@@ -197,6 +197,12 @@ function pwaFixture(options = {}) {
         clearAndroidTaskPush: async () => assert.fail("Unexpected native device disable"),
         enableAndroidTaskPush: async () => assert.fail("Unexpected native device enable"),
       },
+      "@/lib/pwa/apple-device": {
+        appleTaskPushEnabled: () => assert.fail("Unexpected native device status"),
+        appleNotificationPermission: async () => assert.fail("Unexpected native permission read"),
+        clearAppleTaskPush: async () => assert.fail("Unexpected native device disable"),
+        enableAppleTaskPush: async () => assert.fail("Unexpected native device enable"),
+      },
       "@/lib/pwa/install": {
         subscribeInstallPrompt: () => () => {},
         canPromptInstall: () => false,

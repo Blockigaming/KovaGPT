@@ -40,3 +40,19 @@ The upstream license follows verbatim:
 The offline response map reprojects Natural Earth 1:110m land geometry from
 [world-atlas 2.0.2](https://github.com/topojson/world-atlas/tree/v2.0.2)
 into a bundled SVG. Natural Earth geographic data is public domain.
+
+## Sign in with Apple artwork
+
+`public/brand/apple-sign-in-logo-black.svg` uses Apple's supplied
+`Logo - SIWA - Left-aligned - Black - Medium.svg`, downloaded on December 11, 2026
+from [Apple Design Resources](https://developer.apple.com/design/resources/):
+[Logo-Sign-in-with-Apple.dmg](https://devimages-cdn.apple.com/design/resources/download/Logo-Sign-in-with-Apple.dmg).
+The artwork, colors, view box, and intrinsic padding are preserved; repository
+formatting may normalize XML whitespace.
+
+The downloaded archive's SHA-256 is
+`99fba5c8a294a86653294b3766d7ce21dde47cc75a77367659c45ea168699af6`.
+The Apple logo is used only to identify the Sign in with Apple option, following
+Apple's [Sign in with Apple design guidelines](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple).
+Apple retains rights in its artwork and trademarks; their use does not imply
+affiliation with or endorsement of KovaGPT.

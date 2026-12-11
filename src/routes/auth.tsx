@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleIcon } from "@/components/auth/GoogleIcon";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
@@ -561,6 +562,14 @@ function AuthPage() {
           ) : null}
         </div>
 
+        {!hasMfaChallenge && !magicSent && (
+          <AppleSignInButton
+            disabled={loading || githubLoading}
+            onStart={guard}
+            onEnd={release}
+            className="mb-3"
+          />
+        )}
         {!hasMfaChallenge && !magicSent && hasAlternativeSignIn && (
           <div className="mb-6 grid gap-3">
             {googleAvailable && (

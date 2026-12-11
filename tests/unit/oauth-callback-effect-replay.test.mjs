@@ -84,6 +84,7 @@ function dialogFixture({ mode = "dual", github = true, rejected = false, inline 
         },
         "@tanstack/react-router": { useNavigate: () => () => {} },
         "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+        "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
         "@/lib/google-oauth-browser": {},
         "@/components/NovaLogo": { NovaLogo: "logo" },
         "@/integrations/supabase/config": {
