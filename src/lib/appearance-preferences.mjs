@@ -57,6 +57,56 @@ export function appearanceValues(settings) {
   };
 }
 
+/** Turns an rgb()/rgba() or hex color string into #rrggbb, or "" when it can't. */
+export function colorToHex(color) {
+  const value = String(color ?? "").trim();
+  const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const digits =
+      hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join("") : hex[1];
+    return `#${digits.toLowerCase()}`;
+  }
+  const rgb = value.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)(?:\s*[,/]\s*(\d*\.?\d+%?))?\s*\)$/i,
+  );
+  if (!rgb) return "";
+  if (rgb[4] !== undefined && parseFloat(rgb[4]) === 0) return "";
+  return `#${rgb
+    .slice(1, 4)
+    .map((part) =>
+      Math.max(0, Math.min(255, Math.round(Number(part))))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/**
+ * Reads the color a theme token shows right now, as #rrggbb, so the color
+ * pickers in Appearance start from the real color instead of a placeholder.
+ */
+export function currentThemeColor(root, token) {
+  const view = root?.ownerDocument?.defaultView;
+  if (!view) return "";
+  const probe = root.ownerDocument.createElement("span");
+  probe.style.color = `var(--${token})`;
+  probe.style.display = "none";
+  root.appendChild(probe);
+  const computed = view.getComputedStyle(probe).color;
+  probe.remove();
+  const direct = colorToHex(computed);
+  if (direct) return direct;
+  const canvas = root.ownerDocument.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext?.("2d", { willReadFrequently: true });
+  if (!context || !view.CSS?.supports?.("color", computed)) return "";
+  context.fillStyle = computed;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return alpha === 0 ? "" : colorToHex(`rgb(${red}, ${green}, ${blue})`);
+}
+
 function luminance(color) {
   const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255);
   const linear = channels.map((value) =>

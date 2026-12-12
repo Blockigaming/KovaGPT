@@ -184,3 +184,36 @@ test("signed-in mobile settings list keeps every option at least 44px tall", asy
     settingsDialog.getByRole("heading", { name: "Cloud Browser", level: 2, exact: true }),
   ).toBeVisible();
 });
+
+test("Appearance color pickers show the current theme colors in dark mode", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-1440x900");
+  await mockAuthenticatedBackend(page);
+  await page.goto("/?e2e-settings-auth=1", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const onboarding = page.getByRole("dialog", { name: "Welcome to KovaGPT" });
+  await onboarding.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+  if (await onboarding.isVisible().catch(() => false)) {
+    await onboarding.getByRole("button", { name: "Close" }).click();
+    await expect(onboarding).toHaveCount(0);
+  }
+  const settingsDialog = await openCurrentSettings(page);
+  await settingsDialog.getByRole("tab", { name: "Appearance", exact: true }).click();
+  const background = settingsDialog.getByLabel("Background", { exact: true });
+  await expect(background).toBeVisible();
+  const expected = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--background)";
+    document.documentElement.appendChild(probe);
+    const [red, green, blue] = (getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) ?? []).map(
+      Number,
+    );
+    probe.remove();
+    return `#${[red, green, blue]
+      .map((part) => Math.round(part).toString(16).padStart(2, "0"))
+      .join("")}`;
+  });
+  await expect(background).toHaveValue(expected);
+  await expect(background).not.toHaveValue("#808080");
+});
