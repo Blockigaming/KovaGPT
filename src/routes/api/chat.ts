@@ -1967,7 +1967,10 @@ export const Route = createFileRoute("/api/chat")({
               (entry) => entry.id === model,
             );
             const foundationModel = freeChatModel
-              ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
+              ? (OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation) ??
+                KOVA_HOSTED_TEXT_MODELS.find(
+                  (entry) => HOSTED_MODEL_MAP[entry.id] === freeChatModel.foundation,
+                ))
               : productModel;
             if (!productModel || !foundationModel) {
               return Response.json(
