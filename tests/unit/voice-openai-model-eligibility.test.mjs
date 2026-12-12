@@ -107,6 +107,41 @@ test("hosted Kova models require a second exact server allowlist and signed rece
   assert.deepEqual(verifyVoiceModelReceipt(policy, azureReceipt, identity), azure);
 });
 
+test("current hosted aliases authorize only the corresponding OpenAI foundation", () => {
+  const mapping = {
+    "kova-argon-4.6": "gpt-6-luna",
+    "kova-neon-4.6": "gpt-6.1-terra",
+    "kova-xenon-5": "gpt-6.1-sol",
+    "kova-argon-4.5": "gpt-5.6-luna",
+    "kova-neon-4.5": "gpt-5.6-terra",
+    "kova-xenon-4.6": "gpt-6-sol",
+    "kova-xenon-6.1": "gpt-6-astra",
+  };
+  for (const [alias, foundation] of Object.entries(mapping)) {
+    const policy = voiceModelPolicy(
+      env({
+        KOVA_VOICE_OPENAI_MODELS_JSON: undefined,
+        KOVA_VOICE_HOSTED_MODELS_JSON: JSON.stringify([alias]),
+      }),
+    );
+    assert.equal(policy.valid, true);
+    const model = { provider: "openai", modelId: foundation };
+    assert.equal(eligibleVoiceModel(policy, model), true);
+    const receipt = issueVoiceModelReceipt(policy, { ...identity, ...model });
+    assert.equal(typeof receipt, "string");
+    assert.deepEqual(verifyVoiceModelReceipt(policy, receipt, identity), model);
+    assert.equal(eligibleVoiceModel(policy, { ...model, provider: "azure_openai" }), false);
+    assert.equal(eligibleVoiceModel(policy, { ...model, modelId: alias }), false);
+    for (const other of Object.values(mapping).filter((id) => id !== foundation)) {
+      assert.equal(eligibleVoiceModel(policy, { ...model, modelId: other }), false);
+    }
+    const revoked = voiceModelPolicy(
+      env({ KOVA_VOICE_HOSTED_MODELS_JSON: undefined }),
+    );
+    assert.equal(verifyVoiceModelReceipt(revoked, receipt, identity), null);
+  }
+});
+
 test("signed proof authenticates exact owner, chat, message, content and model", () => {
   const policy = voiceModelPolicy(env());
   const receipt = issueVoiceModelReceipt(policy, { ...identity, ...selected });
