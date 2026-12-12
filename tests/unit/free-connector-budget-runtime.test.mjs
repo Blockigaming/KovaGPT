@@ -761,7 +761,7 @@ test("the ordinary fallback still obeys the authoritative account quota and oper
   assert.equal(cost.reads.length, 0);
 });
 
-for (const mode of ["instant", "default"]) {
+for (const mode of ["instant", "default", "thinking"]) {
   for (const connectors of [false, true]) {
     test(`Free ${mode} fits a short reply into remaining daily headroom${connectors ? " after optional connector fallback" : " without connectors"}`, async () => {
       const f = fixture({
@@ -787,10 +787,11 @@ for (const mode of ["instant", "default"]) {
       assert.ok(f.acquisitions[0].reservedTokens <= 4_201);
       const normalized = f.normalizedProviders[0];
       assert.equal(normalized.model, "gpt-6-luna");
-      assert.deepEqual(normalized.reasoning, { effort: mode === "instant" ? "low" : "medium" });
+      const effort = mode === "thinking" ? "medium" : "low";
+      assert.equal(JSON.stringify(normalized.reasoning), JSON.stringify({ effort }));
       const output = normalized.max_output_tokens;
       assert.ok(output > 0);
-      assert.ok(output < (mode === "instant" ? 1_200 : 4_000));
+      assert.ok(output < (mode === "thinking" ? 4_000 : 1_200));
       assert.ok(
         estimateProviderInput(normalized).tokens + output <= f.acquisitions[0].reservedTokens,
       );

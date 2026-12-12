@@ -678,7 +678,7 @@ test("composer action disc uses a compact desktop control and full phone target"
   assert.doesNotMatch(css, /border: 4px solid transparent !important/);
 });
 
-test("touch Activity uses its own modal sheet while desktop keeps the anchored popover", () => {
+test("touch Activity uses its own centered dialog while desktop keeps the anchored popover", () => {
   const touch = fixture({}, false);
   let root = touch.render();
   const activity = nodes(root).find(
@@ -688,13 +688,23 @@ test("touch Activity uses its own modal sheet while desktop keeps the anchored p
   activity.props.onClick();
   root = touch.render();
   assert.equal(nodes(root).filter((node) => node.type === "Popover").length, 0);
-  const sheet = nodes(root).find((node) => node.type === "MobileBottomSheet");
-  assert.equal(sheet.props.open, true);
-  assert.equal(sheet.props.title, "Activity");
-  sheet.props.onOpenChange(false);
-  assert.equal(
-    nodes(touch.render()).find((node) => node.type === "MobileBottomSheet").props.open,
-    false,
+  const findDialog = (tree) =>
+    nodes(tree).find(
+      (node) =>
+        node.type === "Dialog" &&
+        nodes(node.props.children).some(
+          (child) => child.type === "DialogTitle" && text(child) === "Activity",
+        ),
+    );
+  const dialog = findDialog(root);
+  assert.equal(dialog.props.open, true);
+  assert.ok(
+    nodes(dialog).some(
+      (node) =>
+        node.type === "DialogContent" && node.props.className.includes("kova-activity-dialog"),
+    ),
   );
+  dialog.props.onOpenChange(false);
+  assert.equal(findDialog(touch.render()).props.open, false);
   assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 3);
 });

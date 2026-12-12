@@ -512,7 +512,7 @@ export function ChatInput({
       const anchor = composerAnchorRef.current?.getBoundingClientRect();
       if (!anchor) return new DOMRect();
       const viewportWidth = document.documentElement.clientWidth;
-      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
+      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 8));
       return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
     },
   });
@@ -2745,7 +2745,7 @@ export function ChatInput({
                   side={longDraft ? "top" : "bottom"}
                   align={isMobileLayout ? "center" : "start"}
                   sideOffset={5}
-                  collisionPadding={8}
+                  collisionPadding={isMobileLayout ? { top: 8, bottom: 8, left: 4, right: 4 } : 8}
                   onKeyDown={handleMenuKeyDown}
                   onOpenAutoFocus={(event) => {
                     if (isMobileLayout) event.preventDefault();

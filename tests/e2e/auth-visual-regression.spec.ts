@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 import { captureCandidateVisual } from "./candidate-visual-evidence";
 import { waitForKovaHydration } from "./hydration";
@@ -149,12 +150,25 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
 
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
-  await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
-    animations: "disabled",
-    caret: "hide",
-    maxDiffPixelRatio: 0.005,
-    scale: "css",
-  });
+  try {
+    await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: 0.005,
+      scale: "css",
+    });
+  } catch (error) {
+    // Temporary evidence handoff: the isolated guest fixture has no real account data.
+    // Export only the failed phone capture, never update a baseline automatically.
+    if (testInfo.project.name === "phone-390x844") {
+      const png = await readFile(testInfo.outputPath("guest-auth-dialog-actual.png"));
+      const encoded = png.toString("base64");
+      for (let offset = 0; offset < encoded.length; offset += 3000) {
+        console.log(`KOVA_AUTH_BASELINE_PNG ${offset} ${encoded.slice(offset, offset + 3000)}`);
+      }
+    }
+    throw error;
+  }
   await captureCandidateVisual(page, testInfo, `guest-auth-dialog-${theme}`);
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
