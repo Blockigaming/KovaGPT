@@ -302,9 +302,12 @@ export function ConversationHeaderActions({
       </Popover>
     );
   };
+  const hasActivity = Boolean(
+    steps.length || generatedOutputs.length || sourceInventory.attachments.length || hasSources,
+  );
   const activityContent = (
     <>
-      {!steps.length && !generatedOutputs.length && !sourceInventory.attachments.length && !hasSources && (
+      {!hasActivity && (
         <p className="kova-activity-progress-empty" role="status">
           No activity yet.
         </p>
@@ -487,7 +490,9 @@ export function ConversationHeaderActions({
                   title="Add source"
                   aria-expanded={menu === "sources" || menu === "plugins"}
                   disabled={isStreaming}
-                  onClick={() => setMenu(menu === "sources" || menu === "plugins" ? null : "sources")}
+                  onClick={() =>
+                    setMenu(menu === "sources" || menu === "plugins" ? null : "sources")
+                  }
                 >
                   <Plus aria-hidden="true" />
                 </button>
@@ -516,7 +521,9 @@ export function ConversationHeaderActions({
                     <ChatActivityPlugins
                       conversation={conversation}
                       navigationBlocked={navigationBlocked}
-                      onSelect={onSelectPlugin && ((plugin) => handOff(() => onSelectPlugin(plugin)))}
+                      onSelect={
+                        onSelectPlugin && ((plugin) => handOff(() => onSelectPlugin(plugin)))
+                      }
                       onNavigate={() => setOutputsOpen(false)}
                     />
                   ),

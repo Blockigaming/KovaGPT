@@ -322,7 +322,7 @@ test("temporary and signed-out Share requests explain restrictions without publi
   }
 });
 
-test("Activity keeps a populated collapsed section discoverable and hands off Library and outputs", () => {
+test("populated Activity sections retain collapse and output or Library handoff", () => {
   const f = fixture({
     sourceMemory: [{}],
     conversation: {
@@ -688,10 +688,7 @@ test("touch Activity uses a centered dialog while desktop keeps the anchored pop
   assert.equal(nodes(root).filter((node) => node.type === "Popover").length, 0);
   const dialog = nodes(root).find((node) => node.type === "Dialog" && node.props.open);
   assert.ok(dialog);
-  assert.equal(
-    text(nodes(dialog).find((node) => node.type === "DialogTitle")),
-    "Activity",
-  );
+  assert.equal(text(nodes(dialog).find((node) => node.type === "DialogTitle")), "Activity");
   dialog.props.onOpenChange(false);
   assert.equal(
     nodes(touch.render()).filter((node) => node.type === "Dialog" && node.props.open).length,

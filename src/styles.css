@@ -1637,9 +1637,8 @@ body {
     --kova-popup-bottom-gap: max(16px, env(safe-area-inset-bottom));
     left: 50%;
     top: calc(
-      var(--kova-visible-top, 0px) +
-        (var(--kova-visible-height, 100dvh) + var(--kova-popup-top-gap) -
-            var(--kova-popup-bottom-gap)) / 2
+      var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2 +
+        (var(--kova-popup-top-gap) - var(--kova-popup-bottom-gap)) / 2
     );
     transform: none;
     translate: -50% -50%;

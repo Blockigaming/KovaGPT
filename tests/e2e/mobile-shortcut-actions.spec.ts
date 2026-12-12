@@ -14,10 +14,7 @@ test("phone sidebar shares the desktop destinations without a duplicate navigati
   const drawer = await revealSidebar(page);
   await expect(drawer).toHaveCSS("border-radius", "0px");
   await expect(drawer.getByRole("navigation", { name: "Quick navigation" })).toHaveCount(0);
-  await expect(page.locator(".kova-sidebar-scrim")).toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
+  await expect(page.locator(".kova-sidebar-scrim")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const destinations = drawer.getByRole("navigation", { name: "KovaGPT features" });
   for (const name of ["Library", "Projects", "Scheduled tasks", "Connections"]) {
     await expect(destinations.getByRole("link", { name, exact: true })).toHaveCount(1);
