@@ -1,0 +1,90 @@
+name: Temporary UI sweep runner
+
+# Verification-only workflow that lives on the claude/kova-sweep-runner branch.
+# It is never merged and the branch is deleted when the sweep work ends.
+on:
+  push:
+    branches: [claude/kova-sweep-runner]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kova-sweep-runner-${{ github.sha }}
+  cancel-in-progress: true
+
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: ${{ github.workspace }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 40
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: matrix
+        run: echo "matrix=$(node -e 'process.stdout.write(JSON.stringify(require("./tests/sweep/matrix.json")))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:azure
+      - run: tar -czf dist.tgz dist .nitro
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: sweep-dist
+          path: dist.tgz
+          retention-days: 1
+
+  sweep:
+    needs: build
+    name: ${{ matrix.label || format('{0} {1} {2}', matrix.scope, matrix.engine, matrix.size) }} shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.matrix) }}
+    env:
+      HOME: /root
+      SWEEP_SCOPE: ${{ matrix.scope }}
+      SWEEP_ENGINE: ${{ matrix.engine }}
+      SWEEP_SIZES: ${{ matrix.size }}
+      SWEEP_SHARD: ${{ matrix.shard }}
+      SWEEP_SHARDS: ${{ matrix.shards }}
+      SWEEP_ONLY: ${{ matrix.only || '' }}
+      SWEEP_TIER: ${{ matrix.tier || 'plus' }}
+      SWEEP_THEME: ${{ matrix.theme || 'dark' }}
+      SWEEP_STATE: ${{ matrix.state || 'default' }}
+      SWEEP_DEVICES: ${{ matrix.devices || '' }}
+      SWEEP_MOTION: ${{ matrix.motion || 'reduce' }}
+      SWEEP_FORCED: ${{ matrix.forced || 'none' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: sweep-dist
+      - run: tar -xzf dist.tgz
+      - run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
+      - run: ${{ matrix.command || format('npx --no-install playwright test --config=playwright.sweep.config.ts {0}', matrix.spec || 'tests/sweep/deep-click.spec.ts') }}

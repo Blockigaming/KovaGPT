@@ -1,0 +1,48 @@
+import { test } from "@playwright/test";
+import { openRoute, preparePage, routes } from "./shared";
+
+// Temporary probe (runner branch only): does each text field's look change when
+// Tab gives it focus? Logs idle and focused styles for the fields on each route.
+for (const route of routes) {
+  test(`focus probe: ${route}`, async ({ page, context }, info) => {
+    await preparePage(page, context);
+    await openRoute(page, route);
+    await page.waitForTimeout(500);
+    const fields = page.locator(
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]), textarea',
+    );
+    const count = Math.min(await fields.count(), 6);
+    for (let index = 0; index < count; index += 1) {
+      const field = fields.nth(index);
+      if (!(await field.isVisible())) continue;
+      const read = () =>
+        field.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return `${style.borderTopColor} ${style.outlineStyle} ${style.boxShadow}`;
+        });
+      const name = await field.evaluate(
+        (node) => node.getAttribute("placeholder") || node.getAttribute("aria-label") || node.tagName,
+      );
+      await field.evaluate((node) => (node as HTMLElement).blur());
+      await page.mouse.click(2, 2);
+      await field.evaluate((node) => (node as HTMLElement).blur());
+      const idle = await read();
+      // Reach it by keyboard: focus the control before it, then Tab.
+      await field.evaluate((node) => {
+        const all = [...document.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex]")]
+          .filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
+        const at = all.indexOf(node as HTMLElement);
+        (all[at - 1] ?? document.body).focus();
+      });
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(200);
+      const isFocused = await field.evaluate((node) => node === document.activeElement);
+      const visible = await field.evaluate((node) => node.matches(":focus-visible"));
+      const focused = await read();
+      const verdict = !isFocused ? "not-reached" : idle === focused ? "SAME" : "changes";
+      console.log(
+        `SWEEP_PROBE|${info.project.name}|${route}|${name}|${verdict}|focusVisible=${visible}|idle=${idle}|focused=${focused}`,
+      );
+    }
+  });
+}
