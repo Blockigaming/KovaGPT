@@ -231,7 +231,7 @@ const SETTINGS_DESCRIPTIONS: Record<string, string> = {
   billing: "Your plan, payments, and usage in one place.",
   help: "Find answers, get support, or report a problem.",
   security: "Sign-in methods, trusted devices, and account protection.",
-  email: "Your account email and email preferences.",
+  email: "Your account email address.",
   parental: "Manage parental controls for this account.",
   voice: "Choose how Live Voice looks and responds.",
   storage: "Review and manage your stored files.",
@@ -2027,8 +2027,8 @@ export function SettingsDialog({
               {/* EMAIL */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="email">
                 <h3 className="text-sm font-semibold">Email address</h3>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Primary email</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Primary email</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? "No email on file"}
                   </div>

@@ -21,3 +21,10 @@ test("Security and login names the trusted contacts page the way that page names
   assert.match(panel, />\s*Manage trusted contacts\s*</);
   assert.doesNotMatch(source, /voluntary trusted contacts/);
 });
+
+test("Account describes only what the Account section shows", () => {
+  const account = source.slice(source.indexOf('value="email">'), source.indexOf("{/* USAGE */}"));
+  assert.match(source, /email: "Your account email address\.",/);
+  assert.doesNotMatch(account, /AccountEmailPreferences/);
+  assert.match(account, /rounded-2xl border border-border bg-card\/60 p-5/);
+});

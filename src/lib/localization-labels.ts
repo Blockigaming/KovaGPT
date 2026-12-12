@@ -60,8 +60,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Encuentra respuestas, obtén ayuda o informa un problema.",
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de inicio de sesión, dispositivos de confianza y protección.",
-    "Your account email and email preferences.":
-      "El correo de tu cuenta y tus preferencias de correo.",
+    "Your account email address.": "El correo electrónico de tu cuenta.",
     "Manage parental controls for this account.": "Gestiona el control parental de esta cuenta.",
     "Choose how Live Voice looks and responds.": "Elige cómo se ve y responde la voz en vivo.",
     "Review and manage your stored files.": "Revisa y gestiona tus archivos guardados.",
@@ -184,7 +183,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Trouvez des réponses, obtenez de l'aide ou signalez un problème.",
     "Sign-in methods, trusted devices, and account protection.":
       "Méthodes de connexion, appareils de confiance et protection.",
-    "Your account email and email preferences.": "L'e-mail du compte et vos préférences e-mail.",
+    "Your account email address.": "L'adresse e-mail de votre compte.",
     "Manage parental controls for this account.": "Gérez le contrôle parental de ce compte.",
     "Choose how Live Voice looks and responds.":
       "Choisissez l'apparence et les réponses de la voix en direct.",
@@ -307,7 +306,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Antworten finden, Hilfe erhalten oder Problem melden.",
     "Sign-in methods, trusted devices, and account protection.":
       "Anmeldemethoden, vertrauenswürdige Geräte und Kontoschutz.",
-    "Your account email and email preferences.": "Konto-E-Mail und E-Mail-Einstellungen.",
+    "Your account email address.": "Die E-Mail-Adresse deines Kontos.",
     "Manage parental controls for this account.": "Kindersicherung für dieses Konto verwalten.",
     "Choose how Live Voice looks and responds.":
       "Lege fest, wie Live-Sprache aussieht und antwortet.",
@@ -429,7 +428,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Encontre respostas, obtenha suporte ou relate um problema.",
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de login, dispositivos confiáveis e proteção da conta.",
-    "Your account email and email preferences.": "E-mail da conta e preferências de e-mail.",
+    "Your account email address.": "O e-mail da sua conta.",
     "Manage parental controls for this account.": "Gerencie o controle parental desta conta.",
     "Choose how Live Voice looks and responds.": "Escolha como a voz ao vivo aparece e responde.",
     "Review and manage your stored files.": "Revise e gerencie seus arquivos armazenados.",
@@ -549,7 +548,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "回答を探す、サポートを受ける、問題を報告する。",
     "Sign-in methods, trusted devices, and account protection.":
       "サインイン方法、信頼済みデバイス、アカウント保護。",
-    "Your account email and email preferences.": "アカウントのメールとメール設定。",
+    "Your account email address.": "アカウントのメールアドレス。",
     "Manage parental controls for this account.":
       "このアカウントのペアレンタルコントロールを管理。",
     "Choose how Live Voice looks and responds.": "ライブ音声の見た目と応答を選択。",
@@ -667,7 +666,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Find answers, get support, or report a problem.": "답변 찾기, 지원 받기, 문제 신고.",
     "Sign-in methods, trusted devices, and account protection.":
       "로그인 방법, 신뢰할 수 있는 기기, 계정 보호.",
-    "Your account email and email preferences.": "계정 이메일 및 이메일 환경설정.",
+    "Your account email address.": "계정 이메일 주소.",
     "Manage parental controls for this account.": "이 계정의 자녀 보호 관리.",
     "Choose how Live Voice looks and responds.": "라이브 음성의 모양과 응답 방식 선택.",
     "Review and manage your stored files.": "저장된 파일 검토 및 관리.",
@@ -783,7 +782,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "ابحث عن إجابات أو احصل على دعم أو أبلغ عن مشكلة.",
     "Sign-in methods, trusted devices, and account protection.":
       "طرق تسجيل الدخول والأجهزة الموثوقة وحماية الحساب.",
-    "Your account email and email preferences.": "البريد الإلكتروني للحساب وتفضيلاته.",
+    "Your account email address.": "البريد الإلكتروني لحسابك.",
     "Manage parental controls for this account.": "إدارة الرقابة الأبوية لهذا الحساب.",
     "Choose how Live Voice looks and responds.": "اختر شكل الصوت المباشر وطريقة رده.",
     "Review and manage your stored files.": "راجع ملفاتك المخزنة وأدرها.",
