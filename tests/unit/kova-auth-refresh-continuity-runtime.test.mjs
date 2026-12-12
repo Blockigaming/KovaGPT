@@ -12,7 +12,10 @@ const deferred = () => {
 };
 const session = (id) => ({ access_token: `${id}-token`, user: { id } });
 
-function fixture(initialSession = session("first-owner"), { returningOAuth = false } = {}) {
+function fixture(
+  initialSession = session("first-owner"),
+  { returningOAuth = false, mfa = false } = {},
+) {
   const calls = [],
     timers = new Map();
   let nextTimer = 0;
@@ -32,7 +35,8 @@ function fixture(initialSession = session("first-owner"), { returningOAuth = fal
   let currentSession = initialSession,
     listener;
   const users = [],
-    assurances = [];
+    assurances = [],
+    cancellations = [];
   const auth = {
     getSession: async () => {
       calls.push("get-session");
@@ -56,7 +60,7 @@ function fixture(initialSession = session("first-owner"), { returningOAuth = fal
     mfa: {
       getAuthenticatorAssuranceLevel: async () =>
         assurances.shift()?.promise ?? {
-          data: { currentLevel: "aal1", nextLevel: "aal1" },
+          data: { currentLevel: "aal1", nextLevel: mfa ? "aal2" : "aal1" },
           error: null,
         },
     },
@@ -68,6 +72,20 @@ function fixture(initialSession = session("first-owner"), { returningOAuth = fal
     },
     "@/integrations/supabase/client": {
       supabase: { auth },
+      resolveLegacyAuthContext: async () => ({ auth, assertCurrent() {} }),
+      cancelLegacyAuthMfa: async (_context, candidate) => {
+        calls.push(["cancel-mfa", candidate.ownerId, candidate.access_token]);
+        const wait = cancellations.shift();
+        if (wait) await wait.promise;
+        if (
+          currentSession?.user.id !== candidate.ownerId ||
+          currentSession.access_token !== candidate.access_token
+        )
+          return false;
+        currentSession = null;
+        listener("SIGNED_OUT", null);
+        return true;
+      },
       getSupabaseClientConfigStatus: () => ({ configured: true }),
       getLegacyAuthValidationClient: () => {
         assert.equal(active, false);
@@ -81,7 +99,7 @@ function fixture(initialSession = session("first-owner"), { returningOAuth = fal
       },
     },
     "@/components/auth/AuthDialog": {},
-    "@/components/auth/MfaChallengeDialog": {},
+    "@/components/auth/MfaChallengeDialog": { MfaChallengeDialog: "mfa-dialog" },
     "@/components/StreamingStatus": {},
     "@/components/LogoutConfirmDialog": {},
     "@/components/ui/dropdown-menu": {},
@@ -170,6 +188,11 @@ function fixture(initialSession = session("first-owner"), { returningOAuth = fal
       assurances.push(value);
       return value;
     },
+    nextCancellation() {
+      const value = deferred();
+      cancellations.push(value);
+      return value;
+    },
     event(value) {
       listener("SIGNED_IN", value);
     },
@@ -220,6 +243,72 @@ test("initial guest validation preserves the server subtree without resolving au
   assert.equal(f.tree.props.value.user, null);
   assert.equal(f.tree.key, serverKey, "guest resolution must not replace the hydrated controls");
   assert.equal(f.calls.includes("sign-out"), false);
+  f.unmount();
+});
+
+test("MFA callbacks from a replaced owner cannot accept its session or cancel the current owner", async () => {
+  const f = fixture(session("first-owner"), { mfa: true });
+  await f.flush();
+  const old = f.find("mfa-dialog").props;
+  assert.equal(old.session.user.id, "first-owner");
+  f.setSession(session("second-owner"));
+  f.event(session("second-owner"));
+  f.runTimers();
+  await f.flush();
+  old.onVerified(session("first-owner"));
+  old.onCancel();
+  await f.flush();
+  assert.equal(f.find("mfa-dialog").props.session.user.id, "second-owner");
+  assert.equal(f.find("mfa-dialog").key, "second-owner");
+  assert.equal(
+    f.calls.some((call) => Array.isArray(call) && call[0] === "cancel-mfa"),
+    false,
+  );
+  assert.equal(f.calls.includes("sign-out"), false);
+  f.unmount();
+});
+
+test("delayed MFA cancellation cannot sign out an account selected while it waited", async () => {
+  const f = fixture(session("first-owner"), { mfa: true });
+  await f.flush();
+  const delay = f.nextCancellation();
+  f.find("mfa-dialog").props.onCancel();
+  await f.flush();
+  f.setSession(session("second-owner"));
+  f.event(session("second-owner"));
+  f.runTimers();
+  await f.flush();
+  delay.resolve();
+  await f.flush();
+  assert.equal(f.find("mfa-dialog").props.session.user.id, "second-owner");
+  assert.equal(f.calls.includes("sign-out"), false);
+  assert.equal(
+    f.calls.some(
+      (call) => Array.isArray(call) && call[0] === "clear" && call[1] === "second-owner",
+    ),
+    false,
+  );
+  f.unmount();
+});
+
+test("MFA cancellation uses exact owner removal and the normal hosted listener cleans only that owner", async () => {
+  const f = fixture(session("first-owner"), { mfa: true });
+  await f.flush();
+  f.find("mfa-dialog").props.onCancel();
+  await f.flush();
+  f.runTimers();
+  await f.flush();
+  assert.equal(f.tree.props.value.user, null);
+  assert.equal(f.tree.props.value.isLoaded, true);
+  assert.equal(f.calls.includes("sign-out"), false);
+  assert.ok(
+    f.calls.some(
+      (call) => Array.isArray(call) && call[0] === "cancel-mfa" && call[1] === "first-owner",
+    ),
+  );
+  assert.ok(
+    f.calls.some((call) => Array.isArray(call) && call[0] === "clear" && call[1] === "first-owner"),
+  );
   f.unmount();
 });
 

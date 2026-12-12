@@ -289,7 +289,7 @@ for (const [path, scope, expectedCalls] of [
     {
       subSummary: { currentPeriodEnd: instant },
     },
-    3,
+    4,
   ],
 ]) {
   test(`${path} uses the shared preference for every scoped timestamp consumer`, () => {

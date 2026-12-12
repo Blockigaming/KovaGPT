@@ -63,6 +63,8 @@ function fixture(options = {}) {
         useNavigate: () => (destination) => navigations.push(plain(destination)),
       },
       "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+      "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+      "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
       "@/lib/google-oauth-browser": { isOwnedGoogleConfigured: () => false },
       "@/components/NovaLogo": { NovaLogo: "logo" },
       "@/integrations/supabase/config": {

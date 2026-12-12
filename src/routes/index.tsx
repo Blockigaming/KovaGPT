@@ -3469,16 +3469,18 @@ function KovaGPT() {
           </Suspense>
         ) : null}
 
-        {Boolean(userKey || active?.messages.length) && (
-          <Suspense fallback={null}>
-            <ChatWorkspaceControls
-              ownerId={userKey}
-              active={active}
-              temporary={tempChat}
-              objective={input}
-            />
-          </Suspense>
-        )}
+        <div data-chat-notice-region="">
+          {Boolean(userKey || active?.messages.length) && (
+            <Suspense fallback={null}>
+              <ChatWorkspaceControls
+                ownerId={userKey}
+                active={active}
+                temporary={tempChat}
+                objective={input}
+              />
+            </Suspense>
+          )}
+        </div>
         <div
           ref={workspaceRef}
           className={`spec400-chat-workspace${result ? " has-result" : ""}`}

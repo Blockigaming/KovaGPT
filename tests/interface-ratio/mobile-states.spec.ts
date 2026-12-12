@@ -608,8 +608,76 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("tablet composer accepts the first native keyboard edit and replacement", async ({ page }) => {
-  test.skip(page.viewportSize()?.width !== 768, "Exact tablet input regression");
+test("a late history notice cannot move an activity disclosure during its press", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "landscape-844", "Short landscape disclosure regression");
+  await fixture(page, "dark", true, true, "plus", {
+    savedMessages: [
+      {
+        id: "ratio-notice-press",
+        role: "assistant",
+        content: "A response with activity to inspect.",
+        workedMs: 2000,
+        activities: [
+          {
+            activityId: "ratio-notice-step",
+            tool: "github_search",
+            label: "Reviewed the repository",
+            status: "done",
+            at: 0,
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator("[data-chat-history-migration]")).toBeVisible();
+  const region = page.locator("[data-chat-notice-region]");
+  const group = page.locator(".kova-step-group").first();
+  const summary = group.locator("summary");
+  await expect(group).toHaveAttribute("open", "");
+  await summary.scrollIntoViewIfNeeded();
+  const before = (await summary.boundingBox())!;
+  const regionHeight = await region.evaluate((element) => element.getBoundingClientRect().height);
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  try {
+    await region.evaluate((element) => {
+      const notice = document.createElement("div");
+      notice.dataset.testLateNotice = "";
+      notice.style.height = "52px";
+      notice.setAttribute("aria-hidden", "true");
+      element.appendChild(notice);
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const held = (await summary.boundingBox())!;
+    expect(Math.abs(held.y - before.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (await region.evaluate((element) => element.getBoundingClientRect().height)) - regionHeight,
+      ),
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() => region.evaluate((element) => element.getBoundingClientRect().height))
+    .toBeGreaterThanOrEqual(regionHeight + 51);
+  await region.locator("[data-test-late-notice]").evaluate((element) => element.remove());
+  await summary.click();
+  await expect(group).toHaveAttribute("open", "");
+});
+
+test("composer accepts the first native keyboard edit and replacement", async ({ page }) => {
+  test.skip(
+    ![320, 768].includes(page.viewportSize()?.width ?? 0),
+    "Narrow phone and tablet input regression",
+  );
   await fixture(page, "dark", true, false, "plus");
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
@@ -726,10 +794,15 @@ test("a browser request without a URL keeps its address form within the chat", a
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  await page
-    .getByRole("textbox", { name: "Message KovaGPT", exact: true })
-    .fill("Open cloud browser");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(composer).toBeEnabled();
+  await composer.click();
+  await expect(composer).toBeFocused();
+  await composer.pressSequentially("Open cloud browser");
+  await expect(composer).toHaveValue("Open cloud browser");
+  const send = page.getByRole("button", { name: "Send message", exact: true });
+  await expect(send).toBeEnabled();
+  await send.click();
   const form = page.locator(".kova-browser-destination-form");
   await expect(form).toBeVisible();
   const input = form.getByRole("textbox", { name: "Website address" });

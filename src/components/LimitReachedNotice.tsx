@@ -6,6 +6,7 @@ import {
   CLOUD_BROWSER_DAILY_LIMIT_TITLE,
 } from "@/lib/chat-browser-policy.mjs";
 import { ManualCloudBrowser } from "./ManualCloudBrowser";
+import { useIOSApp } from "@/hooks/use-ios-app";
 
 export function LimitReachedNotice({
   open,
@@ -26,6 +27,7 @@ export function LimitReachedNotice({
   const [openedBrowser, setOpenedBrowser] = useState(false);
   const canOpenBrowser = Boolean(manualBrowser);
   const navigate = useNavigate();
+  const isIOSApp = useIOSApp();
   const onOpenChangeRef = useRef(onOpenChange);
   useEffect(() => {
     onOpenChangeRef.current = onOpenChange;
@@ -66,7 +68,7 @@ export function LimitReachedNotice({
       },
       action: canOpenBrowser
         ? { label: "Open Cloud Browser", onClick: () => setOpenedBrowser(true) }
-        : isBrowser
+        : isBrowser || isIOSApp
           ? undefined
           : {
               label: "View plans",
@@ -80,7 +82,7 @@ export function LimitReachedNotice({
       active = false;
       toast.dismiss(id);
     };
-  }, [canOpenBrowser, id, kind, message, navigate, open, openedBrowser, resetsAt]);
+  }, [canOpenBrowser, id, isIOSApp, kind, message, navigate, open, openedBrowser, resetsAt]);
   return open && openedBrowser && manualBrowser ? (
     <ManualCloudBrowser
       {...manualBrowser}

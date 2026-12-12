@@ -71,6 +71,7 @@ function fixture(options = {}) {
     mapsReleaseApproved: false,
     inboxAccounts: { accounts: [] },
     mobileViewport: false,
+    isIOSApp: false,
     railShortcuts: [],
     collapsed: true,
     compactOnly: false,

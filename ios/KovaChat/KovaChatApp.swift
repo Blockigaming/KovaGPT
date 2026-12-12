@@ -21,9 +21,9 @@ final class KovaLaunch: ObservableObject {
               query.allSatisfy({ ($0.value?.utf8.count ?? 0) > 0 && ($0.value?.utf8.count ?? 0) <= 4096 })
         else { return }
         parts.scheme = "https"
-        parts.host = "kovagpt.com"
+        parts.host = KovaChatDeployment.origin?.host
         parts.path = "/api/auth/google/exchange"
-        guard let url = parts.url else { return }
+        guard let url = parts.url, KovaDestination.isTrusted(url) else { return }
         request = Request(destination: .chat, exchangeURL: url)
     }
 
@@ -34,6 +34,7 @@ final class KovaLaunch: ObservableObject {
 
 @main
 struct KovaChatApp: App {
+    @UIApplicationDelegateAdaptor(KovaNotificationDelegate.self) private var notificationDelegate
     @StateObject private var launch = KovaLaunch.shared
 
     var body: some Scene {
@@ -54,12 +55,49 @@ private struct KovaChatWindow: View {
     @State private var unlocked = !UserDefaults.standard.bool(forKey: "kova.device-lock")
     @State private var verifying = false
     @State private var error: String?
+    @State private var navigationState: KovaNavigationState = .loading
+    @State private var retryID: UUID?
 
     var body: some View {
         ZStack {
-            KovaChatWebView(request: request, unlocked: unlocked, changeLock: changeLock)
-                .accessibilityHidden(!unlocked)
-                .opacity(unlocked && scenePhase == .active ? 1 : 0)
+            KovaChatWebView(
+                request: request, unlocked: unlocked, retryID: retryID,
+                changeLock: changeLock, reportNavigation: { navigationState = $0 }
+            )
+                .accessibilityHidden(!unlocked || scenePhase != .active || navigationState != .ready)
+                .opacity(unlocked && scenePhase == .active && navigationState == .ready ? 1 : 0)
+                .allowsHitTesting(unlocked && scenePhase == .active && navigationState == .ready)
+            if unlocked && scenePhase == .active {
+                switch navigationState {
+                case .loading:
+                    ProgressView("Opening KovaGPT…")
+                        .padding(24)
+                case .ready:
+                    EmptyView()
+                case .failed(let issue):
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Image(systemName: issue == .offline ? "wifi.slash" : "arrow.clockwise")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            Text(issue.title)
+                                .font(.title2.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text(issue.message)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                            Button("Try again") { retryID = UUID() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                        }
+                        .frame(maxWidth: 420)
+                        .padding(24)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .defaultScrollAnchor(.center)
+                }
+            }
             if !unlocked && scenePhase == .active {
                 VStack(spacing: 20) {
                     Image(systemName: "lock").font(.largeTitle).accessibilityHidden(true)

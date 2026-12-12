@@ -11,7 +11,14 @@ import {
 
 // Execute the real transcript-to-branch-picker event path. Only storage/network,
 // DOM anchoring and UI primitives are fixtures; this is not browser evidence.
-function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) {
+function fixture({
+  unmountOnNavigate = false,
+  createLocalBranch = false,
+  ownerId = "owner-a",
+  chatId = "chat-a",
+  layoutEvents = [],
+  noticeRegion = {},
+} = {}) {
   const transcriptHooks = createHookHarness();
   const pickerHooks = createHookHarness();
   const pending = deferred();
@@ -55,7 +62,7 @@ function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) 
     "@/components/ui/searchable-picker": { SearchablePickerList: "SearchablePickerList" },
   });
   const active = {
-    id: "chat-a",
+    id: chatId,
     title: "Current chat",
     messages: [{ id: "message-a", role: "assistant", content: "Original response" }],
   };
@@ -103,19 +110,60 @@ function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) 
       },
     },
     "@/lib/chat-reading-anchor": {
-      createTranscriptReadingAnchorController: () => ({ snapshot: () => null, dispose() {} }),
+      createTranscriptReadingAnchorController() {
+        const attachedScope = transcriptScopeRef.current;
+        let disposed = false;
+        layoutEvents.push(["reading-attach", attachedScope]);
+        return {
+          snapshot: () => null,
+          dispose() {
+            if (disposed) return;
+            disposed = true;
+            layoutEvents.push(["reading-dispose", attachedScope]);
+          },
+        };
+      },
+    },
+    "@/lib/chat-notice-layout": {
+      createChatNoticeLayoutController(region) {
+        assert.equal(region, noticeRegion, "the transcript guards its owning notice region");
+        const attachedScope = transcriptScopeRef.current;
+        let disposed = false;
+        layoutEvents.push(["notice-attach", attachedScope]);
+        return {
+          dispose() {
+            if (disposed) return;
+            disposed = true;
+            layoutEvents.push(["notice-dispose", attachedScope]);
+          },
+        };
+      },
     },
   });
-  const scope = JSON.stringify(["owner-a", active.id, true]);
+  const scope = JSON.stringify([ownerId, active.id, true]);
   const scrollRef = {
-    current: { scrollHeight: 200, scrollTop: 0, clientHeight: 200, scrollTo() {} },
+    current: {
+      scrollHeight: 200,
+      scrollTop: 0,
+      clientHeight: 200,
+      scrollTo() {},
+      closest(selector) {
+        assert.equal(selector, "main");
+        return {
+          querySelector(regionSelector) {
+            assert.equal(regionSelector, "[data-chat-notice-region]");
+            return noticeRegion;
+          },
+        };
+      },
+    },
   };
   const transcriptScopeRef = { current: scope };
   function leave(reason, nextChat = "chat-c") {
     if (reason === "owner") {
       transcriptScopeRef.current = JSON.stringify(["owner-b", active.id, true]);
     } else if (reason === "chat") {
-      transcriptScopeRef.current = JSON.stringify(["owner-a", nextChat, true]);
+      transcriptScopeRef.current = JSON.stringify([ownerId, nextChat, true]);
     }
     // The route keys the transcript by owner/chat/readiness. A scope change
     // therefore detaches its scroll DOM and unmounts this picker and transcript.
@@ -164,6 +212,9 @@ function fixture({ unmountOnNavigate = false, createLocalBranch = false } = {}) 
     events,
     navigations,
     notices,
+    layoutEvents,
+    noticeRegion,
+    scope,
     pending,
     select: () => options.props.onValueChange(target.id),
     create: () => elements(transcript, (node) => node.type === "branch-trigger")[0].props.onClick(),
@@ -211,6 +262,38 @@ test("transcript remount identity includes the owner, active chat and principal 
   );
   assert.match(route, /<ActiveChatTranscript\s+key=\{transcriptScope\}/);
 });
+
+for (const reason of ["owner", "chat"]) {
+  test(`notice layout ownership follows the transcript across ${reason} changes`, () => {
+    const layoutEvents = [];
+    const first = fixture({ layoutEvents });
+    assert.deepEqual(layoutEvents, [
+      ["notice-attach", first.scope],
+      ["reading-attach", first.scope],
+    ]);
+    first.leave(reason);
+    const next = fixture({
+      ownerId: reason === "owner" ? "owner-b" : "owner-a",
+      chatId: reason === "chat" ? "chat-c" : "chat-a",
+      layoutEvents,
+      noticeRegion: first.noticeRegion,
+    });
+    assert.notEqual(first.scope, next.scope);
+    assert.deepEqual(layoutEvents, [
+      ["notice-attach", first.scope],
+      ["reading-attach", first.scope],
+      ["reading-dispose", first.scope],
+      ["notice-dispose", first.scope],
+      ["notice-attach", next.scope],
+      ["reading-attach", next.scope],
+    ]);
+    next.leave("unmount");
+    assert.deepEqual(layoutEvents.slice(-2), [
+      ["reading-dispose", next.scope],
+      ["notice-dispose", next.scope],
+    ]);
+  });
+}
 
 test("current transcript branch activation navigates once and reports success", async () => {
   const f = fixture();
