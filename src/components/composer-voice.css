@@ -430,13 +430,15 @@
 @media (max-width: 639px) {
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
-    bottom: 0;
-    width: 100%;
-    max-width: 100% !important;
-    height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-    max-height: calc(100dvh - max(16px, env(safe-area-inset-top))) !important;
+    /* Use the same centered safe-area card as other chat popups, even when
+       this component stylesheet loads after the shared mobile rules. */
+    bottom: auto;
+    width: min(480px, calc(100vw - 32px));
+    max-width: calc(100vw - 2 * max(16px, env(safe-area-inset-left), env(safe-area-inset-right))) !important;
+    height: auto;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom))) !important;
     border-radius: var(--kova-radius-panel);
-    border-bottom: 0;
+    border-bottom: 1px solid var(--border);
   }
   .kova-voice-topbar {
     min-height: 86px;
