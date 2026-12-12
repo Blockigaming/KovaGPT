@@ -947,7 +947,7 @@ export function SettingsDialog({
           setDeleteAccountOpen(false);
           setDeleteConfirmation("");
           toast.success(
-            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Billing if needed.",
+            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Subscriptions if needed.",
           );
           if (body?.emailNotification === "unconfirmed")
             toast.warning(
@@ -2357,9 +2357,10 @@ export function SettingsDialog({
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Use Privacy and data to schedule deletion after a 30-day recovery window.
-                      Scheduling and recovery keep your subscription and discount unchanged; use
-                      Billing to cancel separately. For help or a specific privacy request, contact{" "}
+                      Use Data controls to schedule deletion after a 30-day recovery window.
+                      Scheduling and recovery keep your subscription and discount unchanged, so
+                      cancel your plan here separately. For help or a specific privacy request,
+                      contact{" "}
                       <a
                         href="mailto:support@kovagpt.com"
                         className="underline hover:text-foreground"
@@ -2641,10 +2642,10 @@ export function SettingsDialog({
                   }
                   body={
                     deletionScheduled
-                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Billing to cancel separately.`
+                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Subscriptions to cancel separately.`
                       : deletionPending
                         ? "Deletion is pending or its status is unverified. Check its status before assuming recovery or final cleanup. No local data is removed by a status check."
-                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Billing to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
+                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Subscriptions to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
                   }
                   actionLabel={
                     deletionRecoverable
@@ -2883,7 +2884,7 @@ export function SettingsDialog({
                 ? `Recover before ${deletionDialogView.deadline} to keep the same account and data. Your subscription and discount are unchanged; recovery does not cancel billing.`
                 : deletionDialogView.pending
                   ? "The recovery deadline may have passed or deletion status needs verification. A status check does not recover the account, start cleanup or change billing."
-                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Billing if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
+                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Subscriptions if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!deletionDialogView.pending && (
