@@ -1,38 +1,68 @@
 [
 {
-"label": "select probe iPad Pro landscape light",
+"label": "settings search focus probe firefox dark",
 "scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11 landscape,iPad Pro 11",
-"shard": 0,
-"shards": 1,
-"theme": "light",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
-"spec": "tests/sweep/select-probe.spec.ts"
-},
-{
-"label": "select probe iPad Pro landscape dark",
-"scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11 landscape,iPad Pro 11",
+"engine": "firefox",
+"size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "dark",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
-"spec": "tests/sweep/select-probe.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
 },
 {
-"label": "select probe Galaxy Tab landscape light",
+"label": "settings search focus probe firefox light",
 "scope": "workspace",
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy Tab S4 landscape",
+"engine": "firefox",
+"size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
-"spec": "tests/sweep/select-probe.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
+},
+{
+"label": "settings search focus probe webkit dark",
+"scope": "workspace",
+"engine": "webkit",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
+},
+{
+"label": "settings search focus probe webkit light",
+"scope": "workspace",
+"engine": "webkit",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
+},
+{
+"label": "settings search focus probe chromium dark",
+"scope": "workspace",
+"engine": "chromium",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
+},
+{
+"label": "settings search focus probe chromium light",
+"scope": "workspace",
+"engine": "chromium",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/focus-probe.spec.ts"
 }
 ]

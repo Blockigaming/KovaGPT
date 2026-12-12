@@ -38,7 +38,21 @@ for (const route of routes) {
       });
       await page.keyboard.press("Tab");
       await page.waitForTimeout(200);
-      const isFocused = await field.evaluate((node) => node === document.activeElement);
+      let isFocused = await field.evaluate((node) => node === document.activeElement);
+      if (!isFocused) {
+        // First control in a dialog: come back to it from the control after it.
+        await field.evaluate((node) => {
+          const scope = node.closest('[role="dialog"]') ?? document;
+          const all = [
+            ...scope.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex]"),
+          ].filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
+          const at = all.indexOf(node as HTMLElement);
+          all[at + 1]?.focus();
+        });
+        await page.keyboard.press("Shift+Tab");
+        await page.waitForTimeout(200);
+        isFocused = await field.evaluate((node) => node === document.activeElement);
+      }
       const visible = await field.evaluate((node) => node.matches(":focus-visible"));
       const focused = await read();
       const verdict = !isFocused ? "not-reached" : idle === focused ? "SAME" : "changes";
