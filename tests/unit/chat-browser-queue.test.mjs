@@ -252,8 +252,15 @@ test("initial authentication handoff exits before page evidence or a retained pr
   assert.ok(start >= 0 && end > start);
   const handoff = source.slice(start, end);
   assert.match(privateBrowserInput, /one-time-code/);
-  assert.match(source, /mask: \[page.locator\(privateBrowserInput\)/);
-  assert.match(source, /privateBrowserInput\).and\(page.locator\(":focus"\)\)/);
+  assert.match(source, /\? \[page\.mainFrame\(\), embedded\.frame\]\s*:\s*\[page\.mainFrame\(\)\]/);
+  assert.match(
+    source,
+    /mask: controlledIdentityDocuments\(\)\.map\(\(document\) =>\s*document\.locator\(privateBrowserInput\)\.filter\(\{ visible: true \}\)/,
+  );
+  assert.match(
+    source,
+    /for \(const document of controlledIdentityDocuments\(\)\) \{\s*const focused = document\.locator\(privateBrowserInput\)\.and\(document\.locator\(":focus"\)\)/,
+  );
   assert.match(handoff, /if \(requiresSignIn\)/);
   assert.match(handoff, /return \{[\s\S]*requiresSignIn: true/);
   assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
