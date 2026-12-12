@@ -64,37 +64,43 @@ SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayNam
 
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", collisionPadding = 8, ...props }, ref) => (
-  <SelectPrimitive.Portal>
-    <SelectPrimitive.Content
-      data-slot="select-content"
-      data-ui-reference="chatgpt.menu.select"
-      ref={ref}
-      className={cn(
-        "font-[family-name:var(--font-ui)] relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-hidden rounded-[var(--kova-radius-menu)] border border-border bg-popover text-popover-foreground shadow-[var(--shadow-floating)] transition-[opacity,transform] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:duration-[350ms] data-[state=closed]:duration-200 origin-(--radix-select-content-transform-origin)",
-        position === "popper" &&
-          "min-w-[min(var(--radix-select-trigger-width,8rem),var(--radix-select-content-available-width,100vw),calc(100vw-1rem))] max-w-[min(var(--radix-select-content-available-width,100vw),calc(100vw-1rem))] data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-        className,
-      )}
-      position={position}
-      collisionPadding={collisionPadding}
-      {...(position === "popper" ? { updatePositionStrategy: "always" as const } : {})}
-      {...props}
-    >
-      <SelectScrollUpButton />
-      <SelectPrimitive.Viewport
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content> & { nativeScroll?: boolean }
+>(({ className, children, position = "popper", collisionPadding = 8, ...props }, ref) => {
+  const { nativeScroll = false, ...contentProps } = props;
+  return (
+    <SelectPrimitive.Portal>
+      <SelectPrimitive.Content
+        data-slot="select-content"
+        data-ui-reference="chatgpt.menu.select"
+        ref={ref}
         className={cn(
-          "p-1.5",
-          position === "popper" && "h-[var(--radix-select-trigger-height)] w-full min-w-0",
+          "font-[family-name:var(--font-ui)] relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-hidden rounded-[var(--kova-radius-menu)] border border-border bg-popover text-popover-foreground shadow-[var(--shadow-floating)] transition-[opacity,transform] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:duration-[350ms] data-[state=closed]:duration-200 origin-(--radix-select-content-transform-origin)",
+          position === "popper" &&
+            "min-w-[min(var(--radix-select-trigger-width,8rem),var(--radix-select-content-available-width,100vw),calc(100vw-1rem))] max-w-[min(var(--radix-select-content-available-width,100vw),calc(100vw-1rem))] data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          className,
         )}
+        position={position}
+        collisionPadding={collisionPadding}
+        {...(position === "popper" ? { updatePositionStrategy: "always" as const } : {})}
+        {...contentProps}
       >
-        {children}
-      </SelectPrimitive.Viewport>
-      <SelectScrollDownButton />
-    </SelectPrimitive.Content>
-  </SelectPrimitive.Portal>
-));
+        {!nativeScroll && <SelectScrollUpButton />}
+        <SelectPrimitive.Viewport
+          className={cn(
+            "p-1.5",
+            position === "popper" && "w-full min-w-0",
+            position === "popper" && !nativeScroll && "h-[var(--radix-select-trigger-height)]",
+            nativeScroll && "min-h-0 overscroll-contain",
+          )}
+          style={nativeScroll ? { scrollbarWidth: "thin" } : undefined}
+        >
+          {children}
+        </SelectPrimitive.Viewport>
+        {!nativeScroll && <SelectScrollDownButton />}
+      </SelectPrimitive.Content>
+    </SelectPrimitive.Portal>
+  );
+});
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel = React.forwardRef<
