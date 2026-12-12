@@ -10,6 +10,7 @@ export async function hostedChatCompletion(
   question: string,
   ownerId: string,
   signal: AbortSignal,
+  onProviderDispatch?: () => void,
 ) {
   if (
     runtimeEnv("KOVA_OPENAI_SERVICES_ENABLED") !== "true" ||
@@ -52,6 +53,10 @@ export async function hostedChatCompletion(
       .join("\n\n"),
   });
   const options = { signal };
+  signal.throwIfAborted();
+  // Mark the fee only after local admission and configuration pass. A provider
+  // failure after dispatch may have incurred resource or tool charges.
+  onProviderDispatch?.();
   const result =
     tool === "data_analysis"
       ? await provider.analyze(transcript, options)
