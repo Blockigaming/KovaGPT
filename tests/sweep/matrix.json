@@ -1,488 +1,68 @@
 [
 {
-"label": "iPad Pro Settings recheck light 0",
+"label": "search focus firefox dark",
 "scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11,iPad Pro 11 landscape",
+"engine": "firefox",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
+},
+{
+"label": "search focus firefox light",
+"scope": "workspace",
+"engine": "firefox",
+"size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=appearance,/?settings=responses,/?settings=privacy"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
 },
 {
-"label": "iPad Pro Settings recheck light 1",
+"label": "search focus webkit dark",
 "scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11,iPad Pro 11 landscape",
-"shard": 0,
-"shards": 1,
-"theme": "light",
-"only": "/?settings=appearance,/?settings=responses,/?settings=privacy"
-},
-{
-"label": "iPad Pro 11 + iPad Pro 11 landscape light",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11,iPad Pro 11 landscape",
-"theme": "light"
-},
-{
-"label": "iPad Pro 11 + iPad Pro 11 landscape light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11,iPad Pro 11 landscape",
-"theme": "light"
-},
-{
-"label": "Galaxy S9+ + Galaxy S24 light public",
-"scope": "public",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy S9+,Galaxy S24",
-"theme": "light"
-},
-{
-"label": "Galaxy S9+ + Galaxy S24 light public",
-"scope": "public",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy S9+,Galaxy S24",
-"theme": "light"
-},
-{
-"label": "Pixel 7 + Pixel 7 landscape light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Pixel 7,Pixel 7 landscape",
-"theme": "light"
-},
-{
-"label": "Pixel 7 + Pixel 7 landscape light public",
-"scope": "public",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Pixel 7,Pixel 7 landscape",
-"theme": "light"
-},
-{
-"label": "Pixel 7 + Pixel 7 landscape light public",
-"scope": "public",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Pixel 7,Pixel 7 landscape",
-"theme": "light"
-},
-{
-"label": "Galaxy Tab S4 + Galaxy Tab S4 landscape light",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy Tab S4,Galaxy Tab S4 landscape",
-"theme": "light"
-},
-{
-"label": "Galaxy Tab S4 + Galaxy Tab S4 landscape light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy Tab S4,Galaxy Tab S4 landscape",
-"theme": "light"
-},
-{
-"label": "Galaxy Tab S4 + Galaxy Tab S4 landscape light public",
-"scope": "public",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy Tab S4,Galaxy Tab S4 landscape",
-"theme": "light"
-},
-{
-"label": "Galaxy Tab S4 + Galaxy Tab S4 landscape light public",
-"scope": "public",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "device",
-"devices": "Galaxy Tab S4,Galaxy Tab S4 landscape",
-"theme": "light"
-},
-{
-"label": "chrome dark",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "chrome dark",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "chrome dark public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "msedge dark",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "msedge dark",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "msedge dark public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "dark"
-},
-{
-"label": "chrome light",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "chrome light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "chrome light public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "chrome",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "msedge light",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "msedge light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "msedge light public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "msedge",
-"size": "390,1440",
-"theme": "light"
-},
-{
-"label": "animations on chromium",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "animations on chromium",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "animations on webkit",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "webkit",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "animations on webkit",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "webkit",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "animations on firefox",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "firefox",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "animations on firefox",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "firefox",
-"size": "390,1440",
-"motion": "no-preference"
-},
-{
-"label": "high contrast dark",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "dark"
-},
-{
-"label": "high contrast dark",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "dark"
-},
-{
-"label": "high contrast dark public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "dark"
-},
-{
-"label": "high contrast light",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "light"
-},
-{
-"label": "high contrast light",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "light"
-},
-{
-"label": "high contrast light public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "chromium",
-"size": "390,1440",
-"forced": "active",
-"theme": "light"
-},
-{
-"label": "browser zoom chromium",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "chromium",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom chromium",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "chromium",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom chromium public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "chromium",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom webkit",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "webkit",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom webkit",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "webkit",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom webkit public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "webkit",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom firefox",
-"scope": "workspace",
-"shard": 0,
-"shards": 2,
-"engine": "firefox",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom firefox",
-"scope": "workspace",
-"shard": 1,
-"shards": 2,
-"engine": "firefox",
-"size": "zoom200,reflow"
-},
-{
-"label": "browser zoom firefox public",
-"scope": "public",
-"shard": 0,
-"shards": 1,
-"engine": "firefox",
-"size": "zoom200,reflow"
-},
-{
-"label": "keyboard webkit dark",
-"scope": "workspace",
-"engine": "webkit",
-"size": "1440",
-"shard": 0,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/keyboard.spec.ts"
-},
-{
-"label": "keyboard webkit dark",
-"scope": "workspace",
-"engine": "webkit",
-"size": "1440",
-"shard": 1,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/keyboard.spec.ts"
-},
-{
-"label": "keyboard webkit dark public",
-"scope": "public",
 "engine": "webkit",
 "size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "dark",
-"spec": "tests/sweep/keyboard.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
 },
 {
-"label": "keyboard webkit light",
+"label": "search focus webkit light",
 "scope": "workspace",
-"engine": "webkit",
-"size": "1440",
-"shard": 0,
-"shards": 2,
-"theme": "light",
-"spec": "tests/sweep/keyboard.spec.ts"
-},
-{
-"label": "keyboard webkit light",
-"scope": "workspace",
-"engine": "webkit",
-"size": "1440",
-"shard": 1,
-"shards": 2,
-"theme": "light",
-"spec": "tests/sweep/keyboard.spec.ts"
-},
-{
-"label": "keyboard webkit light public",
-"scope": "public",
 "engine": "webkit",
 "size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"spec": "tests/sweep/keyboard.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
+},
+{
+"label": "search focus chromium dark",
+"scope": "workspace",
+"engine": "chromium",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
+},
+{
+"label": "search focus chromium light",
+"scope": "workspace",
+"engine": "chromium",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
+"spec": "tests/sweep/search-focus.spec.ts"
 }
 ]
