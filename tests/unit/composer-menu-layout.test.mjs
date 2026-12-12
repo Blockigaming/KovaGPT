@@ -5,6 +5,7 @@ import test from "node:test";
 const composer = readFileSync("src/components/ChatInput.tsx", "utf8");
 const styles = readFileSync("src/styles/composer-core.css", "utf8");
 const chatStyles = readFileSync("src/styles/spec400-chat.css", "utf8");
+const mobileStyles = readFileSync("src/styles/mobile-web-fixes.css", "utf8");
 
 test("Attach spans the composer and switches sides for a tall draft", () => {
   assert.match(
@@ -13,13 +14,17 @@ test("Attach spans the composer and switches sides for a tall draft", () => {
   );
 });
 
-test("phone attachment width is seeded before the first floating measurement and tracks resize", () => {
-  assert.match(
-    composer,
-    /setMobileMenuWidth\(\s*mobileMenuAnchor\.current\.getBoundingClientRect\(\)\.width/,
+test("the centered phone attachment wrapper allows the full menu width", () => {
+  const menu = styles.match(
+    /\[data-slot="popover-content"\]\.kova-composer-full-menu\s*\{([^}]+)\}/,
   );
-  assert.match(composer, /style=\{isMobileLayout \? \{ width: mobileMenuWidth \} : undefined\}/);
-  assert.match(composer, /new ResizeObserver\(sync\)/);
+  const wrapper = mobileStyles.match(
+    /\[data-radix-popper-content-wrapper\]:has\(> \.spec400-attach-menu\.kova-composer-full-menu\)\s*\{([^}]+)\}/,
+  );
+  assert.ok(menu);
+  assert.ok(wrapper);
+  assert.match(menu[1], /max-width: calc\(100vw - 16px\);/);
+  assert.match(wrapper[1], /max-width: calc\(100vw - 16px\) !important;/);
 });
 
 test("composer menus own scrolling without a nested plugin scroll region", () => {
