@@ -598,6 +598,22 @@ test("searchable pickers fit a phone turned sideways", async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
 });
 
+test("the page highlights band keeps the page background on wide screens", async ({ page }) => {
+  // Past the 1280px content width the band used to show lighter side panels.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await fixture(page, "dark", true);
+  await page.goto("/policies/ad-policies");
+  await waitForKovaHydration(page);
+  const band = page.getByRole("region", { name: "Page highlights" });
+  await expect(band).toBeVisible();
+  const [bandColor, pageColor] = await band.evaluate((node) => {
+    const solid = (element: Element) => getComputedStyle(element).backgroundColor;
+    const body = solid(document.body);
+    return [solid(node), body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body];
+  });
+  expect(bandColor).toBe(pageColor);
+});
+
 test("Sites stops saying Loading when the list can't load", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.route("**/api/sites**", (route) =>
