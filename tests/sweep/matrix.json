@@ -1,68 +1,79 @@
 [
 {
-"label": "search focus firefox dark",
-"scope": "workspace",
-"engine": "firefox",
-"size": "1440",
-"shard": 0,
-"shards": 1,
-"theme": "dark",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
-},
-{
-"label": "search focus firefox light",
-"scope": "workspace",
-"engine": "firefox",
-"size": "1440",
-"shard": 0,
-"shards": 1,
-"theme": "light",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
-},
-{
-"label": "search focus webkit dark",
+"label": "iPad Pro Settings diag light 0",
 "scope": "workspace",
 "engine": "webkit",
-"size": "1440",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
 "shard": 0,
 "shards": 1,
-"theme": "dark",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
+"theme": "light",
+"only": "/?settings=appearance,/?settings=responses"
 },
 {
-"label": "search focus webkit light",
+"label": "iPad Pro Settings diag light 1",
 "scope": "workspace",
 "engine": "webkit",
-"size": "1440",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
+"only": "/?settings=appearance,/?settings=responses"
 },
 {
-"label": "search focus chromium dark",
+"label": "iPad Pro Settings diag light 2",
 "scope": "workspace",
-"engine": "chromium",
-"size": "1440",
+"engine": "webkit",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"only": "/?settings=appearance,/?settings=responses"
+},
+{
+"label": "iPad Pro Settings diag light 3",
+"scope": "workspace",
+"engine": "webkit",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"only": "/?settings=appearance,/?settings=responses"
+},
+{
+"label": "iPad Pro Settings diag dark 0",
+"scope": "workspace",
+"engine": "webkit",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
 "shard": 0,
 "shards": 1,
 "theme": "dark",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
+"only": "/?settings=appearance,/?settings=responses"
 },
 {
-"label": "search focus chromium light",
+"label": "iPad Pro Settings diag dark 1",
 "scope": "workspace",
-"engine": "chromium",
-"size": "1440",
+"engine": "webkit",
+"size": "device",
+"devices": "iPad Pro 11 landscape,iPad Pro 11",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=appearance,/?settings=responses"
+},
+{
+"label": "iPhone Settings diag light",
+"scope": "workspace",
+"engine": "webkit",
+"size": "device",
+"devices": "iPhone 15,iPad Mini",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=profile,/?settings=appearance,/?settings=responses",
-"spec": "tests/sweep/search-focus.spec.ts"
+"only": "/?settings=appearance,/?settings=responses"
 }
 ]

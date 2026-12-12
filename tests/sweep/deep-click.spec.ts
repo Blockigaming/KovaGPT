@@ -186,8 +186,10 @@ for (const route of routes) {
     const startUrl = new URL(page.url());
     let keys = await tagControls(page, maxClicks);
     let clicks = 0;
+    const history: string[] = [];
     for (const key of keys) {
       current = key;
+      history.push(key);
       let target = page.locator(`[data-sweep-key="${key.replaceAll('"', '\\"')}"]`);
       if ((await target.count()) === 0) {
         await openRoute(page, route);
@@ -215,6 +217,27 @@ for (const route of routes) {
         await page.waitForTimeout(800);
         const again = new Set((await layoutIssues(page)).map((issue) => issue.kind));
         found = found.filter((issue) => again.has(issue.kind));
+      }
+      if (found.some((issue) => issue.kind === "overlay-off-screen")) {
+        const diag = await page.evaluate(() => {
+          const wrap = document.querySelector<HTMLElement>("[data-radix-popper-content-wrapper]");
+          const content = wrap?.firstElementChild as HTMLElement | null;
+          const trigger = document.querySelector<HTMLElement>('[role="combobox"][aria-expanded="true"]');
+          const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+          const rect = (node?: Element | null) => {
+            const box = node?.getBoundingClientRect();
+            return box ? `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}` : "none";
+          };
+          return [
+            `wrapTransform=${wrap?.style.transform}`,
+            `wrapStyle=${wrap?.getAttribute("style")?.slice(0, 200)}`,
+            `side=${content?.getAttribute("data-side")} state=${content?.getAttribute("data-state")}`,
+            `trigger=${rect(trigger)} connected=${trigger?.isConnected} id=${trigger?.id}`,
+            `dialog=${rect(dialog)} scrollY=${scrollY} docTop=${document.scrollingElement?.scrollTop}`,
+            `vv=${visualViewport?.offsetTop},${visualViewport?.pageTop} scale=${visualViewport?.scale}`,
+          ].join(" | ");
+        });
+        console.log(`SWEEP_DIAG|${info.project.name}|${route}|${key}|after ${history.slice(-4).join(" > ")}|${diag}`);
       }
       for (const issue of found) record({ ...issue, control: key });
       await page.keyboard.press("Escape").catch(() => {});
