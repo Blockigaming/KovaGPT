@@ -1507,7 +1507,7 @@ export function Sidebar({
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
-          onOpenSettings("general");
+          onOpenSettings("memory");
         }}
       >
         <CustomizeGlyph aria-hidden="true" />

@@ -1916,9 +1916,9 @@ export function SettingsDialog({
                       automaticMemory={settings.rememberAcross && settings.automaticMemory === true}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Turning this off stops saved-memory reads and new summary POSTs from chats
-                      sent in this browser. It does not delete summaries already saved to your
-                      account. Temporary Chat never sends profile, custom-instruction, or
+                      Turning this off stops Kova from reading saved memory or saving new summaries
+                      from chats sent in this browser. It does not delete summaries already saved to
+                      your account. Temporary Chat never sends profile, custom-instruction, or
                       personality settings and never reads or writes saved memory.
                     </p>
                   </>
