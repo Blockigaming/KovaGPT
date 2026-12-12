@@ -65,6 +65,15 @@ test("select collision bounds do not replace item-aligned placement or caller ha
   );
 });
 
+test("native-scroll selects retain bounded layout without hover-driven scrolling", () => {
+  assert.match(select, /const \{ nativeScroll = false, \.\.\.contentProps \} = props/);
+  assert.match(select, /\{!nativeScroll && <SelectScrollUpButton \/>\}/);
+  assert.match(select, /\{!nativeScroll && <SelectScrollDownButton \/>\}/);
+  assert.match(select, /nativeScroll && "min-h-0 overscroll-contain"/);
+  assert.match(select, /scrollbarWidth: "thin"/);
+  assert.match(select, /\{\.\.\.contentProps\}/);
+});
+
 test("shared UI browser evidence exercises real components and CSS without app credentials", () => {
   const config = read("tests/ui-foundations/vite.config.ts");
   const fixture = read("tests/ui-foundations/fixture/main.tsx");
