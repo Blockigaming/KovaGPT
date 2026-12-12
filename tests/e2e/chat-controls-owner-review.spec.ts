@@ -10,6 +10,64 @@ import {
   usesSidebarDrawer,
 } from "./current-ui";
 
+for (const theme of ["light", "dark"] as const) {
+  test(`desktop sidebar header hover is centered and the controls are adjacent in ${theme}`, async ({
+    page,
+  }) => {
+    test.skip(page.viewportSize()!.width < 1024, "Desktop header geometry");
+    test.skip(
+      !(await page.evaluate(() => matchMedia("(hover: hover)").matches)),
+      "A hover-capable pointer is required",
+    );
+    await coreFixture(page, theme);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const sidebar = await revealSidebar(page);
+    const header = sidebar.locator(".kova-sidebar-header-actions");
+    const search = header.getByRole("button", { name: "Search chats", exact: true });
+    const collapse = header.getByRole("button", { name: "Collapse sidebar", exact: true });
+    await expect(search).toBeVisible();
+    await expect(collapse).toBeVisible();
+    await expect(header).toHaveCSS("column-gap", "0px");
+    const bounds = await header.evaluate((element) => {
+      const buttons = [...element.querySelectorAll("button")].filter(
+        (button) => button.getBoundingClientRect().width > 0,
+      );
+      return buttons.map((button) => ({
+        button: button.getBoundingClientRect().toJSON(),
+        glyph: button.querySelector("svg")!.getBoundingClientRect().toJSON(),
+      }));
+    });
+    expect(bounds).toHaveLength(2);
+    for (const { button, glyph } of bounds) {
+      expect(button.width).toBeGreaterThanOrEqual(32);
+      expect(button.height).toBeGreaterThanOrEqual(32);
+      expect(Math.abs(button.x + button.width / 2 - glyph.x - glyph.width / 2)).toBeLessThan(1);
+      expect(Math.abs(button.y + button.height / 2 - glyph.y - glyph.height / 2)).toBeLessThan(1);
+    }
+    expect(
+      Math.abs(bounds[0].button.x + bounds[0].button.width - bounds[1].button.x),
+    ).toBeLessThan(1);
+    for (const control of [search, collapse]) {
+      await control.hover();
+      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      expect(
+        await control.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+          );
+        }),
+      ).toBe(true);
+    }
+    await search.click();
+    await expect(page.getByRole("dialog", { name: "Search chats", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await collapse.click();
+    await expect(page.locator("#kova-primary-navigation")).toHaveAttribute("data-state", "closed");
+  });
+}
+
 test("response is unboxed with five ordered actions, public sharing, and a bookmark that saves and removes", async ({
   page,
 }) => {
