@@ -153,8 +153,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "oura",
     label: "Oura",
-    description:
-      "Health integration code exists. Developer eligibility and production credentials are required.",
+    description: "Read sleep, readiness, activity, and stress trends from your Oura Ring.",
     category: "Productivity",
     status: "setup_required",
     domain: "ouraring.com",
