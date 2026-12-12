@@ -843,7 +843,7 @@
   "For full device-level parental controls (screen time, app restrictions), use your device's built-in settings.": "Für umfassende Kindersicherung (Bildschirmzeit, Apps) nutze die Geräteeinstellungen.",
   "Signed-out chats stay in this tab until you refresh or close it. Your appearance preference remains in this browser, but nothing here is synced to an account. Read the": "Chats ohne Anmeldung bleiben in diesem Tab, bis du neu lädst oder ihn schließt. Die Darstellung bleibt im Browser, nichts wird synchronisiert. Lies die",
   "KovaGPT does not currently enforce an account-level family content policy or a PIN lock. Use your device and network parental controls in the meantime.": "KovaGPT setzt noch keine Familienrichtlinie oder PIN-Sperre durch. Nutze bis dahin Geräte- und Netzwerk-Kindersicherung.",
-  "Shortcuts stay in this browser when storage is available. \"Mod\" is ⌘ on macOS, Ctrl elsewhere.": "Kürzel bleiben in diesem Browser. „Mod“ ist ⌘ auf macOS, sonst Strg.",
+  "Shortcuts stay in this browser when storage is available.": "Kürzel bleiben in diesem Browser.",
   "KovaGPT will not request, save, or send your device coordinates from Settings. You can still type a city or place into chat when location context is useful.": "KovaGPT fragt, speichert oder sendet keine Koordinaten aus den Einstellungen. Du kannst eine Stadt in den Chat schreiben.",
   "Search workspace": "Arbeitsbereich durchsuchen",
   "Focus message box": "Zum Eingabefeld",

@@ -843,7 +843,7 @@
   "For full device-level parental controls (screen time, app restrictions), use your device's built-in settings.": "스크린 타임, 앱 제한 등 전체 자녀 보호는 기기 설정을 사용하세요.",
   "Signed-out chats stay in this tab until you refresh or close it. Your appearance preference remains in this browser, but nothing here is synced to an account. Read the": "로그아웃 상태 채팅은 새로고침하거나 탭을 닫을 때까지 이 탭에 남습니다. 화면 설정은 브라우저에 남지만 계정과 동기화되지 않습니다. 자세한 내용은",
   "KovaGPT does not currently enforce an account-level family content policy or a PIN lock. Use your device and network parental controls in the meantime.": "KovaGPT는 아직 계정 단위 가족 정책이나 PIN 잠금을 적용하지 않습니다. 그동안 기기와 네트워크 자녀 보호를 사용하세요.",
-  "Shortcuts stay in this browser when storage is available. \"Mod\" is ⌘ on macOS, Ctrl elsewhere.": "저장소가 있으면 단축키는 이 브라우저에 남습니다. \"Mod\"는 macOS에서 ⌘, 그 외에는 Ctrl입니다.",
+  "Shortcuts stay in this browser when storage is available.": "저장소가 있으면 단축키는 이 브라우저에 남습니다.",
   "KovaGPT will not request, save, or send your device coordinates from Settings. You can still type a city or place into chat when location context is useful.": "KovaGPT는 설정에서 기기 좌표를 요청·저장·전송하지 않습니다. 필요하면 채팅에 도시나 장소를 입력하세요.",
   "Search workspace": "작업 공간 검색",
   "Focus message box": "메시지 입력창으로 이동",

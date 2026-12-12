@@ -3529,8 +3529,7 @@ function ShortcutsEditor({
         </Button>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Shortcuts stay in this browser when storage is available. "Mod" is ⌘ on macOS, Ctrl
-        elsewhere.
+        Shortcuts stay in this browser when storage is available.
       </p>
     </div>
   );
