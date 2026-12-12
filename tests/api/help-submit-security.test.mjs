@@ -56,9 +56,12 @@ test("enterprise requests select their own server-owned fixed recipient", async 
 test("Enterprise inquiry accepts exact positive headcounts and preserves legacy clients", async () => {
   const dialog = await readFile("src/components/EnterpriseContactDialog.tsx", "utf8");
   assert.match(route, /\.refine\(isEnterpriseTeamSizePayload\)/);
-  assert.match(dialog, /id="enterprise-team-size"[\s\S]*?inputMode="numeric"/);
-  assert.match(dialog, /pattern=\{ENTERPRISE_TEAM_SIZE_PATTERN\}/);
-  assert.match(dialog, /!isEnterpriseTeamSize\(teamSize\)/);
+  assert.match(
+    dialog,
+    /name="requestedSeats"\s+required\s+type="number"\s+min=\{1\}\s+max=\{100000\}/,
+  );
+  assert.match(dialog, /requestedSeats: Number\(fields\.requestedSeats\)/);
+  assert.match(dialog, /enterpriseRequestSchema\.safeParse/);
   assert.match(route, /\["name", "company", "teamSize"\]/);
   for (const value of ["1", "37", "1250", "999999999"]) {
     assert.equal(isEnterpriseTeamSize(value), true);
