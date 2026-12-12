@@ -152,7 +152,7 @@ export function ProjectAppearanceEditor({
 export function ProjectIcon({ appearance }: { appearance?: ProjectAppearance }) {
   const value = projectAppearance(appearance);
   return value.logo ? (
-    <img src={value.logo} alt="" className="h-10 w-10 rounded-xl object-cover" />
+    <img src={value.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
   ) : (
     <span className="text-2xl" aria-hidden="true">
       {value.emoji || "📁"}

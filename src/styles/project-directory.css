@@ -293,6 +293,14 @@
   color: var(--muted-foreground);
 }
 
+/* A project logo fills the icon box as a square instead of squeezing into a tall pill. */
+.kova-project-directory .kova-project-folder-icon img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+
 .kova-project-directory .kova-project-folder-icon svg {
   width: 24px;
   height: 24px;
