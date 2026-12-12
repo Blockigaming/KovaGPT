@@ -29,6 +29,7 @@
 
   --chat-input-line: 26px;
   --chat-message-action: 28px;
+  --chat-message-action-height: 28px;
 }
 @container chat-canvas (min-width: 856px) {
 }
@@ -85,7 +86,7 @@
 }
 
 .kova-assistant :is(.kova-sidebar, .kova-sidebar-rail) {
-  border-radius: 0 1.5rem 1.5rem 0;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -456,9 +457,9 @@
 }
 .kova-assistant .kova-message-actions button.kova-message-icon-action {
   width: var(--chat-message-action) !important;
-  height: var(--chat-message-action) !important;
+  height: var(--chat-message-action-height) !important;
   min-width: var(--chat-message-action) !important;
-  min-height: var(--chat-message-action) !important;
+  min-height: var(--chat-message-action-height) !important;
   flex-basis: var(--chat-message-action) !important;
 }
 @media (width >= 1024px) {
@@ -489,7 +490,8 @@
 }
 @media (width < 1024px), (pointer: coarse) {
   .kova-assistant {
-    --chat-message-action: 44px;
+    --chat-message-action: 36px;
+    --chat-message-action-height: 44px;
   }
 }
 

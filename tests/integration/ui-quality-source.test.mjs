@@ -312,7 +312,7 @@ test("canonical reference styles own shell and composer contracts without retire
   );
   for (const key of ["width", "height", "min-width", "min-height"]) {
     assert.equal(compactAction[key], "28px");
-    assert.equal(touchAction[key], "44px");
+    assert.equal(touchAction[key], key.includes("height") ? "44px" : "36px");
   }
   assert.equal(declarations(responseStyles, ".kova-message-actions")["flex-wrap"], "wrap");
   assert.match(message, /kova-response-action-bar[^"\n]*overflow-x-auto/);

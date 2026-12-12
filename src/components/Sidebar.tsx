@@ -112,12 +112,6 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   notifications: Bell,
   inbox: Mail,
 };
-const MobileDrawerShortcuts = lazy(() =>
-  import("@/components/MobileDrawerShortcuts").then((module) => ({
-    default: module.MobileDrawerShortcuts,
-  })),
-);
-
 const ChatProjectDialog = lazy(() =>
   import("@/components/ChatProjectDialog").then((module) => ({
     default: module.ChatProjectDialog,
@@ -305,7 +299,6 @@ export function Sidebar({
   const [searchOpen, setSearchOpen] = useState(false);
   const navigationCovered = searchOpen || workspaceSearchOpen;
   const online = useOnline();
-  const [exploreOpen, setExploreOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -322,7 +315,6 @@ export function Sidebar({
     searchOwnerRef.current = user?.id;
     closeChatSearch();
     setConfirmDelete(null);
-    setExploreOpen(false);
   }, [user?.id, closeChatSearch]);
   useLayoutEffect(() => {
     const dialog = searchDialogRef.current;
@@ -798,7 +790,6 @@ export function Sidebar({
       !open ||
       !mobileViewport ||
       navigationCovered ||
-      exploreOpen ||
       confirmDelete ||
       renameChat ||
       projectChat ||
@@ -834,7 +825,6 @@ export function Sidebar({
     open,
     mobileViewport,
     navigationCovered,
-    exploreOpen,
     confirmDelete,
     renameChat,
     projectChat,
@@ -2150,8 +2140,7 @@ export function Sidebar({
                   ? availableShortcuts
                       .filter(
                         (item) =>
-                          ["library", "projects", "apps"].includes(item.id) &&
-                          !railShortcuts.includes(item.id),
+                          item.id !== "maps" && !railShortcuts.includes(item.id),
                       )
                       .map((item) => (
                         <div key={item.id} className="kova-phone-destination">
@@ -2208,23 +2197,6 @@ export function Sidebar({
               ) : null}
             </section>
           </div>
-
-          {mobileViewport && railOwner && (
-            <Suspense fallback={null}>
-              <MobileDrawerShortcuts
-                key={railOwner}
-                owner={railOwner}
-                shortcuts={availableShortcuts}
-                initialPins={railShortcuts}
-                icons={SHORTCUT_ICONS}
-                exploreOpen={exploreOpen}
-                onExploreOpenChange={setExploreOpen}
-                onNavigate={closeAfterMobileNavigation}
-                onOpenSettings={() => onOpenSettings()}
-                isCurrent={isOn}
-              />
-            </Suspense>
-          )}
 
           <footer className="kova-sidebar-footer">
             {signedIn ? (
