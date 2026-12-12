@@ -1960,13 +1960,10 @@ export function SettingsDialog({
                   <SignInGate label="Connections" />
                 ) : (
                   <section className="space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold">Connections</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Open a connection to see its status, change permissions, reconnect, or
-                        disconnect. Status is verified from the server-backed Apps page.
-                      </p>
-                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Open a connection to see its status, change permissions, reconnect, or
+                      disconnect on the Connections page.
+                    </p>
                     <ul className="grid min-w-0 gap-2">
                       {MASTER_PLUGIN_REVIEW_CATALOG.filter(
                         (entry) => entry.availability === "implemented",
@@ -2473,7 +2470,6 @@ export function SettingsDialog({
 
               {/* PARENTAL */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="parental">
-                <h3 className="text-sm font-semibold">Parental controls</h3>
                 <FamilyControlsUnavailable />
                 <p className="text-xs text-muted-foreground">
                   For full device-level parental controls (screen time, app restrictions), use your
@@ -2483,23 +2479,17 @@ export function SettingsDialog({
 
               {/* KEYBOARD SHORTCUTS */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="shortcuts">
-                <div>
-                  <h3 className="text-sm font-semibold">Keyboard shortcuts</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Customize shortcuts for common actions. Click a combo to record a new one.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Customize shortcuts for common actions. Click a combo to record a new one.
+                </p>
                 <ShortcutsEditor userKey={userKey} principalResolved={isLoaded} />
               </TabsContent>
 
               {/* LOCATION */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="location">
-                <div>
-                  <h3 className="text-sm font-semibold">Location</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Location-based personalization is not connected to chat or Maps yet.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Location-based personalization is not connected to chat or Maps yet.
+                </p>
                 <LocationControlsUnavailable />
               </TabsContent>
 
