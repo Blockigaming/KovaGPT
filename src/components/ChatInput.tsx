@@ -512,10 +512,28 @@ export function ChatInput({
       const anchor = composerAnchorRef.current?.getBoundingClientRect();
       if (!anchor) return new DOMRect();
       const viewportWidth = document.documentElement.clientWidth;
-      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 8));
+      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
       return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
     },
   });
+  // Seed the floating panel width before its first position measurement. Radix
+  // otherwise measures its default width before the anchor CSS variable arrives.
+  const [mobileMenuWidth, setMobileMenuWidth] = useState<number>();
+  useEffect(() => {
+    if (!plusOpen || !isMobileLayout) return;
+    const anchor = composerAnchorRef.current;
+    if (!anchor) return;
+    const sync = () =>
+      setMobileMenuWidth(mobileMenuAnchor.current.getBoundingClientRect().width || undefined);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(sync);
+    observer?.observe(anchor);
+    window.addEventListener("resize", sync);
+    sync();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, [plusOpen, isMobileLayout]);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [slashModels, setSlashModels] = useState(false);
@@ -2710,6 +2728,10 @@ export function ChatInput({
                 onOpenChange={(next) => {
                   setPlusOpen(next);
                   if (next) {
+                    if (isMobileLayout)
+                      setMobileMenuWidth(
+                        mobileMenuAnchor.current.getBoundingClientRect().width || undefined,
+                      );
                     setResourceSection(null);
                     setSlashDismissed(true);
                   }
@@ -2745,7 +2767,8 @@ export function ChatInput({
                   side={longDraft ? "top" : "bottom"}
                   align={isMobileLayout ? "center" : "start"}
                   sideOffset={5}
-                  collisionPadding={isMobileLayout ? { top: 8, bottom: 8, left: 4, right: 4 } : 8}
+                  collisionPadding={8}
+                  style={isMobileLayout ? { width: mobileMenuWidth } : undefined}
                   onKeyDown={handleMenuKeyDown}
                   onOpenAutoFocus={(event) => {
                     if (isMobileLayout) event.preventDefault();
