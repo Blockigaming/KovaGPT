@@ -408,6 +408,41 @@ function branchHarness(mobile, messages = []) {
   });
 }
 
+test("ordinary chats never display a phantom Original branch while loading or after root creation", () => {
+  for (const mobile of [false, true]) {
+    const render = branchHarness(mobile);
+    const root = { ...branches(1)[0], label: "Original" };
+    const props = { onActivate: async () => true };
+    for (const loading of [false, true]) {
+      assert.equal(render({ ...props, branches: [], activeBranch: null, loading }), null);
+      assert.equal(render({ ...props, branches: [root], activeBranch: root, loading }), null);
+    }
+    let retried = 0;
+    const failure = render({
+      ...props,
+      branches: [],
+      activeBranch: null,
+      error: "Branches could not be loaded.",
+      onRetry: () => retried++,
+    });
+    assert.equal(find(failure, "span")[0].props.role, "alert");
+    assert.equal(find(failure, "button").length, 1);
+    find(failure, "button")[0].props.onClick();
+    assert.equal(retried, 1);
+    const realBranches = render({
+      ...props,
+      branches: [root, branches(2)[1]],
+      activeBranch: root,
+    });
+    const trigger = find(realBranches, "button").find(
+      (node) => node.props["aria-label"] === "Chat branch: Branches. Change branch",
+    );
+    assert.ok(trigger);
+    assert.equal(text(trigger).trim(), "Branches");
+    assert.match(text(realBranches), /Original/);
+  }
+});
+
 test("desktop and mobile branches search only above seven choices with original identities and active guards", () => {
   for (const mobile of [false, true]) {
     for (const count of [7, 8]) {
