@@ -30,7 +30,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -81,7 +81,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: 0;
 }
 .kova-sidebar-header .kova-header-button {
   width: var(--sidebar-button-size);
@@ -476,7 +476,7 @@
   overflow: hidden;
   padding: 0 8px 12px;
   border: 0;
-  border-radius: 0 20px 20px 0;
+  border-radius: 0;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
@@ -584,6 +584,17 @@ button.kova-sidebar-scrim {
   line-height: 24px;
 }
 @media (min-width: 1024px) {
+  .kova-sidebar-header .kova-header-button {
+    position: relative;
+    transform: none;
+    translate: none;
+    overflow: visible;
+    border-radius: 8px;
+  }
+  .kova-sidebar-header .kova-header-button > svg {
+    transform: none;
+    translate: none;
+  }
   .kova-sidebar-rail[data-kova-core-rail] {
     display: flex;
   }
