@@ -96,9 +96,15 @@ consent and revocation, and existing billing behavior. These establish code
 behavior under those fixtures; they do not establish real Apple enrollment,
 provider configuration, or device acceptance.
 
-The native workflow builds the iOS app and widget without signing, runs the
-Swift navigation, OAuth, staging, and recording policy checks, and installs/launches in a simulator.
-That build is required in addition to web formatting, type checking, build,
+The native workflow runs the Swift navigation, OAuth, staging, and recording policy
+checks, builds the unsigned Debug iOS app and widget, and installs/launches it in
+an iPhone simulator. A separate native job compiles unsigned Release app and
+widget bundles for both iOS devices and the simulator, checks the app bundle
+identifier and privacy manifest, and installs/launches Release in an iPad
+simulator. These checks require no Apple Developer Program enrollment, signing
+certificate, or paid Apple service. They do not verify signed-device distribution,
+actual StoreKit purchases, APNs delivery, or real Apple authentication.
+The native checks are required in addition to web formatting, type checking, build,
 security, migration, and regression checks. The app includes a privacy manifest
 for its app-only preferences and elapsed-time timers; App Store privacy
 disclosures still need to reflect the actual deployed services. A successful simulator launch is not
