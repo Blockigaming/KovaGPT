@@ -194,8 +194,7 @@ test("sidebar colors and bounded drawer width come from one shared owner without
   );
   assert.equal(property(railFrame, "border-radius"), "0");
   const headerActions = sharedRules.find(
-    (rule) =>
-      rule.parent.type === "root" && rule.selector === ".kova-sidebar-header-actions",
+    (rule) => rule.parent.type === "root" && rule.selector === ".kova-sidebar-header-actions",
   );
   assert.equal(property(headerActions, "gap"), "0");
   assert.equal(tokens.get("--kova-sidebar-width"), "260px");
