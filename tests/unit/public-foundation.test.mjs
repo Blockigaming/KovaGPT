@@ -98,7 +98,7 @@ test("Privacy Policy has scroll-aware accessible contents navigation and Kova he
   const css = read("src/routes/privacy.css");
   const ids = [...route.matchAll(/<section id="([^"]+)" data-legal-section/g)].map((row) => row[1]);
   const toc = [...route.matchAll(/\{ id: "([^"]+)", label: "/g)].map((row) => row[1]);
-  assert.equal(ids.length, 15);
+  assert.equal(ids.length, 16);
   assert.deepEqual(toc, ids);
   assert.match(route, /<PublicShell fullWidthHeader decorativeMotion=\{false\}>/);
   assert.match(route, /trackSectionOnScroll=\{true\}/);

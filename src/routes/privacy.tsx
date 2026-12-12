@@ -11,6 +11,7 @@ const SECTIONS: readonly LegalDocSection[] = [
   { id: "data", label: "Information KovaGPT processes" },
   { id: "usage", label: "How information is used" },
   { id: "providers", label: "AI, search, and image providers" },
+  { id: "enterprise-ai", label: "Enterprise workspace AI" },
   { id: "voice", label: "Voice and drawings" },
   { id: "storage", label: "Cookies and local storage" },
   { id: "connected-apps", label: "Connected apps" },
