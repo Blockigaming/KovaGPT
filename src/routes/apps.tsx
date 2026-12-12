@@ -21,6 +21,8 @@ import {
   Ellipsis,
   Link2,
   Sparkles,
+  HeartPulse,
+  Landmark,
   Layers3,
   Folder,
   Calendar,
@@ -137,6 +139,8 @@ const categoryIcons: Partial<Record<ConnectorItem["category"], typeof Layers3>> 
   "Notes & Docs": StickyNote,
   Development: Code2,
   "Social & Media": Image,
+  Finance: Landmark,
+  "Health & Fitness": HeartPulse,
 };
 
 export const Route = createFileRoute("/apps")({
