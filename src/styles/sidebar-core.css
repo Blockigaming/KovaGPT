@@ -81,7 +81,13 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: 0;
+}
+/* Keep the desktop search glyph centered in the same hit box as its hover.
+   Only the search button needs an explicit display; the two responsive
+   collapse buttons retain their existing visibility classes. */
+.kova-sidebar-header .kova-header-search {
+  display: inline-flex;
 }
 .kova-sidebar-header .kova-header-button {
   width: var(--sidebar-button-size);
