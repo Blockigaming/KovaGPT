@@ -288,11 +288,7 @@ function fixture({
         hostedBodies.push(body);
         assert.equal(
           body.model,
-          hostedFreeMode === "instant"
-            ? "gpt-5-mini"
-            : hostedFreeMode === "thinking"
-              ? "gpt-5"
-              : HOSTED_MODEL_MAP[connectedModel],
+          hostedFreeMode ? "gpt-6-luna" : HOSTED_MODEL_MAP[connectedModel],
         );
         const hasToolOutput = body.input.some((item) => item.type === "function_call_output");
         const usage = {
@@ -511,7 +507,7 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
   }
 }
 
-test("production-style Free routing sends the selected GPT-5 model and Kova identity", async () => {
+test("production-style Free routing sends the verified foundation and Kova identity", async () => {
   for (const [hostedFreeMode, effort, label] of [
     ["instant", "low", "Argon 4.6 mini"],
     ["thinking", "medium", "Argon 4.5"],

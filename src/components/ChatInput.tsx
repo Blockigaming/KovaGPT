@@ -42,7 +42,6 @@ import {
   Folder,
   AlertCircle,
   Loader2,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 import { ExpandViewIcon } from "@/components/ui/ExpandViewIcon";
@@ -59,7 +58,6 @@ import {
   utf8TextBytes,
 } from "@/lib/composer-local-attachments.mjs";
 import { PastedTextCard } from "@/components/PastedTextCard";
-import { ChatGoalRow } from "@/components/ChatGoalRow";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import type { Settings } from "@/components/SettingsDialog";
 import { ComposerPdfPages } from "@/components/ComposerPdfPages";
@@ -144,21 +142,6 @@ const ComposerProjectPicker = lazy(() =>
     default: module.ComposerProjectPicker,
   })),
 );
-
-/** [principal, chatId] for the goal row, only when the composer is not editing a message. */
-function chatGoalContext(attachmentContext: string | undefined) {
-  try {
-    const parsed: unknown = JSON.parse(attachmentContext ?? "null");
-    return Array.isArray(parsed) && parsed[2] == null
-      ? {
-          principal: typeof parsed[0] === "string" ? parsed[0] : null,
-          chatId: typeof parsed[1] === "string" ? parsed[1] : null,
-        }
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 // Pasted cards are message text: they never take one of the two file slots.
 function fileSlotsUsed(items: PendingAttachment[]) {
@@ -524,6 +507,15 @@ export function ChatInput({
 
   const [longDraft, setLongDraft] = useState(false);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
+  const mobileMenuAnchor = useRef({
+    getBoundingClientRect() {
+      const anchor = composerAnchorRef.current?.getBoundingClientRect();
+      if (!anchor) return new DOMRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 32));
+      return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
+    },
+  });
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [slashModels, setSlashModels] = useState(false);
@@ -545,9 +537,6 @@ export function ChatInput({
     "keyboard",
   );
   const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
-  const [goalEditing, setGoalEditing] = useState(false);
-  // The goal belongs to this chat: [principal, chatId] from the composer's chat context.
-  const goalContext = chatGoalContext(attachmentContext);
   const [resourceSection, setResourceSection] = useState<"files" | "plugins" | null>(null);
   const phoneResourceSection = isMobileLayout ? resourceSection : null;
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -2073,23 +2062,6 @@ export function ChatInput({
             ))}
           </div>
         ) : null}
-        {goalContext && (
-          <div className="kova-composer-menu-section">
-            <button
-              type="button"
-              aria-label="Set a goal for this chat"
-              className="kova-composer-action"
-              onClick={() => {
-                closeActions();
-                setGoalEditing(true);
-              }}
-            >
-              <Target aria-hidden="true" />
-              <span>{t("Set a goal")}</span>
-              <small>{t("Keep this chat working toward one outcome")}</small>
-            </button>
-          </div>
-        )}
         {user ? (
           <ComposerPluginList
             connections={pluginConnections}
@@ -2507,14 +2479,6 @@ export function ChatInput({
           }}
         />
       )}
-      {goalContext && (
-        <ChatGoalRow
-          principal={goalContext.principal}
-          chatId={goalContext.chatId}
-          editing={goalEditing}
-          onEditingChange={setGoalEditing}
-        />
-      )}
       <ComposerVoiceDialog
         open={activeVoiceMode !== null}
         inlineDictation
@@ -2751,7 +2715,9 @@ export function ChatInput({
                   }
                 }}
               >
-                <PopoverAnchor virtualRef={composerAnchorRef} />
+                <PopoverAnchor
+                  virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef}
+                />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}
@@ -2779,7 +2745,7 @@ export function ChatInput({
                   }
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
                   side={longDraft ? "top" : "bottom"}
-                  align="start"
+                  align={isMobileLayout ? "center" : "start"}
                   sideOffset={5}
                   collisionPadding={8}
                   onKeyDown={handleMenuKeyDown}

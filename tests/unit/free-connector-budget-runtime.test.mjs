@@ -786,6 +786,8 @@ for (const mode of ["instant", "default"]) {
       assert.equal(f.acquisitions.length, 1);
       assert.ok(f.acquisitions[0].reservedTokens <= 4_201);
       const normalized = f.normalizedProviders[0];
+      assert.equal(normalized.model, "gpt-6-luna");
+      assert.deepEqual(normalized.reasoning, { effort: mode === "instant" ? "low" : "medium" });
       const output = normalized.max_output_tokens;
       assert.ok(output > 0);
       assert.ok(output < (mode === "instant" ? 1_200 : 4_000));
@@ -944,7 +946,7 @@ const hostedRouting = {
   KOVA_MODEL_PREMIUM_REASONING: "kova-xenon-5",
 };
 for (const [tier, mode, alias, foundation] of [
-  ["free", "instant", "kova-argon-4.6", "gpt-5-mini"],
+  ["free", "instant", "kova-argon-4.6", "gpt-6-luna"],
   ["plus", "thinking", "kova-neon-4.6", "gpt-6.1-terra"],
   ["pro", "max", "kova-xenon-5", "gpt-6.1-sol"],
   ["plus", "max", "kova-xenon-6.1", "gpt-6-astra"],
@@ -972,7 +974,7 @@ test("Argon connector fallback retains the selected hosted model and complete co
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
   assert.equal(f.providers.length, 1);
-  assert.equal(f.normalizedProviders[0].model, "gpt-5-mini");
+  assert.equal(f.normalizedProviders[0].model, "gpt-6-luna");
   const sent = JSON.stringify({
     input: f.normalizedProviders[0].input,
     instructions: f.normalizedProviders[0].instructions,

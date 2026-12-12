@@ -1618,8 +1618,8 @@ body {
   }
 }
 
-/* Phone dialogs start below the safe area and follow the visible viewport
-   when the keyboard is open. Docked and full-height workspaces own their bounds. */
+/* Center ordinary phone dialogs in the visible safe-area viewport.
+   Docked and full-height workspaces retain their own bounds. */
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   body
     :is(
@@ -1633,13 +1633,13 @@ body {
       .kova-sources-inspector,
       .kova-result-dialog
     ) {
-    --kova-popup-top-gap: max(16px, env(safe-area-inset-top));
-    top: calc(var(--kova-visible-top, 0px) + var(--kova-popup-top-gap));
-    translate: -50% 0;
-    max-height: calc(
-      var(--kova-visible-height, 100dvh) - var(--kova-popup-top-gap) -
-        max(16px, env(safe-area-inset-bottom))
-    );
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --kova-popup-inline-gap: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-width: calc(100vw - 2 * var(--kova-popup-inline-gap));
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
   }
 }
 

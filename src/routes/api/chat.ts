@@ -1966,9 +1966,13 @@ export const Route = createFileRoute("/api/chat")({
             const productModel = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (entry) => entry.id === model,
             );
-            const foundationModel = freeChatModel
-              ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
-              : productModel;
+            // A Free profile using the selected alias's actual foundation must use
+            // its reviewed hosted catalog rate. Only a distinct, explicitly
+            // registered OpenAI override may use a different foundation rate.
+            const foundationModel =
+              freeChatModel && freeChatModel.foundation !== HOSTED_MODEL_MAP[model]
+                ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
+                : productModel;
             if (!productModel || !foundationModel) {
               return Response.json(
                 { error: "AI model configuration is unavailable." },

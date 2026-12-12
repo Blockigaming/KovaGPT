@@ -9,7 +9,7 @@ const chatStyles = readFileSync("src/styles/spec400-chat.css", "utf8");
 test("Attach spans the composer and switches sides for a tall draft", () => {
   assert.match(
     composer,
-    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{longDraft \? "top" : "bottom"\}\s+align="start"\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
+    /className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"\s+side=\{longDraft \? "top" : "bottom"\}\s+align=\{isMobileLayout \? "center" : "start"\}\s+sideOffset=\{5\}\s+collisionPadding=\{8\}/,
   );
 });
 

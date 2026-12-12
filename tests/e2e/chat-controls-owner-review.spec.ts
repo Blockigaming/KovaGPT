@@ -222,7 +222,7 @@ test("chat deletion has a five second Undo window and never writes a Trash copy"
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
-test("activity shows default sections and progress and recorded browser sessions", async ({
+test("activity shows only populated sections and recorded browser sessions", async ({
   page,
 }) => {
   await coreFixture(page, "dark", "free", {
@@ -255,7 +255,8 @@ test("activity shows default sections and progress and recorded browser sessions
   await expect(panel).toBeHidden();
   await activity.click();
   await expect(panel).toHaveCSS("border-top-width", "0px");
-  await expect(panel.getByRole("button", { name: "Outputs", exact: true })).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Outputs", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("region", { name: "Inputs", exact: true })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Sources", exact: true })).toBeVisible();
   const browser = panel
     .getByRole("region", { name: "Sources", exact: true })
@@ -276,24 +277,17 @@ test("activity shows default sections and progress and recorded browser sessions
         return rect.y + rect.height;
       })
       .toBeLessThanOrEqual(page.viewportSize()!.height + 1);
-    // The touch Activity panel is a bottom sheet, not a full-screen dialog.
-    await expect
-      .poll(async () => {
-        const rect = (await sheet.boundingBox())!;
-        return Math.abs(rect.y + rect.height - page.viewportSize()!.height);
-      })
-      .toBeLessThanOrEqual(1);
     const bounds = (await sheet.boundingBox())!;
-    expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.x).toBe(0);
-    expect(bounds.width).toBe(page.viewportSize()!.width);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
-    await expect(sheet.getByRole("button", { name: "Close sheet", exact: true })).toBeVisible();
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+    expect(bounds.width).toBeLessThan(viewport.width);
+    await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath("touch-activity.png"),
       animations: "disabled",
     });
-    await sheet.getByRole("button", { name: "Close sheet", exact: true }).click();
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(
       page.getByRole("button", { name: "Activity", exact: true }).filter({ visible: true }),

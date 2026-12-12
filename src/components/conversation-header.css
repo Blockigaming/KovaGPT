@@ -39,8 +39,12 @@
   height: 20px;
   flex-shrink: 0;
 }
-.kova-conversation-actions button:hover,
-.kova-conversation-actions button[data-state="open"] {
+@media (hover: hover) and (pointer: fine) {
+  .kova-conversation-actions button:hover {
+    background: var(--accent);
+  }
+}
+.kova-conversation-actions button:is([data-state="open"], [aria-expanded="true"]) {
   background: var(--accent);
 }
 .kova-conversation-actions button:focus-visible,
@@ -654,13 +658,30 @@
   height: var(--kova-activity-row-height);
   color: var(--muted-foreground);
 }
-.kova-activity-section-toggle:hover,
-.kova-activity-add:hover,
-.kova-activity-add[aria-expanded="true"],
-.kova-activity-submenu > button:hover,
-.kova-activity-placeholder:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .kova-activity-section-toggle[aria-expanded="true"]:hover,
+  .kova-activity-add:hover,
+  .kova-activity-submenu > button:hover {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+}
+.kova-activity-add[aria-expanded="true"] {
   background: var(--accent);
   color: var(--foreground);
+}
+.kova-activity-section-toggle[aria-expanded="false"] {
+  background: transparent;
+}
+.kova-activity-empty-actions [hidden] {
+  display: none;
+}
+.kova-activity-empty-actions .kova-activity-inventory-heading {
+  justify-content: flex-end;
+}
+.kova-activity-dialog .kova-conversation-outputs-touch {
+  padding: 0;
+  background: transparent;
 }
 .kova-activity-add:disabled,
 .kova-activity-submenu > button:disabled {

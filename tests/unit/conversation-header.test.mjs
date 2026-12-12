@@ -278,12 +278,18 @@ test("desktop and compact headers contain Share and Activity only", () => {
   }
 });
 
-test("Activity shows Outputs and Sources before any content exists", () => {
+test("Activity omits empty inventory sections and retains explicit actions", () => {
   const empty = fixture();
   const root = empty.render();
   const activity = nodes(root).find((node) => node.type === "PopoverContent");
   assert.equal(activity.props["aria-label"], "Activity");
-  assert.match(text(activity), /Outputs.*Create an output.*Sources.*Attach files or connect apps/);
+  assert.match(text(activity), /No activity yet/);
+  assert.equal(
+    nodes(activity).filter((node) => node.props.className === "kova-activity-inventory").length,
+    0,
+  );
+  assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Create an output"));
+  assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Add source"));
   assert.equal(
     nodes(activity).filter((node) => node.props.className === "kova-output-row").length,
     0,
@@ -322,7 +328,12 @@ test("temporary and signed-out Share requests explain restrictions without publi
 });
 
 test("Activity keeps a collapsed section discoverable and hands off Library and outputs", () => {
-  const f = fixture();
+  const f = fixture({
+    conversation: {
+      ...chat,
+      messages: [{ id: "out", role: "assistant", content: "```js\nconst actual = true;\n```" }],
+    },
+  });
   const getButton = (label) =>
     nodes(f.render()).find(
       (node) =>
