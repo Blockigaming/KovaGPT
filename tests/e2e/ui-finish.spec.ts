@@ -598,6 +598,18 @@ test("searchable pickers fit a phone turned sideways", async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
 });
 
+test("Sites stops saying Loading when the list can't load", async ({ page }) => {
+  await fixture(page, "dark", true);
+  await page.route("**/api/sites**", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await page.goto("/sites");
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByText("Your Sites could not be loaded.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Loading Sites…", { exact: true })).toHaveCount(0);
+});
+
 test("Library search and guided help use rounded, usable fields", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.goto("/library");
