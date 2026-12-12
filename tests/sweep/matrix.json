@@ -1,162 +1,24 @@
 [
   {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
+    "label": "iPad Pro Settings frame check light 0",
+    "scope": "workspace",
     "engine": "webkit",
-    "size": "1440",
+    "size": "device",
+    "devices": "iPad Pro 11,iPad Pro 11 landscape",
     "shard": 0,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
+    "shards": 1,
+    "theme": "light",
+    "only": "/?settings=appearance,/?settings=responses,/?settings=privacy"
   },
   {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
+    "label": "iPad Pro Settings frame check light 1",
+    "scope": "workspace",
     "engine": "webkit",
-    "size": "1440",
-    "shard": 1,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 2,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 3,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 4,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 5,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 6,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit dark public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 7,
-    "shards": 8,
-    "theme": "dark",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
+    "size": "device",
+    "devices": "iPad Pro 11,iPad Pro 11 landscape",
     "shard": 0,
-    "shards": 8,
+    "shards": 1,
     "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 1,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 2,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 3,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 4,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 5,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 6,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
-  },
-  {
-    "label": "keyboard webkit light public",
-    "scope": "public",
-    "engine": "webkit",
-    "size": "1440",
-    "shard": 7,
-    "shards": 8,
-    "theme": "light",
-    "spec": "tests/sweep/keyboard.spec.ts"
+    "only": "/?settings=appearance,/?settings=responses,/?settings=privacy"
   }
 ]

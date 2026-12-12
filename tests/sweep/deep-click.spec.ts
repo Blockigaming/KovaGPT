@@ -211,6 +211,17 @@ for (const route of routes) {
       }
       await page.waitForTimeout(200);
       let found = await layoutIssues(page);
+      if (found.some((issue) => issue.kind === "overlay-off-screen")) {
+        const first = await page.evaluate(async () => {
+          const start = performance.now();
+          const fired = await Promise.race([
+            new Promise<number>((done) => requestAnimationFrame(() => done(performance.now() - start))),
+            new Promise<number>((done) => setTimeout(() => done(-1), 3000)),
+          ]);
+          return `raf=${Math.round(fired)}ms vis=${document.visibilityState}`;
+        });
+        console.log(`SWEEP_FIRST|${info.project.name}|${route}|${key}|${first}`);
+      }
       // A late page change (a notice that loads after the page) can move a menu
       // mid-check; only report what is still wrong once the page has settled.
       if (found.length) {
@@ -238,6 +249,22 @@ for (const route of routes) {
           ].join(" | ");
         });
         console.log(`SWEEP_DIAG|${info.project.name}|${route}|${key}|after ${history.slice(-4).join(" > ")}|${diag}`);
+        // Does the page still paint? Time the next animation frame and where the list is after it.
+        const frame = await page.evaluate(async () => {
+          const list = () => {
+            const node = document.querySelector('[role="listbox"]');
+            const box = node?.getBoundingClientRect();
+            return box ? `${Math.round(box.left)},${Math.round(box.top)}` : "none";
+          };
+          const before = list();
+          const start = performance.now();
+          const fired = await Promise.race([
+            new Promise<number>((done) => requestAnimationFrame(() => done(performance.now() - start))),
+            new Promise<number>((done) => setTimeout(() => done(-1), 3000)),
+          ]);
+          return `vis=${document.visibilityState} focus=${document.hasFocus()} raf=${Math.round(fired)}ms before=${before} after=${list()}`;
+        });
+        console.log(`SWEEP_FRAME|${info.project.name}|${route}|${key}|${frame}`);
       }
       for (const issue of found) record({ ...issue, control: key });
       await page.keyboard.press("Escape").catch(() => {});
