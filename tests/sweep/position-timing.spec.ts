@@ -54,7 +54,8 @@ test("dropdown placement timing", async ({ page, context }, info) => {
       if (await plain.isVisible()) {
         await plain.click({ timeout: 2_000 }).catch(() => {});
         await page.keyboard.press("Escape");
-        await page.keyboard.press("Escape");
+        // Reopen Settings if that Escape closed the dialog instead of the menu.
+        if (!(await dialog.isVisible())) await openRoute(page, "/?settings=appearance");
       }
       native.push(await timeOpen(index));
     }
