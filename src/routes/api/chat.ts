@@ -1839,6 +1839,12 @@ export const Route = createFileRoute("/api/chat")({
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
             const selectedHostedTool = explicitHostedTool ? clientTool : null;
+            const hostedToolReserveUsd =
+              selectedHostedTool === "data_analysis"
+                ? 0.03
+                : selectedHostedTool === "file_analysis"
+                  ? 0.01
+                  : 0;
             const googleContext =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -1993,11 +1999,7 @@ export const Route = createFileRoute("/api/chat")({
             let estimatedCost =
               estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) *
                 maximumProviderCalls +
-              (selectedHostedTool === "data_analysis"
-                ? 0.03
-                : selectedHostedTool === "file_analysis"
-                  ? 0.01
-                  : 0);
+              hostedToolReserveUsd;
             let runtimeConfig;
             try {
               runtimeConfig = getAiRuntimeConfig();
@@ -2132,11 +2134,7 @@ export const Route = createFileRoute("/api/chat")({
               body.max_completion_tokens = outputCeiling;
               estimatedCost =
                 estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+                hostedToolReserveUsd;
             }
             const hostedExecutionBudget = isKovaHostedModelId(model)
               ? hostedEffortBudget(
@@ -2154,11 +2152,7 @@ export const Route = createFileRoute("/api/chat")({
                   hostedExecutionBudget.inputTokens,
                   hostedExecutionBudget.outputTokens,
                 ) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+                hostedToolReserveUsd;
             }
             if (estimatedCost > runtimeConfig.maxCostUsdPerRequest) {
               return Response.json(
@@ -2838,6 +2832,7 @@ export const Route = createFileRoute("/api/chat")({
               (activityEvents as unknown as { __pending?: unknown[] }).__pending?.length ?? 0;
             const hasStreamedActivity = activityCount > 0 || pendingCount > 0;
             let upstream: Response;
+            let estimatedToolCostUsd = 0;
             try {
               await assertSelectedContextsCurrent(request.signal);
               if (
@@ -2879,6 +2874,9 @@ export const Route = createFileRoute("/api/chat")({
                   lastText,
                   auth!.userId,
                   request.signal,
+                  () => {
+                    estimatedToolCostUsd = hostedToolReserveUsd;
+                  },
                 );
                 await assertSelectedContextsCurrent(request.signal);
                 activityEvents.push({
@@ -2918,6 +2916,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted
@@ -2965,6 +2964,7 @@ export const Route = createFileRoute("/api/chat")({
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 reasoningTokens: hostedInternalUsage.reasoning,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: `provider_http_${upstream.status}`,
@@ -3079,6 +3079,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted ? "client_disconnected" : "invalid_provider_stream",
@@ -3176,6 +3177,7 @@ export const Route = createFileRoute("/api/chat")({
                   outputTokens: (reported?.output ?? outputFallback) + hostedInternalUsage.output,
                   reasoningTokens: (reported?.reasoning ?? 0) + hostedInternalUsage.reasoning,
                   ...freeConnectorBudget?.usage(),
+                  ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                   latencyMs: Date.now() - startedAt,
                   toolCalls: activityEvents.length,
                   error,
