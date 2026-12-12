@@ -100,10 +100,10 @@ function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) 
   };
 }
 
-test("Free chat sends each requested GPT-5 model with its Kova identity", async () => {
+test("Free chat sends the verified Luna foundation with its Kova identity", async () => {
   for (const [mode, effort, model, label] of [
-    ["instant", "low", "gpt-5-mini", "Argon 4.6 mini"],
-    ["thinking", "medium", "gpt-5", "Argon 4.5"],
+    ["instant", "low", "gpt-6-luna", "Argon 4.6 mini"],
+    ["thinking", "medium", "gpt-6-luna", "Argon 4.5"],
   ]) {
     const f = fixture();
     assert.match(await (await f.run("kova-argon-4.6", mode, mode)).text(), /437/);
