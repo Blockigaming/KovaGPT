@@ -598,6 +598,30 @@ test("searchable pickers fit a phone turned sideways", async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
 });
 
+test("the Features chapter row shows no scrollbar strip on narrow screens", async ({ page }) => {
+  // The chapter arrows move this row, so a scrollbar under the chips only added a stray strip.
+  await page.setViewportSize({ width: 500, height: 900 });
+  await fixture(page, "dark", true);
+  await page.goto("/features");
+  await waitForKovaHydration(page);
+  const row = page.getByRole("group", { name: "Choose a chapter" });
+  await row.scrollIntoViewIfNeeded();
+  const [scrollWidth, clientWidth, gap] = await row.evaluate((node) => [
+    node.scrollWidth,
+    node.clientWidth,
+    node.offsetHeight - node.clientHeight,
+  ]);
+  expect(scrollWidth).toBeGreaterThan(clientWidth);
+  expect(gap).toBe(0);
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  const last = row.getByRole("button", { name: "Keep going" });
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  const [rowBox, lastBox] = await Promise.all([row.boundingBox(), last.boundingBox()]);
+  expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+});
+
 test("the page highlights band keeps the page background on wide screens", async ({ page }) => {
   // Past the 1280px content width the band used to show lighter side panels.
   await page.setViewportSize({ width: 1920, height: 1000 });
