@@ -8,10 +8,12 @@ for (const route of routes) {
     await preparePage(page, context);
     await openRoute(page, route);
     await page.waitForTimeout(500);
-    const fields = page.locator(
+    const dialog = page.getByRole("dialog").first();
+    const root = (await dialog.isVisible().catch(() => false)) ? dialog : page.locator("body");
+    const fields = root.locator(
       'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]), textarea',
     );
-    const count = Math.min(await fields.count(), 6);
+    const count = Math.min(await fields.count(), 12);
     for (let index = 0; index < count; index += 1) {
       const field = fields.nth(index);
       if (!(await field.isVisible())) continue;
