@@ -1393,7 +1393,7 @@
   "This link will stop working. You can generate a new invitation later.": "このリンクは使えなくなります。後で新しい招待を作成できます。",
   "Leave this family?": "このファミリーを退出しますか？",
   "You will lose access to the shared plan. Your private chats and settings will stay in your account.": "共有プランを利用できなくなります。非公開のチャットと設定はアカウントに残ります。",
-  "Members inherit the owner's Plus or Pro features. Each member has their own daily quotas, chats, and settings; nothing is shared besides the plan.": "メンバーは所有者のPlus/Pro機能を利用できます。1日の上限、チャット、設定は各自のもので、共有されるのはプランだけです。",
+  "Members inherit the owner's Plus or Pro features. Each member has their own usage limits, chats, and settings; nothing is shared besides the plan.": "メンバーは所有者のPlus/Pro機能を利用できます。利用上限、チャット、設定は各自のもので、共有されるのはプランだけです。",
   "PDF extracted text pages": "PDFから抽出したテキストのページ",
   "Available text pages:": "利用できるページ：",
   "No extractable text on pages": "テキストを抽出できないページ",

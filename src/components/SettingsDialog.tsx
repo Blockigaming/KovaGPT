@@ -2702,7 +2702,23 @@ export function SettingsDialog({
 
               {/* FAMILY CENTER */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="family">
-                {!loggedIn ? <SignInGate label="Family Sharing" /> : <FamilySharingPanel />}
+                {!loggedIn ? (
+                  <SignInGate label="Family Sharing" />
+                ) : (
+                  <FamilySharingPanel
+                    plansLink={
+                      isIOSApp ? null : (
+                        <Link
+                          to="/pricing"
+                          onClick={closeForNavigation}
+                          className="mt-2 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                        >
+                          Compare Kova plans
+                        </Link>
+                      )
+                    }
+                  />
+                )}
               </TabsContent>
 
               {/* REPORT ISSUE */}
