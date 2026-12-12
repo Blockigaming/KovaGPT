@@ -47,5 +47,17 @@ test("dropdown placement timing", async ({ page, context }, info) => {
       after.push(await timeOpen(index));
     }
     console.log(`SWEEP_TIMING|${info.project.name}|after-change round ${round}|${after.join(",")}`);
+    // Open a native select (Message density) and close it, then open each dropdown.
+    const native: number[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const plain = dialog.locator("select").first();
+      if (await plain.isVisible()) {
+        await plain.click({ timeout: 2_000 }).catch(() => {});
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      }
+      native.push(await timeOpen(index));
+    }
+    console.log(`SWEEP_TIMING|${info.project.name}|after-native-select round ${round}|${native.join(",")}`);
   }
 });
