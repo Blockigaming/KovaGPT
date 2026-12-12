@@ -75,10 +75,18 @@ function fixture({
     createdAt: "2026-01-01T00:00:00.000Z",
     durable: true,
   };
+  const original = {
+    ...target,
+    id: "branch-a",
+    conversationId: active.id,
+    active: true,
+    label: "Original",
+    branchFromMessageIndex: null,
+  };
   const branched = { ...active, id: "chat-new", title: "New branch" };
   const branchState = {
-    branches: [target],
-    activeBranch: null,
+    branches: [original, target],
+    activeBranch: original,
     loading: false,
     error: null,
     activate(id) {
@@ -109,6 +117,7 @@ function fixture({
         return branched;
       },
     },
+    "@/lib/chat-history-notice-press": { watchTranscriptControlPress: () => undefined },
     "@/lib/chat-reading-anchor": {
       createTranscriptReadingAnchorController() {
         const attachedScope = transcriptScopeRef.current;
@@ -201,6 +210,18 @@ function fixture({
   });
   const bar = elements(transcript, (node) => node.type === ChatBranchBar)[0];
   assert.ok(bar, "the real transcript must wire its activation handler to the branch picker");
+  const unbranched = pickerHooks.render(ChatBranchBar, {
+    ...bar.props,
+    branches: [original],
+  });
+  assert.equal(unbranched, null, "a chat with only its original path has no branch picker");
+  const unavailable = pickerHooks.render(ChatBranchBar, {
+    ...bar.props,
+    branches: [],
+    activeBranch: null,
+    error: "Something went wrong. Please try again.",
+  });
+  assert.equal(unavailable, null, "a failed branch lookup does not show a banner on a new chat");
   const picker = pickerHooks.render(ChatBranchBar, bar.props);
   const options = elements(picker, (node) => node.type === "DropdownMenuRadioGroup")[0];
   assert.ok(options, "the real picker must expose branch selection");

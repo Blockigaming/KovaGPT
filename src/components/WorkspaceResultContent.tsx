@@ -1,4 +1,4 @@
-import { lazy, type RefObject, type SetStateAction } from "react";
+import { lazy, useLayoutEffect, type RefObject, type SetStateAction } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
 import type { GenerativeWidget } from "@/lib/generative-ui.mjs";
@@ -60,6 +60,25 @@ export function WorkspaceResultContent({
   setInput,
   setResultTab,
 }: WorkspaceResultContentProps) {
+  const fullHeightFile = Boolean(result.file && wideResult);
+  useLayoutEffect(() => {
+    if (!fullHeightFile) return;
+    const workspace = document.getElementById("result-pane")?.parentElement;
+    const main = workspace?.parentElement;
+    if (!workspace || !main) return;
+    const measure = () => {
+      const top = workspace.getBoundingClientRect().top - main.getBoundingClientRect().top;
+      workspace.style.setProperty("--file-header-offset", `${Math.max(0, top)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    observer.observe(main);
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty("--file-header-offset");
+    };
+  }, [fullHeightFile]);
   if (result.file)
     return (
       <FilePreviewPane

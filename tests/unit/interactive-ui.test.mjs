@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   validateInteractiveBlock,
+  evaluateInteractiveCalculation,
   validateFormValues,
   initialFormValues,
   formatSubmission,
@@ -263,4 +264,213 @@ test("response maps normalize named coordinates and reject network and out-of-ra
     validateInteractiveBlock({ ...block, places: [...block.places, ...block.places] }),
     null,
   );
+});
+
+test("inline calculators use bounded numeric operations and reject unsupported tokens", () => {
+  const block = {
+    version: 1,
+    type: "widget",
+    id: "tax",
+    title: "Tax estimator",
+    mode: "calculator",
+    inputs: [{ id: "amount", kind: "number", label: "Amount", default: 80 }],
+    results: [{ label: "Tax", tokens: ["amount", 0.1, "*"], unit: "USD" }],
+  };
+  const normalized = validateInteractiveBlock(block);
+  assert.equal(normalized?.type, "widget");
+  assert.equal(evaluateInteractiveCalculation(normalized.results[0].tokens, { amount: 120 }), 12);
+  assert.equal(evaluateInteractiveCalculation(["amount", 0, "/"], { amount: 120 }), null);
+  for (const tokens of [["amount", "fetch"], ["+"], ["amount", 10], [{ op: "*" }]]) {
+    assert.equal(
+      validateInteractiveBlock({ ...block, results: [{ label: "Example", tokens }] }),
+      null,
+    );
+  }
+});
+
+test("custom graphics accept only bounded geometry and textual data", () => {
+  const graphic = {
+    version: 1,
+    type: "graphic",
+    id: "plot",
+    title: "Contour",
+    width: 600,
+    height: 360,
+    layers: [{ label: "Elevation", marks: [{ kind: "path", d: "M20 30 L60 90", label: "200 m" }] }],
+  };
+  assert.deepEqual(validateInteractiveBlock(graphic), graphic);
+  for (const mark of [
+    { kind: "path", d: "M0,0 <svg>" },
+    { kind: "circle", x: 200_000, y: 0, r: 10 },
+    { kind: "text", x: 1, y: 2, text: "Label", onClick: "fetch()" },
+  ]) {
+    assert.equal(
+      validateInteractiveBlock({ ...graphic, layers: [{ label: "Plot", marks: [mark] }] }),
+      null,
+    );
+  }
+});
+
+test("image-based quizzes and galleries validate image-only sources", () => {
+  const image = { src: "https://images.kovagpt.com/sample.png", alt: "A blue square" };
+  const gallery = {
+    version: 1,
+    type: "gallery",
+    id: "images",
+    title: "Compare samples",
+    mode: "comparison",
+    images: [image, image],
+  };
+  assert.deepEqual(validateInteractiveBlock(gallery), gallery);
+  for (const src of [
+    "https://localhost/item.png",
+    "javascript:alert(1)",
+    "data:image/svg+xml;base64,AAAA",
+    "https://name:password@images.kovagpt.com/sample.png",
+  ]) {
+    assert.equal(
+      validateInteractiveBlock({ ...gallery, images: [image, { ...image, src }] }),
+      null,
+    );
+  }
+  const quiz = {
+    version: 1,
+    type: "quiz",
+    id: "identify",
+    title: "What is shown?",
+    cards: [
+      {
+        front: "Which shows a square?",
+        back: "A has four equal sides.",
+        image,
+        options: [
+          { value: "a", label: "Image A", image },
+          { value: "b", label: "Image B" },
+        ],
+        answer: "a",
+      },
+    ],
+  };
+  assert.deepEqual(validateInteractiveBlock(quiz).cards[0].options[0].image, image);
+});
+
+test("bounded visual programs can update declared state and reject unsupported operations", () => {
+  const program = {
+    version: 1,
+    type: "program",
+    id: "physics",
+    title: "Physics",
+    width: 400,
+    height: 200,
+    variables: [{ id: "position", value: 20 }],
+    inputs: [{ id: "speed", label: "Speed", kind: "slider", min: 1, max: 10, default: 5 }],
+    actions: [{ label: "Advance", updates: { position: ["position", "speed", "+"] } }],
+    marks: [{ kind: "circle", label: "Mass", x: ["position"], y: [100], r: [5] }],
+    results: [{ label: "Position", tokens: ["position"] }],
+    editable: true,
+  };
+  const validated = validateInteractiveBlock(program);
+  assert.equal(validated?.type, "program");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "webgl" })?.renderer, "webgl");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "canvas" })?.renderer, "canvas");
+  assert.equal(validateInteractiveBlock({ ...program, renderer: "script" }), null);
+  assert.equal(
+    evaluateInteractiveCalculation(validated.actions[0].updates.position, {
+      position: 20,
+      speed: 5,
+    }),
+    25,
+  );
+  assert.equal(validateInteractiveBlock({ ...program, script: "fetch('/')" }), null);
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      actions: [{ label: "Set speed", updates: { speed: [5] } }],
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      marks: [{ ...program.marks[0], x: [1, "+"] }],
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      tick: { ms: 1, updates: { position: [5] } },
+    }),
+    null,
+  );
+});
+
+test("visual apps validate scoped pointer input and bounded keyboard bindings", () => {
+  const updates = { x: ["$pointerX"] };
+  const action = { label: "Move", key: "ArrowRight", when: ["x"], updates: { x: ["x", 1, "+"] } };
+  const program = {
+    version: 1,
+    type: "program",
+    id: "marker",
+    title: "Place marker",
+    width: 300,
+    height: 200,
+    variables: [{ id: "x", value: 0 }],
+    inputs: [],
+    actions: [action],
+    marks: [{ kind: "circle", label: "Dot", x: ["x"], y: [120], r: [5], when: ["x"] }],
+    pointer: { label: "Place marker", updates },
+    results: [],
+  };
+  assert.deepEqual(validateInteractiveBlock(program), program);
+  assert.equal(validateInteractiveBlock({ ...program, actions: [{ ...action, updates }] }), null);
+  assert.equal(validateInteractiveBlock({ ...program, actions: [action, action] }), null);
+  assert.equal(
+    validateInteractiveBlock({ ...program, actions: [{ ...action, key: "Escape" }] }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({
+      ...program,
+      pointer: { label: "Place marker", updates: { y: [0] } },
+    }),
+    null,
+  );
+  assert.equal(
+    validateInteractiveBlock({ ...program, marks: [{ ...program.marks[0], when: ["$pointerX"] }] }),
+    null,
+  );
+});
+
+test("dashboard filters share real data and calendar validates dates", () => {
+  const data = [
+    { name: "A", value: 8, group: "Junior" },
+    { name: "B", value: 9, group: "Senior" },
+  ];
+  const dashboard = {
+    version: 1,
+    type: "dashboard",
+    id: "comparison",
+    title: "Comparison",
+    filter: { field: "group", label: "Group" },
+    charts: [
+      { type: "bar", data },
+      { type: "line", data },
+    ],
+  };
+  assert.deepEqual(validateInteractiveBlock(dashboard)?.charts[0].data, data);
+  assert.equal(
+    validateInteractiveBlock({ ...dashboard, filter: { field: "missing", label: "Missing" } }),
+    null,
+  );
+  const calendar = {
+    version: 1,
+    type: "calendar",
+    id: "dates",
+    title: "Dates",
+    date: "2028-02-29",
+    events: [{ date: "2028-02-29", title: "Leap day" }],
+  };
+  assert.equal(validateInteractiveBlock(calendar)?.events[0].title, "Leap day");
+  assert.equal(validateInteractiveBlock({ ...calendar, date: "2027-02-29" }), null);
 });

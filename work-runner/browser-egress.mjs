@@ -85,6 +85,11 @@ const requestHeaders = new Set([
   "sec-fetch-dest",
   "sec-fetch-mode",
   "sec-fetch-site",
+  "access-control-request-method",
+  "access-control-request-headers",
+  "x-csrf-token",
+  "x-xsrf-token",
+  "x-requested-with",
 ]);
 const responseHeaders = new Set([
   "content-type",
@@ -92,6 +97,7 @@ const responseHeaders = new Set([
   "cache-control",
   "set-cookie",
   "location",
+  "cross-origin-opener-policy",
   "access-control-allow-origin",
   "access-control-allow-credentials",
   "access-control-allow-headers",
@@ -104,12 +110,13 @@ const responseHeaders = new Set([
 /** Only this host broker has network. The browser container has --network=none.
  * No ambient credentials, proxy settings, redirects, or connection reuse. */
 export function createBrowserEgress(
-  { origins, assertAuthority, publicWeb = false },
+  { origins, assertAuthority, publicWeb = false, reviewExternalRedirects = false },
   { resolve = lookup, request = httpsRequest } = {},
 ) {
   const allowed = origins.map(browserOrigin);
   if (
     typeof publicWeb !== "boolean" ||
+    typeof reviewExternalRedirects !== "boolean" ||
     (!publicWeb && !allowed.length) ||
     allowed.length > 20 ||
     new Set(allowed).size !== allowed.length
@@ -218,8 +225,14 @@ export function createBrowserEgress(
                 fail();
               safe["set-cookie"] = cookies.join("\n");
             }
+            // Chat may review the destination of a redirect without contacting it.
+            // This flag never expands the request origin allowlist or follows redirects.
             if (response.statusCode >= 300 && response.statusCode < 400 && safe.location)
-              browserDestination(new URL(safe.location, url).href, allowed, publicWeb);
+              browserDestination(
+                new URL(safe.location, url).href,
+                allowed,
+                publicWeb || reviewExternalRedirects,
+              );
             const encoding = response.headers["content-encoding"];
             const decoder =
               encoding === "gzip"

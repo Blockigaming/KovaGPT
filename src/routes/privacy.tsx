@@ -122,6 +122,25 @@ function PrivacyPage() {
             </p>
           </section>
 
+          <section id="enterprise-ai" data-legal-section className="legal-section">
+            <h2>Enterprise workspace AI</h2>
+            <p>
+              KovaGPT sends messages and the workspace material you select to the OpenAI API when
+              you use Enterprise workspace chat. This feature requires a dedicated provider
+              configuration reviewed for exclusion from model training. KovaGPT requests that the
+              API does not save the response as application state. The provider may retain data for
+              abuse monitoring under its applicable terms.
+            </p>
+            <p>
+              Read the provider’s{" "}
+              <a href="https://developers.openai.com/api/docs/guides/your-data">
+                API data controls
+              </a>{" "}
+              for details on training, monitoring, and retention. Other tools have their own
+              processing terms and should be evaluated before you use them for organization data.
+            </p>
+          </section>
+
           <section id="voice" data-legal-section className="legal-section">
             <h2>Voice and drawings</h2>
             <p>

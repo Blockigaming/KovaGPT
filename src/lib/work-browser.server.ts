@@ -12,6 +12,7 @@ import { workUuid } from "@/lib/work-execution-protocol.mjs";
 import { parseBrowserOwnerInput } from "@/lib/work-browser-policy.mjs";
 import { readCloudBrowserRules } from "@/lib/cloud-browser-preferences.server.mjs";
 import { assertCloudBrowserDestination } from "@/lib/cloud-browser-rules.mjs";
+import { readEnterpriseExecutionScope } from "@/lib/enterprise-feature-metering.server";
 
 type Session = {
   id: string;
@@ -74,6 +75,17 @@ type BrowserDatabase = {
 };
 const database = (caller: AuthedCaller) =>
   caller.supabaseAdmin as unknown as SupabaseClient<BrowserDatabase>;
+async function enterpriseBrowserUsage(
+  caller: AuthedCaller,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const { data, error } = await (caller.supabaseAdmin as unknown as SupabaseClient)
+    .rpc(name, args)
+    .abortSignal(AbortSignal.timeout(10000));
+  if (error || data === false || data === null) throw Error("work_enterprise_browser_unconfirmed");
+  return data;
+}
 export async function browserReadiness() {
   const config = workRunnerConfiguration();
   if (!config) return { available: false, origins: [] as string[] };
@@ -114,8 +126,16 @@ export async function browserReadiness() {
   };
 }
 export async function listWorkBrowsers(caller: AuthedCaller, runId: string) {
-  if ((await getCallerTier(caller)) === "free") throw Error("work_browser_paid_plan_required");
   const run = await getWorkExecution(caller, workUuid(runId));
+  if (run.request?.organizationId) {
+    await readEnterpriseExecutionScope({
+      db: caller.supabaseAdmin as unknown as SupabaseClient,
+      actorId: caller.userId,
+      organizationId: run.request.organizationId,
+      feature: "cloudBrowser",
+    });
+  } else if ((await getCallerTier(caller)) === "free")
+    throw Error("work_browser_paid_plan_required");
   const result = await database(caller)
     .from("work_browser_sessions")
     .select("id,run_id,owner_id,sequence,mode,expires_at")
@@ -140,9 +160,11 @@ export async function commandWorkBrowser(
 ) {
   const input = parseBrowserOwnerInput(value);
   if (input.expectedUserId !== caller.userId) throw Error("work_browser_owner_conflict");
-  if (input.operation !== "close" && (await getCallerTier(caller)) === "free")
-    throw Error("work_browser_paid_plan_required");
   const run = await getWorkExecution(caller, input.runId);
+  const enterprise = Boolean(run.request?.organizationId);
+  const billable = enterprise && !["close", "takeover", "release"].includes(input.operation);
+  if (input.operation !== "close" && !enterprise && (await getCallerTier(caller)) === "free")
+    throw Error("work_browser_paid_plan_required");
   if (input.operation !== "close") await createWorkExecutionRepository(caller).authorize(run);
   const config = workRunnerConfiguration();
   if (!config || run.runnerId !== config.id || run.runnerBuild !== config.build)
@@ -159,8 +181,8 @@ export async function commandWorkBrowser(
   }
   const db = database(caller),
     deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
-  const admitted = await db
-    .rpc("admit_work_browser_owner", {
+  const admitted = await (db as unknown as SupabaseClient)
+    .rpc(billable ? "admit_enterprise_work_browser_owner" : "admit_work_browser_owner", {
       p_owner: caller.userId,
       p_run: input.runId,
       p_session: input.sessionId,
@@ -179,33 +201,71 @@ export async function commandWorkBrowser(
   delete (command as Partial<typeof input>).expectedUserId;
   delete (command as Partial<typeof input>).expectedRevision;
   delete (command as Partial<typeof input>).expectedSequence;
-  const result = await browserRunnerCommand(
-    config,
-    {
-      ...command,
-      actor: "owner",
-      ownerId: caller.userId,
-      sequence: admitted.data.sequence,
-      expiresAt: admitted.data.expiresAt,
-    } as BrowserCommand,
-    deadline,
-  );
-  if (
-    result?.sessionId !== input.sessionId ||
-    result.runId !== input.runId ||
-    result.sequence !== admitted.data.sequence
-  )
-    throw Error("work_browser_unconfirmed");
-  const finished = await db
-    .rpc("finish_work_browser_owner", {
-      p_owner: caller.userId,
-      p_run: input.runId,
-      p_session: input.sessionId,
-      p_sequence: admitted.data.sequence,
-    })
-    .abortSignal(deadline);
-  if (finished.error || finished.data !== true) throw Error("work_browser_unconfirmed");
-  return { result, expiresAt: admitted.data.expiresAt };
+  const binding = {
+    p_owner: caller.userId,
+    p_run: input.runId,
+    p_session: input.sessionId,
+    p_sequence: admitted.data.sequence,
+  };
+  let dispatched = false,
+    settlementAttempted = false;
+  try {
+    if (enterprise && input.operation !== "close")
+      await enterpriseBrowserUsage(caller, "check_enterprise_work_browser_owner", binding);
+    if (caller.revalidateSession && !(await caller.revalidateSession()))
+      throw Error("work_browser_owner_unavailable");
+    deadline.throwIfAborted();
+    const started = Date.now();
+    dispatched = true;
+    const result = await browserRunnerCommand(
+      config,
+      {
+        ...command,
+        actor: "owner",
+        ownerId: caller.userId,
+        sequence: admitted.data.sequence,
+        expiresAt: admitted.data.expiresAt,
+      } as BrowserCommand,
+      deadline,
+    );
+    if (
+      result?.sessionId !== input.sessionId ||
+      result.runId !== input.runId ||
+      result.sequence !== admitted.data.sequence
+    )
+      throw Error("work_browser_unconfirmed");
+    if (billable) {
+      settlementAttempted = true;
+      const seconds = Math.max(1, Math.ceil((Date.now() - started) / 1000));
+      await enterpriseBrowserUsage(caller, "finish_enterprise_work_browser_owner", {
+        ...binding,
+        p_seconds: seconds > 30 ? null : seconds,
+      });
+    }
+    const finished = await db
+      .rpc("finish_work_browser_owner", {
+        p_owner: caller.userId,
+        p_run: input.runId,
+        p_session: input.sessionId,
+        p_sequence: admitted.data.sequence,
+      })
+      .abortSignal(deadline);
+    if (finished.error || finished.data !== true) throw Error("work_browser_unconfirmed");
+    if (enterprise && input.operation !== "close") {
+      await createWorkExecutionRepository(caller).authorize(run);
+      await enterpriseBrowserUsage(caller, "check_enterprise_work_browser_owner", binding);
+    }
+    if (caller.revalidateSession && !(await caller.revalidateSession()))
+      throw Error("work_browser_owner_unavailable");
+    return { result, expiresAt: admitted.data.expiresAt };
+  } catch (error) {
+    if (billable && !settlementAttempted)
+      await enterpriseBrowserUsage(caller, "finish_enterprise_work_browser_owner", {
+        ...binding,
+        p_seconds: dispatched ? null : 0,
+      }).catch(() => {});
+    throw error;
+  }
 }
 export async function authorizeWorkBrowser(caller: AuthedCaller, binding: BrowserBinding) {
   const run = await getWorkExecution(caller, binding.runId);
@@ -229,6 +289,25 @@ export async function authorizeWorkBrowser(caller: AuthedCaller, binding: Browse
   }
   if (closing?.data?.operation !== "close" || closing.data.sequence !== binding.sequence)
     await createWorkExecutionRepository(caller).authorize(run);
+  if (
+    run.request?.organizationId &&
+    (closing?.data?.operation !== "close" || closing.data.sequence !== binding.sequence)
+  ) {
+    if (binding.actor === "owner")
+      await enterpriseBrowserUsage(caller, "check_enterprise_work_browser_owner", {
+        p_owner: caller.userId,
+        p_run: binding.runId,
+        p_session: binding.sessionId,
+        p_sequence: binding.sequence,
+      });
+    else
+      await readEnterpriseExecutionScope({
+        db: caller.supabaseAdmin as unknown as SupabaseClient,
+        actorId: caller.userId,
+        organizationId: run.request.organizationId,
+        feature: "cloudBrowser",
+      });
+  }
   const configuration = workRunnerConfiguration();
   if (!configuration) throw Error("work_browser_unavailable");
   const result = await database(caller)

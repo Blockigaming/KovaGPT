@@ -603,8 +603,55 @@ body .prose-chat .kova-table-scroll:focus-visible {
 .kova-response-output .kova-copy-label-stack {
   display: none;
 }
-.kova-response-output .kova-code-tools button {
-  border: 0;
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
+  --kova-code-action-size: 36px;
+  --kova-code-icon-size: 18px;
+  gap: 6px;
+  padding-inline-end: 8px;
+  flex-wrap: nowrap;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-output-header {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-output-header > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--kova-code-action-size);
+  height: var(--kova-code-action-size);
+  min-width: var(--kova-code-action-size);
+  min-height: var(--kova-code-action-size);
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.kova-response-output[data-output-kind="code"]
+  .kova-response-copy-panel
+  > button:is(:hover, [aria-pressed="true"]) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.kova-response-output[data-output-kind="code"] .kova-response-copy-panel > button > svg {
+  width: var(--kova-code-icon-size);
+  height: var(--kova-code-icon-size);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
+    --kova-code-action-size: 44px;
+    --kova-code-icon-size: 16px;
+    gap: 4px;
+    padding-inline-end: 4px;
+  }
+  .kova-response-output[data-output-kind="code"] .kova-response-output-header {
+    padding-inline: 8px 2px;
+  }
 }
 .kova-response-copy-error {
   border-top: 0;
@@ -617,5 +664,39 @@ body .prose-chat .kova-table-scroll:focus-visible {
   .kova-response-download-button {
     padding-inline: 4px;
     font-size: 12px;
+  }
+}
+
+body:has(
+    :is([data-kova-response-image-view], .kova-preview-mobile-image[data-attachment-preview="full"])
+  )
+  [data-slot="dialog-overlay"] {
+  backdrop-filter: blur(12px);
+}
+
+.prose-chat
+  :is([data-widget-mode], .kova-interactive, [data-interactive-program])
+  input[type="range"] {
+  accent-color: var(--kova-message-accent, #3b82f6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-kova-motion="reduced"]) .prose-chat :is([role="slider"], input[type="range"]) {
+    transition: filter 160ms ease;
+  }
+  .prose-chat :is([role="slider"], input[type="range"]):active {
+    filter: brightness(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-kova-motion="reduced"]) [data-interactive-program] svg :is(circle, rect) {
+    transition:
+      cx 120ms ease-out,
+      cy 120ms ease-out,
+      r 120ms ease-out,
+      x 120ms ease-out,
+      y 120ms ease-out,
+      width 120ms ease-out,
+      height 120ms ease-out;
   }
 }

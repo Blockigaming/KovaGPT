@@ -1,3 +1,4 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
@@ -100,6 +101,7 @@ function fixture({
   disabled = false,
   acceptance = null,
   prompt = "Say hello.",
+  timezone,
   now = Date.now,
   tokenLimit = 10_000,
   connectedModel = null,
@@ -414,6 +416,7 @@ function fixture({
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
       chatId,
+      ...(timezone ? { timezone } : {}),
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -431,7 +434,15 @@ function fixture({
     post: async (override) => {
       const selected = override ?? request;
       applicationBody = await selected.clone().text();
-      return context.module.exports.Route.server.handlers.POST({ request: selected });
+      // Nitro exposes a Request proxy. Field access works, while passing the proxy
+      // to the native Request constructor fails its private-state brand check.
+      const ingress = new Proxy(selected, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      return context.module.exports.Route.server.handlers.POST({ request: ingress });
     },
     calls,
     hostedBodies,
@@ -706,10 +717,11 @@ function composer(f) {
     activeIdRef: ref(null),
     abortRef: ref(null),
     inFlightTargetRef: ref(null),
-    retryActionEpochRef: ref(new Map()),
     // Current mounted Home callback also owns the next-message/quota recovery
     // scope. Keep these fixture state bindings in step with its real closure.
     ...nextPromptHelpers,
+    ...conversationLimits,
+    getMode: (mode) => ({ reasoning: mode === "instant" ? undefined : "high" }),
     nextPromptScopeRef: ref({
       principal: ownerId,
       conversationId: f.chatId,
@@ -722,7 +734,6 @@ function composer(f) {
     quotaRejectedDraftsRef: ref([]),
     composerDraftRef: ref({ text: "", attachments: [], tool: null }),
     composerRevisionRef: ref(0),
-    retryableFailedResponsesRef: ref(new Set()),
     stopComposerVoiceRequestRef: ref(no),
     updateNextPrompt: (value) => {
       context.nextPromptRef.current = value;
@@ -779,10 +790,8 @@ function composer(f) {
       },
     },
     chatRequestMessages: (prior, user) => [...prior, user],
-    createMemorySourceUpdater: () => no,
     normalizeResponseSources: () => [],
     safeLocale: () => "en-US",
-    goalForRequest: () => undefined,
     tier: "free",
     personalityToInstruction: () => "",
     loadPersonality: no,
@@ -790,8 +799,6 @@ function composer(f) {
     consumeChatSse,
     chatResponseError,
     cloudBrowserErrorKind,
-    chatBrowserDestination,
-    CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
     withResponsePresentation,
     AbortController,
     DOMException,
@@ -800,6 +807,10 @@ function composer(f) {
     require: (name) => {
       assert.equal(name, "@/lib/chat-summary-snapshot.mjs");
       return {
+        createMemorySourceUpdater: () => no,
+        goalForRequest: () => undefined,
+        chatBrowserDestination,
+        CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
         withResponsePresentation,
         chatResponseError,
         cloudBrowserErrorKind,
@@ -881,7 +892,7 @@ for (const mode of ["provider-error", "headers-timeout"]) {
     assert.equal(ui.items[0].messages[1].generationStatus, "failed");
     assert.equal(ui.httpCalls, 1);
     assert.equal(ui.retryTimers.length, 0);
-    assert.equal(ui.errors.length, 1);
+    assert.equal(ui.errors.length, 0);
   });
 }
 
@@ -903,7 +914,7 @@ test("actual composer cancellation clears loading and aborts downstream provider
   assert.equal(ui.retryTimers.length, 0);
 });
 
-test("partial provider failure retains visible output, exits loading and requires explicit Retry", async () => {
+test("partial provider failure retains visible output, exits loading without replay", async () => {
   const f = fixture(),
     ui = composer(f);
   const sending = ui.send();
@@ -983,6 +994,23 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   await response.text();
   assert.equal(f.finalizations[0].status, "completed");
 });
+test("an unspecified clock question supplies the user's local time and zone", async () => {
+  const f = fixture({
+    prompt: "What time is it?",
+    timezone: "Asia/Tokyo",
+    now: () => Date.parse("2026-12-01T16:30:00Z"),
+  });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  const payload = JSON.stringify(f.providerBody);
+  assert.match(
+    payload,
+    /Current local date and time: Wednesday, December 2, 2026 at 1:30:00 AM GMT\+9 \(Asia\/Tokyo\)/,
+  );
+  f.finish();
+  await response.text();
+});
+
 test("ordinary text turns include contextual suggestions when budget permits", async () => {
   const f = fixture({ prompt: "Explain the causes and consequences of urbanization." });
   const response = await f.post();

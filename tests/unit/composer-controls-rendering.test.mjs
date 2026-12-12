@@ -11,6 +11,7 @@ import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import * as localAttachments from "../../src/lib/composer-local-attachments.mjs";
 
 const nativeRequire = createRequire(import.meta.url);
@@ -97,6 +98,7 @@ vm.runInNewContext(output, {
     if (id === "@/components/HelpSupportForm") return { HelpSupportForm: empty };
     if (id === "@/lib/document-extraction/pdf-metadata.mjs") return pdfMetadata;
     if (id === "@/components/ComposerPdfPages") return { ComposerPdfPages: empty };
+    if (id === "@/lib/conversation-limits.mjs") return conversationLimits;
     if (id === "@/lib/composer-local-attachments.mjs") return localAttachments;
     if (id === "@/lib/composer-keyboard-inset.mjs") return keyboardInset;
     if (id === "@/lib/kova-native") return kovaNative;
@@ -334,6 +336,24 @@ test("the primary composer action switches from Voice to Send without changing i
     assert.ok(stop);
     assert.doesNotMatch(stop, /\bhidden=""/);
     assert.doesNotMatch(streaming, /data-testid="send-button"/);
+  }
+});
+
+test("a full conversation shows the notice and disables both primary actions", () => {
+  for (const viewport of [desktopLayout, phoneLayout]) {
+    const html = render(
+      { value: "Keep this draft", onConversationLimitNewChat: () => {}, onVoiceSubmit: () => {} },
+      signedInAccount,
+      viewport,
+    );
+    assert.match(html, /reached the maximum length for this conversation/);
+    assert.match(html, />New chat<\/button>/);
+    for (const id of ["voice-button", "send-button"]) {
+      const button = html.match(new RegExp('<button[^>]*data-testid="' + id + '"[^>]*>'))?.[0];
+      assert.ok(button);
+      assert.match(button, /\bdisabled=""/);
+      assert.doesNotMatch(button, /\bhidden=""/);
+    }
   }
 });
 

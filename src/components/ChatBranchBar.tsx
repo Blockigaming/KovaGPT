@@ -62,7 +62,8 @@ export function ChatBranchBar({
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (!loading && !error && branches.length === 0) return null;
+  const hasBranchChoices = branches.length > 1;
+  if (!hasBranchChoices) return null;
 
   const label = activeBranch
     ? branchName(

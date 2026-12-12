@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 
-test("callback effect replay cancels the first start before consuming one-use credentials", async () => {
+async function verifyCallbackReplay(explicitRedirect) {
   const timers = new Map(),
     calls = [],
     redirects = [];
   let counter = 0;
+  let remembered = "/enterprise-sales?proposal=fixture";
   const f = reactFixture("src/routes/~oauth.callback.tsx", (e) => e.Route.component, {
     globals: {
       AbortController,
@@ -28,14 +29,16 @@ test("callback effect replay cancels the first start before consuming one-use cr
       "@/components/NovaLogo": { NovaLogo: "logo" },
       "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
       "@/lib/oauth-session": {
-        getCallbackPostAuthRedirect: () => "/settings",
+        getCallbackPostAuthRedirect: () => explicitRedirect,
+        peekPostAuthRedirect: () => remembered,
         completeOAuthSessionFromUrl: async (_source, signal) => {
           signal.throwIfAborted();
           calls.push("exchange");
+          remembered = "/"; // Account cleanup removes transitional storage after sign-in.
           return { user: { id: "owner" } };
         },
         clearOAuthResponseFromUrl: () => calls.push("scrub"),
-        getSafePostAuthRedirect: (value) => value,
+        getSafePostAuthRedirect: (value) => value ?? remembered,
       },
     },
   });
@@ -50,9 +53,17 @@ test("callback effect replay cancels the first start before consuming one-use cr
   }
   await f.flush();
   assert.deepEqual(calls, ["exchange", "scrub"]);
-  assert.deepEqual(redirects, ["/settings"]);
+  assert.deepEqual(redirects, [explicitRedirect ?? "/enterprise-sales?proposal=fixture"]);
   f.unmount();
   assert.equal(timers.size, 0);
+}
+
+test("OAuth effect replay preserves a stored proposal after account cleanup", async () => {
+  await verifyCallbackReplay(null);
+});
+
+test("OAuth effect replay gives the explicit callback destination priority", async () => {
+  await verifyCallbackReplay("/settings");
 });
 
 function dialogFixture({ mode = "dual", github = true, rejected = false, inline = false } = {}) {

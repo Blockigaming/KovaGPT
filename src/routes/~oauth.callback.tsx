@@ -7,6 +7,7 @@ import {
   completeOAuthSessionFromUrl,
   getCallbackPostAuthRedirect,
   getSafePostAuthRedirect,
+  peekPostAuthRedirect,
 } from "@/lib/oauth-session";
 
 export const Route = createFileRoute("/~oauth/callback")({
@@ -26,6 +27,8 @@ function OAuthCallbackPage() {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    // Publishing the authenticated session can clear transitional browser storage.
+    const callbackRedirect = getCallbackPostAuthRedirect() ?? peekPostAuthRedirect();
     const revealTransition = window.setTimeout(() => {
       if (!cancelled) setShowTransition(true);
     }, TRANSITION_REVEAL_DELAY_MS);
@@ -39,7 +42,6 @@ function OAuthCallbackPage() {
 
     async function finishSignIn() {
       try {
-        const callbackRedirect = getCallbackPostAuthRedirect();
         const session = await completeOAuthSessionFromUrl("callback route", controller.signal);
         if (cancelled) return;
 

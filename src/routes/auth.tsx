@@ -904,13 +904,23 @@ function AuthPage() {
             </div>
 
             {!isSignUp ? (
-              <button
-                type="button"
-                onClick={() => setForgotOpen(true)}
-                className="inline-flex min-h-11 w-fit items-center rounded-lg px-1 text-sm font-medium text-foreground underline underline-offset-2"
-              >
-                Forgot password?
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="inline-flex min-h-11 w-fit items-center rounded-lg px-1 text-sm font-medium text-foreground underline underline-offset-2"
+                >
+                  Forgot password?
+                </button>
+                {authMode !== "kova" ? (
+                  <a
+                    href="/enterprise-sso"
+                    className="inline-flex min-h-11 items-center rounded-md px-1 text-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    Sign in with Enterprise SSO
+                  </a>
+                ) : null}
+              </div>
             ) : null}
 
             <Button

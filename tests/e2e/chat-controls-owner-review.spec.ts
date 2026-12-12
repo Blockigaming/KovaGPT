@@ -390,5 +390,91 @@ test("transient history failures retry quietly without a reconnect banner", asyn
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Retry chat sync", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toHaveCount(0);
+});
+
+test("browser handoff reopens the same leased session and explicitly ends it", async ({ page }) => {
+  await coreFixture(page, "dark");
+  const controls: { path: string; kind: string }[] = [];
+  await page.route("**/api/browser/preview/*", async (route) => {
+    const kind =
+      route.request().method() === "POST" ? route.request().postDataJSON().kind : "preview";
+    controls.push({ path: new URL(route.request().url()).pathname, kind });
+    if (kind === "release") return route.fulfill({ status: 204 });
+    return route.fulfill({
+      json: {
+        frame: {
+          id: "00000000-0000-4000-8000-000000000003",
+          width: 800,
+          height: 600,
+          jpeg: "",
+          sleeping: true,
+        },
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    let uses = 0;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : input;
+      if (new URL(url, window.location.href).pathname !== "/api/chat") return original(input, init);
+      const expired = ++uses > 1;
+      const expiresAt = Date.now() + (expired ? -180_000 : 180_000);
+      const sessionId = `00000000-0000-4000-8000-00000000000${uses}`;
+      const frame = (delta: object) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+      return Promise.resolve(
+        new Response(
+          frame({
+            kind: "activity",
+            activity_id: sessionId,
+            tool: "browser_interact",
+            label: "Opened example.com",
+            status: expired ? "done" : "running",
+            browser: {
+              sessionId,
+              observedAt: expiresAt - 300_000,
+              expiresAt,
+              hostname: "example.com",
+              previewPath: `/api/browser/preview/${sessionId}`,
+              requiresSignIn: true,
+              url: "https://example.com/login?device_code=private",
+              tabCount: 1,
+            },
+          }) +
+            frame({ content: "The site requests sign-in." }) +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+      );
+    };
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await composer.fill("Open the site in Cloud Browser.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+
+  const active = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
+  await expect(active.getByRole("button", { name: "Take control" })).toBeVisible();
+  await expect(active.getByRole("link")).toHaveCount(0);
+  const panel = page.getByRole("dialog", { name: "Cloud browser" });
+  const takeControl = active.getByRole("button", { name: "Take control" });
+  await takeControl.click();
+  await expect(panel.getByText("Computer is sleeping")).toBeVisible();
+  await panel.getByRole("button", { name: "Close browser workspace" }).click();
+  await expect(panel).toBeHidden();
+  await takeControl.click();
+  await expect(panel.getByText("Computer is sleeping")).toBeVisible();
+  expect(controls.map(({ kind }) => kind)).toEqual(["takeover", "takeover"]);
+  expect(new Set(controls.map(({ path }) => path)).size).toBe(1);
+  await panel.getByRole("button", { name: "End browser session" }).click();
+  await expect.poll(() => controls.at(-1)?.kind).toBe("release");
+
+  await composer.fill("Open it again.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const expired = page.getByRole("article", { name: "KovaGPT response", exact: true }).last();
+  await expect(expired.getByText(/Cloud Browser session has ended/)).toBeVisible();
+  await expect(expired.getByRole("button", { name: "Take control" })).toHaveCount(0);
+  await expect(expired.getByRole("link")).toHaveCount(0);
 });

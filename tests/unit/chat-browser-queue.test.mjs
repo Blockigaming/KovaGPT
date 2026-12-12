@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { privateBrowserInput } from "../../src/lib/chat-browser-network.ts";
 import {
   browserActivityIsFresh,
   normalizeBrowserActivity,
@@ -24,11 +25,20 @@ test("only explicit browse requests with one public HTTPS link get a browser des
     chatBrowserDestination("Open (https://en.wikipedia.org/wiki/Chromium).")?.hostname,
     "en.wikipedia.org",
   );
+  assert.equal(
+    chatBrowserDestination("Open en.wikipedia.org/wiki/Chromium in Cloud Browser")?.pathname,
+    "/wiki/Chromium",
+  );
+  assert.equal(chatBrowserDestination("example.com")?.href, "https://example.com/");
   for (const input of [
     "http://example.com",
     "https://127.0.0.1",
     "https://name:pass@example.com",
     "https://example.com and https://example.org",
+    "Open https://example.com and example.org in Cloud Browser",
+    "Open ftp://example.com in Cloud Browser",
+    "Open account@example.com in Cloud Browser",
+    "How does example.com look?",
   ]) {
     assert.equal(chatBrowserDestination(input), null);
   }
@@ -39,6 +49,11 @@ test("browser activity carries a 15-minute idle expiry without changing legacy m
   const legacy = { sessionId: "test-session", tabCount: 1, observedAt };
   const current = normalizeBrowserActivity({ ...legacy, expiresAt: observedAt + 900000 });
   assert.equal(browserActivityIsFresh(current, observedAt + 899999), true);
+  assert.equal(normalizeBrowserActivity({ ...legacy, requiresSignIn: true }).requiresSignIn, true);
+  assert.equal(
+    normalizeBrowserActivity({ ...legacy, requiresSignIn: "true" }).requiresSignIn,
+    undefined,
+  );
   assert.equal(browserActivityIsFresh(current, observedAt + 900000), false);
   assert.equal(
     browserActivityIsFresh(normalizeBrowserActivity(legacy), observedAt + 300001),
@@ -224,4 +239,72 @@ test("chat reserves model usage before automating the browser, and manual openin
   assert.doesNotMatch(manual, /acquireGeneration|enforceDailyMessageQuota|chatCompletions/);
   assert.match(browser, /await openChatBrowser\(input, true\)/);
   assert.match(browser, /\.rpc\("claim_browserbase_slot_with_quota"/);
+});
+
+test("initial authentication handoff exits before page evidence or a retained preview", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("const authenticationFields =");
+  const end = source.indexOf("const content = await page", start);
+  assert.ok(start >= 0 && end > start);
+  const handoff = source.slice(start, end);
+  assert.match(privateBrowserInput, /one-time-code/);
+  assert.match(source, /\? \[page\.mainFrame\(\), embedded\.frame\]\s*:\s*\[page\.mainFrame\(\)\]/);
+  assert.match(
+    source,
+    /mask: controlledIdentityDocuments\(\)\.map\(\(document\) =>\s*document\.locator\(privateBrowserInput\)\.filter\(\{ visible: true \}\)/,
+  );
+  assert.match(
+    source,
+    /for \(const document of controlledIdentityDocuments\(\)\) \{\s*const focused = document\.locator\(privateBrowserInput\)\.and\(document\.locator\(":focus"\)\)/,
+  );
+  assert.match(handoff, /if \(requiresSignIn\)/);
+  assert.match(handoff, /return \{[\s\S]*requiresSignIn: true/);
+  assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
+});
+
+test("every chat browser request uses the private broker and scripts stop before evidence is shared", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  // Request admission, credentials, redirects and egress are exercised by
+  // chat-browser-network.test and the real Chromium authentication fixture.
+  // This check protects their registration at the production entry point.
+  assert.match(source, /context\.route\(\s*"\*\*\/\*",\s*createChatBrowserNetwork\(/);
+  assert.match(source, /context\.addInitScript\(restrictChatBrowserTransports\)/);
+  assert.match(source, /authorizeDestination: async \(destination\)/);
+  assert.match(source, /assertCloudBrowserDestination\(rules, destination\)/);
+  assert.match(source, /await sealChatBrowserNetwork\(/);
+  assert.match(source, /current.identity.approve\(action.redirectId, page\)/);
+  const resume = source.slice(source.indexOf("async function resumeLocalChatBrowser("));
+  assert.ok(
+    resume.indexOf("current.controls.abort()") < resume.indexOf("evaluate(visibleBrowserPageText"),
+  );
+  assert.ok(
+    resume.indexOf("setChatBrowserScripts(tab.page, false)") <
+      resume.indexOf("evaluate(visibleBrowserPageText"),
+  );
+});
+
+test("browser resumption shares evidence through authenticated generation, not browser previews", async () => {
+  const chat = await readFile(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  const server = await readFile(
+    new URL("../../src/lib/chat-browser.server.ts", import.meta.url),
+    "utf8",
+  );
+  const route = await readFile(
+    new URL("../../src/routes/api/browser/preview/$sessionId.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(
+    chat.indexOf("acquireGeneration({") < chat.indexOf("return readChatBrowserResumePage("),
+  );
+  assert.match(server, /live.descriptor.chatId !== chatId/);
+  assert.match(server, /current.takeover = false;\s*current.controls.abort\(\)/);
+  assert.doesNotMatch(route, /readChatBrowserResumePage|parseCloudBrowserRelayAction/);
 });

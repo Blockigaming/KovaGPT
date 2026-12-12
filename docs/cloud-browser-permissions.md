@@ -29,3 +29,31 @@ The browser image must include interactions.mjs alongside driver.mjs and worker.
 This source is not evidence of production activation. Deploy and qualify the web application and compatible Work runner, verify the actual signed readiness, configure the intended browsing scope, then exercise real navigation, account isolation, sign-in, revocation and cancellation. Native isolation acceptance must continue to pass on the actual digest-pinned browser image under `runsc`. No host-browser or hosted-provider fallback is introduced.
 
 Downloads, device permission prompts and persistent logins remain unsupported. Sign-in handoff currently detects visible password fields; sign-in flows without one may need manual takeover. GET popups and website dialogs are supported by the compatible browser image; blank-first, POST and delayed background popup flows are denied. OAuth and websites requiring unsupported network features may still fail. Public HTTPS mode cannot guarantee compatibility with every website or bypass anti-bot controls.
+
+## Chat native sign-in windows
+
+The Chat workspace can use an isolated Linux Chromium process when its host sets
+`KOVA_CHAT_BROWSER_ISOLATED_CHROMIUM_PATH` to an absolute Chromium executable path.
+The host must provide `/usr/bin/unshare` and allow unprivileged user and network
+namespaces. The browser has no direct network. The application retains the pinned
+HTTP relay, and local sessions use the existing admission queue with a capacity
+of one. An isolation startup failure ends the request.
+
+The isolated workspace can hold one reviewed OIDC or SAML sign-in popup for owner
+approval. Popup requests receive a local waiting document until approval. The
+approved window stays in the same browser context and can send a callback to its
+original tab. The regular Browserbase workspace continues to use same-tab sign-in.
+
+The isolated workspace can also review one direct identity-provider frame in the
+original Chat page. Approval binds the actual frame and the initial provider URL.
+The relay applies the provider’s framing restrictions and grants no access to
+other frames. The original page can make credentialed CORS requests to this
+reviewed provider while the authentication document is active, subject to the
+provider's response headers. Requests from unrelated origins and cross-origin
+transmission while private input is pending are blocked.
+
+The isolated workspace can hold a direct Cloudflare Turnstile challenge frame
+for owner review. The public Turnstile loader is fetched without cookies or
+credential headers. The approved frame presents its controls to the owner and
+the website validates the resulting token. Cross-origin credentialed requests
+from the original page cannot use the challenge-frame approval.

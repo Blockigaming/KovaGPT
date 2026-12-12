@@ -22,7 +22,7 @@ export function ResponsePattern({ block }: { block: PatternBlock }) {
   }[block.pattern];
 
   return (
-    <figure className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <figure className="my-3 min-w-0">
       <figcaption id={id} className="text-base font-semibold">
         {block.title}
       </figcaption>

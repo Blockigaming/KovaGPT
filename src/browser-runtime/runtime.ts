@@ -49,6 +49,17 @@ export class BrowserRuntime {
   async createTab(sessionId: string, ownerId: string, url?: string) {
     const session = this.sessions.get(sessionId, ownerId);
     const page = await session.context.newPage();
+    return this.attachTab(sessionId, ownerId, page, url);
+  }
+
+  async attachTab(sessionId: string, ownerId: string, page: Page, url?: string) {
+    const session = this.sessions.get(sessionId, ownerId);
+    if (
+      page.context() !== session.context ||
+      page.isClosed() ||
+      [...session.tabs.values()].some((tab) => tab.page === page)
+    )
+      throw runtimeError("invalid_page", "The browser page is unavailable");
     const id = randomUUID();
     const descriptor: TabDescriptor = {
       id,
@@ -70,7 +81,7 @@ export class BrowserRuntime {
     const session = this.sessions.get(sessionId, ownerId);
     const tab = this.tab(session, tabId);
     session.tabs.delete(tabId);
-    await tab.page.close();
+    if (!tab.page.isClosed()) await tab.page.close();
     if (session.descriptor.activeTabId === tabId) {
       const next = session.tabs.values().next().value as { descriptor: TabDescriptor } | undefined;
       session.descriptor.activeTabId = next?.descriptor.id;

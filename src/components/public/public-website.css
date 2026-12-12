@@ -162,6 +162,15 @@
   font-size: 12px;
   margin: 12px 0 0;
 }
+/* Keep the Enterprise SSO link readable against the public sign-in surface. */
+.public-auth-switch a {
+  text-decoration: underline;
+  color: #ededed;
+  padding: 6px 3px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+}
 /* The toggle sits inside a sentence. It stays a real 44px touch target, but
    negative block margins keep it from stretching the text line, so selecting
    the sentence highlights one line instead of a 44px band. The rounded hover

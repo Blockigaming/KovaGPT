@@ -1,3 +1,4 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
@@ -83,6 +84,7 @@ globalThis.setSelectedTool = ${arrow("setSelectedTool")};
 globalThis.startLifetime = () => () => undefined;`);
 const sendFixtureFactory = vm.runInNewContext(`(${fixtureSource})`, {
   helpers,
+  conversationLimits,
   completedChatReply,
   extractResponseFollowups,
   chatRequestHeaders,

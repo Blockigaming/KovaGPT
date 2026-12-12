@@ -87,6 +87,7 @@ function OutputsIcon() {
 function downloadOutput(output: ConversationOutput) {
   if (
     output.kind === "office" ||
+    output.kind === "file" ||
     output.kind === "library" ||
     (output.kind === "image" && !output.source)
   )
@@ -750,19 +751,24 @@ export function ConversationHeaderActions({
               className="min-h-11"
               disabled={downloading || (selectedOutput.kind === "image" && !selectedOutput.source)}
               onClick={async () => {
-                if (selectedOutput.kind !== "office") {
+                if (selectedOutput.kind !== "office" && selectedOutput.kind !== "file") {
                   downloadOutput(selectedOutput);
                   return;
                 }
                 setDownloadError(false);
                 setDownloading(true);
                 try {
-                  const { downloadDocument } = await import("@/lib/writing-export/export");
-                  await downloadDocument(
-                    selectedOutput.format,
-                    selectedOutput.name,
-                    selectedOutput.content,
-                  );
+                  if (selectedOutput.kind === "file") {
+                    const { downloadResponseFile } = await import("@/lib/response-file-actions");
+                    await downloadResponseFile(selectedOutput.file);
+                  } else {
+                    const { downloadDocument } = await import("@/lib/writing-export/export");
+                    await downloadDocument(
+                      selectedOutput.format,
+                      selectedOutput.name,
+                      selectedOutput.content,
+                    );
+                  }
                 } catch {
                   setDownloadError(true);
                 } finally {

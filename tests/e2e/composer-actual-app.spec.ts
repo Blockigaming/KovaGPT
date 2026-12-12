@@ -245,7 +245,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByLabel("Remove Keep.txt", { exact: true })).toBeVisible();
     if (page.viewportSize()!.height <= 500) {
       // Routine account reconnection stays silent, including compact landscape.
-      await expect(page.getByText("Retry chat sync", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Sync now", { exact: true })).toHaveCount(0);
       await expect
         .poll(async () => {
           const dock = await page.locator(".spec400-composer-dock").boundingBox();
@@ -456,11 +456,36 @@ test("authenticated send reaches the actual request path and reports provider fa
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toBeEnabled();
   await input.fill("Review this authenticated draft");
+  await page.evaluate(() => {
+    const isOriginal = (node: Node): boolean => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() === "Original";
+      if (!(node instanceof Element)) return false;
+      if (
+        node.matches(
+          'img[alt="Original"], [aria-label="Original"], [aria-label^="Chat branch: Original."]',
+        )
+      )
+        return true;
+      if (node.textContent?.trim() === "Original") return true;
+      return Array.from(node.childNodes).some(isOriginal);
+    };
+    const observer = new MutationObserver((mutations) => {
+      if (
+        mutations.some(({ addedNodes, target, type }) =>
+          type === "childList" ? Array.from(addedNodes).some(isOriginal) : isOriginal(target),
+        )
+      ) {
+        document.documentElement.dataset.originalChatFlash = "true";
+      }
+    });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  });
   await page.getByTestId("send-button").click();
   await expect.poll(() => requests).toBe(1);
-  await expect(
-    page.getByText(/Provider unavailable|AI provider had a hiccup/).first(),
-  ).toBeVisible();
+  await expect(page.getByText(/KovaGPT couldn't finish this response/)).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-original-chat-flash");
+  await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry response", exact: true })).toHaveCount(0);
 });
 
 test("voice stays disconnected while typing, attachments and Stop retain their contracts", async ({

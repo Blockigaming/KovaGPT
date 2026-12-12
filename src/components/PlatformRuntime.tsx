@@ -36,20 +36,13 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
-    const unsubscribe = platformEvents.subscribe((event) => {
+    // Analytics batches send on their timer while the current document runs.
+    // Starting a server-function fetch during pagehide races browser teardown.
+    return platformEvents.subscribe((event) => {
       void import("@/lib/operational-analytics").then((module) =>
         module.queueOperationalEvent(event),
       );
     });
-    const flush = () => {
-      void import("@/lib/operational-analytics").then((module) => module.flushOperationalEvents());
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      unsubscribe();
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
   }, []);
   return (
     <>

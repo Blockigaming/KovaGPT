@@ -166,7 +166,10 @@ test("sidebar colors and bounded drawer width come from one shared owner without
       rule.selector.includes(".kova-sidebar[data-kova-core-sidebar]") &&
       property(rule, "--sidebar-row-height"),
   );
-  assert.equal(property(desktop, "background"), "var(--sidebar)");
+  assert.equal(
+    property(desktop, "background"),
+    "var(--kova-sidebar-custom-background, var(--assistant-canvas, var(--background)))",
+  );
   assert.equal(property(desktop, "--sidebar-row-height"), "36px");
   const mobile = sharedRules.find(
     (rule) =>
@@ -177,15 +180,15 @@ test("sidebar colors and bounded drawer width come from one shared owner without
   assert.equal(property(mobile, "--kova-sidebar-drawer-width"), "min(86vw, 360px)");
   assert.equal(property(mobile, "min-width"), "0");
   assert.equal(property(mobile, "max-width"), "calc(100vw - 24px)");
-  // Round the sidebar panel's outer edge while keeping its viewport edge square.
-  assert.equal(property(mobile, "border-radius"), "0 24px 24px 0");
+  assert.equal(property(mobile, "border-radius"), "0");
   const desktopFrame = sharedRules.find(
     (rule) =>
       rule.parent.type === "root" &&
       rule.selector === ".kova-sidebar[data-kova-core-sidebar]" &&
       property(rule, "border-radius"),
   );
-  assert.equal(property(desktopFrame, "border-radius"), "0 20px 20px 0");
+  assert.equal(property(desktopFrame, "border-radius"), "0");
+  assert.match(property(desktopFrame, "border-inline-end"), /^1px solid color-mix/);
   assert.equal(tokens.get("--kova-sidebar-width"), "260px");
   assert.equal(tokens.get("--kova-sidebar-rail-width"), "60px");
   assert.equal(tokens.get("--kova-sidebar-drawer-width"), "260px");

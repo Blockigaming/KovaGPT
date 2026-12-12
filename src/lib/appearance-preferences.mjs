@@ -4,6 +4,7 @@ export const APPEARANCE_DEFAULTS = Object.freeze({
   interfaceSize: 100,
   settingsNavigationWidth: 280,
   interfaceAccent: "",
+  interfaceAccentSecondary: "",
   interfaceColors: {},
   interfaceFont: "system",
   mode: "dark",
@@ -48,6 +49,9 @@ export function appearanceValues(settings) {
     interfaceAccent: /^#[0-9a-f]{6}$/i.test(settings.interfaceAccent ?? "")
       ? settings.interfaceAccent
       : "",
+    interfaceAccentSecondary: /^#[0-9a-f]{6}$/i.test(settings.interfaceAccentSecondary ?? "")
+      ? settings.interfaceAccentSecondary
+      : "",
     mode: ["dark", "light", "system"].includes(settings.mode) ? settings.mode : "dark",
     readingSize: [16, 18, 20].includes(settings.readingSize) ? settings.readingSize : 16,
     readingWidth: [680, 760, 900].includes(settings.readingWidth) ? settings.readingWidth : 760,
@@ -65,11 +69,35 @@ function luminance(color) {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 
-export function readableTextColor(background, foreground) {
-  if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return foreground;
+function contrastRatio(background, foreground) {
   const surface = luminance(background) + 0.05;
   const text = luminance(foreground) + 0.05;
-  if (Math.max(surface, text) / Math.min(surface, text) >= 4.5) return foreground;
+  return Math.max(surface, text) / Math.min(surface, text);
+}
+
+function readableAccent(background, accent) {
+  if (contrastRatio(background, accent) >= 4.5) return accent;
+  const target = readableTextColor(background, "#ffffff") === "#ffffff" ? 255 : 0;
+  const channels = [1, 3, 5].map((offset) => parseInt(accent.slice(offset, offset + 2), 16));
+  for (let step = 1; step <= 20; step++) {
+    const color =
+      "#" +
+      channels
+        .map((value) =>
+          Math.round(value + ((target - value) * step) / 20)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
+    if (contrastRatio(background, color) >= 4.5) return color;
+  }
+  return target ? "#ffffff" : "#000000";
+}
+
+export function readableTextColor(background, foreground) {
+  if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return foreground;
+  if (contrastRatio(background, foreground) >= 4.5) return foreground;
+  const surface = luminance(background) + 0.05;
   return surface / 0.05 >= 1.05 / surface ? "#000000" : "#ffffff";
 }
 
@@ -130,11 +158,33 @@ export function applyReadingPreferences(root, settings) {
       root.style.setProperty(`--${key}`, values.interfaceColors[key]);
     else root.style.removeProperty(`--${key}`);
   }
+  if (values.interfaceColors.sidebar)
+    root.style.setProperty("--kova-sidebar-custom-background", values.interfaceColors.sidebar);
+  else root.style.removeProperty("--kova-sidebar-custom-background");
+  if (values.interfaceAccentSecondary)
+    root.style.setProperty("--kova-message-accent-secondary", values.interfaceAccentSecondary);
+  else root.style.removeProperty("--kova-message-accent-secondary");
   root.style.setProperty("--kova-interface-scale", String(values.interfaceSize / 100));
   root.style.setProperty("--kova-settings-navigation-width", `${values.settingsNavigationWidth}px`);
   for (const token of ["--primary", "--ring", "--kova-message-accent"]) {
     if (values.interfaceAccent) root.style.setProperty(token, values.interfaceAccent);
     else root.style.removeProperty(token);
+  }
+  for (const [mode, surface] of [
+    ["light", "#ffffff"],
+    ["dark", "#191919"],
+    ["phone-dark", "#111111"],
+  ]) {
+    const token = `--kova-reading-accent-${mode}`;
+    if (values.interfaceAccent || values.interfaceColors.background) {
+      root.style.setProperty(
+        token,
+        readableAccent(
+          values.interfaceColors.background ?? surface,
+          values.interfaceAccent || (mode === "light" ? "#245eaf" : "#7cc4ff"),
+        ),
+      );
+    } else root.style.removeProperty(token);
   }
   if (values.interfaceAccent) {
     root.style.setProperty(

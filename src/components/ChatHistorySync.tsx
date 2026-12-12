@@ -15,6 +15,7 @@ import {
   notifyChatHistoryChanged,
   type ChatHistoryView,
 } from "@/lib/chat-history-bridge";
+import { presentAfterTranscriptPress } from "@/lib/chat-history-notice-press";
 import { loadSettings } from "@/lib/use-nova-settings";
 import {
   configureMemoryWrites,
@@ -64,6 +65,7 @@ const EMPTY: ChatHistoryPresentation = {
   conflicts: [],
 };
 let current = EMPTY;
+let displayed = EMPTY;
 const listeners = new Set<() => void>();
 type HistoryControls = Pick<
   ReturnType<typeof createChatHistoryController>,
@@ -78,7 +80,10 @@ const subscribe = (listener: () => void) => {
 };
 const publish = (value: ChatHistoryStatus) => {
   current = chatHistoryPresentation(current, value);
-  for (const listener of listeners) listener();
+  presentAfterTranscriptPress(() => {
+    displayed = current;
+    for (const listener of listeners) listener();
+  });
 };
 
 export function ChatHistorySyncRuntime() {
@@ -435,26 +440,23 @@ export function ChatHistorySyncStatus() {
   const { user } = useUser();
   const state = useSyncExternalStore(
     subscribe,
-    () => current,
+    () => displayed,
     () => EMPTY,
   );
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    setBusy(false);
-  }, [user?.id]);
+  useEffect(() => setBusy(false), [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
   if (!user || state.ownerId !== user.id) return null;
   const labels: Record<string, string> = {
     local: "Earlier chat history remains on this device",
-    blocked: "Some chat changes could not sync. Check available storage and retry.",
+    blocked: "Chat history is available on this device. Account sync is paused.",
     conflict: "Chat versions need your choice before syncing.",
     connecting: "Connecting chat history…",
     saving_device: "Saving chat on this device…",
     syncing: "Synchronizing chat history…",
     pending: "Chat changes are waiting to sync",
     saved: "Chat history is up to date",
-    auth_required:
-      "Your session needs verification before chat sync can resume. Sign in again, then retry.",
+    auth_required: "Sign in again to resume syncing chat history to your account.",
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
@@ -571,7 +573,7 @@ export function ChatHistorySyncStatus() {
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent" />
             )}
           </span>
-          Retry chat sync
+          Sync now
         </Button>
       )}
       {state.conflicts.slice(0, 10).map((conflict) => (

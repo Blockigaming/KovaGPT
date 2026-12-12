@@ -179,12 +179,29 @@ test("email entry uses the existing auth route and does not submit a real accoun
   page,
 }, testInfo) => {
   const evidence = evidenceDirectory(testInfo.project.name);
-  await page.goto("/login?return_to=%2Fpricing%3Fplan%3Dplus_monthly");
-  await page
-    .getByRole("textbox", { name: "Email address", exact: true })
-    .fill("public-preview@example.invalid");
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => {
+    releaseScripts = resolve;
+  });
+  await page.route("**/assets/*.js", async (route) => {
+    await scriptsReady;
+    await route.continue();
+  });
+  const email = page.getByRole("textbox", { name: "Email address", exact: true });
+  const submit = page.getByRole("button", { name: "Continue with email", exact: true });
+  try {
+    await page.goto("/login?return_to=%2Fpricing%3Fplan%3Dplus_monthly", {
+      waitUntil: "commit",
+    });
+    const serverEmail = page.locator("#public-sign-in-email");
+    await expect(serverEmail).toBeDisabled();
+    await expect(serverEmail.locator("..").locator("button[type=submit]")).toBeDisabled();
+  } finally {
+    releaseScripts();
+  }
+  await email.fill("public-preview@example.invalid");
   await page.screenshot({ path: `${evidence}/authentication.png` });
-  await page.getByRole("button", { name: "Continue with email", exact: true }).click();
+  await submit.click();
   await expect(page).toHaveURL(/\/auth\?email=public-preview%40example\.invalid/);
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });

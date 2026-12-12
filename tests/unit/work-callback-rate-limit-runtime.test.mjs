@@ -48,6 +48,10 @@ function fixture(kind, outcome = "allowed") {
       "@/lib/work-execution-protocol.mjs": protocol,
       "@/lib/work-execution-database.server": { workExecutionDatabase: () => database },
       "@/lib/work-execution-driver.server": {},
+      "@/lib/enterprise-work-feature.server": {
+        projectEnterpriseWorkFeature: () =>
+          assert.fail("The readiness probe must not request Enterprise feature admission"),
+      },
       "@/lib/work-browser.server": {
         authorizeWorkBrowser: async () => {
           protectedReads++;
@@ -157,6 +161,10 @@ for (const [outcome, status] of [
         "@/lib/bounded-json.server.mjs": {},
         "@/agents/execution.server": {},
         "@/lib/kova-work-submission.mjs": {},
+        "@/lib/enterprise-durable.server": {
+          readEnterpriseWorkScope: () =>
+            assert.fail("Personal readiness must not read an Enterprise scope"),
+        },
         "@/lib/work-execution.server": {
           workExecutionReadiness: async () => {
             protectedReads++;

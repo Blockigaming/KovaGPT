@@ -4,6 +4,7 @@ export type AppearancePreferences = {
   interfaceSize: number;
   settingsNavigationWidth: number;
   interfaceAccent: string;
+  interfaceAccentSecondary: string;
   mode: "dark" | "light" | "system";
   readingSize: 16 | 18 | 20;
   readingWidth: 680 | 760 | 900;

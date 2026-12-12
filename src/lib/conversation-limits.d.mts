@@ -1,7 +1,17 @@
-export const CONVERSATION_MESSAGE_LIMITS: Readonly<{ free: number; plus: number; pro: number }>;
-export function conversationMessageLimit(tier: string | null | undefined): number;
-export function conversationLimitReached(
+export const CONVERSATION_TOKEN_LIMITS: Readonly<
+  Record<"free" | "plus" | "pro", Readonly<{ instant: number; reasoning: number }>>
+>;
+export const CONVERSATION_LIMIT_MESSAGE: string;
+export function conversationTextTokens(text: string): number;
+export function conversationTokens(messages: readonly { content: string }[]): number;
+export function conversationTokenLimit(tier: string | null | undefined, reasoning: boolean): number;
+export function conversationSendLimitMessage(
+  messages: readonly { content: string }[],
+  draft: string,
   tier: string | null | undefined,
-  messageCount: number,
-): boolean;
-export function conversationLimitMessage(tier: string | null | undefined): string;
+  reasoning: boolean,
+): string | null;
+export function conversationHistoryForSend<Message extends { id: string }>(
+  conversation: { id: string; messages: Message[] } | undefined,
+  edit: { conversationId: string; messageId: string } | null,
+): Message[];
