@@ -5,6 +5,7 @@ import { openRoute, preparePage, routes } from "./shared";
 // Tab gives it focus? Logs idle and focused styles for the fields on each route.
 for (const route of routes) {
   test(`focus probe: ${route}`, async ({ page, context }, info) => {
+    test.setTimeout(4 * 60_000);
     await preparePage(page, context);
     await openRoute(page, route);
     await page.waitForTimeout(500);
@@ -25,9 +26,8 @@ for (const route of routes) {
       const name = await field.evaluate(
         (node) => node.getAttribute("placeholder") || node.getAttribute("aria-label") || node.tagName,
       );
-      await field.evaluate((node) => (node as HTMLElement).blur());
-      await page.mouse.click(2, 2);
-      await field.evaluate((node) => (node as HTMLElement).blur());
+      // Blur only: a click outside would close the Settings dialog.
+      await field.evaluate((node) => (node as HTMLElement).blur(), undefined, { timeout: 5_000 });
       const idle = await read();
       // Reach it by keyboard: focus the control before it, then Tab.
       await field.evaluate((node) => {

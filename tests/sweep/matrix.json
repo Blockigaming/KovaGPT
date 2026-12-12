@@ -1,66 +1,35 @@
 [
 {
-"label": "settle probe Pixel 7",
-"scope": "workspace",
-"engine": "chromium",
-"size": "device",
-"shard": 0,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts",
-"devices": "Pixel 7"
-},
-{
-"label": "settle probe Pixel 7",
-"scope": "workspace",
-"engine": "chromium",
-"size": "device",
-"shard": 1,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts",
-"devices": "Pixel 7"
-},
-{
-"label": "settle probe iPhone 15",
-"scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"shard": 0,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts",
-"devices": "iPhone 15"
-},
-{
-"label": "settle probe iPhone 15",
-"scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"shard": 1,
-"shards": 2,
-"theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts",
-"devices": "iPhone 15"
-},
-{
-"label": "settle probe Firefox desktop",
+"label": "settings focus probe firefox dark",
 "scope": "workspace",
 "engine": "firefox",
 "size": "1440",
 "shard": 0,
-"shards": 2,
+"shards": 1,
 "theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
+"spec": "tests/sweep/focus-probe.spec.ts"
 },
 {
-"label": "settle probe Firefox desktop",
+"label": "settings focus probe webkit dark",
 "scope": "workspace",
-"engine": "firefox",
+"engine": "webkit",
 "size": "1440",
-"shard": 1,
-"shards": 2,
+"shard": 0,
+"shards": 1,
 "theme": "dark",
-"spec": "tests/sweep/settle-probe.spec.ts"
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
+"spec": "tests/sweep/focus-probe.spec.ts"
+},
+{
+"label": "settings focus probe chromium dark",
+"scope": "workspace",
+"engine": "chromium",
+"size": "1440",
+"shard": 0,
+"shards": 1,
+"theme": "dark",
+"only": "/?settings=profile,/?settings=appearance,/?settings=responses,/?settings=notifications,/?settings=connections,/?settings=cloud-browser,/?settings=privacy,/?settings=usage,/?settings=billing,/?settings=memory,/?settings=security,/?settings=storage,/?settings=shortcuts,/?settings=email,/?settings=parental,/?settings=report,/?settings=help,/?settings=about,/?settings=location,/?settings=family",
+"spec": "tests/sweep/focus-probe.spec.ts"
 }
 ]
