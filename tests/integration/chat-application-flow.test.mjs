@@ -286,10 +286,7 @@ function fixture({
         assert.equal(init.redirect, "error");
         const body = JSON.parse(init.body);
         hostedBodies.push(body);
-        assert.equal(
-          body.model,
-          hostedFreeMode ? "gpt-6-luna" : HOSTED_MODEL_MAP[connectedModel],
-        );
+        assert.equal(body.model, hostedFreeMode ? "gpt-6-luna" : HOSTED_MODEL_MAP[connectedModel]);
         const hasToolOutput = body.input.some((item) => item.type === "function_call_output");
         const usage = {
           input_tokens: 130,

@@ -222,9 +222,7 @@ test("chat deletion has a five second Undo window and never writes a Trash copy"
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
-test("activity shows only populated sections and recorded browser sessions", async ({
-  page,
-}) => {
+test("activity shows only populated sections and recorded browser sessions", async ({ page }) => {
   await coreFixture(page, "dark", "free", {
     preserveStorageOnReload: true,
     savedMessages: [

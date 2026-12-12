@@ -512,7 +512,7 @@ export function ChatInput({
       const anchor = composerAnchorRef.current?.getBoundingClientRect();
       if (!anchor) return new DOMRect();
       const viewportWidth = document.documentElement.clientWidth;
-      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 32));
+      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
       return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
     },
   });
@@ -2715,9 +2715,7 @@ export function ChatInput({
                   }
                 }}
               >
-                <PopoverAnchor
-                  virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef}
-                />
+                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef} />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}

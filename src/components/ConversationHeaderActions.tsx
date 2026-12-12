@@ -354,7 +354,9 @@ export function ConversationHeaderActions({
         </section>
       ) : null}
       <section
-        className={generatedOutputs.length ? "kova-activity-inventory" : "kova-activity-empty-actions"}
+        className={
+          generatedOutputs.length ? "kova-activity-inventory" : "kova-activity-empty-actions"
+        }
         aria-label={generatedOutputs.length ? "Outputs" : undefined}
       >
         {renderMenu({
