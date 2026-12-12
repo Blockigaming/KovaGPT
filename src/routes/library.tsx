@@ -1913,7 +1913,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-source-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent data-library-filter-menu>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">All sources</SelectItem>
                           <SelectItem value="upload">Uploads</SelectItem>
                           <SelectItem value="chat">Chat</SelectItem>
@@ -1929,7 +1929,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-date-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent data-library-filter-menu>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">Any time</SelectItem>
                           <SelectItem value="7">Last 7 days</SelectItem>
                           <SelectItem value="30">Last 30 days</SelectItem>

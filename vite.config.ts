@@ -77,7 +77,14 @@ export default defineConfig(({ mode }) => {
           serverDir: "dist/server",
           publicDir: "dist/client",
         },
-        ...(useNodeBrowserPreview ? {} : { cloudflare: { nodeCompat: true, deployConfig: true } }),
+        ...(useNodeBrowserPreview
+          ? {
+              // Keep Apple's Node verification library intact and trace it into
+              // the standalone server. Re-bundling its crypto dependency graph
+              // exhausts build memory without changing verification behavior.
+              traceDeps: ["@apple/app-store-server-library"],
+            }
+          : { cloudflare: { nodeCompat: true, deployConfig: true } }),
       }),
       react(),
     ],

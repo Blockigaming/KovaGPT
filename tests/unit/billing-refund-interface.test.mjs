@@ -5,7 +5,7 @@ import { reactFixture, text } from "../helpers/kova-react-fixture.mjs";
 import { formatDisplayDateTime } from "../../src/lib/time-format.ts";
 
 const settings = readFileSync("src/components/SettingsDialog.tsx", "utf8");
-const expression = settings.match(/\{(subSummary\.cancelAtPeriodEnd[\s\S]*?)\}\n\s*<\/div>/)?.[1];
+const expression = settings.match(/\{(subSummary\.managedByApple[\s\S]*?)\}\n\s*<\/div>/)?.[1];
 assert.ok(expression, "Billing period note is present");
 const evaluatePeriodNote = new Function(
   "subSummary",
@@ -39,6 +39,20 @@ for (const timeFormat of ["system", "12-hour", "24-hour"]) {
       `Renews on ${date}.`,
     );
   });
+  for (const trialing of [false, true]) {
+    for (const cancelAtPeriodEnd of [false, true]) {
+      test(`Apple access boundary does not assume renewal when trialing=${trialing}, cancelAtPeriodEnd=${cancelAtPeriodEnd}, timeFormat=${timeFormat}`, () => {
+        const result = periodNote({
+          currentPeriodEnd,
+          managedByApple: true,
+          trialing,
+          cancelAtPeriodEnd,
+        });
+        assert.equal(result, `Access through ${date}. Renewal settings are managed by Apple.`);
+        assert.doesNotMatch(result, /billing starts|Renews on|Trial ends|Cancels on/);
+      });
+    }
+  }
 }
 
 test("Refund uses the explicit legal article while retaining policy text and destinations", async () => {

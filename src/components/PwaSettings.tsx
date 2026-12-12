@@ -23,6 +23,13 @@ import {
   clearAndroidTaskPush,
   enableAndroidTaskPush,
 } from "@/lib/pwa/android-device";
+import {
+  APPLE_TASK_PUSH_CHANGED,
+  appleTaskPushEnabled,
+  appleNotificationPermission,
+  clearAppleTaskPush,
+  enableAppleTaskPush,
+} from "@/lib/pwa/apple-device";
 import { nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
 type Status = {
   ready: boolean;
@@ -62,10 +69,81 @@ export function PwaSettings({ ownerId }: { ownerId: string | null }) {
         {platform === "android" && ownerId && (
           <AndroidTaskNotificationSettings key={ownerId} ownerId={ownerId} />
         )}
+        {platform === "ios" && ownerId && (
+          <AppleTaskNotificationSettings key={ownerId} ownerId={ownerId} />
+        )}
       </section>
     );
   }
   return <DeviceSettings key={ownerId ?? "signed-out"} ownerId={ownerId} />;
+}
+function AppleTaskNotificationSettings({ ownerId }: { ownerId: string }) {
+  const [enabled, setEnabled] = useState(() => appleTaskPushEnabled(ownerId));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const refresh = () => {
+      void appleNotificationPermission()
+        .then((permission) => {
+          if (mounted.current)
+            setEnabled(appleTaskPushEnabled(ownerId) && permission === "granted");
+        })
+        .catch(() => {});
+    };
+    const reset = (event: Event) => {
+      if (!isPrincipalBrowserStorageClearedEvent(event, ownerId)) return;
+      pending.current?.abort();
+      setEnabled(false);
+    };
+    refresh();
+    window.addEventListener(APPLE_TASK_PUSH_CHANGED, refresh);
+    window.addEventListener("kova-native-foreground", refresh);
+    window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    return () => {
+      mounted.current = false;
+      pending.current?.abort();
+      window.removeEventListener(APPLE_TASK_PUSH_CHANGED, refresh);
+      window.removeEventListener("kova-native-foreground", refresh);
+      window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    };
+  }, [ownerId]);
+  async function change() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      if (enabled) await clearAppleTaskPush(ownerId);
+      else await enableAppleTaskPush(ownerId, controller.signal);
+      if (mounted.current && !controller.signal.aborted) setEnabled(appleTaskPushEnabled(ownerId));
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted)
+        setError(error instanceof Error ? error.message : "Could not change task notifications.");
+    } finally {
+      if (pending.current === controller) pending.current = null;
+      if (mounted.current) setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" disabled={busy} onClick={() => void change()}>
+        {enabled ? "Disable task notifications" : "Enable task notifications"}
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Get notified when a scheduled task has an update. Notification previews keep your task
+        content private.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 function AndroidTaskNotificationSettings({ ownerId }: { ownerId: string }) {
   const [enabled, setEnabled] = useState(() => androidTaskPushEnabled(ownerId));

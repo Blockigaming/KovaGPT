@@ -192,7 +192,17 @@ test("core chat surfaces use shared workspace primitives", () => {
   assert.doesNotMatch(home, /<NovaLogo/);
   assert.match(publicSite, /<PublicShell>/);
   assert.doesNotMatch(publicSite, /<NovaLogo/);
-  assert.match(openingTag(publicShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  const publicShellStart = publicShell.indexOf("export function PublicShell(");
+  assert.ok(publicShellStart > 0, "the public header and platform shell have separate owners");
+  const publicHeader = publicShell.slice(0, publicShellStart);
+  const platformShell = publicShell.slice(publicShellStart);
+  assert.match(openingTag(publicHeader, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(openingTag(platformShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(
+    platformShell,
+    /if \(isIOSApp\) \{\s*return \([\s\S]*?<NovaLogo decorative className="h-6 w-6" \/>\s*Back to KovaGPT[\s\S]*?\n\s*\);\s*\}\s*return \(/,
+    "the iOS return header is exclusive with the full public shell",
+  );
   const footerLogo = openingTag(publicFooter, "NovaLogo", /decorative/);
   assert.match(footerLogo, /\bmark\b/);
   assert.match(footerLogo, /className="h-6 w-6"/);

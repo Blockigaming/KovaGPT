@@ -97,7 +97,9 @@ test("public website navigation leaves the legacy catalog unloaded and missing p
     .click();
   await expect(page).toHaveURL(/\/features$/u);
   await expect(page).toHaveTitle("Explore KovaGPT | KovaGPT");
-  await expect(page.getByRole("heading", { name: "Explore KovaGPT", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Features", exact: true }),
+  ).toBeVisible();
   expect(catalogRequests).toEqual([]);
 
   const missing = await page.goto("/azure-missing-public-page", { waitUntil: "domcontentloaded" });

@@ -32,6 +32,7 @@ async function choose(page: Page, control: Locator, option: string) {
   // Settle viewport scroll controls before click calculates a stable pointer target.
   await item.scrollIntoViewIfNeeded();
   await item.click();
+  await expect(popup).toHaveCount(0);
   await expect(control).toContainText(option);
 }
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleIcon } from "@/components/auth/GoogleIcon";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
@@ -33,6 +34,7 @@ import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-red
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 import { BREACHED_PASSWORD_MESSAGE } from "@/lib/breached-password.mjs";
 import { checkPasswordAgainstBreaches } from "@/lib/breached-password-client";
+import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 type AuthSearch = {
   email?: string;
@@ -125,7 +127,22 @@ function AuthPage() {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const nativeOAuthRequest = useRef<AbortController | null>(null);
   const initialFocusDone = useRef(false);
+  useEffect(
+    () => () => {
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      if (request) {
+        request.abort();
+        submittingRef.current = false;
+        setLoading(false);
+        setGoogleLoading(null);
+        setGithubLoading(false);
+      }
+    },
+    [email, search.email, search.mode, forgotOpen, magicSent],
+  );
   useEffect(() => {
     if (!isLoaded || initialFocusDone.current) return;
     let frame = 0;
@@ -232,6 +249,9 @@ function AuthPage() {
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      request?.abort();
       submittingRef.current = false;
       setLoading(false);
       setGoogleLoading(null);
@@ -397,9 +417,21 @@ function AuthPage() {
     if (githubLoading || hasMfaChallenge || magicSent) return;
     if (!(existing ? existingGoogleAvailable : googleAvailable) || !guard()) return;
     setGoogleLoading(existing ? "existing" : "google");
+    const request =
+      (existing || !useKovaAuth) && usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
     let redirecting = false;
     try {
       if (existing) {
+        if (request) {
+          rememberPostAuthRedirect();
+          const result = await startNativeHostedOAuth("google", request.signal);
+          if (current() && result.status === "signed-in")
+            window.location.replace(getSafePostAuthRedirect());
+          return;
+        }
         const context = await resolveLegacyAuthContext();
         context.assertCurrent();
         const { data, error } = await context.auth.signInWithOAuth({
@@ -414,14 +446,23 @@ function AuthPage() {
         const result = await startGoogleOAuth(
           useKovaAuth,
           useKovaAuth ? peekPostAuthRedirect() : undefined,
+          request?.signal,
         );
+        if (!current()) return;
+        if ("nativeResult" in result && result.nativeResult) {
+          if (result.nativeResult === "signed-in")
+            window.location.replace(getSafePostAuthRedirect());
+          return;
+        }
         if (!result.redirected) throw new Error("google_redirect_missing");
         redirecting = true;
       }
-    } catch {
-      showAuthError("Google sign in could not start. Please try again.");
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
         setGoogleLoading(null);
         release();
       }
@@ -431,9 +472,22 @@ function AuthPage() {
   const submitGitHub = async () => {
     if (submittingRef.current || loading || githubLoading || !githubAvailable || hasMfaChallenge)
       return;
+    submittingRef.current = true;
     clearAuthError();
     setGithubLoading(true);
+    const request = usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+    let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("github", request.signal);
+        if (current() && result.status === "signed-in")
+          window.location.replace(getSafePostAuthRedirect());
+        return;
+      }
       // Hosted GitHub authority is supported only while hosted auth is enabled.
       // Never exchange GitHub connector credentials or forge a Kova-owned session.
       const context = await resolveLegacyAuthContext();
@@ -450,9 +504,16 @@ function AuthPage() {
       if (error || !data?.url) throw new Error("github_login_unavailable");
       const destination = validateHostedGitHubLoginRedirect(data.url, SUPABASE_BROWSER_CONFIG.url);
       window.location.assign(destination);
-    } catch {
-      showAuthError("GitHub sign in could not start. Please try again.");
-      setGithubLoading(false);
+      redirecting = true;
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("GitHub sign in could not start. Please try again.");
+    } finally {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
+        setGithubLoading(false);
+        release();
+      }
     }
   };
 
@@ -561,6 +622,14 @@ function AuthPage() {
           ) : null}
         </div>
 
+        {!hasMfaChallenge && !magicSent && (
+          <AppleSignInButton
+            disabled={loading || githubLoading}
+            onStart={guard}
+            onEnd={release}
+            className="mb-3"
+          />
+        )}
         {!hasMfaChallenge && !magicSent && hasAlternativeSignIn && (
           <div className="mb-6 grid gap-3">
             {googleAvailable && (

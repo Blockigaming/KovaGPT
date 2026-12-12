@@ -29,7 +29,28 @@ test("auth cleanup is principal-exact and covers every sign-out path", () => {
     /if \(disposition\.kind === "terminal"\) \{[\s\S]*?const cleanupIds = \[[\s\S]*?candidate\.user\.id,[\s\S]*?clearBrowserStateFor\(\.\.\.cleanupIds\);[\s\S]*?await auth\.signOut\(\)[\s\S]*?if \(!current\(\)\) return;[\s\S]*?purgeOwnerlessStateFor\(null\)/,
   );
   assert.match(clerkSource, /if \(!candidate\) \{[\s\S]*?clearBrowserStateFor/);
-  assert.match(clerkSource, /onCancel=\{\(\) => void signOut\(\)\}/);
+  const mfaCancellation = sourceSection(
+    "onCancel={() => {",
+    "\n      />",
+    clerkSource.indexOf("<MfaChallengeDialog", legacyProviderStart),
+  );
+  assert.match(
+    mfaCancellation,
+    /const pending = pendingMfaSessionRef\.current;\s*if \(\s*pending &&\s*pending\.user\.id === pendingMfaSession\?\.user\.id &&\s*pending\.access_token === pendingMfaSession\.access_token/,
+  );
+  assert.match(
+    mfaCancellation,
+    /const stillPending = \(\) =>\s*pendingMfaSessionRef\.current\?\.user\.id === pending\.user\.id &&\s*pendingMfaSessionRef\.current\.access_token === pending\.access_token/,
+  );
+  assert.match(
+    mfaCancellation,
+    /const context = await resolveLegacyAuthContext\(\);\s*if \(!stillPending\(\)\) return;\s*const removed = await cancelLegacyAuthMfa\(context, \{\s*ownerId: pending\.user\.id,\s*access_token: pending\.access_token,\s*\}\);/,
+  );
+  assert.match(
+    mfaCancellation,
+    /if \(!removed && stillPending\(\)\) \{\s*const result = await context\.auth\.getSession\(\);\s*context\.assertCurrent\(\);\s*if \(result\.error\) throw result\.error;\s*if \(stillPending\(\)\) void acceptSession\(result\.data\.session\);/,
+  );
+  assert.doesNotMatch(mfaCancellation, /\bsignOut\s*\(/);
   assert.match(
     clerkSource,
     /const browserStorageUserId = browserStorageUserIdRef\.current;[\s\S]*?clearBrowserStateFor\(browserStorageUserId, pendingValidationUserId\)/,

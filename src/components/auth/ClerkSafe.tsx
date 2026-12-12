@@ -31,6 +31,8 @@ import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import {
   getSupabaseClientConfigStatus,
   getLegacyAuthValidationClient,
+  resolveLegacyAuthContext,
+  cancelLegacyAuthMfa,
   signOutLegacySupabaseSession,
   supabase,
 } from "@/integrations/supabase/client";
@@ -386,6 +388,11 @@ function KovaClerkProvider({
   }, []);
 
   const signOut = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      await import("@/lib/pwa/apple-device")
+        .then(({ clearAppleTaskPush }) => clearAppleTaskPush(session?.user.id ?? null))
+        .catch(() => undefined);
+    }
     if (typeof window !== "undefined" && "kovaNative" in window) {
       await import("@/lib/pwa/android-device")
         .then(({ clearAndroidTaskPush }) => clearAndroidTaskPush(session?.user.id ?? null))
@@ -505,6 +512,8 @@ function SupabaseClerkProvider({
   const authorityUnresolved = authorityPending || legacyValidationRequired;
   const [session, setSession] = useState<Session | null>(null);
   const [pendingMfaSession, setPendingMfaSession] = useState<Session | null>(null);
+  const pendingMfaSessionRef = useRef<Session | null>(null);
+  pendingMfaSessionRef.current = pendingMfaSession;
   const [isLoaded, setIsLoaded] = useState(false);
   const [authIssue, setAuthIssue] = useState<AuthIssue>(null);
   const [dialog, setDialog] = useState<AuthDialogState>({
@@ -919,6 +928,11 @@ function SupabaseClerkProvider({
     // sessions" remains a separate, explicit security action.
     const browserStorageUserId = browserStorageUserIdRef.current;
     const pendingValidationUserId = pendingValidationUserIdRef.current;
+    if (typeof window !== "undefined") {
+      await import("@/lib/pwa/apple-device")
+        .then(({ clearAppleTaskPush }) => clearAppleTaskPush(browserStorageUserId ?? null))
+        .catch(() => undefined);
+    }
     if (typeof window !== "undefined" && "kovaNative" in window) {
       await import("@/lib/pwa/android-device")
         .then(({ clearAndroidTaskPush }) => clearAndroidTaskPush(browserStorageUserId ?? null))
@@ -1005,9 +1019,54 @@ function SupabaseClerkProvider({
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
       />
       <MfaChallengeDialog
+        key={pendingMfaSession?.user.id ?? "no-mfa-owner"}
         open={Boolean(pendingMfaSession) && !authorityUnresolved}
-        onVerified={(verifiedSession) => void acceptSession(verifiedSession)}
-        onCancel={() => void signOut()}
+        session={pendingMfaSession}
+        onVerified={(verifiedSession) => {
+          const pending = pendingMfaSessionRef.current;
+          if (
+            pending &&
+            pending.user.id === verifiedSession.user.id &&
+            pending.access_token === pendingMfaSession?.access_token
+          )
+            void acceptSession(verifiedSession);
+        }}
+        onCancel={() => {
+          const pending = pendingMfaSessionRef.current;
+          if (
+            pending &&
+            pending.user.id === pendingMfaSession?.user.id &&
+            pending.access_token === pendingMfaSession.access_token
+          ) {
+            const stillPending = () =>
+              pendingMfaSessionRef.current?.user.id === pending.user.id &&
+              pendingMfaSessionRef.current.access_token === pending.access_token;
+            void (async () => {
+              try {
+                const context = await resolveLegacyAuthContext();
+                if (!stillPending()) return;
+                const removed = await cancelLegacyAuthMfa(context, {
+                  ownerId: pending.user.id,
+                  access_token: pending.access_token,
+                });
+                // The normal hosted listener owns cleanup after exact removal.
+                // If authority already changed, hydrate that current session
+                // instead of signing it out through an old dialog callback.
+                if (!removed && stillPending()) {
+                  const result = await context.auth.getSession();
+                  context.assertCurrent();
+                  if (result.error) throw result.error;
+                  if (stillPending()) void acceptSession(result.data.session);
+                }
+              } catch {
+                if (!stillPending()) return;
+                setPendingMfaSession(null);
+                setAuthIssue("temporarily_unavailable");
+                setIsLoaded(false);
+              }
+            })();
+          }
+        }}
       />
     </Ctx.Provider>
   );
