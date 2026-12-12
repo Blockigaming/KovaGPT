@@ -11,8 +11,8 @@ import { readResponseBytesBounded } from "../endpoint-reliability.mjs";
 export { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
 export const FREE_CHAT_MODELS = Object.freeze({
-  instant: Object.freeze({ foundation: "gpt-5-mini", label: "Argon 4.6 mini", effort: "low" }),
-  thinking: Object.freeze({ foundation: "gpt-5", label: "Argon 4.5", effort: "medium" }),
+  instant: Object.freeze({ foundation: "gpt-6-luna", label: "Argon 4.6 mini", effort: "low" }),
+  thinking: Object.freeze({ foundation: "gpt-6-luna", label: "Argon 4.5", effort: "medium" }),
 });
 export const HOSTED_CHAT_URL = "https://api.openai.com/v1/responses";
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
