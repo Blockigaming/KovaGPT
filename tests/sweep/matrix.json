@@ -1,6 +1,6 @@
 [
 {
-"label": "iPad Pro Settings diag light 0",
+"label": "dropdown timing iPad Pro light 0",
 "scope": "workspace",
 "engine": "webkit",
 "size": "device",
@@ -8,10 +8,10 @@
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=appearance,/?settings=responses"
+"spec": "tests/sweep/position-timing.spec.ts"
 },
 {
-"label": "iPad Pro Settings diag light 1",
+"label": "dropdown timing iPad Pro light 1",
 "scope": "workspace",
 "engine": "webkit",
 "size": "device",
@@ -19,32 +19,10 @@
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=appearance,/?settings=responses"
+"spec": "tests/sweep/position-timing.spec.ts"
 },
 {
-"label": "iPad Pro Settings diag light 2",
-"scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11 landscape,iPad Pro 11",
-"shard": 0,
-"shards": 1,
-"theme": "light",
-"only": "/?settings=appearance,/?settings=responses"
-},
-{
-"label": "iPad Pro Settings diag light 3",
-"scope": "workspace",
-"engine": "webkit",
-"size": "device",
-"devices": "iPad Pro 11 landscape,iPad Pro 11",
-"shard": 0,
-"shards": 1,
-"theme": "light",
-"only": "/?settings=appearance,/?settings=responses"
-},
-{
-"label": "iPad Pro Settings diag dark 0",
+"label": "dropdown timing iPad Pro dark 0",
 "scope": "workspace",
 "engine": "webkit",
 "size": "device",
@@ -52,10 +30,10 @@
 "shard": 0,
 "shards": 1,
 "theme": "dark",
-"only": "/?settings=appearance,/?settings=responses"
+"spec": "tests/sweep/position-timing.spec.ts"
 },
 {
-"label": "iPad Pro Settings diag dark 1",
+"label": "dropdown timing iPad Pro dark 1",
 "scope": "workspace",
 "engine": "webkit",
 "size": "device",
@@ -63,17 +41,27 @@
 "shard": 0,
 "shards": 1,
 "theme": "dark",
-"only": "/?settings=appearance,/?settings=responses"
+"spec": "tests/sweep/position-timing.spec.ts"
 },
 {
-"label": "iPhone Settings diag light",
+"label": "dropdown timing desktop Safari light",
 "scope": "workspace",
 "engine": "webkit",
-"size": "device",
-"devices": "iPhone 15,iPad Mini",
+"size": "1440",
 "shard": 0,
 "shards": 1,
 "theme": "light",
-"only": "/?settings=appearance,/?settings=responses"
+"spec": "tests/sweep/position-timing.spec.ts"
+},
+{
+"label": "dropdown timing Galaxy Tab light",
+"scope": "workspace",
+"engine": "chromium",
+"size": "device",
+"devices": "Galaxy Tab S4 landscape",
+"shard": 0,
+"shards": 1,
+"theme": "light",
+"spec": "tests/sweep/position-timing.spec.ts"
 }
 ]
