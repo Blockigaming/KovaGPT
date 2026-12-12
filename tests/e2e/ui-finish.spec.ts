@@ -559,6 +559,20 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
 });
 
+test("searchable pickers fit a phone turned sideways", async ({ page }) => {
+  // 734 by 343 is an iPhone 15 in landscape: the list shrinks to the screen.
+  await page.setViewportSize({ width: 734, height: 343 });
+  await fixture(page, "dark", true);
+  await page.goto("/help");
+  await waitForKovaHydration(page);
+  await page.locator("#support-topic").click();
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  await expect(list).toBeVisible();
+  const box = await list.boundingBox();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
+});
+
 test("Library search and guided help use rounded, usable fields", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.goto("/library");

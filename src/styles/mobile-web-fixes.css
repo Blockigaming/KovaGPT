@@ -248,6 +248,24 @@
     }
   }
 
+  /* On a short screen (a phone turned sideways) a searchable picker's list
+     shrinks to fit the centered frame instead of running past the bottom. */
+  [data-radix-popper-content-wrapper]
+    > [data-slot="popover-content"]:has(> .spec400-searchable-picker) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem) !important;
+    overflow: hidden;
+  }
+  [data-radix-popper-content-wrapper] > [data-slot="popover-content"] > .spec400-searchable-picker {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .spec400-searchable-picker > [cmdk-list] {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
   /* The composer's full menus match the composer's own width (12px from each
      edge), which is wider than the 1rem frame above. Give their frame the same
      room so the menu stays centered over the composer instead of spilling right. */
