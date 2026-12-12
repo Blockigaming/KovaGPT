@@ -216,6 +216,8 @@ function fixture({
     noticeRegion,
     scope,
     pending,
+    renderPicker: (overrides = {}) =>
+      pickerHooks.render(ChatBranchBar, { ...bar.props, ...overrides }),
     select: () => options.props.onValueChange(target.id),
     create: () => elements(transcript, (node) => node.type === "branch-trigger")[0].props.onClick(),
     leave,
@@ -349,3 +351,46 @@ for (const reason of ["owner", "chat", "unmount"]) {
     });
   }
 }
+
+test("new and root-only chats never render an Original picker during loading or failure", () => {
+  const f = fixture();
+  const root = {
+    id: "root",
+    conversationId: "chat-a",
+    label: "Original",
+    branchFromMessageId: null,
+    branchFromMessageIndex: null,
+    parentBranchId: null,
+    active: true,
+    durable: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+  for (const branches of [[], [root]]) {
+    for (const loading of [true, false]) {
+      for (const error of [null, "Branch list unavailable"]) {
+        assert.equal(
+          f.renderPicker({
+            branches,
+            activeBranch: branches[0] ?? null,
+            loading,
+            error,
+            hasBranchContext: false,
+          }),
+          null,
+        );
+      }
+    }
+  }
+  const failedKnownBranch = f.renderPicker({
+    branches: [],
+    activeBranch: null,
+    loading: false,
+    error: "Branch list unavailable",
+    hasBranchContext: true,
+  });
+  assert.equal(elements(failedKnownBranch, (node) => node.props?.role === "alert").length, 1);
+  assert.equal(
+    elements(failedKnownBranch, (node) => node.type === "DropdownMenuRadioGroup").length,
+    0,
+  );
+});

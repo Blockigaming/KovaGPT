@@ -245,6 +245,13 @@ export function ActiveChatTranscript({
           error={branchState.error}
           onActivate={activateBranch}
           onRetry={branchState.refresh}
+          hasBranchContext={
+            Boolean(active.branchOrigin || active.branchRootId) ||
+            conversations.some(
+              (conversation) =>
+                conversation.id !== active.id && conversation.branchRootId === branchRootId,
+            )
+          }
           durableHint={
             isSignedIn
               ? "Branching keeps the original path; sharing snapshots the active branch only."

@@ -39,6 +39,7 @@ export function ChatBranchBar({
   onActivate,
   onRetry,
   durableHint,
+  hasBranchContext = false,
 }: {
   branches: BranchView[];
   activeBranch: BranchView | null;
@@ -48,6 +49,8 @@ export function ChatBranchBar({
   onRetry?: () => void;
   /** Shown when branches are device-only (guest) rather than account-backed. */
   durableHint?: string;
+  /** A known branched conversation still needs a retry if its list fails. */
+  hasBranchContext?: boolean;
 }) {
   const { isMobile } = useLayout();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -62,7 +65,31 @@ export function ChatBranchBar({
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (!loading && !error && branches.length === 0) return null;
+  const hasAlternatives =
+    branches.length > 1 ||
+    branches.some(
+      (branch) =>
+        branch.branchFromMessageIndex != null ||
+        branch.branchFromMessageId != null ||
+        branch.parentBranchId != null,
+    );
+  // A fresh or root-only chat has no branch to switch to. Loading or a failed
+  // speculative list request must not display an empty Original selector.
+  if (!hasAlternatives) {
+    if (!error || !hasBranchContext) return null;
+    return (
+      <div className="mx-auto flex w-full max-w-[48rem] items-center gap-2 px-3 pt-2 lg:px-0">
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+        {onRetry && (
+          <Button variant="link" type="button" onClick={onRetry} className="text-xs font-medium">
+            Retry
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const label = activeBranch
     ? branchName(
