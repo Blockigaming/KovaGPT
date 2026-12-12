@@ -2681,11 +2681,11 @@ export function SettingsDialog({
                 <div className="rounded-xl border border-border bg-card/60 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Local device data</h3>
                   <p className="text-xs text-muted-foreground">
-                    Resets chats, drafts, handoffs, work data, image history, and account
-                    preferences stored for this KovaGPT profile on this browser. Ownerless private
-                    data, including transitional values from older versions, is also removed so
-                    another profile cannot receive it. Other profiles' scoped data, device-wide
-                    display preferences, and cloud data are preserved.
+                    Removes this account's chats, drafts, handoffs, work data, image history, and
+                    preferences saved in this browser. Older saved data that isn't tied to any
+                    account is removed too, so no one else who signs in here can see it. Other
+                    accounts' data on this browser, display settings for this device, and your cloud
+                    data stay as they are.
                   </p>
                   <Button
                     variant="destructive"
@@ -2799,10 +2799,10 @@ export function SettingsDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>Reset this profile's local data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes this profile's chats, drafts, local handoffs, work data,
-              image history, and account preferences from this browser. Ownerless private data from
-              older versions is also removed. Other profiles' scoped data, device-wide display
-              preferences, and cloud data are preserved. This cannot be undone.
+              This permanently removes this account's chats, drafts, handoffs, work data, image
+              history, and preferences from this browser, along with older saved data that isn't
+              tied to any account. Other accounts' data on this browser, display settings for this
+              device, and your cloud data stay as they are. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
