@@ -1,7 +1,6 @@
 import { browserActivityIsFresh } from "@/lib/browser-activity-contract.mjs";
 import { CloudBrowserTakeover } from "./CloudBrowserTakeover";
 import { useLayout } from "@/hooks/use-mobile";
-import { MobileBottomSheet } from "./MobileBottomSheet";
 import {
   useEffect,
   useId,
@@ -305,22 +304,27 @@ export function ConversationHeaderActions({
   };
   const activityContent = (
     <>
-      <section className="kova-activity-inventory" aria-label="Progress">
-        <button
-          type="button"
-          className="kova-activity-section-toggle"
-          aria-expanded={!progressCollapsed}
-          aria-controls={`${activityId}-progress`}
-          onClick={() => setProgressCollapsed(!progressCollapsed)}
-        >
-          <span>Progress</span>
-          <ChevronDown
-            className={`kova-activity-chevron${progressCollapsed ? " is-collapsed" : ""}`}
-            aria-hidden="true"
-          />
-        </button>
-        <div id={`${activityId}-progress`} hidden={progressCollapsed} aria-live="polite">
-          {steps.length ? (
+      {!steps.length && !generatedOutputs.length && !sourceInventory.attachments.length && !hasSources && (
+        <p className="kova-activity-progress-empty" role="status">
+          No activity yet.
+        </p>
+      )}
+      {steps.length > 0 && (
+        <section className="kova-activity-inventory" aria-label="Progress">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!progressCollapsed}
+            aria-controls={`${activityId}-progress`}
+            onClick={() => setProgressCollapsed(!progressCollapsed)}
+          >
+            <span>Progress</span>
+            <ChevronDown
+              className={`kova-activity-chevron${progressCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-progress`} hidden={progressCollapsed} aria-live="polite">
             <ol className="kova-activity-progress">
               {steps.map((step) => (
                 <li key={step.key} data-status={step.status}>
@@ -343,68 +347,66 @@ export function ConversationHeaderActions({
                 </li>
               ))}
             </ol>
-          ) : (
-            <p className="kova-activity-progress-empty">No steps recorded</p>
-          )}
-        </div>
-      </section>
-      <section className="kova-activity-inventory" aria-label="Outputs">
-        {renderMenu({
-          open: menu === "outputs",
-          label: "Output types",
-          anchor: (
-            <div className="kova-activity-inventory-heading">
-              <button
-                type="button"
-                className="kova-activity-section-toggle"
-                aria-expanded={!outputsCollapsed}
-                aria-controls={`${activityId}-outputs`}
-                onClick={() => {
-                  setOutputsCollapsed(!outputsCollapsed);
-                  setMenu(null);
-                }}
-              >
-                <span>Outputs</span>
-                <ChevronDown
-                  className={`kova-activity-chevron${outputsCollapsed ? " is-collapsed" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                type="button"
-                ref={outputsButtonRef}
-                className="kova-activity-add"
-                aria-label="Create an output"
-                title="Create an output"
-                aria-expanded={menu === "outputs"}
-                disabled={isStreaming}
-                onClick={() => setMenu(menu === "outputs" ? null : "outputs")}
-              >
-                <Plus aria-hidden="true" />
-              </button>
-            </div>
-          ),
-          close: () => setMenu(null),
-          children: (
-            <>
-              {(Object.keys(chatOutputTypes) as ChatOutputFormat[]).map((format) => {
-                const Icon = formatIcons[format];
-                return (
-                  <button
-                    key={format}
-                    type="button"
-                    disabled={isStreaming}
-                    onClick={() => handOff(() => onCreateOutput(format))}
-                  >
-                    <Icon aria-hidden="true" /> Create {chatOutputTypes[format].label}
-                  </button>
-                );
-              })}
-            </>
-          ),
-        })}
-        <div id={`${activityId}-outputs`} hidden={outputsCollapsed}>
-          {generatedOutputs.length ? (
+          </div>
+        </section>
+      )}
+      {generatedOutputs.length > 0 && (
+        <section className="kova-activity-inventory" aria-label="Outputs">
+          {renderMenu({
+            open: menu === "outputs",
+            label: "Output types",
+            anchor: (
+              <div className="kova-activity-inventory-heading">
+                <button
+                  type="button"
+                  className="kova-activity-section-toggle"
+                  aria-expanded={!outputsCollapsed}
+                  aria-controls={`${activityId}-outputs`}
+                  onClick={() => {
+                    setOutputsCollapsed(!outputsCollapsed);
+                    setMenu(null);
+                  }}
+                >
+                  <span>Outputs</span>
+                  <ChevronDown
+                    className={`kova-activity-chevron${outputsCollapsed ? " is-collapsed" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  ref={outputsButtonRef}
+                  className="kova-activity-add"
+                  aria-label="Create an output"
+                  title="Create an output"
+                  aria-expanded={menu === "outputs"}
+                  disabled={isStreaming}
+                  onClick={() => setMenu(menu === "outputs" ? null : "outputs")}
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              </div>
+            ),
+            close: () => setMenu(null),
+            children: (
+              <>
+                {(Object.keys(chatOutputTypes) as ChatOutputFormat[]).map((format) => {
+                  const Icon = formatIcons[format];
+                  return (
+                    <button
+                      key={format}
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => handOff(() => onCreateOutput(format))}
+                    >
+                      <Icon aria-hidden="true" /> Create {chatOutputTypes[format].label}
+                    </button>
+                  );
+                })}
+              </>
+            ),
+          })}
+          <div id={`${activityId}-outputs`} hidden={outputsCollapsed}>
             <div className="kova-output-list">
               {generatedOutputs.map((output) => (
                 <button
@@ -428,126 +430,115 @@ export function ConversationHeaderActions({
                 </button>
               ))}
             </div>
-          ) : (
-            <button
-              type="button"
-              className="kova-activity-placeholder"
-              disabled={isStreaming}
-              onClick={() => setMenu(menu === "outputs" ? null : "outputs")}
-            >
-              Create an output
-            </button>
-          )}
-        </div>
-      </section>
-      <section className="kova-activity-inventory" aria-label="Inputs">
-        <button
-          type="button"
-          className="kova-activity-section-toggle"
-          aria-expanded={!inputsCollapsed}
-          aria-controls={`${activityId}-inputs`}
-          onClick={() => setInputsCollapsed(!inputsCollapsed)}
-        >
-          <span>Inputs</span>
-          <ChevronDown
-            className={`kova-activity-chevron${inputsCollapsed ? " is-collapsed" : ""}`}
-            aria-hidden="true"
-          />
-        </button>
-        <div id={`${activityId}-inputs`} hidden={inputsCollapsed}>
-          {sourceInventory.attachments.length ? (
+          </div>
+        </section>
+      )}
+      {sourceInventory.attachments.length > 0 && (
+        <section className="kova-activity-inventory" aria-label="Inputs">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!inputsCollapsed}
+            aria-controls={`${activityId}-inputs`}
+            onClick={() => setInputsCollapsed(!inputsCollapsed)}
+          >
+            <span>Inputs</span>
+            <ChevronDown
+              className={`kova-activity-chevron${inputsCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-inputs`} hidden={inputsCollapsed}>
             <ConversationInputRows
               attachments={sourceInventory.attachments}
               onOpenAttachment={openAttachment}
             />
-          ) : (
-            <p className="kova-activity-progress-empty">No files attached</p>
-          )}
-        </div>
-      </section>
-      <section className="kova-activity-inventory" aria-label="Sources">
-        {renderMenu({
-          open: menu === "sources" || menu === "plugins",
-          label: "Add source options",
-          anchor: (
-            <div className="kova-activity-inventory-heading">
-              <button
-                type="button"
-                className="kova-activity-section-toggle"
-                aria-expanded={!sourcesCollapsed}
-                aria-controls={`${activityId}-sources`}
-                onClick={() => {
-                  setSourcesCollapsed(!sourcesCollapsed);
-                  setMenu(null);
-                }}
-              >
-                <span>Sources</span>
-                <ChevronDown
-                  className={`kova-activity-chevron${sourcesCollapsed ? " is-collapsed" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                type="button"
-                ref={sourcesButtonRef}
-                className="kova-activity-add"
-                aria-label="Add source"
-                title="Add source"
-                aria-expanded={menu === "sources" || menu === "plugins"}
-                disabled={isStreaming}
-                onClick={() => setMenu(menu === "sources" || menu === "plugins" ? null : "sources")}
-              >
-                <Plus aria-hidden="true" />
-              </button>
-            </div>
-          ),
-          close: () => setMenu(null),
-          children: (
-            <>
-              {renderMenu({
-                open: menu === "plugins",
-                label: "Connect plugins",
-                side: "left",
-                anchor: (
-                  <button
-                    type="button"
-                    ref={pluginsButtonRef}
-                    aria-expanded={menu === "plugins"}
-                    onClick={() => setMenu(menu === "plugins" ? "sources" : "plugins")}
-                  >
-                    <Plug aria-hidden="true" /> Connect plugins{" "}
-                    <ChevronRight className="ml-auto" aria-hidden="true" />
-                  </button>
-                ),
-                close: () => setMenu("sources"),
-                children: menu === "plugins" && (
-                  <ChatActivityPlugins
-                    conversation={conversation}
-                    navigationBlocked={navigationBlocked}
-                    onSelect={onSelectPlugin && ((plugin) => handOff(() => onSelectPlugin(plugin)))}
-                    onNavigate={() => setOutputsOpen(false)}
+          </div>
+        </section>
+      )}
+      {hasSources && (
+        <section className="kova-activity-inventory" aria-label="Sources">
+          {renderMenu({
+            open: menu === "sources" || menu === "plugins",
+            label: "Add source options",
+            anchor: (
+              <div className="kova-activity-inventory-heading">
+                <button
+                  type="button"
+                  className="kova-activity-section-toggle"
+                  aria-expanded={!sourcesCollapsed}
+                  aria-controls={`${activityId}-sources`}
+                  onClick={() => {
+                    setSourcesCollapsed(!sourcesCollapsed);
+                    setMenu(null);
+                  }}
+                >
+                  <span>Sources</span>
+                  <ChevronDown
+                    className={`kova-activity-chevron${sourcesCollapsed ? " is-collapsed" : ""}`}
+                    aria-hidden="true"
                   />
-                ),
-              })}
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => handOff(() => onAddFiles(outputsRef.current), !signedIn)}
-              >
-                <Paperclip aria-hidden="true" /> Add photos &amp; files
-              </button>
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => handOff(() => onOpenLibrary(outputsRef.current), true)}
-              >
-                <LibraryBig aria-hidden="true" /> Add from Library
-              </button>
-            </>
-          ),
-        })}
-        <div id={`${activityId}-sources`} hidden={sourcesCollapsed}>
-          {hasSources ? (
+                </button>
+                <button
+                  type="button"
+                  ref={sourcesButtonRef}
+                  className="kova-activity-add"
+                  aria-label="Add source"
+                  title="Add source"
+                  aria-expanded={menu === "sources" || menu === "plugins"}
+                  disabled={isStreaming}
+                  onClick={() => setMenu(menu === "sources" || menu === "plugins" ? null : "sources")}
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              </div>
+            ),
+            close: () => setMenu(null),
+            children: (
+              <>
+                {renderMenu({
+                  open: menu === "plugins",
+                  label: "Connect plugins",
+                  side: "left",
+                  anchor: (
+                    <button
+                      type="button"
+                      ref={pluginsButtonRef}
+                      aria-expanded={menu === "plugins"}
+                      onClick={() => setMenu(menu === "plugins" ? "sources" : "plugins")}
+                    >
+                      <Plug aria-hidden="true" /> Connect plugins{" "}
+                      <ChevronRight className="ml-auto" aria-hidden="true" />
+                    </button>
+                  ),
+                  close: () => setMenu("sources"),
+                  children: menu === "plugins" && (
+                    <ChatActivityPlugins
+                      conversation={conversation}
+                      navigationBlocked={navigationBlocked}
+                      onSelect={onSelectPlugin && ((plugin) => handOff(() => onSelectPlugin(plugin)))}
+                      onNavigate={() => setOutputsOpen(false)}
+                    />
+                  ),
+                })}
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => handOff(() => onAddFiles(outputsRef.current), !signedIn)}
+                >
+                  <Paperclip aria-hidden="true" /> Add photos &amp; files
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => handOff(() => onOpenLibrary(outputsRef.current), true)}
+                >
+                  <LibraryBig aria-hidden="true" /> Add from Library
+                </button>
+              </>
+            ),
+          })}
+          <div id={`${activityId}-sources`} hidden={sourcesCollapsed}>
             <ConversationSourcesPanel
               hideBrowser={!signedIn}
               compactBrowser
@@ -573,18 +564,9 @@ export function ConversationHeaderActions({
               }}
               onOpenAttachment={openAttachment}
             />
-          ) : (
-            <button
-              type="button"
-              className="kova-activity-placeholder"
-              disabled={isStreaming}
-              onClick={() => setMenu(menu === "sources" || menu === "plugins" ? null : "sources")}
-            >
-              Attach files or connect apps
-            </button>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </>
   );
   return (
@@ -626,16 +608,24 @@ export function ConversationHeaderActions({
             >
               <OutputsIcon />
             </button>
-            <MobileBottomSheet
-              open={outputsOpen}
-              onOpenChange={setOutputsOpen}
-              title="Activity"
-              restoreFocus={!dialogOpeningRef.current}
-            >
-              <div className="kova-conversation-outputs kova-conversation-outputs-touch">
-                {activityContent}
-              </div>
-            </MobileBottomSheet>
+            <Dialog open={outputsOpen} onOpenChange={setOutputsOpen}>
+              <DialogContent
+                className="kova-activity-dialog"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  if (!dialogOpeningRef.current) outputsRef.current?.focus();
+                  dialogOpeningRef.current = false;
+                }}
+              >
+                <DialogTitle>Activity</DialogTitle>
+                <DialogDescription className="sr-only">
+                  Recorded progress, inputs, outputs and sources for this conversation.
+                </DialogDescription>
+                <div className="kova-conversation-outputs kova-conversation-outputs-touch">
+                  {activityContent}
+                </div>
+              </DialogContent>
+            </Dialog>
           </>
         ) : (
           <Popover

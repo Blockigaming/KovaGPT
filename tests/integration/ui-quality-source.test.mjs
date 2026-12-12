@@ -103,7 +103,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(popover, /overflow-y-auto overflow-x-hidden overscroll-contain/);
   const scrim = declarations(sidebarStyles, "button.kova-sidebar-scrim");
   assert.equal(scrim["border-radius"], "0");
-  assert.equal(scrim.background, "rgb(0 0 0 / 45%)");
+  assert.equal(scrim.background, "transparent");
   assert.equal(scrim["backdrop-filter"], undefined);
   assert.match(
     coreStyles,
@@ -312,7 +312,7 @@ test("canonical reference styles own shell and composer contracts without retire
   );
   for (const key of ["width", "height", "min-width", "min-height"]) {
     assert.equal(compactAction[key], "28px");
-    assert.equal(touchAction[key], "44px");
+    assert.equal(touchAction[key], key === "height" || key === "min-height" ? "44px" : "36px");
   }
   assert.equal(declarations(responseStyles, ".kova-message-actions")["flex-wrap"], "wrap");
   assert.match(message, /kova-response-action-bar[^"\n]*overflow-x-auto/);
