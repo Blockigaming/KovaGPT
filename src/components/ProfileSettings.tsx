@@ -222,11 +222,7 @@ function AccountProfileEditor({ user }: { user: ReturnType<typeof useUser>["user
             onChange={(event) => setDraft(event.target.value)}
           />
         </label>
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={disabled || draft === null || !name.trim()}
-        >
+        <Button type="submit" disabled={disabled || draft === null || !name.trim()}>
           Save changes
         </Button>
       </form>
@@ -277,7 +273,7 @@ function PreferredNameForm({
         setError(null);
       }}
     >
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className="block text-sm">
         Preferred name for chats on this device
       </label>
       <Input
