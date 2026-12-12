@@ -83,7 +83,7 @@
   "Payments are securely handled by Stripe. We never see or store your card number.": "O Stripe processa pagamentos com segurança. Nunca vemos seu cartão.",
   "Customize shortcuts for common actions. Click a combo to record a new one.": "Personalize atalhos. Clique numa combinação para gravar outra.",
   "Location-based personalization is not connected to chat or Maps yet.": "A personalização por local ainda não está ligada ao chat nem a Mapas.",
-  "Manage voluntary trusted contacts": "Gerenciar contatos de confiança",
+  "Manage trusted contacts": "Gerenciar contatos de confiança",
   "Signed in as": "Conectado como",
   "Sign in to manage two-factor authentication and active sessions.": "Entre para gerenciar a verificação em duas etapas e sessões.",
   "Privacy and data": "Privacidade e dados",

@@ -83,7 +83,7 @@
   "Payments are securely handled by Stripe. We never see or store your card number.": "결제는 Stripe에서 안전하게 처리됩니다. 카드 번호를 보거나 저장하지 않습니다.",
   "Customize shortcuts for common actions. Click a combo to record a new one.": "자주 쓰는 작업의 단축키를 바꾸세요. 조합을 클릭해 새로 기록하세요.",
   "Location-based personalization is not connected to chat or Maps yet.": "위치 기반 맞춤 설정은 아직 채팅이나 지도에 연결되지 않았습니다.",
-  "Manage voluntary trusted contacts": "신뢰할 수 있는 연락처 관리",
+  "Manage trusted contacts": "신뢰할 수 있는 연락처 관리",
   "Signed in as": "로그인 계정",
   "Sign in to manage two-factor authentication and active sessions.": "2단계 인증과 활성 세션을 관리하려면 로그인하세요.",
   "Privacy and data": "개인정보 및 데이터",

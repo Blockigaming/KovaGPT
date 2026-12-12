@@ -2508,12 +2508,12 @@ export function SettingsDialog({
                 <Link
                   to="/trusted-contacts"
                   onClick={closeForNavigation}
-                  className="block rounded-lg border p-4 text-sm hover:bg-accent"
+                  className="block rounded-2xl border border-border bg-card/60 p-5 text-sm font-semibold hover:bg-accent"
                 >
-                  Manage voluntary trusted contacts
+                  Manage trusted contacts
                 </Link>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Signed in as</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Signed in as</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? user?.firstName ?? "your account"}
                   </div>

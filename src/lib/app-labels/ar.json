@@ -83,7 +83,7 @@
   "Payments are securely handled by Stripe. We never see or store your card number.": "يعالج Stripe المدفوعات بأمان، ولا نرى رقم بطاقتك أو نخزّنه.",
   "Customize shortcuts for common actions. Click a combo to record a new one.": "خصّص الاختصارات. انقر على تركيبة لتسجيل أخرى.",
   "Location-based personalization is not connected to chat or Maps yet.": "التخصيص حسب الموقع غير متصل بالمحادثة أو الخرائط بعد.",
-  "Manage voluntary trusted contacts": "إدارة جهات الاتصال الموثوقة",
+  "Manage trusted contacts": "إدارة جهات الاتصال الموثوقة",
   "Signed in as": "تم تسجيل الدخول باسم",
   "Sign in to manage two-factor authentication and active sessions.": "سجّل الدخول لإدارة المصادقة الثنائية والجلسات.",
   "Privacy and data": "الخصوصية والبيانات",

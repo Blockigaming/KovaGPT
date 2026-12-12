@@ -83,7 +83,7 @@
   "Payments are securely handled by Stripe. We never see or store your card number.": "支払いはStripeが安全に処理します。カード番号を閲覧・保存することはありません。",
   "Customize shortcuts for common actions. Click a combo to record a new one.": "よく使う操作のショートカットを設定できます。組み合わせをクリックすると新しいキーを記録します。",
   "Location-based personalization is not connected to chat or Maps yet.": "位置情報によるパーソナライズは、まだチャットやマップに接続されていません。",
-  "Manage voluntary trusted contacts": "信頼できる連絡先を管理",
+  "Manage trusted contacts": "信頼できる連絡先を管理",
   "Signed in as": "サインイン中:",
   "Sign in to manage two-factor authentication and active sessions.": "二要素認証とアクティブなセッションを管理するにはサインインしてください。",
   "Privacy and data": "プライバシーとデータ",
