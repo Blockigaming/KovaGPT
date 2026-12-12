@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { requiresAppAccount } from "../../src/lib/app-access-policy.mjs";
+import { PUBLIC_WEBSITE_PAGES } from "../../src/lib/public-website-catalog.mjs";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { waitForKovaHydration } from "./hydration";
 
@@ -71,7 +72,7 @@ function watchForRuntimeErrors(page: Page) {
 const routesUnderTest =
   process.env.KOVA_PUBLIC_MATRIX_SCOPE === "expanded"
     ? PUBLIC_REVIEW_PATHS.filter((route) => expandedPublicRoutes.has(route))
-    : PUBLIC_REVIEW_PATHS;
+    : [...new Set([...PUBLIC_REVIEW_PATHS, ...PUBLIC_WEBSITE_PAGES.map(({ path }) => path)])];
 // Bound each shardable test rather than letting one group consume a whole CI job.
 // Every route still runs in both themes on every verification project.
 const groupCount = Math.max(1, Math.ceil(routesUnderTest.length / 12));

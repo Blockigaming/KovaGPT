@@ -336,6 +336,93 @@ if (scope === "public") {
     }
   }
 
+  test("opening a select keeps the page where it was scrolled", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/developers/console", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const trigger = page.locator("#developer-console-account");
+    await trigger.scrollIntoViewIfNeeded();
+    const scrollTop = () => page.evaluate(() => document.scrollingElement!.scrollTop);
+    const before = await scrollTop();
+    await trigger.click();
+    const listbox = page.getByRole("listbox");
+    await expect(listbox).toBeVisible();
+    // The scroll lock used to move the page back to the top on phones and
+    // tablets, which left a docked list below the bottom of the screen. The
+    // trigger itself may still move a little where hiding a classic scrollbar
+    // widens the page past a breakpoint, so compare the scroll position.
+    expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() =>
+        listbox.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return box.top >= -1 && box.bottom <= innerHeight + 1;
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(listbox).toHaveCount(0);
+    expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
+  });
+
+  test("a chosen language reaches settings text and labels that wrap a name", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.addInitScript(() =>
+      localStorage.setItem("kova:localization:v1", JSON.stringify({ language: "es" })),
+    );
+    await page.goto("/images", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    // The style name is an interface label, so it is translated too.
+    await expect(page.locator('[aria-label="Usar estilo Acuarela"]')).toHaveCount(1);
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    // A person's own title stays as they wrote it.
+    await expect(
+      page.locator('[aria-label="Acciones para Composer review chat"]').first(),
+    ).toBeAttached();
+    for (const name of ["Research $& Notes", "Watercolor"]) {
+      await page.evaluate((title) => {
+        const button = document.createElement("button");
+        button.id = "translation-title-regression";
+        button.setAttribute("aria-label", `Actions for ${title}`);
+        document.body.append(button);
+      }, name);
+      const action = page.locator("#translation-title-regression");
+      await expect(action).toHaveAttribute("aria-label", `Acciones para ${name}`);
+      await action.evaluate((element) => element.remove());
+    }
+    await page.goto("/?settings=general", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(
+      page.getByText("Elige un ajuste predefinido y ajusta cinco rasgos de respuesta."),
+    ).toBeVisible();
+  });
+
+  test("the Attach menu stays inside the screen and centered on phones", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await page.getByRole("button", { name: "Attach", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
+    await expect(menu).toBeVisible();
+    await expect
+      .poll(() =>
+        menu.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const frame = node.parentElement!.getBoundingClientRect();
+          const phone = innerWidth < 768;
+          return (
+            box.left >= frame.left - 0.5 &&
+            box.right <= frame.right + 0.5 &&
+            box.left >= -0.5 &&
+            box.right <= innerWidth + 0.5 &&
+            (!phone || Math.abs(box.left + box.width / 2 - innerWidth / 2) <= 1)
+          );
+        }),
+      )
+      .toBe(true);
+  });
+
   test("appearance controls reach both endpoints without clipped controls at enlarged UI size", async ({
     page,
   }, info) => {

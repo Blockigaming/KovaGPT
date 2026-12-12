@@ -700,3 +700,18 @@ body .kova-project-create-dialog[data-kova-dialog-surface] {
 body [role="dialog"] form.kova-project-create-form .kova-project-create-field > div:first-child {
   margin-bottom: 0;
 }
+
+/* The modern directory's 36px filter height has higher specificity than the
+   shared touch-size rule above, so phones and tablets kept 36px targets. Restore
+   the 44px minimum on touch screens, and let the three filters share each row so
+   a narrow phone never leaves "Shared with me" orphaned on its own line. */
+@media (width < 1024px) and (pointer: coarse) {
+  .kova-app-shell[data-ui="modern"]
+    .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+    .kova-project-filters
+    button {
+    min-height: 44px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

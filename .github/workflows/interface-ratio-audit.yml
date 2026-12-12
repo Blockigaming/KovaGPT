@@ -15,6 +15,7 @@ on:
       - src/components/auth/ClerkSafe.tsx
       - src/routes/__root.tsx
       - src/routes/index.tsx
+      - src/routes/library.tsx
       - src/styles/app-finish.css
       - src/styles/phone-layout.css
       - src/styles/phone-equivalence.css
@@ -22,6 +23,7 @@ on:
       - src/styles.css
       - tests/e2e/mobile-shell-ui-truth.spec.ts
       - tests/e2e/ui-quality.spec.ts
+      - tests/e2e/workspace-select-controls.spec.ts
   workflow_dispatch:
 
 permissions:

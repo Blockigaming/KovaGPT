@@ -3415,6 +3415,8 @@ function KovaGPT() {
         data-sidebar={showSidebar ? "open" : "closed"}
         className="kova-chat-main flex min-w-0 flex-1 flex-col bg-background"
       >
+        {/* Phones already name the page with the top bar's title heading. */}
+        {!showEmptyChat && <h1 className="sr-only max-lg:hidden">Conversation</h1>}
         <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
         <MobileTopBar
           onOpenSidebar={() => {

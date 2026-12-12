@@ -35,7 +35,7 @@ function InboxRoute() {
   const owner = isLoaded && isSignedIn ? user?.id : undefined;
   return (
     <AppShell hideUtilities>
-      <main className="kova-inbox">
+      <main id="main-content" tabIndex={-1} className="kova-inbox">
         <h1 className="sr-only">Inbox</h1>
         {!isLoaded ? (
           <p role="status">Loading your account…</p>

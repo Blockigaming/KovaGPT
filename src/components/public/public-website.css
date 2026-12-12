@@ -462,7 +462,7 @@
 }
 .public-article-body section {
   margin: 0 0 40px;
-  scroll-margin-top: 24px;
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 6rem) + 1.5rem);
 }
 .public-article-body section h2 {
   font-size: 29px;
@@ -1736,5 +1736,31 @@ html:not(.dark)
 
   [data-public-shell] [data-public-feature="chat"] .public-article-body > div {
     gap: 12px;
+  }
+}
+
+/* Phones held sideways have about 390px of height. The stacked phone hero put the
+   headline on two lines and pushed the sign-in form below the fold, so keep the
+   headline on one line and tighten the vertical spacing. */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .public-website .public-website-hero {
+    margin-top: 12px;
+    gap: 12px;
+  }
+  .public-website .public-website-hero-left {
+    text-align: center;
+  }
+  .public-website .public-website-hero h1 {
+    max-width: none;
+    font-size: clamp(26px, 7vh, 34px);
+    white-space: nowrap;
+  }
+  .public-website .public-website-subtitle {
+    margin-block: 4px 12px;
+    font-size: 15px;
+  }
+  .public-website .public-website-hero .public-sign-in {
+    max-width: 520px;
+    margin-inline: auto;
   }
 }

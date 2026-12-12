@@ -162,7 +162,7 @@ function AccountProfileEditor({ user }: { user: ReturnType<typeof useUser>["user
     <section aria-label="Account details">
       <div className="kova-settings-reference-row">
         <div className="flex items-center gap-3">
-          <Avatar className="h-12 w-12" aria-label="Profile photo">
+          <Avatar className="h-12 w-12" role="img" aria-label="Profile photo">
             {photo && <AvatarImage src={photo} alt="" />}
             <AvatarFallback>
               <User2 aria-hidden="true" />

@@ -559,6 +559,57 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
 });
 
+test("text fields show a visible border when focused", async ({ page }) => {
+  await fixture(page, "dark", true);
+  const darkensOnFocus = async (field: import("@playwright/test").Locator) => {
+    await expect(field).toBeVisible();
+    // Settings may focus its search on open, so measure the field unfocused first.
+    const idle = await field.evaluate((node) => {
+      (node as HTMLElement).blur();
+      return getComputedStyle(node).borderTopColor;
+    });
+    await field.focus();
+    await expect(field).toBeFocused();
+    const focused = await field.evaluate((node) => getComputedStyle(node).borderTopColor);
+    expect(focused).not.toBe(idle);
+  };
+  await page.goto("/memory");
+  await waitForKovaHydration(page);
+  await darkensOnFocus(page.getByPlaceholder("Search memories", { exact: true }));
+  await page.goto("/?settings=responses");
+  await waitForKovaHydration(page);
+  const settings = page.getByRole("dialog").first();
+  if (await settings.getByPlaceholder("Search settings", { exact: true }).isVisible())
+    await darkensOnFocus(settings.getByPlaceholder("Search settings", { exact: true }));
+  await darkensOnFocus(settings.locator("textarea").first());
+});
+
+test("searchable pickers fit a phone turned sideways", async ({ page }) => {
+  // 734 by 343 is an iPhone 15 in landscape: the list shrinks to the screen.
+  await page.setViewportSize({ width: 734, height: 343 });
+  await fixture(page, "dark", true);
+  await page.goto("/help");
+  await waitForKovaHydration(page);
+  await page.locator("#support-topic").click();
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  await expect(list).toBeVisible();
+  const box = await list.boundingBox();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
+});
+
+test("Sites stops saying Loading when the list can't load", async ({ page }) => {
+  await fixture(page, "dark", true);
+  await page.route("**/api/sites**", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await page.goto("/sites");
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByText("Your Sites could not be loaded.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Loading Sites…", { exact: true })).toHaveCount(0);
+});
+
 test("Library search and guided help use rounded, usable fields", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.goto("/library");
@@ -570,6 +621,15 @@ test("Library search and guided help use rounded, usable fields", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/help");
   await waitForKovaHydration(page);
+  // The support form's Topic picker fills its row and matches the Email field's height.
+  const field = async (id: string) =>
+    (await page.locator(`#${id}`).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const topic = await field("support-topic");
+  const message = await field("support-message");
+  const email = await field("support-email");
+  expect(Math.abs(topic.x - message.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.width - message.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.height - email.height)).toBeLessThanOrEqual(1);
   await page.getByText("Find a fix for your setup", { exact: true }).click();
   await page.getByLabel("Help browser", { exact: true }).selectOption("safari-iphone");
   await page.getByLabel("Help connection", { exact: true }).selectOption("offline");

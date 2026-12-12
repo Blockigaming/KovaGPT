@@ -235,6 +235,20 @@ test("Plus slider stops at Max and never offers Ultra", async ({ page }) => {
   await expect(slider).toHaveAttribute("aria-valuetext", "Max");
 });
 
+test("the phone model menu stays inside a very short window", async ({ page }) => {
+  // 320 by 256 is a 1280 by 1024 desktop zoomed to 400%.
+  await page.setViewportSize({ width: 320, height: 256 });
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await page.getByTestId("model-selector-trigger").click();
+  const menu = page.getByRole("dialog", { name: "Select model", exact: true });
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(256);
+});
+
 for (const [tier, highest] of [
   ["plus", "Max"],
   ["pro", "Ultra"],

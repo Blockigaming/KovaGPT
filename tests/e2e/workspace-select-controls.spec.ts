@@ -44,6 +44,40 @@ async function dismissWithKeyboard(page: Page, control: Locator) {
   await expect(control).toBeFocused();
 }
 
+test("Library keeps long sort labels readable on narrow phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await coreFixture(page, "light", "free", { preserveStorageOnReload: true });
+  await page.goto("/library");
+  await waitForKovaHydration(page);
+
+  const sort = page.getByRole("combobox", { name: "Sort Library", exact: true });
+  await expect(sort).toContainText("Date saved, newest first");
+  const value = sort.locator(":scope > span").first();
+  await value.evaluate((element) => {
+    element.textContent = "Nach Speicherdatum sortiert, neueste Einträge zuerst";
+  });
+
+  await expect
+    .poll(() =>
+      value.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        const lines = Array.from(text.getClientRects());
+        return (
+          lines.length > 1 &&
+          lines.every(
+            (line) =>
+              line.left >= bounds.left - 1 &&
+              line.right <= bounds.right + 1 &&
+              line.bottom <= bounds.bottom + 1,
+          )
+        );
+      }),
+    )
+    .toBe(true);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`Library menus keep filters, sorting and nested focus in ${theme}`, async ({
     page,

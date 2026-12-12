@@ -22,6 +22,8 @@ export default function SitesPage() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="claude.artifacts.sites"
         className={"kova-tool-page " + "mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6"}
       >
@@ -295,7 +297,12 @@ function SitesContent({ userId }: { userId: string }) {
             New Site
           </Button>
           {!index ? (
-            <p role="status">Loading Sites…</p>
+            // A failed load shows its error above; only a pending one says Loading.
+            error ? (
+              <p className="text-sm text-muted-foreground">Your Sites could not be loaded.</p>
+            ) : (
+              <p role="status">Loading Sites…</p>
+            )
           ) : index.sites?.length ? (
             index.sites.map((item) => (
               <Button
@@ -324,7 +331,11 @@ function SitesContent({ userId }: { userId: string }) {
         </aside>
         <section className={"kova-tool-panel " + "space-y-5 rounded-2xl border p-5"}>
           {selected && !site ? (
-            <p role="status">Loading Site…</p>
+            error ? (
+              <p className="text-sm text-muted-foreground">This Site could not be loaded.</p>
+            ) : (
+              <p role="status">Loading Site…</p>
+            )
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">

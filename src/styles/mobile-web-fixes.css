@@ -233,6 +233,9 @@
       [role="menu"],
       [role="listbox"]
     ):not(:where(.kova-profile-menu)) {
+    /* Stay inside the centered frame, so a popup sized to its anchor cannot
+       spill past the frame and sit off-center. */
+    max-width: calc(100vw - 2rem) !important;
     box-shadow:
       0 0 0 100vmax rgb(0 0 0 / 0.4),
       var(--shadow-floating);
@@ -243,6 +246,34 @@
     @starting-style {
       pointer-events: none;
     }
+  }
+
+  /* On a short screen (a phone turned sideways) a searchable picker's list
+     shrinks to fit the centered frame instead of running past the bottom. */
+  [data-radix-popper-content-wrapper]
+    > [data-slot="popover-content"]:has(> .spec400-searchable-picker) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem) !important;
+    overflow: hidden;
+  }
+  [data-radix-popper-content-wrapper] > [data-slot="popover-content"] > .spec400-searchable-picker {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .spec400-searchable-picker > [cmdk-list] {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* The composer's full menus match the composer's own width (12px from each
+     edge), which is wider than the 1rem frame above. Give their frame the same
+     room so the menu stays centered over the composer instead of spilling right. */
+  [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    max-width: calc(100vw - 16px) !important;
+  }
+  [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 16px) !important;
   }
 
   /* Voice dialog: centered card, not a full-height bottom sheet */
@@ -389,6 +420,10 @@
   [data-radix-popper-content-wrapper] > .kova-effort-popover {
     width: 100% !important;
     max-width: none !important;
+    /* On very short screens (a zoomed-in desktop) the popup scrolls instead of
+       running past the top of the window. */
+    max-height: calc(var(--kova-composer-top, 60dvh) - 16px) !important;
+    overflow-y: auto;
     border-radius: var(--kova-composer-radius, var(--chat-composer-corner, 21px));
   }
   /* Settings rows: fully rounded on hover, press and focus. */
@@ -399,5 +434,15 @@
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:active,
   .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:focus-visible {
     border-radius: 20px;
+  }
+}
+
+/* Sonner's close button is a 20px circle. Keep it that size visually, but give touch
+   screens a 44px hit area around it. */
+@media (pointer: coarse) {
+  [data-sonner-toast] [data-close-button]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
   }
 }

@@ -1898,6 +1898,12 @@ function LibraryPage() {
                   align="end"
                   className="spec400-library-filter-panel"
                   aria-label="Filter Library items"
+                  onInteractOutside={(event) => {
+                    const target = event.detail.originalEvent.target;
+                    if (target instanceof Element && target.closest("[data-library-filter-menu]")) {
+                      event.preventDefault();
+                    }
+                  }}
                 >
                   <p className="font-medium">Filter loaded items</p>
                   <div className="spec400-library-metadata-filters">
@@ -1907,7 +1913,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-source-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent data-library-filter-menu>
                           <SelectItem value="all">All sources</SelectItem>
                           <SelectItem value="upload">Uploads</SelectItem>
                           <SelectItem value="chat">Chat</SelectItem>
@@ -1923,7 +1929,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-date-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent data-library-filter-menu>
                           <SelectItem value="all">Any time</SelectItem>
                           <SelectItem value="7">Last 7 days</SelectItem>
                           <SelectItem value="30">Last 30 days</SelectItem>

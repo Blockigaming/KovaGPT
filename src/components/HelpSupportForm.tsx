@@ -360,8 +360,8 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </div>
             <SearchablePicker
               id="support-topic"
-              className={compact ? undefined : "w-full"}
               aria-label="Topic"
+              className={compact ? undefined : "h-12 w-full"}
               value={topic}
               onValueChange={(value) => updateDraft({ topic: value })}
               searchLabel="Search support topics"

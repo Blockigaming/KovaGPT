@@ -275,9 +275,9 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
       className="space-y-3 rounded-lg border border-border p-4"
       aria-labelledby="pwa-settings-title"
     >
-      <h4 id="pwa-settings-title" className="text-sm font-medium">
+      <h3 id="pwa-settings-title" className="text-sm font-medium">
         Installed app and browser notifications
-      </h4>
+      </h3>
       <p className="text-xs text-muted-foreground">
         Use your browser’s Install app or Add to Home Screen command. Installation does not cache
         your private chats or documents.

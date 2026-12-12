@@ -1095,9 +1095,8 @@ html[data-kova-density="compact"]
     font-size: 13px;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-library-sort > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-file-row {
     min-height: 88px;
@@ -1116,6 +1115,26 @@ html[data-kova-density="compact"]
   .spec400-library-row-title {
     font-weight: 500;
     line-height: 22px;
+  }
+}
+
+/* At 320px the sort control only gets ~80px between the favorites and view
+   buttons, which hides most of a translated label. Give it its own full-width
+   row and keep the two buttons on the row below, at either end. */
+@media (max-width: 360px) {
+  .kova-core-page.kova-file-directory.spec400-library
+    .spec400-library-display-controls
+    .kova-library-sort {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .spec400-library-display-controls > :not(.kova-library-sort):not(.kova-file-view-toggle) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .spec400-library-display-controls > .kova-file-view-toggle {
+    grid-column: 3;
+    grid-row: 2;
   }
 }
 

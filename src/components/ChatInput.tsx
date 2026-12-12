@@ -498,6 +498,9 @@ export function ChatInput({
   const photoRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const plusTriggerRef = useRef<HTMLButtonElement>(null);
+  // Touch and mouse opens keep focus on the composer so the phone keyboard stays steady; a keyboard
+  // open must move focus into the menu or its items cannot be reached.
+  const plusOpenedByKeyboardRef = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<PendingAttachment | null>(null);
   const [previewOffset, setPreviewOffset] = useState(0);
@@ -790,6 +793,7 @@ export function ChatInput({
         el.style.overflowY = "hidden";
         return;
       }
+      const hasExplicitLineBreak = el.value.includes("\n");
       const metrics = window.getComputedStyle(el);
       const singleLine = Math.max(
         parseFloat(metrics.minHeight) || 0,
@@ -830,12 +834,12 @@ export function ChatInput({
         const previousWidth = el.style.width;
         el.style.width = `${compactWidth}px`;
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
         el.style.width = previousWidth;
       } else {
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
       }
       const contentHeight = el.scrollHeight;
@@ -2762,6 +2766,9 @@ export function ChatInput({
                     title="Add files and tools"
                     aria-haspopup="dialog"
                     aria-expanded={plusOpen}
+                    onClick={(event) => {
+                      plusOpenedByKeyboardRef.current = event.detail === 0;
+                    }}
                   >
                     <Plus aria-hidden="true" />
                     <span className="sr-only">Attach</span>
@@ -2784,7 +2791,7 @@ export function ChatInput({
                   collisionPadding={8}
                   onKeyDown={handleMenuKeyDown}
                   onOpenAutoFocus={(event) => {
-                    if (isMobileLayout) event.preventDefault();
+                    if (isMobileLayout && !plusOpenedByKeyboardRef.current) event.preventDefault();
                   }}
                   onCloseAutoFocus={(event) => {
                     if (
