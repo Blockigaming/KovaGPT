@@ -1115,10 +1115,12 @@
   outline: none !important;
   box-shadow: none !important;
 }
+/* The shared text-field rule removes the outline, so the border is the focus
+   cue: it darkens to half the text color, as plain fields already do. */
 .kova-page [data-slot="input"]:focus-visible,
-.kova-settings-reference input:focus-visible,
+.kova-settings-reference :is(input, textarea):focus-visible,
 [data-slot="dialog-content"] :is(input, textarea):focus-visible {
-  border-color: var(--input) !important;
+  border-color: color-mix(in srgb, var(--foreground) 50%, transparent) !important;
   box-shadow: none !important;
   outline: 2px solid var(--ring) !important;
   outline-offset: 2px;

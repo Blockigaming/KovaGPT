@@ -559,6 +559,31 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
 });
 
+test("text fields show a visible border when focused", async ({ page }) => {
+  await fixture(page, "dark", true);
+  const darkensOnFocus = async (field: import("@playwright/test").Locator) => {
+    await expect(field).toBeVisible();
+    // Settings may focus its search on open, so measure the field unfocused first.
+    const idle = await field.evaluate((node) => {
+      (node as HTMLElement).blur();
+      return getComputedStyle(node).borderTopColor;
+    });
+    await field.focus();
+    await expect(field).toBeFocused();
+    const focused = await field.evaluate((node) => getComputedStyle(node).borderTopColor);
+    expect(focused).not.toBe(idle);
+  };
+  await page.goto("/memory");
+  await waitForKovaHydration(page);
+  await darkensOnFocus(page.getByPlaceholder("Search memories", { exact: true }));
+  await page.goto("/?settings=responses");
+  await waitForKovaHydration(page);
+  const settings = page.getByRole("dialog").first();
+  if (await settings.getByPlaceholder("Search settings", { exact: true }).isVisible())
+    await darkensOnFocus(settings.getByPlaceholder("Search settings", { exact: true }));
+  await darkensOnFocus(settings.locator("textarea").first());
+});
+
 test("searchable pickers fit a phone turned sideways", async ({ page }) => {
   // 734 by 343 is an iPhone 15 in landscape: the list shrinks to the screen.
   await page.setViewportSize({ width: 734, height: 343 });
