@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 250,
-  "latest": "20261206014500_kova_scheduled_task_retry_cap.sql",
+  "count": 252,
+  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
   "migrations": [
     {
       "order": 1,
@@ -5190,6 +5190,60 @@
       "rls": [],
       "policies": [],
       "indexes": []
+    },
+    {
+      "order": 251,
+      "filename": "20261211183000_kova_hosted_apple_auth.sql",
+      "timestamp": "20261211183000",
+      "sha256": "400b4b3c1fa00a1045668b0e3476668beeecff5d2ac26daa2436a5b8d42f6c4e",
+      "tables": ["kova_private", "kova_private", "kova_private", "kova_private"],
+      "functions": [
+        "apple_digest",
+        "apple_principal_available",
+        "record_apple_user_birth",
+        "guard_hosted_apple_identity",
+        "kova_auth_create_apple_challenge",
+        "kova_auth_stage_apple_credentials",
+        "kova_auth_reject_apple_challenge",
+        "kova_auth_consume_apple_challenge",
+        "kova_auth_check_apple_target",
+        "kova_auth_finish_apple",
+        "queue_apple_revocation",
+        "kova_auth_claim_apple_revocation",
+        "kova_auth_ack_apple_revocation",
+        "kova_auth_apple_ready"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": [
+        "auth_apple_challenges_expiry_idx",
+        "auth_apple_tokens_user_idx",
+        "auth_apple_revocations_due_idx"
+      ]
+    },
+    {
+      "order": 252,
+      "filename": "20261211190000_kova_apple_store_subscriptions.sql",
+      "timestamp": "20261211190000",
+      "sha256": "38f1793c21858f1b5c7b0c7cc3718f2dbe6a1517d4e99a025033ffcc184a71e5",
+      "tables": ["kova_private", "kova_private"],
+      "functions": [
+        "apple_store_next_observation",
+        "apple_store_account_context",
+        "apple_store_refresh_context",
+        "apple_store_owner",
+        "apple_store_apply_subscription",
+        "billing_user_plan_tier"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": ["apple_store_user_subscriptions"]
     }
   ]
 }

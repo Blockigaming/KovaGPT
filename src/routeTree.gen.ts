@@ -148,6 +148,8 @@ import { Route as ApiAuthSessionRouteImport } from './routes/api/auth/session'
 import { Route as ApiAuthSignupRouteImport } from './routes/api/auth/signup'
 import { Route as ApiAuthTokenRouteImport } from './routes/api/auth/token'
 import { Route as ApiAuthVerifyRouteImport } from './routes/api/auth/verify'
+import { Route as ApiBillingAppleRouteImport } from './routes/api/billing/apple'
+import { Route as ApiBillingAppleNotificationsRouteImport } from './routes/api/billing/apple-notifications'
 import { Route as ApiBrowserOpenRouteImport } from './routes/api/browser/open'
 import { Route as ApiChatShareTokenRouteImport } from './routes/api/chat-share.$token'
 import { Route as ApiChatConfirmRouteImport } from './routes/api/chat/confirm'
@@ -178,6 +180,7 @@ import { Route as ApiHealthDataReadRouteImport } from './routes/api/health-data/
 import { Route as ApiIntegrationsAccountsRouteImport } from './routes/api/integrations/accounts'
 import { Route as ApiInternalAccountDeletionsRouteImport } from './routes/api/internal/account-deletions'
 import { Route as ApiInternalAccountExportsRouteImport } from './routes/api/internal/account-exports'
+import { Route as ApiInternalAppleRevocationsRouteImport } from './routes/api/internal/apple-revocations'
 import { Route as ApiInternalChatSummariesRouteImport } from './routes/api/internal/chat-summaries'
 import { Route as ApiInternalDeveloperBillingRouteImport } from './routes/api/internal/developer-billing'
 import { Route as ApiInternalDeveloperFundingRouteImport } from './routes/api/internal/developer-funding'
@@ -217,6 +220,8 @@ import { Route as ApiWorkSyncRouteImport } from './routes/api/work/sync'
 import { Route as ApiWorkspaceSearchRouteImport } from './routes/api/workspace/search'
 import { Route as OauthMcpActionRouteImport } from './routes/oauth/mcp/$action'
 import { Route as SectionCategorySubcategoryArticleSlugRouteImport } from './routes/$section.$category.$subcategory.$articleSlug'
+import { Route as ApiAuthAppleOptionsRouteImport } from './routes/api/auth/apple/options'
+import { Route as ApiAuthAppleVerifyRouteImport } from './routes/api/auth/apple/verify'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 import { Route as ApiAuthGoogleExchangeRouteImport } from './routes/api/auth/google/exchange'
 import { Route as ApiAuthGoogleStartRouteImport } from './routes/api/auth/google/start'
@@ -951,6 +956,17 @@ const ApiAuthVerifyRoute = ApiAuthVerifyRouteImport.update({
   path: '/api/auth/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBillingAppleRoute = ApiBillingAppleRouteImport.update({
+  id: '/api/billing/apple',
+  path: '/api/billing/apple',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBillingAppleNotificationsRoute =
+  ApiBillingAppleNotificationsRouteImport.update({
+    id: '/api/billing/apple-notifications',
+    path: '/api/billing/apple-notifications',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiBrowserOpenRoute = ApiBrowserOpenRouteImport.update({
   id: '/api/browser/open',
   path: '/api/browser/open',
@@ -1102,6 +1118,12 @@ const ApiInternalAccountExportsRoute =
   ApiInternalAccountExportsRouteImport.update({
     id: '/api/internal/account-exports',
     path: '/api/internal/account-exports',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInternalAppleRevocationsRoute =
+  ApiInternalAppleRevocationsRouteImport.update({
+    id: '/api/internal/apple-revocations',
+    path: '/api/internal/apple-revocations',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiInternalChatSummariesRoute =
@@ -1312,6 +1334,16 @@ const SectionCategorySubcategoryArticleSlugRoute =
     path: '/$section/$category/$subcategory/$articleSlug',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthAppleOptionsRoute = ApiAuthAppleOptionsRouteImport.update({
+  id: '/api/auth/apple/options',
+  path: '/api/auth/apple/options',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthAppleVerifyRoute = ApiAuthAppleVerifyRouteImport.update({
+  id: '/api/auth/apple/verify',
+  path: '/api/auth/apple/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
   id: '/api/auth/google/callback',
   path: '/api/auth/google/callback',
@@ -1613,6 +1645,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/auth/token': typeof ApiAuthTokenRoute
   '/api/auth/verify': typeof ApiAuthVerifyRouteWithChildren
+  '/api/billing/apple': typeof ApiBillingAppleRoute
+  '/api/billing/apple-notifications': typeof ApiBillingAppleNotificationsRoute
   '/api/browser/open': typeof ApiBrowserOpenRoute
   '/api/chat-share/$token': typeof ApiChatShareTokenRoute
   '/api/chat/confirm': typeof ApiChatConfirmRoute
@@ -1643,6 +1677,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/accounts': typeof ApiIntegrationsAccountsRoute
   '/api/internal/account-deletions': typeof ApiInternalAccountDeletionsRoute
   '/api/internal/account-exports': typeof ApiInternalAccountExportsRoute
+  '/api/internal/apple-revocations': typeof ApiInternalAppleRevocationsRoute
   '/api/internal/chat-summaries': typeof ApiInternalChatSummariesRoute
   '/api/internal/developer-billing': typeof ApiInternalDeveloperBillingRoute
   '/api/internal/developer-funding': typeof ApiInternalDeveloperFundingRoute
@@ -1682,6 +1717,8 @@ export interface FileRoutesByFullPath {
   '/api/workspace/search': typeof ApiWorkspaceSearchRoute
   '/oauth/mcp/$action': typeof OauthMcpActionRoute
   '/$section/$category/$subcategory/$articleSlug': typeof SectionCategorySubcategoryArticleSlugRoute
+  '/api/auth/apple/options': typeof ApiAuthAppleOptionsRoute
+  '/api/auth/apple/verify': typeof ApiAuthAppleVerifyRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/exchange': typeof ApiAuthGoogleExchangeRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
@@ -1852,6 +1889,8 @@ export interface FileRoutesByTo {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/auth/token': typeof ApiAuthTokenRoute
   '/api/auth/verify': typeof ApiAuthVerifyRouteWithChildren
+  '/api/billing/apple': typeof ApiBillingAppleRoute
+  '/api/billing/apple-notifications': typeof ApiBillingAppleNotificationsRoute
   '/api/browser/open': typeof ApiBrowserOpenRoute
   '/api/chat-share/$token': typeof ApiChatShareTokenRoute
   '/api/chat/confirm': typeof ApiChatConfirmRoute
@@ -1882,6 +1921,7 @@ export interface FileRoutesByTo {
   '/api/integrations/accounts': typeof ApiIntegrationsAccountsRoute
   '/api/internal/account-deletions': typeof ApiInternalAccountDeletionsRoute
   '/api/internal/account-exports': typeof ApiInternalAccountExportsRoute
+  '/api/internal/apple-revocations': typeof ApiInternalAppleRevocationsRoute
   '/api/internal/chat-summaries': typeof ApiInternalChatSummariesRoute
   '/api/internal/developer-billing': typeof ApiInternalDeveloperBillingRoute
   '/api/internal/developer-funding': typeof ApiInternalDeveloperFundingRoute
@@ -1921,6 +1961,8 @@ export interface FileRoutesByTo {
   '/api/workspace/search': typeof ApiWorkspaceSearchRoute
   '/oauth/mcp/$action': typeof OauthMcpActionRoute
   '/$section/$category/$subcategory/$articleSlug': typeof SectionCategorySubcategoryArticleSlugRoute
+  '/api/auth/apple/options': typeof ApiAuthAppleOptionsRoute
+  '/api/auth/apple/verify': typeof ApiAuthAppleVerifyRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/exchange': typeof ApiAuthGoogleExchangeRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
@@ -2092,6 +2134,8 @@ export interface FileRoutesById {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/auth/token': typeof ApiAuthTokenRoute
   '/api/auth/verify': typeof ApiAuthVerifyRouteWithChildren
+  '/api/billing/apple': typeof ApiBillingAppleRoute
+  '/api/billing/apple-notifications': typeof ApiBillingAppleNotificationsRoute
   '/api/browser/open': typeof ApiBrowserOpenRoute
   '/api/chat-share/$token': typeof ApiChatShareTokenRoute
   '/api/chat/confirm': typeof ApiChatConfirmRoute
@@ -2122,6 +2166,7 @@ export interface FileRoutesById {
   '/api/integrations/accounts': typeof ApiIntegrationsAccountsRoute
   '/api/internal/account-deletions': typeof ApiInternalAccountDeletionsRoute
   '/api/internal/account-exports': typeof ApiInternalAccountExportsRoute
+  '/api/internal/apple-revocations': typeof ApiInternalAppleRevocationsRoute
   '/api/internal/chat-summaries': typeof ApiInternalChatSummariesRoute
   '/api/internal/developer-billing': typeof ApiInternalDeveloperBillingRoute
   '/api/internal/developer-funding': typeof ApiInternalDeveloperFundingRoute
@@ -2161,6 +2206,8 @@ export interface FileRoutesById {
   '/api/workspace/search': typeof ApiWorkspaceSearchRoute
   '/oauth/mcp/$action': typeof OauthMcpActionRoute
   '/$section/$category/$subcategory/$articleSlug': typeof SectionCategorySubcategoryArticleSlugRoute
+  '/api/auth/apple/options': typeof ApiAuthAppleOptionsRoute
+  '/api/auth/apple/verify': typeof ApiAuthAppleVerifyRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/exchange': typeof ApiAuthGoogleExchangeRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
@@ -2333,6 +2380,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/auth/token'
     | '/api/auth/verify'
+    | '/api/billing/apple'
+    | '/api/billing/apple-notifications'
     | '/api/browser/open'
     | '/api/chat-share/$token'
     | '/api/chat/confirm'
@@ -2363,6 +2412,7 @@ export interface FileRouteTypes {
     | '/api/integrations/accounts'
     | '/api/internal/account-deletions'
     | '/api/internal/account-exports'
+    | '/api/internal/apple-revocations'
     | '/api/internal/chat-summaries'
     | '/api/internal/developer-billing'
     | '/api/internal/developer-funding'
@@ -2402,6 +2452,8 @@ export interface FileRouteTypes {
     | '/api/workspace/search'
     | '/oauth/mcp/$action'
     | '/$section/$category/$subcategory/$articleSlug'
+    | '/api/auth/apple/options'
+    | '/api/auth/apple/verify'
     | '/api/auth/google/callback'
     | '/api/auth/google/exchange'
     | '/api/auth/google/start'
@@ -2572,6 +2624,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/auth/token'
     | '/api/auth/verify'
+    | '/api/billing/apple'
+    | '/api/billing/apple-notifications'
     | '/api/browser/open'
     | '/api/chat-share/$token'
     | '/api/chat/confirm'
@@ -2602,6 +2656,7 @@ export interface FileRouteTypes {
     | '/api/integrations/accounts'
     | '/api/internal/account-deletions'
     | '/api/internal/account-exports'
+    | '/api/internal/apple-revocations'
     | '/api/internal/chat-summaries'
     | '/api/internal/developer-billing'
     | '/api/internal/developer-funding'
@@ -2641,6 +2696,8 @@ export interface FileRouteTypes {
     | '/api/workspace/search'
     | '/oauth/mcp/$action'
     | '/$section/$category/$subcategory/$articleSlug'
+    | '/api/auth/apple/options'
+    | '/api/auth/apple/verify'
     | '/api/auth/google/callback'
     | '/api/auth/google/exchange'
     | '/api/auth/google/start'
@@ -2811,6 +2868,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/auth/token'
     | '/api/auth/verify'
+    | '/api/billing/apple'
+    | '/api/billing/apple-notifications'
     | '/api/browser/open'
     | '/api/chat-share/$token'
     | '/api/chat/confirm'
@@ -2841,6 +2900,7 @@ export interface FileRouteTypes {
     | '/api/integrations/accounts'
     | '/api/internal/account-deletions'
     | '/api/internal/account-exports'
+    | '/api/internal/apple-revocations'
     | '/api/internal/chat-summaries'
     | '/api/internal/developer-billing'
     | '/api/internal/developer-funding'
@@ -2880,6 +2940,8 @@ export interface FileRouteTypes {
     | '/api/workspace/search'
     | '/oauth/mcp/$action'
     | '/$section/$category/$subcategory/$articleSlug'
+    | '/api/auth/apple/options'
+    | '/api/auth/apple/verify'
     | '/api/auth/google/callback'
     | '/api/auth/google/exchange'
     | '/api/auth/google/start'
@@ -3047,6 +3109,8 @@ export interface RootRouteChildren {
   ApiAuthSignupRoute: typeof ApiAuthSignupRoute
   ApiAuthTokenRoute: typeof ApiAuthTokenRoute
   ApiAuthVerifyRoute: typeof ApiAuthVerifyRouteWithChildren
+  ApiBillingAppleRoute: typeof ApiBillingAppleRoute
+  ApiBillingAppleNotificationsRoute: typeof ApiBillingAppleNotificationsRoute
   ApiBrowserOpenRoute: typeof ApiBrowserOpenRoute
   ApiDeveloperConsoleRoute: typeof ApiDeveloperConsoleRoute
   ApiDeveloperFilesRoute: typeof ApiDeveloperFilesRoute
@@ -3074,6 +3138,7 @@ export interface RootRouteChildren {
   ApiIntegrationsAccountsRoute: typeof ApiIntegrationsAccountsRoute
   ApiInternalAccountDeletionsRoute: typeof ApiInternalAccountDeletionsRoute
   ApiInternalAccountExportsRoute: typeof ApiInternalAccountExportsRoute
+  ApiInternalAppleRevocationsRoute: typeof ApiInternalAppleRevocationsRoute
   ApiInternalChatSummariesRoute: typeof ApiInternalChatSummariesRoute
   ApiInternalDeveloperBillingRoute: typeof ApiInternalDeveloperBillingRoute
   ApiInternalDeveloperFundingRoute: typeof ApiInternalDeveloperFundingRoute
@@ -3110,6 +3175,8 @@ export interface RootRouteChildren {
   ApiWorkspaceSearchRoute: typeof ApiWorkspaceSearchRoute
   OauthMcpActionRoute: typeof OauthMcpActionRoute
   SectionCategorySubcategoryArticleSlugRoute: typeof SectionCategorySubcategoryArticleSlugRoute
+  ApiAuthAppleOptionsRoute: typeof ApiAuthAppleOptionsRoute
+  ApiAuthAppleVerifyRoute: typeof ApiAuthAppleVerifyRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiAuthGoogleExchangeRoute: typeof ApiAuthGoogleExchangeRoute
   ApiAuthGoogleStartRoute: typeof ApiAuthGoogleStartRoute
@@ -4114,6 +4181,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/billing/apple': {
+      id: '/api/billing/apple'
+      path: '/api/billing/apple'
+      fullPath: '/api/billing/apple'
+      preLoaderRoute: typeof ApiBillingAppleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/billing/apple-notifications': {
+      id: '/api/billing/apple-notifications'
+      path: '/api/billing/apple-notifications'
+      fullPath: '/api/billing/apple-notifications'
+      preLoaderRoute: typeof ApiBillingAppleNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/browser/open': {
       id: '/api/browser/open'
       path: '/api/browser/open'
@@ -4322,6 +4403,13 @@ declare module '@tanstack/react-router' {
       path: '/api/internal/account-exports'
       fullPath: '/api/internal/account-exports'
       preLoaderRoute: typeof ApiInternalAccountExportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/apple-revocations': {
+      id: '/api/internal/apple-revocations'
+      path: '/api/internal/apple-revocations'
+      fullPath: '/api/internal/apple-revocations'
+      preLoaderRoute: typeof ApiInternalAppleRevocationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/internal/chat-summaries': {
@@ -4595,6 +4683,20 @@ declare module '@tanstack/react-router' {
       path: '/$section/$category/$subcategory/$articleSlug'
       fullPath: '/$section/$category/$subcategory/$articleSlug'
       preLoaderRoute: typeof SectionCategorySubcategoryArticleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/apple/options': {
+      id: '/api/auth/apple/options'
+      path: '/api/auth/apple/options'
+      fullPath: '/api/auth/apple/options'
+      preLoaderRoute: typeof ApiAuthAppleOptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/apple/verify': {
+      id: '/api/auth/apple/verify'
+      path: '/api/auth/apple/verify'
+      fullPath: '/api/auth/apple/verify'
+      preLoaderRoute: typeof ApiAuthAppleVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/google/callback': {
@@ -5061,6 +5163,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSignupRoute: ApiAuthSignupRoute,
   ApiAuthTokenRoute: ApiAuthTokenRoute,
   ApiAuthVerifyRoute: ApiAuthVerifyRouteWithChildren,
+  ApiBillingAppleRoute: ApiBillingAppleRoute,
+  ApiBillingAppleNotificationsRoute: ApiBillingAppleNotificationsRoute,
   ApiBrowserOpenRoute: ApiBrowserOpenRoute,
   ApiDeveloperConsoleRoute: ApiDeveloperConsoleRoute,
   ApiDeveloperFilesRoute: ApiDeveloperFilesRoute,
@@ -5088,6 +5192,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsAccountsRoute: ApiIntegrationsAccountsRoute,
   ApiInternalAccountDeletionsRoute: ApiInternalAccountDeletionsRoute,
   ApiInternalAccountExportsRoute: ApiInternalAccountExportsRoute,
+  ApiInternalAppleRevocationsRoute: ApiInternalAppleRevocationsRoute,
   ApiInternalChatSummariesRoute: ApiInternalChatSummariesRoute,
   ApiInternalDeveloperBillingRoute: ApiInternalDeveloperBillingRoute,
   ApiInternalDeveloperFundingRoute: ApiInternalDeveloperFundingRoute,
@@ -5126,6 +5231,8 @@ const rootRouteChildren: RootRouteChildren = {
   OauthMcpActionRoute: OauthMcpActionRoute,
   SectionCategorySubcategoryArticleSlugRoute:
     SectionCategorySubcategoryArticleSlugRoute,
+  ApiAuthAppleOptionsRoute: ApiAuthAppleOptionsRoute,
+  ApiAuthAppleVerifyRoute: ApiAuthAppleVerifyRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiAuthGoogleExchangeRoute: ApiAuthGoogleExchangeRoute,
   ApiAuthGoogleStartRoute: ApiAuthGoogleStartRoute,

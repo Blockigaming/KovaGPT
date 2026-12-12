@@ -45,9 +45,11 @@ const details = [
 export function EnterpriseContactDialog({
   open,
   onOpenChange,
+  layout,
 }: {
   open: boolean;
   onOpenChange: (value: boolean) => void;
+  layout?: "pricing";
 }) {
   const fieldPrefix = useId();
   const opener = useRef<HTMLElement | null>(null);
@@ -116,6 +118,7 @@ export function EnterpriseContactDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        data-pricing-enterprise-dialog={layout === "pricing" ? "" : undefined}
         className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-[28px] border-border/70 p-5 shadow-2xl sm:p-7"
         onOpenAutoFocus={() => {
           opener.current =

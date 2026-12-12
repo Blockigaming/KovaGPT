@@ -51,3 +51,71 @@ export function nativeDictationHandler(): NativeDictationHandler | undefined {
   };
   return native.webkit?.messageHandlers?.kovaDictation;
 }
+
+/** iOS presentation only. The server still enforces every account and API permission. */
+const IOS_ASSISTANT_PATHS = new Set([
+  "",
+  "apps",
+  "audit-log",
+  "auth",
+  "brain",
+  "contact-support",
+  "context-packs",
+  "discovery",
+  "files",
+  "finances",
+  "goals",
+  "help",
+  "images",
+  "inbox",
+  "knowledge-graph",
+  "kovas",
+  "library",
+  "login",
+  "maps",
+  "memory",
+  "notifications",
+  "omega",
+  "organization",
+  "privacy",
+  "projects",
+  "prompt-studio",
+  "reset-password",
+  "scheduled-tasks",
+  "share-inbox",
+  "signup",
+  "sites",
+  "study",
+  "summary",
+  "refund",
+  "terms",
+  "trusted-contacts",
+  "work",
+  "write",
+  "oauth/consent",
+  "~oauth/callback",
+  "policies/privacy-policy",
+  "policies/terms-of-use",
+]);
+
+export function isIOSAssistantPath(pathname: string): boolean {
+  if (!pathname.startsWith("/") || pathname.startsWith("//")) return false;
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname).replace(/^\/+|\/+$/g, "");
+  } catch {
+    return false;
+  }
+  if (IOS_ASSISTANT_PATHS.has(path)) return true;
+  const parts = path.split("/");
+  if (parts.some((part) => !part || part === "." || part === "..")) return false;
+  if (parts[0] === "help") return parts.length >= 2;
+  if (parts[0] === "projects") {
+    return parts.length === 2 || (parts.length === 4 && parts[2] === "chat");
+  }
+  if (parts[0] === "settings" || parts[0] === "share") return parts.length === 2;
+  if (parts[0] === "api" && parts.length >= 3) {
+    return ["auth", "private-files", "project-files", "v1"].includes(parts[1]);
+  }
+  return false;
+}

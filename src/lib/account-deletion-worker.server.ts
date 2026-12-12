@@ -11,7 +11,7 @@ import { finalizeAccountAfterRecovery } from "@/lib/account-deletion-finalizer.s
  * authenticated server worker claims only due accounts from the service-only RPC. */
 export async function runAccountDeletionBatch() {
   await requireMonthlyIntroReadiness(supabaseAdmin);
-  return runAccountPolicyFinalizerBatch({
+  const result = await runAccountPolicyFinalizerBatch({
     admin: supabaseAdmin,
     limit: 1,
     reconcileCheckout: (userId) =>
@@ -33,4 +33,16 @@ export async function runAccountDeletionBatch() {
         claim,
       ),
   });
+  // The deletion cascade retains only encrypted Apple credentials in an outbox.
+  // Provider downtime must never undo or block an already committed deletion.
+  // The separately authenticated Apple worker route can also drain retries.
+  if (process.env.KOVA_APPLE_KEY_ID) {
+    try {
+      const { runAppleRevocationBatch } = await import("@/lib/kova-apple-auth.server");
+      await runAppleRevocationBatch(AbortSignal.timeout(20_000));
+    } catch {
+      console.warn("[account-delete] Apple revocation remains queued");
+    }
+  }
+  return result;
 }

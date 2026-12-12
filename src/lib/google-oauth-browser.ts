@@ -6,7 +6,11 @@ export function isOwnedGoogleConfigured(): boolean {
   return import.meta.env.VITE_KOVA_GOOGLE_AUTH_ENABLED === "true";
 }
 
-export async function startGoogleOAuth(useKovaAuth: boolean, returnTo?: string) {
+export async function startGoogleOAuth(
+  useKovaAuth: boolean,
+  returnTo?: string,
+  signal?: AbortSignal,
+) {
   if (useKovaAuth) {
     const start = new URL("/api/auth/google/start", browserKovaAuthOrigin());
     start.searchParams.set(
@@ -31,6 +35,7 @@ export async function startGoogleOAuth(useKovaAuth: boolean, returnTo?: string) 
   const { providerAuth } = await import("@/integrations/provider-auth");
   const result = await providerAuth.auth.signInWithOAuth("google", {
     redirect_uri: getOAuthRedirectUri(),
+    signal,
   });
   if (result.error) throw result.error;
   return result;

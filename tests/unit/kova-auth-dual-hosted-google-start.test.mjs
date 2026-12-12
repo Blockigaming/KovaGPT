@@ -56,6 +56,8 @@ function fixture({
       throw new Error("navigation_failed");
   };
   const modules = {
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     react: {
       useState: (initial) => [initial, () => {}],
       useEffect: () => {},
@@ -186,6 +188,7 @@ function fixture({
     tree,
     hosted: renderedButtons.find((node) => text(node) === "Log in with existing Google"),
     owned: renderedButtons.find((node) => text(node) === "Continue with Google"),
+    github: renderedButtons.find((node) => text(node) === "Continue with GitHub"),
     count: (type) => events.filter((event) => event.type === type).length,
   };
 }
@@ -230,6 +233,42 @@ test("inline dual login waits for provider verification without falsely reportin
   await f.hosted.props.onClick();
   assert.equal(f.count("hosted-start"), 0);
   assert.equal(f.count("cookie-probe"), 0);
+});
+
+test("inline provider controls are disabled while pending and enabled only after verification", () => {
+  const pending = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: false, google: false, github: false },
+  });
+  for (const button of [pending.owned, pending.github]) {
+    assert.equal(button.props.disabled, true);
+    assert.equal(button.props["data-provider-state"], "pending");
+    assert.equal(button.props["aria-busy"], true);
+  }
+  const statuses = JSON.stringify(pending.tree);
+  assert.match(statuses, /"id":"public-google-status","className":"sr-only"/);
+  assert.match(statuses, /"id":"public-github-status","className":"sr-only"/);
+  const ready = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: true, google: true, github: true },
+  });
+  for (const button of [ready.owned, ready.github]) {
+    assert.equal(button.props.disabled, false);
+    assert.equal(button.props["data-provider-state"], "available");
+    assert.equal(button.props["aria-busy"], false);
+  }
+  const unavailable = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: true, google: false, github: false },
+  });
+  for (const button of [unavailable.owned, unavailable.github]) {
+    assert.equal(button.props.disabled, true);
+    assert.equal(button.props["data-provider-state"], "unavailable");
+  }
+  assert.match(JSON.stringify(unavailable.tree), /"className":"public-provider-status"/);
 });
 
 test("inline dual signup does not turn existing Google login into hosted signup", () => {

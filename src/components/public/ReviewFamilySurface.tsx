@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@tanstack/react-router";
@@ -128,6 +130,7 @@ export function ReviewFamilySurface({
   call,
   setCall,
 }: Props) {
+  const [enterpriseOpen, setEnterpriseOpen] = useState(false);
   const select = (label: string, key: keyof ReviewDraft, options: string[]) => (
     <label>
       {label}
@@ -801,7 +804,16 @@ export function ReviewFamilySurface({
         No request is submitted. Verify the recipient and exact contents before using a connected
         contact channel.
       </p>
-      <Link to={"/contact-support" as never}>View existing contact options</Link>
+      {page.slug === "sales-request" ? (
+        <>
+          <Button type="button" onClick={() => setEnterpriseOpen(true)}>
+            Send enterprise inquiry
+          </Button>
+          <EnterpriseContactDialog open={enterpriseOpen} onOpenChange={setEnterpriseOpen} />
+        </>
+      ) : (
+        <Link to={"/contact-support" as never}>View existing contact options</Link>
+      )}
     </section>
   );
 }

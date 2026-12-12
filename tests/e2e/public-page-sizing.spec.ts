@@ -1,0 +1,154 @@
+import { test, expect } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { waitForKovaHydration } from "./hydration";
+
+// One entry for each of the owner's 25 design approvals; pricing has two states.
+const pages = [
+  ["001", "/contact-support"],
+  ["002", "/help"],
+  ["003", "/status"],
+  ["004", "/privacy"],
+  ["005", "/terms"],
+  ["006", "/refund"],
+  ["007", "/legal"],
+  ["008", "/"],
+  ["009", "/about"],
+  ["010", "/overview"],
+  ["011", "/features"],
+  ["012", "/pricing"],
+  ["013", "/pricing"],
+  ["014", "/download"],
+  ["015", "/getting-started"],
+  ["016", "/use-cases"],
+  ["017", "/changelog"],
+  ["018", "/resources/faq"],
+  ["019", "/resources/supported-countries"],
+  ["020", "/resources/supported-languages"],
+  ["021", "/contact"],
+  ["022", "/academy"],
+  ["023", "/features/chat"],
+  ["024", "/modes"],
+  ["025", "/features/search"],
+] as const;
+const viewports = [
+  ["desktop", 1440, 900],
+  ["tablet-landscape", 1024, 768],
+  ["tablet", 768, 1024],
+  ["mobile", 390, 844],
+  ["small-mobile", 320, 700],
+] as const;
+
+for (const [id, path] of pages) {
+  test(`public page ${id} preserves normal responsive sizing`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const directory = `artifacts/public-page-sizing/${id}`;
+    await mkdir(directory, { recursive: true });
+    for (const [device, width, height] of viewports) {
+      for (const theme of ["light", "dark"] as const) {
+        const context = await browser.newContext({
+          baseURL: "http://127.0.0.1:4189",
+          viewport: { width, height },
+          deviceScaleFactor: 1,
+          isMobile: width < 768,
+          hasTouch: width < 1200,
+          colorScheme: theme,
+          reducedMotion: "reduce",
+        });
+        try {
+          const page = await context.newPage();
+          await page.addInitScript(
+            (value) => localStorage.setItem("kova-theme-mode", value),
+            theme,
+          );
+          const response = await page.goto(path);
+          expect(response?.ok(), path).toBe(true);
+          await waitForKovaHydration(page);
+          await page.evaluate(() => document.fonts.ready);
+          if (id === "013") {
+            const comparison = page.locator(".pricing-detailed-comparison");
+            await expect(comparison).toBeVisible();
+            if (!(await comparison.getAttribute("open")))
+              await comparison.locator("summary").click();
+            await expect(comparison).toHaveAttribute("open", "");
+          }
+          const geometry = await page.evaluate(() => {
+            const main = document.querySelector("main, [role=main]");
+            const measure = (node: Element) => {
+              const style = getComputedStyle(node);
+              const rect = node.getBoundingClientRect();
+              return {
+                zoom: Number(style.getPropertyValue("zoom") || 1),
+                width: rect.width,
+                left: rect.left,
+                right: rect.right,
+                scale: style.getPropertyValue("scale") || "none",
+              };
+            };
+            return {
+              viewport: innerWidth,
+              clientWidth: document.documentElement.clientWidth,
+              documentWidth: document.documentElement.scrollWidth,
+              visualScale: visualViewport?.scale ?? 1,
+              root: measure(document.documentElement),
+              body: measure(document.body),
+              main: main ? measure(main) : null,
+            };
+          });
+          expect(geometry.viewport).toBe(width);
+          expect(geometry.visualScale).toBeCloseTo(1, 3);
+          expect(geometry.documentWidth).toBeLessThanOrEqual(width + 1);
+          for (const element of [geometry.root, geometry.body, geometry.main].filter(
+            (value): value is NonNullable<typeof value> => value !== null,
+          )) {
+            expect(element.zoom).toBe(1);
+            expect(["none", "1", "1 1"]).toContain(element.scale);
+            expect(element.width).toBeLessThanOrEqual(width + 1);
+            expect(element.left).toBeGreaterThanOrEqual(-1);
+            expect(element.right).toBeLessThanOrEqual(width + 1);
+          }
+          if (id === "025") {
+            const search = page.locator("main.public-search-article");
+            await expect(search.getByRole("heading", { level: 1 })).toBeVisible();
+            await expect(search.locator("aside, .public-phone-outline")).toHaveCount(0);
+            const alignment = await search.evaluate((main) => {
+              const center = (el: Element) => {
+                const { left, right } = el.getBoundingClientRect();
+                return (left + right) / 2;
+              };
+              const blocks = [
+                ...main.querySelectorAll(
+                  "h1, .public-article-lede, .public-try-composer, .public-article-body section, .public-directory-links",
+                ),
+              ];
+              return {
+                centered: blocks.every((el) => Math.abs(center(el) - innerWidth / 2) <= 1),
+                centeredText: [
+                  ...main.querySelectorAll(
+                    "h1, .public-article-lede, .public-article-body section h2, .public-article-body section p",
+                  ),
+                ].every(
+                  (el) =>
+                    getComputedStyle(el).textAlign === "center" &&
+                    Math.abs(center(el) - innerWidth / 2) <= 1,
+                ),
+                promptFont: getComputedStyle(main.querySelector("textarea")!).fontSize,
+                borderless: [
+                  ...main.querySelectorAll(".public-article-body section, .public-try-composer"),
+                ].every((el) => getComputedStyle(el).borderTopWidth === "0px"),
+              };
+            });
+            expect(alignment).toEqual({
+              centered: true,
+              centeredText: true,
+              promptFont: "16px",
+              borderless: true,
+            });
+          }
+          await page.screenshot({ path: `${directory}/${device}-${theme}.png`, fullPage: true });
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  });
+}

@@ -301,7 +301,7 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
         className={
           compact
             ? undefined
-            : "mx-auto max-w-3xl rounded-2xl border border-border bg-card/70 p-5 sm:p-8"
+            : "kova-help-form-surface mx-auto max-w-3xl rounded-2xl border border-border bg-card/70 p-5 sm:p-8"
         }
       >
         <form onSubmit={submit} noValidate className="space-y-5">
@@ -360,6 +360,7 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </div>
             <SearchablePicker
               id="support-topic"
+              className={compact ? undefined : "w-full"}
               aria-label="Topic"
               value={topic}
               onValueChange={(value) => updateDraft({ topic: value })}

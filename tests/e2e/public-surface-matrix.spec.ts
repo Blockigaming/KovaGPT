@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { requiresAppAccount } from "../../src/lib/app-access-policy.mjs";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { waitForKovaHydration } from "./hydration";
 
@@ -91,6 +92,12 @@ async function verifyRoute(
   // Guest entry and navigation can change after the session check completes.
   await expect(page.getByRole("dialog", { name: "Checking account", exact: true })).toBeHidden();
   await expect(page.locator("main.kova-session-shell-main")).toHaveCount(0);
+  // The account gate lazy-loads the signed-out website after auth resolves.
+  // Hydration and dialog dismissal alone do not mean that chunk has rendered.
+  const accountGated = requiresAppAccount(route);
+  if (accountGated) {
+    await expect(page.locator("[data-kova-account-entry]")).toBeVisible();
+  }
 
   const main = page.locator("main#main-content");
   await expect(main, `${route} ${colorScheme} main`).toHaveCount(1);
@@ -102,11 +109,11 @@ async function verifyRoute(
     exact: true,
   });
   if (route === "/pricing") {
-    await expect(page.getByRole("link", { name: "Back to KovaGPT" })).toHaveAttribute("href", "/");
+    await expect(main.locator("[data-pricing-plan]")).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Upgrade to Plus", exact: true })).toBeVisible();
-    await expect(publicNavigation).toHaveCount(0);
-    await expect(page.getByRole("contentinfo")).toHaveCount(0);
-  } else if ((await publicNavigation.count()) === 1) {
+    await expect(publicNavigation).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toBeVisible();
+  } else if (accountGated || (await publicNavigation.count()) === 1) {
     await expect(publicNavigation, `${route} ${colorScheme} navigation`).toBeVisible();
     await expect(page.getByRole("contentinfo"), `${route} ${colorScheme} footer`).toBeVisible();
   } else {
@@ -114,6 +121,12 @@ async function verifyRoute(
       page.getByRole("button", { name: /^Log in(?: to KovaGPT)?$/u }).first(),
       `${route} ${colorScheme} application-shell login entry`,
     ).toBeVisible();
+  }
+  if (accountGated) {
+    await expect(page.getByRole("textbox", { name: "Email address", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with email", exact: true }),
+    ).toBeEnabled();
   }
   if (route === "/") {
     await expect(

@@ -97,6 +97,7 @@ import {
 } from "@/lib/sidebar-layout.mjs";
 import "@/styles/sidebar-personalization.css";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
+import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 import { isClearSidebarSwipe } from "@/lib/sidebar-swipe.mjs";
 
 const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
@@ -264,6 +265,7 @@ export function Sidebar({
   const { tier, status: tierStatus } = useTier();
   const drawerRef = useRef<HTMLElement | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const railKeyboardTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const navigationOwnsFocusRef = useRef(false);
   const renameDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -352,6 +354,10 @@ export function Sidebar({
     if (renameDiscard) keepRenameRef.current?.focus();
   }, [renameDiscard]);
   const [mobileViewport, setMobileViewport] = useState(false);
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
   const railDialogRef = useRef<HTMLDialogElement | null>(null);
   const railReturnFocusRef = useRef<HTMLElement | null>(null);
   const [railDialogOwner, setRailDialogOwner] = useState<string | null>(null);
@@ -388,6 +394,16 @@ export function Sidebar({
     "--sidebar-expanded": `${layout.width}px`,
   } as React.CSSProperties;
   const collapsed = !open;
+  useLayoutEffect(() => {
+    const trigger = railKeyboardTriggerRef.current;
+    railKeyboardTriggerRef.current = null;
+    if (!open || !trigger || navigationCovered || compactOnly || isMobileViewport()) return;
+    return focusReopenedSidebar(
+      trigger,
+      () =>
+        drawerRef.current?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]') ?? null,
+    );
+  }, [open, navigationCovered, compactOnly, pathname]);
   const chatActionContext = `${user?.id ?? ""}:${isLoaded}:${isSignedIn}:${pathname}:${open}`;
   const chatActionContextRef = useRef(chatActionContext);
   chatActionContextRef.current = chatActionContext;
@@ -1420,16 +1436,20 @@ export function Sidebar({
           <DropdownMenuItem onSelect={() => onOpenSettings("data")}>
             <ShieldCheck aria-hidden="true" /> Privacy center
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/changelog">
-              <ListChecks aria-hidden="true" /> Release notes
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/download">
-              <Download aria-hidden="true" /> Download apps
-            </Link>
-          </DropdownMenuItem>
+          {!isIOSApp && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to="/changelog">
+                  <ListChecks aria-hidden="true" /> Release notes
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/download">
+                  <Download aria-hidden="true" /> Download apps
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem onSelect={() => onOpenSettings("shortcuts")}>
             <Keyboard aria-hidden="true" /> Keyboard shortcuts
           </DropdownMenuItem>
@@ -1474,12 +1494,14 @@ export function Sidebar({
         </span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link to="/pricing" onClick={() => cancelPendingSelection()}>
-          <Sparkles aria-hidden="true" />
-          {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
-        </Link>
-      </DropdownMenuItem>
+      {!isIOSApp && (
+        <DropdownMenuItem asChild>
+          <Link to="/pricing" onClick={() => cancelPendingSelection()}>
+            <Sparkles aria-hidden="true" />
+            {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
+          </Link>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
@@ -1913,30 +1935,38 @@ export function Sidebar({
             inert={!collapsed || navigationCovered}
           >
             <div className="kova-rail-header">
-              <RailTooltip label={compactOnly ? "Back to chat" : "Expand sidebar"}>
-                <button
-                  ref={expandButtonRef}
-                  type="button"
-                  onClick={(event) => {
-                    const keyboardActivated = event.detail === 0;
-                    (onExpand ?? onToggle)();
-                    if (!keyboardActivated) return;
-                    requestAnimationFrame(() =>
-                      drawerRef.current
-                        ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
-                        ?.focus({ preventScroll: true }),
-                    );
-                  }}
-                  className="kova-rail-button kova-sidebar-toggle"
-                  aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
-                >
-                  {compactOnly ? (
-                    <ArrowLeft aria-hidden="true" />
-                  ) : (
-                    <PanelLeft aria-hidden="true" />
-                  )}
-                </button>
-              </RailTooltip>
+              {/* Keep the opener independent of tooltip event handling. */}
+              <button
+                ref={expandButtonRef}
+                type="button"
+                onPointerUp={(event) => {
+                  // WebKit can lose the synthesized click during a concurrent
+                  // workspace update. Complete a primary mouse release on the
+                  // actual opener using the explicit, idempotent open action.
+                  // Touch and keyboard retain their native click activation.
+                  if (
+                    !compactOnly &&
+                    onExpand &&
+                    event.pointerType === "mouse" &&
+                    event.isPrimary &&
+                    event.button === 0 &&
+                    event.currentTarget.contains(event.target as Node)
+                  ) {
+                    onExpand();
+                  }
+                }}
+                onClick={(event) => {
+                  railKeyboardTriggerRef.current = event.detail === 0 ? event.currentTarget : null;
+                  (onExpand ?? onToggle)();
+                }}
+                className="kova-rail-button kova-sidebar-toggle"
+                aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
+                title={compactOnly ? "Back to chat" : "Expand sidebar"}
+                aria-controls="kova-primary-navigation"
+                aria-expanded={false}
+              >
+                {compactOnly ? <ArrowLeft aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
+              </button>
             </div>
             <div className="kova-rail-shortcuts">
               <div

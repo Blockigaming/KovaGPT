@@ -241,8 +241,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     "about",
     "About KovaGPT",
     "Company",
-    "Learn what KovaGPT is and how the product is developed.",
-    "KovaGPT is an independent AI workspace designed around useful workflows, truthful capability boundaries, and user control.",
+    "Learn about KovaGPT’s mission, responsible AI development, safety, privacy, and long-term human benefit.",
+    "KovaGPT is an independent AI product. Our mission is to make artificial intelligence accessible, useful and responsible for the long-term benefit of humanity.",
     [
       {
         title: "Our approach",

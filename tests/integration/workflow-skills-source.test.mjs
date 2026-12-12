@@ -78,7 +78,7 @@ test("workflow skill selection is principal-scoped and retained as IDs rather th
   assert.match(home, /installationId: selectedWorkflowSkill\.installationId/u);
   assert.match(home, /versionId: selectedWorkflowSkill\.versionId/u);
   const principalReset = home.slice(
-    home.indexOf("// Load (or reload) settings"),
+    home.indexOf("// Initialize the account and reset the outgoing draft"),
     home.indexOf("const loaded = loadSettings"),
   );
   assert.match(principalReset, /setPendingWorkflowSkill\(null\)/u);

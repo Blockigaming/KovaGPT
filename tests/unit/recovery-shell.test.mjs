@@ -5,7 +5,7 @@ import postcss from "postcss";
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 test("principal transitions invalidate pending retry callbacks and dismiss account notices", () => {
   const s = read("src/routes/index.tsx");
-  const start = s.indexOf("// Load (or reload) settings whenever the signed-in user changes");
+  const start = s.indexOf("// Initialize the account and reset the outgoing draft");
   assert.ok(start >= 0);
   const effect = s.slice(start, s.indexOf("}, [", start));
   let previous = -1;

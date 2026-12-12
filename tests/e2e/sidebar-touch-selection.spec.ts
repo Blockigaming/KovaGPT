@@ -170,6 +170,30 @@ test("restoring a saved chat keeps the sidebar in the correct viewport mode", as
   ).toBe(0);
 });
 
+test("the 1024px rail opens on the first native activation", async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 1024, "Exact desktop/tablet breakpoint regression");
+  await coreFixture(page, "dark");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+  const sidebar = page.locator("#kova-primary-navigation");
+  const expand = page
+    .getByRole("navigation", { name: "Collapsed navigation", exact: true })
+    .getByRole("button", { name: "Expand sidebar", exact: true });
+  await expect(sidebar).toHaveAttribute("data-state", "closed");
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  for (let index = 0; index < 3; index++) {
+    await collapse.click();
+    await expect(sidebar).toHaveAttribute("data-state", "closed");
+    await expand.press("Enter");
+    await expect(sidebar).toHaveAttribute("data-state", "open");
+    await expect(collapse).toBeFocused();
+  }
+});
+
 test("search takes keyboard focus before the next animation frame", async ({ page }) => {
   await coreFixture(page, "dark");
   await page.goto("/", { waitUntil: "domcontentloaded" });

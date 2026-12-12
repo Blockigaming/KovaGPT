@@ -62,11 +62,12 @@ test("both server auth boundaries revalidate the user and enforce MFA before pri
 });
 
 test("browser auth gates aal1 sessions and keeps normal sign-out device-local", async () => {
-  const [provider, browserAuth, challenge, panel] = await Promise.all([
+  const [provider, browserAuth, challenge, panel, client] = await Promise.all([
     read("src/components/auth/ClerkSafe.tsx"),
     read("src/lib/kova-auth-browser.ts"),
     read("src/components/auth/MfaChallengeDialog.tsx"),
     read("src/components/MfaPanel.tsx"),
+    read("src/integrations/supabase/client.ts"),
   ]);
   assert.match(provider, /getAuthenticatorAssuranceLevel\(\s*candidate\.access_token/);
   assert.match(provider, /nextLevel === "aal2"/);
@@ -77,10 +78,13 @@ test("browser auth gates aal1 sessions and keeps normal sign-out device-local", 
     provider,
     /isKovaSessionRejectedError\(error\)[\s\S]*setKovaSessionActive\(true\)[\s\S]*setUseLegacy\(false\)[\s\S]*setIsLoaded\(true\)/,
   );
-  assert.match(challenge, /challengeAndVerify/);
+  assert.match(challenge, /verifyLegacyAuthMfa\(/);
+  assert.match(client, /verifyLegacyAuthMfa[\s\S]*challengeAndVerify\(/);
   assert.match(challenge, /\^\\d\{6\}\$/);
   assert.match(challenge, /expires_at: Math\.round\(Date\.now\(\) \/ 1000\) \+ data\.expires_in/);
-  assert.doesNotMatch(challenge, /data\.session/);
+  // The challenge result itself remains the session, while separate getSession
+  // calls now prove the pending owner before listing its factors.
+  assert.doesNotMatch(challenge.slice(challenge.indexOf("async function verify")), /data\.session/);
   assert.match(panel, /signOut\(\{ scope: "others" \}\)/);
   assert.match(panel, /const useKovaAuth = isKovaSessionActive\(\)/);
   assert.match(panel, /!useKovaAuth \? <PasskeyPanel \/> : null/);

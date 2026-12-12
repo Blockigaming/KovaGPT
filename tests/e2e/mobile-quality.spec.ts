@@ -170,7 +170,7 @@ test("mobile public header exposes the app and opens its menu without moving the
   page,
 }) => {
   test.skip(page.viewportSize()!.width >= 768, "phone layout");
-  await page.goto("/overview", { waitUntil: "domcontentloaded" });
+  await page.goto("/about", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   const navigation = page.getByRole("navigation", { name: "Public navigation", exact: true });
   await expect(navigation.getByRole("link", { name: "Open app" })).toBeInViewport();
@@ -213,14 +213,19 @@ test("phone footer groups reveal their links without taking over the page", asyn
   await expect(footer.getByRole("link")).toHaveCount(0);
   await expectNoPageOverflow(page);
 
-  const directory = page.locator(".kova-footer-directory");
-  await expect(directory.locator('nav[aria-label="All public pages"]')).toHaveCount(0);
-  await directory.locator("summary").press("Enter");
-  const search = directory.getByRole("searchbox", { name: "Search the page directory" });
-  await search.fill("privacy");
-  await expect(directory.getByRole("link", { name: "Privacy", exact: true })).toBeVisible();
-  await directory.locator("summary").press("Enter");
-  await expect(directory.locator('nav[aria-label="All public pages"]')).toHaveCount(0);
+  // The approved footer uses group disclosures, not the retired directory accordion.
+  await expect(page.locator(".kova-footer-directory")).toHaveCount(0);
+  const legal = footer.getByRole("button", { name: "Security and legal", exact: true });
+  await legal.press("Enter");
+  const privacy = footer.getByRole("link", { name: "Privacy", exact: true });
+  await expect(privacy).toBeVisible();
+  await expect(privacy).toHaveAttribute("href", "/privacy");
+  await expect(privacy).toHaveAttribute("aria-current", "page");
+  await footer.getByRole("link", { name: "Terms", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/terms$/);
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoPageOverflow(page);
 });
 
 test("phone article outlines jump to readable sections below the header", async ({ page }) => {

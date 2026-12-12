@@ -6,6 +6,20 @@ test("overview example selection updates the response and exposes a single selec
   const hooks = createHookHarness();
   const { ProductOverview } = loadUiModule("src/components/public/ProductOverview.tsx", {
     react: hooks.react,
+    "./overview-story.css": {},
+    "./overview-editorial.css": {},
+    "./OverviewArtwork": { OverviewArtwork: "OverviewArtwork" },
+    "./overview-gallery-scroll": {
+      connectOverviewGallery: () => {
+        throw new Error("The DOM gallery controller requires the browser suite");
+      },
+    },
+    "./OverviewDemos": {
+      OverviewProductDemo: "OverviewProductDemo",
+      OverviewReplay: "OverviewReplay",
+      overviewExamples: [{ label: "Write" }, { label: "Learn" }, { label: "Plan" }],
+      useOverviewAtmosphere: () => hooks.react.useRef(null),
+    },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
     "lucide-react": Object.fromEntries(
       [
@@ -32,22 +46,135 @@ test("overview example selection updates the response and exposes a single selec
     "@/components/public/PublicFaq": { PublicFaq: "PublicFaq" },
   });
   let tree = hooks.render(ProductOverview);
-  const options = () => elements(tree, (node) => node.type === "button");
+  const options = () =>
+    elements(
+      tree,
+      (node) =>
+        node.type === "button" && node.props["aria-controls"] === "workflow-example-content",
+    );
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
-  assert.match(text(tree), /Illustrative conversation/);
-  assert.match(text(tree), /Find the thread in your ideas/);
+  const replay = () => elements(tree, (node) => node.type === "OverviewReplay")[0];
+  assert.equal(replay().props.selected, 0);
+  assert.equal(replay().props.motion, true);
+  assert.match(text(tree), /Interactive local examples/);
+  const pause = elements(
+    tree,
+    (node) => node.type === "button" && text(node) === "Pause visual effects",
+  )[0];
+  pause.props.onClick();
+  tree = hooks.render(ProductOverview);
+  assert.equal(replay().props.motion, false);
+  assert.equal(
+    elements(tree, (node) => node.type === "main")[0].props["data-overview-motion"],
+    "off",
+  );
+  assert.equal(options().length, 3);
+  const gallery = elements(tree, (node) => node.props.id === "overview-product-gallery")[0];
+  assert.equal(gallery.props.tabIndex, 0);
+  assert.equal(typeof gallery.props.onScroll, "function");
+  assert.equal(
+    elements(gallery, (node) => node.props.className === "public-product-card").length,
+    4,
+  );
+  const galleryButtons = elements(
+    tree,
+    (node) => node.type === "button" && node.props["aria-controls"] === "overview-product-gallery",
+  );
+  assert.equal(galleryButtons.length, 6);
+  assert.equal(galleryButtons.filter((node) => node.props["aria-pressed"] === true).length, 1);
+  assert.equal(galleryButtons.find((node) => text(node) === "Previous").props.disabled, true);
+  assert.equal(galleryButtons.find((node) => text(node) === "Next").props.disabled, false);
+  const actions = elements(tree, (node) => node.type === "PublicAction");
+  assert.ok(actions.some((action) => action.props.to === "/features"));
+  assert.ok(
+    actions.some(
+      (action) => action.props.to === "/" && text(action) === "Start your own conversation",
+    ),
+  );
+  assert.equal(actions.length, 48);
+  const productCards = elements(tree, (node) => node.props.className === "public-product-card");
+  assert.deepEqual(
+    Array.from(productCards, (card) => card.props["data-product"]),
+    ["models", "research", "create", "work", "voice", "workspace", "connections", "api"],
+  );
+  for (const destination of [
+    "/features/chat",
+    "/features/reasoning",
+    "/gpts",
+    "/features/search",
+    "/features/research",
+    "/study-assistant",
+    "/academy",
+    "/features/images",
+    "/features/files",
+    "/writing",
+    "/document-analysis",
+    "/translation",
+    "/features/agents",
+    "/features/cloud-browser",
+    "/features/scheduled-tasks",
+    "/features/code",
+    "/code-helper",
+    "/features/voice",
+    "/features/mobile",
+    "/downloads",
+    "/features/projects",
+    "/features/library",
+    "/features/memory",
+    "/features/personalization",
+    "/features/temporary-chats",
+    "/features/shared-chats",
+    "/connections",
+    "/features/connections",
+    "/developers",
+    "/developers/docs",
+    "/developers/models",
+    "/developers/quickstart",
+    "/developers/responses",
+    "/developers/images",
+    "/developers/rate-limits",
+    "/business",
+    "/team",
+    "/business/enterprise",
+    "/pricing",
+    "/consumer-privacy",
+    "/features/security",
+    "/data-controls",
+    "/safety",
+  ]) {
+    assert.ok(
+      actions.some((action) => action.props.to === destination),
+      destination,
+    );
+  }
+  assert.equal(elements(tree, (node) => node.type === "OverviewProductDemo").length, 8);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "public-example-composer").length,
+    0,
+  );
   options()
-    .find((node) => text(node) === "Learn")
+    .find((node) => text(node).trim() === "Learn")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Make room for the next question/);
-  assert.doesNotMatch(text(tree), /Find the thread in your ideas/);
-  assert.equal(text(options().find((node) => node.props["aria-pressed"])), "Learn");
+  assert.equal(replay().props.selected, 1);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "overview-application-stage")[0].props[
+      "data-scenario"
+    ],
+    1,
+  );
+  assert.equal(text(options().find((node) => node.props["aria-pressed"])).trim(), "Learn");
   options()
-    .find((node) => text(node) === "Plan")
+    .find((node) => text(node).trim() === "Plan")
     .props.onClick();
   tree = hooks.render(ProductOverview);
-  assert.match(text(tree), /Give the work a place to start/);
+  assert.equal(replay().props.selected, 2);
+  assert.equal(
+    elements(tree, (node) => node.props.className === "overview-application-stage")[0].props[
+      "data-scenario"
+    ],
+    2,
+  );
   assert.equal(elements(tree, (node) => node.type === "main").length, 1);
   assert.equal(options().filter((node) => node.props["aria-pressed"]).length, 1);
 });
@@ -57,6 +184,7 @@ test("comparison keeps each tier's mode and allowance data in the correct column
   const plans = Object.fromEntries(tiers.map((tier) => [tier, { name: tier }]));
   const modesByTier = Object.fromEntries(tiers.map((tier) => [tier, [{ label: `${tier}-mode` }]]));
   const { PlanComparison } = loadUiModule("src/components/public/PlanComparison.tsx", {
+    react: createHookHarness().react,
     "@/lib/plan-usage-policy.mjs": {
       PLAN_USAGE_FACTOR: { free: 0.2, plus: 1, pro: 20 },
     },

@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Bot, CheckCircle2, Globe2, LockKeyhole, Play, RotateCcw } from "lucide-react";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useTier } from "@/hooks/useTier";
+import { useIOSApp } from "@/hooks/use-ios-app";
 import { toast } from "sonner";
 import { WorkSyncStatus } from "@/components/WorkSyncStatus";
 import { useWorkStoreRevision } from "@/hooks/use-work-store-revision";
@@ -34,6 +35,7 @@ const EMPTY_AGENT_RUNS: AgentRun[] = [];
 
 export function AgentWorkspace() {
   const navigate = useNavigate();
+  const isIOSApp = useIOSApp();
   const { isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
   const workRevision = useWorkStoreRevision(userKey);
@@ -254,13 +256,15 @@ export function AgentWorkspace() {
             Saved agent plans and reusable context are available on paid plans. Background execution
             remains unavailable.
           </p>
-          <Button
-            variant="outline"
-            onClick={() => navigate({ to: "/pricing" })}
-            className="mt-3 border text-sm"
-          >
-            View plans
-          </Button>
+          {!isIOSApp && (
+            <Button
+              variant="outline"
+              onClick={() => navigate({ to: "/pricing" })}
+              className="mt-3 border text-sm"
+            >
+              View plans
+            </Button>
+          )}
         </div>
       ) : !principalReady ? (
         <p className="mt-4 text-sm text-muted-foreground" role="status">

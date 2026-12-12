@@ -96,7 +96,13 @@ export function PublicPageView({
   );
 }
 
-export function PublicDetailPageView({ item }: { item: PublicDetailPage }) {
+export function PublicDetailPageView({
+  item,
+  cover,
+}: {
+  item: PublicDetailPage;
+  cover?: ReactNode;
+}) {
   const slugSegments = item.slug.split("/");
   const currentPageSlug = slugSegments.at(-1) ?? item.slug;
   const categorySlugs = slugSegments.slice(0, -1);
@@ -169,6 +175,7 @@ export function PublicDetailPageView({ item }: { item: PublicDetailPage }) {
                 </Link>
               ) : null}
             </div>
+            {cover ? <div className="academy-reader-cover">{cover}</div> : null}
           </div>
         </section>
 
