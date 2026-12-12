@@ -284,7 +284,10 @@ test("Activity omits empty inventory sections and retains explicit actions", () 
   const activity = nodes(root).find((node) => node.type === "PopoverContent");
   assert.equal(activity.props["aria-label"], "Activity");
   assert.match(text(activity), /No activity yet/);
-  assert.equal(nodes(activity).filter((node) => node.props.className === "kova-activity-inventory").length, 0);
+  assert.equal(
+    nodes(activity).filter((node) => node.props.className === "kova-activity-inventory").length,
+    0,
+  );
   assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Create an output"));
   assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Add source"));
   assert.equal(

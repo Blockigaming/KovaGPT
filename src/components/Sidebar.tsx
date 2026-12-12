@@ -2138,10 +2138,7 @@ export function Sidebar({
                   : null}
                 {mobileViewport
                   ? availableShortcuts
-                      .filter(
-                        (item) =>
-                          item.id !== "maps" && !railShortcuts.includes(item.id),
-                      )
+                      .filter((item) => item.id !== "maps" && !railShortcuts.includes(item.id))
                       .map((item) => (
                         <div key={item.id} className="kova-phone-destination">
                           {navLink(item.to, item.label, SHORTCUT_ICONS[item.id])}

@@ -2715,7 +2715,9 @@ export function ChatInput({
                   }
                 }}
               >
-                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef} />
+                <PopoverAnchor
+                  virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef}
+                />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}
