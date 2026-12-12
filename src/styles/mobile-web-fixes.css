@@ -245,6 +245,17 @@
     }
   }
 
+  /* A composer-width child can otherwise overflow the narrower centered
+     Radix wrapper and shift the visible card toward the right. */
+  [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    width: calc(100vw - 32px) !important;
+  }
+  [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
   /* Voice dialog: centered card, not a full-height bottom sheet */
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {

@@ -843,7 +843,7 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 @media (width < 1024px), (pointer: coarse) and (hover: none) {
   .kova-assistant button.kova-sidebar-scrim,
   .dark button.kova-sidebar-scrim {
-    background: rgb(0 0 0 / 42%);
+    background: transparent;
     transition-duration: 240ms, 0ms;
   }
   .kova-topbar:not(.kova-desktop-topbar) .spec400-mobile-page-title {

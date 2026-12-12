@@ -278,12 +278,13 @@ test("desktop and compact headers contain Share and Activity only", () => {
   }
 });
 
-test("Activity shows Outputs and Sources before any content exists", () => {
+test("Activity omits empty sections and shows real input and output inventories", () => {
   const empty = fixture();
   const root = empty.render();
   const activity = nodes(root).find((node) => node.type === "PopoverContent");
   assert.equal(activity.props["aria-label"], "Activity");
-  assert.match(text(activity), /Outputs.*Create an output.*Sources.*Attach files or connect apps/);
+  assert.match(text(activity), /No activity yet/);
+  assert.equal(nodes(activity).filter((node) => node.type === "section").length, 0);
   assert.equal(
     nodes(activity).filter((node) => node.props.className === "kova-output-row").length,
     0,
@@ -321,8 +322,16 @@ test("temporary and signed-out Share requests explain restrictions without publi
   }
 });
 
-test("Activity keeps a collapsed section discoverable and hands off Library and outputs", () => {
-  const f = fixture();
+test("populated Activity sections retain collapse and output or Library handoff", () => {
+  const f = fixture({
+    sourceMemory: [{}],
+    conversation: {
+      ...chat,
+      messages: [
+        { id: "output", role: "assistant", content: "```js\nconst actual = true;\n```" },
+      ],
+    },
+  });
   const getButton = (label) =>
     nodes(f.render()).find(
       (node) =>
@@ -667,7 +676,7 @@ test("composer action disc uses a compact desktop control and full phone target"
   assert.doesNotMatch(css, /border: 4px solid transparent !important/);
 });
 
-test("touch Activity uses its own modal sheet while desktop keeps the anchored popover", () => {
+test("touch Activity uses a centered dialog while desktop keeps the anchored popover", () => {
   const touch = fixture({}, false);
   let root = touch.render();
   const activity = nodes(root).find(
@@ -677,13 +686,13 @@ test("touch Activity uses its own modal sheet while desktop keeps the anchored p
   activity.props.onClick();
   root = touch.render();
   assert.equal(nodes(root).filter((node) => node.type === "Popover").length, 0);
-  const sheet = nodes(root).find((node) => node.type === "MobileBottomSheet");
-  assert.equal(sheet.props.open, true);
-  assert.equal(sheet.props.title, "Activity");
-  sheet.props.onOpenChange(false);
+  const dialog = nodes(root).find((node) => node.type === "Dialog" && node.props.open);
+  assert.ok(dialog);
+  assert.equal(text(nodes(dialog).find((node) => node.type === "DialogTitle")), "Activity");
+  dialog.props.onOpenChange(false);
   assert.equal(
-    nodes(touch.render()).find((node) => node.type === "MobileBottomSheet").props.open,
-    false,
+    nodes(touch.render()).filter((node) => node.type === "Dialog" && node.props.open).length,
+    0,
   );
-  assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 3);
+  assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 1);
 });
