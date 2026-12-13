@@ -84,7 +84,10 @@ const RESEARCH_PROFILES = Object.freeze({
   max: {
     limit: 12,
     timeoutMs: 17_000,
-    perspectives: ["official sources and primary evidence", "independent reporting and corrections"],
+    perspectives: [
+      "official sources and primary evidence",
+      "independent reporting and corrections",
+    ],
   },
   ultra: {
     limit: 16,

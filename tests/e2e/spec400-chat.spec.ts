@@ -760,22 +760,13 @@ test("Cloud Browser limit displays a top notification and keeps the sent Wikiped
   await expect(notice).toHaveAttribute("data-y-position", "top");
   const width = page.viewportSize()!.width;
   await expect(notice).toHaveAttribute("data-x-position", width >= 1024 ? "right" : "center");
-  if (width < 768) {
-    // Phones center the notice on screen; larger screens keep the top offset.
-    const height = page.viewportSize()!.height;
-    await expect
-      .poll(async () => {
-        const box = await notice.boundingBox();
-        return box ? box.y + box.height / 2 : 0;
-      })
-      .toBeGreaterThan(height / 2 - 4);
-    await expect
-      .poll(async () => {
-        const box = await notice.boundingBox();
-        return box ? box.y + box.height / 2 : 0;
-      })
-      .toBeLessThan(height / 2 + 4);
-  } else await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  // These viewports have no simulated display cutout. The top notification
+  // must retain the 16px edge offset on phones as well as larger screens.
+  await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  const noticeBox = await notice.boundingBox();
+  expect(noticeBox).not.toBeNull();
+  expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await expect(notice).toHaveCSS("border-top-width", "0px");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const assistant = page.locator('[data-message-role="assistant"]');
   await expect(assistant).toHaveCount(1);

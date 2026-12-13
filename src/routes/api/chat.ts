@@ -1395,7 +1395,8 @@ export const Route = createFileRoute("/api/chat")({
             const searchOptOut = webSearchOptOut(lastText);
             const explicitWebSearch =
               !searchOptOut &&
-              (clientTool === "web_search" || (!clientTool && isExplicitWebSearchRequest(lastText)));
+              (clientTool === "web_search" ||
+                (!clientTool && isExplicitWebSearchRequest(lastText)));
             const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];

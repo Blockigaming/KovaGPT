@@ -8,7 +8,7 @@ import {
   webSearchOptOut,
 } from "../../src/lib/ai/search-policy.mjs";
 
-test("automatic research recognizes public entities, factual requests, and changing information", () => {
+test("automatic research recognizes public entities and changing information", () => {
   for (const query of [
     "GTA 6",
     "gta 6",
@@ -47,14 +47,10 @@ test("automatic research excludes private, creative, mathematical, and opted-out
 test("the six server-authorized efforts scale real query paths and bounded source counts", () => {
   const modes = ["instant", "thinking", "high", "extra_high", "max", "ultra"];
   const plans = modes.map((mode) => webResearchPlan(mode, "GTA 6"));
-  assert.deepEqual(
-    plans.map((plan) => plan.queries.length),
-    [1, 1, 2, 2, 3, 4],
-  );
-  assert.deepEqual(
-    plans.map((plan) => plan.limit),
-    [4, 6, 8, 10, 12, 16],
-  );
+  const queryCounts = plans.map((plan) => plan.queries.length);
+  const sourceLimits = plans.map((plan) => plan.limit);
+  assert.deepEqual(queryCounts, [1, 1, 2, 2, 3, 4]);
+  assert.deepEqual(sourceLimits, [4, 6, 8, 10, 12, 16]);
   for (const plan of plans) {
     assert.equal(plan.queries[0], "GTA 6");
     assert.equal(new Set(plan.queries).size, plan.queries.length);
@@ -66,11 +62,14 @@ test("the six server-authorized efforts scale real query paths and bounded sourc
   assert.ok(webResearchPlan("ultra", "x".repeat(400)).queries.every((q) => q.length <= 300));
 });
 
-test("chat uses server-authorized research depth and preserves network and context boundaries", () => {
+test("chat preserves authorized research depth and context boundaries", () => {
   const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
   assert.match(chat, /const researchPlan = webResearchPlan\(m\.id, lastText\)/);
   assert.match(chat, /researchMode: m\.id/);
-  assert.match(chat, /!lockdownBlocksNetwork\s*&&\s*\(!customKova \|\| customKova\.allows\("web"\)\)/);
+  assert.match(
+    chat,
+    /!lockdownBlocksNetwork\s*&&\s*\(!customKova \|\| customKova\.allows\("web"\)\)/,
+  );
   assert.match(chat, /!connectorId\s*&&\s*!clientTool\s*&&\s*!currentAttachments\.length/);
   assert.match(chat, /!searchOptOut/);
   assert.match(chat, /Live web research was attempted but returned no usable sources/);
