@@ -383,7 +383,7 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-sm">
+            <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
