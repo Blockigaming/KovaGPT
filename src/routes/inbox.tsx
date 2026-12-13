@@ -515,7 +515,8 @@ function Mailbox({
             </Button>
             <span className="kova-mail-folder-label">{folder === "inbox" ? "Inbox" : "Trash"}</span>
             <span className="kova-mail-count" aria-live="polite">
-              {visible.length ? `1–${visible.length}${next ? "+" : ""}` : "0"} messages
+              {/* A plain count, so a single message no longer reads as a range. */}
+              {`${visible.length}${next ? "+" : ""} ${visible.length === 1 && !next ? "message" : "messages"}`}
             </span>
           </div>
           {loading ? (
