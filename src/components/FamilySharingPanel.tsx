@@ -389,7 +389,7 @@ function AccountFamilySharingPanel({ plansLink }: { plansLink?: ReactNode }) {
           </>
         ) : null}
       </section>
-      <p className="px-1 text-xs leading-5 text-muted-foreground">
+      <p className="text-xs leading-5 text-muted-foreground">
         Members inherit the owner's Plus or Pro features. Each member has their own usage limits,
         chats, and settings; nothing is shared besides the plan.
       </p>
