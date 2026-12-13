@@ -2727,9 +2727,6 @@ export function SettingsDialog({
 
               {/* HELP CENTER */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="help">
-                <p className="text-xs text-muted-foreground">
-                  Get help, contact support, or browse common questions.
-                </p>
                 <Button size="sm" asChild className="kova-settings-support-link self-start">
                   <Link to="/help" onClick={closeForNavigation}>
                     <LifeBuoy className="w-4 h-4" />
