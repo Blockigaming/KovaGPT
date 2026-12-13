@@ -28,8 +28,10 @@ import {
   chatStoragePrincipal,
   loadConversations,
   savePendingActive,
+  subscribeToConversationChanges,
   type Conversation,
 } from "@/lib/chat-store";
+import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { safeNavigationUrl } from "@/lib/safe-url";
 import {
   getSummaryProjects,
@@ -315,7 +317,13 @@ function SummaryPage() {
       return;
     }
     setConversationState({ principal, items: loadConversations(userKey) });
+    // Signed-in chats arrive from the cloud after the page mounts, so follow
+    // later changes instead of keeping the first, often empty, read.
+    return subscribeToConversationChanges(userKey, (items) =>
+      setConversationState({ principal, items }),
+    );
   }, [isLoaded, isSignedIn, principal, userKey]);
+  const chatsSyncing = Boolean(isSignedIn) && chatHistoryView(userKey)?.ready !== true;
   const pinned = conversations.filter((c) => c.pinned).slice(0, 4);
   const continueChats = conversations
     .filter((c) => !c.pinned)
@@ -482,7 +490,7 @@ function SummaryPage() {
         <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
           {!isHidden("quick") && (
             <Section id="quick" title="Quick actions" icon={Sparkles} onDismiss={hide}>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { label: "New chat", icon: Plus, to: "/" },
                   { label: "New image", icon: ImageIcon, to: "/images" },
@@ -493,7 +501,7 @@ function SummaryPage() {
                   <Link
                     key={a.label}
                     to={a.to}
-                    className="kova-button flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent/40 transition"
+                    className="kova-button flex max-w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent/40 transition"
                   >
                     <a.icon className="w-4 h-4 text-muted-foreground" />
                     <span className="truncate">{a.label}</span>
@@ -505,7 +513,12 @@ function SummaryPage() {
 
           {!isHidden("continue") && (
             <Section id="continue" title="Recent chats" icon={MessageCircle} onDismiss={hide}>
-              {continueChats.length === 0 ? (
+              {continueChats.length === 0 && chatsSyncing ? (
+                <div className="space-y-2" aria-label="Loading chats">
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                </div>
+              ) : continueChats.length === 0 ? (
                 <Empty text="No recent chats yet. Start one from the composer above." />
               ) : (
                 <ul className="space-y-1">
