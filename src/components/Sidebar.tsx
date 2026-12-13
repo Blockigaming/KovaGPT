@@ -1921,8 +1921,8 @@ export function Sidebar({
             data-kova-signed-in=""
             data-kova-refined-sidebar=""
             data-state={collapsed ? "open" : "closed"}
-            aria-hidden={!collapsed || navigationCovered}
-            inert={!collapsed || navigationCovered}
+            aria-hidden={!collapsed || navigationCovered ? true : undefined}
+            inert={!collapsed || navigationCovered ? true : undefined}
           >
             <div className="kova-rail-header">
               {/* Keep the opener independent of tooltip event handling. */}

@@ -20,6 +20,32 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
     "background-color",
     "rgb(41, 41, 41)",
   );
+  const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await expect(search).toBeVisible();
+  await expect(collapse).toBeVisible();
+  for (const control of [search, collapse]) {
+    await expect(control).toHaveCSS("width", "32px");
+    await expect(control).toHaveCSS("height", "32px");
+    const buttonBox = (await control.boundingBox())!;
+    const iconBox = (await control.locator("svg").boundingBox())!;
+    expect(
+      Math.abs(buttonBox.x + buttonBox.width / 2 - (iconBox.x + iconBox.width / 2)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(buttonBox.y + buttonBox.height / 2 - (iconBox.y + iconBox.height / 2)),
+    ).toBeLessThanOrEqual(1);
+    await page.mouse.move(0, 0);
+    const idle = await control.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await control.hover();
+    await expect
+      .poll(() => control.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .not.toBe(idle);
+  }
+  const searchBox = (await search.boundingBox())!;
+  const collapseBox = (await collapse.boundingBox())!;
+  expect(Math.abs(collapseBox.x - (searchBox.x + searchBox.width))).toBeLessThanOrEqual(1);
+  await page.mouse.move(0, 0);
   const chat = page.getByRole("button", { name: "Open chat Composer review chat", exact: true });
   const row = sidebar.locator(".kova-chat-row").filter({ has: chat });
   const pin = row.getByRole("button", { name: "Pin Composer review chat", exact: true });
