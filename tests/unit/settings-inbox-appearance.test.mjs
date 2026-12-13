@@ -19,3 +19,13 @@ test("Inbox appearance uses the same menus and switches as the rest of Appearanc
   const opening = source.slice(source.lastIndexOf("<section", start), start);
   assert.match(opening, /className="kova-localization kova-inbox-appearance"/);
 });
+
+test("Reset appearance is an outlined button, so its label lines up with a visible edge", () => {
+  const appearance = readFileSync(
+    new URL("../../src/components/AppearanceSettings.tsx", import.meta.url),
+    "utf8",
+  );
+  const end = appearance.indexOf(">Reset appearance</span>");
+  const button = appearance.slice(appearance.lastIndexOf("<Button", end), end);
+  assert.match(button, /variant="outline"/);
+});

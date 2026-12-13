@@ -247,7 +247,7 @@ export function AppearanceSettings({
       </section>
       <div className="flex flex-wrap items-center gap-3 mt-5">
         <Button
-          variant="ghost"
+          variant="outline"
           className="h-auto min-w-0 max-w-full gap-2 whitespace-normal"
           onClick={() => {
             setInterfaceSizeDraft(null);
