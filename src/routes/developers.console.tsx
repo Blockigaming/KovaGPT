@@ -418,7 +418,7 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
           <section className="space-y-3 rounded-xl border p-5">
             <h2 className="text-lg font-semibold">Stored spending limits</h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <table className="w-full text-left [&_td]:p-2 [&_th]:whitespace-nowrap [&_th]:p-2">
                 <thead>
                   <tr>
                     <th>Account</th>
