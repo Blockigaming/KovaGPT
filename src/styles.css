@@ -2060,7 +2060,8 @@ body {
 /* Chat selection is one full row, including its options target. Pointer focus
    must not paint a second shorter capsule over the title button. */
 
-/* Programmatic menu focus after a pointer click is not keyboard focus. */
+/* Programmatic menu focus after a pointer click is not keyboard focus. That includes
+   headings and panels that take focus with tabindex="-1" when a view opens. */
 :root[data-kova-input-modality="pointer"]
   :is(
     button,
@@ -2073,7 +2074,8 @@ body {
     [data-slot="select-item"],
     [data-slot="menu-item"],
     [role="option"],
-    [role="combobox"]
+    [role="combobox"],
+    [tabindex="-1"]
   ):focus {
   outline: none !important;
   box-shadow: none !important;
