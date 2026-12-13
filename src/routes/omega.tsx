@@ -166,7 +166,7 @@ function OmegaPage() {
         />
         <div
           data-ui-reference="chatgpt.tabs.segmented"
-          className={"kova-tool-tabs " + "my-5 flex gap-1 overflow-x-auto"}
+          className={"kova-tool-tabs " + "my-5 flex flex-wrap gap-1"}
           role="tablist"
           aria-label="Omega systems"
         >

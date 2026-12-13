@@ -1609,3 +1609,9 @@
     background: var(--accent);
   }
 }
+
+/* One pinned upstream glyph (MCP, used by the Cable icon) paints its shapes a fixed near-black,
+   which disappears in dark mode. Keep the pinned markup and let the shapes follow the text color. */
+svg[data-product-icon] [fill="#222326"] {
+  fill: currentColor;
+}
