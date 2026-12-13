@@ -92,7 +92,14 @@ export async function siteRequest(
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
-    const value = JSON.parse(new TextDecoder().decode(bytes));
+    const value = (() => {
+      try {
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        signal.throwIfAborted();
+        throw new SiteRequestError(response.ok ? 503 : response.status, "site_response_invalid");
+      }
+    })();
     signal.throwIfAborted();
     if (!response.ok)
       throw new SiteRequestError(
