@@ -3,12 +3,18 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ page }, info) => {
+test("sidebar and rail stay square while menus remain rounded and usable", async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
   await fixture(page, "dark", true, true);
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = page.getByRole("navigation", { name: "Primary navigation", exact: true });
+  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
+  for (const corner of corners) {
+    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
   await expect(sidebar).toHaveCSS("background-color", "rgb(41, 41, 41)");
   await expect(sidebar.locator(".kova-sidebar-header")).toHaveCSS(
     "background-color",
@@ -32,6 +38,9 @@ test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ pag
   await expect(options).toHaveCSS("opacity", "1");
   await options.click();
   const chatMenu = page.locator(".kova-sidebar-chat-menu");
+  for (const corner of corners) {
+    await expect(chatMenu).toHaveCSS(`border-${corner}-radius`, "18px");
+  }
   await expect(chatMenu).toHaveCSS("border-top-width", "0px");
   await expect
     .poll(async () => {
@@ -49,13 +58,15 @@ test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ pag
   await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const rail = page.getByRole("navigation", { name: "Collapsed navigation", exact: true });
   await expect(rail).toHaveCSS("background-color", "rgb(41, 41, 41)");
-  await expect(rail).toHaveCSS("border-top-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-bottom-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-top-right-radius", "20px");
-  await expect(rail).toHaveCSS("border-bottom-right-radius", "20px");
+  for (const corner of corners) {
+    await expect(rail).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();
+  for (const corner of corners) {
+    await expect(accountMenu).toHaveCSS(`border-${corner}-radius`, "18px");
+  }
   await expect(accountMenu).toHaveCSS("border-top-width", "0px");
   await page.keyboard.press("Escape");
   await rail.getByRole("button", { name: "Expand sidebar", exact: true }).click();
