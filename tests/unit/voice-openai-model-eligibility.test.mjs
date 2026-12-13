@@ -135,9 +135,7 @@ test("current hosted aliases authorize only the corresponding OpenAI foundation"
     for (const other of Object.values(mapping).filter((id) => id !== foundation)) {
       assert.equal(eligibleVoiceModel(policy, { ...model, modelId: other }), false);
     }
-    const revoked = voiceModelPolicy(
-      env({ KOVA_VOICE_HOSTED_MODELS_JSON: undefined }),
-    );
+    const revoked = voiceModelPolicy(env({ KOVA_VOICE_HOSTED_MODELS_JSON: undefined }));
     assert.equal(verifyVoiceModelReceipt(revoked, receipt, identity), null);
   }
 });

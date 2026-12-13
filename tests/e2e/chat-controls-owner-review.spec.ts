@@ -11,9 +11,7 @@ import {
 } from "./current-ui";
 
 for (const theme of ["light", "dark"] as const) {
-  test(`desktop sidebar header hover is centered and the controls are adjacent in ${theme}`, async ({
-    page,
-  }) => {
+  test(`desktop sidebar header hover and spacing in ${theme}`, async ({ page }) => {
     test.skip(page.viewportSize()!.width < 1024, "Desktop header geometry");
     test.skip(
       !(await page.evaluate(() => matchMedia("(hover: hover)").matches)),
@@ -45,9 +43,8 @@ for (const theme of ["light", "dark"] as const) {
       expect(Math.abs(button.x + button.width / 2 - glyph.x - glyph.width / 2)).toBeLessThan(1);
       expect(Math.abs(button.y + button.height / 2 - glyph.y - glyph.height / 2)).toBeLessThan(1);
     }
-    expect(
-      Math.abs(bounds[0].button.x + bounds[0].button.width - bounds[1].button.x),
-    ).toBeLessThan(1);
+    const gap = bounds[0].button.x + bounds[0].button.width - bounds[1].button.x;
+    expect(Math.abs(gap)).toBeLessThan(1);
     for (const control of [search, collapse]) {
       await control.hover();
       await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

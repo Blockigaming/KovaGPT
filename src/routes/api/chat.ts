@@ -1996,10 +1996,12 @@ export const Route = createFileRoute("/api/chat")({
             let outputCeiling = Number(body.max_completion_tokens);
             const paidToolHopLimit = scheduleRequest ? 1 : 3;
             let maximumProviderCalls = enableTools ? paidToolHopLimit + 1 : 1;
-            let estimatedCost =
-              estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) *
-                maximumProviderCalls +
-              hostedToolReserveUsd;
+            let estimatedCost = estimateMaximumCostUsd(
+              catalogModel,
+              inputEstimate.tokens,
+              outputCeiling,
+            );
+            estimatedCost = estimatedCost * maximumProviderCalls + hostedToolReserveUsd;
             let runtimeConfig;
             try {
               runtimeConfig = getAiRuntimeConfig();
@@ -2132,9 +2134,12 @@ export const Route = createFileRoute("/api/chat")({
                 );
               }
               body.max_completion_tokens = outputCeiling;
-              estimatedCost =
-                estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) +
-                hostedToolReserveUsd;
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                inputEstimate.tokens,
+                outputCeiling,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             const hostedExecutionBudget = isKovaHostedModelId(model)
               ? hostedEffortBudget(
@@ -2146,13 +2151,12 @@ export const Route = createFileRoute("/api/chat")({
                 )
               : null;
             if (hostedExecutionBudget) {
-              estimatedCost =
-                estimateMaximumCostUsd(
-                  catalogModel,
-                  hostedExecutionBudget.inputTokens,
-                  hostedExecutionBudget.outputTokens,
-                ) +
-                hostedToolReserveUsd;
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                hostedExecutionBudget.inputTokens,
+                hostedExecutionBudget.outputTokens,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             if (estimatedCost > runtimeConfig.maxCostUsdPerRequest) {
               return Response.json(
