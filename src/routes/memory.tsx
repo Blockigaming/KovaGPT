@@ -30,6 +30,16 @@ function memoryRecordKey(item: Pick<MemoryRecord, "id" | "source">) {
   return `${item.source}:${item.id}`;
 }
 
+// Saved titles are cut at 120 characters, sometimes mid-word. Show the cut on a word with an ellipsis.
+const MEMORY_TITLE_LIMIT = 120;
+function memoryHeading(title: string) {
+  const text = title.trim();
+  if (text.length < MEMORY_TITLE_LIMIT) return text;
+  const cut = text.slice(0, MEMORY_TITLE_LIMIT);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > MEMORY_TITLE_LIMIT / 2 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?-]+$/, "")}…`;
+}
+
 function MemoryPage() {
   const { isLoaded, isSignedIn, user } = useUser();
   const userKey = user?.id ?? null;
@@ -49,19 +59,26 @@ function MemoryPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const currentUserKeyRef = useRef(userKey);
   currentUserKeyRef.current = userKey;
+  // The account whose memories are on screen. A focus or timer refresh for that same account
+  // updates the list in place instead of clearing the search, filter and list behind a skeleton.
+  const shownUserKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) return;
 
     let active = true;
-    setItems([]);
-    setError(null);
-    setQuery("");
-    setSource("all");
-    setEditing(null);
-    setDraft("");
-    setSelected([]);
-    setDeleting(null);
+    const refreshOnly = Boolean(isSignedIn && userKey) && shownUserKeyRef.current === userKey;
+    if (!refreshOnly) {
+      shownUserKeyRef.current = null;
+      setItems([]);
+      setError(null);
+      setQuery("");
+      setSource("all");
+      setEditing(null);
+      setDraft("");
+      setSelected([]);
+      setDeleting(null);
+    }
 
     if (!isSignedIn || !userKey) {
       setResolvedUserKey(null);
@@ -71,16 +88,21 @@ function MemoryPage() {
       };
     }
 
-    setLoading(true);
-    setResolvedUserKey(null);
+    if (!refreshOnly) {
+      setLoading(true);
+      setResolvedUserKey(null);
+    }
     list({})
       .then((nextItems) => {
         if (!active) return;
         setItems(nextItems);
+        setError(null);
         setResolvedUserKey(userKey);
+        shownUserKeyRef.current = userKey;
       })
       .catch((e) => {
-        if (!active) return;
+        // A failed background refresh keeps the list that is already on screen.
+        if (!active || refreshOnly) return;
         setError(e instanceof Error ? e.message : "Memory could not be loaded");
         setResolvedUserKey(userKey);
       })
@@ -367,7 +389,7 @@ function MemoryPage() {
                   </label>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-medium">{item.title}</h2>
+                      <h2 className="font-medium">{memoryHeading(item.title)}</h2>
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
                         {item.source === "conversation" ? "Saved account memory" : item.category}
                       </span>
