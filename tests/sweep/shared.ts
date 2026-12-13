@@ -2,7 +2,7 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture, reviewProject } from "../e2e/core-app-fixture";
 import { chatA, fixture, origin, owner } from "../e2e/actual-app-fixture";
-import { applyAccountState, type AccountState } from "./account-states";
+import { applyAccountState, applyOrganizationData, type AccountState } from "./account-states";
 
 // Shared setup for the temporary verification sweeps (runner branch only).
 export const scope = process.env.SWEEP_SCOPE ?? "workspace";
@@ -114,6 +114,7 @@ export async function preparePage(page: Page, context: BrowserContext) {
   } else if (scope === "workspace") {
     await coreFixture(page, theme, tier);
     await applyAccountState(page, state, tier);
+    await applyOrganizationData(page, state);
   } else {
     await context.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
     // On the live site (SWEEP_BASE) only GET and HEAD to the site itself leave the browser.

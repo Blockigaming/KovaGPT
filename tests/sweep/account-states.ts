@@ -121,3 +121,65 @@ export async function applyAccountState(page: Page, state: AccountState, tier: s
       });
     });
 }
+
+// Synthetic organization for the Organization page, so the sweep sees the real
+// members and settings view instead of the "could not be loaded" message.
+// Only reads are answered; anything else falls through as before.
+export async function applyOrganizationData(page: Page, state: string) {
+  const busy = state === "busy";
+  const organization = {
+    id: "66666666-6666-4666-8666-666666666666",
+    name: busy ? `${longWord} organization` : "Fessenden robotics club",
+    revision: 3,
+    role: "owner" as const,
+  };
+  const members = Array.from({ length: busy ? 40 : 3 }, (_, index) => ({
+    user_id: index === 0 ? owner : `77777777-7777-4777-8777-${String(index).padStart(12, "0")}`,
+    role: index === 0 ? "owner" : index === 1 ? "admin" : "member",
+    joined_at: "2026-10-01T10:00:00Z",
+  }));
+  const invitation = {
+    id: "88888888-8888-4888-8888-888888888888",
+    organization_id: organization.id,
+    name: organization.name,
+    revision: 1,
+    role: "member" as const,
+    expires_at: "2026-12-31T00:00:00Z",
+  };
+  await page.route("**/api/organizations**", (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== "GET" || url.pathname !== "/api/organizations")
+      return route.fallback();
+    if (!url.searchParams.get("organizationId"))
+      return route.fulfill({
+        json: {
+          available: true,
+          canClose: true,
+          retentionEnforced: false,
+          organizations: [organization],
+          invitations: busy ? [invitation] : [],
+        },
+      });
+    return route.fulfill({
+      json: {
+        available: true,
+        canClose: true,
+        retentionEnforced: false,
+        organizations: [organization],
+        organization: { ...organization, retentionDaysDraft: 365, policyVersion: "2026-10" },
+        members,
+        pendingInvitations: busy ? [invitation] : [],
+        domains: [
+          {
+            id: "99999999-9999-4999-8999-999999999999",
+            domain: "example.org",
+            state: "pending",
+            challenge_token: "synthetic-challenge",
+            verification_expires_at: "2026-12-31T00:00:00Z",
+          },
+        ],
+        sso: null,
+      },
+    });
+  });
+}
