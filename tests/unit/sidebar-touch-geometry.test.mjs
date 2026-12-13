@@ -110,7 +110,10 @@ test("help clear control, count and support action preserve space under text pre
   assert.match(read("src/components/ui/button.tsx"), /\[@media\(pointer:coarse\)\]:min-w-11/);
   assert.match(help, /kova-help-search h-14 rounded-full border-border bg-muted\/50 pl-14 pr-14/);
   assert.match(help, /id="answers-heading" className="min-w-0 text-xl font-semibold"/);
-  assert.match(help, /shrink-0 text-sm text-muted-foreground">\s*\{results.length\}/);
+  assert.match(
+    help,
+    /shrink-0 text-sm text-muted-foreground">\s*\{results\.length(?:\.toLocaleString\("en-US"\))?\}/,
+  );
   assert.match(read("src/components/HelpSupportForm.tsx"), /h-12 w-full shrink-0 px-6 sm:w-auto/);
   assert.match(
     read("src/routes/help-center.css"),
