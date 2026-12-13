@@ -7,7 +7,7 @@ const paths = {
   device: "/login/device",
   activate: "/activate",
 } as const;
-export type DeviceLogin = keyof typeof paths;
+export type DeviceLogin = keyof typeof paths | "local";
 
 // A provider may opt in explicitly, or already offer a device sign-in link.
 // Do not infer device authorization from a generic "Sign in" or "Activate" link.
@@ -20,9 +20,10 @@ export const deviceLoginMarker = [
 ].join(", ");
 
 export function deviceLoginDestination(siteOrigin: string | undefined, kind: DeviceLogin) {
-  if (!siteOrigin || !Object.hasOwn(paths, kind)) return;
+  if (!siteOrigin || (kind !== "local" && !Object.hasOwn(paths, kind))) return;
   try {
-    if (cloudBrowserOrigin(siteOrigin) === siteOrigin) return siteOrigin + paths[kind];
+    if (cloudBrowserOrigin(siteOrigin) === siteOrigin)
+      return siteOrigin + (kind === "local" ? "/" : paths[kind]);
   } catch {
     return;
   }

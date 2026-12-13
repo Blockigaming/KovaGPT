@@ -34,7 +34,8 @@ test("device sign-in never forwards a website-supplied URL, nested frame, or que
     "https://localhost",
     "https://127.0.0.1",
   ])
-    expect(deviceLoginDestination(invalid, "passkey")).toBeUndefined();
+    for (const kind of ["local", "passkey"] as const)
+      expect(deviceLoginDestination(invalid, kind)).toBeUndefined();
   await page.route("**/*", (route) =>
     route.fulfill({ contentType: "text/html", body: "<main>Sign in</main>" }),
   );
@@ -80,6 +81,7 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
         createRoot(document.getElementById("root")).render(<>
           <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="elsewhere.net" />
           <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="${rpID}" />
+          <CloudBrowserDeviceLogin kind="local" siteOrigin="https://webauthn.io" hostname="webauthn.io" />
         </>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
@@ -98,13 +100,26 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
   );
   await page.goto(chat);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  await expect(page.getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Use a passkey" })).toHaveCount(1);
   const opened = context.waitForEvent("page");
   await page.getByRole("link", { name: "Use a passkey" }).click();
   const provider = await opened;
   await expect(provider).toHaveURL(destination);
   await expect(provider.getByRole("main")).toHaveText("Provider");
   expect(await provider.evaluate(() => [window.opener === null, document.referrer])).toEqual([
+    true,
+    "",
+  ]);
+  await expect(page).toHaveURL(chat);
+  await provider.close();
+  await page.getByText("Use a passkey on this device", { exact: true }).click();
+  await expect(page.getByText(/won’t sign in the cloud tab/)).toBeVisible();
+  const localTab = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Open site on this device" }).click();
+  const local = await localTab;
+  await expect(local).toHaveURL("https://webauthn.io/");
+  await expect(local.getByRole("main")).toHaveText("Provider");
+  expect(await local.evaluate(() => [window.opener === null, document.referrer])).toEqual([
     true,
     "",
   ]);

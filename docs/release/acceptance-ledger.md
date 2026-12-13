@@ -140,6 +140,8 @@ The provider must verify the user's passkey on its own domain, bind approval to
 the intended pending session, expire unused approvals, reject replay, and update
 the cloud session. The user checks the account and session, returns to the
 cloud tab, reloads if needed, and chooses whether to share the signed-in page.
+When pairing is unavailable, users can open the original HTTPS site's home
+page locally. This separate session cannot authenticate the remote tab.
 Sites requiring WebAuthn directly in remote Chromium remain unsupported.
 For staging acceptance, test cancellation, expiry, and success with a real
 device and confirm the same cloud tab resumes without exposing sign-in data.

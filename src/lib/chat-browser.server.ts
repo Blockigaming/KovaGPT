@@ -1435,7 +1435,7 @@ async function controlLocalChatBrowser(
       const jpeg = bytes.toString("base64");
       const siteOrigin = new URL(page.url()).origin;
       const identityRedirect = current.identity.summary();
-      const deviceLogin =
+      const deviceLogin: CloudBrowserFrame["deviceLogin"] =
         current.takeover &&
         current.privateAuth &&
         !current.privateInputPending &&
@@ -1443,7 +1443,7 @@ async function controlLocalChatBrowser(
         !current.popup &&
         !current.embeddedIdentity &&
         siteOrigin === current.origin
-          ? await offeredDeviceLogin(page, siteOrigin)
+          ? ((await offeredDeviceLogin(page, siteOrigin)) ?? "local")
           : undefined;
       if (current.page !== page || new URL(page.url()).origin !== siteOrigin)
         throw browserExpired();

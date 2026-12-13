@@ -391,7 +391,7 @@ export function CloudBrowserTakeover({
               hostname={browser.hostname}
             />
           )}
-          {onResume && !frame.deviceLogin && (
+          {onResume && (!frame.deviceLogin || frame.deviceLogin === "local") && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
               <p className="text-muted-foreground">
                 Share the current page's visible text with Kova to continue your request. Finish
