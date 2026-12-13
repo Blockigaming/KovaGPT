@@ -177,7 +177,7 @@ function GoalsPage() {
                   }}
                   maxLength={200}
                   placeholder="What do you want to accomplish?"
-                  className="min-w-0 flex-1 border bg-background"
+                  className="h-auto min-h-9 min-w-0 flex-1 self-stretch border bg-background"
                 />
                 <Button
                   variant="default"
