@@ -315,13 +315,17 @@
     border-radius: 9999px;
     outline: none;
   }
-  .kova-topbar button:not(.kova-auth-primary):not(.kova-auth-sign-up),
-  .kova-topbar .kova-free-offer {
+  .kova-topbar button:not(.kova-auth-primary):not(.kova-auth-sign-up):not(.kova-free-offer) {
     width: 44px;
     height: 44px;
     min-width: 44px;
     min-height: 44px;
     padding: 0;
+    margin: 0;
+  }
+  /* The offer keeps its label from 600px up, so only phones squeeze it to a 44px circle. */
+  .kova-topbar .kova-free-offer {
+    min-height: 44px;
     margin: 0;
   }
   .kova-topbar .kova-action:active,
