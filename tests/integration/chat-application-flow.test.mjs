@@ -289,9 +289,9 @@ function fixture({
         assert.equal(
           body.model,
           hostedFreeMode === "instant"
-            ? "gpt-5-mini"
+            ? "gpt-6-luna"
             : hostedFreeMode === "thinking"
-              ? "gpt-5"
+              ? "gpt-6-luna"
               : HOSTED_MODEL_MAP[connectedModel],
         );
         const hasToolOutput = body.input.some((item) => item.type === "function_call_output");
