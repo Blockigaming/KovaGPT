@@ -215,7 +215,7 @@ function MemoryPage() {
             </p>
             <ul className="mt-4 space-y-3 text-sm">
               {items.slice(0, 5).map((item) => (
-                <li key={memoryRecordKey(item)} className="whitespace-pre-wrap">
+                <li key={memoryRecordKey(item)} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {item.content.slice(0, 300)}
                   {item.content.length > 300 ? "…" : ""}
                 </li>
@@ -381,7 +381,7 @@ function MemoryPage() {
                         className="mt-3 min-h-28 w-full"
                       />
                     ) : (
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{item.content}</p>
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{item.content}</p>
                     )}
                   </div>
                   <div className="col-start-2 flex min-w-0 flex-wrap gap-1 sm:col-start-auto sm:max-w-64 sm:justify-end">
@@ -495,25 +495,6 @@ function MemoryPage() {
             ))}
           </ul>
         )}
-        {isSignedIn && !isLoading && !error && items.length > 0 ? (
-          <section
-            className="my-6 rounded-3xl border border-border bg-card/40 p-5"
-            aria-label="Memory summary"
-          >
-            <h2 className="text-base font-semibold">What Kova remembers</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your latest saved notes. Edit any memory below to keep it accurate.
-            </p>
-            <ul className="mt-4 space-y-3 text-sm">
-              {items.slice(0, 5).map((item) => (
-                <li key={memoryRecordKey(item)} className="whitespace-pre-wrap">
-                  {item.content.slice(0, 300)}
-                  {item.content.length > 300 ? "…" : ""}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
         {isSignedIn && !isLoading && !error ? (
           <aside className="mt-8 rounded-2xl bg-muted/50 p-4 text-sm">
             <strong>How memory is used</strong>
