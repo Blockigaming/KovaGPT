@@ -61,7 +61,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de inicio de sesión, dispositivos de confianza y protección.",
     "Your account email address.": "El correo electrónico de tu cuenta.",
-    "Manage parental controls for this account.": "Gestiona el control parental de esta cuenta.",
+    "Where to set up parental controls for now.": "Dónde configurar el control parental por ahora.",
     "Choose how Live Voice looks and responds.": "Elige cómo se ve y responde la voz en vivo.",
     "Review and manage your stored files.": "Revisa y gestiona tus archivos guardados.",
     "Keyboard shortcuts for working faster on desktop.":
@@ -184,7 +184,8 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "Méthodes de connexion, appareils de confiance et protection.",
     "Your account email address.": "L'adresse e-mail de votre compte.",
-    "Manage parental controls for this account.": "Gérez le contrôle parental de ce compte.",
+    "Where to set up parental controls for now.":
+      "Où configurer le contrôle parental pour l'instant.",
     "Choose how Live Voice looks and responds.":
       "Choisissez l'apparence et les réponses de la voix en direct.",
     "Review and manage your stored files.": "Consultez et gérez vos fichiers stockés.",
@@ -307,7 +308,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "Anmeldemethoden, vertrauenswürdige Geräte und Kontoschutz.",
     "Your account email address.": "Die E-Mail-Adresse deines Kontos.",
-    "Manage parental controls for this account.": "Kindersicherung für dieses Konto verwalten.",
+    "Where to set up parental controls for now.": "Wo du die Kindersicherung vorerst einrichtest.",
     "Choose how Live Voice looks and responds.":
       "Lege fest, wie Live-Sprache aussieht und antwortet.",
     "Review and manage your stored files.": "Gespeicherte Dateien prüfen und verwalten.",
@@ -429,7 +430,8 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de login, dispositivos confiáveis e proteção da conta.",
     "Your account email address.": "O e-mail da sua conta.",
-    "Manage parental controls for this account.": "Gerencie o controle parental desta conta.",
+    "Where to set up parental controls for now.":
+      "Onde configurar o controle parental por enquanto.",
     "Choose how Live Voice looks and responds.": "Escolha como a voz ao vivo aparece e responde.",
     "Review and manage your stored files.": "Revise e gerencie seus arquivos armazenados.",
     "Keyboard shortcuts for working faster on desktop.":
@@ -549,8 +551,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "サインイン方法、信頼済みデバイス、アカウント保護。",
     "Your account email address.": "アカウントのメールアドレス。",
-    "Manage parental controls for this account.":
-      "このアカウントのペアレンタルコントロールを管理。",
+    "Where to set up parental controls for now.": "現在ペアレンタルコントロールを設定できる場所。",
     "Choose how Live Voice looks and responds.": "ライブ音声の見た目と応答を選択。",
     "Review and manage your stored files.": "保存したファイルを確認・管理。",
     "Keyboard shortcuts for working faster on desktop.":
@@ -667,7 +668,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "로그인 방법, 신뢰할 수 있는 기기, 계정 보호.",
     "Your account email address.": "계정 이메일 주소.",
-    "Manage parental controls for this account.": "이 계정의 자녀 보호 관리.",
+    "Where to set up parental controls for now.": "현재 자녀 보호를 설정할 수 있는 곳.",
     "Choose how Live Voice looks and responds.": "라이브 음성의 모양과 응답 방식 선택.",
     "Review and manage your stored files.": "저장된 파일 검토 및 관리.",
     "Keyboard shortcuts for working faster on desktop.": "데스크톱에서 더 빠르게 작업하는 단축키.",
@@ -783,7 +784,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Sign-in methods, trusted devices, and account protection.":
       "طرق تسجيل الدخول والأجهزة الموثوقة وحماية الحساب.",
     "Your account email address.": "البريد الإلكتروني لحسابك.",
-    "Manage parental controls for this account.": "إدارة الرقابة الأبوية لهذا الحساب.",
+    "Where to set up parental controls for now.": "أين يمكنك إعداد الرقابة الأبوية حاليًا.",
     "Choose how Live Voice looks and responds.": "اختر شكل الصوت المباشر وطريقة رده.",
     "Review and manage your stored files.": "راجع ملفاتك المخزنة وأدرها.",
     "Keyboard shortcuts for working faster on desktop.": "اختصارات لوحة المفاتيح للعمل بسرعة أكبر.",

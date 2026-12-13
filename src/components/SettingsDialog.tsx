@@ -232,7 +232,7 @@ const SETTINGS_DESCRIPTIONS: Record<string, string> = {
   help: "Find answers, get support, or report a problem.",
   security: "Sign-in methods, trusted devices, and account protection.",
   email: "Your account email address.",
-  parental: "Manage parental controls for this account.",
+  parental: "Where to set up parental controls for now.",
   voice: "Choose how Live Voice looks and responds.",
   storage: "Review and manage your stored files.",
   shortcuts: "Keyboard shortcuts for working faster on desktop.",
@@ -2466,10 +2466,6 @@ export function SettingsDialog({
               {/* PARENTAL */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="parental">
                 <FamilyControlsUnavailable />
-                <p className="text-xs text-muted-foreground">
-                  For full device-level parental controls (screen time, app restrictions), use your
-                  device's built-in settings.
-                </p>
               </TabsContent>
 
               {/* KEYBOARD SHORTCUTS */}
