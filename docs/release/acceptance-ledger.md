@@ -141,10 +141,19 @@ the intended pending session, expire unused approvals, reject replay, and update
 the cloud session. A reviewed provider tab or popup can also offer this
 handoff for five minutes on the exact approved origin and page. An iframe
 approval cannot enable it. The user checks the account and session, returns to the
-cloud tab, reloads if needed, and chooses whether to share the signed-in page.
+cloud tab, selects **Check sign-in** if the page has not updated, and chooses
+whether to share the signed-in page.
 When pairing is unavailable, users can open the original HTTPS site's home
-page locally. This separate session cannot authenticate the remote tab.
-Sites requiring WebAuthn directly in remote Chromium remain unsupported.
+page locally, sign in normally, and paste only the page text they choose to
+share. The local browser keeps its own session. A browser extension that simply
+opens the site locally has the same limitation. The current cloud runtime
+cannot access a device authenticator for sites that require WebAuthn in the
+cloud tab. Chrome's [WebAuthn proxy](https://developer.chrome.com/docs/extensions/reference/api/webAuthenticationProxy)
+is a remote desktop extension API that requires an integrated host and client.
+Kova's streamed web preview has no such integration. Standard [FIDO cross-device
+authentication](https://fidoalliance.org/passkeys/) verifies physical proximity.
+The provider-owned path keeps both the passkey ceremony and the session match
+on the provider domain and preserves [WebAuthn origin and RP ID validation](https://www.w3.org/TR/webauthn-3/).
 For staging acceptance, test cancellation, expiry, and success with a real
 device and confirm the same cloud tab resumes without exposing sign-in data.
 

@@ -7,12 +7,14 @@ export function CloudBrowserDeviceLogin({
   hostname,
   reviewId,
   approvedProvider,
+  onRefresh,
 }: {
   kind: DeviceLogin;
   siteOrigin?: string;
   hostname?: string;
   reviewId?: string;
   approvedProvider?: { id: string; origin: string };
+  onRefresh?: () => void;
 }) {
   const destination = deviceLoginDestination(siteOrigin, kind);
   if (!destination) return null;
@@ -26,7 +28,8 @@ export function CloudBrowserDeviceLogin({
         <summary className="cursor-pointer">Use a passkey on this device</summary>
         <p className="my-2 break-words">
           Open <strong>{host}</strong> in a new tab to sign in with your device. This sign-in stays
-          on your device. It won’t sign in the cloud tab.
+          on your device. It won’t sign in the cloud tab. To continue in Kova, copy the specific
+          page text you want to share and paste it into your chat.
         </p>
         <Button asChild variant="outline">
           <a
@@ -44,8 +47,8 @@ export function CloudBrowserDeviceLogin({
     <section aria-label="Passkey sign-in" className="space-y-2 border-b p-3 text-sm">
       <p className="break-words">
         Open <strong>{host}</strong> on this device and choose your passkey if offered. Only approve
-        a session you started. Check the site and account, then return here and reload the cloud
-        page if needed.
+        a session you started. Check the site and account, then return here to check whether the
+        cloud tab is signed in.
       </p>
       <Button asChild variant="outline">
         <a
@@ -57,6 +60,11 @@ export function CloudBrowserDeviceLogin({
           {kind === "passkey" ? "Use a passkey" : "Sign in on this device"}
         </a>
       </Button>
+      {onRefresh && (
+        <Button type="button" variant="ghost" onClick={onRefresh}>
+          Check sign-in
+        </Button>
+      )}
     </section>
   );
 }

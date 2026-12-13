@@ -404,6 +404,7 @@ export function CloudBrowserTakeover({
               hostname={browser.hostname}
               reviewId={frame.deviceReviewId}
               approvedProvider={approvedProvider}
+              onRefresh={() => void navigate({ kind: "reload" })}
             />
           )}
           {onResume && canSharePage && (

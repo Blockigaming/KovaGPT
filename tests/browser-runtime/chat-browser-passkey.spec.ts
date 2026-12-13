@@ -80,7 +80,7 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
         import { CloudBrowserDeviceLogin } from "./src/components/CloudBrowserDeviceLogin";
         createRoot(document.getElementById("root")).render(<>
           <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="elsewhere.net" />
-          <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="${rpID}" />
+          <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="${rpID}" onRefresh={() => { document.body.dataset.refreshed = "yes"; }} />
           <CloudBrowserDeviceLogin kind="device" siteOrigin="https://identity-provider.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"old",origin:"https://identity-provider.net"}} />
           <CloudBrowserDeviceLogin kind="device" siteOrigin="https://elsewhere.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"active",origin:"https://identity-provider.net"}} />
           <CloudBrowserDeviceLogin kind="device" siteOrigin="https://identity-provider.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"active",origin:"https://identity-provider.net"}} />
@@ -107,6 +107,8 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
   const reviewed = page.getByRole("link", { name: "Sign in on this device", exact: true });
   await expect(reviewed).toHaveCount(1);
   await expect(reviewed).toHaveAttribute("href", "https://identity-provider.net/login/device");
+  await page.getByRole("button", { name: "Check sign-in" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-refreshed", "yes");
   const opened = context.waitForEvent("page");
   await page.getByRole("link", { name: "Use a passkey" }).click();
   const provider = await opened;
@@ -182,7 +184,9 @@ test("a provider verifies a device passkey before the original cloud session res
     // The fixture provider keeps the pending session and performs the pairing.
     // No WebAuthn messages or approval codes enter the Kova control channel.
     const session = randomUUID();
-    const pairing = randomUUID().slice(0, 8);
+    let pairing = randomUUID().slice(0, 8);
+    let expired = false;
+    let attempts = 0;
     let approved = false;
     const remote = await cloud.newPage();
     await cloud.addInitScript(restrictChatBrowserTransports);
@@ -237,11 +241,13 @@ test("a provider verifies a device passkey before the original cloud session res
         privateInputPending: false,
       });
     expect(canShare()).toBe(false);
-    const challenge = await generateAuthenticationOptions({
-      rpID,
-      userVerification: "required",
-      allowCredentials: [{ id: credential.id }],
-    });
+    const newChallenge = () =>
+      generateAuthenticationOptions({
+        rpID,
+        userVerification: "required",
+        allowCredentials: [{ id: credential.id }],
+      });
+    let challenge = await newChallenge();
     let consumed = false;
     await local.route(destination, async (route) => {
       const request = route.request();
@@ -249,19 +255,26 @@ test("a provider verifies a device passkey before the original cloud session res
         return route.fulfill({
           contentType: "text/html",
           body: `
-        <label>Session <input></label><button>Approve with passkey</button><output></output>
+        <label>Session <input></label><button>Approve with passkey</button><button id="cancel">Cancel passkey</button><output></output>
         <script>
-          document.querySelector("button").onclick=async()=>{
+          async function confirm(signal) {
+            try {
             const publicKey=PublicKeyCredential.parseRequestOptionsFromJSON(${JSON.stringify(challenge)});
-            const key=await navigator.credentials.get({publicKey});
+            const key=await navigator.credentials.get({publicKey, signal});
             const res=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json"},
               body:JSON.stringify({session:document.querySelector("input").value,assertion:key.toJSON()})});
             document.querySelector("output").textContent=await res.text();
+            } catch (error) {
+              document.querySelector("output").textContent=error.name === "AbortError" ? "Cancelled" : "Failed";
+            }
           }
+          document.querySelector("button").onclick=()=>confirm();
+          document.querySelector("#cancel").onclick=()=>confirm(AbortSignal.abort());
         </script>`,
         });
       const body = request.postDataJSON();
-      if (consumed || body.session !== pairing)
+      attempts++;
+      if (consumed || expired || body.session !== pairing)
         return route.fulfill({ status: 403, body: "Not approved" });
       consumed = true;
       const result = await verifyAuthenticationResponse({
@@ -272,17 +285,50 @@ test("a provider verifies a device passkey before the original cloud session res
         credential,
         requireUserVerification: true,
       });
+      // The same signed assertion must fail verification for another origin.
+      await expect(
+        verifyAuthenticationResponse({
+          response: body.assertion,
+          expectedOrigin: "https://elsewhere.net",
+          expectedRPID: rpID,
+          expectedChallenge: challenge.challenge,
+          credential,
+          requireUserVerification: true,
+        }),
+      ).rejects.toThrow(/origin/i);
       approved = result.verified && result.authenticationInfo.userVerified;
       return route.fulfill({ body: approved ? "Approved" : "Not approved" });
     });
     await device.goto(deviceLoginDestination(origin, "passkey")!);
     expect(await local.cookies()).toEqual([]);
     const approve = device.getByRole("button", { name: "Approve with passkey" });
+    await device.getByLabel("Session").fill(pairing);
+    await device.getByRole("button", { name: "Cancel passkey" }).click();
+    await expect(device.locator("output")).toHaveText("Cancelled");
+    expect(attempts).toBe(0);
+    expect(approved).toBe(false);
     await device.getByLabel("Session").fill("wrong-session");
     await approve.click();
     await expect(device.locator("output")).toHaveText("Not approved");
     await remote.reload();
     expect(await offeredDeviceLogin(remote, origin)).toBe("passkey");
+    expired = true;
+    await device.getByLabel("Session").fill(pairing);
+    await approve.click();
+    await expect.poll(() => attempts).toBe(2);
+    await expect(device.locator("output")).toHaveText("Not approved");
+    expect(approved).toBe(false);
+    expect(canShare()).toBe(false);
+    // A fresh provider request supplies a new pairing code and WebAuthn challenge.
+    const oldPairing = pairing;
+    pairing = randomUUID().slice(0, 8);
+    challenge = await newChallenge();
+    expired = false;
+    await device.reload();
+    await device.getByLabel("Session").fill(oldPairing);
+    await approve.click();
+    await expect(device.locator("output")).toHaveText("Not approved");
+    await remote.reload();
     const shown = await remote.locator("main").innerText();
     await device.getByLabel("Session").fill(shown.slice(5, 13));
     await approve.click();
@@ -295,7 +341,12 @@ test("a provider verifies a device passkey before the original cloud session res
     expect(await remote.locator("body").evaluate(visibleBrowserPageText)).toBe(
       "Signed in to fixture",
     );
-    expect(requests).toEqual([origin + "/login", origin + "/login", origin + "/account"]);
+    expect(requests).toEqual([
+      origin + "/login",
+      origin + "/login",
+      origin + "/login",
+      origin + "/account",
+    ]);
   } finally {
     await local.close();
     await cloud.close();
