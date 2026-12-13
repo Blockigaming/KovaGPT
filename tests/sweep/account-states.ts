@@ -129,7 +129,7 @@ export async function applyOrganizationData(page: Page, state: string) {
   const busy = state === "busy";
   const organization = {
     id: "66666666-6666-4666-8666-666666666666",
-    name: busy ? `${longWord} organization` : "Fessenden robotics club",
+    name: busy ? `${longWord} organization` : "Robotics club",
     revision: 3,
     role: "owner" as const,
   };

@@ -38,7 +38,8 @@ async function tagControls(page: Page, limit: number) {
         const style = getComputedStyle(node);
         if (!box.width || !box.height || style.visibility !== "visible" || style.display === "none")
           continue;
-        if (node.closest('[aria-hidden="true"], [inert]')) continue;
+        if (node.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary)'))
+          continue;
         if ((node as HTMLButtonElement).disabled || node.getAttribute("aria-disabled") === "true")
           continue;
         const name = (
@@ -91,7 +92,8 @@ async function layoutIssues(page: Page): Promise<Omit<Issue, "control">[]> {
       const box = node.getBoundingClientRect();
       const style = getComputedStyle(node);
       if (!box.width || !box.height || style.visibility !== "visible") continue;
-      if (node.closest('[aria-hidden="true"], [inert]')) continue;
+      if (node.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary)'))
+        continue;
       if (node.getAttribute("aria-hidden") === "true" && node.getAttribute("tabindex") === "-1")
         continue;
       if (box.left < -1 || box.right > width + 1) {
@@ -248,7 +250,7 @@ async function measureContrast(page: Page, within: string | null) {
         done.add(element);
         if (
           element.closest(
-            '[aria-hidden="true"], [inert], script, style, noscript, svg, .sr-only, [disabled], [aria-disabled="true"]',
+            '[aria-hidden="true"], [inert], details:not([open]) > :not(summary), script, style, noscript, svg, .sr-only, [disabled], [aria-disabled="true"]',
           )
         )
           continue;

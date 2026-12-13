@@ -31,7 +31,10 @@ async function layoutIssues(page: Page) {
     const inScroller = (node: Element) => {
       for (let up = node.parentElement; up && up !== document.body; up = up.parentElement) {
         const style = getComputedStyle(up);
-        if (/^(auto|scroll|hidden|clip)$/.test(style.overflowX) && up.scrollWidth > up.clientWidth + 1)
+        if (
+          /^(auto|scroll|hidden|clip)$/.test(style.overflowX) &&
+          up.scrollWidth > up.clientWidth + 1
+        )
           return true;
       }
       return false;
@@ -42,7 +45,8 @@ async function layoutIssues(page: Page) {
       const box = node.getBoundingClientRect();
       const style = getComputedStyle(node);
       if (!box.width || !box.height || style.visibility !== "visible") continue;
-      if (node.closest('[aria-hidden="true"], [inert]')) continue;
+      if (node.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary)'))
+        continue;
       // "Skip to content" links sit off screen until focused, on purpose.
       if (node.matches('a[href^="#"]') && box.right <= 1) continue;
       if ((box.left < -1 || box.right > width + 1) && !inScroller(node))
@@ -53,7 +57,11 @@ async function layoutIssues(page: Page) {
     }
     for (const node of document.querySelectorAll<HTMLElement>("h1, h2, h3, p, li, td, th")) {
       const box = node.getBoundingClientRect();
-      if (!box.width || node.closest('[aria-hidden="true"], [inert], .sr-only')) continue;
+      if (
+        !box.width ||
+        node.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary), .sr-only')
+      )
+        continue;
       if (getComputedStyle(node).visibility !== "visible") continue;
       if ((box.left < -1 || box.right > width + 1) && !inScroller(node))
         issues.push({
@@ -111,7 +119,9 @@ for (const route of routes) {
     page.on("pageerror", (error) => {
       if (/due to access control checks|^ResizeObserver loop/.test(error.message)) return;
       // Requests this check aborts on purpose (writes, other sites) are not site bugs.
-      if (/Failed to fetch|NetworkError|Load failed|blockedbyclient|ERR_BLOCKED/i.test(error.message))
+      if (
+        /Failed to fetch|NetworkError|Load failed|blockedbyclient|ERR_BLOCKED/i.test(error.message)
+      )
         return;
       record("page-error", error.message.slice(0, 200));
     });
@@ -150,6 +160,9 @@ for (const route of routes) {
       `SWEEP_DONE|${info.project.name}|${route}|status=${status}|blockedWrites=${blockedWrites}|issues=${issues.size}`,
     );
     const blocking = [...issues.entries()].filter(([, kind]) => kind !== "redirected");
-    expect(blocking.map(([line]) => line), `${route} issues`).toEqual([]);
+    expect(
+      blocking.map(([line]) => line),
+      `${route} issues`,
+    ).toEqual([]);
   });
 }
