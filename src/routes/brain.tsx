@@ -182,7 +182,7 @@ function BrainPage() {
                     Live counts from authorized records. No values are invented.
                   </p>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                   Updated{" "}
                   {new Date(brain.data.generatedAt).toLocaleTimeString(undefined, {
                     hour: "numeric",
