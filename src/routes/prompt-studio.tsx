@@ -582,19 +582,6 @@ function PromptStudio() {
                     <Plus className="h-4 w-4" />
                     {creating ? "Saving…" : "Save prompt"}
                   </Button>
-                  <Select value={folderFilter} onValueChange={setFolderFilter}>
-                    <SelectTrigger aria-label="Filter prompt folder" className=" ">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All folders</SelectItem>
-                      {[...new Set(items.map((item) => item.folder))].sort().map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
               </section>
               <section>
@@ -606,8 +593,8 @@ function PromptStudio() {
                     Deleting prompt…
                   </p>
                 ) : null}
-                <div className="flex gap-2">
-                  <label className="relative flex-1">
+                <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+                  <label className="relative min-w-0 flex-1 basis-full sm:basis-auto">
                     <span className="sr-only">Search prompts</span>
                     <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -617,6 +604,19 @@ function PromptStudio() {
                       placeholder="Search prompts"
                     />
                   </label>
+                  <Select value={folderFilter} onValueChange={setFolderFilter}>
+                    <SelectTrigger aria-label="Filter prompt folder" className="w-40 shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All folders</SelectItem>
+                      {[...new Set(items.map((item) => item.folder))].sort().map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     variant="ghost"
                     aria-pressed={favorites}
