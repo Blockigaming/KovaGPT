@@ -167,22 +167,31 @@ export async function openRoute(page: Page, route: string) {
 
 // Fail loudly when a requested condition did not take effect, so a pass always means it was tested.
 let conditionsLogged = false;
-async function assertConditions(page: Page) {
+const readConditions = (page: Page) =>
+  page.evaluate(() => {
+    const surface = [document.body, document.documentElement]
+      .map((node) => getComputedStyle(node).backgroundColor)
+      .find((color) => !/rgba\(0, 0, 0, 0\)|transparent/.test(color));
+    const [r, g, b] = (surface?.match(/[\d.]+/g) ?? ["255", "255", "255"]).map(Number);
+    return {
+      paintedDark: 0.2126 * r + 0.7152 * g + 0.0722 * b < 128,
+      forced: matchMedia("(forced-colors: active)").matches,
+      more: matchMedia("(prefers-contrast: more)").matches,
+      dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      rootDark: document.documentElement.classList.contains("dark"),
+      density: document.documentElement.dataset.kovaDensity ?? "",
+      contrast: document.documentElement.dataset.kovaContrast ?? "",
+      reading: getComputedStyle(document.documentElement)
+        .getPropertyValue("--kova-reading-size")
+        .trim(),
+      scale: getComputedStyle(document.documentElement)
+        .getPropertyValue("--kova-interface-scale")
+        .trim(),
+    };
+  });
+
+function conditionProblems(seen: Awaited<ReturnType<typeof readConditions>>) {
   const signedIn = scope === "workspace" && state !== "signed-out";
-  const seen = await page.evaluate(() => ({
-    forced: matchMedia("(forced-colors: active)").matches,
-    more: matchMedia("(prefers-contrast: more)").matches,
-    dark: matchMedia("(prefers-color-scheme: dark)").matches,
-    rootDark: document.documentElement.classList.contains("dark"),
-    density: document.documentElement.dataset.kovaDensity ?? "",
-    contrast: document.documentElement.dataset.kovaContrast ?? "",
-    reading: getComputedStyle(document.documentElement)
-      .getPropertyValue("--kova-reading-size")
-      .trim(),
-    scale: getComputedStyle(document.documentElement)
-      .getPropertyValue("--kova-interface-scale")
-      .trim(),
-  }));
   const wrong: string[] = [];
   if ((process.env.SWEEP_FORCED ?? "none") === "active" && !seen.forced)
     wrong.push("forced colours off");
@@ -203,6 +212,27 @@ async function assertConditions(page: Page) {
     seen.scale !== String(Number(appearance.interfaceSize) / 100)
   )
     wrong.push(`scale ${seen.scale}`);
+  return wrong;
+}
+
+async function assertConditions(page: Page) {
+  let seen = await readConditions(page);
+  // What the person sees at the first moment: a signed-in page painted in the wrong theme is a
+  // real flash even if the app corrects it a moment later.
+  const flash =
+    scope === "workspace" &&
+    state !== "signed-out" &&
+    (process.env.SWEEP_FORCED ?? "none") !== "active" &&
+    !Object.keys(appearance).some((key) => key === "interfaceColors") &&
+    seen.paintedDark !== (theme === "dark");
+  // The rest of the page finishes starting up after the shell, so give its settings a moment.
+  let wrong = conditionProblems(seen);
+  for (let tries = 0; wrong.length && tries < 25; tries++) {
+    await page.waitForTimeout(200);
+    seen = await readConditions(page);
+    wrong = conditionProblems(seen);
+  }
+  if (flash) wrong.push(`painted ${theme === "dark" ? "light" : "dark"} at first`);
   if (!conditionsLogged || wrong.length) console.log(`SWEEP_CONDITIONS|${JSON.stringify(seen)}`);
   conditionsLogged = true;
   if (wrong.length) throw new Error(`Sweep condition not applied: ${wrong.join(", ")}`);

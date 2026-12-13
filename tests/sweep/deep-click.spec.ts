@@ -410,11 +410,20 @@ for (const route of routes) {
         console.log(`SWEEP_FRAME|${info.project.name}|${route}|${key}|${frame}`);
       }
       for (const issue of found) record({ ...issue, control: key });
-      for (const issue of await contrastIssues(
-        page,
-        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]',
-      ))
-        record({ ...issue, control: key });
+      // A theme change animates text colour for a moment; report only text that stays hard to read.
+      const overlays =
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';
+      let faint = await contrastIssues(page, overlays);
+      if (faint.length) {
+        await page.waitForTimeout(800);
+        const still = new Set(
+          (await contrastIssues(page, overlays)).map((issue) =>
+            issue.detail.replace(/ [\d.]+:1 .*$/, ""),
+          ),
+        );
+        faint = faint.filter((issue) => still.has(issue.detail.replace(/ [\d.]+:1 .*$/, "")));
+      }
+      for (const issue of faint) record({ ...issue, control: key });
       await page.keyboard.press("Escape").catch(() => {});
       await page.keyboard.press("Escape").catch(() => {});
       const now = new URL(page.url());
