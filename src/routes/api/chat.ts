@@ -59,7 +59,11 @@ import {
   searchWeb,
   shouldRunWebSearch,
 } from "@/lib/ai/search.server";
-import { isExplicitWebSearchRequest } from "@/lib/ai/search-policy.mjs";
+import {
+  isExplicitWebSearchRequest,
+  webResearchPlan,
+  webSearchOptOut,
+} from "@/lib/ai/search-policy.mjs";
 import {
   boundedImageProviderPrompt,
   imageSheetInstructions,
@@ -1386,10 +1390,13 @@ export const Route = createFileRoute("/api/chat")({
               hasAssistantHistory: transformed.some((message) => message.role === "assistant"),
             });
 
-            // Instant stays fast for incidental time-sensitive words, but an
-            // explicit request to search must retrieve sources or fail clearly.
+            // Select live research from the current request, not from a manual
+            // chip alone. The server-authorized effort bounds the research.
+            const searchOptOut = webSearchOptOut(lastText);
             const explicitWebSearch =
-              clientTool === "web_search" || isExplicitWebSearchRequest(lastText);
+              !searchOptOut &&
+              (clientTool === "web_search" || (!clientTool && isExplicitWebSearchRequest(lastText)));
+            const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];
             if (
@@ -1400,11 +1407,16 @@ export const Route = createFileRoute("/api/chat")({
               lastText &&
               !hasImages &&
               !explicitBrowser &&
-              (m.id !== "instant" || explicitWebSearch)
+              !searchOptOut
             ) {
               if (
                 explicitWebSearch ||
-                (!connectorId && shouldRunWebSearch(lastText, personalContext?.webSearch))
+                (auth &&
+                  !connectorId &&
+                  !clientTool &&
+                  !currentAttachments.length &&
+                  !workflowSkill &&
+                  shouldRunWebSearch(lastText, personalContext?.webSearch))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
@@ -1412,6 +1424,7 @@ export const Route = createFileRoute("/api/chat")({
                     wantsNews: NEWS_TRIGGER.test(lastText),
                     signal,
                     requestId,
+                    researchMode: m.id,
                   });
                 };
                 const result = explicitWebSearch
@@ -1421,7 +1434,7 @@ export const Route = createFileRoute("/api/chat")({
                     })
                   : await preflight.run("web_search", search, {
                       required: false,
-                      timeoutMs: 8_000,
+                      timeoutMs: researchPlan.timeoutMs,
                     });
                 if (explicitWebSearch && result?.status !== "ok")
                   return Response.json(
@@ -1434,6 +1447,10 @@ export const Route = createFileRoute("/api/chat")({
                 if (result) {
                   webBlock = formatSearchResultsForPrompt(result) ?? "";
                   webSources = result.kovaSources;
+                }
+                if (!webBlock) {
+                  webBlock =
+                    "\n\nLive web research was attempted but returned no usable sources. Do not claim to have verified current facts, invent citations, or present uncertain current details as confirmed.";
                 }
               }
             }
@@ -1685,7 +1702,7 @@ export const Route = createFileRoute("/api/chat")({
 
             const toolInstruction =
               clientTool === "web_search"
-                ? "\n\nWEB SEARCH MODE: Use live web results above when present, cite source titles/domains naturally, and never fabricate links or citations."
+                ? "\n\nWEB SEARCH MODE: Use live web evidence above when present, check freshness and conflicting claims, cite source titles/domains naturally, and never fabricate links or citations."
                 : clientTool === "study"
                   ? "\n\nSTUDY MODE: Teach step by step, check understanding, and end with a short quiz."
                   : clientTool === "data_analysis" || clientTool === "file_analysis"
@@ -1782,7 +1799,7 @@ export const Route = createFileRoute("/api/chat")({
                     webBlock +
                     toolInstruction +
                     (callerTier === "plus" || callerTier === "pro"
-                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale) +
@@ -1941,7 +1958,7 @@ export const Route = createFileRoute("/api/chat")({
                         workflowSkill.toolPlanningBlock +
                         toolInstruction +
                         (callerTier === "plus" || callerTier === "pro"
-                          ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                          ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
                           : "") +
                         `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                         buildCurrentDateInstruction(timezone, locale) +
