@@ -516,20 +516,28 @@ function PromptStudio() {
                     placeholder="Prompt name"
                     aria-label="Prompt name"
                   />
-                  <Input
-                    value={folder}
-                    onChange={(e) => setFolder(e.target.value)}
-                    className="  border bg-background "
-                    placeholder="Folder"
-                    aria-label="Prompt folder"
-                  />
-                  <Input
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="  border bg-background "
-                    placeholder="Category"
-                    aria-label="Prompt category"
-                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="grid min-w-0 gap-1.5 text-xs text-muted-foreground">
+                      Folder
+                      <Input
+                        value={folder}
+                        onChange={(e) => setFolder(e.target.value)}
+                        className="  border bg-background "
+                        placeholder="Folder"
+                        aria-label="Prompt folder"
+                      />
+                    </label>
+                    <label className="grid min-w-0 gap-1.5 text-xs text-muted-foreground">
+                      Category
+                      <Input
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className="  border bg-background "
+                        placeholder="Category"
+                        aria-label="Prompt category"
+                      />
+                    </label>
+                  </div>
                   <Textarea
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
@@ -596,7 +604,7 @@ function PromptStudio() {
                 <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                   <label className="relative min-w-0 flex-1 basis-full sm:basis-auto">
                     <span className="sr-only">Search prompts</span>
-                    <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
