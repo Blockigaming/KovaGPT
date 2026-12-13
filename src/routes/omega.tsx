@@ -111,7 +111,7 @@ function OmegaPage() {
   const [tab, setTab] = useState<Tab>("collaboration");
   if (!isLoaded)
     return (
-      <AppShell>
+      <AppShell utilitiesInHeader>
         <main
           id="main-content"
           tabIndex={-1}
@@ -148,7 +148,7 @@ function OmegaPage() {
       </AppShell>
     );
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}

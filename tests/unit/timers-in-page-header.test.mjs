@@ -14,6 +14,7 @@ const pages = [
   "src/routes/notifications.tsx",
   "src/routes/prompt-studio.tsx",
   "src/routes/audit-log.tsx",
+  "src/routes/omega.tsx",
   "src/components/SitesPage.tsx",
   "src/components/OrganizationAdminPage.tsx",
 ];
