@@ -13,8 +13,12 @@ export function libraryTitleFromResponse(content: string): string {
     .replace(/(?<!\w)_(?=\S)(.+?)(?<=\S)_(?!\w)/g, "$1")
     .replace(/`([^`\n]+)`/g, "$1");
   const firstSentence = plain.split(/(?<=[.!?])\s+/)[0] ?? plain;
-  const words = firstSentence.replace(/\s+/g, " ").trim().split(" ").slice(0, 10).join(" ");
-  return words ? words.slice(0, 120) : "Saved chat response";
+  const allWords = firstSentence.replace(/\s+/g, " ").trim().split(" ");
+  const words = allWords.slice(0, 10).join(" ");
+  if (!words) return "Saved chat response";
+  // A title cut short ends with an ellipsis so it doesn't read as the whole sentence.
+  const cut = allWords.length > 10 || words.length > 119;
+  return cut ? `${words.slice(0, 119).replace(/[\s,;:=-]+$/, "")}…` : words;
 }
 
 /** Older saved replies kept Markdown emphasis around the whole title; show it without the marks. */

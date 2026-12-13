@@ -26,7 +26,17 @@ test("Library titles keep ordinary text, snake_case words and arithmetic", () =>
   );
   assert.equal(
     libraryTitleFromResponse("17 × 23 = 391, since 17 × 20 = 340."),
-    "17 × 23 = 391, since 17 × 20 =",
+    "17 × 23 = 391, since 17 × 20…",
+  );
+  assert.equal(
+    libraryTitleFromResponse(
+      "I can’t access your Gmail because your Google account isn’t connected yet.",
+    ),
+    "I can’t access your Gmail because your Google account isn’t…",
+  );
+  assert.equal(
+    libraryTitleFromResponse("I’m Kova Argon 4.6, built by Kova."),
+    "I’m Kova Argon 4.6, built by Kova.",
   );
   assert.equal(libraryTitleFromResponse("2*3*4 is 24."), "2*3*4 is 24.");
   assert.equal(libraryTitleFromResponse("```js\nx\n```"), "Saved code response");
