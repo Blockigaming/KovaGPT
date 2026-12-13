@@ -10,6 +10,7 @@ import { listAuditLog } from "@/lib/audit.functions";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
+import { tidyActivitySummary } from "@/lib/activity-summary.mjs";
 
 function AuditLogPage() {
   const { user, isLoaded } = useUser();
@@ -101,7 +102,9 @@ function AuditLogPage() {
                     <span className="capitalize">{row.action}</span>
                   </div>
                   {row.summary && (
-                    <div className="truncate text-sm text-muted-foreground">{row.summary}</div>
+                    <div className="truncate text-sm text-muted-foreground">
+                      {tidyActivitySummary(row.summary)}
+                    </div>
                   )}
                 </div>
                 <time dateTime={row.created_at} className="shrink-0 text-xs text-muted-foreground">
