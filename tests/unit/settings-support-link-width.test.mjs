@@ -2,8 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const dialog = readFileSync(new URL("../../src/components/SettingsDialog.tsx", import.meta.url), "utf8");
-const panelCss = readFileSync(new URL("../../src/styles/settings-reference.css", import.meta.url), "utf8");
+const dialog = readFileSync(
+  new URL("../../src/components/SettingsDialog.tsx", import.meta.url),
+  "utf8",
+);
+const panelCss = readFileSync(
+  new URL("../../src/styles/settings-reference.css", import.meta.url),
+  "utf8",
+);
 
 test("settings panels lay children out in a stretching column", () => {
   assert.match(panelCss, /\[role="tabpanel"\] \{\s*display: flex;[\s\S]*?flex-direction: column;/);

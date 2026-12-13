@@ -215,7 +215,10 @@ function MemoryPage() {
             </p>
             <ul className="mt-4 space-y-3 text-sm">
               {items.slice(0, 5).map((item) => (
-                <li key={memoryRecordKey(item)} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                <li
+                  key={memoryRecordKey(item)}
+                  className="whitespace-pre-wrap [overflow-wrap:anywhere]"
+                >
                   {item.content.slice(0, 300)}
                   {item.content.length > 300 ? "…" : ""}
                 </li>
@@ -381,7 +384,9 @@ function MemoryPage() {
                         className="mt-3 min-h-28 w-full"
                       />
                     ) : (
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{item.content}</p>
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+                        {item.content}
+                      </p>
                     )}
                   </div>
                   <div className="col-start-2 flex min-w-0 flex-wrap gap-1 sm:col-start-auto sm:max-w-64 sm:justify-end">

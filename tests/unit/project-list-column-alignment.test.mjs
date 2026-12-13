@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("../../src/styles/project-directory.css", import.meta.url), "utf8");
+const css = readFileSync(
+  new URL("../../src/styles/project-directory.css", import.meta.url),
+  "utf8",
+);
 
 function block(selectorEnd) {
   const re = new RegExp(`spec400-projects\\s+${selectorEnd}\\s*\\{([^}]*)\\}`);
@@ -10,7 +13,11 @@ function block(selectorEnd) {
   assert.ok(m, `missing rule for ${selectorEnd}`);
   return m[1];
 }
-const px = (v) => v.trim().split(/\s+/).map((n) => Number.parseFloat(n));
+const px = (v) =>
+  v
+    .trim()
+    .split(/\s+/)
+    .map((n) => Number.parseFloat(n));
 
 test("Projects list headings line up with the row columns below them", () => {
   const heading = block("\\.kova-project-directory-columns");

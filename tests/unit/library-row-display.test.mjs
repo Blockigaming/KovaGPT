@@ -43,6 +43,7 @@ test("Library rows name each saved type in plain words", () => {
   assert.match(source, /other: "Saved item"/);
   for (const lang of ["ar", "de", "es", "fr", "ja", "ko", "pt-BR"]) {
     const labels = JSON.parse(readFileSync(`src/lib/app-labels/${lang}.json`, "utf8"));
-    for (const key of ["Saved reply", "Website draft", "Saved item"]) assert.ok(labels[key], `${lang} ${key}`);
+    for (const key of ["Saved reply", "Website draft", "Saved item"])
+      assert.ok(labels[key], `${lang} ${key}`);
   }
 });

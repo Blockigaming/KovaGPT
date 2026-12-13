@@ -1580,7 +1580,6 @@ function ChatsTab({
     }
   }
 
-
   return (
     <div
       ref={chatsRegionRef}
