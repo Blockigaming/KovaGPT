@@ -485,7 +485,7 @@ function SummaryPage() {
               onDismiss={hide}
             >
               {continueChats.length === 0 ? (
-                <Empty text="No recent chats yet - start one from the composer above." />
+                <Empty text="No recent chats yet. Start one from the composer above." />
               ) : (
                 <ul className="space-y-1">
                   {continueChats.map((c) => (
@@ -779,7 +779,7 @@ function SummaryPage() {
           )}
 
           {!isHidden("gmail") && (
-            <Section id="gmail" title="Gmail - unread" icon={Mail} onDismiss={hide}>
+            <Section id="gmail" title="Unread Gmail" icon={Mail} onDismiss={hide}>
               {hasGmail && (
                 <p className="mb-2 text-xs text-muted-foreground">{qGoogle.data?.email}</p>
               )}
