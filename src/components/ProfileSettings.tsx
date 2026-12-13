@@ -35,6 +35,7 @@ export function ProfileSettings({
     timezone: "Detecting…",
     timeFormat: "Detecting…",
   });
+  const [interfaceLanguage, setInterfaceLanguage] = useState("English");
   const currentOwnerRef = useRef<string | null | undefined>(undefined);
   currentOwnerRef.current = principalResolved ? (user?.id ?? null) : undefined;
   useEffect(() => {
@@ -48,6 +49,8 @@ export function ProfileSettings({
     } catch {
       setDeviceLocale({ timezone: "Unavailable", timeFormat: "Unavailable" });
     }
+    if (typeof document !== "undefined")
+      setInterfaceLanguage(languageName(document.documentElement.lang));
   }, []);
   return (
     <div className="kova-profile-settings space-y-6" data-ui-reference="chatgpt.settings.profile">
@@ -65,11 +68,10 @@ export function ProfileSettings({
         </h3>
         <label className="grid gap-2 text-sm">
           Interface language
-          <Input value="English" readOnly aria-describedby="profile-language-limit" />
+          <Input value={interfaceLanguage} readOnly aria-describedby="profile-language-limit" />
         </label>
         <p id="profile-language-limit" className="text-xs text-muted-foreground">
-          Other interface languages are unavailable. Ask for a reply in another language in your
-          chat or custom instructions.
+          Change the interface language in Appearance, under Language &amp; region.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm">
@@ -111,6 +113,17 @@ export function ProfileSettings({
       </section>
     </div>
   );
+}
+
+/** The interface language's own name, such as Deutsch or 日本語. */
+function languageName(code: string) {
+  if (!code || code.toLowerCase().startsWith("en")) return "English";
+  try {
+    const name = new Intl.DisplayNames([code], { type: "language" }).of(code);
+    return name ? name.charAt(0).toLocaleUpperCase(code) + name.slice(1) : "English";
+  } catch {
+    return "English";
+  }
 }
 
 async function resizeProfilePhoto(file: File) {
