@@ -2726,7 +2726,7 @@ export function SettingsDialog({
                 <p className="text-xs text-muted-foreground">
                   Found a bug or something off? Send it to our team and we'll take a look.
                 </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
                   <Link to="/help" hash="support-form" onClick={closeForNavigation}>
                     <Bug className="w-4 h-4" />
                     Open bug report form
@@ -2739,7 +2739,7 @@ export function SettingsDialog({
                 <p className="text-xs text-muted-foreground">
                   Get help, contact support, or browse common questions.
                 </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
                   <Link to="/help" onClick={closeForNavigation}>
                     <LifeBuoy className="w-4 h-4" />
                     Open help center
