@@ -27,6 +27,6 @@ test("health connectors are listed under Health & Fitness, not Productivity", ()
 });
 
 test("the Connections page has an icon for every new category", () => {
-  assert.match(apps, /Finance: Landmark/);
-  assert.match(apps, /"Health & Fitness": HeartPulse/);
+  assert.match(apps, /Finance: CreditCard/);
+  assert.match(apps, /"Health & Fitness": Heart,/);
 });
