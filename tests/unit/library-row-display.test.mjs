@@ -35,3 +35,14 @@ test("Library rows use the display title in both views", () => {
   assert.match(source, /spec400-library-row-title">\{displayLibraryTitle\(item\.title\)\}/);
   assert.match(source, /kova-file-title">\{displayLibraryTitle\(item\.title\)\}/);
 });
+
+test("Library rows name each saved type in plain words", () => {
+  const source = readFileSync("src/routes/library.tsx", "utf8");
+  assert.doesNotMatch(source, /item\.item_type\.replace\(\/_\/g, " "\)/);
+  assert.match(source, /chat_artifact: "Saved reply"/);
+  assert.match(source, /other: "Saved item"/);
+  for (const lang of ["ar", "de", "es", "fr", "ja", "ko", "pt-BR"]) {
+    const labels = JSON.parse(readFileSync(`src/lib/app-labels/${lang}.json`, "utf8"));
+    for (const key of ["Saved reply", "Website draft", "Saved item"]) assert.ok(labels[key], `${lang} ${key}`);
+  }
+});

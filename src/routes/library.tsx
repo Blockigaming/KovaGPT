@@ -87,6 +87,17 @@ import {
   type LibraryFolderScope,
 } from "@/components/LibraryFolderOrganizer";
 
+/** Row labels match the Library filter names, in the same capitalization as Chat and Work. */
+const LIBRARY_TYPE_LABELS: Record<string, string> = {
+  upload: "Upload",
+  image: "Image",
+  chat_artifact: "Saved reply",
+  document: "Document",
+  code: "Code",
+  website_draft: "Website draft",
+  other: "Saved item",
+};
+
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
   return loadConversations(userKey).map((chat): LibItem => ({
     id: `chat:${chat.id}`,
@@ -1658,7 +1669,7 @@ function LibraryPage() {
       ? "Chat"
       : item.id.startsWith("work:")
         ? "Work"
-        : item.item_type.replace(/_/g, " ");
+        : (LIBRARY_TYPE_LABELS[item.item_type] ?? "Saved item");
     const metadata = libraryListMetadata(item);
     const dateLabel = new Date(metadata.savedAt).toLocaleDateString();
     const modifiedLabel = metadata.modifiedAt

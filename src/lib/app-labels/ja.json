@@ -3748,5 +3748,8 @@
   "Close navigation": "ナビゲーションを閉じる",
   "Use {name} style": "{name}のスタイルを使う",
   "Actions for {name}": "{name}の操作",
-  "Options for {name}": "{name}のオプション"
+  "Options for {name}": "{name}のオプション",
+  "Saved reply": "保存した回答",
+  "Website draft": "ウェブサイトの下書き",
+  "Saved item": "保存したアイテム"
 }
