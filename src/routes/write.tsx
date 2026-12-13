@@ -534,7 +534,8 @@ function WritePage() {
             value={custom}
             disabled={!documentReady}
             onChange={(e) => setCustom(e.target.value)}
-            placeholder="Custom instruction - e.g. 'rewrite as a cover letter'"
+            placeholder="Tell Kova how to rewrite it"
+            aria-label="Custom instruction"
             className=" flex-1  border border-border bg-background   text-sm outline-none focus:border-foreground/40"
           />
           <Button
