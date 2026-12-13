@@ -1751,9 +1751,7 @@ export function SettingsDialog({
                 <section className="space-y-3">
                   <h3 className="text-sm font-semibold">Custom instructions and personality</h3>
                   <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">
-                      Additional response style
-                    </label>
+                    <label className="mb-2 block">Additional response style</label>
                     <Select
                       value={settings.mood}
                       onValueChange={(v) => onChange({ ...settings, mood: v as Mood })}
@@ -1785,10 +1783,7 @@ export function SettingsDialog({
                     instructions in your current chat take precedence.
                   </p>
                   <div>
-                    <label
-                      htmlFor="settings-custom-instructions"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-custom-instructions" className="mb-2 block">
                       Custom instructions for this account on this device
                     </label>
                     <textarea
@@ -1807,10 +1802,7 @@ export function SettingsDialog({
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="settings-extra-facts"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-extra-facts" className="mb-2 block">
                       Anything KovaGPT should know about you
                     </label>
                     <textarea
