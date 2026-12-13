@@ -1393,10 +1393,14 @@ export const Route = createFileRoute("/api/chat")({
             // Select live research from the current request, not from a manual
             // chip alone. The server-authorized effort bounds the research.
             const searchOptOut = webSearchOptOut(lastText);
+            const inferredWebSearch =
+              !connectorId &&
+              !clientTool &&
+              !currentAttachments.length &&
+              !workflowSkill &&
+              isExplicitWebSearchRequest(lastText);
             const explicitWebSearch =
-              !searchOptOut &&
-              (clientTool === "web_search" ||
-                (!clientTool && isExplicitWebSearchRequest(lastText)));
+              !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
             const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];
@@ -1800,7 +1804,7 @@ export const Route = createFileRoute("/api/chat")({
                     webBlock +
                     toolInstruction +
                     (callerTier === "plus" || callerTier === "pro"
-                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale) +
@@ -1959,7 +1963,7 @@ export const Route = createFileRoute("/api/chat")({
                         workflowSkill.toolPlanningBlock +
                         toolInstruction +
                         (callerTier === "plus" || callerTier === "pro"
-                          ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                          ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                           : "") +
                         `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                         buildCurrentDateInstruction(timezone, locale) +

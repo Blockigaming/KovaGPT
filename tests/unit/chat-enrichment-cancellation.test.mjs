@@ -7,7 +7,7 @@ import ts from "typescript";
 import { createChatPreflightRunner } from "../../src/lib/chat-preflight.server.mjs";
 import { hashRateLimitIdentity } from "../../src/lib/distributed-rate-limit.mjs";
 import { consumeOpenAiAdmission } from "../../src/lib/ai/openai-admission.server.mjs";
-import { classifySearchProviderError } from "../../src/lib/ai/search-policy.mjs";
+import * as searchPolicy from "../../src/lib/ai/search-policy.mjs";
 
 // Execute the real TypeScript modules with isolated, offline provider adapters.
 function loadServerModule(path, dependencies, globals = {}) {
@@ -64,7 +64,7 @@ test("a web-search deadline aborts both outstanding Firecrawl requests", async (
     "src/lib/ai/search.server.ts",
     {
       "@/lib/sanitize-text": { replaceControlCharacters: (value) => value },
-      "@/lib/ai/search-policy.mjs": { classifySearchProviderError },
+      "@/lib/ai/search-policy.mjs": searchPolicy,
       "@/lib/ai/sources.server": {},
       "@/lib/runtime-env.server": {
         runtimeEnv: (name) => ({ FIRECRAWL_API_KEY: "offline-test-key" })[name],
@@ -107,7 +107,7 @@ test("OpenAI search uses the durable daily contract before provider work", async
   );
   const { searchWeb } = loadServerModule("src/lib/ai/search.server.ts", {
     "@/lib/sanitize-text": { replaceControlCharacters: (value) => value },
-    "@/lib/ai/search-policy.mjs": { classifySearchProviderError },
+    "@/lib/ai/search-policy.mjs": searchPolicy,
     "@/lib/ai/sources.server": {
       dedupeKovaSources: (sources) => sources,
       createCitationMap: () => [],
@@ -159,6 +159,100 @@ test("OpenAI search uses the durable daily contract before provider work", async
   assert.equal(admissions[0].method, "POST");
   assert.equal(admissions[0].body.action, "openai_search_daily");
   assert.equal(admissions[0].body.request_count, 1);
+});
+
+function loadSearch(admit, search) {
+  return loadServerModule("src/lib/ai/search.server.ts", {
+    "@/lib/sanitize-text": { replaceControlCharacters: (value) => value },
+    "@/lib/ai/search-policy.mjs": searchPolicy,
+    "@/lib/ai/sources.server": {
+      dedupeKovaSources: (sources) => sources,
+      createCitationMap: (sources) => sources.map((source) => ({ sourceId: source.id })),
+    },
+    "@/lib/runtime-env.server": {
+      runtimeEnv: (name) => ({ KOVA_WEB_SEARCH_PROVIDER: "openai" })[name],
+    },
+    "./openai-service-runtime.server": { openAiServices: () => ({ search }) },
+    "@/lib/ai/openai-admission-runtime.server": { consumeOpenAiApplicationAdmission: admit },
+  });
+}
+
+test("adaptive research bounds calls and records partial coverage", async () => {
+  let admissions = 0;
+  let calls = 0;
+  const { searchWeb, formatSearchResultsForPrompt } = loadSearch(
+    async (input) => {
+      assert.equal(input.action, "openai_search_daily");
+      assert.equal(input.limit, 100);
+      admissions++;
+      return { allowed: admissions <= 3, status: "limited" };
+    },
+    async (query, { limit }) => {
+      assert.ok(limit <= 8);
+      calls++;
+      return {
+        sources: [
+          { title: "Shared evidence", url: "https://example.com/shared" },
+          { title: query, url: "https://example.com/path/" + calls },
+        ],
+        summary: "Fixture evidence",
+      };
+    },
+  );
+  const result = await searchWeb("GTA 6", { researchMode: "ultra" });
+  assert.equal(result.status, "ok");
+  assert.equal(admissions, 4);
+  assert.equal(calls, 3);
+  assert.equal(result.research.attempted, 4);
+  assert.equal(result.research.completed, 3);
+  assert.equal(result.sources.length, 4);
+  assert.equal(new Set(result.sources.map((source) => source.url)).size, 4);
+  assert.equal(result.citations.length, 4);
+  assert.match(formatSearchResultsForPrompt(result), /Research coverage: 3 of 4/);
+});
+
+test("pre-aborted adaptive search dispatches no provider requests", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let admissions = 0;
+  let calls = 0;
+  const { searchWeb } = loadSearch(
+    async () => {
+      admissions++;
+      return { allowed: true };
+    },
+    async () => {
+      calls++;
+      throw Error("Unexpected provider dispatch");
+    },
+  );
+  const result = await searchWeb("GTA 6", { researchMode: "ultra", signal: controller.signal });
+  assert.equal(result.status, "timeout");
+  assert.equal(admissions, 0);
+  assert.equal(calls, 0);
+});
+
+test("search cancellation during admission prevents late dispatch", async () => {
+  const controller = new AbortController();
+  const admissionStarted = deferred();
+  const admission = deferred();
+  let calls = 0;
+  const { searchWeb } = loadSearch(
+    () => {
+      admissionStarted.resolve();
+      return admission.promise;
+    },
+    async () => {
+      calls++;
+      throw Error("Unexpected provider dispatch");
+    },
+  );
+  const search = searchWeb("GTA 6", { researchMode: "instant", signal: controller.signal });
+  await admissionStarted.promise;
+  controller.abort();
+  admission.resolve({ allowed: true });
+  assert.equal((await search).status, "timeout");
+  assert.equal(calls, 0);
 });
 
 test("pre-aborted project retrieval starts neither embeddings nor a database request", async () => {

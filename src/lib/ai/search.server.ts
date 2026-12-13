@@ -287,7 +287,7 @@ export async function searchWeb(
           })
         : Promise.resolve([] as FirecrawlResult[]),
     ]);
-    const sources = dedupeSources(general.concat(news), opts.limit ?? 8);
+    const sources = dedupeSources(news.concat(general), opts.limit ?? 8);
     const kovaSources = dedupeKovaSources(sources);
     return {
       status: sources.length ? "ok" : "empty",

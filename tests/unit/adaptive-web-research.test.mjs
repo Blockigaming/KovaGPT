@@ -35,12 +35,18 @@ test("automatic research excludes private, creative, mathematical, and opted-out
     "Don't search the web. GTA 6",
     "Latest news: https://example.com?token=abc",
     "Latest news for name@example.com",
+    "Look up my account",
+    "Research my private notes",
+    "Don’t browse for GTA 6",
   ])
     assert.equal(shouldAutoResearch(query, true), false, query);
   assert.equal(shouldAutoResearch("GTA 6", false), false);
   assert.equal(isExplicitWebSearchRequest("Do not search the web"), false);
   assert.equal(webSearchOptOut("No web search, please."), true);
+  assert.equal(isExplicitWebSearchRequest("Look up my account"), false);
+  assert.equal(isExplicitWebSearchRequest("Research my private notes"), false);
   assert.equal(isExplicitWebSearchRequest("Look up GTA 6"), true);
+  assert.equal(webSearchOptOut("Do not use rumors about GTA 6"), false);
   assert.equal(isExplicitWebSearchRequest("Search the web for GTA 6"), true);
 });
 
