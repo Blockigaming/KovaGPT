@@ -2047,7 +2047,8 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-route-placeholder-list .kova-loading-bar:nth-child(even) {
   width: 65%;
 }
-@media (min-width: 768px) {
+/* Match the real sidebar, which stays a drawer below 1024px. */
+@media (min-width: 1024px) {
   .kova-loading-sidebar {
     display: block;
   }
