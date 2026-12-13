@@ -702,7 +702,7 @@
 "scope": "workspace",
 "engine": "chromium",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom chromium light",
@@ -711,7 +711,7 @@
 "scope": "workspace",
 "engine": "chromium",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard chromium light",
@@ -740,7 +740,7 @@
 "scope": "workspace",
 "engine": "firefox",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom firefox light",
@@ -749,7 +749,7 @@
 "scope": "workspace",
 "engine": "firefox",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard firefox light",
@@ -778,7 +778,7 @@
 "scope": "workspace",
 "engine": "webkit",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom webkit light",
@@ -787,7 +787,7 @@
 "scope": "workspace",
 "engine": "webkit",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard webkit light",
@@ -836,7 +836,7 @@
 "scope": "workspace",
 "engine": "chromium",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom chromium dark",
@@ -845,7 +845,7 @@
 "scope": "workspace",
 "engine": "chromium",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard chromium dark",
@@ -874,7 +874,7 @@
 "scope": "workspace",
 "engine": "firefox",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom firefox dark",
@@ -883,7 +883,7 @@
 "scope": "workspace",
 "engine": "firefox",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard firefox dark",
@@ -912,7 +912,7 @@
 "scope": "workspace",
 "engine": "webkit",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "browser zoom webkit dark",
@@ -921,7 +921,7 @@
 "scope": "workspace",
 "engine": "webkit",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard webkit dark",
@@ -1406,7 +1406,7 @@
 "scope": "public",
 "engine": "chromium",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard chromium light public",
@@ -1425,7 +1425,7 @@
 "scope": "public",
 "engine": "firefox",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard firefox light public",
@@ -1444,7 +1444,7 @@
 "scope": "public",
 "engine": "webkit",
 "theme": "light",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard webkit light public",
@@ -1473,7 +1473,7 @@
 "scope": "public",
 "engine": "chromium",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard chromium dark public",
@@ -1492,7 +1492,7 @@
 "scope": "public",
 "engine": "firefox",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard firefox dark public",
@@ -1511,7 +1511,7 @@
 "scope": "public",
 "engine": "webkit",
 "theme": "dark",
-"size": "zoom200,reflow"
+"size": "zoom150,zoom200,zoom300,reflow"
 },
 {
 "label": "keyboard webkit dark public",
@@ -1864,5 +1864,2205 @@
 "engine": "chromium",
 "size": "390,1440",
 "spec": "tests/sweep/i18n-scan.spec.ts"
+},
+{
+"label": "chromium light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium light more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium light more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "chromium dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "chromium dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox light more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox light more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "firefox dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "firefox dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit light more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit light more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit light more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit light more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit light more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit dark more phone and tablet shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit dark more phone and tablet shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "280,360,430,600,834"
+},
+{
+"label": "webkit dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit dark more laptop and monitor shapes",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "webkit dark more laptop and monitor shapes public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "1180,1280x720,1280x600,1366,1920,3440"
+},
+{
+"label": "more contrast chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast chromium dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast firefox dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "more contrast webkit dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"contrast": "more"
+},
+{
+"label": "high contrast msedge light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "msedge",
+"theme": "light",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "msedge",
+"theme": "light",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "msedge",
+"theme": "light",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "msedge",
+"theme": "light",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "msedge",
+"theme": "light",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "msedge",
+"theme": "dark",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "msedge",
+"theme": "dark",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "msedge",
+"theme": "dark",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "msedge",
+"theme": "dark",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "high contrast msedge dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "msedge",
+"theme": "dark",
+"size": "390,1440",
+"forced": "active"
+},
+{
+"label": "system theme chromium device light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme chromium device dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "chromium",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme firefox device dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "firefox",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device light public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device light public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "light",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device dark public",
+"scope": "public",
+"shard": 0,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "system theme webkit device dark public",
+"scope": "public",
+"shard": 1,
+"shards": 2,
+"engine": "webkit",
+"theme": "dark",
+"size": "390,1440",
+"mode": "system"
+},
+{
+"label": "appearance large text and wide answers chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance large text and wide answers webkit dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":20,\"readingWidth\":900,\"interfaceSize\":125,\"density\":\"comfortable\"}"
+},
+{
+"label": "appearance small and compact chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance small and compact webkit dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"readingSize\":16,\"readingWidth\":680,\"interfaceSize\":85,\"density\":\"compact\"}"
+},
+{
+"label": "appearance increased contrast setting chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance increased contrast setting chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"contrast\":\"high\"}"
+},
+{
+"label": "appearance serif font chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance serif font webkit dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"serif\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance monospace font webkit dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "webkit",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceFont\":\"mono\",\"interfaceSize\":110}"
+},
+{
+"label": "appearance yellow accent chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance yellow accent chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#f5c400\"}"
+},
+{
+"label": "appearance navy accent chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance navy accent chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"interfaceAccent\":\"#1e3a8a\"}"
+},
+{
+"label": "appearance reduced motion setting chromium light",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium light",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium light",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium light public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "light",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium dark",
+"scope": "workspace",
+"shard": 0,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium dark",
+"scope": "workspace",
+"shard": 1,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium dark",
+"scope": "workspace",
+"shard": 2,
+"shards": 3,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
+},
+{
+"label": "appearance reduced motion setting chromium dark public",
+"scope": "public",
+"shard": 0,
+"shards": 1,
+"engine": "chromium",
+"theme": "dark",
+"size": "320,390,landscape,768,1440",
+"appearance": "{\"motion\":\"reduced\"}"
 }
 ]

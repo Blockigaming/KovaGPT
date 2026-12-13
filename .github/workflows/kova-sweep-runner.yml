@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      matrix2: ${{ steps.matrix.outputs.matrix2 }}
     env:
       HOME: /root
     steps:
@@ -33,7 +34,10 @@ jobs:
         with:
           persist-credentials: false
       - id: matrix
-        run: echo "matrix=$(node -e 'process.stdout.write(JSON.stringify(require("./tests/sweep/matrix.json")))')" >> "$GITHUB_OUTPUT"
+        # GitHub allows 256 jobs per matrix, so the list is split across two sweep jobs.
+        run: |
+          echo "matrix=$(node -e 'process.stdout.write(JSON.stringify(require("./tests/sweep/matrix.json").slice(0, 250)))')" >> "$GITHUB_OUTPUT"
+          echo "matrix2=$(node -e 'const m = require("./tests/sweep/matrix.json").slice(250); process.stdout.write(JSON.stringify(m.length ? m : [{ label: "none", skip: true }]))')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
@@ -74,6 +78,56 @@ jobs:
       SWEEP_MOTION: ${{ matrix.motion || 'reduce' }}
       SWEEP_FORCED: ${{ matrix.forced || 'none' }}
       SWEEP_BASE: ${{ matrix.base || '' }}
+      SWEEP_MODE: ${{ matrix.mode || '' }}
+      SWEEP_CONTRAST: ${{ matrix.contrast || 'no-preference' }}
+      SWEEP_APPEARANCE: ${{ matrix.appearance || '' }}
+      SWEEP_LOCALES: es,fr,de,pt,ja,ko,ar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: sweep-dist
+      - run: tar -xzf dist.tgz
+      - run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
+      - run: ${{ matrix.command || format('npx --no-install playwright test --config=playwright.sweep.config.ts {0}', matrix.spec || 'tests/sweep/deep-click.spec.ts') }}
+
+  sweep2:
+    needs: build
+    name: ${{ matrix.label || format('{0} {1} {2}', matrix.scope, matrix.engine, matrix.size) }} shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.matrix2) }}
+    env:
+      HOME: /root
+      SWEEP_SCOPE: ${{ matrix.scope }}
+      SWEEP_ENGINE: ${{ matrix.engine }}
+      SWEEP_SIZES: ${{ matrix.size }}
+      SWEEP_SHARD: ${{ matrix.shard }}
+      SWEEP_SHARDS: ${{ matrix.shards }}
+      SWEEP_ONLY: ${{ matrix.only || '' }}
+      SWEEP_TIER: ${{ matrix.tier || 'plus' }}
+      SWEEP_THEME: ${{ matrix.theme || 'dark' }}
+      SWEEP_STATE: ${{ matrix.state || 'default' }}
+      SWEEP_DEVICES: ${{ matrix.devices || '' }}
+      SWEEP_MOTION: ${{ matrix.motion || 'reduce' }}
+      SWEEP_FORCED: ${{ matrix.forced || 'none' }}
+      SWEEP_BASE: ${{ matrix.base || '' }}
+      SWEEP_MODE: ${{ matrix.mode || '' }}
+      SWEEP_CONTRAST: ${{ matrix.contrast || 'no-preference' }}
+      SWEEP_APPEARANCE: ${{ matrix.appearance || '' }}
       SWEEP_LOCALES: es,fr,de,pt,ja,ko,ar
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

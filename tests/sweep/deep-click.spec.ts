@@ -158,6 +158,101 @@ async function layoutIssues(page: Page): Promise<Omit<Issue, "control">[]> {
   });
 }
 
+// Text that is hard to read: WCAG AA (4.5:1, or 3:1 for large text) against the
+// colour actually painted behind it. Skipped in forced colours, where the system picks.
+async function contrastIssues(page: Page, within: string | null) {
+  if ((process.env.SWEEP_FORCED ?? "none") === "active") return [];
+  return page.evaluate((within) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const rgba = (color: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgba(0,0,0,0)";
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255] as [number, number, number, number];
+    };
+    const over = (top: number[], under: number[]) =>
+      [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((v) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // The colour behind an element, or null when an image, gradient or blur sits behind it.
+    const behind = (start: Element): number[] | null => {
+      const layers: number[][] = [];
+      for (let node: Element | null = start; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (
+          style.backgroundImage !== "none" ||
+          (style.backdropFilter !== "none" && style.backdropFilter !== "")
+        )
+          return null;
+        if (Number(style.opacity) < 0.99) return null;
+        const color = rgba(style.backgroundColor);
+        if (color[3] > 0) layers.push(color);
+        if (color[3] >= 0.999) break;
+      }
+      let base = [255, 255, 255];
+      for (const layer of layers.reverse()) base = over(layer, base);
+      return base;
+    };
+    const roots = within
+      ? [...document.querySelectorAll(within)].filter(
+          (node) => node.getBoundingClientRect().width > 0,
+        )
+      : [document.body];
+    const found = new Map<string, { kind: string; detail: string }>();
+    let looked = 0;
+    for (const root of roots) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const done = new Set<Element>();
+      for (let text = walker.nextNode(); text && looked < 2500; text = walker.nextNode()) {
+        const element = text.parentElement;
+        if (!element || done.has(element) || !text.textContent?.trim()) continue;
+        done.add(element);
+        if (
+          element.closest(
+            '[aria-hidden="true"], [inert], script, style, noscript, svg, .sr-only, [disabled], [aria-disabled="true"]',
+          )
+        )
+          continue;
+        const box = element.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2) continue;
+        const style = getComputedStyle(element);
+        if (style.visibility !== "visible" || style.color === "transparent") continue;
+        if (style.clip === "rect(0px, 0px, 0px, 0px)" || style.clipPath === "inset(50%)") continue;
+        looked++;
+        const back = behind(element);
+        if (!back) continue;
+        const fore = rgba(style.color);
+        if (fore[3] === 0) continue;
+        const shown = over(fore, back);
+        const [a, b] = [lum(shown), lum(back)];
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        const need = large ? 3 : 4.5;
+        if (ratio + 0.05 >= need) continue;
+        const label = text.textContent.replace(/\s+/g, " ").trim().slice(0, 40);
+        const where = `${element.tagName.toLowerCase()}.${String(element.className).split(" ").filter(Boolean).slice(0, 2).join(".")}`;
+        const key = `${where}|${style.color}`;
+        if (!found.has(key))
+          found.set(key, {
+            kind: "low-contrast-text",
+            detail: `"${label}" ${ratio.toFixed(2)}:1 (needs ${need}) ${where} ${style.color} on rgb(${back.map(Math.round).join(",")})`,
+          });
+      }
+    }
+    return [...found.values()].slice(0, 12);
+  }, within);
+}
+
 for (const route of routes) {
   test(`${scope} deep click: ${route}`, async ({ page, context }, info) => {
     test.setTimeout(8 * 60_000);
@@ -183,6 +278,7 @@ for (const route of routes) {
     const status = await openRoute(page, route);
     if (status >= 400) record({ kind: "http-status", control: "(load)", detail: String(status) });
     for (const issue of await layoutIssues(page)) record({ ...issue, control: "(load)" });
+    for (const issue of await contrastIssues(page, null)) record({ ...issue, control: "(load)" });
     const startUrl = new URL(page.url());
     let keys = await tagControls(page, maxClicks);
     let clicks = 0;
@@ -215,7 +311,9 @@ for (const route of routes) {
         const first = await page.evaluate(async () => {
           const start = performance.now();
           const fired = await Promise.race([
-            new Promise<number>((done) => requestAnimationFrame(() => done(performance.now() - start))),
+            new Promise<number>((done) =>
+              requestAnimationFrame(() => done(performance.now() - start)),
+            ),
             new Promise<number>((done) => setTimeout(() => done(-1), 3000)),
           ]);
           return `raf=${Math.round(fired)}ms vis=${document.visibilityState}`;
@@ -233,11 +331,15 @@ for (const route of routes) {
         const diag = await page.evaluate(() => {
           const wrap = document.querySelector<HTMLElement>("[data-radix-popper-content-wrapper]");
           const content = wrap?.firstElementChild as HTMLElement | null;
-          const trigger = document.querySelector<HTMLElement>('[role="combobox"][aria-expanded="true"]');
+          const trigger = document.querySelector<HTMLElement>(
+            '[role="combobox"][aria-expanded="true"]',
+          );
           const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
           const rect = (node?: Element | null) => {
             const box = node?.getBoundingClientRect();
-            return box ? `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}` : "none";
+            return box
+              ? `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}`
+              : "none";
           };
           return [
             `wrapTransform=${wrap?.style.transform}`,
@@ -248,7 +350,9 @@ for (const route of routes) {
             `vv=${visualViewport?.offsetTop},${visualViewport?.pageTop} scale=${visualViewport?.scale}`,
           ].join(" | ");
         });
-        console.log(`SWEEP_DIAG|${info.project.name}|${route}|${key}|after ${history.slice(-4).join(" > ")}|${diag}`);
+        console.log(
+          `SWEEP_DIAG|${info.project.name}|${route}|${key}|after ${history.slice(-4).join(" > ")}|${diag}`,
+        );
         // Does the page still paint? Time the next animation frame and where the list is after it.
         const frame = await page.evaluate(async () => {
           const list = () => {
@@ -259,7 +363,9 @@ for (const route of routes) {
           const before = list();
           const start = performance.now();
           const fired = await Promise.race([
-            new Promise<number>((done) => requestAnimationFrame(() => done(performance.now() - start))),
+            new Promise<number>((done) =>
+              requestAnimationFrame(() => done(performance.now() - start)),
+            ),
             new Promise<number>((done) => setTimeout(() => done(-1), 3000)),
           ]);
           return `vis=${document.visibilityState} focus=${document.hasFocus()} raf=${Math.round(fired)}ms before=${before} after=${list()}`;
@@ -267,6 +373,11 @@ for (const route of routes) {
         console.log(`SWEEP_FRAME|${info.project.name}|${route}|${key}|${frame}`);
       }
       for (const issue of found) record({ ...issue, control: key });
+      for (const issue of await contrastIssues(
+        page,
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]',
+      ))
+        record({ ...issue, control: key });
       await page.keyboard.press("Escape").catch(() => {});
       await page.keyboard.press("Escape").catch(() => {});
       const now = new URL(page.url());

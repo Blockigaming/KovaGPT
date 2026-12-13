@@ -1,7 +1,7 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture, reviewProject } from "../e2e/core-app-fixture";
-import { fixture, origin } from "../e2e/actual-app-fixture";
+import { chatA, fixture, origin, owner } from "../e2e/actual-app-fixture";
 import { applyAccountState, type AccountState } from "./account-states";
 
 // Shared setup for the temporary verification sweeps (runner branch only).
@@ -9,6 +9,13 @@ export const scope = process.env.SWEEP_SCOPE ?? "workspace";
 export const tier = (process.env.SWEEP_TIER ?? "plus") as "free" | "plus" | "pro";
 export const state = (process.env.SWEEP_STATE ?? "default") as AccountState | "signed-out";
 export const theme = (process.env.SWEEP_THEME ?? "dark") as "dark" | "light";
+// SWEEP_MODE=system stores KovaGPT's "System" theme; SWEEP_THEME then sets the device's colour scheme.
+export const themeMode = process.env.SWEEP_MODE === "system" ? "system" : theme;
+// KovaGPT's own Appearance choices (text size, density, font, accent and so on), as JSON.
+export const appearance = JSON.parse(process.env.SWEEP_APPEARANCE || "{}") as Record<
+  string,
+  unknown
+>;
 export const shard = Number(process.env.SWEEP_SHARD ?? 0);
 export const shards = Number(process.env.SWEEP_SHARDS ?? 1);
 
@@ -83,8 +90,10 @@ export const workspaceRoutes = [
   "/translate",
   "/getting-started",
   "/academy",
-  "/email",
-  "/admin",
+  "/admin/kovas",
+  "/auth",
+  `/share/${"a".repeat(64)}`,
+  `/projects/${reviewProject.id}/chat/${chatA}`,
   "/developers/authorize",
   "/oauth/consent",
   "/settings/profile",
@@ -117,6 +126,24 @@ export async function preparePage(page: Page, context: BrowserContext) {
         : route.abort("blockedbyclient");
     });
   }
+  // Runs after the fixture's own scripts, so these choices win.
+  if (themeMode === "system" || Object.keys(appearance).length)
+    await context.addInitScript(
+      ({ owner, mode, patch }) => {
+        localStorage.setItem("kova-theme-mode", mode);
+        for (const key of [`nova-gpt-settings-v1:${owner}`, "nova-gpt-settings-v1:guest"]) {
+          const saved = (() => {
+            try {
+              return JSON.parse(localStorage.getItem(key) || "{}") as Record<string, unknown>;
+            } catch {
+              return {};
+            }
+          })();
+          localStorage.setItem(key, JSON.stringify({ ...saved, ...patch, mode }));
+        }
+      },
+      { owner, mode: themeMode, patch: appearance },
+    );
 }
 
 export async function openRoute(page: Page, route: string) {
@@ -131,8 +158,52 @@ export async function openRoute(page: Page, route: string) {
       timeout: 30_000,
     });
   await page.evaluate(() => document.fonts.ready);
+  await assertConditions(page);
   if (route.includes("?settings=") && state !== "signed-out")
     await page.getByRole("dialog").first().waitFor({ state: "visible", timeout: 15_000 });
   await page.waitForTimeout(250);
   return response?.status() ?? 0;
+}
+
+// Fail loudly when a requested condition did not take effect, so a pass always means it was tested.
+let conditionsLogged = false;
+async function assertConditions(page: Page) {
+  const signedIn = scope === "workspace" && state !== "signed-out";
+  const seen = await page.evaluate(() => ({
+    forced: matchMedia("(forced-colors: active)").matches,
+    more: matchMedia("(prefers-contrast: more)").matches,
+    dark: matchMedia("(prefers-color-scheme: dark)").matches,
+    rootDark: document.documentElement.classList.contains("dark"),
+    density: document.documentElement.dataset.kovaDensity ?? "",
+    contrast: document.documentElement.dataset.kovaContrast ?? "",
+    reading: getComputedStyle(document.documentElement)
+      .getPropertyValue("--kova-reading-size")
+      .trim(),
+    scale: getComputedStyle(document.documentElement)
+      .getPropertyValue("--kova-interface-scale")
+      .trim(),
+  }));
+  const wrong: string[] = [];
+  if ((process.env.SWEEP_FORCED ?? "none") === "active" && !seen.forced)
+    wrong.push("forced colours off");
+  if (process.env.SWEEP_CONTRAST === "more" && !seen.more) wrong.push("more contrast off");
+  if (themeMode === "system" && seen.dark !== (theme === "dark"))
+    wrong.push("device colour scheme");
+  if (seen.rootDark !== (theme === "dark") && scope === "workspace" && state !== "signed-out")
+    wrong.push(`theme ${seen.rootDark ? "dark" : "light"}`);
+  if (signedIn && appearance.density && seen.density !== appearance.density)
+    wrong.push(`density ${seen.density}`);
+  if (signedIn && appearance.contrast && seen.contrast !== appearance.contrast)
+    wrong.push(`contrast ${seen.contrast}`);
+  if (signedIn && appearance.readingSize && seen.reading !== `${appearance.readingSize}px`)
+    wrong.push(`reading ${seen.reading}`);
+  if (
+    signedIn &&
+    appearance.interfaceSize &&
+    seen.scale !== String(Number(appearance.interfaceSize) / 100)
+  )
+    wrong.push(`scale ${seen.scale}`);
+  if (!conditionsLogged || wrong.length) console.log(`SWEEP_CONDITIONS|${JSON.stringify(seen)}`);
+  conditionsLogged = true;
+  if (wrong.length) throw new Error(`Sweep condition not applied: ${wrong.join(", ")}`);
 }
