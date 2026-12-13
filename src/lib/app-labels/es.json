@@ -3751,5 +3751,6 @@
   "Options for {name}": "Opciones para {name}",
   "Saved reply": "Respuesta guardada",
   "Website draft": "Borrador de sitio web",
-  "Saved item": "Elemento guardado"
+  "Saved item": "Elemento guardado",
+  "Sites are unavailable right now. Refresh to try again.": "Los sitios no están disponibles ahora. Actualiza para intentarlo de nuevo."
 }

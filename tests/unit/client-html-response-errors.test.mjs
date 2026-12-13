@@ -51,3 +51,20 @@ test("Library, Sites and original-file clients guard against a page in place of 
     );
   }
 });
+
+test("Sites calls an outage an outage instead of asking to retry a request", () => {
+  const { siteError, SiteRequestError } = loadUiModule("src/lib/sites-client.ts", {
+    "@/integrations/supabase/client": { supabase: {} },
+  });
+  const outage = "Sites are unavailable right now. Refresh to try again.";
+  assert.equal(siteError(new SiteRequestError(503, "site_response_invalid")), outage);
+  assert.equal(siteError(new SiteRequestError(502, "site_request_failed")), outage);
+  assert.equal(
+    siteError(new SiteRequestError(409, "conflict")),
+    "The Site changed. Refresh before applying another change.",
+  );
+  for (const lang of ["ar", "de", "es", "fr", "ja", "ko", "pt-BR"]) {
+    const labels = JSON.parse(readFileSync(`src/lib/app-labels/${lang}.json`, "utf8"));
+    assert.ok(labels[outage], lang);
+  }
+});
