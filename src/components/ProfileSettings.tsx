@@ -68,7 +68,12 @@ export function ProfileSettings({
         </h3>
         <label className="grid gap-2 text-sm">
           Interface language
-          <Input value={interfaceLanguage} readOnly aria-describedby="profile-language-limit" />
+          <Input
+            value={interfaceLanguage}
+            readOnly
+            aria-describedby="profile-language-limit"
+            className="min-h-11"
+          />
         </label>
         <p id="profile-language-limit" className="text-xs text-muted-foreground">
           Change the interface language in Appearance, under Language &amp; region.
@@ -76,7 +81,12 @@ export function ProfileSettings({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm">
             Timezone detected on this device
-            <Input value={deviceLocale.timezone} readOnly aria-describedby="profile-time-limit" />
+            <Input
+              value={deviceLocale.timezone}
+              readOnly
+              aria-describedby="profile-time-limit"
+              className="min-h-11"
+            />
           </label>
           <label className="grid gap-2 text-sm">
             Time format
