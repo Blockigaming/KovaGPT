@@ -70,9 +70,18 @@ function OwnerInbox({ owner }: { owner: string }) {
       window.removeEventListener("storage", refresh);
     };
   }, [owner]);
-  if (loading) return <p role="status">Checking mail connections…</p>;
+  if (loading)
+    return (
+      <p role="status" className="kova-inbox-empty">
+        Checking mail connections…
+      </p>
+    );
   if (error)
-    return <p role="alert">Mail connection status is unavailable. Reopen Inbox to retry.</p>;
+    return (
+      <p role="alert" className="kova-inbox-error">
+        Mail connection status is unavailable. Reopen Inbox to retry.
+      </p>
+    );
   if (!account)
     return (
       <section className="kova-inbox-empty">
