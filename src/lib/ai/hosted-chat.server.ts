@@ -24,6 +24,12 @@ export async function hostedChatCompletion(
   const messages = body.messages as { role: string; content: unknown }[];
   const transcript = JSON.stringify(messages.filter((message) => message.role !== "system"));
   if (transcript.length > 64000) throw new OpenAiServiceError("analysis_context_too_large", 413);
+  // Match file-search validation before consuming admission or marking dispatch.
+  if (
+    tool === "file_analysis" &&
+    (typeof question !== "string" || !question.trim() || question.length > 16000)
+  )
+    throw new OpenAiServiceError("invalid_service_input", 400);
   for (const admission of [
     {
       identity: "openai_hosted_chat_global",
