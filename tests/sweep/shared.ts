@@ -159,6 +159,17 @@ export async function openRoute(page: Page, route: string) {
       timeout: 30_000,
     });
   await page.evaluate(() => document.fonts.ready);
+  // Lazy pages mount after the shell says it is ready: wait for the page's own main area.
+  await page
+    .waitForFunction(
+      () => {
+        const main = document.getElementById("main-content");
+        return !!main && main.getBoundingClientRect().height > 0;
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    .catch(() => console.log(`SWEEP_NO_MAIN|${page.url()}`));
   // Check the finished page, not its "Loading…" placeholder.
   await page
     .waitForFunction(
