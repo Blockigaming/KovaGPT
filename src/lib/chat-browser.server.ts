@@ -28,6 +28,7 @@ import {
   visibleBrowserPageText,
   type BrowserLinkGrant,
 } from "@/lib/chat-browser-resume";
+import { deviceLoginMarker, offeredDeviceLogin } from "@/lib/chat-browser-passkey";
 import { browserIdentityLink, createBrowserIdentityScope } from "@/lib/chat-browser-identity";
 import { createChatBrowserPopupScope } from "@/lib/chat-browser-popup";
 import {
@@ -422,6 +423,7 @@ async function openChatBrowser(
     const authenticationFields = page.locator(privateBrowserInput).filter({ visible: true });
     const requiresSignIn =
       Boolean(identity.pending) ||
+      (await page.locator(deviceLoginMarker).count()) > 0 ||
       (await authenticationFields.count()) > 0 ||
       (await page.locator('form input[type="email"], input[autocomplete="username"]').count()) >
         0 ||
@@ -685,6 +687,7 @@ async function readLocalBrowserLink(
     if (
       active.get(ownerId) !== current ||
       current.page.frames().length !== 1 ||
+      (await current.page.locator(deviceLoginMarker).count()) ||
       (await current.page.locator(privateBrowserInput).filter({ visible: true }).count())
     )
       throw new Error("browser_request_denied");
@@ -719,6 +722,7 @@ async function readLocalBrowserLink(
     if (
       current.page.url() !== target ||
       current.page.frames().length !== 1 ||
+      (await current.page.locator(deviceLoginMarker).count()) ||
       (await current.page.locator(privateBrowserInput).filter({ visible: true }).count())
     )
       throw new Error("browser_request_denied");
@@ -795,6 +799,7 @@ async function collectSharedLinks(
   if (
     current.page.url() !== source ||
     current.page.frames().length !== 1 ||
+    (await current.page.locator(deviceLoginMarker).count()) ||
     (await current.page.locator(privateBrowserInput).filter({ visible: true }).count())
   )
     throw new Error("browser_request_denied");
@@ -858,6 +863,7 @@ async function resumeLocalChatBrowser(
     const targetPage = page.url();
     if (
       page.frames().length !== 1 ||
+      (await page.locator(deviceLoginMarker).count()) ||
       (await page.locator(privateBrowserInput).filter({ visible: true }).count())
     )
       throw cannotResume();
@@ -883,6 +889,7 @@ async function resumeLocalChatBrowser(
     if (
       !content ||
       new URL(page.url()).origin !== current.origin ||
+      (await page.locator(deviceLoginMarker).count()) ||
       (await page.locator(privateBrowserInput).filter({ visible: true }).count())
     )
       throw cannotResume();
@@ -1428,9 +1435,22 @@ async function controlLocalChatBrowser(
       const jpeg = bytes.toString("base64");
       const siteOrigin = new URL(page.url()).origin;
       const identityRedirect = current.identity.summary();
+      const deviceLogin =
+        current.takeover &&
+        current.privateAuth &&
+        !current.privateInputPending &&
+        !identityRedirect &&
+        !current.popup &&
+        !current.embeddedIdentity &&
+        siteOrigin === current.origin
+          ? await offeredDeviceLogin(page, siteOrigin)
+          : undefined;
+      if (current.page !== page || new URL(page.url()).origin !== siteOrigin)
+        throw browserExpired();
       if (
         current.frame?.jpeg !== jpeg ||
         current.frame.siteOrigin !== siteOrigin ||
+        current.frame.deviceLogin !== deviceLogin ||
         current.frame.identityRedirect?.id !== identityRedirect?.id ||
         current.frame.width !== viewport.width ||
         current.frame.height !== viewport.height ||
@@ -1444,6 +1464,7 @@ async function controlLocalChatBrowser(
           tabIds,
           activeTabId,
           siteOrigin,
+          deviceLogin,
           identityRedirect,
         };
       return current.frame;

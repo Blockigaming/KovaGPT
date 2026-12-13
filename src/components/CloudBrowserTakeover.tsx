@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Plus, RefreshCw, X } from "lucide-react";
+import { CloudBrowserDeviceLogin } from "./CloudBrowserDeviceLogin";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
@@ -383,7 +384,14 @@ export function CloudBrowserTakeover({
             </div>
             {addressError && <p role="alert">{addressError}</p>}
           </form>
-          {onResume && (
+          {frame.deviceLogin && !identityRedirect && !navigating && (
+            <CloudBrowserDeviceLogin
+              kind={frame.deviceLogin}
+              siteOrigin={frame.siteOrigin}
+              hostname={browser.hostname}
+            />
+          )}
+          {onResume && !frame.deviceLogin && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
               <p className="text-muted-foreground">
                 Share the current page's visible text with Kova to continue your request. Finish

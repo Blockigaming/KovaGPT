@@ -6,6 +6,7 @@ export type CloudBrowserFrame = CloudBrowserSize & {
   activeTabId?: string;
   sleeping?: true;
   siteOrigin?: string;
+  deviceLogin?: import("./chat-browser-passkey").DeviceLogin;
   identityRedirect?: { id: string; origin: string };
 };
 
