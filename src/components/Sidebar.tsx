@@ -75,6 +75,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
 import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { toast } from "sonner";
@@ -375,6 +376,8 @@ export function Sidebar({
   } | null>(null);
   const [resizing, setResizing] = useState(false);
   const signedIn = isLoaded && isSignedIn;
+  // Saved chats arrive from the server after sign-in, so an empty list can mean they are still on the way.
+  const chatsSyncing = signedIn && chatHistoryView(user?.id ?? null)?.ready !== true;
   const railOwner = signedIn ? user?.id : undefined;
   const layout =
     railPreferences.owner === railOwner ? railPreferences.layout : { ...DEFAULT_SIDEBAR_LAYOUT };
@@ -2201,7 +2204,7 @@ export function Sidebar({
               ) : null}
               {savedConversations.length === 0 ? (
                 <p className="kova-sidebar-empty">
-                  {!isLoaded
+                  {!isLoaded || chatsSyncing
                     ? "Loading chats…"
                     : signedIn
                       ? t("No saved chats yet.")
