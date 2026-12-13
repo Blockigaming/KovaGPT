@@ -491,7 +491,7 @@ function WritePage() {
           {actionButton("expand", "Expand")}
           {actionButton("continue", "Continue")}
           {actionButton("outline", "Outline")}
-          <div className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-background py-0.5 pl-2 pr-1">
+          <div className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-1 pr-1">
             <SearchablePicker
               options={TONE_OPTIONS}
               value={tone}
@@ -499,7 +499,7 @@ function WritePage() {
               onValueChange={setTone}
               searchLabel="Search tones"
               emptyText="No tones found."
-              className=" min-w-11  bg-background  py-1 text-xs text-foreground"
+              className="min-w-11 rounded-full border-0 bg-background py-1 text-xs text-foreground hover:bg-accent"
               aria-label="Tone"
             />
             <Button
