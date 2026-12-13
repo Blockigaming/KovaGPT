@@ -175,8 +175,8 @@ export function AppearanceSettings({
             }}
           />
           <div className="kova-preference-slider-range" aria-hidden="true">
-            <span>200 px</span>
-            <span>440 px</span>
+            <span>200px</span>
+            <span>440px</span>
           </div>
         </div>
       </section>
