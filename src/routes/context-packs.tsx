@@ -28,6 +28,7 @@ import {
 } from "@/lib/principal-browser-storage.mjs";
 import type { WorkspaceHandoff } from "@/lib/workspace-handoffs";
 import { displayLibraryTitle } from "@/lib/library-title";
+import { memoryHeading } from "@/lib/memory-title";
 import {
   createContextPack,
   deleteContextPack,
@@ -303,7 +304,7 @@ function ContextPacksPage() {
         key: `memory:${memory.id}`,
         type: "memory" as const,
         id: memory.id,
-        title: memory.title,
+        title: memoryHeading(memory.title),
         content: memory.content.slice(0, 12000),
       })),
       ...projects.map((p) => ({

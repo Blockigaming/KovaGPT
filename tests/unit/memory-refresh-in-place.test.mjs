@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { loadUiModule } from "../helpers/ui-state-harness.mjs";
 
 const route = readFileSync(new URL("../../src/routes/memory.tsx", import.meta.url), "utf8");
 
@@ -27,14 +28,7 @@ test("a focus or timer refresh keeps the Memory search, filter and list on scree
 });
 
 test("a memory title cut at the saved limit ends on a word with an ellipsis", () => {
-  const start = route.indexOf("const MEMORY_TITLE_LIMIT");
-  const body = route.slice(
-    start,
-    route.indexOf("\n}\n", route.indexOf("function memoryHeading")) + 2,
-  );
-  const memoryHeading = new Function(
-    `${body.replace("(title: string)", "(title)")}; return memoryHeading;`,
-  )();
+  const { memoryHeading } = loadUiModule("src/lib/memory-title.ts", {});
   assert.equal(memoryHeading("  Test, test, test.  "), "Test, test, test.");
   const long =
     "Use my connected Gmail account to look up at most one recent inbox message. For this connectivity test, report only whet";
