@@ -16,6 +16,7 @@ import {
   setChatBrowserScripts,
   type BrowserNetworkState,
 } from "../../src/lib/chat-browser-network";
+import { offeredDeviceLogin } from "../../src/lib/chat-browser-passkey";
 import { createChatBrowserPopupScope } from "../../src/lib/chat-browser-popup";
 import {
   canResumeBrowserPage,
@@ -858,7 +859,8 @@ test("native popup waits for approval and returns to its original Chat browser p
       }
       if (url === destination.href) {
         return response(
-          `<button onclick='window.opener.postMessage("fixture-code", "${origin}")'>Finish</button>
+          `<a href="/login/device">Sign in on another device</a>
+          <button onclick='window.opener.postMessage("fixture-code", "${origin}")'>Finish</button>
           <script>window.addEventListener("message", event => {
             if (event.origin === "${origin}" && event.data === "session-created") window.close();
           });</script>`,
@@ -908,13 +910,19 @@ test("native popup waits for approval and returns to its original Chat browser p
     expect(await popup.opener()).toBe(current.page);
     expect(current.requests.some(({ url }) => url === destination.href)).toBe(false);
     await sealChatBrowserNetwork(popup);
+    expect(current.state.identity.deviceReviewId(popup, provider)).toBeUndefined();
     current.state.identity.approve("approved", popup);
+    expect(current.state.identity.deviceReviewId(current.page, provider)).toBeUndefined();
     current.state.page = popup;
     current.state.popupCallback = { opener: current.page, popup, expiresAt: Date.now() + 5000 };
     popup.once("close", () => {
       current.state.page = current.page;
     });
     await popup.goto(destination.href);
+    expect(current.state.identity.deviceReviewId(popup, new URL(popup.url()).origin)).toBe(
+      "approved",
+    );
+    expect(await offeredDeviceLogin(popup, provider)).toBe("device");
     expect(current.requests.filter(({ url }) => url === destination.href)).toHaveLength(1);
     current.state.busy = false;
     await popup.getByRole("button", { name: "Finish" }).click();

@@ -5,20 +5,28 @@ export function CloudBrowserDeviceLogin({
   kind,
   siteOrigin,
   hostname,
+  reviewId,
+  approvedProvider,
 }: {
   kind: DeviceLogin;
   siteOrigin?: string;
   hostname?: string;
+  reviewId?: string;
+  approvedProvider?: { id: string; origin: string };
 }) {
   const destination = deviceLoginDestination(siteOrigin, kind);
-  if (!destination || new URL(destination).hostname !== hostname) return null;
+  if (!destination) return null;
+  const host = new URL(destination).hostname;
+  if (reviewId) {
+    if (reviewId !== approvedProvider?.id || approvedProvider.origin !== siteOrigin) return null;
+  } else if (host !== hostname) return null;
   if (kind === "local")
     return (
       <details className="border-b px-3 py-2 text-sm">
         <summary className="cursor-pointer">Use a passkey on this device</summary>
         <p className="my-2 break-words">
-          Open <strong>{hostname}</strong> in a new tab to sign in with your device. This sign-in
-          stays on your device. It won’t sign in the cloud tab.
+          Open <strong>{host}</strong> in a new tab to sign in with your device. This sign-in stays
+          on your device. It won’t sign in the cloud tab.
         </p>
         <Button asChild variant="outline">
           <a
@@ -35,9 +43,9 @@ export function CloudBrowserDeviceLogin({
   return (
     <section aria-label="Passkey sign-in" className="space-y-2 border-b p-3 text-sm">
       <p className="break-words">
-        Open <strong>{hostname}</strong> on this device and choose your passkey if offered. Only
-        approve a session you started. Check the site and account, then return here and reload the
-        cloud page if needed.
+        Open <strong>{host}</strong> on this device and choose your passkey if offered. Only approve
+        a session you started. Check the site and account, then return here and reload the cloud
+        page if needed.
       </p>
       <Button asChild variant="outline">
         <a

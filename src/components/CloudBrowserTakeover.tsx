@@ -51,6 +51,7 @@ export function CloudBrowserTakeover({
   const leaving = useRef(false);
   const acquired = useRef(Boolean(initialFrame));
   const pending = useRef(0);
+  const [approvedProvider, setApprovedProvider] = useState<CloudBrowserFrame["identityRedirect"]>();
   const path = browser.previewPath;
 
   useEffect(() => {
@@ -157,12 +158,24 @@ export function CloudBrowserTakeover({
     if (navigating || !holding) return;
     setAddressError("");
     setNavigating(true);
-    await send(action);
+    const succeeded = await send(action);
+    if (action.kind === "approve-identity-redirect") {
+      setApprovedProvider(
+        succeeded && action.redirectId === frame?.identityRedirect?.id
+          ? frame.identityRedirect
+          : undefined,
+      );
+    } else if (action.kind === "dismiss-identity-redirect") setApprovedProvider(undefined);
     if (!leaving.current) setNavigating(false);
   }
 
   const hostname = frame?.siteOrigin ? new URL(frame.siteOrigin).hostname : browser.hostname;
   const identityRedirect = frame?.identityRedirect;
+  const canSharePage =
+    hostname === browser.hostname &&
+    !identityRedirect &&
+    !frame?.deviceReviewId &&
+    (!frame?.deviceLogin || frame.deviceLogin === "local");
 
   function submitAddress() {
     if (!hostname || identityRedirect) return;
@@ -389,9 +402,11 @@ export function CloudBrowserTakeover({
               kind={frame.deviceLogin}
               siteOrigin={frame.siteOrigin}
               hostname={browser.hostname}
+              reviewId={frame.deviceReviewId}
+              approvedProvider={approvedProvider}
             />
           )}
-          {onResume && (!frame.deviceLogin || frame.deviceLogin === "local") && (
+          {onResume && canSharePage && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
               <p className="text-muted-foreground">
                 Share the current page's visible text with Kova to continue your request. Finish

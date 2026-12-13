@@ -81,6 +81,9 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
         createRoot(document.getElementById("root")).render(<>
           <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="elsewhere.net" />
           <CloudBrowserDeviceLogin kind="passkey" siteOrigin="${origin}" hostname="${rpID}" />
+          <CloudBrowserDeviceLogin kind="device" siteOrigin="https://identity-provider.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"old",origin:"https://identity-provider.net"}} />
+          <CloudBrowserDeviceLogin kind="device" siteOrigin="https://elsewhere.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"active",origin:"https://identity-provider.net"}} />
+          <CloudBrowserDeviceLogin kind="device" siteOrigin="https://identity-provider.net" hostname="${rpID}" reviewId="active" approvedProvider={{id:"active",origin:"https://identity-provider.net"}} />
           <CloudBrowserDeviceLogin kind="local" siteOrigin="https://webauthn.io" hostname="webauthn.io" />
         </>);`,
       resolveDir: process.cwd(),
@@ -101,6 +104,9 @@ test("the takeover button opens a separate tab with no opener or chat referrer",
   await page.goto(chat);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await expect(page.getByRole("link", { name: "Use a passkey" })).toHaveCount(1);
+  const reviewed = page.getByRole("link", { name: "Sign in on this device", exact: true });
+  await expect(reviewed).toHaveCount(1);
+  await expect(reviewed).toHaveAttribute("href", "https://identity-provider.net/login/device");
   const opened = context.waitForEvent("page");
   await page.getByRole("link", { name: "Use a passkey" }).click();
   const provider = await opened;

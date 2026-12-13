@@ -1182,7 +1182,7 @@ async function controlLocalChatBrowser(
             current.page = popup.page;
             page = popup.page;
           }
-          current.identity.approve(action.redirectId, page);
+          current.identity.approve(action.redirectId, page, Boolean(embedding));
           if (embedding) {
             current.pendingEmbedding = undefined;
             current.embeddedIdentity = {
@@ -1435,14 +1435,15 @@ async function controlLocalChatBrowser(
       const jpeg = bytes.toString("base64");
       const siteOrigin = new URL(page.url()).origin;
       const identityRedirect = current.identity.summary();
+      const deviceReviewId = current.identity.deviceReviewId(page, siteOrigin);
       const deviceLogin: CloudBrowserFrame["deviceLogin"] =
         current.takeover &&
         current.privateAuth &&
         !current.privateInputPending &&
         !identityRedirect &&
-        !current.popup &&
         !current.embeddedIdentity &&
-        siteOrigin === current.origin
+        ((!current.popup && siteOrigin === current.origin) ||
+          (deviceReviewId && (!current.popup || current.popup.page === page)))
           ? ((await offeredDeviceLogin(page, siteOrigin)) ?? "local")
           : undefined;
       if (current.page !== page || new URL(page.url()).origin !== siteOrigin)
@@ -1450,6 +1451,7 @@ async function controlLocalChatBrowser(
       if (
         current.frame?.jpeg !== jpeg ||
         current.frame.siteOrigin !== siteOrigin ||
+        current.frame.deviceReviewId !== deviceReviewId ||
         current.frame.deviceLogin !== deviceLogin ||
         current.frame.identityRedirect?.id !== identityRedirect?.id ||
         current.frame.width !== viewport.width ||
@@ -1465,6 +1467,7 @@ async function controlLocalChatBrowser(
           activeTabId,
           siteOrigin,
           deviceLogin,
+          deviceReviewId,
           identityRedirect,
         };
       return current.frame;

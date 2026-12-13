@@ -280,7 +280,10 @@ test("every chat browser request uses the private broker and scripts stop before
   assert.match(source, /authorizeDestination: async \(destination\)/);
   assert.match(source, /assertCloudBrowserDestination\(rules, destination\)/);
   assert.match(source, /await sealChatBrowserNetwork\(/);
-  assert.match(source, /current.identity.approve\(action.redirectId, page\)/);
+  assert.match(
+    source,
+    /current\.identity\.approve\(action\.redirectId, page, Boolean\(embedding\)\)/,
+  );
   const resume = source.slice(source.indexOf("async function resumeLocalChatBrowser("));
   assert.ok(
     resume.indexOf("current.controls.abort()") < resume.indexOf("evaluate(visibleBrowserPageText"),

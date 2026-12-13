@@ -220,3 +220,28 @@ test("a SAML return requires the original consumer URL, reviewed IdP, exact tab 
   t.mock.timers.tick(5 * 60_000);
   assert.equal(scope.takeFormPost(page, provider, callback, response), false);
 });
+
+test("device handoff approval is private to one top-level provider page and expires", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const scope = createBrowserIdentityScope(original);
+  const page = {};
+  const stage = () => scope.stage({ id, sourceOrigin: original, target: new URL(input.location) });
+  stage();
+  expectNoReview();
+  scope.approve(id, page, true);
+  expectNoReview();
+  stage();
+  scope.approve(id, page);
+  assert.equal(scope.deviceReviewId(page, provider), id);
+  assert.equal(scope.deviceReviewId({}, provider), undefined);
+  assert.equal(scope.deviceReviewId(page, original), undefined);
+  t.mock.timers.tick(300000);
+  expectNoReview();
+  stage();
+  scope.approve(id, page);
+  scope.clear();
+  expectNoReview();
+  function expectNoReview() {
+    assert.equal(scope.deviceReviewId(page, provider), undefined);
+  }
+});

@@ -113,6 +113,7 @@ export function createBrowserIdentityScope(originalOrigin: string) {
   const origin = cloudBrowserOrigin(originalOrigin);
   const approved = new Set([origin]);
   let pending: PendingIdentityRedirect | undefined;
+  let deviceReview: { id: string; origin: string; page: object; expiresAt: number } | undefined;
   let formPost:
     | (NonNullable<ReturnType<typeof expectedFormPost>> & { page: object; expiresAt: number })
     | undefined;
@@ -122,6 +123,17 @@ export function createBrowserIdentityScope(originalOrigin: string) {
     },
     allows: (origin: string) => approved.has(origin),
     origins: () => [...approved],
+    deviceReviewId(page: object, siteOrigin: string) {
+      if (
+        pending ||
+        !deviceReview ||
+        deviceReview.page !== page ||
+        deviceReview.origin !== siteOrigin ||
+        deviceReview.expiresAt <= Date.now()
+      )
+        return;
+      return deviceReview.id;
+    },
     requiresFormPostReview(sourceOrigin: string, target: URL, page: object) {
       const callback = expectedFormPost(origin, { id: "", sourceOrigin, target });
       return Boolean(
@@ -171,12 +183,13 @@ export function createBrowserIdentityScope(originalOrigin: string) {
         throw new Error("cloud_browser_identity_unavailable");
       cloudBrowserOrigin(value.target.origin);
       formPost = undefined;
+      deviceReview = undefined;
       pending = { ...value, target: new URL(value.target.href) };
     },
     summary() {
       return pending ? { id: pending.id, origin: pending.target.origin } : undefined;
     },
-    approve(id: string, page?: object) {
+    approve(id: string, page?: object, embedded = false) {
       if (
         !pending ||
         pending.id !== id ||
@@ -186,6 +199,11 @@ export function createBrowserIdentityScope(originalOrigin: string) {
       const callback = page && expectedFormPost(origin, pending);
       formPost =
         callback && page ? { ...callback, page, expiresAt: Date.now() + 5 * 60_000 } : undefined;
+      // A reviewed iframe never grants a top-level device handoff to its host.
+      deviceReview =
+        page && !embedded && pending.target.origin !== origin
+          ? { id, origin: pending.target.origin, page, expiresAt: Date.now() + 5 * 60_000 }
+          : undefined;
       approved.add(pending.target.origin);
       pending = undefined;
     },
@@ -208,6 +226,7 @@ export function createBrowserIdentityScope(originalOrigin: string) {
       return true;
     },
     clear() {
+      deviceReview = undefined;
       pending = undefined;
       formPost = undefined;
     },

@@ -138,7 +138,9 @@ or a same-origin link to `/login/device` or `/activate` explicitly labeled for
 another device, such as “Sign in on another device”. The link opens locally.
 The provider must verify the user's passkey on its own domain, bind approval to
 the intended pending session, expire unused approvals, reject replay, and update
-the cloud session. The user checks the account and session, returns to the
+the cloud session. A reviewed provider tab or popup can also offer this
+handoff for five minutes on the exact approved origin and page. An iframe
+approval cannot enable it. The user checks the account and session, returns to the
 cloud tab, reloads if needed, and chooses whether to share the signed-in page.
 When pairing is unavailable, users can open the original HTTPS site's home
 page locally. This separate session cannot authenticate the remote tab.
