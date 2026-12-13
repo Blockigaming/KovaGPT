@@ -142,7 +142,10 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
       title="Developer console"
       summary="Manage scoped keys, spending limits, and prepaid API usage."
     >
-      <Link to="/developers/connections" className="text-sm underline">
+      <Link
+        to="/developers/connections"
+        className="justify-self-start text-sm underline md:col-span-2"
+      >
         Manage MCP client connections
       </Link>
       {!isSignedIn ? (
@@ -152,12 +155,12 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-destructive md:col-span-2">
               {error}
             </p>
           )}
           {data && !data.enabled && (
-            <p role="status">
+            <p role="status" className="md:col-span-2">
               Paid API execution is not enabled. You can prepare your workspace and limits.
             </p>
           )}
