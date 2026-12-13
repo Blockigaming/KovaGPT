@@ -920,7 +920,9 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     max-width: 100%;
     flex-wrap: wrap;
   }
-  .kova-assistant .kova-message-actions button.kova-message-icon-action {
+  .kova-assistant
+    .kova-message-actions:not(.kova-response-action-bar)
+    button.kova-message-icon-action {
     min-width: 44px !important;
     min-height: 44px !important;
   }

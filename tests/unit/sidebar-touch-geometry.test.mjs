@@ -84,7 +84,7 @@ test("sidebar glyphs and account avatars retain square viewports", () => {
 
 test("response actions use 28px desktop density and 36 by 44px touch targets", () => {
   const selector =
-    ":is(.kova-assistant, .kova-project-chat) .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
+    ".kova-message .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
   const desktop = ruleFor(responseCss, selector);
   const touch = ruleFor(responseCss, selector, "(width < 1024px), (pointer: coarse)");
   for (const property of ["width", "height", "min-width", "min-height", "flex-basis"]) {

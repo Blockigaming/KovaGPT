@@ -514,19 +514,22 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
       expect(promptActionBox.width + 0.01).toBeGreaterThanOrEqual(44);
       expect(promptActionBox.height + 0.01).toBeGreaterThanOrEqual(44);
     }
-    const action = page.getByRole("button", { name: "Copy response", exact: true });
     await expect(page.getByRole("button", { name: "Open code result", exact: true })).toHaveCount(
       0,
     );
-    await expect(action).toBeVisible();
-    const box = await action.boundingBox();
-    expect(box).not.toBeNull();
-    // Chromium can report an exact 44 CSS-pixel target a few millionths below 44
-    // after device-scale rounding. Keep the WCAG target while tolerating only that noise.
-    const subpixelTolerance = 0.01;
-    expect(box!.width + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(box!.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
   }
+  const action = page
+    .getByRole("toolbar", { name: "Response actions", exact: true })
+    .getByRole("button", { name: "Copy response", exact: true });
+  await expect(action).toBeVisible();
+  const box = await action.boundingBox();
+  expect(box).not.toBeNull();
+  const coarseResponseActions = await page.evaluate(
+    () => matchMedia("(width < 1024px), (pointer: coarse)").matches,
+  );
+  // Compact response targets retain their full height; only subpixel rounding is tolerated.
+  expect(box!.width).toBeCloseTo(coarseResponseActions ? 36 : 28, 2);
+  expect(box!.height).toBeCloseTo(coarseResponseActions ? 44 : 28, 2);
   const savedRow = page.locator(".kova-chat-row");
   await revealSidebar(page);
   await expect(savedRow).toHaveCount(1);
