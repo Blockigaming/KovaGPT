@@ -16,3 +16,9 @@ export function libraryTitleFromResponse(content: string): string {
   const words = firstSentence.replace(/\s+/g, " ").trim().split(" ").slice(0, 10).join(" ");
   return words ? words.slice(0, 120) : "Saved chat response";
 }
+
+/** Older saved replies kept Markdown emphasis around the whole title; show it without the marks. */
+export function displayLibraryTitle(title: string): string {
+  const match = title.trim().match(/^(\*\*|__|\*|_|`)(?=\S)([\s\S]*?\S)\1$/);
+  return match ? match[2] : title;
+}

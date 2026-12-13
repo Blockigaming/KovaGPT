@@ -9,6 +9,7 @@ import { createLibraryDocumentViewMemory } from "@/lib/library-document-preview"
 import { LibrarySelectedDownloadsDialog } from "@/components/LibrarySelectedDownloadsDialog";
 import { selectedLibraryDownloadSnapshot } from "@/lib/library-selected-downloads";
 import { libraryListMetadata } from "@/lib/library-list-metadata";
+import { displayLibraryTitle } from "@/lib/library-title";
 import { LibraryUploadDialog } from "@/components/LibraryUploadDialog";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { WorkOutputDownloadAction } from "@/components/WorkOutputDownloadAction";
@@ -1706,11 +1707,11 @@ function LibraryPage() {
           <div className="kova-file-row-name">
             <button
               type="button"
-              title={item.title}
+              title={displayLibraryTitle(item.title)}
               onClick={openPreview}
               data-kova-button-shape="preserve"
             >
-              <span className="spec400-library-row-title">{item.title}</span>
+              <span className="spec400-library-row-title">{displayLibraryTitle(item.title)}</span>
               {metadata.filename !== item.title ? (
                 <span className="kova-file-row-type" title={metadata.filename}>
                   File: {metadata.filename}
@@ -1746,7 +1747,7 @@ function LibraryPage() {
       >
         <button
           type="button"
-          title={item.title}
+          title={displayLibraryTitle(item.title)}
           className="kova-file-open"
           onClick={openPreview}
           data-kova-button-shape="preserve"
@@ -1766,7 +1767,7 @@ function LibraryPage() {
             >
               {image ? <ImageIcon /> : <FileText />}
             </span>
-            <span className="kova-file-title">{item.title}</span>
+            <span className="kova-file-title">{displayLibraryTitle(item.title)}</span>
           </span>
         </button>
         <div className="kova-file-card-footer">
