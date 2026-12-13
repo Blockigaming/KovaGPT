@@ -252,7 +252,7 @@ function KnowledgeGraph() {
             </div>
           </div>
         ) : mode === "timeline" ? (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <ol
               className={"kova-tool-list " + "divide-y rounded-2xl border bg-card/30"}
               aria-label="Knowledge timeline"
@@ -318,11 +318,11 @@ function KnowledgeGraph() {
             </aside>
           </div>
         ) : (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="min-w-0 overflow-x-auto rounded-2xl border bg-card/30">
               <svg
                 viewBox="0 0 800 600"
-                className="min-h-[34rem] min-w-[720px] w-full"
+                className="min-h-[34rem] w-full min-w-[640px] xl:min-w-0"
                 role="group"
                 aria-label={`Knowledge graph with ${visible.length} nodes and ${visibleEdges.length} relationships`}
               >
