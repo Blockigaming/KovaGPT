@@ -158,6 +158,19 @@ export async function openRoute(page: Page, route: string) {
       timeout: 30_000,
     });
   await page.evaluate(() => document.fonts.ready);
+  // Check the finished page, not its "Loading…" placeholder.
+  await page
+    .waitForFunction(
+      () =>
+        ![...document.querySelectorAll('[role="status"], [aria-busy="true"]')].some(
+          (node) =>
+            (node as HTMLElement).offsetParent !== null &&
+            /^\s*Loading\b/i.test(node.textContent ?? ""),
+        ),
+      undefined,
+      { timeout: 15_000 },
+    )
+    .catch(() => console.log(`SWEEP_STILL_LOADING|${page.url()}`));
   await assertConditions(page);
   if (route.includes("?settings=") && state !== "signed-out")
     await page.getByRole("dialog").first().waitFor({ state: "visible", timeout: 15_000 });
