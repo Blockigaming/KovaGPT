@@ -12,6 +12,7 @@ import {
   type KnowledgeNode,
 } from "@/lib/professional.functions";
 import { chatStoragePrincipal, loadConversations, savePendingActive } from "@/lib/chat-store";
+import { displayLibraryTitle } from "@/lib/library-title";
 export const Route = createFileRoute("/knowledge-graph")({
   component: KnowledgeGraph,
   head: () => ({
@@ -86,7 +87,10 @@ function KnowledgeGraph() {
           href: `/?chat=${chat.id}`,
           updatedAt: new Date(chat.updatedAt).toISOString(),
         }));
-        setGraphState({ principal, nodes: [...graph.nodes, ...local], edges: graph.edges });
+        const saved = graph.nodes.map((node) =>
+          node.kind === "artifact" ? { ...node, label: displayLibraryTitle(node.label) } : node,
+        );
+        setGraphState({ principal, nodes: [...saved, ...local], edges: graph.edges });
       })
       .catch((e) => {
         if (!cancelled)
@@ -123,6 +127,9 @@ function KnowledgeGraph() {
     [visible],
   );
   const positions = useMemo(() => new Map(positioned.map((node) => [node.id, node])), [positioned]);
+  // With many nodes the labels overlap, so only hubs and the selected node keep theirs;
+  // the rest appear on hover or keyboard focus.
+  const showAllLabels = positioned.length <= 24;
   const prepareResource = (node: KnowledgeNode) => {
     if (!node.id.startsWith("local-chat:")) return;
     try {
@@ -368,6 +375,14 @@ function KnowledgeGraph() {
                       textAnchor="middle"
                       fontSize="11"
                       fill="currentColor"
+                      className={
+                        showAllLabels ||
+                        selected === node.id ||
+                        node.kind === "project" ||
+                        node.kind === "context"
+                          ? undefined
+                          : "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                      }
                     >
                       {node.label.slice(0, 24)}
                     </text>
