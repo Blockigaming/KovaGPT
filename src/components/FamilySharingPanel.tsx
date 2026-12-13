@@ -170,8 +170,7 @@ function AccountFamilySharingPanel({ plansLink }: { plansLink?: ReactNode }) {
           <div className="min-w-0">
             <h3 className="text-sm font-semibold">Family Sharing</h3>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Share KovaGPT Plus or Pro with up to 5 family members. Each member keeps their own
-              private chats; only the plan is shared.
+              Share KovaGPT Plus or Pro with up to 5 family members.
             </p>
           </div>
         </div>
