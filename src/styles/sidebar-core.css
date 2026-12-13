@@ -82,7 +82,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: 0;
 }
 .kova-sidebar-header .kova-header-button {
   width: var(--sidebar-button-size);
@@ -587,6 +587,22 @@ button.kova-sidebar-scrim {
   line-height: 24px;
 }
 @media (min-width: 1024px) {
+  .kova-sidebar-header .kova-header-search {
+    display: inline-flex;
+  }
+  .kova-sidebar-header .kova-header-button {
+    box-sizing: border-box;
+    margin: 0;
+    position: relative;
+    transform: none;
+    translate: none;
+    overflow: visible;
+    border-radius: 8px;
+  }
+  .kova-sidebar-header .kova-header-button > svg {
+    transform: none;
+    translate: none;
+  }
   .kova-sidebar-rail[data-kova-core-rail] {
     display: flex;
   }
