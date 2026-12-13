@@ -162,6 +162,21 @@ async function layoutIssues(page: Page): Promise<Omit<Issue, "control">[]> {
 // colour actually painted behind it. Skipped in forced colours, where the system picks.
 async function contrastIssues(page: Page, within: string | null) {
   if ((process.env.SWEEP_FORCED ?? "none") === "active") return [];
+  // A page caught mid-redirect has no readable text yet; measure once it has settled.
+  for (let attempt = 0; ; attempt++) {
+    const result = await measureContrast(page, within);
+    if (result.looked > 0 || within || attempt >= 3) {
+      if (!within)
+        console.log(
+          `SWEEP_CONTRAST_STATS ${result.stats}|${test.info().project.name}|${new URL(page.url()).pathname}`,
+        );
+      return result.issues;
+    }
+    await page.waitForTimeout(1_000);
+  }
+}
+
+async function measureContrast(page: Page, within: string | null) {
   return page.evaluate((within) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
@@ -267,11 +282,11 @@ async function contrastIssues(page: Page, within: string | null) {
           });
       }
     }
-    if (!within)
-      console.log(
-        `SWEEP_CONTRAST_STATS looked=${looked} skipped=${skipped} lowest=${lowest.toFixed(2)}`,
-      );
-    return [...found.values()].slice(0, 12);
+    return {
+      looked,
+      stats: `looked=${looked} skipped=${skipped} lowest=${lowest.toFixed(2)}`,
+      issues: [...found.values()].slice(0, 12),
+    };
   }, within);
 }
 
@@ -288,10 +303,6 @@ for (const route of routes) {
       console.log(`SWEEP|${info.project.name}|${route}|${line}`);
     };
     let current = "(load)";
-    page.on("console", (message) => {
-      if (message.text().startsWith("SWEEP_CONTRAST_STATS"))
-        console.log(`${message.text()}|${info.project.name}|${route}`);
-    });
     page.on("pageerror", (error) => {
       // WebKit reports requests cancelled by a navigation this way; nothing failed.
       if (/due to access control checks/.test(error.message)) return;
