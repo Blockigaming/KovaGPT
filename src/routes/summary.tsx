@@ -48,6 +48,32 @@ import {
 } from "@/lib/principal-browser-storage.mjs";
 import { authFetch } from "@/lib/auth-fetch";
 
+// A saved image whose file is gone shows the image icon, not the browser's broken-image
+// glyph with its file name spilling out of the tile.
+function SummaryImageTile({ url, title }: { url?: string | null; title: string }) {
+  const [failed, setFailed] = useState(false);
+  if (url && !failed) {
+    return (
+      <img
+        src={url}
+        alt={title}
+        loading="lazy"
+        className="w-full h-full object-cover"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div
+      className="w-full h-full flex items-center justify-center text-muted-foreground"
+      role="img"
+      aria-label={title}
+    >
+      <ImageIcon className="w-4 h-4" aria-hidden="true" />
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/summary")({
   head: () => ({
     meta: [
@@ -478,12 +504,7 @@ function SummaryPage() {
           )}
 
           {!isHidden("continue") && (
-            <Section
-              id="continue"
-              title="Continue where you left off"
-              icon={MessageCircle}
-              onDismiss={hide}
-            >
+            <Section id="continue" title="Recent chats" icon={MessageCircle} onDismiss={hide}>
               {continueChats.length === 0 ? (
                 <Empty text="No recent chats yet. Start one from the composer above." />
               ) : (
@@ -620,18 +641,7 @@ function SummaryPage() {
                       to="/library"
                       className="block aspect-square rounded-lg overflow-hidden border border-border bg-muted/40"
                     >
-                      {img.file_url ? (
-                        <img
-                          src={img.file_url}
-                          alt={img.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                          <ImageIcon className="w-4 h-4" />
-                        </div>
-                      )}
+                      <SummaryImageTile url={img.file_url} title={img.title} />
                     </Link>
                   ))}
                 </div>
