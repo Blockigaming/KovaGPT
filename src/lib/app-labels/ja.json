@@ -2916,6 +2916,7 @@
   "Kova writing tools": "Kovaライティングツール",
   "Writing tools": "ライティングツール",
   "Developer console": "開発者コンソール",
+  "Connect an MCP client": "MCP クライアントを接続",
   "Manage MCP client connections": "MCPクライアント接続を管理",
   "Paid API execution is not enabled. You can prepare your workspace and limits.": "有料APIの実行は有効になっていません。ワークスペースと上限は準備できます。",
   "Create a credit account": "クレジットアカウントを作成",
