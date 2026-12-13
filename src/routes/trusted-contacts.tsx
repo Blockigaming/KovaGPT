@@ -228,9 +228,12 @@ function Contacts({ userId }: { userId: string }) {
         Refresh contacts
       </Button>
       {!snapshot ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Contacts have not loaded yet.
-        </p>
+        // The alert above already explains a failed load; say nothing twice.
+        error ? null : (
+          <p role="status" className="text-sm text-muted-foreground">
+            Contacts have not loaded yet.
+          </p>
+        )
       ) : (
         <>
           {!snapshot.enabled && (
