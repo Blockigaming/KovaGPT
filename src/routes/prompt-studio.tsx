@@ -457,7 +457,7 @@ function PromptStudio() {
     navigate({ to: "/" });
   };
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}

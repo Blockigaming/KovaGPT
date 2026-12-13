@@ -144,7 +144,7 @@ function GoalsPage() {
   };
 
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}

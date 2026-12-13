@@ -29,7 +29,7 @@ type OrganizationReadState =
 export default function OrganizationAdminPage() {
   const { user, isLoaded, isSignedIn } = useUser();
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}

@@ -97,7 +97,7 @@ function FilesPage() {
   const isLoading =
     !isLoaded || Boolean(isSignedIn && (!userKey || loading || resolvedUserKey !== userKey));
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}

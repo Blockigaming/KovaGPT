@@ -20,7 +20,7 @@ import {
 export default function SitesPage() {
   const { user, isLoaded, isSignedIn } = useUser();
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}
