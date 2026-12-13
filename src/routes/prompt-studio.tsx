@@ -637,7 +637,11 @@ function PromptStudio() {
                 </div>
                 {visible.length === 0 ? (
                   <div className="mt-3 rounded-2xl border p-10 text-center text-sm text-muted-foreground">
-                    <p>No prompts match. Create a reusable prompt to begin.</p>
+                    <p>
+                      {items.length === 0
+                        ? "No saved prompts yet. Create a reusable prompt to begin."
+                        : "No prompts match your search or filters."}
+                    </p>
                     {query || favorites || folderFilter !== "all" ? (
                       <Button
                         variant="outline"
