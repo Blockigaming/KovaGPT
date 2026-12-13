@@ -14,6 +14,7 @@ import { PublicPageView } from "@/components/public/PublicSite";
 import { Button } from "@/components/ui/button";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import { DeveloperFundingPanel } from "@/components/DeveloperFundingPanel";
+import { developerConsoleErrorText } from "@/lib/developer-console-errors.mjs";
 import { DeveloperFilesPanel } from "@/components/DeveloperFilesPanel";
 type Row = Record<string, string | number | boolean | null | string[]>;
 type ConsoleData = {
@@ -81,9 +82,11 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
         `/api/developer/console?limitsPage=${limitsPageRef.current}`,
         { signal, headers: { "X-Kova-Expected-User": userId } },
       );
-      const value = await response.json();
-      if (!response.ok)
-        throw new Error(value.error?.message ?? "Could not load your developer workspace.");
+      const value = await response.json().catch(() => null);
+      if (!response.ok || !value)
+        throw new Error(
+          developerConsoleErrorText(value, "Could not load your developer workspace."),
+        );
       if (!signal?.aborted && owner === ownerRef.current && version === loadVersion.current)
         setData(value);
     },
@@ -111,9 +114,9 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
         headers: { "Content-Type": "application/json", "X-Kova-Expected-User": userId },
         body: JSON.stringify(body),
       });
-      const value = await response.json();
-      if (!response.ok)
-        throw new Error(value.error?.message ?? "The change could not be confirmed.");
+      const value = await response.json().catch(() => null);
+      if (!response.ok || !value)
+        throw new Error(developerConsoleErrorText(value, "The change could not be confirmed."));
       if (owner !== ownerRef.current) return;
       if (value.secret) setSecret(value.secret);
       await load();
@@ -255,7 +258,7 @@ function OwnedDeveloperConsole({ userId }: { userId: string }) {
                 ["Per UTC month", monthly, setMonthly],
                 ["Concurrent requests", concurrent, setConcurrent],
               ].map(([label, value, setter]) => (
-                <label key={String(label)} className="block">
+                <label key={String(label)} className="flex flex-col justify-end">
                   {String(label)}
                   <Input
                     className={fieldClass}
