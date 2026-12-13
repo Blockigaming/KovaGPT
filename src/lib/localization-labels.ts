@@ -71,7 +71,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Permisos del navegador, sitios web y reglas guardadas.",
     "Manage family access and shared plan settings.":
       "Gestiona el acceso familiar y el plan compartido.",
-    "Control how your location is used.": "Controla cómo se usa tu ubicación.",
+    "How Kova uses your location.": "Cómo usa Kova tu ubicación.",
     "Tell us what went wrong so we can help.": "Cuéntanos qué salió mal para poder ayudarte.",
     "App information and important links.": "Información de la app y enlaces importantes.",
     Thinking: "Pensando",
@@ -196,7 +196,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Autorisations, sites web et règles enregistrées.",
     "Manage family access and shared plan settings.":
       "Gérez l'accès familial et le forfait partagé.",
-    "Control how your location is used.": "Contrôlez l'utilisation de votre position.",
+    "How Kova uses your location.": "Comment Kova utilise votre position.",
     "Tell us what went wrong so we can help.":
       "Dites-nous ce qui ne va pas pour que nous puissions aider.",
     "App information and important links.": "Informations sur l'app et liens utiles.",
@@ -318,7 +318,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Browserberechtigungen, Websites und Regeln.",
     "Manage family access and shared plan settings.":
       "Familienzugang und geteilten Tarif verwalten.",
-    "Control how your location is used.": "Steuere, wie dein Standort genutzt wird.",
+    "How Kova uses your location.": "Wie Kova deinen Standort nutzt.",
     "Tell us what went wrong so we can help.": "Sag uns, was schiefgelaufen ist.",
     "App information and important links.": "App-Informationen und wichtige Links.",
     Thinking: "Denkt nach",
@@ -441,7 +441,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Permissões do navegador, sites e regras salvas.",
     "Manage family access and shared plan settings.":
       "Gerencie o acesso familiar e o plano compartilhado.",
-    "Control how your location is used.": "Controle como sua localização é usada.",
+    "How Kova uses your location.": "Como o Kova usa sua localização.",
     "Tell us what went wrong so we can help.": "Conte o que deu errado para podermos ajudar.",
     "App information and important links.": "Informações do app e links importantes.",
     Thinking: "Pensando",
@@ -560,7 +560,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Browser permissions, websites, and saved rules.":
       "ブラウザの権限、ウェブサイト、保存済みルール。",
     "Manage family access and shared plan settings.": "家族のアクセスと共有プランを管理。",
-    "Control how your location is used.": "位置情報の使われ方を管理。",
+    "How Kova uses your location.": "Kovaによる位置情報の使い方。",
     "Tell us what went wrong so we can help.": "問題の内容を教えてください。",
     "App information and important links.": "アプリ情報と重要なリンク。",
     Thinking: "考え中",
@@ -675,7 +675,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Your current usage and plan allowances.": "현재 사용량 및 요금제 한도.",
     "Browser permissions, websites, and saved rules.": "브라우저 권한, 웹사이트, 저장된 규칙.",
     "Manage family access and shared plan settings.": "가족 접근 및 공유 요금제 관리.",
-    "Control how your location is used.": "위치 사용 방식 관리.",
+    "How Kova uses your location.": "Kova의 위치 사용 방식.",
     "Tell us what went wrong so we can help.": "무엇이 잘못되었는지 알려주세요.",
     "App information and important links.": "앱 정보 및 주요 링크.",
     Thinking: "생각 중",
@@ -791,7 +791,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Your current usage and plan allowances.": "استخدامك الحالي وحدود خطتك.",
     "Browser permissions, websites, and saved rules.": "أذونات المتصفح والمواقع والقواعد المحفوظة.",
     "Manage family access and shared plan settings.": "إدارة وصول العائلة والخطة المشتركة.",
-    "Control how your location is used.": "تحكم في كيفية استخدام موقعك.",
+    "How Kova uses your location.": "كيف يستخدم Kova موقعك.",
     "Tell us what went wrong so we can help.": "أخبرنا بما حدث لنتمكن من المساعدة.",
     "App information and important links.": "معلومات التطبيق والروابط المهمة.",
     Thinking: "يفكر",

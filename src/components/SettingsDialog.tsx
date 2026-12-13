@@ -239,7 +239,7 @@ const SETTINGS_DESCRIPTIONS: Record<string, string> = {
   usage: "Your current usage and plan allowances.",
   "cloud-browser": "Browser permissions, websites, and saved rules.",
   family: "Manage family access and shared plan settings.",
-  location: "Control how your location is used.",
+  location: "How Kova uses your location.",
   report: "Tell us what went wrong so we can help.",
   about: "App information and important links.",
 };
