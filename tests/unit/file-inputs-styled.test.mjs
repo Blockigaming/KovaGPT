@@ -10,3 +10,9 @@ test("the Study import field uses the shared input style instead of the bare bro
   assert.match(field, /<Input\b/);
   assert.doesNotMatch(field, /<input\b/);
 });
+
+test("project logo and background uploads use the shared input style", () => {
+  const editor = readFileSync("src/components/ProjectAppearanceEditor.tsx", "utf8");
+  assert.doesNotMatch(editor, /<input\s+className="mt-2 block w-full text-sm"\s+type="file"/);
+  assert.equal(editor.match(/<Input\s+className="[^"]*"\s+type="file"/g)?.length, 2);
+});
