@@ -2412,45 +2412,47 @@ export function SettingsDialog({
               {/* APPEARANCE */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="appearance">
                 <AppearanceSettings settings={settings} onChange={onChange} />
-                <section className="space-y-3">
-                  <h3>Inbox appearance</h3>
-                  <label className="flex flex-wrap items-center justify-between gap-3">
-                    Message density
-                    <select
-                      className="rounded-lg border bg-background p-2"
+                <section
+                  className="kova-localization kova-inbox-appearance"
+                  aria-labelledby="inbox-appearance-heading"
+                >
+                  <h3 id="inbox-appearance-heading">Inbox appearance</h3>
+                  <div className="kova-preference-row">
+                    <label id="inbox-appearance-density" className="font-medium">
+                      Message density
+                    </label>
+                    <Select
                       value={settings.inboxDensity === "compact" ? "compact" : "comfortable"}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         onChange({
                           ...settings,
-                          inboxDensity:
-                            event.target.value === "compact" ? "compact" : "comfortable",
+                          inboxDensity: value === "compact" ? "compact" : "comfortable",
                         })
                       }
                     >
-                      <option value="comfortable">Comfortable</option>
-                      <option value="compact">Compact</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    Show message previews
-                    <input
-                      type="checkbox"
-                      checked={settings.inboxShowPreview !== false}
-                      onChange={(event) =>
-                        onChange({ ...settings, inboxShowPreview: event.target.checked })
-                      }
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    Show unread messages first
-                    <input
-                      type="checkbox"
-                      checked={settings.inboxUnreadFirst === true}
-                      onChange={(event) =>
-                        onChange({ ...settings, inboxUnreadFirst: event.target.checked })
-                      }
-                    />
-                  </label>
+                      <SelectTrigger aria-labelledby="inbox-appearance-density">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">Comfortable</SelectItem>
+                        <SelectItem value="compact">Compact</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <ToggleRow
+                    title="Show message previews"
+                    checked={settings.inboxShowPreview !== false}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxShowPreview: checked })
+                    }
+                  />
+                  <ToggleRow
+                    title="Show unread messages first"
+                    checked={settings.inboxUnreadFirst === true}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxUnreadFirst: checked })
+                    }
+                  />
                 </section>
                 <LocalizationSettings />
               </TabsContent>

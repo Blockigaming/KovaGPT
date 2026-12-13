@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = readFileSync(
+  new URL("../../src/components/SettingsDialog.tsx", import.meta.url),
+  "utf8",
+);
+
+test("Inbox appearance uses the same menus and switches as the rest of Appearance", () => {
+  const start = source.indexOf('<h3 id="inbox-appearance-heading">Inbox appearance</h3>');
+  assert.ok(start > 0, "Inbox appearance heading");
+  const section = source.slice(start, source.indexOf("</section>", start));
+  assert.doesNotMatch(section, /<select\b/);
+  assert.doesNotMatch(section, /type="checkbox"/);
+  assert.match(section, /<SelectTrigger aria-labelledby="inbox-appearance-density">/);
+  assert.match(section, /<ToggleRow\s+title="Show message previews"/);
+  assert.match(section, /<ToggleRow\s+title="Show unread messages first"/);
+  const opening = source.slice(source.lastIndexOf("<section", start), start);
+  assert.match(opening, /className="kova-localization kova-inbox-appearance"/);
+});
