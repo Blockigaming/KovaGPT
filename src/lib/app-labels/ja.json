@@ -2698,6 +2698,7 @@
   "Authorization unavailable": "認可を利用できません",
   "Checking account": "アカウントを確認中",
   "Invalid request": "無効なリクエスト",
+  "This link is incomplete. Start again from the app that asked for access.": "このリンクは不完全です。アクセスを求めたアプリからやり直してください。",
   "Loading": "読み込み中",
   "Could not verify your session": "セッションを確認できませんでした",
   "Sign in to continue": "続けるにはサインイン",

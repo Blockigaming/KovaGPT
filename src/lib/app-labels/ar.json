@@ -2698,6 +2698,7 @@
   "Authorization unavailable": "التفويض غير متاح",
   "Checking account": "جارٍ التحقق من الحساب",
   "Invalid request": "طلب غير صالح",
+  "This link is incomplete. Start again from the app that asked for access.": "هذا الرابط غير مكتمل. ابدأ من جديد من التطبيق الذي طلب الوصول.",
   "Loading": "جارٍ التحميل",
   "Could not verify your session": "تعذّر التحقق من جلستك",
   "Sign in to continue": "سجّل الدخول للمتابعة",

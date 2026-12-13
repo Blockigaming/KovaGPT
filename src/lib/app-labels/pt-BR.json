@@ -2698,6 +2698,7 @@
   "Authorization unavailable": "Autorização indisponível",
   "Checking account": "Verificando conta",
   "Invalid request": "Solicitação inválida",
+  "This link is incomplete. Start again from the app that asked for access.": "Este link está incompleto. Comece de novo pelo app que pediu acesso.",
   "Loading": "Carregando",
   "Could not verify your session": "Não foi possível verificar sua sessão",
   "Sign in to continue": "Entre para continuar",
