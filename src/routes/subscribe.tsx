@@ -4,6 +4,7 @@ import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
 import { resolveBillingPlan } from "@/lib/billing-plans";
 
 export const Route = createFileRoute("/subscribe")({
+  head: () => ({ meta: [{ title: "KovaGPT Checkout" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>) => ({
     plan: typeof search.plan === "string" && resolveBillingPlan(search.plan) ? search.plan : "",
   }),
