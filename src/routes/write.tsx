@@ -480,7 +480,10 @@ function WritePage() {
             aria-label="Document title"
           />
           <div className="hidden text-xs text-muted-foreground sm:block">
-            {words.toLocaleString()} words · {chars.toLocaleString()} chars · ~{readMin} min read
+            {/* An empty page has no reading time, and one word is not "words". */}
+            {words.toLocaleString()} {words === 1 ? "word" : "words"} · {chars.toLocaleString()}{" "}
+            {chars === 1 ? "char" : "chars"}
+            {words > 0 ? ` · ~${readMin} min read` : ""}
           </div>
         </div>
 
