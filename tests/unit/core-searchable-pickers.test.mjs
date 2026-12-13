@@ -546,3 +546,34 @@ test("searchable selectors retain the reference row density and coarse-pointer t
   const css = source("src/styles/spec400-system.css");
   assert.doesNotMatch(css, /body \[role="option"\][^{]*\{[^}]*min-height:\s*44px/s);
 });
+
+test("the searchable popup shrinks to the room left on screen so the list never runs off the bottom", () => {
+  const render = harness(pickerPath, "SearchablePicker");
+  const tree = render({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    placeholder: "Choose a topic",
+    searchLabel: "Search topics",
+    id: "topic-picker",
+  });
+  assert.equal(tree.type, "Popover");
+  const content = find(tree, "PopoverContent")[0];
+  const contentClass = String(content.props.className);
+  assert.match(contentClass, /max-h-\[var\(--radix-popover-content-available-height\)\]/);
+  assert.match(contentClass, /(^|\s)flex(\s|$)/);
+  assert.match(contentClass, /(^|\s)flex-col(\s|$)/);
+  assert.match(contentClass, /(^|\s)overflow-hidden(\s|$)/);
+  const listRender = harness(pickerPath, "SearchablePickerList");
+  const listTree = listRender({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    searchLabel: "Search topics",
+  });
+  assert.match(String(listTree.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(listTree.props.className), /(^|\s)flex-auto(\s|$)/);
+  const commandList = find(listTree, "CommandList")[0];
+  assert.match(String(commandList.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(commandList.props.className), /(^|\s)flex-auto(\s|$)/);
+});

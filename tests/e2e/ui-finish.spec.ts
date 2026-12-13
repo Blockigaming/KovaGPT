@@ -584,19 +584,27 @@ test("text fields show a visible border when focused", async ({ page }) => {
   await darkensOnFocus(settings.locator("textarea").first());
 });
 
-test("searchable pickers fit a phone turned sideways", async ({ page }) => {
-  // 734 by 343 is an iPhone 15 in landscape: the list shrinks to the screen.
-  await page.setViewportSize({ width: 734, height: 343 });
-  await fixture(page, "dark", true);
-  await page.goto("/help");
-  await waitForKovaHydration(page);
-  await page.locator("#support-topic").click();
-  const list = page.getByRole("listbox", { name: "Suggestions" });
-  await expect(list).toBeVisible();
-  const box = await list.boundingBox();
-  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(343);
-});
+for (const size of [
+  // 734 by 343 is an iPhone 15 in landscape with browser bars: the phone layout centres the list.
+  { width: 734, height: 343 },
+  // 844 by 390 is wider than the phone layout, so the list sits under its field and must shrink.
+  { width: 844, height: 390 },
+]) {
+  test(`searchable pickers fit a phone turned sideways at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await fixture(page, "dark", true);
+    await page.goto("/help");
+    await waitForKovaHydration(page);
+    await page.locator("#support-topic").click();
+    const list = page.getByRole("listbox", { name: "Suggestions" });
+    await expect(list).toBeVisible();
+    const box = await list.boundingBox();
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size.height);
+  });
+}
 
 test("the Features chapter row shows no scrollbar strip on narrow screens", async ({ page }) => {
   // The chapter arrows move this row, so a scrollbar under the chips only added a stray strip.
