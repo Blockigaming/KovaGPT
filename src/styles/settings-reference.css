@@ -893,6 +893,14 @@
   background: transparent;
   font-weight: 400;
 }
+/* The global pointer-focus rule clears box-shadow on a clicked tab, which is how this
+   row draws its selected border; keep it so the section just clicked stays marked. */
+:root[data-kova-input-modality="pointer"]
+  .kova-settings-reference
+  .kova-settings-nav
+  .kova-settings-nav-item[aria-selected="true"]:focus {
+  box-shadow: inset 0 0 0 1px var(--border-strong) !important;
+}
 .kova-settings-reference .kova-settings-search-wrap {
   position: relative;
   flex: none;
