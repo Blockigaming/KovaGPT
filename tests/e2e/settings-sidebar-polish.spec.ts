@@ -3,7 +3,9 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ page }, info) => {
+test("desktop sidebar stays square with centered controls and usable menus", async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
   await fixture(page, "dark", true, true);
   await page.goto("/");
@@ -14,6 +16,35 @@ test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ pag
     "background-color",
     "rgb(41, 41, 41)",
   );
+  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
+  const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await expect(search).toBeVisible();
+  await expect(collapse).toBeVisible();
+  for (const control of [search, collapse]) {
+    await expect(control).toHaveCSS("width", "32px");
+    await expect(control).toHaveCSS("height", "32px");
+    const buttonBox = (await control.boundingBox())!;
+    const iconBox = (await control.locator("svg").boundingBox())!;
+    expect(
+      Math.abs(buttonBox.x + buttonBox.width / 2 - (iconBox.x + iconBox.width / 2)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(buttonBox.y + buttonBox.height / 2 - (iconBox.y + iconBox.height / 2)),
+    ).toBeLessThanOrEqual(1);
+    await page.mouse.move(0, 0);
+    const idle = await control.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await control.hover();
+    await expect
+      .poll(() => control.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .not.toBe(idle);
+  }
+  const searchBox = (await search.boundingBox())!;
+  const collapseBox = (await collapse.boundingBox())!;
+  expect(Math.abs(collapseBox.x - (searchBox.x + searchBox.width))).toBeLessThanOrEqual(1);
+  await page.mouse.move(0, 0);
   const chat = page.getByRole("button", { name: "Open chat Composer review chat", exact: true });
   const row = sidebar.locator(".kova-chat-row").filter({ has: chat });
   const pin = row.getByRole("button", { name: "Pin Composer review chat", exact: true });
@@ -51,8 +82,8 @@ test("collapsed sidebar and menus stay rounded, clean, and usable", async ({ pag
   await expect(rail).toHaveCSS("background-color", "rgb(41, 41, 41)");
   await expect(rail).toHaveCSS("border-top-left-radius", "0px");
   await expect(rail).toHaveCSS("border-bottom-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-top-right-radius", "20px");
-  await expect(rail).toHaveCSS("border-bottom-right-radius", "20px");
+  await expect(rail).toHaveCSS("border-top-right-radius", "0px");
+  await expect(rail).toHaveCSS("border-bottom-right-radius", "0px");
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();

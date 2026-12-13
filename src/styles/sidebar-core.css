@@ -584,7 +584,12 @@ button.kova-sidebar-scrim {
   line-height: 24px;
 }
 @media (min-width: 1024px) {
+  .kova-sidebar-header .kova-header-search {
+    display: inline-flex;
+  }
   .kova-sidebar-header .kova-header-button {
+    box-sizing: border-box;
+    margin: 0;
     position: relative;
     transform: none;
     translate: none;
