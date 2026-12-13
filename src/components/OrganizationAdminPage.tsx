@@ -39,7 +39,7 @@ export default function OrganizationAdminPage() {
         <WorkspacePageHeader
           icon={Building2}
           title="Organization"
-          description="Manage explicit membership and organization administration."
+          description="Manage organization members and admin settings."
         />
         {!isLoaded ? (
           <p role="status">Loading account…</p>
@@ -351,11 +351,7 @@ function OrganizationContent({ userId }: { userId: string }) {
             Organization administration is not available yet
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Organization access is awaiting service configuration and an approved administration
-            policy. Personal accounts continue to work independently.
-          </p>
-          <p className="mt-3 text-sm">
-            Enterprise requirements and commercial terms are confirmed separately.
+            Organization accounts aren't set up yet. Your personal account keeps working as usual.
           </p>
         </section>
       ) : index ? (
