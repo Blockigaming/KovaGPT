@@ -707,7 +707,7 @@ function PromptStudio() {
                             <Heart className={`h-4 w-4 ${item.favorite ? "fill-current" : ""}`} />
                           </Button>
                           <Button
-                            variant="destructive"
+                            variant="ghost"
                             size="icon"
                             aria-label={`Delete ${item.name}`}
                             disabled={deleting}

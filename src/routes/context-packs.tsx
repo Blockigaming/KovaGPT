@@ -596,7 +596,7 @@ function ContextPacksPage() {
                           Use in Search
                         </Button>
                         <Button
-                          variant="destructive"
+                          variant="ghost"
                           size="icon"
                           aria-label={`Delete ${pack.name}`}
                           disabled={deleting}
