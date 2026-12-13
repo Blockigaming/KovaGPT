@@ -53,28 +53,28 @@ const exampleSpending = [
   },
   {
     label: "Subscriptions",
-    cents: 108924,
+    cents: 174683,
     icon: CreditCard,
     color: "#147235",
     examples: "Streaming, cloud storage, and software plans",
   },
   {
     label: "Dining",
-    cents: 132158,
+    cents: 149318,
     icon: CalendarDays,
     color: "#078af3",
     examples: "Coffee shops, takeout, and restaurants",
   },
   {
     label: "Travel and transport",
-    cents: 174683,
+    cents: 132158,
     icon: Globe2,
     color: "#116bc0",
     examples: "Transit passes, rideshares, and flights",
   },
   {
     label: "Shopping and other",
-    cents: 149318,
+    cents: 108924,
     icon: PackageOpen,
     color: "#155595",
     examples: "Clothing, household goods, and gifts",
@@ -159,7 +159,7 @@ function FinanceSpendingPreview({
               </Tooltip>
             ))}
           </div>
-          <ul className="space-y-1">
+          <ul className="-mx-2 space-y-1">
             {exampleSpending.map((category) => {
               const { label, cents, icon: Icon } = category;
               return (
