@@ -3460,7 +3460,11 @@ function ShortcutsEditor({
   };
   return (
     <div className="space-y-2" aria-busy={!ready || pending}>
-      <p ref={headingRef} tabIndex={-1} className="text-sm text-muted-foreground">
+      <p
+        ref={headingRef}
+        tabIndex={-1}
+        className={pending ? "text-sm text-muted-foreground" : "sr-only"}
+      >
         {pending ? "Saving keyboard shortcuts…" : "Keyboard shortcut preferences"}
       </p>
       {visibleFailure && (
