@@ -102,7 +102,7 @@ function AuditLogPage() {
                     <span className="capitalize">{row.action}</span>
                   </div>
                   {row.summary && (
-                    <div className="truncate text-sm text-muted-foreground">
+                    <div className="line-clamp-2 break-words text-sm text-muted-foreground">
                       {tidyActivitySummary(row.summary)}
                     </div>
                   )}
