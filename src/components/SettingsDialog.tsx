@@ -3581,7 +3581,7 @@ function ShortcutRow({
         aria-label={`${recording ? "Stop recording" : "Change"} shortcut for ${label}`}
         aria-pressed={recording}
         onClick={recording ? onCancel : onRecord}
-        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[6rem] text-center transition ${
+        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[8rem] text-center transition ${
           recording
             ? "border-primary bg-primary/10 text-primary animate-pulse"
             : "border-border hover:bg-accent"
