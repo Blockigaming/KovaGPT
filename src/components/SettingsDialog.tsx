@@ -1897,6 +1897,13 @@ export function SettingsDialog({
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
+                      Turning off Use saved memory stops Kova from reading saved memory or saving
+                      new summaries from chats sent in this browser. It does not delete summaries
+                      already saved to your account. Temporary Chat never sends profile,
+                      custom-instruction, or personality settings and never reads or writes saved
+                      memory.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
                       {tier === "pro"
                         ? "Pro has the largest memory and brings more relevant notes into each chat."
                         : tier === "plus"
@@ -1907,12 +1914,6 @@ export function SettingsDialog({
                       ownerId={userKey}
                       automaticMemory={settings.rememberAcross && settings.automaticMemory === true}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Turning this off stops Kova from reading saved memory or saving new summaries
-                      from chats sent in this browser. It does not delete summaries already saved to
-                      your account. Temporary Chat never sends profile, custom-instruction, or
-                      personality settings and never reads or writes saved memory.
-                    </p>
                   </>
                 </section>
 
