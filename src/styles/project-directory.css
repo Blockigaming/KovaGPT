@@ -219,7 +219,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px 144px;
   gap: 12px;
-  padding: 10px 68px 10px 60px;
+  /* Row: 12px inset + 32px icon + 12px gap before Name, 60px menu gutter after. */
+  padding: 10px 60px 10px 56px;
   border-bottom: 1px solid var(--border);
   color: var(--muted-foreground);
   font-family: var(--font-ui);
