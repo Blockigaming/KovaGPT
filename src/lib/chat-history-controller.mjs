@@ -126,18 +126,20 @@ export function createChatHistoryController({
           !Number.isSafeInteger(stored.cursor))
       )
         throw new Error("chat_history_device_unavailable");
-      if (stored && !stored.cleared) state = await restoreChatHistoryState(stored, ownerId);
+      let next;
+      if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
       else {
         const legacy = getLegacy();
-        state = await seedChatHistory(
+        next = await seedChatHistory(
           createChatHistoryState(ownerId, stored?.localEpoch),
           legacy.active,
           legacy.archived,
         );
       }
-      state = await normalizeArchives(state);
-      await commitDevice(null, state, { signal });
+      next = await normalizeArchives(next);
+      await commitDevice(null, next, { signal });
       if (!alive()) return;
+      state = next;
       changed({
         active: visibleChatHistory(state),
         archived: visibleChatHistory(state, true),
@@ -181,7 +183,7 @@ export function createChatHistoryController({
           await commitLocal(next);
         } catch (error) {
           if (alive() && automatic && error?.message === "chat_history_device_unavailable") {
-            pendingLocal = { next, items, generation, previous: state };
+            pendingLocal = { next, items, generation, previous: state, since: now() };
             localRetryAt = now() + 3000;
           }
           throw error;
@@ -190,7 +192,7 @@ export function createChatHistoryController({
       });
       return true;
     } catch (error) {
-      summary("device_error", error.message);
+      summary(pendingLocal ? "recovering_device" : "device_error", error.message);
       return false;
     }
   }
@@ -211,7 +213,10 @@ export function createChatHistoryController({
         finishLocalWrite(pending.next, pending.items, pending.generation);
       } catch (error) {
         localRetryAt = now() + 15000;
-        summary("device_error", error.message);
+        summary(
+          now() - pending.since >= 30000 ? "device_recovery_delayed" : "recovering_device",
+          error.message,
+        );
       }
     });
   }

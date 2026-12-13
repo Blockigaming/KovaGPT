@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import type { ConnectedAccount } from "@/integrations/connection-flows.mjs";
-export type AccountStatus = { configuredProviders: { id: string }[]; accounts: ConnectedAccount[] };
+export type ConnectorSetupState =
+  | "deployment_setup_required"
+  | "ready_for_account_verification"
+  | "ready_for_file_verification"
+  | "native_device_verification_required"
+  | "adapter_unavailable";
+export type AccountStatus = {
+  configuredProviders: { id: string }[];
+  accounts: ConnectedAccount[];
+  readiness?: { id: string; state: ConnectorSetupState }[];
+};
 
-async function fetchAccountStatus(renew = false): Promise<AccountStatus> {
+async function fetchAccountStatus(owner: string, renew = false): Promise<AccountStatus> {
   const response = await fetchWithTimeoutAuthenticated(
     renew ? "/api/integrations/accounts?renew=1" : "/api/integrations/accounts",
-    { cache: "no-store" },
+    { cache: "no-store", headers: { "X-Kova-Owner": owner } },
     renew ? 40_000 : undefined,
   );
   const data = (await response.json()) as AccountStatus;
@@ -15,7 +25,11 @@ async function fetchAccountStatus(renew = false): Promise<AccountStatus> {
   return data;
 }
 
-export function useConnectedAccounts(principal: string | null, enabled: boolean) {
+export function useConnectedAccounts(
+  principal: string | null,
+  enabled: boolean,
+  owner: string | null = principal,
+) {
   const [state, setState] = useState<{
     principal: string | null;
     data: AccountStatus | null;
@@ -27,7 +41,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
   current.current = principal;
   const reload = useCallback(async () => {
     const ticket = ++epoch.current;
-    if (!enabled || !principal) return false;
+    if (!enabled || !principal || !owner) return false;
     setState((previous) => ({
       principal,
       data: previous.principal === principal ? previous.data : null,
@@ -35,7 +49,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
       error: false,
     }));
     try {
-      const data = await fetchAccountStatus();
+      const data = await fetchAccountStatus(owner);
       if (ticket !== epoch.current || principal !== current.current) return false;
       setState({ principal, data, loading: false, error: false });
       const configured = new Set(data.configuredProviders.map((provider) => provider.id));
@@ -49,7 +63,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
             Date.parse(account.token_expires_at) <= expiry,
         )
       )
-        void fetchAccountStatus(true)
+        void fetchAccountStatus(owner, true)
           .then((renewed) => {
             if (ticket === epoch.current && principal === current.current)
               setState({ principal, data: renewed, loading: false, error: false });
@@ -68,7 +82,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
         }));
       return false;
     }
-  }, [principal, enabled]);
+  }, [principal, enabled, owner]);
   useEffect(() => {
     void reload();
     return () => {

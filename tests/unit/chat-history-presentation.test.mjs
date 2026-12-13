@@ -93,6 +93,7 @@ test("background sync without a migration remains quiet and critical errors rema
     "saved",
     "offline",
     "rate_limited",
+    "recovering_device",
   ])
     assert.equal(notice(state(phase)), null, phase);
   const rendered = notice({ ...state("auth_required"), migration: 2 });
@@ -163,4 +164,15 @@ test("transient retries stay quiet while critical recovery remains actionable", 
   const critical = notice({ ...state("pending"), recoveryPhase: "device_error" });
   assert.ok(critical, "device save failure must remain visible during retry");
   assert.match(JSON.stringify(critical), /Retry chat sync/);
+});
+
+test("long-running automatic storage recovery does not request a retry click", () => {
+  const recovering = present(state("connecting"), state("recovering_device"));
+  assert.equal(notice(recovering), null);
+  const delayed = present(recovering, state("device_recovery_delayed"));
+  const rendered = notice(delayed);
+  assert.ok(rendered);
+  assert.match(JSON.stringify(rendered), /Reconnecting automatically/);
+  assert.doesNotMatch(JSON.stringify(rendered), /Retry chat sync/);
+  assert.equal(notice(present(delayed, state("saved"))), null);
 });

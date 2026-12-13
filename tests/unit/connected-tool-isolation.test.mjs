@@ -95,6 +95,7 @@ function fixture() {
     "@/lib/github-chat-tools.server": {
       githubChatTools: {
         getContext: async () => {
+          calls.push(["github_context"]);
           if (state.githubUnavailable) throw new Error("github_read_context_unavailable");
           return state.githubContext ?? { tools: [] };
         },
@@ -1020,4 +1021,28 @@ test("Gamma rotates a credential only for the same scope, user, and workspace", 
       assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:old-refresh");
     }
   }
+});
+
+test("an explicit read binds only the requested owner's account and provider", async () => {
+  const f = fixture();
+  const otherAccount = "00000000-0000-4000-8000-000000000002";
+  f.state.rows = [
+    { ...f.state.row, id: otherAccount },
+    { ...f.state.row, owner_id: "owner-b" },
+    f.state.row,
+  ];
+  const selected = { accountId: f.state.row.id, providerId: "microsoft" };
+  const context = await f.getConnectedToolContext("owner-a", selected);
+  const accountIds = context.accounts.map(({ id }) => id);
+  const githubWasQueried = f.calls.some(([operation]) => operation === "github_context");
+  assert.deepEqual(accountIds, [selected.accountId]);
+  assert.equal(githubWasQueried, false);
+
+  const differentProvider = await f.getConnectedToolContext("owner-a", {
+    ...selected,
+    providerId: "linear",
+  });
+  assert.deepEqual(differentProvider.accounts, []);
+  assert.deepEqual(differentProvider.tools, []);
+  assert.equal(f.state.reads, 0);
 });

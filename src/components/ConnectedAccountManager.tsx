@@ -14,7 +14,7 @@ import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { ConnectorWriteControls } from "@/components/ConnectorWriteControls";
 import { EXTRA_WRITE_ACTIONS, isExtraWriteConnector } from "@/lib/connector-write-actions";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { searchConnectedAccount, refreshConnectedAccess } from "@/lib/connected-accounts.functions";
+import { searchConnectedAccount } from "@/lib/connected-accounts.functions";
 import {
   CONNECTION_FLOWS,
   canReadConnection,
@@ -98,7 +98,6 @@ export function ConnectedAccountManager({
   const active = useRef(true);
   const keyInput = useRef<HTMLInputElement>(null);
   const readAccount = useServerFn(searchConnectedAccount);
-  const refreshAccess = useServerFn(refreshConnectedAccess);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -217,6 +216,7 @@ export function ConnectedAccountManager({
       if (active.current) {
         if ("error" in next) setReadError(next.error);
         else setResult(next);
+        await reload();
       }
     } catch {
       if (active.current) setReadError("The connected service could not be read. Try again later.");
@@ -225,13 +225,13 @@ export function ConnectedAccountManager({
     }
   };
   const remove = async () => {
-    if (!disconnect || busy) return;
+    if (!disconnect || busy || !owner) return;
     setBusy(true);
     setResult(null);
     try {
       const response = await authFetch("/api/integrations/oauth/disconnect", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": owner ?? "" },
         body: JSON.stringify({ accountId: disconnect.id }),
       });
       const body = await response.json();
@@ -422,15 +422,10 @@ export function ConnectedAccountManager({
             void (async () => {
               setBusy(true);
               try {
-                await refreshAccess();
-              } catch {
-                if (active.current)
-                  toast.error("Could not renew access. Refresh or reconnect the account.");
+                if (!(await reload()) && active.current)
+                  toast.error("Could not refresh account status. Try again shortly.");
               } finally {
-                if (active.current) {
-                  await reload();
-                  setBusy(false);
-                }
+                if (active.current) setBusy(false);
               }
             })();
           }}
@@ -562,6 +557,7 @@ export function ConnectedAccountManager({
                       busy ||
                       loading ||
                       error ||
+                      !configured ||
                       !canReadConnection(account, operationId) ||
                       !readQuery
                     }
