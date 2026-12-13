@@ -70,7 +70,7 @@ import {
   Bell,
   Baby,
   Database,
-  HardDrive,
+  Globe,
   Bug,
   LifeBuoy,
   LogOut,
@@ -289,11 +289,11 @@ const TAB_GROUPS: TabGroup[] = [
       {
         v: "cloud-browser",
         label: "Cloud Browser",
-        icon: ShieldCheck,
+        icon: Globe,
         keywords: ["permissions", "websites", "login", "rules"],
       },
       { v: "data", label: "Data control", icon: Database },
-      { v: "storage", label: "Storage", icon: HardDrive },
+      { v: "storage", label: "Storage", icon: Archive },
     ],
   },
   {
@@ -1151,7 +1151,7 @@ export function SettingsDialog({
         { v: "email", label: "Account", icon: Mail, keywords: ["email"] },
         { v: "parental", label: "Parental controls", icon: Baby },
         { v: "voice", label: "Live Voice", icon: Mic, keywords: ["microphone", "audio"] },
-        { v: "storage", label: "Storage", icon: HardDrive },
+        { v: "storage", label: "Storage", icon: Archive },
         {
           v: "data",
           label: "Data controls",
@@ -1170,7 +1170,7 @@ export function SettingsDialog({
         {
           v: "cloud-browser",
           label: "Cloud Browser",
-          icon: ShieldCheck,
+          icon: Globe,
           keywords: ["permissions", "websites", "login", "rules"],
         },
         { v: "family", label: "Family Center", icon: Users },
