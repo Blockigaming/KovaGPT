@@ -202,6 +202,21 @@ async function contrastIssues(page: Page, within: string | null) {
       for (const layer of layers.reverse()) base = over(layer, base);
       return base;
     };
+    // Prove the measurement works in this browser before trusting a clean result.
+    const probe = document.createElement("p");
+    probe.textContent = "contrast self-test";
+    probe.style.cssText =
+      "position:fixed;left:0;top:0;margin:0;font-size:14px;color:oklch(0.72 0 0);background:#ffffff";
+    document.body.append(probe);
+    const probeBack = behind(probe);
+    const probeFore = rgba(getComputedStyle(probe).color);
+    probe.remove();
+    if (!probeBack || probeFore[3] === 0 || probeFore[0] < 120 || probeFore[0] > 200)
+      throw new Error(
+        `contrast self-test failed: ${getComputedStyle(document.body).color} ${probeFore} ${probeBack}`,
+      );
+    let skipped = 0;
+    let lowest = 99;
     const roots = within
       ? [...document.querySelectorAll(within)].filter(
           (node) => node.getBoundingClientRect().width > 0,
@@ -229,15 +244,18 @@ async function contrastIssues(page: Page, within: string | null) {
         if (style.clip === "rect(0px, 0px, 0px, 0px)" || style.clipPath === "inset(50%)") continue;
         looked++;
         const back = behind(element);
-        if (!back) continue;
         const fore = rgba(style.color);
-        if (fore[3] === 0) continue;
+        if (!back || fore[3] === 0) {
+          skipped++;
+          continue;
+        }
         const shown = over(fore, back);
         const [a, b] = [lum(shown), lum(back)];
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
         const size = parseFloat(style.fontSize);
         const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
         const need = large ? 3 : 4.5;
+        lowest = Math.min(lowest, ratio);
         if (ratio + 0.05 >= need) continue;
         const label = text.textContent.replace(/\s+/g, " ").trim().slice(0, 40);
         const where = `${element.tagName.toLowerCase()}.${String(element.className).split(" ").filter(Boolean).slice(0, 2).join(".")}`;
@@ -249,6 +267,10 @@ async function contrastIssues(page: Page, within: string | null) {
           });
       }
     }
+    if (!within)
+      console.log(
+        `SWEEP_CONTRAST_STATS looked=${looked} skipped=${skipped} lowest=${lowest.toFixed(2)}`,
+      );
     return [...found.values()].slice(0, 12);
   }, within);
 }
@@ -266,6 +288,10 @@ for (const route of routes) {
       console.log(`SWEEP|${info.project.name}|${route}|${line}`);
     };
     let current = "(load)";
+    page.on("console", (message) => {
+      if (message.text().startsWith("SWEEP_CONTRAST_STATS"))
+        console.log(`${message.text()}|${info.project.name}|${route}`);
+    });
     page.on("pageerror", (error) => {
       // WebKit reports requests cancelled by a navigation this way; nothing failed.
       if (/due to access control checks/.test(error.message)) return;
