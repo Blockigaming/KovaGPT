@@ -186,16 +186,19 @@ function NotificationsRoute() {
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <label className="relative flex-1">
               <span className="sr-only">Search notifications</span>
-              <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search notifications"
-                className=" w-full  border bg-background pl-10 pr-3"
+                className="h-10 w-full border bg-background pl-9 pr-3"
               />
             </label>
             <Select value={filter} onValueChange={(value) => setFilter(value as Filter)}>
-              <SelectTrigger aria-label="Filter notifications" className="sm:w-auto sm:min-w-40">
+              <SelectTrigger
+                aria-label="Filter notifications"
+                className="min-h-10 sm:w-auto sm:min-w-40"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
