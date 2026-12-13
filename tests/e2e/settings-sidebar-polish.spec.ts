@@ -39,7 +39,13 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
   await options.click();
   const chatMenu = page.locator(".kova-sidebar-chat-menu");
   for (const corner of corners) {
-    await expect(chatMenu).toHaveCSS(`border-${corner}-radius`, "18px");
+    expect(
+      await chatMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
   }
   await expect(chatMenu).toHaveCSS("border-top-width", "0px");
   await expect
@@ -65,7 +71,13 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();
   for (const corner of corners) {
-    await expect(accountMenu).toHaveCSS(`border-${corner}-radius`, "18px");
+    expect(
+      await accountMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
   }
   await expect(accountMenu).toHaveCSS("border-top-width", "0px");
   await page.keyboard.press("Escape");

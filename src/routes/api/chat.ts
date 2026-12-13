@@ -2868,7 +2868,6 @@ export const Route = createFileRoute("/api/chat")({
                   });
               }
               freeConnectorBudget?.startFinal(finalBody.messages);
-              providerCalls += 1;
               const hostedTool = selectedHostedTool;
               if (hostedTool) {
                 const { hostedChatCompletion } = await import("@/lib/ai/hosted-chat.server");
@@ -2879,6 +2878,7 @@ export const Route = createFileRoute("/api/chat")({
                   auth!.userId,
                   request.signal,
                   () => {
+                    providerCalls += 1;
                     estimatedToolCostUsd = hostedToolReserveUsd;
                   },
                 );
@@ -2888,7 +2888,8 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
-              } else
+              } else {
+                providerCalls += 1;
                 upstream = await chatCompletions(
                   finalBody,
                   {
@@ -2901,6 +2902,7 @@ export const Route = createFileRoute("/api/chat")({
                   },
                   hostedExecution,
                 );
+              }
             } catch (error) {
               const contextFailure = error instanceof ChatPreflightError;
               await finalizeGeneration({

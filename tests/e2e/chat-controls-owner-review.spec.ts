@@ -363,6 +363,114 @@ test("activity shows only populated sections and recorded browser sessions", asy
   }
 });
 
+test("tablet Activity keeps plugin search and dismissal inside the keyboard viewport", async ({
+  page,
+}) => {
+  const viewport = page.viewportSize()!;
+  test.skip(
+    viewport.width < 768 || viewport.width >= 1024 || viewport.height <= 500,
+    "Tablet Activity keyboard viewport",
+  );
+  await coreFixture(page, "dark");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const activity = page.getByRole("button", { name: "Activity", exact: true }).filter({
+    visible: true,
+  });
+  await activity.click();
+  const dialog = page.getByRole("dialog", { name: "Activity", exact: true });
+  await dialog.getByRole("button", { name: "Add source", exact: true }).click();
+  await dialog.getByRole("button", { name: "Connect plugins", exact: true }).click();
+  const search = dialog.getByRole("searchbox", { name: "Search plugins", exact: true });
+  await search.focus();
+  const visible = { height: 420, top: 40 };
+  await page.evaluate(({ height, top }) => {
+    const visual = window.visualViewport!;
+    Object.defineProperties(visual, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, value: top },
+    });
+    visual.dispatchEvent(new Event("resize"));
+    visual.dispatchEvent(new Event("scroll"));
+  }, visible);
+  await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
+  await expect(search).toBeFocused();
+  await expect(async () => {
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(visible.top + 16);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height - 16);
+    expect(
+      Math.abs(bounds.y + bounds.height / 2 - visible.top - visible.height / 2),
+    ).toBeLessThanOrEqual(2);
+    const searchBounds = (await search.boundingBox())!;
+    expect(searchBounds.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(searchBounds.y + searchBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  }).toPass();
+  await search.fill("Drive");
+  await expect(search).toHaveValue("Drive");
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await expect(async () => {
+    const bounds = (await close.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(visible.top);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height);
+  }).toPass();
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await expect(activity).toBeFocused();
+});
+
+test("tablet project dialog keeps its title and dismissal inside the keyboard viewport", async ({
+  page,
+}) => {
+  const viewport = page.viewportSize()!;
+  test.skip(
+    viewport.width < 768 || viewport.width >= 1024 || viewport.height <= 500,
+    "Tablet project keyboard viewport",
+  );
+  await coreFixture(page, "dark");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await revealSidebar(page);
+  await page.getByRole("button", { name: "Options for Composer review chat", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move to project", exact: true }).click();
+  const project = page.getByRole("menuitem", { name: "Review project", exact: true });
+  await project.scrollIntoViewIfNeeded();
+  await project.click();
+  const dialog = page.getByRole("dialog", { name: "Move to project", exact: true });
+  const title = dialog.getByRole("textbox", { name: "Chat title", exact: true });
+  await title.focus();
+  const visible = { height: 420, top: 40 };
+  await page.evaluate(({ height, top }) => {
+    const visual = window.visualViewport!;
+    Object.defineProperties(visual, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, value: top },
+    });
+    visual.dispatchEvent(new Event("resize"));
+    visual.dispatchEvent(new Event("scroll"));
+  }, visible);
+  await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
+  await expect(title).toBeFocused();
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await expect(async () => {
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(visible.top + 16);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height - 16);
+    expect(
+      Math.abs(bounds.y + bounds.height / 2 - visible.top - visible.height / 2),
+    ).toBeLessThanOrEqual(2);
+    for (const control of [title, close]) {
+      const controlBounds = (await control.boundingBox())!;
+      expect(controlBounds.y).toBeGreaterThanOrEqual(bounds.y);
+      expect(controlBounds.y + controlBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    }
+  }).toPass();
+  await title.fill("Tablet project title");
+  await expect(title).toHaveValue("Tablet project title");
+  await close.click();
+  await expect(dialog).toBeHidden();
+});
+
 test("Activity marks the running chat step blue and clears it when the stream ends", async ({
   page,
 }) => {

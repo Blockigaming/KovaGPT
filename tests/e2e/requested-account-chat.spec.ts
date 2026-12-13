@@ -203,10 +203,9 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
     "aria-expanded",
     "true",
   );
-  await expect(activity.getByRole("button", { name: "Inputs", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  const inputs = activity.getByRole("region", { name: "Inputs", exact: true });
+  const inputsToggle = inputs.getByRole("button", { name: "Inputs", exact: true });
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "true");
   for (const name of ["Sources", "Progress"]) {
     await expect(activity.getByRole("button", { name, exact: true })).toHaveCount(0);
     await expect(activity.getByRole("region", { name, exact: true })).toHaveCount(0);
@@ -216,9 +215,17 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
     await expect(action).toBeVisible();
     await expect(action).toBeEnabled();
   }
-  const inputs = activity.getByRole("region", { name: "Inputs", exact: true });
+  await expect(inputs).toContainText("Actual-input.txt");
   const row = inputs.getByRole("button", { name: /Actual-input\.txt/ });
+  await inputsToggle.click();
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(row).toBeHidden();
+  await inputsToggle.click();
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "true");
   await expect(row).toBeVisible();
+  await expect(activity.getByRole("region", { name: "Outputs", exact: true })).not.toContainText(
+    "Actual-input.txt",
+  );
   await expect(row).toHaveCSS("border-radius", "12px");
   const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
   await expect(row).toHaveCSS("min-height", coarse ? "44px" : "32px");

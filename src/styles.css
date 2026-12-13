@@ -1643,6 +1643,30 @@ body {
   }
 }
 
+/* Tablet text-entry dialogs also follow the keyboard viewport. Preserve their
+   existing widths and leave docked/full-height workspaces in charge of their bounds. */
+@media (768px <= width < 1024px) and (height > 500px) {
+  :root[data-kova-keyboard]
+    body
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"]
+    )[data-kova-dialog-surface]:not(
+      .kova-settings-dialog,
+      .spec400-expanded-input,
+      .spec400-context-drawer,
+      .spec400-library-inspector,
+      .kova-sources-inspector,
+      .kova-result-dialog
+    ) {
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
+  }
+}
+
 /* Portaled compact overlays follow the visible viewport while typing. */
 @media (width < 1024px) {
   :root[data-kova-keyboard] [data-slot="command-palette-overlay"] {

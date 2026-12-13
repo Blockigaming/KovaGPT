@@ -60,6 +60,8 @@ const mocks = {
     "getGenerationTokenHeadroom",
     "hashGuestIp",
   ],
+  "@/lib/ai/openai-admission-runtime.server": ["consumeOpenAiApplicationAdmission"],
+  "@/lib/ai/openai-service-runtime.server": ["openAiServices"],
   "@/lib/pricing/developer-billing.server": ["meterProviderRequest"],
   "@/lib/runtime-env.server": ["runtimeEnv"],
   "@/lib/distributed-rate-limit.server": ["consumeApplicationRateLimit"],
@@ -78,9 +80,14 @@ const output = await build({
     {
       name: "external-authority-fixtures",
       setup(b) {
-        b.onResolve({ filter: /.*/ }, (args) =>
-          args.path in mocks ? { path: args.path, namespace: "authority-fixture" } : undefined,
-        );
+        b.onResolve({ filter: /.*/ }, (args) => {
+          const path =
+            args.importer.endsWith("/hosted-chat.server.ts") &&
+            /^\.\/openai-(admission-runtime|service-runtime)\.server$/.test(args.path)
+              ? `@/lib/ai/${args.path.slice(2)}`
+              : args.path;
+          return path in mocks ? { path, namespace: "authority-fixture" } : undefined;
+        });
         b.onLoad({ filter: /.*/, namespace: "authority-fixture" }, ({ path }) => ({
           contents: mocks[path]
             .map(
@@ -105,6 +112,7 @@ function fixture({
   connectedModel = null,
   connectedMode = "instant",
   hostedFreeMode = null,
+  hostedToolScenario = null,
   finalizeGate = null,
 } = {}) {
   const ownerId = acceptance?.plan.ownerId ?? "owner-a";
@@ -113,6 +121,7 @@ function fixture({
     hostedBodies = [],
     acquisitions = [],
     finalizations = [],
+    hostedToolCalls = [],
     logs = [];
   let controller,
     activeReviews = 0,
@@ -130,6 +139,7 @@ function fixture({
     KOVA_GENERATION_DISABLED: String(disabled),
     KOVA_GENERATION_ACCEPTANCE_ENABLED: acceptance ? "true" : undefined,
     KOVA_HOSTED_INFERENCE_ENABLED: connectedModel || hostedFreeMode ? "true" : undefined,
+    KOVA_OPENAI_SERVICES_ENABLED: hostedToolScenario ? "true" : undefined,
     OPENROUTER_API_KEY: connectedModel ? "synthetic-hosted-test-key-only" : undefined,
     ...(connectedModel
       ? {
@@ -232,6 +242,20 @@ function fixture({
       hashGuestIp: () => {
         throw Error("Unexpected guest");
       },
+    },
+    "@/lib/ai/openai-admission-runtime.server": {
+      consumeOpenAiApplicationAdmission: async () => {
+        hostedToolCalls.push("admission");
+        return { allowed: hostedToolScenario !== "admission-denied", status: "limited" };
+      },
+    },
+    "@/lib/ai/openai-service-runtime.server": {
+      openAiServices: () => ({
+        searchFiles: async () => {
+          hostedToolCalls.push("provider");
+          throw new Error("fixture provider unavailable after dispatch");
+        },
+      }),
     },
     "@/lib/pricing/developer-billing.server": { meterProviderRequest: ({ send }) => send() },
     "@/lib/runtime-env.server": { runtimeEnv: (name) => env[name] },
@@ -406,8 +430,27 @@ function fixture({
     body: JSON.stringify({
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
+      ...(hostedToolScenario ? { clientTool: "file_analysis" } : {}),
       chatId,
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        {
+          role: "user",
+          content: prompt,
+          ...(hostedToolScenario
+            ? {
+                attachments: [
+                  {
+                    kind: "text_file",
+                    name: "fixture.txt",
+                    content: "The fixture total is 6.",
+                    fileType: "text/plain",
+                    pasted: true,
+                  },
+                ],
+              }
+            : {}),
+        },
+      ],
     }),
   });
   return {
@@ -433,6 +476,7 @@ function fixture({
     },
     acquisitions,
     finalizations,
+    hostedToolCalls,
     logs,
     requestAbort,
     get cancelled() {
@@ -506,14 +550,15 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
 
 test("production-style Free routing sends the verified foundation and Kova identity", async () => {
   for (const [hostedFreeMode, effort, label] of [
-    ["instant", "low", "Argon 4.6 mini"],
-    ["thinking", "medium", "Argon 4.5"],
+    ["instant", "none", "Kova Argon 4.6"],
+    ["thinking", "low", "Kova Argon 4.6"],
   ]) {
     const f = fixture({ hostedFreeMode });
     const response = await f.post();
     assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
     assert.match(await response.text(), /Reviewed answer/);
     assert.equal(f.hostedBodies.length, 1);
+    assert.equal(f.hostedBodies[0].model, "gpt-6-luna");
     assert.deepEqual(f.hostedBodies[0].reasoning, { effort });
     assert.ok(f.hostedBodies[0].instructions.includes(`You are ${label},`));
     assert.ok(
@@ -523,6 +568,32 @@ test("production-style Free routing sends the verified foundation and Kova ident
     );
   }
 });
+
+for (const scenario of ["invalid-question", "admission-denied", "provider-failed"]) {
+  test(`hosted tool settlement distinguishes ${scenario} from provider work`, async () => {
+    const f = fixture({
+      hostedToolScenario: scenario,
+      prompt: scenario === "invalid-question" ? "x".repeat(16001) : "Find the total.",
+      tokenLimit: 100_000,
+    });
+    const response = await f.post();
+    assert.ok(response.status >= 400, await response.text());
+    assert.equal(f.acquisitions.length, 1);
+    assert.equal(f.finalizations.length, 1);
+    const settled = f.finalizations[0];
+    const dispatched = scenario === "provider-failed";
+    assert.equal(
+      f.hostedToolCalls.filter((call) => call === "provider").length,
+      dispatched ? 1 : 0,
+    );
+    assert.equal(settled.outputTokens, 0);
+    assert.equal(settled.estimatedToolCostUsd ?? 0, dispatched ? 0.01 : 0);
+    if (dispatched) assert.ok(settled.inputTokens > 0);
+    else assert.equal(settled.inputTokens, 0);
+    if (scenario === "invalid-question") assert.deepEqual(f.hostedToolCalls, []);
+    if (scenario === "admission-denied") assert.deepEqual(f.hostedToolCalls, ["admission"]);
+  });
+}
 
 test("application route → actual repaired adapter → incremental client completion", async () => {
   const f = fixture();
