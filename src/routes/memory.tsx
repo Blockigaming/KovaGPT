@@ -411,7 +411,7 @@ function MemoryPage() {
                       </p>
                     )}
                   </div>
-                  <div className="col-start-2 flex min-w-0 flex-wrap gap-1 sm:col-start-auto sm:max-w-64 sm:justify-end">
+                  <div className="col-start-2 flex min-w-0 flex-wrap gap-1 sm:col-start-auto sm:max-w-72 sm:justify-end">
                     <Button
                       variant="ghost"
                       size="sm"
