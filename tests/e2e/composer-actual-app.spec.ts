@@ -778,6 +778,59 @@ test("a reply in another chat shows a top-right notification and an unread dot",
     .locator(`[data-sonner-toast][data-x-position="${horizontal}"][data-y-position="top"]`)
     .filter({ hasText: "New reply" });
   await expect(notification).toContainText("Composer review chat");
+  const closeNotice = notification.getByRole("button", { name: "Close toast", exact: true });
+  await closeNotice.click({ trial: true });
+  if (horizontal === "center") {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const closeTarget = await closeNotice.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const target = getComputedStyle(button, "::after");
+      const pixels = (value: string) => Number.parseFloat(value) || 0;
+      const coarse = matchMedia("(pointer: coarse)").matches;
+      const top = box.top + pixels(style.borderTopWidth) + pixels(target.top);
+      const left = box.left + pixels(style.borderLeftWidth) + pixels(target.left);
+      const width = pixels(target.width);
+      const height = pixels(target.height);
+      const hitPoints = [
+        { x: box.x + box.width / 2, y: top + 1 },
+        { x: box.x + box.width / 2, y: top + height - 1 },
+        { x: left + 1, y: box.y + box.height / 2 },
+        { x: left + width - 1, y: box.y + box.height / 2 },
+      ];
+      return {
+        coarse,
+        top: coarse ? top : box.top,
+        left,
+        right: left + width,
+        viewportWidth: innerWidth,
+        width,
+        height,
+        receivesHits: hitPoints.every(({ x, y }) =>
+          button.contains(document.elementFromPoint(x, y)),
+        ),
+      };
+    });
+    expect(closeTarget.top).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
+    if (closeTarget.coarse) {
+      expect(closeTarget.width).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.height).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.left).toBeGreaterThanOrEqual(0);
+      expect(closeTarget.right).toBeLessThanOrEqual(closeTarget.viewportWidth);
+      expect(closeTarget.receivesHits).toBe(true);
+      await closeNotice.click({ trial: true, position: { x: 10, y: 30 } });
+    }
+    await header.getByRole("button", { name: "Open menu", exact: true }).click({ trial: true });
+    await header
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .click({ trial: true });
+  }
+  await page.screenshot({
+    path: test.info().outputPath("background-reply-header.png"),
+    animations: "disabled",
+  });
   const sidebar = await revealSidebar(page);
   const dot = originChat.getByTestId("chat-unread-dot");
   await expect(dot).toHaveCSS("background-color", "rgb(124, 196, 255)");
