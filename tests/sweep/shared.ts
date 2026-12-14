@@ -158,7 +158,15 @@ export async function openRoute(page: Page, route: string) {
     .catch(() => theme === "dark");
   if (deviceDark !== (theme === "dark")) {
     await page.emulateMedia({ colorScheme: theme });
-    response = await page.goto(route, { waitUntil: "domcontentloaded" });
+    // Firefox aborts a new navigation while the first load is still running.
+    await page.waitForLoadState("load").catch(() => {});
+    response = await page
+      .goto(route, { waitUntil: "domcontentloaded" })
+      .catch(async (error: Error) => {
+        if (!String(error.message).includes("NS_BINDING_ABORTED")) throw error;
+        await page.waitForLoadState("load").catch(() => {});
+        return page.goto(route, { waitUntil: "domcontentloaded" });
+      });
   }
   if (process.env.SWEEP_BASE)
     await page
