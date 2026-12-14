@@ -1,4 +1,4 @@
-import { AudioLines, Mail, Mic, PanelLeft, Plus } from "lucide-react";
+import { AudioLines, Folder, LibraryBig, Mail, Mic, PanelLeft, Plug, Plus } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -12,9 +12,30 @@ import {
 import { HomeChatFrame } from "@/components/HomeChatFrame";
 import { TemporaryChatIcon } from "./TemporaryChatIcon";
 
+function RecentWorkPlaceholder() {
+  return (
+    <section
+      className="spec400-recent-work kova-desktop-recent-work"
+      data-kova-recent-work-loading=""
+    >
+      <h2>Continue working</h2>
+      <ul>
+        {[0, 1, 2, 3].map((index) => (
+          <li key={index}>
+            <button type="button" disabled tabIndex={-1}>
+              <span className="h-3 w-3/4 rounded-full bg-muted-foreground/20" />
+              <span className="h-2 w-12 rounded-full bg-muted-foreground/20" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HomeChatPlaceholder() {
   return (
-    <HomeChatFrame heading="Welcome back!">
+    <HomeChatFrame heading="Welcome back!" recentWork={<RecentWorkPlaceholder />}>
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
@@ -46,6 +67,20 @@ function HomeChatPlaceholder() {
               </div>
             </div>
           </div>
+        </div>
+        <div className="kova-composer-tray kova-startup-resource-tray">
+          <span className="kova-composer-tray-action">
+            <Folder />
+            <span>Choose project</span>
+          </span>
+          <span className="kova-composer-tray-action">
+            <LibraryBig />
+            <span>Files</span>
+          </span>
+          <span className="kova-composer-tray-action">
+            <Plug />
+            <span>Plugins</span>
+          </span>
         </div>
       </div>
     </HomeChatFrame>
