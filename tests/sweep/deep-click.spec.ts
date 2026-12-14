@@ -417,6 +417,17 @@ for (const route of routes) {
         '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';
       let faint = await contrastIssues(page, overlays);
       if (faint.length) {
+        // Reduced motion keeps 0.01ms transitions, which end on the next frame; slow CI
+        // frames can hold the old colour, so wait for running transitions first.
+        await page
+          .waitForFunction(
+            () => document.getAnimations().every((a) => a.playState !== "running"),
+            null,
+            {
+              timeout: 4_000,
+            },
+          )
+          .catch(() => {});
         await page.waitForTimeout(800);
         const still = new Set(
           (await contrastIssues(page, overlays)).map((issue) =>
