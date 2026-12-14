@@ -132,6 +132,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`Settings menus keep response and workspace preferences in ${theme}`, async ({
     page,
   }, info) => {
+    // Exercise seven menus, keyboard navigation and persistence across a full reload.
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
