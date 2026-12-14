@@ -1,14 +1,13 @@
 [
   {
-    "scope": "workspace",
+    "scope": "public",
     "shard": 0,
     "shards": 1,
-    "engine": "webkit",
-    "theme": "light",
-    "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=10",
-    "label": "diag responses ipad light x10 frame-wait",
-    "devices": "iPad Pro 11,iPad Pro 11 landscape",
-    "size": "device",
-    "only": "/?settings=responses"
+    "engine": "firefox",
+    "theme": "dark",
+    "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=20",
+    "label": "diag ad-tools-dpa firefox dark 1366 x20",
+    "size": "1366",
+    "only": "/policies/ad-tools-dpa"
   }
 ]
