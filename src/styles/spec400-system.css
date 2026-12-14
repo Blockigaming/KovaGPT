@@ -175,10 +175,21 @@ body .kova-assistant .kova-user-message {
   border-radius: var(--kova-radius-message);
 }
 body .kova-assistant .kova-desktop-topbar {
-  height: 64px !important;
-  min-height: 64px !important;
+  height: var(--kova-desktop-chat-header-height, 56px) !important;
+  min-height: var(--kova-desktop-chat-header-height, 56px) !important;
+  flex-basis: var(--kova-desktop-chat-header-height, 56px);
   border-bottom: 0 !important;
   z-index: 3;
+}
+@media (min-width: 1024px) {
+  body .kova-assistant {
+    --kova-desktop-chat-header-height: 56px;
+  }
+  body .kova-assistant :is(.kova-sidebar-header, .kova-rail-header) {
+    height: var(--kova-desktop-chat-header-height);
+    min-height: var(--kova-desktop-chat-header-height);
+    flex-shrink: 0;
+  }
 }
 body .kova-assistant .kova-desktop-topbar::after {
   position: absolute;
