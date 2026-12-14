@@ -959,7 +959,18 @@ test("a browser request without a URL keeps its address form within the chat", a
   await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
   await expect(browser.getByRole("status")).toHaveText("Synthetic provider unavailable");
   expect(opens).toBe(1);
-  await browser.getByRole("button", { name: "Close browser workspace" }).click();
+  expect(await page.getByText("Synthetic provider unavailable", { exact: true }).count()).toBe(1);
+  await browser.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(browser.getByText("Computer is idle", { exact: true })).toBeVisible();
+  expect(await page.getByText("Synthetic provider unavailable", { exact: true }).count()).toBe(0);
+  expect(opens).toBe(1);
+  await browser.getByRole("button", { name: "Click to wake", exact: true }).click();
+  await expect(browser.getByRole("status")).toHaveText("Synthetic provider unavailable");
+  expect(opens).toBe(2);
+  expect(await page.getByText("Synthetic provider unavailable", { exact: true }).count()).toBe(1);
+  const close = browser.getByRole("button", { name: "Close browser workspace" });
+  await expectReachable(close, 0, page.viewportSize()!.height);
+  await close.click();
   await expect(browser).toBeHidden();
 });
 
