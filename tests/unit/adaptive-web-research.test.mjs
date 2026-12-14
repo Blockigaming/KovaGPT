@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   isExplicitWebSearchRequest,
+  searchProviderTimeoutMs,
   shouldAutoResearch,
   webResearchPlan,
   webSearchOptOut,
@@ -15,6 +16,7 @@ test("automatic research recognizes public entities and changing information", (
     "iPhone 18",
     "Grand Theft Auto VI",
     "What is the latest Apple news?",
+    "latest apple news",
     "Who is the president of France?",
     "When will the next Switch launch?",
     "Compare the MacBook Pro and Surface Laptop",
@@ -66,6 +68,18 @@ test("the six server-authorized efforts scale real query paths and bounded sourc
   assert.equal(webResearchPlan("constructor", "GTA 6").limit, 4);
   assert.equal(webResearchPlan("ultra", "").queries.length, 0);
   assert.ok(webResearchPlan("ultra", "x".repeat(400)).queries.every((q) => q.length <= 300));
+});
+
+test("fresh news has a bounded longer deadline with provider completion headroom", () => {
+  const modes = ["instant", "thinking", "high", "extra_high", "max", "ultra"];
+  const deadlines = modes.map((mode) => webResearchPlan(mode, "latest apple news").timeoutMs);
+  assert.deepEqual(deadlines, [16_000, 18_000, 19_000, 19_000, 19_000, 19_000]);
+  assert.ok(deadlines.every((deadline) => deadline < 20_000));
+  assert.equal(searchProviderTimeoutMs(undefined, 18_000), 17_250);
+  assert.equal(searchProviderTimeoutMs("15000", 18_000), 15_000);
+  assert.equal(searchProviderTimeoutMs("60000", 18_000), 17_250);
+  assert.equal(searchProviderTimeoutMs(undefined), 15_000);
+  assert.equal(searchProviderTimeoutMs("invalid"), 15_000);
 });
 
 test("chat preserves authorized research depth and context boundaries", () => {

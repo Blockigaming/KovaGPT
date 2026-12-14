@@ -1430,6 +1430,7 @@ export const Route = createFileRoute("/api/chat")({
                     signal,
                     requestId,
                     researchMode: m.id,
+                    timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
                   });
                 };
                 const result = explicitWebSearch
