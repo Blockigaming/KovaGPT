@@ -123,6 +123,42 @@ export function readableTextColor(background, foreground) {
   return surface / 0.05 >= 1.05 / surface ? "#000000" : "#ffffff";
 }
 
+function contrast(first, second) {
+  const a = luminance(first) + 0.05;
+  const b = luminance(second) + 0.05;
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+function mix(color, target, amount) {
+  return `#${[1, 3, 5]
+    .map((offset) => {
+      const from = parseInt(color.slice(offset, offset + 2), 16);
+      const to = parseInt(target.slice(offset, offset + 2), 16);
+      return Math.round(from + (to - from) * amount)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+/**
+ * Keeps an accent's hue but darkens it on a light page (or lightens it on a
+ * dark one) until text in that color reads at 4.5:1, so a yellow accent does
+ * not leave highlighted words yellow on white.
+ */
+export function readableAccentText(accent, background) {
+  if (!/^#[0-9a-f]{6}$/i.test(accent) || !/^#[0-9a-f]{6}$/i.test(background)) return accent;
+  const target = luminance(background) > 0.18 ? "#000000" : "#ffffff";
+  for (let step = 0; step <= 20; step += 1) {
+    const color = mix(accent.toLowerCase(), target, step / 20);
+    if (contrast(color, background) >= 4.5) return color;
+  }
+  return target;
+}
+
+const LIGHT_PAGE_BACKGROUND = "#ffffff";
+const DARK_PAGE_BACKGROUND = "#191919";
+
 const textSurfaces = [
   ["background", "foreground"],
   ["background", "muted-foreground"],
@@ -141,6 +177,15 @@ function applyReadableColors(root, values) {
       root.style.setProperty(`--${token}`, values.interfaceColors[token]);
     else root.style.removeProperty(`--${token}`);
   }
+  if (values.interfaceAccent) {
+    // The accent is the button color in light and dark mode alike, so its text
+    // color comes from the accent itself. Reading the current theme's text
+    // color kept white text on a yellow accent after a switch to light mode.
+    root.style.setProperty(
+      "--primary-foreground",
+      readableTextColor(values.interfaceAccent, "#ffffff"),
+    );
+  }
   if (!computed || !(Object.keys(values.interfaceColors).length || values.interfaceAccent)) return;
 
   for (const [surface, foreground] of textSurfaces) {
@@ -151,6 +196,7 @@ function applyReadableColors(root, values) {
       !(surface === "primary" && values.interfaceAccent)
     )
       continue;
+    if (surface === "primary" && values.interfaceAccent) continue;
     const background = computed.getPropertyValue(`--${surface}`).trim();
     const color = computed.getPropertyValue(`--${foreground}`).trim();
     const readable = readableTextColor(background, color);
@@ -191,8 +237,19 @@ export function applyReadingPreferences(root, settings) {
       "--kova-message-accent-text",
       readableTextColor(values.interfaceAccent, "#ffffff"),
     );
+    const custom = values.interfaceColors.background;
+    root.style.setProperty(
+      "--kova-reading-accent-light",
+      readableAccentText(values.interfaceAccent, custom || LIGHT_PAGE_BACKGROUND),
+    );
+    root.style.setProperty(
+      "--kova-reading-accent-dark",
+      readableAccentText(values.interfaceAccent, custom || DARK_PAGE_BACKGROUND),
+    );
   } else {
     root.style.removeProperty("--kova-message-accent-text");
+    root.style.removeProperty("--kova-reading-accent-light");
+    root.style.removeProperty("--kova-reading-accent-dark");
   }
   applyReadableColors(root, values);
   root.style.setProperty("--kova-reading-size", `${values.readingSize}px`);

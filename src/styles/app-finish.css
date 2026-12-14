@@ -1584,12 +1584,15 @@
   color: var(--muted-foreground);
   font-size: 0.875rem;
 }
+/* A chosen accent is used as text on the page, so each mode gets a version
+   adjusted to read at 4.5:1 (set by applyReadingPreferences). */
 :root {
   --kova-default-reading-accent: #245eaf;
-  --kova-reading-accent: var(--kova-message-accent, var(--kova-default-reading-accent));
+  --kova-reading-accent: var(--kova-reading-accent-light, var(--kova-default-reading-accent));
 }
 :root.dark {
   --kova-default-reading-accent: #7cc4ff;
+  --kova-reading-accent: var(--kova-reading-accent-dark, var(--kova-default-reading-accent));
 }
 .prose-chat strong.kova-response-emphasis {
   color: var(--kova-reading-accent);
