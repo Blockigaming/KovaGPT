@@ -56,8 +56,11 @@ test("Work remounts private planning and execution controls under the current ac
 
 test("the floating Work launcher stays out of all chats while account history controls remain", async () => {
   const module = loadUiModule("src/components/ChatWorkspaceControls.tsx", {
-    react: { lazy: (load) => ({ load }), Suspense: "Suspense" },
+    react: { Suspense: "Suspense" },
     "@tanstack/react-router": { Link: "Link" },
+    "@/lib/optional-lazy.mjs": {
+      optionalLazy: (load) => ({ load: async () => ({ default: await load() }) }),
+    },
     "@/components/ChatHistorySync": { ChatHistorySyncStatus: "HistoryStatus" },
     "@/components/ChatWorkControl": { ChatWorkControl: "ChatWorkControl" },
   });

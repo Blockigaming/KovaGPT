@@ -3,14 +3,16 @@ import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
-const WorkSyncRuntime = lazy(() =>
-  import("@/components/WorkSyncStatus").then((module) => ({ default: module.WorkSyncRuntime })),
+import { optionalLazy } from "@/lib/optional-lazy.mjs";
+// Background parts on every page: if one's file fails to load, the page carries on without it.
+const WorkSyncRuntime = optionalLazy(() =>
+  import("@/components/WorkSyncStatus").then((module) => module.WorkSyncRuntime),
 );
-const PwaRuntime = lazy(() =>
-  import("@/components/PwaRuntime").then((module) => ({ default: module.PwaRuntime })),
+const PwaRuntime = optionalLazy(() =>
+  import("@/components/PwaRuntime").then((module) => module.PwaRuntime),
 );
-const ChatHistoryRuntime = lazy(() =>
-  import("./ChatHistorySync").then((m) => ({ default: m.ChatHistorySyncRuntime })),
+const ChatHistoryRuntime = optionalLazy(() =>
+  import("./ChatHistorySync").then((module) => module.ChatHistorySyncRuntime),
 );
 
 const DeveloperConsole = import.meta.env.DEV

@@ -1,10 +1,9 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Conversation } from "@/lib/chat-store";
-const HistoryStatus = lazy(() =>
-  import("@/components/ChatHistorySync").then((module) => ({
-    default: module.ChatHistorySyncStatus,
-  })),
+import { optionalLazy } from "@/lib/optional-lazy.mjs";
+const HistoryStatus = optionalLazy(() =>
+  import("@/components/ChatHistorySync").then((module) => module.ChatHistorySyncStatus),
 );
 export function ChatWorkspaceControls({
   ownerId,
