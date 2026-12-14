@@ -127,6 +127,19 @@ export async function preparePage(page: Page, context: BrowserContext) {
         : route.abort("blockedbyclient");
     });
   }
+  // diag: print the cause of React's recovered render errors.
+  await page.addInitScript(() => {
+    window.addEventListener("error", (event) => {
+      const error = event.error as (Error & { cause?: unknown }) | undefined;
+      const cause = error?.cause as Error | undefined;
+      console.log(
+        `SWEEP_ERRCAUSE|${error?.message}|${cause?.name}: ${cause?.message}|${cause?.stack?.split("\n").slice(0, 6).join(" <- ")}`,
+      );
+    });
+  });
+  page.on("console", (message) => {
+    if (message.text().startsWith("SWEEP_ERRCAUSE")) console.log(message.text());
+  });
   // A page script added after the fixture's own page scripts runs after them, so these choices
   // win. (A context script has no set order against page scripts and could be overwritten.)
   if (themeMode === "system" || Object.keys(appearance).length)

@@ -4,13 +4,13 @@ name: Temporary UI sweep runner
 # It is never merged and the branch is deleted when the sweep work ends.
 on:
   push:
-    branches: [claude/kova-sweep-runner]
+    branches: [claude/kova-repro-runner]
 
 permissions:
   contents: read
 
 concurrency:
-  group: kova-sweep-runner-${{ github.sha }}
+  group: kova-repro-runner-${{ github.sha }}
   cancel-in-progress: true
 
 env:
