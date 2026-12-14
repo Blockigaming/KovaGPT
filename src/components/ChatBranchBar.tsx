@@ -62,8 +62,29 @@ export function ChatBranchBar({
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const hasBranchChoices = branches.length > 1;
-  if (!hasBranchChoices) return null;
+  // An ordinary conversation has no branch to switch to. Loading its inventory
+  // must not briefly introduce an "Original" button, and a root-only inventory
+  // should not leave a nonfunctional branch picker on the transcript.
+  if (branches.length < 2) {
+    if (!error) return null;
+    return (
+      <div className="mx-auto flex w-full max-w-[48rem] items-center gap-2 px-3 pt-2 lg:px-0">
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+        {onRetry && (
+          <Button
+            variant="link"
+            type="button"
+            onClick={onRetry}
+            className="text-xs font-medium underline hover:text-foreground"
+          >
+            Retry
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const label =
     activeBranch && activeBranch.label !== "Original"
