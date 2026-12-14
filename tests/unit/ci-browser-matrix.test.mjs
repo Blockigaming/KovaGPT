@@ -13,8 +13,13 @@ test("each browser group runs on a fresh runner without reducing coverage", () =
   assert.match(browser, /browser:\n(?:    if: [^\n]+\n)?    name: \$\{\{ matrix\.check_name \}\}/);
   assert.match(browser, /needs: \[verify, public-surface\]/);
   assert.match(browser, /fail-fast: false/);
-  assert.ok(
-    browser.includes("timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 60 || 45 }}"),
+  assert.match(
+    browser,
+    /^    timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone'\)\) && 105 \|\| 90 \}\}$/m,
+  );
+  assert.match(
+    browser,
+    /^        timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone'\)\) && 60 \|\| 45 \}\}$/m,
   );
 
   const phones = [
