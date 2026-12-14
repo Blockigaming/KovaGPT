@@ -1,7 +1,7 @@
-name: Temporary UI sweep runner
+name: Temporary live read-only check
 
-# Verification-only workflow that lives on the claude/kova-sweep-runner branch.
-# It is never merged and the branch is deleted when the sweep work ends.
+# Verification-only workflow on the scratch claude/kova-repro-runner branch.
+# It only reads public kovagpt.com endpoints. Never merged; branch is deleted afterwards.
 on:
   push:
     branches: [claude/kova-repro-runner]
@@ -9,195 +9,21 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: kova-repro-runner-${{ github.sha }}
-  cancel-in-progress: true
-
-env:
-  GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: safe.directory
-  GIT_CONFIG_VALUE_0: ${{ github.workspace }}
-
 jobs:
-  build:
+  live-version:
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble
-    timeout-minutes: 40
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
-      matrix2: ${{ steps.matrix.outputs.matrix2 }}
-    env:
-      HOME: /root
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - id: matrix
-        # GitHub allows 256 jobs per matrix, so the list is split across two sweep jobs.
+      - name: Read the live build and health
+        shell: bash
         run: |
-          echo "matrix=$(node -e 'process.stdout.write(JSON.stringify(require("./tests/sweep/matrix.json").slice(0, 250)))')" >> "$GITHUB_OUTPUT"
-          echo "matrix2=$(node -e 'const m = require("./tests/sweep/matrix.json").slice(250); process.stdout.write(JSON.stringify(m.length ? m : [{ label: "none", skip: true }]))')" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build:azure
-      - run: tar -czf dist.tgz dist .nitro
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: sweep-dist
-          path: dist.tgz
-          retention-days: 1
-
-  sweep:
-    needs: build
-    name: ${{ matrix.label || format('{0} {1} {2}', matrix.scope, matrix.engine, matrix.size) }} shard ${{ matrix.shard }}
-    runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble
-    timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 16
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.matrix) }}
-    env:
-      HOME: /root
-      SWEEP_SCOPE: ${{ matrix.scope }}
-      SWEEP_ENGINE: ${{ matrix.engine }}
-      SWEEP_SIZES: ${{ matrix.size }}
-      SWEEP_SHARD: ${{ matrix.shard }}
-      SWEEP_SHARDS: ${{ matrix.shards }}
-      SWEEP_ONLY: ${{ matrix.only || '' }}
-      SWEEP_TIER: ${{ matrix.tier || 'plus' }}
-      SWEEP_THEME: ${{ matrix.theme || 'dark' }}
-      SWEEP_STATE: ${{ matrix.state || 'default' }}
-      SWEEP_DEVICES: ${{ matrix.devices || '' }}
-      SWEEP_MOTION: ${{ matrix.motion || 'reduce' }}
-      SWEEP_FORCED: ${{ matrix.forced || 'none' }}
-      SWEEP_BASE: ${{ matrix.base || '' }}
-      SWEEP_MODE: ${{ matrix.mode || '' }}
-      SWEEP_CONTRAST: ${{ matrix.contrast || 'no-preference' }}
-      SWEEP_APPEARANCE: ${{ matrix.appearance || '' }}
-      SWEEP_LOCALES: es,fr,de,pt,ja,ko,ar
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: sweep-dist
-      - run: tar -xzf dist.tgz
-      - run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
-      - run: ${{ matrix.command || format('npx --no-install playwright test --config=playwright.sweep.config.ts {0}', matrix.spec || 'tests/sweep/deep-click.spec.ts') }}
-
-  sweep2:
-    needs: build
-    name: ${{ matrix.label || format('{0} {1} {2}', matrix.scope, matrix.engine, matrix.size) }} shard ${{ matrix.shard }}
-    runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble
-    timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 16
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.matrix2) }}
-    env:
-      HOME: /root
-      SWEEP_SCOPE: ${{ matrix.scope }}
-      SWEEP_ENGINE: ${{ matrix.engine }}
-      SWEEP_SIZES: ${{ matrix.size }}
-      SWEEP_SHARD: ${{ matrix.shard }}
-      SWEEP_SHARDS: ${{ matrix.shards }}
-      SWEEP_ONLY: ${{ matrix.only || '' }}
-      SWEEP_TIER: ${{ matrix.tier || 'plus' }}
-      SWEEP_THEME: ${{ matrix.theme || 'dark' }}
-      SWEEP_STATE: ${{ matrix.state || 'default' }}
-      SWEEP_DEVICES: ${{ matrix.devices || '' }}
-      SWEEP_MOTION: ${{ matrix.motion || 'reduce' }}
-      SWEEP_FORCED: ${{ matrix.forced || 'none' }}
-      SWEEP_BASE: ${{ matrix.base || '' }}
-      SWEEP_MODE: ${{ matrix.mode || '' }}
-      SWEEP_CONTRAST: ${{ matrix.contrast || 'no-preference' }}
-      SWEEP_APPEARANCE: ${{ matrix.appearance || '' }}
-      SWEEP_LOCALES: es,fr,de,pt,ja,ko,ar
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: sweep-dist
-      - run: tar -xzf dist.tgz
-      - run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
-      - run: ${{ matrix.command || format('npx --no-install playwright test --config=playwright.sweep.config.ts {0}', matrix.spec || 'tests/sweep/deep-click.spec.ts') }}
-  isolated-database:
-    # The isolated local PostgreSQL rehearsal can provide source evidence even
-    # when an unrelated unit test fails. A failed verify job still blocks merge.
-    # A superseded, cancelled run must not queue another rehearsal.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run release:db:isolated
-      - name: Rehearse upgrade from captured production history
-        run: npm run release:db:upgrade -- --capture-scheduled-candidate --capture-acl-detail
-      - name: Verify current source rejects the historical proposal
-        # This dry-run test writes no synthetic database receipts. The full
-        # historical fixture suite already runs in verify's unit-test step.
-        run: node --test --test-name-pattern='current forward migrations cannot enter the immutable historical execution proposal' tests/unit/upgrade-database-canonical-history.test.mjs
-      - name: Check historical proposal compatibility
-        id: canonical_history
-        # The proposal pins an older migration inventory. Its expected rejection
-        # must not prevent current-source schema checks or authorize newer SQL.
-        run: |
-          node --input-type=module <<'NODE'
-          import { appendFileSync } from "node:fs";
-          import { rehearseUpgrade } from "./scripts/release/upgrade-database.mjs";
-          let compatible = false;
-          try {
-            rehearseUpgrade({ canonicalHistory: true, currentHistory: true, dryRun: true });
-            compatible = true;
-          } catch (error) {
-            if (error.message !== "upgrade_canonical_history_pending_mismatch") throw error;
-            console.log("Historical SQL proposal remains rejected for this migration inventory; no proposal SQL executed.");
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, `compatible=${compatible}\n`);
-          NODE
-      - name: Rehearse proposed canonical history sequence
-        if: steps.canonical_history.outputs.compatible == 'true'
-        run: node scripts/release/upgrade-database.mjs --canonical-history
-      - name: Compare scheduled history-only hypothesis in isolated database
-        if: steps.canonical_history.outputs.compatible == 'true'
-        run: node scripts/release/upgrade-database.mjs --canonical-history --scheduled-record-only-hypothesis
-      - name: Compare first remote scheduled-body omission in isolated database
-        if: steps.canonical_history.outputs.compatible == 'true'
-        run: node scripts/release/upgrade-database.mjs --canonical-history --scheduled-record-only-hypothesis --omit-first-remote-scheduled-body
-      - run: npm run release:schema && git diff --exit-code -- database-contract.json
-      - name: Upload upgrade rehearsal evidence
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: database-upgrade-evidence
-          path: artifacts/release/upgrade-*
-          if-no-files-found: ignore
+          set -u
+          for path in /api/version /api/health /api/livez; do
+            echo "== $path"
+            curl -sS -m 20 -D - "https://kovagpt.com$path" -o body.txt | grep -iE '^(HTTP|x-kova-build|cf-ray|server)' || true
+            head -c 400 body.txt; echo
+          done
+          for path in / /pricing /login /chatgpt-alternative; do
+            code=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "https://kovagpt.com$path")
+            echo "page $path -> $code"
+          done
