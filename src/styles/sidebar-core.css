@@ -83,6 +83,12 @@
   align-items: center;
   gap: 0;
 }
+/* Keep the desktop search glyph centered in the same hit box as its hover.
+   Only the search button needs an explicit display; the two responsive
+   collapse buttons retain their existing visibility classes. */
+.kova-sidebar-header .kova-header-search {
+  display: inline-flex;
+}
 .kova-sidebar-header .kova-header-button {
   width: var(--sidebar-button-size);
   min-width: var(--sidebar-button-size);
@@ -620,7 +626,7 @@ button.kova-sidebar-scrim {
     width: var(--kova-sidebar-drawer-width);
     min-width: 0;
     max-width: calc(100vw - 24px);
-    border-radius: 0 24px 24px 0;
+    border-radius: 0;
   }
   .kova-sidebar[data-kova-core-sidebar][data-state="closed"] {
     --sidebar-motion: 200ms;

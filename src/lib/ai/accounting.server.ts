@@ -248,6 +248,7 @@ export async function finalizeGeneration(input: {
   cachedInputTokens?: number;
   outputTokens?: number;
   reasoningTokens?: number;
+  estimatedToolCostUsd?: number;
   latencyMs: number;
   toolCalls: number;
   error?: string;
@@ -257,6 +258,11 @@ export async function finalizeGeneration(input: {
     cachedInput: Math.max(0, input.cachedInputTokens ?? 0),
     output: Math.max(0, input.outputTokens ?? 0),
   };
+  // Retain the server-reserved non-token fee after a hosted tool is dispatched.
+  // This is a conservative budget charge, not an external invoice receipt.
+  const estimatedToolCostUsd = input.estimatedToolCostUsd ?? 0;
+  if (!Number.isFinite(estimatedToolCostUsd) || estimatedToolCostUsd < 0)
+    throw new Error("invalid_estimated_tool_cost");
   const { data, error } = await client().rpc("finalize_ai_generation", {
     p_event_id: input.eventId,
     p_status: input.status,
@@ -264,9 +270,12 @@ export async function finalizeGeneration(input: {
     p_cached: usage.cachedInput,
     p_output: usage.output,
     p_reasoning: Math.max(0, input.reasoningTokens ?? 0),
-    p_actual_cost: actualCostUsd(input.model, usage),
+    p_actual_cost: actualCostUsd(input.model, usage) + estimatedToolCostUsd,
     p_latency: Math.max(0, input.latencyMs),
-    p_tools: { calls: input.toolCalls },
+    p_tools: {
+      calls: input.toolCalls,
+      ...(estimatedToolCostUsd > 0 ? { estimated_tool_cost_usd: estimatedToolCostUsd } : {}),
+    },
     p_error: input.error ?? null,
   });
   if (error || data !== true) throw new Error("ai_accounting_finalize_failed");

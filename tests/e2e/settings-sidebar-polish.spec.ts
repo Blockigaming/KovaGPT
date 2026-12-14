@@ -3,7 +3,7 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("desktop sidebar stays square with centered controls and usable menus", async ({
+test("sidebar and rail stay square while menus remain rounded and usable", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
@@ -11,14 +11,15 @@ test("desktop sidebar stays square with centered controls and usable menus", asy
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = page.getByRole("navigation", { name: "Primary navigation", exact: true });
+  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
+  for (const corner of corners) {
+    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
   await expect(sidebar).toHaveCSS("background-color", "rgb(41, 41, 41)");
   await expect(sidebar.locator(".kova-sidebar-header")).toHaveCSS(
     "background-color",
     "rgb(41, 41, 41)",
   );
-  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
-    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
-  }
   const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
   const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
   await expect(search).toBeVisible();
@@ -63,6 +64,15 @@ test("desktop sidebar stays square with centered controls and usable menus", asy
   await expect(options).toHaveCSS("opacity", "1");
   await options.click();
   const chatMenu = page.locator(".kova-sidebar-chat-menu");
+  for (const corner of corners) {
+    expect(
+      await chatMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
+  }
   await expect(chatMenu).toHaveCSS("border-top-width", "0px");
   await expect
     .poll(async () => {
@@ -80,13 +90,21 @@ test("desktop sidebar stays square with centered controls and usable menus", asy
   await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const rail = page.getByRole("navigation", { name: "Collapsed navigation", exact: true });
   await expect(rail).toHaveCSS("background-color", "rgb(41, 41, 41)");
-  await expect(rail).toHaveCSS("border-top-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-bottom-left-radius", "0px");
-  await expect(rail).toHaveCSS("border-top-right-radius", "0px");
-  await expect(rail).toHaveCSS("border-bottom-right-radius", "0px");
+  for (const corner of corners) {
+    await expect(rail).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();
+  for (const corner of corners) {
+    expect(
+      await accountMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
+  }
   await expect(accountMenu).toHaveCSS("border-top-width", "0px");
   await page.keyboard.press("Escape");
   await rail.getByRole("button", { name: "Expand sidebar", exact: true }).click();
