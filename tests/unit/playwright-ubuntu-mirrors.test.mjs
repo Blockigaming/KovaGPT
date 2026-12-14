@@ -17,23 +17,50 @@ test("Playwright dependencies retain signed Ubuntu mirrors and bounded fallback"
   assert.doesNotMatch(helper, /--allow-unauthenticated|--force-yes|trusted=yes|--no-sandbox/);
 });
 
-test("browser release workflows use the version-matched Playwright container", () => {
+test("browser release workflows retain version-matched containers or verified native browsers", () => {
   const { devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
   const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
   const workflows = [
-    [".github/workflows/assistant-ui-browser.yml", 4],
-    [".github/workflows/ci.yml", 4],
-    [".github/workflows/interface-fit-audit.yml", 1],
+    [".github/workflows/assistant-ui-browser.yml", 3, 4],
+    [".github/workflows/ci.yml", 4, 4],
+    [".github/workflows/interface-fit-audit.yml", 1, 1],
   ];
-  for (const [path, expected] of workflows) {
+  for (const [path, expectedImages, expectedInstalls] of workflows) {
     const source = readFileSync(path, "utf8");
     const images = Array.from(source.matchAll(/^\s+image: (\S+)$/gm), ([, value]) => value);
     const calls = source.match(/bash scripts\/ci\/install-playwright-browsers\.sh/g) ?? [];
-    assert.deepEqual(images, Array(expected).fill(image), path);
-    assert.equal(calls.length, expected, path);
+    assert.deepEqual(images, Array(expectedImages).fill(image), path);
+    assert.equal(calls.length, expectedInstalls, path);
     assert.doesNotMatch(
       source,
       /install-playwright-with-mirror-fallback|playwright install --with-deps/,
     );
   }
+});
+
+test("native browser jobs avoid job-container pulls and verify real pinned engines", () => {
+  const shared = readFileSync(".github/workflows/ui-foundation-browser.yml", "utf8");
+  const assistant = readFileSync(".github/workflows/assistant-ui-browser.yml", "utf8");
+  const quality = assistant.slice(
+    assistant.indexOf("\n  quality:"),
+    assistant.indexOf("\n  core-regressions:"),
+  );
+  for (const job of [shared, quality]) {
+    assert.match(job, /runs-on: ubuntu-24\.04/);
+    assert.doesNotMatch(job, /^\s+container:|^\s+HOME: \/root/m);
+    assert.match(job, /npm ci --ignore-scripts --no-audit --no-fund/);
+    assert.match(job, /bash scripts\/ci\/install-playwright-browsers\.sh/);
+    assert.match(job, /node scripts\/ci\/assert-playwright-native-runtime\.mjs/);
+    assert.match(job, /persist-credentials: false/);
+    assert.doesNotMatch(job, /continue-on-error|--update-snapshots/);
+    assert.ok(
+      job.indexOf("node scripts/ci/assert-playwright-native-runtime.mjs") <
+        job.indexOf("npx --no-install playwright test"),
+    );
+  }
+  assert.match(shared, /browser: \[chromium, firefox, webkit\]/);
+  assert.match(
+    quality,
+    /project: \[desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700\]/,
+  );
 });
