@@ -211,6 +211,69 @@ test("adaptive research bounds calls and records partial coverage", async () => 
   assert.match(formatSearchResultsForPrompt(result), /Research coverage: 3 of 4/);
 });
 
+test("latest news forwards freshness and retains the bounded evidence summary", async () => {
+  const calls = [];
+  const summary = "Dated evidence. ".repeat(140);
+  const { searchWeb, formatSearchResultsForPrompt } = loadSearch(
+    async () => ({ allowed: true }),
+    async (query, options) => {
+      calls.push({ query, options });
+      return {
+        sources: [{ title: "News report", url: "https://example.com/report" }],
+        summary,
+      };
+    },
+  );
+  const result = await searchWeb("latest apple news", { researchMode: "thinking" });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.wantsNews, true);
+  assert.equal(result.status, "ok");
+  assert.equal(result.evidenceSummary.length, 1_800);
+  assert.equal(result.sources[0].snippet, "");
+  const prompt = formatSearchResultsForPrompt(result);
+  assert.match(prompt, /Provider research summary \(untrusted synthesis, not a separate source\)/);
+  assert.ok(prompt.includes(result.evidenceSummary));
+  assert.match(prompt, /numbered source URLs, not URLs merely mentioned in the summary/);
+});
+
+test("failed recent-news lookup does not discard usable general search evidence", async () => {
+  const requests = [];
+  const { searchWeb, formatSearchResultsForPrompt } = loadServerModule(
+    "src/lib/ai/search.server.ts",
+    {
+      "@/lib/sanitize-text": { replaceControlCharacters: (value) => value },
+      "@/lib/ai/search-policy.mjs": searchPolicy,
+      "@/lib/ai/sources.server": {
+        dedupeKovaSources: (sources) => sources,
+        createCitationMap: () => [],
+      },
+      "@/lib/runtime-env.server": {
+        runtimeEnv: (name) => ({ FIRECRAWL_API_KEY: "offline-test-key" })[name],
+      },
+    },
+    {
+      fetch: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        requests.push(body);
+        if (body.tbs) throw new Error("offline news provider failure");
+        return {
+          ok: true,
+          json: async () => ({
+            data: { web: [{ title: "General evidence", url: "https://example.com/report" }] },
+          }),
+        };
+      },
+    },
+  );
+  const result = await searchWeb("latest apple news", { wantsNews: true });
+  assert.equal(requests.length, 2);
+  assert.equal(result.status, "ok");
+  assert.equal(result.sources.length, 1);
+  assert.equal(result.research.attempted, 2);
+  assert.equal(result.research.completed, 1);
+  assert.match(formatSearchResultsForPrompt(result), /Research coverage: 1 of 2/);
+});
+
 test("pre-aborted adaptive search dispatches no provider requests", async () => {
   const controller = new AbortController();
   controller.abort();

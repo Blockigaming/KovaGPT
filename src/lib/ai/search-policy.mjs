@@ -2,6 +2,9 @@
 export const SEARCH_TRIGGER =
   /\b(today|tonight|yesterday|tomorrow|this (week|month|year)|last (week|month|year)|latest|recent|recently|news|currently|right now|now|price|prices|cost|stock|stocks|score|scores|weather|forecast|who won|who is winning|update|updates|breaking|release|released|launch|launched|version|trending|happening|live|election|results|availability|specifications|reviews|rumors|rumours|leaks|recall|outage|schedule|standings|regulations)\b/i;
 
+export const NEWS_TRIGGER =
+  /\b(news|breaking|today|tonight|yesterday|this (week|month)|latest|recent|recently|currently|right now|update|updates|happened|happening|trending|election|stock|stocks|price|prices|score|scores|weather|launch|launched|release|released|announced|war|attack|crisis|earnings|inflation|rates?)\b/i;
+
 const WEB_OPT_OUT =
   /\b(?:no (?:live |web |online )?(?:search|browsing)|offline only|use (?:only )?(?:your|existing) knowledge|(?:don't|don’t|do not|never|without)\s+(?:(?:use|using|run|running|perform|performing)\s+(?:the\s+|a\s+)?(?:live\s+)?(?:web|internet|online|external sources?)|(?:search|searching|browse|browsing|look up|looking up)))\b/i;
 const EXPLICIT_SEARCH =
@@ -101,8 +104,22 @@ export function webResearchPlan(mode, value) {
     queries,
     limit: profile.limit,
     perQueryLimit: Math.min(8, Math.ceil(profile.limit / Math.max(1, queries.length)) + 2),
-    timeoutMs: profile.timeoutMs,
+    timeoutMs: NEWS_TRIGGER.test(query)
+      ? Math.min(19_000, profile.timeoutMs + 8_000)
+      : profile.timeoutMs,
   };
+}
+
+/** Leave time for returning partial evidence before the outer preflight aborts. */
+export function searchProviderTimeoutMs(configured, stageTimeoutMs) {
+  const stageLimit = Number.isFinite(stageTimeoutMs)
+    ? Math.max(1, Math.min(60_000, Math.floor(stageTimeoutMs) - 750))
+    : undefined;
+  const configuredLimit = Number(configured || NaN);
+  const providerLimit = Number.isFinite(configuredLimit)
+    ? Math.min(Math.max(configuredLimit, 3_000), 60_000)
+    : (stageLimit ?? 15_000);
+  return Math.min(stageLimit ?? 60_000, providerLimit);
 }
 
 /** Keep provider diagnostics useful without logging prompts or raw error bodies. */

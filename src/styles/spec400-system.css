@@ -180,6 +180,15 @@ body .kova-assistant .kova-desktop-topbar {
   border-bottom: 0 !important;
   z-index: 3;
 }
+@media (min-width: 1024px) {
+  /* The expanded navigation header is 56px; the chat toolbar is 64px.
+     Align their content centers without moving the frozen toolbar frame,
+     transcript, composer, or the 64px collapsed navigation rail. */
+  body .kova-assistant .kova-chat-main[data-sidebar="open"] .spec400-chat-title {
+    position: relative;
+    top: -4px;
+  }
+}
 body .kova-assistant .kova-desktop-topbar::after {
   position: absolute;
   inset: 100% 0 auto;

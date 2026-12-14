@@ -6,7 +6,6 @@ import { useComposerPluginConnections } from "./ComposerPluginList";
 import { composerPluginConnection } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS, canReadConnection } from "@/integrations/connection-flows.mjs";
 import { MEMORY_SOURCES_CHANGED_EVENT } from "@/lib/memory-sources.mjs";
-import "./home-prompt-autocomplete.css";
 
 export default function HomePromptAutocomplete({
   owner,
@@ -51,7 +50,7 @@ export default function HomePromptAutocomplete({
         const body = await response.json();
         if (abort.signal.aborted || ticket !== request || !Array.isArray(body.memories)) return;
         const titles = body.memories
-          .slice(0, 40)
+          .slice(0, 80)
           .filter((item: { title?: unknown }) => typeof item?.title === "string")
           .map((item: { title: string }) => ({ title: item.title }));
         setMemory({ owner, titles });
@@ -89,7 +88,7 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  const visible = desktop && suggestions.length > 0 && dismissedDraft !== draft;
+  const visible = desktop && draft.length > 0 && dismissedDraft !== draft;
   const shown = visible ? suggestions.slice(0, fit) : [];
   useEffect(() => {
     if (dismissedDraft !== null && dismissedDraft !== draft) setDismissedDraft(null);
@@ -123,6 +122,7 @@ export default function HomePromptAutocomplete({
     };
   }, [visible]);
   const hasRows = shown.length > 0;
+  const showEmpty = visible && suggestions.length === 0 && fit > 0;
   useEffect(() => {
     const list = listRef.current;
     const input =
@@ -164,9 +164,10 @@ export default function HomePromptAutocomplete({
       id={listId}
       className="kova-home-autocomplete"
       aria-label="Prompt suggestions"
-      aria-hidden={!hasRows || undefined}
+      aria-hidden={(!hasRows && !showEmpty) || undefined}
       data-has-suggestions={hasRows || undefined}
     >
+      {showEmpty && <li className="kova-home-autocomplete-empty">No matching continuation yet.</li>}
       {shown.map((suggestion) => (
         <li key={suggestion}>
           <button
@@ -183,8 +184,8 @@ export default function HomePromptAutocomplete({
             }}
           >
             <span className="kova-home-autocomplete-label">
-              <span>{suggestion.slice(0, draft.trimEnd().length)}</span>
-              {suggestion.slice(draft.trimEnd().length)}
+              <span>{suggestion.slice(0, draft.length)}</span>
+              {suggestion.slice(draft.length)}
             </span>
             <CornerDownRight aria-hidden="true" />
           </button>

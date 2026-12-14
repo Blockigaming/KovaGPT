@@ -222,7 +222,8 @@ export function createSpeechHandler({
       const settings = await wait(config(auth, input));
       // Preserve the legacy handler configuration while allowing only the
       // existing server-owned catalog models for an explicit selection.
-      const modelId = liveSegment
+      const liveVoice = liveSegment || liveReply;
+      const modelId = liveVoice
         ? streamModelId
         : direct
           ? "eleven_flash_v2_5"
@@ -231,7 +232,7 @@ export function createSpeechHandler({
         settings.enabled !== true ||
         !settings.apiKey ||
         !/^[A-Za-z0-9_-]{1,128}$/u.test(settings.voiceId ?? "") ||
-        !(liveSegment ? STREAM_TTS_MODEL_IDS : TTS_MODEL_IDS).includes(modelId)
+        !(liveVoice ? STREAM_TTS_MODEL_IDS : TTS_MODEL_IDS).includes(modelId)
       )
         throw fail("speech_not_configured", 503);
       const saved = direct
@@ -458,6 +459,8 @@ export function createSpeechHandler({
       return new Response(body, {
         headers: {
           "Content-Type": pcm ? "audio/pcm; rate=24000" : "audio/mpeg",
+          "X-Kova-Speech-Provider": "elevenlabs",
+          "X-Kova-Speech-Model": modelId,
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Accel-Buffering": "no",

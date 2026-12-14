@@ -45,7 +45,7 @@ export function createOpenAiServices(input: {
 }): {
   search(
     query: string,
-    options?: ServiceOptions & { limit?: number; maxToolCalls?: number },
+    options?: ServiceOptions & { limit?: number; maxToolCalls?: number; wantsNews?: boolean },
   ): Promise<{
     sources: { url: string; title: string }[];
     summary: string;

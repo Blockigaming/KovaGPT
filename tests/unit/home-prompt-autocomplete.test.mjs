@@ -41,11 +41,32 @@ test("empty and sensitive drafts stay quiet and unconnected apps are not suggest
   assert.deepEqual(homePromptSuggestions("unrelated text", history), []);
 });
 
-test("longer drafts can keep a literal completion or extend a new topic", () => {
+test("literal completions and completed new topics preserve the typed draft", () => {
   assert.ok(homePromptSuggestions("Create a practice qu").includes("Create a practice quiz"));
-  const custom = "explain thermal inertia";
+  assert.deepEqual(homePromptSuggestions("explain thermal inertia"), []);
+  const custom = "explain thermal inertia.";
   const suggestions = homePromptSuggestions(custom);
-  assert.ok(suggestions.length > 0);
+  assert.equal(suggestions.length, 3);
   assert.ok(suggestions.every((suggestion) => suggestion.startsWith(custom + " ")));
   assert.deepEqual(homePromptSuggestions("explain my password"), []);
+});
+
+test("long drafts and matching final phrases preserve the entire draft verbatim", () => {
+  const draft = "Explain the background first, then how to rev";
+  assert.equal(homePromptSuggestions(draft, history)[0], draft + "iew a project");
+  const long = "Explain the requirements in detail. ".repeat(5) + "Then plan my project ";
+  assert.equal(
+    homePromptSuggestions(long, [], [{ title: "Plan my project milestones" }])[0],
+    long + "milestones",
+  );
+  assert.deepEqual(homePromptSuggestions(draft, []), []);
+  assert.deepEqual(homePromptSuggestions(long + " password", history), []);
+});
+
+test("completed safe drafts can continue without history; incomplete unmatched drafts stay quiet", () => {
+  const draft = "Compare these approaches.  ";
+  const suggestions = homePromptSuggestions(draft);
+  assert.equal(suggestions.length, 3);
+  assert.ok(suggestions.every((item) => item.startsWith(draft)));
+  assert.deepEqual(homePromptSuggestions("Compare these unrelated approaches"), []);
 });

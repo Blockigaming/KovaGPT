@@ -1508,6 +1508,7 @@ export const Route = createFileRoute("/api/chat")({
                     requestId,
                     onStart: !capture && !ingress.voice ? searchProgress?.start : undefined,
                     researchMode: m.id,
+                    timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
                   });
                 };
                 const pendingSearch = explicitWebSearch

@@ -26,6 +26,7 @@ on:
       - package.json
       - package-lock.json
       - scripts/ci/assert-playwright-native-runtime.mjs
+      - scripts/ci/install-playwright-browsers.sh
   workflow_dispatch:
 
 permissions:
@@ -44,9 +45,8 @@ jobs:
         browser: [chromium, firefox, webkit]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
-      options: --user 1001
+    # A stalled MCR image pull can consume the whole job before checkout.
+    # The fresh Noble runner uses lockfile-pinned browsers and a real launch gate.
     defaults:
       run:
         shell: bash
@@ -73,8 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "${PLAYWRIGHT_BROWSERS_PATH:-}" = "/ms-playwright"
-          npx --no-install playwright install "${{ matrix.browser }}"
+          bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}"
           node scripts/ci/assert-playwright-native-runtime.mjs "${{ matrix.browser }}"
       - name: Exercise responsive layouts and real keyboard interactions
         # WebKit's large-page screenshots compete for memory and CPU at four workers.

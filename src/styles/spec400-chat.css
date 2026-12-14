@@ -2083,6 +2083,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   flex-direction: column;
   overflow: hidden;
   border-inline-end: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  border-radius: 0;
   background: var(--assistant-canvas, var(--background));
 }
 .kova-startup-sidebar .kova-sidebar-header {
@@ -2151,15 +2152,22 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-startup-shell .kova-startup-tray {
   display: none;
 }
-@media (min-width: 1024px) {
-  .kova-startup-shell .kova-empty-chat {
-    justify-content: center;
-    padding: 24px;
-  }
-}
 .kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
   display: flex;
   align-items: center;
+}
+.kova-home-composer-placeholder .kova-startup-resource-tray {
+  display: none;
+}
+/* Use the same desktop home frame and top-aligned writing inset as the
+   interactive composer. Keep phone and touch-first loading geometry intact. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
+    align-items: flex-start;
+  }
+  .kova-home-composer-placeholder .kova-startup-resource-tray {
+    display: flex;
+  }
 }
 @media (min-width: 1024px) {
   .kova-startup-sidebar,

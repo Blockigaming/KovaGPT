@@ -75,6 +75,42 @@ test("web search requires a completed search and keeps only actual safe citation
   assert.equal(result.sources.length, 1);
 });
 
+test("news research preserves caller policy and tool bounds with dated evidence", async () => {
+  const requests = [];
+  const signal = new AbortController().signal;
+  const callerPolicy = "Preserve Kova identity and the reviewed organization policy.";
+  const result = await createOpenAiServices({
+    client: {
+      responses: {
+        create: async (body, options) => {
+          requests.push({ body, options });
+          return completed([
+            {
+              type: "web_search_call",
+              status: "completed",
+              action: {
+                type: "search",
+                sources: [{ type: "url", url: "https://example.com/news" }],
+              },
+            },
+          ]);
+        },
+      },
+    },
+    model: "gpt-5.6-luna",
+    instructions: callerPolicy,
+  }).search("latest apple news", { wantsNews: true, maxToolCalls: 2, signal });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.signal, signal);
+  assert.equal(requests[0].body.tool_choice, "required");
+  assert.equal(requests[0].body.store, false);
+  assert.equal(requests[0].body.max_tool_calls, 2);
+  assert.ok(requests[0].body.instructions.startsWith(callerPolicy + "\n"));
+  assert.match(requests[0].body.instructions, /most recent relevant verified developments/);
+  assert.match(requests[0].body.instructions, /publication and event dates/);
+  assert.equal(result.sources[0].url, "https://example.com/news");
+});
+
 test("web search uses completed action sources when a short answer has no inline citations", async () => {
   const response = completed([
     {

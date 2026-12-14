@@ -22,9 +22,30 @@ import {
 import { HomeChatFrame } from "@/components/HomeChatFrame";
 import { TemporaryChatIcon } from "./TemporaryChatIcon";
 
+function RecentWorkPlaceholder() {
+  return (
+    <section
+      className="spec400-recent-work kova-desktop-recent-work"
+      data-kova-recent-work-loading=""
+    >
+      <h2>Continue working</h2>
+      <ul>
+        {[0, 1, 2, 3].map((index) => (
+          <li key={index}>
+            <button type="button" disabled tabIndex={-1}>
+              <span className="h-3 w-3/4 rounded-full bg-muted-foreground/20" />
+              <span className="h-2 w-12 rounded-full bg-muted-foreground/20" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HomeChatPlaceholder() {
   return (
-    <HomeChatFrame heading="Welcome back!">
+    <HomeChatFrame heading="Welcome back!" recentWork={<RecentWorkPlaceholder />}>
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
@@ -58,7 +79,7 @@ function HomeChatPlaceholder() {
             </div>
           </div>
         </div>
-        <div className="kova-composer-tray kova-startup-tray">
+        <div className="kova-composer-tray kova-startup-tray kova-startup-resource-tray">
           {[
             { Icon: Folder, label: "Choose project" },
             { Icon: LibraryBig, label: "Files" },
@@ -67,7 +88,7 @@ function HomeChatPlaceholder() {
           ].map(({ Icon, label }) => (
             <span key={label} className="kova-composer-tray-action">
               <Icon />
-              {label}
+              <span>{label}</span>
             </span>
           ))}
         </div>

@@ -71,6 +71,7 @@ test("explicit search requires a completed bounded search instead of an ordinary
 test("automatic research uses the authorized effort and bounded deadlines", () => {
   assert.match(chatRoute, /const researchPlan = webResearchPlan\(m\.id, lastText\);/u);
   assert.match(chatRoute, /researchMode: m\.id,/u);
+  assert.match(chatRoute, /timeoutMs: explicitWebSearch \? 20_000 : researchPlan\.timeoutMs,/u);
   assert.match(
     chatRoute,
     /preflight\.run\("web_search", search, \{\s*required: false,\s*timeoutMs: researchPlan\.timeoutMs,\s*\}\)/u,
