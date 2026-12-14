@@ -109,6 +109,9 @@ export const routes = only.length
   : allRoutes.filter((_, index) => index % shards === shard);
 
 export async function preparePage(page: Page, context: BrowserContext) {
+  // Firefox drops the context's colour scheme when the page switches process (KovaGPT sends
+  // Cross-Origin-Opener-Policy), so also set it on the page, which keeps it across loads.
+  await page.emulateMedia({ colorScheme: theme });
   if (scope === "workspace" && state === "signed-out") {
     await fixture(page, theme, false);
   } else if (scope === "workspace") {
