@@ -127,9 +127,10 @@ export async function preparePage(page: Page, context: BrowserContext) {
         : route.abort("blockedbyclient");
     });
   }
-  // Runs after the fixture's own scripts, so these choices win.
+  // A page script added after the fixture's own page scripts runs after them, so these choices
+  // win. (A context script has no set order against page scripts and could be overwritten.)
   if (themeMode === "system" || Object.keys(appearance).length)
-    await context.addInitScript(
+    await page.addInitScript(
       ({ owner, mode, patch }) => {
         localStorage.setItem("kova-theme-mode", mode);
         for (const key of [`nova-gpt-settings-v1:${owner}`, "nova-gpt-settings-v1:guest"]) {

@@ -141,6 +141,8 @@ for (const route of routes) {
             element.tabIndex >= 0 &&
             !(element as HTMLButtonElement).disabled &&
             element.getClientRects().length > 0 &&
+            // Firefox keeps boxes for the hidden contents of a closed details panel.
+            !element.closest("details:not([open]) > :not(summary)") &&
             getComputedStyle(element).visibility === "visible",
         );
         return {
