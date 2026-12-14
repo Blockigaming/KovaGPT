@@ -380,6 +380,20 @@ for (const route of routes) {
       // mid-check; only report what is still wrong once the page has settled.
       if (found.length) {
         await page.waitForTimeout(800);
+        // Radix keeps a menu parked above the page until its first measured frame; slow
+        // CI WebKit can delay that frame past the wait, so let two frames paint first.
+        await page.evaluate(
+          () =>
+            new Promise<void>((done) => {
+              const stop = setTimeout(done, 3000);
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  clearTimeout(stop);
+                  done();
+                }),
+              );
+            }),
+        );
         const again = new Set((await layoutIssues(page)).map((issue) => issue.kind));
         found = found.filter((issue) => again.has(issue.kind));
       }

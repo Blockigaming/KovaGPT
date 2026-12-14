@@ -1,34 +1,12 @@
 [
   {
-    "scope": "public",
-    "shard": 0,
-    "shards": 1,
-    "engine": "firefox",
-    "theme": "dark",
-    "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=10",
-    "label": "diag chatgpt-alternative firefox dark phones x10",
-    "size": "320,360,390",
-    "only": "/chatgpt-alternative"
-  },
-  {
-    "scope": "public",
-    "shard": 0,
-    "shards": 1,
-    "engine": "firefox",
-    "theme": "light",
-    "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=10",
-    "label": "diag chatgpt-alternative firefox light phones x10",
-    "size": "320,360,390",
-    "only": "/chatgpt-alternative"
-  },
-  {
     "scope": "workspace",
     "shard": 0,
     "shards": 1,
     "engine": "webkit",
     "theme": "light",
     "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=10",
-    "label": "diag responses ipad light x10",
+    "label": "diag responses ipad light x10 frame-wait",
     "devices": "iPad Pro 11,iPad Pro 11 landscape",
     "size": "device",
     "only": "/?settings=responses"
