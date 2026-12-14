@@ -2520,6 +2520,7 @@ export function ChatInput({
       />
       <HomeAutocompleteHost
         anchor={composerAnchorRef}
+        enabled={surface === "empty"}
         owner={isLoaded ? (user?.id ?? null) : null}
         draft={value}
         conversations={user ? savedConversations : []}
@@ -2533,6 +2534,7 @@ export function ChatInput({
         data-chat-image-context={attachmentContext}
         data-ui-reference="chatgpt-composer"
         data-has-draft={hasDraft ? "true" : "false"}
+        data-has-text={value.length > 0 ? "true" : "false"}
         data-long-draft={longDraft || undefined}
         data-focus-origin={composerFocusOrigin}
         onPointerDownCapture={() => setComposerFocusOrigin("pointer")}

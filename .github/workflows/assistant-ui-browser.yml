@@ -63,6 +63,8 @@ on:
       - package-lock.json
       - tsconfig.json
       - vite.config.ts
+      - scripts/ci/assert-playwright-native-runtime.mjs
+      - scripts/ci/install-playwright-browsers.sh
   workflow_dispatch:
 
 permissions:
@@ -255,15 +257,14 @@ jobs:
     name: Assistant quality (${{ matrix.project }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    # Avoid the unbounded job-container download before the first step.
+    # Keep the exact Chromium revision and all existing visual assertions.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         project: [desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700]
     env:
-      HOME: /root
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
     steps:
@@ -285,9 +286,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The Azure mirror stalled two runners before browser tests could run.
-          # Keep Ubuntu's signed archives and every browser/check unchanged.
           bash scripts/ci/install-playwright-browsers.sh chromium
+          node scripts/ci/assert-playwright-native-runtime.mjs chromium
       - name: Select existing strict quality tests and isolated preview
         run: |
           mkdir -p test-results/assistant-quality

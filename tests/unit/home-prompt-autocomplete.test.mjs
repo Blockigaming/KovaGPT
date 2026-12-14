@@ -40,3 +40,23 @@ test("empty and sensitive drafts stay quiet and unconnected apps are not suggest
   assert.deepEqual(homePromptSuggestions("Find my documents in OneDrive"), []);
   assert.deepEqual(homePromptSuggestions("unrelated text", history), []);
 });
+
+test("long drafts and matching final phrases preserve the entire draft verbatim", () => {
+  const draft = "Explain the background first, then how to rev";
+  assert.equal(homePromptSuggestions(draft, history)[0], draft + "iew a project");
+  const long = "Explain the requirements in detail. ".repeat(5) + "Then plan my project ";
+  assert.equal(
+    homePromptSuggestions(long, [], [{ title: "Plan my project milestones" }])[0],
+    long + "milestones",
+  );
+  assert.deepEqual(homePromptSuggestions(draft, []), []);
+  assert.deepEqual(homePromptSuggestions(long + " password", history), []);
+});
+
+test("completed safe drafts can continue without history; incomplete unmatched drafts stay quiet", () => {
+  const draft = "Compare these approaches.  ";
+  const suggestions = homePromptSuggestions(draft);
+  assert.equal(suggestions.length, 3);
+  assert.ok(suggestions.every((item) => item.startsWith(draft)));
+  assert.deepEqual(homePromptSuggestions("Compare these unrelated approaches"), []);
+});
