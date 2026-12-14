@@ -11,7 +11,8 @@ assert.equal(lock.packages["node_modules/@playwright/test"].version, "1.56.0");
 // The default per-user browser cache is valid on a fresh Ubuntu runner.
 // Do not select an arbitrary executable or bypass Playwright's browser registry.
 assert.ok(
-  !process.env.PLAYWRIGHT_BROWSERS_PATH || process.env.PLAYWRIGHT_BROWSERS_PATH === "/ms-playwright",
+  !process.env.PLAYWRIGHT_BROWSERS_PATH ||
+    process.env.PLAYWRIGHT_BROWSERS_PATH === "/ms-playwright",
 );
 
 const engines = { chromium, firefox, webkit };

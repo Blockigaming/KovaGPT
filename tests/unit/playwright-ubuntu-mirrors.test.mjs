@@ -41,11 +41,13 @@ test("browser release workflows retain version-matched containers or verified na
 test("native browser jobs avoid job-container pulls and verify real pinned engines", () => {
   const shared = readFileSync(".github/workflows/ui-foundation-browser.yml", "utf8");
   const assistant = readFileSync(".github/workflows/assistant-ui-browser.yml", "utf8");
+  const ratio = readFileSync(".github/workflows/interface-ratio-audit.yml", "utf8");
   const quality = assistant.slice(
     assistant.indexOf("\n  quality:"),
     assistant.indexOf("\n  core-regressions:"),
   );
-  for (const job of [shared, quality]) {
+  const mobileStates = ratio.slice(ratio.indexOf("\n  mobile-states:"));
+  for (const job of [shared, quality, mobileStates]) {
     assert.match(job, /runs-on: ubuntu-24\.04/);
     assert.doesNotMatch(job, /^\s+container:|^\s+HOME: \/root/m);
     assert.match(job, /npm ci --ignore-scripts --no-audit --no-fund/);
@@ -59,6 +61,13 @@ test("native browser jobs avoid job-container pulls and verify real pinned engin
     );
   }
   assert.match(shared, /browser: \[chromium, firefox, webkit\]/);
+  assert.match(mobileStates, /engine: \[webkit, firefox\]/);
+  assert.match(mobileStates, /timeout-minutes: 20/);
+  assert.match(
+    mobileStates,
+    /--project=phone-320 --project=phone-390 --project=landscape-844 --project=tablet-768/,
+  );
+  assert.doesNotMatch(mobileStates, /test "\$\{PLAYWRIGHT_BROWSERS_PATH:-\}"/);
   assert.match(
     quality,
     /project: \[desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700\]/,
