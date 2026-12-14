@@ -31,7 +31,11 @@ test("toast presentation uses one mobile-safe launch candidate configuration", a
   assert.match(source, /closeButton/);
   assert.match(
     source,
-    /mobileOffset=\{\{\s*top: "calc\(max\(16px, env\(safe-area-inset-top\)\) \+ var\(--kova-visible-top, 0px\)\)",\s*left: "max\(16px, env\(safe-area-inset-left\)\)"/,
+    /const mobileTopOffset =\s*"calc\(var\(--kova-header, 56px\) \+ var\(--safe-top, 0px\) \+ 24px \+ var\(--kova-visible-top, 0px\)\)"/,
+  );
+  assert.match(
+    source,
+    /mobileOffset=\{\{\s*top: mobileTopOffset,\s*left: "max\(24px, env\(safe-area-inset-left\)\)"/,
   );
   assert.match(source, /visibleToasts=\{4\}/);
 });
