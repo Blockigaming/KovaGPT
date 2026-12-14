@@ -1,4 +1,9 @@
 export const SEARCH_TRIGGER: RegExp;
+export const NEWS_TRIGGER: RegExp;
+export function searchProviderTimeoutMs(
+  configured: string | undefined,
+  stageTimeoutMs?: number,
+): number;
 export function webSearchOptOut(value: unknown): boolean;
 export function shouldAutoResearch(value: unknown, preference?: boolean): boolean;
 export function webResearchPlan(
