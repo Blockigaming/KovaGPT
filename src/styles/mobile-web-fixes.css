@@ -225,6 +225,11 @@
     max-width: calc(100vw - 2rem) !important;
     max-height: calc(100dvh - 2rem) !important;
   }
+  /* The composer menu has its own 16px total viewport inset. A narrower
+     wrapper would center itself but leave its wider child offset to the right. */
+  [data-radix-popper-content-wrapper]:has(> .spec400-attach-menu.kova-composer-full-menu) {
+    max-width: calc(100vw - 16px) !important;
+  }
   [data-radix-popper-content-wrapper]
     > :is(
       [data-slot="popover-content"],
@@ -257,20 +262,9 @@
   }
 }
 
-/* Notifications: borderless everywhere, centered on phones */
+/* Notifications stay at Sonner's safe-area-aware edge, never over the chat center. */
 [data-sonner-toast] {
   border: 0 !important;
-}
-@media (width < 768px) {
-  [data-sonner-toaster][data-y-position="top"] {
-    top: 50% !important;
-    bottom: auto !important;
-    transform: none !important;
-  }
-  /* Sonner anchors a toast's top edge; pull it up by half its own height. */
-  [data-sonner-toaster][data-y-position="top"] [data-sonner-toast] {
-    margin-top: calc(var(--initial-height, 0px) / -2);
-  }
 }
 
 /* Header buttons: one centered 44px circle; press highlight sits exactly on the icon */

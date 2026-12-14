@@ -1624,8 +1624,8 @@ html:has(.kova-assistant[data-ui="modern"]) {
   }
 }
 
-/* Phone dialogs start below the safe area and follow the visible viewport
-   when the keyboard is open. Docked and full-height workspaces own their bounds. */
+/* Center ordinary phone dialogs in the visible safe-area viewport.
+   Docked and full-height workspaces retain their own bounds. */
 @media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   body
     :is(
@@ -1639,13 +1639,37 @@ html:has(.kova-assistant[data-ui="modern"]) {
       .kova-sources-inspector,
       .kova-result-dialog
     ) {
-    --kova-popup-top-gap: max(16px, env(safe-area-inset-top));
-    top: calc(var(--kova-visible-top, 0px) + var(--kova-popup-top-gap));
-    translate: -50% 0;
-    max-height: calc(
-      var(--kova-visible-height, 100dvh) - var(--kova-popup-top-gap) -
-        max(16px, env(safe-area-inset-bottom))
-    );
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --kova-popup-inline-gap: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-width: calc(100vw - 2 * var(--kova-popup-inline-gap));
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
+  }
+}
+
+/* Tablet text-entry dialogs also follow the keyboard viewport. Preserve their
+   existing widths and leave docked/full-height workspaces in charge of their bounds. */
+@media (768px <= width < 1024px) and (height > 500px) {
+  :root[data-kova-keyboard]
+    body
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"]
+    )[data-kova-dialog-surface]:not(
+      .kova-settings-dialog,
+      .spec400-expanded-input,
+      .spec400-context-drawer,
+      .spec400-library-inspector,
+      .kova-sources-inspector,
+      .kova-result-dialog
+    ) {
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
   }
 }
 

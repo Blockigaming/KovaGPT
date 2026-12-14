@@ -5,6 +5,7 @@ import { waitForKovaHydration } from "./hydration";
 import { revealSidebar, usesSidebarDrawer } from "./current-ui";
 
 const projectId = "33333333-3333-4333-8333-333333333333";
+const chatId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const instructions = "Use the reference documents and keep answers concise.";
 const projects = [
   { id: projectId, name: "Research notebook", role: "owner", pinned_at: "2026-10-01T10:00:00Z" },
@@ -61,6 +62,20 @@ async function projectFixture(
     if (name.startsWith("listProjects_")) result = projects;
     else if (name.startsWith("getProject_"))
       result = { ...projects[0], role, system_prompt: instructions };
+    else if (name.startsWith("getProjectChat_"))
+      result = {
+        id: chatId,
+        project_id: projectId,
+        title: "Research outline",
+        created_by: owner,
+        updated_at: "2026-10-22T10:00:00Z",
+        snapshot: {
+          messages: [
+            { role: "user", content: "Summarize the research." },
+            { role: "assistant", content: "The research supports a focused project outline." },
+          ],
+        },
+      };
     else if (name.startsWith("listMembers_"))
       result = [
         { user_id: owner, email: "review@example.test", role, created_at: "2026-10-01T10:00:00Z" },
@@ -68,7 +83,7 @@ async function projectFixture(
     else if (name.startsWith("listProjectChats_"))
       result = [
         {
-          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          id: chatId,
           title: "Research outline",
           updated_at: "2026-10-22T10:00:00Z",
           created_by: owner,
@@ -270,6 +285,28 @@ for (const theme of ["light", "dark"] as const) {
     expect(mutations).toEqual([]);
   });
 }
+
+test("project responses retain shared compact action geometry", async ({ page }, info) => {
+  test.skip(!["phone-390x844", "desktop-1440x900"].includes(info.project.name));
+  const mutations = await projectFixture(page, "dark");
+  await page.goto(`/projects/${projectId}/chat/${chatId}`);
+  await waitForKovaHydration(page);
+  const response = page.getByRole("article", { name: "KovaGPT response", exact: true });
+  await expect(response).toContainText("The research supports a focused project outline.");
+  const actions = response.getByRole("toolbar", { name: "Response actions", exact: true });
+  await expect(actions.getByRole("button", { name: "Copy response", exact: true })).toBeVisible();
+  const coarse = await page.evaluate(
+    () => matchMedia("(width < 1024px), (pointer: coarse)").matches,
+  );
+  for (const action of await actions.getByRole("button").all()) {
+    await expect(action).toBeVisible();
+    const box = await action.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeCloseTo(coarse ? 36 : 28, 2);
+    expect(box!.height).toBeCloseTo(coarse ? 44 : 28, 2);
+  }
+  expect(mutations).toEqual([]);
+});
 
 test("viewer project layout keeps files and context readable without editing actions", async ({
   page,

@@ -62,7 +62,11 @@ import {
   searchWeb,
   shouldRunWebSearch,
 } from "@/lib/ai/search.server";
-import { isExplicitWebSearchRequest } from "@/lib/ai/search-policy.mjs";
+import {
+  isExplicitWebSearchRequest,
+  webResearchPlan,
+  webSearchOptOut,
+} from "@/lib/ai/search-policy.mjs";
 import {
   boundedImageProviderPrompt,
   imagePaletteInstruction,
@@ -1463,10 +1467,18 @@ export const Route = createFileRoute("/api/chat")({
               hasAssistantHistory: transformed.some((message) => message.role === "assistant"),
             });
 
-            // Instant stays fast for incidental time-sensitive words, but an
-            // explicit request to search must retrieve sources or fail clearly.
+            // Select live research from the current request, not from a manual
+            // chip alone. The server-authorized effort bounds the research.
+            const searchOptOut = webSearchOptOut(lastText);
+            const inferredWebSearch =
+              !connectorId &&
+              !clientTool &&
+              !currentAttachments.length &&
+              !workflowSkill &&
+              isExplicitWebSearchRequest(lastText);
             const explicitWebSearch =
-              clientTool === "web_search" || isExplicitWebSearchRequest(lastText);
+              !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
+            const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];
             if (
@@ -1477,11 +1489,16 @@ export const Route = createFileRoute("/api/chat")({
               lastText &&
               !hasImages &&
               !explicitBrowser &&
-              (m.id !== "instant" || explicitWebSearch)
+              !searchOptOut
             ) {
               if (
                 explicitWebSearch ||
-                (!connectorId && shouldRunWebSearch(lastText, personalContext?.webSearch))
+                (auth &&
+                  !connectorId &&
+                  !clientTool &&
+                  !currentAttachments.length &&
+                  !workflowSkill &&
+                  shouldRunWebSearch(lastText, personalContext?.webSearch))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
@@ -1490,11 +1507,18 @@ export const Route = createFileRoute("/api/chat")({
                     signal,
                     requestId,
                     onStart: !capture && !ingress.voice ? searchProgress?.start : undefined,
+                    researchMode: m.id,
                   });
                 };
                 const pendingSearch = explicitWebSearch
-                  ? preflight.run("web_search", search, { required: true, timeoutMs: 20_000 })
-                  : preflight.run("web_search", search, { required: false, timeoutMs: 8_000 });
+                  ? preflight.run("web_search", search, {
+                      required: true,
+                      timeoutMs: 20_000,
+                    })
+                  : preflight.run("web_search", search, {
+                      required: false,
+                      timeoutMs: researchPlan.timeoutMs,
+                    });
                 const result = await pendingSearch.then(
                   (value) => {
                     searchProgress?.complete(value);
@@ -1516,6 +1540,10 @@ export const Route = createFileRoute("/api/chat")({
                 if (result) {
                   webBlock = formatSearchResultsForPrompt(result) ?? "";
                   webSources = result.kovaSources;
+                }
+                if (!webBlock) {
+                  webBlock =
+                    "\n\nLive web research was attempted but returned no usable sources. Do not claim to have verified current facts, invent citations, or present uncertain current details as confirmed.";
                 }
               }
             }
@@ -1767,7 +1795,7 @@ export const Route = createFileRoute("/api/chat")({
 
             const toolInstruction =
               clientTool === "web_search"
-                ? "\n\nWEB SEARCH MODE: Use live web results above when present, cite source titles/domains naturally, and never fabricate links or citations."
+                ? "\n\nWEB SEARCH MODE: Use live web evidence above when present, check freshness and conflicting claims, cite source titles/domains naturally, and never fabricate links or citations."
                 : clientTool === "study"
                   ? "\n\nSTUDY MODE: Teach step by step, check understanding, and end with a short quiz."
                   : clientTool === "data_analysis" || clientTool === "file_analysis"
@@ -1887,7 +1915,7 @@ export const Route = createFileRoute("/api/chat")({
                     webBlock +
                     toolInstruction +
                     (callerTier === "plus" || callerTier === "pro"
-                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale, lastText) +
@@ -1944,6 +1972,12 @@ export const Route = createFileRoute("/api/chat")({
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
             const selectedHostedTool = explicitHostedTool ? clientTool : null;
+            const hostedToolReserveUsd =
+              selectedHostedTool === "data_analysis"
+                ? 0.03
+                : selectedHostedTool === "file_analysis"
+                  ? 0.01
+                  : 0;
             const googleContext =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -2048,10 +2082,10 @@ export const Route = createFileRoute("/api/chat")({
                           workflowSkill.toolPlanningBlock +
                           toolInstruction +
                           (callerTier === "plus" || callerTier === "pro"
-                            ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                            ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                             : "") +
                           `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
-                          buildCurrentDateInstruction(timezone, locale, lastText) +
+                          buildCurrentDateInstruction(timezone, locale) +
                           modelIdentityInstructions,
                       },
                       { role: "user", content: lastText },
@@ -2079,12 +2113,13 @@ export const Route = createFileRoute("/api/chat")({
             const productModel = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (entry) => entry.id === model,
             );
-            const foundationModel = freeChatModel
-              ? (OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation) ??
-                KOVA_HOSTED_TEXT_MODELS.find(
-                  (entry) => HOSTED_MODEL_MAP[entry.id] === freeChatModel.foundation,
-                ))
-              : productModel;
+            // A Free profile using the selected alias's actual foundation must use
+            // its reviewed hosted catalog rate. Only a distinct, explicitly
+            // registered OpenAI override may use a different foundation rate.
+            const foundationModel =
+              freeChatModel && freeChatModel.foundation !== HOSTED_MODEL_MAP[model]
+                ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
+                : productModel;
             if (!productModel || !foundationModel) {
               return Response.json(
                 { error: "AI model configuration is unavailable." },
@@ -2109,14 +2144,12 @@ export const Route = createFileRoute("/api/chat")({
                 ? browserLinkLimit
                 : 3;
             let maximumProviderCalls = enableTools ? paidToolHopLimit + 1 : 1;
-            let estimatedCost =
-              estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) *
-                maximumProviderCalls +
-              (selectedHostedTool === "data_analysis"
-                ? 0.03
-                : selectedHostedTool === "file_analysis"
-                  ? 0.01
-                  : 0);
+            let estimatedCost = estimateMaximumCostUsd(
+              catalogModel,
+              inputEstimate.tokens,
+              outputCeiling,
+            );
+            estimatedCost = estimatedCost * maximumProviderCalls + hostedToolReserveUsd;
             let runtimeConfig;
             try {
               runtimeConfig = getAiRuntimeConfig();
@@ -2249,13 +2282,12 @@ export const Route = createFileRoute("/api/chat")({
                 );
               }
               body.max_completion_tokens = outputCeiling;
-              estimatedCost =
-                estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                inputEstimate.tokens,
+                outputCeiling,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             const hostedExecutionBudget = isKovaHostedModelId(model)
               ? hostedEffortBudget(
@@ -2267,17 +2299,12 @@ export const Route = createFileRoute("/api/chat")({
                 )
               : null;
             if (hostedExecutionBudget) {
-              estimatedCost =
-                estimateMaximumCostUsd(
-                  catalogModel,
-                  hostedExecutionBudget.inputTokens,
-                  hostedExecutionBudget.outputTokens,
-                ) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                hostedExecutionBudget.inputTokens,
+                hostedExecutionBudget.outputTokens,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             if (estimatedCost > runtimeConfig.maxCostUsdPerRequest) {
               return Response.json(
@@ -3041,6 +3068,7 @@ export const Route = createFileRoute("/api/chat")({
               (activityEvents as unknown as { __pending?: unknown[] }).__pending?.length ?? 0;
             const hasStreamedActivity = activityCount > 0 || pendingCount > 0;
             let upstream: Response;
+            let estimatedToolCostUsd = 0;
             try {
               await assertSelectedContextsCurrent(request.signal);
               if (
@@ -3072,7 +3100,6 @@ export const Route = createFileRoute("/api/chat")({
                   });
               }
               freeConnectorBudget?.startFinal(finalBody.messages);
-              providerCalls += 1;
               const hostedTool = selectedHostedTool;
               if (hostedTool) {
                 const { hostedChatCompletion } = await import("@/lib/ai/hosted-chat.server");
@@ -3082,6 +3109,10 @@ export const Route = createFileRoute("/api/chat")({
                   lastText,
                   auth!.userId,
                   request.signal,
+                  () => {
+                    providerCalls += 1;
+                    estimatedToolCostUsd = hostedToolReserveUsd;
+                  },
                 );
                 await assertSelectedContextsCurrent(request.signal);
                 activityEvents.push({
@@ -3089,7 +3120,8 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
-              } else
+              } else {
+                providerCalls += 1;
                 upstream = await chatCompletions(
                   finalBody,
                   {
@@ -3102,6 +3134,7 @@ export const Route = createFileRoute("/api/chat")({
                   },
                   hostedExecution,
                 );
+              }
             } catch (error) {
               const contextFailure = error instanceof ChatPreflightError;
               await finalizeGeneration({
@@ -3121,6 +3154,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted
@@ -3168,6 +3202,7 @@ export const Route = createFileRoute("/api/chat")({
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 reasoningTokens: hostedInternalUsage.reasoning,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: `provider_http_${upstream.status}`,
@@ -3282,6 +3317,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted ? "client_disconnected" : "invalid_provider_stream",
@@ -3379,6 +3415,7 @@ export const Route = createFileRoute("/api/chat")({
                   outputTokens: (reported?.output ?? outputFallback) + hostedInternalUsage.output,
                   reasoningTokens: (reported?.reasoning ?? 0) + hostedInternalUsage.reasoning,
                   ...freeConnectorBudget?.usage(),
+                  ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                   latencyMs: Date.now() - startedAt,
                   toolCalls: activityEvents.length,
                   error,

@@ -180,6 +180,7 @@ test("sidebar colors and bounded drawer width come from one shared owner without
   assert.equal(property(mobile, "--kova-sidebar-drawer-width"), "min(86vw, 360px)");
   assert.equal(property(mobile, "min-width"), "0");
   assert.equal(property(mobile, "max-width"), "calc(100vw - 24px)");
+  // The owner requires square sidebar corners on every viewport.
   assert.equal(property(mobile, "border-radius"), "0");
   const desktopFrame = sharedRules.find(
     (rule) =>

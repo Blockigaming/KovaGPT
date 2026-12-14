@@ -65,12 +65,13 @@ export function ChatBranchBar({
   const hasBranchChoices = branches.length > 1;
   if (!hasBranchChoices) return null;
 
-  const label = activeBranch
-    ? branchName(
-        activeBranch,
-        branches.findIndex((branch) => branch.id === activeBranch.id),
-      )
-    : "Original";
+  const label =
+    activeBranch && activeBranch.label !== "Original"
+      ? branchName(
+          activeBranch,
+          branches.findIndex((branch) => branch.id === activeBranch.id),
+        )
+      : "Branches";
 
   const activate = async (branchId: string) => {
     if (busyRef.current || !branches.some((branch) => branch.id === branchId && !branch.active))
