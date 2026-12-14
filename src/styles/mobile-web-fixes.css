@@ -436,9 +436,13 @@
 }
 
 /* Sonner's close button is a 20px circle. Keep it that size visually, but give touch
-   screens a 44px hit area around it. */
+   screens a 44px hit area around it. Phone notices sit at the top center over the
+   header, where a larger area would land on the menu button, so they keep the
+   circle itself and can still be swiped away. */
 @media (pointer: coarse) {
-  [data-sonner-toast] [data-close-button]::after {
+  [data-sonner-toaster]:not([data-x-position="center"][data-y-position="top"])
+    [data-sonner-toast]
+    [data-close-button]::after {
     content: "";
     position: absolute;
     inset: -12px;
