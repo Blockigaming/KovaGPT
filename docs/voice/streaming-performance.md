@@ -64,15 +64,15 @@ read-aloud authorization and future model context. Missing or unplayed clips are
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. With the current three voices, the full catalog requires 777 recordings.
+when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. With the current three voices, the full catalog requires 777 recordings.
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.
 
 ```sh
-node scripts/generate-voice-acks.mjs
+node scripts/generate-voice-acks.mjs --voice=jessica --limit=30
 # Only after reviewing the preview and authorizing the character budget:
-KOVA_ACK_GENERATION_MAX_CHARACTERS=<reviewed-count> node scripts/generate-voice-acks.mjs --generate
+KOVA_ACK_GENERATION_MAX_CHARACTERS=<reviewed-count> node scripts/generate-voice-acks.mjs --voice=jessica --limit=30 --generate
 ```
 
 Set ELEVENLABS_API_KEY through the existing secure environment, never a committed file. The generator

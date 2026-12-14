@@ -36,7 +36,9 @@ jobs:
       HOME: /root
     # The full serial gate includes two builds, unit tests and all three browser engines.
     # Allow a healthy run to finish on slower runners while retaining a hard limit.
-    timeout-minutes: 50
+    # Reserve 45 minutes for hosted container initialization; the actual
+    # verification stages and their existing test deadlines remain required.
+    timeout-minutes: 95
     outputs:
       run_ci: ${{ steps.scope.outputs.run_ci }}
       run_database: ${{ steps.scope.outputs.run_database }}
@@ -262,7 +264,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Each viewport traverses the complete public catalog in both themes.
-    timeout-minutes: 45
+    # Keep the 45-minute test allowance separate from slow image pulls.
+    timeout-minutes: 90
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -288,12 +291,14 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+        timeout-minutes: 10
       - run: |
           set -euo pipefail
           # Use Ubuntu's signed HTTPS archives before Playwright installs native packages.
           bash scripts/ci/install-playwright-browsers.sh chromium
       - name: Complete public route and detail checks
         run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3 --reporter=list,blob --workers=2
+        timeout-minutes: 45
       - name: Preserve public suite evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -311,7 +316,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Tablet and landscape projects run independently on fresh runners. The
     # combined job exhausted its 75-minute limit despite passing assertions.
-    timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 60 || 45 }}
+    # A slow container pull must not consume the browser execution budget.
+    timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 105 || 90 }}
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -393,6 +399,7 @@ jobs:
 
       - name: Browser preview build
         run: npm run build
+        timeout-minutes: 10
 
       - name: Install Playwright browsers
         run: |
@@ -404,6 +411,7 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- ${{ matrix.projects }} --shard=${{ matrix.shard }} --workers=2
+        timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 60 || 45 }}
 
       - name: Upload Playwright report
         if: failure()
@@ -446,7 +454,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Keep all four release checks and allow the largest shard to finish and upload its report.
-    timeout-minutes: 60
+    # Keep 60 minutes for the entire release shard after container setup.
+    timeout-minutes: 105
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -471,7 +480,16 @@ jobs:
           set -euo pipefail
           # Use Ubuntu's signed HTTPS archives before Playwright installs native packages.
           bash scripts/ci/install-playwright-browsers.sh chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
+      # Compile outside Playwright's server-startup deadline, exactly as the
+      # public and browser jobs do. A failed build still blocks every shard.
+      - name: Browser preview build
+        run: npm run build
+        timeout-minutes: 10
+      - name: Release browser tests
+        env:
+          PLAYWRIGHT_PREBUILT: "1"
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
+        timeout-minutes: 60
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

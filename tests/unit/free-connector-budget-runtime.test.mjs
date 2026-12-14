@@ -761,7 +761,7 @@ test("the ordinary fallback still obeys the authoritative account quota and oper
   assert.equal(cost.reads.length, 0);
 });
 
-for (const mode of ["instant", "default"]) {
+for (const mode of ["instant", "default", "thinking"]) {
   for (const connectors of [false, true]) {
     test(`Free ${mode} fits a short reply into remaining daily headroom${connectors ? " after optional connector fallback" : " without connectors"}`, async () => {
       const f = fixture({
@@ -786,9 +786,13 @@ for (const mode of ["instant", "default"]) {
       assert.equal(f.acquisitions.length, 1);
       assert.ok(f.acquisitions[0].reservedTokens <= 4_201);
       const normalized = f.normalizedProviders[0];
+      assert.equal(normalized.model, "gpt-6-luna");
+      const effort = mode === "thinking" ? "low" : "none";
+      assert.equal(JSON.stringify(normalized.reasoning), JSON.stringify({ effort }));
+      assert.ok(normalized.instructions.includes("You are Kova Argon 4.6,"));
       const output = normalized.max_output_tokens;
       assert.ok(output > 0);
-      assert.ok(output < (mode === "instant" ? 1_200 : 4_000));
+      assert.ok(output < (mode === "thinking" ? 4_000 : 1_200));
       assert.ok(
         estimateProviderInput(normalized).tokens + output <= f.acquisitions[0].reservedTokens,
       );
@@ -944,7 +948,7 @@ const hostedRouting = {
   KOVA_MODEL_PREMIUM_REASONING: "kova-xenon-5",
 };
 for (const [tier, mode, alias, foundation] of [
-  ["free", "instant", "kova-argon-4.6", "gpt-5-mini"],
+  ["free", "instant", "kova-argon-4.6", "gpt-6-luna"],
   ["plus", "thinking", "kova-neon-4.6", "gpt-6.1-terra"],
   ["pro", "max", "kova-xenon-5", "gpt-6.1-sol"],
   ["plus", "max", "kova-xenon-6.1", "gpt-6-astra"],
@@ -972,7 +976,7 @@ test("Argon connector fallback retains the selected hosted model and complete co
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
   assert.equal(f.providers.length, 1);
-  assert.equal(f.normalizedProviders[0].model, "gpt-5-mini");
+  assert.equal(f.normalizedProviders[0].model, "gpt-6-luna");
   const sent = JSON.stringify({
     input: f.normalizedProviders[0].input,
     instructions: f.normalizedProviders[0].instructions,

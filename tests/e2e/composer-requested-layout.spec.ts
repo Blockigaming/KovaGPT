@@ -159,6 +159,15 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
       return Math.abs(menuBox.width - composerBox.width);
     })
     .toBeLessThan(3);
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await menu.boundingBox();
+        return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
+  await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 

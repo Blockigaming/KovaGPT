@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { coreFixture } from "./core-app-fixture";
+import { coreFixture, reviewItems } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 async function boundedPopup(page: Page) {
@@ -86,6 +86,27 @@ for (const theme of ["light", "dark"] as const) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
+    // Date filtering must change the actual inventory, not only the picker label.
+    // Relative fixture dates keep the assertions independent of the CI calendar.
+    const now = Date.now();
+    const datedItems = reviewItems.map((item, index) => ({
+      ...item,
+      created_at: new Date(now - (index === 0 ? 2 : 45) * 86_400_000).toISOString(),
+    }));
+    await page.route("**/api/library/items", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const data = route.request().postDataJSON();
+      if (data?.operation !== "list") return route.fallback();
+      return route.fulfill({
+        json: {
+          items: datedItems.filter((item) =>
+            item.title.toLowerCase().includes(String(data.query ?? "").toLowerCase()),
+          ),
+          cursor: null,
+          hasMore: false,
+        },
+      });
+    });
     await page.goto("/library");
     await waitForKovaHydration(page);
     const sort = page.getByRole("combobox", { name: "Sort Library", exact: true });
@@ -101,7 +122,15 @@ for (const theme of ["light", "dark"] as const) {
     await dismissWithKeyboard(page, source);
     await expect(panel).toBeVisible();
     await choose(page, source, "Manual");
+    const datedRows = page.locator(".kova-file-row");
+    await choose(page, date, "Last 7 days");
+    await expect(datedRows).toHaveCount(1);
+    await expect(datedRows.first()).toContainText("Release notes");
+    await choose(page, date, "Last 30 days");
+    await expect(datedRows).toHaveCount(1);
+    await expect(datedRows.first()).toContainText("Release notes");
     await choose(page, date, "Last 90 days");
+    await expect(datedRows).toHaveCount(2);
     await source.click();
     await boundedPopup(page);
     await page.screenshot({

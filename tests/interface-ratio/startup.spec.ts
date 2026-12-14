@@ -128,6 +128,20 @@ for (const theme of ["dark", "light"] as const) {
             const sidebar = desktop.locator(".kova-startup-sidebar");
             if (viewport.width >= 1024) {
               await expect(sidebar).toBeVisible();
+              if (info.project.name === "desktop-1440") {
+                const recentWork = desktop.locator("[data-kova-recent-work-loading]");
+                await expect(recentWork).toBeVisible();
+                await expect(recentWork.locator("button")).toHaveCount(4);
+                await expect(recentWork.locator("button").first()).toBeDisabled();
+                await expect(recentWork.locator("button").first()).toHaveCSS(
+                  "border-top-width",
+                  "1px",
+                );
+                await expect(desktop.locator(".kova-startup-resource-tray")).toBeVisible();
+                const composer = (await desktop.locator(".spec400-composer").boundingBox())!;
+                const prompt = (await desktop.locator(".kova-startup-prompt").boundingBox())!;
+                expect(prompt.y - composer.y).toBeLessThanOrEqual(24);
+              }
               await expect(sidebar.getByText("New chat", { exact: true })).toBeVisible();
               await expect(sidebar.getByText("Connections", { exact: true })).toBeVisible();
               await expect(sidebar.locator(".kova-loading-bar")).toHaveCount(5);

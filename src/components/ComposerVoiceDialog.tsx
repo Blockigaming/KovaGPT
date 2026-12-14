@@ -51,7 +51,7 @@ import {
 
 // In-memory only: no text, audio or identifiers. Read it from the console with
 // window.__kovaVoiceLatency.summary() to get p50/p95 on a real device.
-const ackCache = createAckCache();
+const ackCache = createAckCache({ useManifest: true });
 const latencyTracker = createVoiceLatencyTracker();
 if (typeof window !== "undefined")
   (window as unknown as { __kovaVoiceLatency?: unknown }).__kovaVoiceLatency = {

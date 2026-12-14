@@ -53,7 +53,13 @@ test("missing and invalid email deep links return to the canonical auth dialog",
       .poll(async () => {
         const box = await dialog.boundingBox();
         if (!box) return Infinity;
-        return viewport.width < 768 ? box.y - 16 : box.y + box.height / 2 - viewport.height / 2;
+        return box.y + box.height / 2 - viewport.height / 2;
+      })
+      .toBeCloseTo(0, 0);
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box ? box.x + box.width / 2 - viewport.width / 2 : Infinity;
       })
       .toBeCloseTo(0, 0);
     await expect(page, entry.path).toHaveURL(/\/$/u);

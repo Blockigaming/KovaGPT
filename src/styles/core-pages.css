@@ -748,10 +748,10 @@
   }
 }
 
-/* Project response controls retain desktop geometry and gain phone hit areas. */
+/* Keep full phone touch targets outside the compact Project response icons. */
 @media (max-width: 767px) {
-  .kova-project-chat .kova-message-actions button,
-  .kova-project-chat .kova-message-actions button.kova-message-icon-action {
+  .kova-project-chat .kova-message-actions:not(.kova-response-action-bar) button,
+  .kova-project-chat .kova-response-action-bar button:not(.kova-message-icon-action) {
     min-width: 44px !important;
     min-height: 44px !important;
     width: auto !important;
