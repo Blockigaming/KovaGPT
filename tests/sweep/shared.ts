@@ -127,19 +127,6 @@ export async function preparePage(page: Page, context: BrowserContext) {
         : route.abort("blockedbyclient");
     });
   }
-  // diag: print the cause of React's recovered render errors.
-  await page.addInitScript(() => {
-    window.addEventListener("error", (event) => {
-      const error = event.error as (Error & { cause?: unknown }) | undefined;
-      const cause = error?.cause as Error | undefined;
-      console.log(
-        `SWEEP_ERRCAUSE|${error?.message}|${cause?.name}: ${cause?.message}|${cause?.stack?.split("\n").slice(0, 6).join(" <- ")}`,
-      );
-    });
-  });
-  page.on("console", (message) => {
-    if (message.text().startsWith("SWEEP_ERRCAUSE")) console.log(message.text());
-  });
   // A page script added after the fixture's own page scripts runs after them, so these choices
   // win. (A context script has no set order against page scripts and could be overwritten.)
   if (themeMode === "system" || Object.keys(appearance).length)
@@ -164,7 +151,7 @@ export async function preparePage(page: Page, context: BrowserContext) {
 // A page that has not even parsed after 90s is stuck, not slow. Firefox under heavy CI
 // load very rarely leaves a navigation waiting forever; log it and load the page again,
 // so a page that really hangs still fails on the second try.
-async function firstLoad(page: Page, route: string) {
+async function loadPage(page: Page, route: string) {
   try {
     return await page.goto(route, { waitUntil: "domcontentloaded", timeout: 90_000 });
   } catch (error) {
@@ -176,7 +163,7 @@ async function firstLoad(page: Page, route: string) {
 }
 
 export async function openRoute(page: Page, route: string) {
-  let response = await firstLoad(page, route);
+  let response = await loadPage(page, route);
   // Firefox drops the emulated device colour scheme when KovaGPT's Cross-Origin-Opener-Policy
   // moves the page to a new process. Set it again on that page and load once more, so the page
   // starts with the right scheme.
@@ -187,13 +174,11 @@ export async function openRoute(page: Page, route: string) {
     await page.emulateMedia({ colorScheme: theme });
     // Firefox aborts a new navigation while the first load is still running.
     await page.waitForLoadState("load").catch(() => {});
-    response = await page
-      .goto(route, { waitUntil: "domcontentloaded" })
-      .catch(async (error: Error) => {
-        if (!String(error.message).includes("NS_BINDING_ABORTED")) throw error;
-        await page.waitForLoadState("load").catch(() => {});
-        return page.goto(route, { waitUntil: "domcontentloaded" });
-      });
+    response = await loadPage(page, route).catch(async (error: Error) => {
+      if (!String(error.message).includes("NS_BINDING_ABORTED")) throw error;
+      await page.waitForLoadState("load").catch(() => {});
+      return loadPage(page, route);
+    });
   }
   if (process.env.SWEEP_BASE)
     await page

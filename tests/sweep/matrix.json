@@ -3,11 +3,10 @@
     "scope": "public",
     "shard": 0,
     "shards": 1,
-    "engine": "firefox",
+    "engine": "chromium",
     "theme": "dark",
-    "command": "npx --no-install playwright test --config=playwright.sweep.config.ts tests/sweep/deep-click.spec.ts --repeat-each=20",
-    "label": "diag ad-tools-dpa firefox dark 1366 x20",
-    "size": "1366",
-    "only": "/policies/ad-tools-dpa"
+    "label": "quick home check",
+    "size": "390",
+    "only": "/"
   }
 ]
