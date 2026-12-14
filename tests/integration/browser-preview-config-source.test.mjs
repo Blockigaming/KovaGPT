@@ -65,6 +65,17 @@ test("browser CI uses the Node preview without changing the production preset", 
     /run: npm run test:e2e -- \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\} --workers=2/,
   );
   assert.match(jobEnvironment(releaseE2eJob), /^      KOVA_BROWSER_PREVIEW: "node"$/m);
+  // Compilation is not server startup. Do not spend Playwright's readiness
+  // deadline building the candidate again inside its webServer command.
+  assert.match(releaseE2eJob, /- name: Browser preview build\s+run: npm run build/);
+  assert.match(
+    releaseE2eJob,
+    /- name: Release browser tests\s+env:\s+PLAYWRIGHT_PREBUILT: "1"\s+run: npm run test:e2e/,
+  );
+  assert.ok(
+    releaseE2eJob.indexOf("- name: Browser preview build") <
+      releaseE2eJob.indexOf("- name: Release browser tests"),
+  );
   assert.match(
     releaseE2eJob,
     /if: always\(\) && needs\.verify\.result == 'success' && needs\.verify\.outputs\.run_ci == 'true' && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)/,
