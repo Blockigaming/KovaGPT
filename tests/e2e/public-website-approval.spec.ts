@@ -466,7 +466,8 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
           await link.focus();
           await expect(link).toBeFocused();
           if (href?.startsWith("/")) {
-            const response = await context.request.get(href);
+            // Retry one connection reset on this read-only probe; HTTP failures still fail.
+            const response = await context.request.get(href, { maxRetries: 1 });
             expect(response.ok(), href).toBe(true);
           }
         }
