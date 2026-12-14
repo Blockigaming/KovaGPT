@@ -179,6 +179,23 @@ async function contrastIssues(page: Page, within: string | null) {
 }
 
 async function measureContrast(page: Page, within: string | null) {
+  // A click can start a new document; wait until it has a body (Firefox reports null mid-load).
+  for (let attempt = 0; ; attempt++) {
+    await page
+      .waitForFunction(() => document.body !== null, undefined, { timeout: 15_000 })
+      .catch(() => {});
+    try {
+      return await measureContrastOnce(page, within);
+    } catch (error) {
+      const message = String((error as Error).message);
+      if (attempt >= 2 || !/document\.body is null|Execution context was destroyed/.test(message))
+        throw error;
+      await page.waitForLoadState("load").catch(() => {});
+    }
+  }
+}
+
+async function measureContrastOnce(page: Page, within: string | null) {
   return page.evaluate((within) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
