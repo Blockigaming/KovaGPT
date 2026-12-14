@@ -51,7 +51,6 @@ type FirecrawlResult = {
   };
 };
 
-
 function cleanText(v: string | undefined, max: number): string {
   if (typeof v !== "string") return "";
   const cleaned = replaceControlCharacters(v).replace(/-{3,}/g, "--").replace(/\s+/g, " ").trim();
