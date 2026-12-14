@@ -109,9 +109,6 @@ export const routes = only.length
   : allRoutes.filter((_, index) => index % shards === shard);
 
 export async function preparePage(page: Page, context: BrowserContext) {
-  // Firefox drops the context's colour scheme when the page switches process (KovaGPT sends
-  // Cross-Origin-Opener-Policy), so also set it on the page, which keeps it across loads.
-  await page.emulateMedia({ colorScheme: theme });
   if (scope === "workspace" && state === "signed-out") {
     await fixture(page, theme, false);
   } else if (scope === "workspace") {
@@ -151,7 +148,17 @@ export async function preparePage(page: Page, context: BrowserContext) {
 }
 
 export async function openRoute(page: Page, route: string) {
-  const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+  let response = await page.goto(route, { waitUntil: "domcontentloaded" });
+  // Firefox drops the emulated device colour scheme when KovaGPT's Cross-Origin-Opener-Policy
+  // moves the page to a new process. Set it again on that page and load once more, so the page
+  // starts with the right scheme.
+  const deviceDark = await page
+    .evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)
+    .catch(() => theme === "dark");
+  if (deviceDark !== (theme === "dark")) {
+    await page.emulateMedia({ colorScheme: theme });
+    response = await page.goto(route, { waitUntil: "domcontentloaded" });
+  }
   if (process.env.SWEEP_BASE)
     await page
       .locator('html[data-kova-hydration="ready"]')
