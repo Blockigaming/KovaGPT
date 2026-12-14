@@ -1594,6 +1594,18 @@
   --kova-default-reading-accent: #7cc4ff;
   --kova-reading-accent: var(--kova-reading-accent-dark, var(--kova-default-reading-accent));
 }
+/* With a chosen accent, accent-colored text, icons and links use a version
+   that reads at 4.5:1 on gray rows and accent-tinted chips (a yellow accent
+   would otherwise leave "Enable" or "Press keys…" yellow on white). */
+:root {
+  --kova-primary-text: var(--kova-primary-text-light);
+}
+:root.dark {
+  --kova-primary-text: var(--kova-primary-text-dark);
+}
+:root[data-kova-accent] .text-primary {
+  color: var(--kova-primary-text);
+}
 .prose-chat strong.kova-response-emphasis {
   color: var(--kova-reading-accent);
   font-weight: inherit;

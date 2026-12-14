@@ -48,6 +48,8 @@ test("highlighted words in the accent color stay readable on light and dark page
     const dark = root.properties.get("--kova-reading-accent-dark");
     assert.ok(contrast(light, "#ffffff") >= 4.5, `${accent} on light: ${light}`);
     assert.ok(contrast(dark, "#191919") >= 4.5, `${accent} on dark: ${dark}`);
+    // The appearance preview card is light gray, not white.
+    assert.ok(contrast(light, "#efefef") >= 4.5, `${accent} on gray: ${light}`);
   }
   // An accent that already reads well is kept as chosen.
   assert.equal(readableAccentText("#245eaf", "#ffffff"), "#245eaf");
@@ -76,4 +78,46 @@ test("saved appearance is applied on every page, not only home and settings", ()
     manager.slice(0, manager.indexOf("\n}\n")),
     /applyReadingPreferences\(document\.documentElement, loaded\)/,
   );
+});
+
+function mixHex(color, target, amount) {
+  return `#${[1, 3, 5]
+    .map((offset) => {
+      const from = parseInt(color.slice(offset, offset + 2), 16);
+      const to = parseInt(target.slice(offset, offset + 2), 16);
+      return Math.round(from + (to - from) * amount)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+test("accent-colored text and links stay readable on gray and accent-tinted surfaces", () => {
+  for (const accent of ["#f5c400", "#ffeb3b", "#00e5ff", "#123456", "#7a0000", "#12abcd"]) {
+    const root = fakeRoot();
+    applyReadingPreferences(root, { interfaceAccent: accent });
+    assert.equal(root.dataset.kovaAccent, "custom");
+    const light = root.properties.get("--kova-primary-text-light");
+    const dark = root.properties.get("--kova-primary-text-dark");
+    // Pages, gray hover rows and a selected chip tinted with the accent.
+    for (const surface of ["#ffffff", "#e8e8e8"])
+      for (const tinted of [surface, mixHex(surface, accent, 0.15)])
+        assert.ok(contrast(light, tinted) >= 4.5, `${accent} on ${tinted}: ${light}`);
+    for (const surface of ["#191919", "#303030", "#3d3d3d"])
+      for (const tinted of [surface, mixHex(surface, accent, 0.15)])
+        assert.ok(contrast(dark, tinted) >= 4.5, `${accent} on ${tinted}: ${dark}`);
+    applyReadingPreferences(root, {});
+    assert.equal(root.dataset.kovaAccent, undefined);
+    assert.equal(root.properties.has("--kova-primary-text-light"), false);
+    assert.equal(root.properties.has("--kova-primary-text-dark"), false);
+  }
+});
+
+test("text-primary uses the readable accent only when an accent is chosen", () => {
+  const css = readFileSync("src/styles/app-finish.css", "utf8");
+  assert.match(
+    css,
+    /:root\[data-kova-accent\] \.text-primary \{[^}]*color: var\(--kova-primary-text\)/,
+  );
+  assert.match(css, /:root\.dark \{[^}]*--kova-primary-text: var\(--kova-primary-text-dark\)/);
 });

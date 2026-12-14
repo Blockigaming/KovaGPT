@@ -156,8 +156,25 @@ export function readableAccentText(accent, background) {
   return target;
 }
 
-const LIGHT_PAGE_BACKGROUND = "#ffffff";
-const DARK_PAGE_BACKGROUND = "#191919";
+// Gray rows and cards that accent-colored text and links sit on in each mode.
+const LIGHT_TEXT_SURFACES = ["#ffffff", "#e8e8e8"];
+const DARK_TEXT_SURFACES = ["#191919", "#303030", "#3d3d3d"];
+
+/**
+ * The accent as text (links, a selected chip) on every surface it appears on,
+ * including a chip tinted 15% with the accent itself, at 4.5:1 on all of them.
+ */
+function readableAccentOnSurfaces(accent, surfaces) {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return accent;
+  const color = accent.toLowerCase();
+  const all = surfaces.flatMap((surface) => [surface, mix(surface, color, 0.15)]);
+  const target = luminance(surfaces[0]) > 0.18 ? "#000000" : "#ffffff";
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate = mix(color, target, step / 20);
+    if (all.every((surface) => contrast(candidate, surface) >= 4.5)) return candidate;
+  }
+  return target;
+}
 
 const textSurfaces = [
   ["background", "foreground"],
@@ -238,15 +255,28 @@ export function applyReadingPreferences(root, settings) {
       readableTextColor(values.interfaceAccent, "#ffffff"),
     );
     const custom = values.interfaceColors.background;
-    root.style.setProperty(
-      "--kova-reading-accent-light",
-      readableAccentText(values.interfaceAccent, custom || LIGHT_PAGE_BACKGROUND),
+    const surfaces = ["card", "secondary", "muted", "accent"]
+      .map((key) => values.interfaceColors[key])
+      .filter((color) => /^#[0-9a-f]{6}$/i.test(color ?? ""));
+    // Highlighted words and accent-colored text sit on the page, gray cards
+    // (the appearance preview) and accent-tinted chips alike.
+    const light = readableAccentOnSurfaces(
+      values.interfaceAccent,
+      custom ? [custom, ...surfaces] : [...LIGHT_TEXT_SURFACES, ...surfaces],
     );
-    root.style.setProperty(
-      "--kova-reading-accent-dark",
-      readableAccentText(values.interfaceAccent, custom || DARK_PAGE_BACKGROUND),
+    const dark = readableAccentOnSurfaces(
+      values.interfaceAccent,
+      custom ? [custom, ...surfaces] : [...DARK_TEXT_SURFACES, ...surfaces],
     );
+    root.style.setProperty("--kova-reading-accent-light", light);
+    root.style.setProperty("--kova-reading-accent-dark", dark);
+    root.style.setProperty("--kova-primary-text-light", light);
+    root.style.setProperty("--kova-primary-text-dark", dark);
+    root.dataset.kovaAccent = "custom";
   } else {
+    root.style.removeProperty("--kova-primary-text-light");
+    root.style.removeProperty("--kova-primary-text-dark");
+    delete root.dataset.kovaAccent;
     root.style.removeProperty("--kova-message-accent-text");
     root.style.removeProperty("--kova-reading-accent-light");
     root.style.removeProperty("--kova-reading-accent-dark");
