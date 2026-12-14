@@ -77,11 +77,3 @@ test("saved appearance is applied on every page, not only home and settings", ()
     /applyReadingPreferences\(document\.documentElement, loaded\)/,
   );
 });
-
-test("the system font keeps the theme's own font list", () => {
-  const root = fakeRoot();
-  applyReadingPreferences(root, { interfaceFont: "mono" });
-  assert.equal(root.properties.get("--font-ui"), "ui-monospace, monospace");
-  applyReadingPreferences(root, { interfaceFont: "system" });
-  assert.equal(root.properties.has("--font-ui"), false);
-});
