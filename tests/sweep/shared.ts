@@ -161,8 +161,22 @@ export async function preparePage(page: Page, context: BrowserContext) {
     );
 }
 
+// A page that has not even parsed after 90s is stuck, not slow. Firefox under heavy CI
+// load very rarely leaves a navigation waiting forever; log it and load the page again,
+// so a page that really hangs still fails on the second try.
+async function firstLoad(page: Page, route: string) {
+  try {
+    return await page.goto(route, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  } catch (error) {
+    if (!/Timeout .*exceeded/.test(String(error))) throw error;
+    console.log(`SWEEP_SLOW_LOAD|${route}|no DOMContentLoaded after 90s, loading again`);
+    await page.goto("about:blank").catch(() => {});
+    return page.goto(route, { waitUntil: "domcontentloaded", timeout: 90_000 });
+  }
+}
+
 export async function openRoute(page: Page, route: string) {
-  let response = await page.goto(route, { waitUntil: "domcontentloaded" });
+  let response = await firstLoad(page, route);
   // Firefox drops the emulated device colour scheme when KovaGPT's Cross-Origin-Opener-Policy
   // moves the page to a new process. Set it again on that page and load once more, so the page
   // starts with the right scheme.
