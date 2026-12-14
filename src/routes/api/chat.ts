@@ -83,6 +83,7 @@ import {
   requestsChatBrowser,
 } from "@/lib/chat-browser-policy.mjs";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "@/lib/azure-direct-origin.server.mjs";
 import type { KovaSource } from "@/lib/ai/sources.server";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 
@@ -772,7 +773,10 @@ export const Route = createFileRoute("/api/chat")({
               connectorId: legacyConnectorId,
               connectorIds,
             } = ingress;
-            if (resumeBrowserSessionId && isCrossSiteMutation(request))
+            if (
+              resumeBrowserSessionId &&
+              isCrossSiteMutation(request, azureStagingMutationOrigin(request))
+            )
               return Response.json({ error: "Cross-site request blocked." }, { status: 403 });
             const selectedConnectorIds = [
               ...new Set(
