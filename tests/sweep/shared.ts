@@ -214,6 +214,7 @@ const readConditions = (page: Page) =>
       more: matchMedia("(prefers-contrast: more)").matches,
       dark: matchMedia("(prefers-color-scheme: dark)").matches,
       rootDark: document.documentElement.classList.contains("dark"),
+      storedMode: localStorage.getItem("kova-theme-mode") ?? "",
       density: document.documentElement.dataset.kovaDensity ?? "",
       contrast: document.documentElement.dataset.kovaContrast ?? "",
       reading: getComputedStyle(document.documentElement)
@@ -233,6 +234,8 @@ function conditionProblems(seen: Awaited<ReturnType<typeof readConditions>>) {
   if (process.env.SWEEP_CONTRAST === "more" && !seen.more) wrong.push("more contrast off");
   if (themeMode === "system" && seen.dark !== (theme === "dark"))
     wrong.push("device colour scheme");
+  if (scope === "workspace" && state !== "signed-out" && seen.storedMode !== themeMode)
+    wrong.push(`stored theme ${seen.storedMode}`);
   if (seen.rootDark !== (theme === "dark") && scope === "workspace" && state !== "signed-out")
     wrong.push(`theme ${seen.rootDark ? "dark" : "light"}`);
   if (signedIn && appearance.density && seen.density !== appearance.density)
