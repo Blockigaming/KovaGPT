@@ -207,11 +207,13 @@ function applyReadableColors(root, values) {
 export function applyReadingPreferences(root, settings) {
   const values = appearanceValues(settings);
   const fonts = {
-    system: "ui-sans-serif, system-ui, sans-serif",
     serif: "Georgia, serif",
     mono: "ui-monospace, monospace",
   };
-  root.style.setProperty("--font-ui", fonts[values.interfaceFont]);
+  // The system font keeps the theme's full stack (Segoe UI, emoji fallbacks),
+  // which a shorter inline stack used to replace on every page.
+  if (fonts[values.interfaceFont]) root.style.setProperty("--font-ui", fonts[values.interfaceFont]);
+  else root.style.removeProperty("--font-ui");
   for (const key of [
     "background",
     "foreground",
