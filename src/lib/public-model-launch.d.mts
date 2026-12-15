@@ -22,3 +22,19 @@ export function consumePublicModelLaunch(
   owner: string | null | undefined,
   options?: { now?: number },
 ): { value: PublicModelLaunch; createdAt: number } | null;
+
+export const PUBLIC_THINKING_AUTH_KEY: "kova-public-thinking-auth";
+export const PUBLIC_THINKING_AUTH_MAX_AGE_MS: number;
+export function isPublicThinkingAuthReturn(value: unknown): value is string;
+export function preparePublicThinkingAuthLaunch(
+  storage: Storage | null,
+  value: unknown,
+  nonce: string,
+  now?: number,
+): string | null;
+export function consumePublicThinkingAuthLaunch(
+  storage: Storage | null,
+  returnTo: string,
+  owner: string | null | undefined,
+  now?: number,
+): PublicModelLaunch | null;
