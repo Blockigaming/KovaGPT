@@ -30,7 +30,9 @@ the replacement is verified.
    Each new file must decode using ffmpeg and last between 0.2 and 5 seconds.
    Failures stop the batch; do not repeatedly retry a rejected provider request.
 5. Repeat with `--verify` instead of `--generate` to verify all 300 files,
-   hashes, selected voice fingerprints, model, text and decoded duration.
+   hashes, selected voice fingerprints, model, text, decoded duration and
+   per-voice manifests. Browsers load only the selected voice's manifest, not
+   the full account inventory.
 6. Preview without `--core` for the remaining account voices, review their
    separate budget, then generate and verify the full inventory. A fourth voice
    requires 400 total files, a fifth 500, and so on. The provider inventory is a

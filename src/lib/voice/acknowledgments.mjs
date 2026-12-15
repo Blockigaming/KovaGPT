@@ -144,24 +144,46 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
 export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) {
   const clips = new Map();
   const cursors = new Map();
-  let manifest = null;
-  let manifestRequest;
-  const discover = () => {
-    if (!useManifest) return Promise.resolve();
-    manifestRequest ??= fetchImpl("/voice-acks/manifest.json", { credentials: "same-origin" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = await response.text();
-        if (body.length > 2 * 1024 * 1024) return;
-        const value = JSON.parse(body);
-        if (value && typeof value === "object" && !Array.isArray(value)) manifest = value;
-      })
-      .catch(() => undefined);
-    return manifestRequest;
+  const inventories = new Map();
+  const requests = new Map();
+  let legacyRequest;
+  const readInventory = async (url, maximum) => {
+    try {
+      const response = await fetchImpl(url, { credentials: "same-origin" });
+      if (!response.ok) return null;
+      const body = await response.text();
+      if (body.length > maximum) return null;
+      const value = JSON.parse(body);
+      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const discover = (voiceId) => {
+    if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return Promise.resolve();
+    if (!requests.has(voiceId)) {
+      requests.set(
+        voiceId,
+        (async () => {
+          // Fetch just the chosen voice's recordings, not the entire account.
+          const value = await readInventory("/voice-acks/" + voiceId + "/manifest.json", 128 * 1024);
+          if (value?.voiceId === voiceId && value.clips && typeof value.clips === "object") {
+            inventories.set(voiceId, value.clips);
+            return;
+          }
+          // Older releases have only a shared manifest for the original voices.
+          legacyRequest ??= readInventory("/voice-acks/manifest.json", 2 * 1024 * 1024);
+          const legacy = await legacyRequest;
+          if (legacy && Object.hasOwn(legacy, voiceId))
+            inventories.set(voiceId, legacy[voiceId]);
+        })(),
+      );
+    }
+    return requests.get(voiceId);
   };
   const available = (voiceId, kind) => {
     if (!useManifest) return ACK_VARIANTS[kind].map((_, index) => index);
-    const inventory = manifest && Object.hasOwn(manifest, voiceId) ? manifest[voiceId] : null;
+    const inventory = inventories.get(voiceId);
     // Keep the original same-voice clip available for old deployments. New
     // alternatives are eligible only when the generated asset is in the manifest.
     return ACK_VARIANTS[kind].flatMap((entry, index) => {
@@ -210,7 +232,7 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
       if (!ackClipUrl(voiceId, kind)) return null;
       // Inventory discovery is not on the critical path for the first clip.
       // Before it resolves, play the original rather than guessing asset URLs.
-      void discover();
+      void discover(voiceId);
       const variants = available(voiceId, kind);
       const key = voiceId + ":" + kind;
       const start = (cursors.get(key) ?? 0) % variants.length;
@@ -221,6 +243,6 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
     },
     /** Warm the three original clips and discover recorded alternatives in parallel. */
     warm: (voiceId) =>
-      Promise.all([discover(), ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind))]),
+      Promise.all([discover(voiceId), ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind))]),
   };
 }

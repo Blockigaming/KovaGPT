@@ -71,7 +71,8 @@ const previous = await readOptional(manifestPath);
 const manifest = previous ? JSON.parse(previous.toString("utf8")) : {};
 const coreIds = ["jessica", "jarnathan", "lauren"];
 const selected = catalog.entries.filter(
-  (voice) => (!selectedVoice || voice.id === selectedVoice) && (!core || coreIds.includes(voice.id)),
+  (voice) =>
+    (!selectedVoice || voice.id === selectedVoice) && (!core || coreIds.includes(voice.id)),
 );
 if (!selected.length || (core && selected.length !== coreIds.length))
   throw new Error("Requested voice selection is missing from the configured catalog");
@@ -82,7 +83,22 @@ if (generate || verify) {
 function decodedDuration(bytes) {
   const result = spawnSync(
     "ffmpeg",
-    ["-v", "error", "-xerror", "-f", "mp3", "-i", "pipe:0", "-f", "s16le", "-ac", "1", "-ar", "16000", "pipe:1"],
+    [
+      "-v",
+      "error",
+      "-xerror",
+      "-f",
+      "mp3",
+      "-i",
+      "pipe:0",
+      "-f",
+      "s16le",
+      "-ac",
+      "1",
+      "-ar",
+      "16000",
+      "pipe:1",
+    ],
     { input: bytes, maxBuffer: 256 * 1024, timeout: 10000 },
   );
   const duration = Math.round((result.stdout?.byteLength ?? 0) / 32);
@@ -137,8 +153,26 @@ console.log(
   }),
 );
 if (verify && pending.length) throw new Error("Recording bank is incomplete");
+const voiceManifest = (voice) =>
+  JSON.stringify({ voiceId: voice.id, clips: manifest[voice.id] }, null, 2) + "\n";
+const voiceManifestPath = (voice) => root + "/" + voice.id + "/manifest.json";
+async function writeVoiceManifest(voice) {
+  await mkdir(root + "/" + voice.id, { recursive: true });
+  await writeFile(voiceManifestPath(voice), voiceManifest(voice));
+}
+if (verify) {
+  for (const voice of selected) {
+    const recorded = await readOptional(voiceManifestPath(voice));
+    if (!recorded || recorded.toString("utf8") !== voiceManifest(voice))
+      throw new Error("Missing or inconsistent per-voice manifest: " + voice.id);
+  }
+}
 if (!generate) process.exit(0);
-if (!plan.length) process.exit(0);
+if (!plan.length) {
+  // Recover a checkpoint interrupted after writing the shared manifest.
+  for (const voice of selected) await writeVoiceManifest(voice);
+  process.exit(0);
+}
 const maximum = Number(process.env.KOVA_ACK_GENERATION_MAX_CHARACTERS);
 if (!Number.isSafeInteger(maximum) || maximum <= 0 || characters > maximum)
   throw new Error("Generation exceeds explicit character budget; run the preview first");
@@ -189,5 +223,7 @@ for (const { voice, entry, path, voiceFingerprint } of plan) {
   };
   // Checkpoint completed assets; restarting never repeats a verified clip.
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  await writeVoiceManifest(voice);
   console.log(voice.id + "/" + entry.id + ": " + bytes.byteLength + " bytes");
 }
+for (const voice of selected) await writeVoiceManifest(voice);

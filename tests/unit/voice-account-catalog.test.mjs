@@ -14,7 +14,7 @@ const env = (name) =>
 const voices = core.map((voice) => ({ voice_id: voice.providerVoiceId, name: voice.label }));
 const extra = { voice_id: "fixture-extra", name: "Additional voice" };
 
-test("account sync exhausts pagination, preserves core identities and grants exact plan access", async () => {
+test("account sync paginates, preserves core identities and grants exact tier access", async () => {
   const pages = [];
   const entries = await syncAccountVoiceCatalog(env, async (url, options) => {
     assert.equal(url.origin, "https://api.elevenlabs.io");
@@ -39,7 +39,7 @@ test("account sync exhausts pagination, preserves core identities and grants exa
   assert.match(entries[3].id, /^el-[a-f0-9]{32}$/u);
 });
 
-test("missing core voices, repeated pagination tokens and provider failures never produce a catalog", async () => {
+test("missing core voices, repeated tokens and provider failures block catalog sync", async () => {
   for (const response of [
     () => Response.json({ voices: [extra], has_more: false }),
     () => Response.json({ voices, has_more: true, next_page_token: "same" }),

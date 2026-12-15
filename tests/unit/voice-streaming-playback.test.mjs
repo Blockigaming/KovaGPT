@@ -568,9 +568,10 @@ test("manifest-aware playback skips unrecorded and unverified alternatives", asy
     useManifest: true,
     fetchImpl: async (url) => {
       urls.push(url);
-      if (url.endsWith("/manifest.json")) {
+      if (url === "/voice-acks/jessica/manifest.json") {
         return Response.json({
-          jessica: {
+          voiceId: "jessica",
+          clips: {
             [alternative.id]: meta,
             "check-details": { ...meta, provider: "openai" },
           },
@@ -584,12 +585,42 @@ test("manifest-aware playback skips unrecorded and unverified alternatives", asy
   assert.equal((await cache.get("jessica", "search")).text, alternative.text);
   assert.equal((await cache.get("jessica", "search")).text, ACK_VARIANTS.search[0].text);
   assert.deepEqual(urls, [
-    "/voice-acks/manifest.json",
+    "/voice-acks/jessica/manifest.json",
     "/voice-acks/jessica/check.mp3",
     "/voice-acks/jessica/think.mp3",
     "/voice-acks/jessica/moment.mp3",
     "/voice-acks/jessica/look-more.mp3",
   ]);
+});
+
+test("older shared manifests remain usable when a per-voice manifest is missing", async () => {
+  const alternative = ACK_VARIANTS.search[1];
+  const urls = [];
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url === "/voice-acks/jessica/manifest.json")
+        return new Response(null, { status: 404 });
+      if (url === "/voice-acks/manifest.json")
+        return Response.json({
+          jessica: {
+            [alternative.id]: {
+              provider: "elevenlabs",
+              text: alternative.text,
+              bytes: 16000,
+              sha256: "a".repeat(64),
+              voiceFingerprint: "b".repeat(64),
+            },
+          },
+        });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("jessica");
+  await cache.get("jessica", "search");
+  assert.equal((await cache.get("jessica", "search")).text, alternative.text);
+  assert.ok(urls.includes("/voice-acks/manifest.json"));
 });
 
 test("a delayed TTS response can receive one acknowledgment after signed text arrives", async () => {
