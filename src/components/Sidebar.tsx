@@ -20,7 +20,6 @@ import {
   Archive,
   Brain,
   Bell,
-  Mail,
   PanelLeft,
   ArrowLeft,
   MessageSquare,
@@ -51,7 +50,6 @@ import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useInboxAccounts } from "@/hooks/use-inbox-accounts";
 import { useAccountProfile } from "@/lib/use-account-profile";
 import { SignInButton, useClerkSafe, useUser } from "@/components/auth/ClerkSafe";
 import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
@@ -110,7 +108,6 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   memory: Brain,
   settings: SettingsGlyph,
   notifications: Bell,
-  inbox: Mail,
 };
 const ChatProjectDialog = lazy(() =>
   import("@/components/ChatProjectDialog").then((module) => ({
@@ -375,11 +372,8 @@ export function Sidebar({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const inboxAccounts = useInboxAccounts(railOwner, pathname);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
-    (shortcut) =>
-      (shortcut.id !== "maps" || mapsReleaseApproved) &&
-      (shortcut.id !== "inbox" || inboxAccounts.accounts.length > 0),
+    (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,
   );
   const sidebarStyle = {
     ...sidebarColors(layout.color),
