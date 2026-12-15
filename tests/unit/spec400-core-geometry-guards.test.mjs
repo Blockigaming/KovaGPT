@@ -158,12 +158,13 @@ test("Projects loading retains toolbar and uses matching title description metad
   const management = read("src/styles/spec400-management.css");
   assert.ok(
     projects.indexOf('aria-label="Search projects"') <
-      projects.indexOf('aria-labelledby="projects-loading-title"'),
+      projects.indexOf('<ProjectDirectoryLoadingRows view={view} />'),
   );
   assert.match(projects, /isSignedIn && \(isLoading \|\| projects.length > 0\)/);
-  const loading = projects.slice(
-    projects.indexOf('aria-labelledby="projects-loading-title"'),
-    projects.indexOf("projects-sign-in-title"),
+  const destination = read("src/components/DestinationLoading.tsx");
+  const loading = destination.slice(
+    destination.indexOf("export function ProjectDirectoryLoadingRows"),
+    destination.indexOf("export function LibraryLoadingRows"),
   );
   assert.match(loading, /kova-list kova-project-file-list/);
   assert.match(loading, /kova-grid kova-file-grid/);
