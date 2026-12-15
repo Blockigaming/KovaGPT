@@ -1914,8 +1914,9 @@ export function SettingsDialog({
                     <p className="text-xs text-muted-foreground">
                       Turning this off stops saved-memory reads and new summary POSTs from chats
                       sent in this browser. It does not delete summaries already saved to your
-                      account. Temporary Chat never sends profile, custom-instruction, or
-                      personality settings and never reads or writes saved memory.
+                      account. Non-personalized Temporary Chat does not use saved memory.
+                      Personalized Temporary Chat can read saved context, but neither mode adds
+                      new saved memories.
                     </p>
                   </>
                 </section>
