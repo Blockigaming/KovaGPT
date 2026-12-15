@@ -161,7 +161,10 @@ async function saveReviewedMemory(
     const currentSummary = await readAccountMemorySummary(caller.auth, request.signal);
     const nextSummary = appendAccountMemory(currentSummary.text, [input.text]);
     if (nextSummary === currentSummary.text && !currentSummary.text.includes(input.text))
-      return jsonError("The memory summary is full or the text contains credentials. Edit the summary directly.", 409);
+      return jsonError(
+        "The memory summary is full or the text contains credentials. Edit the summary directly.",
+        409,
+      );
     await persistMemorySafely({
       upsert: () =>
         persistChatMemory(caller.auth.supabaseAdmin, epoch, {
@@ -188,7 +191,13 @@ async function saveReviewedMemory(
           ),
     });
     if (nextSummary !== currentSummary.text) {
-      await replaceAccountMemorySummary(caller.auth, epoch, currentSummary.version, nextSummary, request.signal);
+      await replaceAccountMemorySummary(
+        caller.auth,
+        epoch,
+        currentSummary.version,
+        nextSummary,
+        request.signal,
+      );
     }
     return Response.json(
       { ok: true, saved: true, chatId: input.chatId },
@@ -216,10 +225,9 @@ export const Route = createFileRoute("/api/memory")({
           if (params.get("accountSummary") === "1") {
             if (request.headers.get("X-Kova-Owner") !== authorized.auth.userId)
               return jsonError("Your account changed.", 409);
-            return Response.json(
-              await readAccountMemorySummary(authorized.auth, request.signal),
-              { headers: { "Cache-Control": "no-store" } },
-            );
+            return Response.json(await readAccountMemorySummary(authorized.auth, request.signal), {
+              headers: { "Cache-Control": "no-store" },
+            });
           }
           const contextChatId = params.get("contextChatId");
           if (contextChatId !== null) {
@@ -312,13 +320,19 @@ export const Route = createFileRoute("/api/memory")({
             return jsonError("Verify your email before saving memory.", 403);
           if (request.headers.get("X-Kova-Owner") !== caller.auth.userId)
             return jsonError("Your account changed.", 409);
-          if (!validAccountMemoryText(body.text) ||
-              (body.expectedVersion !== null &&
-                (typeof body.expectedVersion !== "string" || body.expectedVersion.length > 150)))
+          if (
+            !validAccountMemoryText(body.text) ||
+            (body.expectedVersion !== null &&
+              (typeof body.expectedVersion !== "string" || body.expectedVersion.length > 150))
+          )
             return jsonError("Invalid memory summary.", 400);
           try {
             const summary = await replaceAccountMemorySummary(
-              caller.auth, memoryEpoch, body.expectedVersion, body.text, request.signal,
+              caller.auth,
+              memoryEpoch,
+              body.expectedVersion,
+              body.text,
+              request.signal,
             );
             return Response.json(summary, { headers: { "Cache-Control": "no-store" } });
           } catch (error) {
@@ -403,7 +417,13 @@ export const Route = createFileRoute("/api/memory")({
             if (saved.error) return jsonError("Memory could not be updated.", 503);
             if (saved.data === true) {
               try {
-                await replaceAccountMemorySummary(caller.auth, memoryEpoch, current.version, next, request.signal);
+                await replaceAccountMemorySummary(
+                  caller.auth,
+                  memoryEpoch,
+                  current.version,
+                  next,
+                  request.signal,
+                );
               } catch (error) {
                 if (!(error instanceof AccountMemoryConflict)) throw error;
                 return jsonError("Memory changed. Reopen the summary before editing.", 409);

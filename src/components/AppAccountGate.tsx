@@ -12,7 +12,8 @@ export function AppAccountGate({ children }: { children: ReactNode }) {
   // The auth authority dialog already owns the visible home startup shell.
   // Keep the protected subtree neutral until that dialog resolves; otherwise
   // two copies of the startup composer are mounted during initial auth.
-  if (!isLoaded && pathname === "/") return <div aria-busy="true" className="min-h-dvh bg-background" />;
+  if (!isLoaded && pathname === "/")
+    return <div aria-busy="true" className="min-h-dvh bg-background" />;
   const fallback = <RouteLoading pathname={pathname} />;
   if (!isLoaded) return fallback;
   return (

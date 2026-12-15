@@ -777,17 +777,14 @@ test("plus menus contain exactly the requested actions on each layout", () => {
     const labels = nodes(menu)
       .filter((node) => node.type === "button")
       .map((node) => node.props["aria-label"] ?? text(node.props.children));
-    assert.deepEqual(
-      labels,
-      [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-      ],
-    );
+    assert.deepEqual(labels, [
+      "Add photos & files",
+      "Add from Library",
+      "Create an image",
+      "Web search",
+      "Work in a project",
+      "Drawing",
+    ]);
     assert.equal(nodes(menu).filter((node) => node.type === "ComposerPluginList").length, 0);
     assert.match(text(menu.props.children), /Explain with a more visual approach/);
     assert.deepEqual([f.submissions, f.saves, f.reads], [[], [], []]);

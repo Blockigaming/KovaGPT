@@ -21,7 +21,10 @@ test("fenced code blocks use the single Copy action owned by the output box", ()
     "utf8",
   );
   const markdown = readFileSync(join(process.cwd(), "src/components/ResponseMarkdown.tsx"), "utf8");
-  const code = source.slice(source.indexOf("function CodeView"), source.indexOf("function TableView"));
+  const code = source.slice(
+    source.indexOf("function CodeView"),
+    source.indexOf("function TableView"),
+  );
   assert.doesNotMatch(code, /<button\b|kova-code-tools|LineNumbersGlyph|WrapGlyph/);
   assert.match(markdown, /className="kova-response-copy-button"/);
   assert.match(markdown, /"essay"/);

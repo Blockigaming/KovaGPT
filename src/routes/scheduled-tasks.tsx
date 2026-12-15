@@ -754,9 +754,7 @@ function ScheduledTasksPage() {
               {taskLinkError}
             </p>
           )}
-          {visibleAccess === "loading" && (
-            <ScheduledTaskLoadingRows />
-          )}
+          {visibleAccess === "loading" && <ScheduledTaskLoadingRows />}
 
           {visibleAccess === "signed-out" && (
             <div className="kova-empty-state">

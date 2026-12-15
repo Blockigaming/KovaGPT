@@ -53,7 +53,10 @@ test("legacy recovery keeps durable user statements and reviewed notes, not rout
 test("canonical memory is bounded, deduplicated and permits deleting all text", () => {
   assert.equal(validAccountMemoryText(""), true);
   assert.equal(validAccountMemoryText("x".repeat(ACCOUNT_MEMORY_MAX_CHARS + 1)), false);
-  assert.equal(appendAccountMemory("I prefer concise answers.", ["I prefer concise answers."]), "I prefer concise answers.");
+  assert.equal(
+    appendAccountMemory("I prefer concise answers.", ["I prefer concise answers."]),
+    "I prefer concise answers.",
+  );
   const full = "x".repeat(ACCOUNT_MEMORY_MAX_CHARS);
   assert.equal(appendAccountMemory(full, ["My project is a weather app."]), full);
 });

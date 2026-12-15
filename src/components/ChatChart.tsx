@@ -467,9 +467,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               ) : scatter ? (
                 <ScatterChart>
                   {axes}
-                  {type === "bubble" && (
-                    <ZAxis type="number" dataKey={sizeKey} range={[30, 360]} />
-                  )}
+                  {type === "bubble" && <ZAxis type="number" dataKey={sizeKey} range={[30, 360]} />}
                   {(type === "bubble" && bubbleY ? [bubbleY] : keys.slice(0, 1)).map(
                     (key, index) => (
                       <Scatter

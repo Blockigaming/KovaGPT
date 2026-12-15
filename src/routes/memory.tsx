@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
-import { MemoryPageLayout, MemorySummaryLoading, MemorySummarySurface } from "@/components/MemoryPageLayout";
+import {
+  MemoryPageLayout,
+  MemorySummaryLoading,
+  MemorySummarySurface,
+} from "@/components/MemoryPageLayout";
 import {
   fetchAccountMemorySummary,
   saveAccountMemorySummary,
@@ -32,7 +36,9 @@ function MemoryPage() {
           <MemoryEditor key={user.id} ownerId={user.id} />
         ) : (
           <MemorySummarySurface>
-            <p className="text-sm text-muted-foreground">Sign in to review and edit your account memory.</p>
+            <p className="text-sm text-muted-foreground">
+              Sign in to review and edit your account memory.
+            </p>
             <SignInButton mode="modal">
               <Button className="mt-4">Sign in</Button>
             </SignInButton>
@@ -57,26 +63,36 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
   const generation = useRef(0);
   const dirty = snapshot !== null && snapshot.text !== draft;
 
-  const load = useCallback(async (discardDraft = false) => {
-    if (busy.current || (!discardDraft && current.current && current.current.text !== draftRef.current))
-      return;
-    const ticket = ++generation.current;
-    try {
-      const next = await fetchAccountMemorySummary(ownerId, AbortSignal.timeout(15_000));
-      if (!mounted.current || ticket !== generation.current ||
-          (!discardDraft && current.current && current.current.text !== draftRef.current)) return;
-      current.current = next;
-      draftRef.current = next.text;
-      setSnapshot(next);
-      setDraft(next.text);
-      setLoadError("");
-      setSaveError("");
-      setConflict(false);
-    } catch {
-      if (mounted.current && ticket === generation.current && !current.current)
-        setLoadError("Memory could not be loaded. Try again.");
-    }
-  }, [ownerId]);
+  const load = useCallback(
+    async (discardDraft = false) => {
+      if (
+        busy.current ||
+        (!discardDraft && current.current && current.current.text !== draftRef.current)
+      )
+        return;
+      const ticket = ++generation.current;
+      try {
+        const next = await fetchAccountMemorySummary(ownerId, AbortSignal.timeout(15_000));
+        if (
+          !mounted.current ||
+          ticket !== generation.current ||
+          (!discardDraft && current.current && current.current.text !== draftRef.current)
+        )
+          return;
+        current.current = next;
+        draftRef.current = next.text;
+        setSnapshot(next);
+        setDraft(next.text);
+        setLoadError("");
+        setSaveError("");
+        setConflict(false);
+      } catch {
+        if (mounted.current && ticket === generation.current && !current.current)
+          setLoadError("Memory could not be loaded. Try again.");
+      }
+    },
+    [ownerId],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -119,7 +135,11 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
     } catch (error) {
       if (!mounted.current) return;
       setConflict(error instanceof MemorySummaryRequestError && error.status === 409);
-      setSaveError(error instanceof MemorySummaryRequestError && error.status === 409 ? "Memory was updated elsewhere. Load the latest summary before saving again." : "Memory could not be saved. Your draft is still here.");
+      setSaveError(
+        error instanceof MemorySummaryRequestError && error.status === 409
+          ? "Memory was updated elsewhere. Load the latest summary before saving again."
+          : "Memory could not be saved. Your draft is still here.",
+      );
     } finally {
       busy.current = false;
       if (mounted.current) setSaving(false);
@@ -145,15 +165,23 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
   if (!snapshot) {
     return loadError ? (
       <MemorySummarySurface>
-        <p role="alert" className="text-sm text-destructive">{loadError}</p>
-        <Button variant="outline" className="mt-4" onClick={() => void load(true)}>Try again</Button>
+        <p role="alert" className="text-sm text-destructive">
+          {loadError}
+        </p>
+        <Button variant="outline" className="mt-4" onClick={() => void load(true)}>
+          Try again
+        </Button>
       </MemorySummarySurface>
-    ) : <MemorySummaryLoading />;
+    ) : (
+      <MemorySummaryLoading />
+    );
   }
 
   return (
     <MemorySummarySurface>
-      <label htmlFor="account-memory-summary" className="sr-only">Edit Kova's memory</label>
+      <label htmlFor="account-memory-summary" className="sr-only">
+        Edit Kova's memory
+      </label>
       <textarea
         id="account-memory-summary"
         className="kova-memory-summary-editor"
@@ -165,14 +193,24 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
           setDraft(event.target.value);
           if (!conflict) setSaveError("");
         }}
-        onBlur={() => { if (!saveError) void persist(); }}
+        onBlur={() => {
+          if (!saveError) void persist();
+        }}
         spellCheck
       />
       <div className="kova-memory-summary-status">
         <span role="status" aria-live="polite">
-          {saving ? "Saving…" : saveError ? "Not saved" : dirty ? "Unsaved changes" : "All changes saved"}
+          {saving
+            ? "Saving…"
+            : saveError
+              ? "Not saved"
+              : dirty
+                ? "Unsaved changes"
+                : "All changes saved"}
         </span>
-        <span>{draft.length.toLocaleString()} / {ACCOUNT_MEMORY_MAX_CHARS.toLocaleString()}</span>
+        <span>
+          {draft.length.toLocaleString()} / {ACCOUNT_MEMORY_MAX_CHARS.toLocaleString()}
+        </span>
       </div>
       {saveError && (
         <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -182,7 +220,9 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
               Load latest summary (discard draft)
             </Button>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => void persist()}>Retry saving</Button>
+            <Button variant="outline" size="sm" onClick={() => void persist()}>
+              Retry saving
+            </Button>
           )}
         </div>
       )}

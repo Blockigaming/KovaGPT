@@ -436,7 +436,9 @@ function ProjectDetailPage() {
   if (isLoading)
     return (
       <AppShell hideUtilities>
-        <div aria-busy="true" inert><ProjectWorkspaceLoading /></div>
+        <div aria-busy="true" inert>
+          <ProjectWorkspaceLoading />
+        </div>
       </AppShell>
     );
 

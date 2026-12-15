@@ -158,7 +158,7 @@ test("Projects loading retains toolbar and uses matching title description metad
   const management = read("src/styles/spec400-management.css");
   assert.ok(
     projects.indexOf('aria-label="Search projects"') <
-      projects.indexOf('<ProjectDirectoryLoadingRows view={view} />'),
+      projects.indexOf("<ProjectDirectoryLoadingRows view={view} />"),
   );
   assert.match(projects, /isSignedIn && \(isLoading \|\| projects.length > 0\)/);
   const destination = read("src/components/DestinationLoading.tsx");

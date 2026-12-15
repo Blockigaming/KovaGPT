@@ -98,35 +98,35 @@ const startupDestinations = [
 
 export function WorkspaceStartupSidebar() {
   return (
-      <aside className="kova-startup-sidebar">
-        <header className="kova-sidebar-header">
-          <span className="kova-sidebar-brand flex items-center gap-2">
-            <NovaLogo decorative className="h-6 w-6" />
-            KovaGPT
-          </span>
-          <span className="flex items-center gap-3">
-            <SearchGlyph />
-            <PanelLeft className="size-5" />
-          </span>
-        </header>
-        <div className="kova-startup-destinations">
-          {startupDestinations.map(({ label, Icon }) => (
-            <div className="kova-startup-nav-row" key={label}>
-              <Icon className="size-5 shrink-0" />
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="kova-startup-history">
-          <h2>Recent chats</h2>
-          {[86, 64, 92, 73].map((width) => (
-            <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
-          ))}
-        </div>
-        <div className="kova-startup-account">
-          <span className="kova-loading-bar" />
-        </div>
-      </aside>
+    <aside className="kova-startup-sidebar">
+      <header className="kova-sidebar-header">
+        <span className="kova-sidebar-brand flex items-center gap-2">
+          <NovaLogo decorative className="h-6 w-6" />
+          KovaGPT
+        </span>
+        <span className="flex items-center gap-3">
+          <SearchGlyph />
+          <PanelLeft className="size-5" />
+        </span>
+      </header>
+      <div className="kova-startup-destinations">
+        {startupDestinations.map(({ label, Icon }) => (
+          <div className="kova-startup-nav-row" key={label}>
+            <Icon className="size-5 shrink-0" />
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="kova-startup-history">
+        <h2>Recent chats</h2>
+        {[86, 64, 92, 73].map((width) => (
+          <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
+        ))}
+      </div>
+      <div className="kova-startup-account">
+        <span className="kova-loading-bar" />
+      </div>
+    </aside>
   );
 }
 

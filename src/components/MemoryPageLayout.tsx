@@ -4,7 +4,13 @@ import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import "@/styles/spec400-management.css";
 import "@/styles/memory-reference.css";
 
-export function MemoryPageLayout({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
+export function MemoryPageLayout({
+  children,
+  loading = false,
+}: {
+  children: ReactNode;
+  loading?: boolean;
+}) {
   return (
     <main
       id="main-content"
@@ -24,17 +30,27 @@ export function MemoryPageLayout({ children, loading = false }: { children: Reac
       <aside className="kova-memory-usage rounded-2xl bg-muted/50 p-4 text-sm">
         <strong>How memory is used</strong>
         <p className="mt-1 text-muted-foreground">
-          Relevant saved context may be included with a future prompt. Retrieved connector data
-          is temporary context, not durable memory. Disable cross-chat memory in Settings at any time.
+          Relevant saved context may be included with a future prompt. Retrieved connector data is
+          temporary context, not durable memory. Disable cross-chat memory in Settings at any time.
         </p>
       </aside>
     </main>
   );
 }
 
-export function MemorySummarySurface({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
+export function MemorySummarySurface({
+  children,
+  loading = false,
+}: {
+  children: ReactNode;
+  loading?: boolean;
+}) {
   return (
-    <section className="kova-memory-summary-surface" aria-label="Memory summary" aria-busy={loading || undefined}>
+    <section
+      className="kova-memory-summary-surface"
+      aria-label="Memory summary"
+      aria-busy={loading || undefined}
+    >
       <h2 className="kova-memory-summary-heading">Kova's memory</h2>
       {children}
     </section>
@@ -44,7 +60,9 @@ export function MemorySummarySurface({ children, loading = false }: { children: 
 export function MemorySummaryLoading() {
   return (
     <MemorySummarySurface loading>
-      <p role="status" className="sr-only">Loading your memory summary</p>
+      <p role="status" className="sr-only">
+        Loading your memory summary
+      </p>
       <div className="kova-memory-summary-editor kova-memory-summary-loading" aria-hidden="true">
         {[95, 83, 91, 68, 87, 54].map((width) => (
           <span key={width} className="kova-loading-bar" style={{ width: width + "%" }} />

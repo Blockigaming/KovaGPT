@@ -42,7 +42,9 @@ export function readSidebarShortcuts(storage, userId) {
     const saved = JSON.parse(raw);
     const choices =
       Array.isArray(saved?.shortcuts) && new Set(saved.shortcuts).size === saved.shortcuts.length
-        ? saved.shortcuts.filter((id) => id !== "discovery" && id !== "work" && id !== "images" && id !== "inbox")
+        ? saved.shortcuts.filter(
+            (id) => id !== "discovery" && id !== "work" && id !== "images" && id !== "inbox",
+          )
         : null;
     return saved?.version === 1 && validChoices(choices)
       ? [...choices]

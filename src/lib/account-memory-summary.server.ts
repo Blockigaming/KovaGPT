@@ -67,7 +67,11 @@ export async function readAccountMemorySummary(
     .limit(100)
     .abortSignal(signal);
   if (legacy.error) throw new Error("account_memory_read_unavailable");
-  return { text: initialAccountMemory(legacy.data), version: row ? versionOf(row) : null, sourceId: null };
+  return {
+    text: initialAccountMemory(legacy.data),
+    version: row ? versionOf(row) : null,
+    sourceId: null,
+  };
 }
 
 export async function replaceAccountMemorySummary(

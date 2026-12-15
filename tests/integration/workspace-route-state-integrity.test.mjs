@@ -30,7 +30,11 @@ const nodesWithin = (root) => {
 
 test("workspace routes provide the shell skip-link target in every render branch", () => {
   for (const [name, source] of Object.entries(routes)) {
-    assert.match(name === "memory" ? memoryLayout : source, /<main[\s\S]{0,180}id="main-content"/, `${name} needs a main target`);
+    assert.match(
+      name === "memory" ? memoryLayout : source,
+      /<main[\s\S]{0,180}id="main-content"/,
+      `${name} needs a main target`,
+    );
   }
 
   assert.match(routes.projects, /aria-busy=\{isLoading \|\| undefined\}/);
@@ -56,7 +60,7 @@ test("project and collection loaders reject stale principal responses and expose
   assert.match(routes.memory, /key=\{user.id\} ownerId=\{user.id\}/);
   assert.match(routes.memory, /ticket !== generation.current/);
   assert.match(routes.memory, /mounted.current = false/);
-  assert.match(routes.memory, />Try again<\/Button>/);
+  assert.match(routes.memory, />\s*Try again\s*<\/Button>/);
 });
 
 test("workspace route error panels never expose raw backend messages", () => {

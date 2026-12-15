@@ -6,4 +6,8 @@ export function durableMemoryStatements(value: unknown): string[];
 export function latestMemoryCandidate(messages: unknown): string[];
 export function initialAccountMemory(rows: unknown): string;
 export function appendAccountMemory(previous: string, additions: unknown): string;
-export function formatAccountMemoryBlock(text: unknown, enabled: boolean, usesExistingContext: boolean): string;
+export function formatAccountMemoryBlock(
+  text: unknown,
+  enabled: boolean,
+  usesExistingContext: boolean,
+): string;

@@ -276,8 +276,14 @@ test("Inbox is absent even with a saved shortcut and active mail connection", ()
   const disconnected = fixture(options);
   const connected = fixture({ ...options, inboxAccounts: { accounts: [{ id: "mail" }] } });
   for (const f of [disconnected, connected]) {
-    assert.deepEqual(controls(f.find("Additional shortcuts")).map(({ props }) => props.to), ["/library"]);
-    assert.equal(f.deps.availableShortcuts.some((item) => item.id === "inbox"), false);
+    assert.deepEqual(
+      controls(f.find("Additional shortcuts")).map(({ props }) => props.to),
+      ["/library"],
+    );
+    assert.equal(
+      f.deps.availableShortcuts.some((item) => item.id === "inbox"),
+      false,
+    );
   }
 });
 
