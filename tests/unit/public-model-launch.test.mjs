@@ -9,6 +9,11 @@ import {
   publicModelLaunchAllowed,
   writePublicModelLaunch,
   consumePublicModelLaunch,
+  PUBLIC_THINKING_AUTH_KEY,
+  PUBLIC_THINKING_AUTH_MAX_AGE_MS,
+  preparePublicThinkingAuthLaunch,
+  consumePublicThinkingAuthLaunch,
+  isPublicThinkingAuthReturn,
 } from "../../src/lib/public-model-launch.mjs";
 const makeStorage = () => {
   const values = new Map();
@@ -66,4 +71,71 @@ test("expired and tampered envelopes do not replay", () => {
   assert.equal(consumePublicModelLaunch(storage, "alice"), null);
   storage.setItem(principalScopedStorageKey(PUBLIC_MODEL_LAUNCH_KEY, "alice"), "not valid json");
   assert.equal(consumePublicModelLaunch(storage, "alice"), null);
+});
+
+const nonce = "12345678-1234-4123-8123-123456789abc";
+const secondNonce = "abcdefab-1234-4123-8123-123456789abc";
+const thinkingRequest = {
+  prompt: "Compare these two approaches.",
+  modelId: "kova-argon-4.6",
+  modeId: "thinking",
+};
+
+test("explicit guest Thinking launch survives redirect and becomes a one-use account handoff", () => {
+  const storage = makeStorage();
+  const now = Date.now();
+  const destination = preparePublicThinkingAuthLaunch(storage, thinkingRequest, nonce, now);
+  assert.equal(destination, `/features/reasoning?public_launch=${nonce}`);
+  assert.ok(!destination.includes(thinkingRequest.prompt));
+  assert.equal(consumePublicThinkingAuthLaunch(storage, destination, null, now), null);
+  assert.equal(
+    consumePublicThinkingAuthLaunch(
+      storage,
+      `/features/reasoning?public_launch=${secondNonce}`,
+      "alice",
+      now,
+    ),
+    null,
+  );
+  const launch = consumePublicThinkingAuthLaunch(storage, destination, "alice", now);
+  assert.deepEqual(launch, thinkingRequest);
+  assert.equal(consumePublicThinkingAuthLaunch(storage, destination, "alice", now), null);
+  assert.equal(writePublicModelLaunch(storage, "alice", launch, "free").ok, true);
+  assert.equal(consumePublicModelLaunch(storage, "bob"), null);
+  assert.deepEqual(consumePublicModelLaunch(storage, "alice").value, thinkingRequest);
+  assert.equal(consumePublicModelLaunch(storage, "alice"), null);
+});
+
+test("Thinking intents reject stale, unrelated, malformed and unauthorized launch paths", () => {
+  const storage = makeStorage();
+  const now = Date.now();
+  for (const candidate of [
+    "https://example.com/features/reasoning?public_launch=" + nonce,
+    "/features/reasoning?public_launch=" + nonce + "&extra=1",
+    "/features/reasoning?public_launch=wrong",
+    "/modes?public_launch=" + nonce,
+    "/features/reasoning?public_launch=" + nonce + "#fragment",
+  ])
+    assert.equal(isPublicThinkingAuthReturn(candidate), false);
+  assert.equal(preparePublicThinkingAuthLaunch(storage, thinkingRequest, "bad", now), null);
+  assert.equal(
+    preparePublicThinkingAuthLaunch(storage, { ...thinkingRequest, tool: "web_search" }, nonce, now),
+    null,
+  );
+  assert.equal(preparePublicThinkingAuthLaunch(null, thinkingRequest, nonce, now), null);
+  const destination = preparePublicThinkingAuthLaunch(
+    storage,
+    { ...thinkingRequest, modeId: "ultra" },
+    nonce,
+    now,
+  );
+  const launch = consumePublicThinkingAuthLaunch(storage, destination, "alice", now);
+  assert.equal(publicModelLaunchAllowed(launch, "free"), false);
+  assert.equal(writePublicModelLaunch(storage, "alice", launch, "free").ok, false);
+  const expired = preparePublicThinkingAuthLaunch(storage, thinkingRequest, nonce, now);
+  assert.equal(
+    consumePublicThinkingAuthLaunch(storage, expired, "alice", now + PUBLIC_THINKING_AUTH_MAX_AGE_MS + 1),
+    null,
+  );
+  assert.equal(storage.getItem(principalScopedStorageKey(PUBLIC_THINKING_AUTH_KEY, null)), null);
 });
