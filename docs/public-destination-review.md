@@ -144,3 +144,12 @@ Initial source-backed discovery from Batch 1 and Page 026. No new owner approval
 - [ ] `/` — signed-in new chat and actual prompt dispatch; no duplicate send, no unrelated draft overwrite, no paid-mode bypass. Verify the real provider/auth integration before claiming production success.
 
 The prompt is not placed in an authentication URL or an email. A separate tab without the original session storage cannot claim the guest intent; return to the original tab. All guest auth and authenticated destination approvals remain pending.
+
+### Page 028 — Create images
+
+- [ ] `/features/images` — independent marketing design review; existing Kova style previews, selection and copy states.
+- [ ] `/images` — three separate launch buttons; signed-in generation, edit, provider availability and allowance require independent verification.
+- [ ] `/library` — separate account-gated image saving and retrieval review.
+- [ ] `/pricing`, `/help/plans` — verify new handoffs independently.
+
+No production image generation is implied by marketing artwork or clipboard tests.
