@@ -12,7 +12,10 @@ export function ChatWorkspaceControls({
   objective?: string;
 }) {
   return (
-    <div className="mx-auto flex max-h-[min(30dvh,16rem)] w-full max-w-3xl flex-wrap gap-2 overflow-y-auto overscroll-contain px-4">
+    <div
+      data-chat-notice-scroller=""
+      className="mx-auto flex max-h-[min(30dvh,16rem)] w-full max-w-3xl flex-wrap gap-2 overflow-y-auto overscroll-contain px-4"
+    >
       <Suspense fallback={null}>
         {active?.kova && (
           <Link

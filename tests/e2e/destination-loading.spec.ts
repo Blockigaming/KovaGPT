@@ -122,6 +122,12 @@ for (const [path, title] of [
           Math.abs(pendingGeometry.summary![edge] - readyGeometry.summary![edge]),
           `Memory summary ${edge}`,
         ).toBeLessThanOrEqual(1);
+      const timers = page.getByRole("button", { name: "Timers", exact: true });
+      await expect(timers).toBeInViewport({ ratio: 1 });
+      await timers.click();
+      await expect(page.getByRole("region", { name: "Timer controls", exact: true })).toBeVisible();
+      await timers.click();
+      await expect(page.getByRole("region", { name: "Timer controls", exact: true })).toBeHidden();
     }
     await page.screenshot({ path: info.outputPath("destination-ready.png") });
   });

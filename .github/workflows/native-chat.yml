@@ -25,10 +25,13 @@ jobs:
           swiftc -D DEBUG ios/KovaChat/KovaDestination.swift ios/KovaChat/KovaVoiceLifetime.swift ios/KovaChat/KovaHostedOAuthPolicy.swift tests/native/ios/main.swift -o "$RUNNER_TEMP/kova-ios-debug-policy"
           "$RUNNER_TEMP/kova-ios-debug-policy"
       - name: Build KovaGPT and its WidgetKit extension without signing
+        shell: bash
         run: |
+          mkdir -p "$RUNNER_TEMP/kova-native-diagnostics"
           xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/kova-ios" \
-            CODE_SIGNING_ALLOWED=NO build
+            -resultBundlePath "$RUNNER_TEMP/kova-native-diagnostics/debug-simulator.xcresult" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/kova-native-diagnostics/debug-simulator.log"
           test -d "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app/PlugIns/KovaChatWidgets.appex"
           plutil -lint "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app/PrivacyInfo.xcprivacy"
       - name: Install and launch the unsigned app in an iPhone Simulator
@@ -47,25 +50,44 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app"
           xcrun simctl launch "$device" com.kovagpt.chat
+      - name: Preserve iOS Debug build diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: native-ios-debug-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/kova-native-diagnostics
+            ${{ runner.temp }}/kova-ios*/Build/Products/**/Info.plist
+            ${{ runner.temp }}/kova-ios*/Build/Products/**/Metadata.appintents/**
+            ${{ runner.temp }}/kova-ios*/Build/Intermediates.noindex/**/ssu/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
   ios-release-simulator:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Compile the unsigned Release app for iOS devices
+        shell: bash
         run: |
+          mkdir -p "$RUNNER_TEMP/kova-native-diagnostics"
           xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/kova-ios-release-device" \
-            CODE_SIGNING_ALLOWED=NO build
+            -resultBundlePath "$RUNNER_TEMP/kova-native-diagnostics/release-device.xcresult" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/kova-native-diagnostics/release-device.log"
           app="$RUNNER_TEMP/kova-ios-release-device/Build/Products/Release-iphoneos/KovaChat.app"
           test -d "$app/PlugIns/KovaChatWidgets.appex"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.kovagpt.chat
           plutil -lint "$app/PrivacyInfo.xcprivacy"
       - name: Compile the unsigned Release app for iOS Simulator
+        shell: bash
         run: |
+          mkdir -p "$RUNNER_TEMP/kova-native-diagnostics"
           xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/kova-ios-release-simulator" \
-            CODE_SIGNING_ALLOWED=NO build
+            -resultBundlePath "$RUNNER_TEMP/kova-native-diagnostics/release-simulator.xcresult" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/kova-native-diagnostics/release-simulator.log"
           app="$RUNNER_TEMP/kova-ios-release-simulator/Build/Products/Release-iphonesimulator/KovaChat.app"
           test -d "$app/PlugIns/KovaChatWidgets.appex"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.kovagpt.chat
@@ -88,6 +110,19 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios-release-simulator/Build/Products/Release-iphonesimulator/KovaChat.app"
           xcrun simctl launch "$device" com.kovagpt.chat
+      - name: Preserve iOS Release build diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: native-ios-release-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/kova-native-diagnostics
+            ${{ runner.temp }}/kova-ios*/Build/Products/**/Info.plist
+            ${{ runner.temp }}/kova-ios*/Build/Products/**/Metadata.appintents/**
+            ${{ runner.temp }}/kova-ios*/Build/Intermediates.noindex/**/ssu/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20

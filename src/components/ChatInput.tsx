@@ -2576,7 +2576,13 @@ export function ChatInput({
           {projectContext && (
             <div
               className="spec400-inline-project-context flex min-w-0 flex-wrap gap-2 px-3"
-              data-desktop-tray={showResources || undefined}
+              data-desktop-tray={
+                (showResources &&
+                  showChooseProject &&
+                  showAddMenu &&
+                  activeVoiceMode !== "dictate") ||
+                undefined
+              }
             >
               <button
                 type="button"

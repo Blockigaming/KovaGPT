@@ -8,7 +8,6 @@ const pages = [
   "src/routes/work.tsx",
   "src/routes/library.tsx",
   "src/routes/projects.tsx",
-  "src/routes/memory.tsx",
   "src/routes/goals.tsx",
   "src/routes/files.tsx",
   "src/routes/notifications.tsx",
@@ -25,4 +24,14 @@ test("pages with a WorkspacePageHeader show Timers in that header", () => {
     assert.match(source, /<WorkspacePageHeader/, path);
     assert.match(source, /<AppShell[^>]*\butilitiesInHeader\b/, path);
   }
+});
+
+test("Memory keeps working Timers in its shared page header", () => {
+  const route = readFileSync("src/routes/memory.tsx", "utf8");
+  const layout = readFileSync("src/components/MemoryPageLayout.tsx", "utf8");
+  assert.match(route, /import\s*\{[\s\S]*?MemoryPageLayout[\s\S]*?\}\s*from/);
+  assert.match(route, /<MemoryPageLayout\b/);
+  assert.match(layout, /<WorkspacePageHeader[\s\S]*?title="Memory"/);
+  assert.match(route, /<AppShell[^>]*\butilitiesInHeader\b/);
+  assert.doesNotMatch(route, /<AppShell[^>]*\bhideUtilities\b/);
 });

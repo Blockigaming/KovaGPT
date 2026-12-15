@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
-import { Brain } from "lucide-react";
+import { Brain, Timer } from "lucide-react";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { Button } from "@/components/ui/button";
 import "@/styles/spec400-management.css";
 import "@/styles/memory-reference.css";
 
 export function MemoryPageLayout({
   children,
   loading = false,
+  reserveUtilities = false,
 }: {
   children: ReactNode;
   loading?: boolean;
+  reserveUtilities?: boolean;
 }) {
   return (
     <main
@@ -25,6 +28,24 @@ export function MemoryPageLayout({
         title="Memory"
         titleId="memory-title"
         description="Review saved account memories and project context. Temporary chats are never stored here."
+        actions={
+          reserveUtilities ? (
+            <div className="kova-core-utilities">
+              <div className="relative z-40 flex items-end">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="pointer-events-none inline-flex items-center gap-2 border border-border bg-transparent text-xs font-medium"
+                >
+                  <span aria-hidden="true">
+                    <Timer className="w-3.5 h-3.5" />
+                    <span>Timers</span>
+                  </span>
+                </Button>
+              </div>
+            </div>
+          ) : undefined
+        }
       />
       {children}
       <aside className="kova-memory-usage rounded-2xl bg-muted/50 p-4 text-sm">

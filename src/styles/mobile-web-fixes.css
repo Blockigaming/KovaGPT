@@ -68,10 +68,6 @@
   }
 
   /* ---- Composer action row ---- */
-  /* A selected project stays visible (and removable) above the writing area. */
-  .kova-assistant .spec400-inline-project-context[data-desktop-tray="true"] {
-    display: flex;
-  }
   .kova-assistant .spec400-composer {
     --composer-text-inset: 10px;
     --composer-action-inset: 8px;

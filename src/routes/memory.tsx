@@ -38,7 +38,7 @@ export const Route = createFileRoute("/memory")({
 function MemoryPage() {
   const { isLoaded, isSignedIn, user } = useUser();
   return (
-    <AppShell utilitiesInHeader hideUtilities>
+    <AppShell utilitiesInHeader>
       <MemoryPageLayout loading={!isLoaded}>
         {!isLoaded ? (
           <MemorySummaryLoading />

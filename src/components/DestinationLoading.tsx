@@ -511,7 +511,7 @@ export function DestinationLoadingBody({ pathname }: { pathname: string }) {
   const path = pathname.replace(/\/$/, "") || "/";
   if (path === "/memory")
     return (
-      <MemoryPageLayout loading>
+      <MemoryPageLayout loading reserveUtilities>
         <MemorySummaryLoading />
       </MemoryPageLayout>
     );

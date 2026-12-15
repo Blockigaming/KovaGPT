@@ -889,9 +889,6 @@ test("history chunk failure keeps temporary text and attachments through manual 
   await expect(page.locator(".kova-temporary-banner")).toBeVisible();
   expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
   await next.close();
-  for (const close of await page.getByRole("button", { name: "Close toast", exact: true }).all()) {
-    if (await close.isVisible()) await close.click();
-  }
   await page.screenshot({
     path: info.outputPath("history-chunk-recovery.png"),
     animations: "disabled",
