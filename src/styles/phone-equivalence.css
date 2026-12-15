@@ -259,7 +259,8 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     }
 
     .kova-assistant[data-compact-chat-home] .kova-empty-composer .kova-composer-tray {
-      display: none;
+      display: flex;
+      flex-wrap: wrap;
     }
 
     .kova-assistant[data-compact-chat-home]
