@@ -1,3 +1,4 @@
+import { ProjectWorkspaceLoading } from "@/components/DestinationLoading";
 import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 import { ProjectAppearanceEditor, ProjectIcon } from "@/components/ProjectAppearanceEditor";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
@@ -434,26 +435,11 @@ function ProjectDetailPage() {
 
   if (isLoading)
     return (
-      <AppShell>
-        <main
-          id="main-content"
-          tabIndex={-1}
-          aria-busy="true"
-          className="mx-auto grid w-full flex-1 place-items-center p-4 md:p-8"
-        >
-          <section
-            role="status"
-            aria-labelledby="project-loading-title"
-            className="flex min-h-40 items-center gap-2 text-muted-foreground"
-          >
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            <h1 id="project-loading-title" className="text-sm font-normal">
-              Loading project…
-            </h1>
-          </section>
-        </main>
+      <AppShell hideUtilities>
+        <div aria-busy="true" inert><ProjectWorkspaceLoading /></div>
       </AppShell>
     );
+
   if (!isSignedIn) {
     return (
       <AppShell>
