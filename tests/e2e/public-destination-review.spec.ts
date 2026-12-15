@@ -155,10 +155,10 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Kovas");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         await expect(
-          page.getByRole("link", { name: "Explore Kovas", exact: true }),
+          page.getByRole("link", { name: "Explore Kovas", exact: true }).first(),
         ).toHaveAttribute("href", "/assistants");
         await expect(
-          page.getByRole("link", { name: "Create a Kova", exact: true }),
+          page.getByRole("link", { name: "Create a Kova", exact: true }).first(),
         ).toHaveAttribute("href", "/kovas");
         await expect(
           page.locator(".kova-public-header img[src='/kova-logo.png']").first(),
@@ -169,6 +169,20 @@ for (const theme of ["light", "dark"] as const) {
         await capture(page, folder, "default-full", true);
         states.push(await inventory(page, "default"));
         interactions.push(...(await reviewControls(page, folder, "default", width)));
+        const faqSummaries = page.locator(".kovas-faq details > summary");
+        await expect(faqSummaries).toHaveCount(4);
+        for (let index = 0; index < (await faqSummaries.count()); index++) {
+          const summary = faqSummaries.nth(index);
+          const state = `faq-${index + 1}`;
+          await summary.click();
+          await expect(summary.locator("..")).toHaveAttribute("open", "");
+          await capture(page, folder, `${state}-open`, true);
+          states.push(await inventory(page, `${state}-open`));
+          await summary.press("Enter");
+          await expect(summary.locator("..")).not.toHaveAttribute("open", "");
+          await capture(page, folder, `${state}-closed`, true);
+          states.push(await inventory(page, `${state}-closed`));
+        }
         const menu = page.getByRole("button", { name: "Open navigation" });
         if (await menu.isVisible()) {
           await menu.click();
@@ -201,25 +215,34 @@ for (const theme of ["light", "dark"] as const) {
         for (const [label, requested] of [
           ["Explore Kovas", "/assistants"],
           ["Create a Kova", "/kovas"],
+          ["Open Kovas workspace", "/kovas"],
+          ["Community directory", "/assistants"],
+          ["Compare plans", "/pricing"],
+          ["Privacy", "/privacy"],
         ]) {
           await page.goto("/gpts");
           await settle(page);
-          await page.getByRole("link", { name: label, exact: true }).click();
+          await page.getByRole("link", { name: label, exact: true }).first().click();
           await expect(page).not.toHaveURL(/\/gpts$/);
           // The root hydration marker may persist while a lazy route is pending.
           // Preserve the transient frame, then require the actual destination UI.
-          const pending = `handoff-${requested.slice(1)}-initial`;
+          const pending = `handoff-${label.toLowerCase().replaceAll(" ", "-")}-initial`;
           await capture(page, folder, pending, true);
           states.push(await inventory(page, pending));
           await settle(page);
           const heading = page.getByRole("heading", {
             level: 1,
-            name: requested === "/assistants" ? "KovaGPT Assistants" : "Custom Kovas",
+            name:
+              requested === "/assistants"
+                ? "KovaGPT Assistants"
+                : requested === "/kovas"
+                  ? "Custom Kovas"
+                  : undefined,
             exact: true,
           });
-          await expect(heading).toBeVisible({ timeout: 30_000 });
+          await expect(heading.first()).toBeVisible({ timeout: 30_000 });
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          const state = `handoff-${requested.slice(1)}-settled-not-approved`;
+          const state = `handoff-${label.toLowerCase().replaceAll(" ", "-")}-settled-not-approved`;
           await capture(page, folder, state, true);
           states.push(await inventory(page, state));
         }
