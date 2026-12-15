@@ -70,6 +70,7 @@ import {
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { LibraryLoadingRows } from "@/components/DestinationLoading";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import {
   DropdownMenu,
@@ -2212,24 +2213,7 @@ function LibraryPage() {
             </Button>
           </section>
         ) : loading && items.length === 0 ? (
-          <section role="status" aria-labelledby="library-loading-title">
-            <h2 id="library-loading-title" className="sr-only">
-              Loading Library
-            </h2>
-            <ul
-              className={
-                view === "list" ? "kova-list kova-file-loading-list" : "kova-grid kova-file-grid"
-              }
-              aria-hidden="true"
-            >
-              {Array.from({ length: 6 }).map((_, index) => (
-                <li
-                  key={index}
-                  className="kova-file-loading-item animate-pulse rounded-lg bg-[var(--skeleton-base)] motion-reduce:animate-none"
-                />
-              ))}
-            </ul>
-          </section>
+          <LibraryLoadingRows view={view} />
         ) : filtered.length === 0 ? (
           <section className="kova-empty-state" aria-labelledby="library-empty-title">
             <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
