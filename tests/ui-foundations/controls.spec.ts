@@ -139,6 +139,10 @@ for (const viewport of viewports) {
           await page.getByTestId("trigger").focus();
           await page.keyboard.press("ArrowDown");
           await bounded(page.getByTestId("surface"), page);
+          // The menu can be visible before Radix transfers focus from the trigger.
+          await expect(
+            page.getByRole("option", { name: "Choose an example project", exact: true }),
+          ).toBeFocused();
           await page.keyboard.press("End");
           // Radix schedules keyboard focus; await the actual target, not a timer.
           await expect(
