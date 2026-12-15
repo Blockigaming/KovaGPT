@@ -116,7 +116,10 @@ async function reviewControls(page: Page, folder: string, state: string, width: 
       (node) => node.getAttribute("aria-label") || node.textContent?.trim() || node.tagName,
     );
     const prefix = `${state}-control-${String(index).padStart(3, "0")}`;
-    if (width >= 1024) {
+    // The skip link is visually hidden until focused; its intended state is keyboard-only.
+    const keyboardOnly = await target.evaluate((node) => node.classList.contains("sr-only"));
+    if (width >= 1024 && !keyboardOnly) {
+      await target.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
       await target.hover();
       await capture(page, folder, `${prefix}-hover`);
       results.push({ index, label, state: "hover", screenshot: `${prefix}-hover.png` });
@@ -138,13 +141,14 @@ for (const theme of ["light", "dark"] as const) {
     [820, 1180],
     [390, 844],
   ] as const) {
-    test(`Page 026 Kovas actual browser evidence ${theme} ${width}`, async ({ browser }, info) => {
+    test(`Page 026 Kovas actual browser evidence ${theme} ${width}`, async ({ browser }) => {
       test.setTimeout(600_000);
       const folder = `${root}/page-026/${theme}-${width}`;
       await mkdir(folder, { recursive: true });
       const { context, page } = await openPage(browser, theme, width, height);
       const states: Awaited<ReturnType<typeof inventory>>[] = [];
       const interactions: Awaited<ReturnType<typeof reviewControls>> = [];
+      let captureStatus = "incomplete";
       try {
         await page.goto("/gpts");
         await settle(page);
@@ -207,6 +211,7 @@ for (const theme of ["light", "dark"] as const) {
           await capture(page, folder, state, true);
           states.push(await inventory(page, state));
         }
+        captureStatus = "passed";
       } finally {
         const manifest = {
           sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
@@ -216,7 +221,7 @@ for (const theme of ["light", "dark"] as const) {
           evidence: "built-browser",
           designApproval: "pending",
           destinationApprovals: "independent-and-pending",
-          status: info.status,
+          status: captureStatus,
           states,
           interactions,
         };
