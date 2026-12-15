@@ -65,3 +65,9 @@ recording bank and catalog are verified.
 Inaccessible or unsuitable voices, catalog overflow, insufficient credits, and
 failed synthesis block a claim of full coverage. No voice is silently truncated,
 and no paid synthesis takes place in CI.
+
+The generator's ffmpeg fixture regression runs with
+`node --test tests/operator/voice-recording-bank.test.mjs`. It checks complete
+100-clip inventories, including phrase IDs that prefix other IDs, and valid
+200–250 ms MP3s below 4000 bytes. All test audio is synthetic and confined to a
+temporary directory; it is never part of the published recording bank.

@@ -163,7 +163,8 @@ console.log(
     voiceNames: selected.map((voice) => voice.label),
     clipsPerVoice: ordered.length,
     targetClips: selected.length * ordered.length,
-    verifiedClips: selected.length * ordered.length - pending.length,
+    reusableClips: selected.length * ordered.length - pending.length,
+    verifiedClips: verify ? selected.length * ordered.length - pending.length : 0,
     clipsToGenerate: plan.length,
     remainingClips: pending.length - plan.length,
     characters,
@@ -199,7 +200,7 @@ if (verify) {
     const mp3s = names.filter((name) => name.endsWith(".mp3")).sort();
     if (
       JSON.stringify(mp3s) !== JSON.stringify(expected) ||
-      JSON.stringify(keys.map((id) => id + ".mp3")) !== JSON.stringify(expected)
+      JSON.stringify(keys.map((id) => id + ".mp3").sort()) !== JSON.stringify(expected)
     )
       throw new Error("Voice bank must contain exactly the 100 planned recordings: " + voice.id);
     const recorded = await readOptional(voiceManifestPath(voice));

@@ -169,3 +169,39 @@ test("Settings is where the reply voice is chosen: locked voices are listed but 
   assert.match(f.view(), /Lauren \(upgrade to unlock\)/);
   assert.doesNotMatch(f.view(), /Jessica \(upgrade to unlock\)/);
 });
+test("Settings retains every Pro voice beyond the previous 32-voice limit", async () => {
+  for (const count of [33, 256, 257]) {
+    const voices = Array.from({ length: count }, (_, index) => ({
+      id: "voice-" + index,
+      label: "Voice " + index,
+      available: true,
+    }));
+    const f = fixture("voice");
+    f.requests[0].resolve({
+      ok: true,
+      json: async () => ({
+        stt: true,
+        conversation: true,
+        defaultVoiceId: voices.at(-1).id,
+        voices,
+      }),
+    });
+    await settle();
+    const tree = f.render();
+    const select = elements(
+      tree,
+      (node) => node.type === "select" && node.props.value === voices.at(-1).id,
+    )[0];
+    if (count > 256) {
+      assert.equal(select, undefined);
+      assert.doesNotMatch(f.view(), /Reply voice/);
+    } else {
+      assert.ok(select, "The final Pro voice remains selectable as the default");
+      const options = elements(select, (node) => node.type === "option");
+      assert.equal(options.length, count);
+      assert.ok(options.every((option) => option.props.disabled === false));
+      assert.equal(options.at(-1).props.value, voices.at(-1).id);
+    }
+    f.hooks.unmount();
+  }
+});

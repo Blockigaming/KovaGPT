@@ -65,7 +65,10 @@ test("account sync paginates and grants five Free, fifteen Plus and every Pro vo
   assert.match(entries[15].id, /^el-[a-f0-9]{32}$/u);
   assert.equal(entries.find((voice) => voice.id === "roger").label, "Roger");
   for (const voice of core)
-    assert.equal(entries.find((entry) => entry.id === voice.id).providerVoiceId, voice.providerVoiceId);
+    assert.equal(
+      entries.find((entry) => entry.id === voice.id).providerVoiceId,
+      voice.providerVoiceId,
+    );
 });
 
 test("missing, ambiguous or unverified named account voices block catalog sync", async () => {

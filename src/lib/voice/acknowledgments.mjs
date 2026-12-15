@@ -165,7 +165,10 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
         voiceId,
         (async () => {
           // Fetch just the chosen voice's recordings, not the entire account.
-          const value = await readInventory("/voice-acks/" + voiceId + "/manifest.json", 128 * 1024);
+          const value = await readInventory(
+            "/voice-acks/" + voiceId + "/manifest.json",
+            128 * 1024,
+          );
           if (value?.voiceId === voiceId && value.clips && typeof value.clips === "object") {
             inventories.set(voiceId, value.clips);
             return;
@@ -219,7 +222,9 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
             if (meta?.provider === "elevenlabs" && meta.bytes !== bytes.byteLength) return null;
             // Verified recordings carry decoded duration; legacy files use 128 kbps.
             const durationMs =
-              Number.isSafeInteger(meta?.durationMs) && meta.durationMs >= 200 && meta.durationMs <= 5000
+              Number.isSafeInteger(meta?.durationMs) &&
+              meta.durationMs >= 200 &&
+              meta.durationMs <= 5000
                 ? meta.durationMs
                 : Math.round((bytes.byteLength / 16000) * 1000);
             return { bytes, durationMs, text: entry.text };
@@ -244,6 +249,9 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
     },
     /** Warm the three original clips and discover recorded alternatives in parallel. */
     warm: (voiceId) =>
-      Promise.all([discover(voiceId), ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind))]),
+      Promise.all([
+        discover(voiceId),
+        ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind)),
+      ]),
   };
 }

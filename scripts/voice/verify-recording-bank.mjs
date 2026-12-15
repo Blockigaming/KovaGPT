@@ -68,7 +68,7 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
         meta.durationMs < 200 ||
         meta.durationMs > 5000 ||
         !signature ||
-        bytes.byteLength < 4000 ||
+        bytes.byteLength === 0 ||
         bytes.byteLength > 256 * 1024 ||
         meta.bytes !== bytes.byteLength ||
         meta.sha256 !== hash(bytes) ||

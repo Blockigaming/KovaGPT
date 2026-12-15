@@ -67,7 +67,8 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     if (reviewed.length > 1) throw new Error("Ambiguous reviewed voice: " + id);
     let providerVoiceId = reviewed[0]?.providerVoiceId;
     if (providerVoiceId) {
-      if (!found.has(providerVoiceId)) throw new Error("Reviewed voice missing from account: " + id);
+      if (!found.has(providerVoiceId))
+        throw new Error("Reviewed voice missing from account: " + id);
     } else {
       const matches = [...found.values()].filter(
         (voice) => voice.category === "premade" && normalize(voice.name.split(" - ")[0]) === id,
@@ -82,7 +83,8 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
   const entries = Array.from(found, ([providerVoiceId, voice]) => {
     const old = byProvider.get(providerVoiceId);
     const named = namedByProvider.get(providerVoiceId);
-    const fallbackId = "el-" + createHash("sha256").update(providerVoiceId).digest("hex").slice(0, 32);
+    const fallbackId =
+      "el-" + createHash("sha256").update(providerVoiceId).digest("hex").slice(0, 32);
     const id = named ?? old?.id ?? fallbackId;
     const allowedPlans = FREE.includes(id)
       ? ["free", "plus", "pro"]
