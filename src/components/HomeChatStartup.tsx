@@ -1,4 +1,4 @@
-import { AudioLines, Folder, LibraryBig, Mail, Mic, PanelLeft, Plug, Plus } from "lucide-react";
+import { AudioLines, Folder, LibraryBig, Mic, PanelLeft, Plug, Plus } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -93,7 +93,6 @@ const startupDestinations = [
   { label: "Projects", Icon: ProjectsGlyph },
   { label: "Scheduled tasks", Icon: TasksGlyph },
   { label: "Connections", Icon: PluginsGlyph },
-  { label: "Inbox", Icon: Mail },
   { label: "More", Icon: MoreGlyph },
 ];
 
