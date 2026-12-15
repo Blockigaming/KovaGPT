@@ -30,3 +30,32 @@ export function supportsImageEdits(model) {
     /^(?:gpt-image-1(?:\.5|-mini)?|chatgpt-image-latest)$/u.test(model ?? "")
   );
 }
+
+export function normalizeImageRatio(value) {
+  return IMAGE_SHAPES.find(({ id }) => id === value)?.id;
+}
+
+export function requestedChatImageRatio(prompt) {
+  const pattern = /(?<![\d:])(16|9|3|2|1)\s*[:：]\s*(16|9|3|2|1)(?![\d:])/gu;
+  const ratios = [...prompt.matchAll(pattern)].reverse();
+  for (const [, width, height] of ratios) {
+    const ratio = normalizeImageRatio(`${width}:${height}`);
+    if (ratio) return ratio;
+  }
+  const named =
+    /\b(square|landscape|portrait|widescreen|vertical)\s+(?:format|orientation|ratio|layout)\b/iu;
+  const orientation = named.exec(prompt)?.[1].toLowerCase();
+  return {
+    square: "1:1",
+    landscape: "3:2",
+    portrait: "2:3",
+    widescreen: "16:9",
+    vertical: "9:16",
+  }[orientation];
+}
+
+export function resolveChatImageSize(prompt, preference, model) {
+  const ratio = requestedChatImageRatio(prompt) ?? normalizeImageRatio(preference) ?? "1:1";
+  if ((ratio === "16:9" || ratio === "9:16") && !supportsCustomImageSizes(model)) return null;
+  return IMAGE_SHAPES.find(({ id }) => id === ratio)?.size ?? "1024x1024";
+}

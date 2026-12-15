@@ -177,7 +177,7 @@ export function AppShell({
           window.dispatchEvent(new CustomEvent("kova-open-settings"));
         },
         "generate-image": () => {
-          navigate({ to: "/images" });
+          navigate({ to: "/", search: { compose: "image" } });
         },
         "toggle-sidebar": () => {
           if (document.querySelector('.kova-settings-dialog[role="dialog"]')) return;

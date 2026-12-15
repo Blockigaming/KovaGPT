@@ -7,3 +7,10 @@ export const IMAGE_SHAPES: readonly {
 export function validCustomImageSize(size: unknown): boolean;
 export function supportsCustomImageSizes(model: unknown): boolean;
 export function supportsImageEdits(model: unknown): boolean;
+export function normalizeImageRatio(value: unknown): Exclude<ImageShape, "custom"> | undefined;
+export function requestedChatImageRatio(prompt: string): Exclude<ImageShape, "custom"> | undefined;
+export function resolveChatImageSize(
+  prompt: string,
+  preference: unknown,
+  model: unknown,
+): string | null;

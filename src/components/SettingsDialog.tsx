@@ -18,6 +18,7 @@ import "@/styles/settings-reference.css";
 import "@/styles/settings-page-layout.css";
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { AppearanceSettings } from "@/components/AppearanceSettings";
+import { IMAGE_SHAPES, normalizeImageRatio } from "@/lib/multimodal/image-size-policy.mjs";
 import { LocalizationSettings } from "@/components/LocalizationSettings";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { formatDisplayDateTime } from "@/lib/time-format";
@@ -1741,6 +1742,33 @@ export function SettingsDialog({
                         </SelectContent>
                       </Select>
                     </div>
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <h3 className="text-sm font-semibold">Images in chat</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Ask for a different ratio in your prompt to override this default.
+                  </p>
+                  <div className="grid max-w-sm gap-2">
+                    <label htmlFor="settings-image-aspect-ratio">Default image ratio</label>
+                    <Select
+                      value={normalizeImageRatio(settings.imageAspectRatio) ?? "1:1"}
+                      onValueChange={(value) =>
+                        onChange({ ...settings, imageAspectRatio: normalizeImageRatio(value) })
+                      }
+                    >
+                      <SelectTrigger id="settings-image-aspect-ratio">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {IMAGE_SHAPES.map(({ id, label }) => (
+                          <SelectItem key={id} value={id}>
+                            {label} ({id})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </section>
 
