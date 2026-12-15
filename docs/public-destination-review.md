@@ -1,0 +1,128 @@
+# Independent destination review queue
+
+Initial source-backed discovery from Batch 1 and Page 026. No new owner approvals are recorded here. Each row must be reconciled with actual browser control activation, any redirect, and the independent destination review. The existing 25 approvals remain valid only for their unchanged approved states.
+
+## Pending individual destination reviews
+
+- [ ] `/academy/ai-fundamentals` — 022 Academy: Article reader
+- [ ] `/academy/applications-of-ai` — 022 Academy: Article reader
+- [ ] `/academy/brainstorming` — 022 Academy: Article reader
+- [ ] `/academy/building-with-ai` — 022 Academy: Article reader
+- [ ] `/academy/champion-programs` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-for-education` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-for-work` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-sites` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-work` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-work/how-business-operations-teams-use-codex` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-work/how-data-science-teams-use-codex` — 022 Academy: Article reader
+- [ ] `/academy/chatgpt-work/how-sales-teams-use-codex` — 022 Academy: Article reader
+- [ ] `/academy/codex` — 022 Academy: Article reader
+- [ ] `/academy/custom-gpts` — 022 Academy: Article reader
+- [ ] `/academy/customer-success` — 022 Academy: Article reader
+- [ ] `/academy/data-analysis` — 022 Academy: Article reader
+- [ ] `/academy/finance` — 022 Academy: Article reader
+- [ ] `/academy/financial-services` — 022 Academy: Article reader
+- [ ] `/academy/getting-started` — 022 Academy: Article reader
+- [ ] `/academy/healthcare` — 022 Academy: Article reader
+- [ ] `/academy/how-finance-teams-use-codex` — 022 Academy: Article reader
+- [ ] `/academy/how-to-use-chatgpt-work-for-everyday-tasks` — 022 Academy: Article reader
+- [ ] `/academy/image-generation` — 022 Academy: Article reader
+- [ ] `/academy/managers` — 022 Academy: Article reader
+- [ ] `/academy/marketing` — 022 Academy: Article reader
+- [ ] `/academy/operations` — 022 Academy: Article reader
+- [ ] `/academy/personalization` — 022 Academy: Article reader
+- [ ] `/academy/projects` — 022 Academy: Article reader
+- [ ] `/academy/research` — 022 Academy: Article reader
+- [ ] `/academy/responsible-and-safe-use` — 022 Academy: Article reader
+- [ ] `/academy/sales` — 022 Academy: Article reader
+- [ ] `/academy/skills` — 022 Academy: Article reader
+- [ ] `/academy/using-chatgpt` — 022 Academy: Article reader
+- [ ] `/academy/what-is-ai` — 022 Academy: Article reader
+- [ ] `/academy/working-with-files` — 022 Academy: Article reader
+- [ ] `/academy/workspace-agents` — 022 Academy: Article reader
+- [ ] `/academy/writing` — 022 Academy: Article reader
+- [ ] `/accessibility` — Shared footer: Accessibility
+- [ ] `/assistants` — 026 Kovas: Explore Kovas
+- [ ] `/business` — Shared header: Business
+- [ ] `/company/careers` — Shared footer: Careers
+- [ ] `/company/mission` — Shared footer: Mission
+- [ ] `/company/news` — Shared footer: News
+- [ ] `/company/press` — Shared footer: Press
+- [ ] `/connections` — Shared footer: Connections; Shared footer: All connections; 018 FAQ: Explore connections
+- [ ] `/connections/github` — Shared footer: GitHub
+- [ ] `/connections/gmail` — Shared footer: Gmail
+- [ ] `/connections/google-calendar` — Shared footer: Google Calendar
+- [ ] `/connections/google-drive` — Shared footer: Google Drive
+- [ ] `/connections/linear` — Shared footer: Linear
+- [ ] `/connections/microsoft-teams` — Shared footer: Microsoft Teams
+- [ ] `/connections/notion` — Shared footer: Notion
+- [ ] `/connections/sharepoint` — Shared footer: SharePoint
+- [ ] `/developers` — Shared footer: Overview
+- [ ] `/developers/authentication` — Shared footer: Authentication
+- [ ] `/developers/changelog` — Shared footer: Changelog
+- [ ] `/developers/docs` — Shared footer: Documentation
+- [ ] `/developers/images` — Shared footer: Images
+- [ ] `/developers/models` — Shared footer: Models
+- [ ] `/developers/quickstart` — Shared footer: Quickstart
+- [ ] `/developers/rate-limits` — Shared footer: Rate limits
+- [ ] `/developers/responses` — Shared footer: Responses
+- [ ] `/developers/webhooks` — Shared footer: Webhooks
+- [ ] `/downloads` — Shared footer: Downloads
+- [ ] `/features/agents` — Shared footer: Agents
+- [ ] `/features/cloud-browser` — Shared footer: Cloud Browser
+- [ ] `/features/files` — 018 FAQ: Working with files
+- [ ] `/features/images` — Shared footer: Images; 018 FAQ: Explore images
+- [ ] `/features/library` — Shared footer: Library
+- [ ] `/features/memory` — 018 FAQ: Learn about Memory
+- [ ] `/features/projects` — Shared footer: Projects; 018 FAQ: Explore Projects
+- [ ] `/features/reasoning` — Shared footer: Thinking
+- [ ] `/features/scheduled-tasks` — Shared footer: Scheduled Tasks
+- [ ] `/gpts` — 010 Overview: Kovas
+- [ ] `/help/getting-started` — Shared footer: Getting started
+- [ ] `/kovas` — 026 Kovas: Create a Kova
+- [ ] `/legal/acceptable-use` — Shared footer: Acceptable use
+- [ ] `/legal/billing` — Shared footer: Billing
+- [ ] `/legal/cookies` — Shared footer: Cookies and storage
+- [ ] `/login` — Shared footer: Log in
+- [ ] `/privacy#retention` — 018 FAQ: Retention and deletion
+- [ ] `/resources/guides` — Shared footer: Guides
+- [ ] `/resources/tutorials` — Shared footer: Tutorials
+- [ ] `/resources/updates` — Shared footer: Product updates
+- [ ] `/review` — Shared header: Review
+- [ ] `/security` — Shared footer: Security; 018 FAQ: Security information
+- [ ] `/security/account-deletion` — Shared footer: Account deletion
+- [ ] `/security/data-retention` — Shared footer: Data retention
+- [ ] `/security/subprocessors` — Shared footer: Service providers
+- [ ] `/security/vulnerability-reporting` — Shared footer: Vulnerability reporting
+- [ ] `/transparency` — Shared footer: Transparency
+
+## Previously approved routes requiring handoff verification
+
+- [ ] `/` — Shared footer: KovaGPT
+- [ ] `/about` — Shared header: About; Shared footer: About; 018 FAQ: About KovaGPT
+- [ ] `/contact` — Shared footer: Contact
+- [ ] `/contact-support` — Shared footer: Contact support; 018 FAQ: Contact support
+- [ ] `/download` — Shared header: Download; 018 FAQ: Download and device guides; 018 FAQ: Download KovaGPT; 018 FAQ: Device guides
+- [ ] `/features` — Shared header: Features
+- [ ] `/features/chat` — Shared footer: Chat
+- [ ] `/features/search` — Shared footer: Search; 018 FAQ: Learn about Search
+- [ ] `/getting-started` — 018 FAQ: Get started
+- [ ] `/help` — Shared footer: Help Center; 018 FAQ: Help Center
+- [ ] `/legal` — Shared footer: Legal and policies
+- [ ] `/modes` — 018 FAQ: Explore modes
+- [ ] `/pricing` — Shared header: Pricing; Shared footer: Pricing; 018 FAQ: View plans
+- [ ] `/privacy` — Shared footer: Privacy; 018 FAQ: Privacy Policy
+- [ ] `/refund` — Shared footer: Refunds
+- [ ] `/resources/faq` — Shared footer: FAQ
+- [ ] `/resources/supported-countries` — Shared footer: Supported countries
+- [ ] `/resources/supported-languages` — Shared footer: Supported languages
+- [ ] `/status` — Shared footer: Status; 018 FAQ: Service status
+- [ ] `/terms` — Shared footer: Terms
+- [ ] `/use-cases` — Shared header: Learn
+
+## Unresolved discovery — cannot be dropped
+
+- All interactive Batch 1 states, including FAQ search and pagination, guided help, checkout and account handoffs, feature cards, expandable content, article filters, model selectors, language choices and programmatic navigation.
+- Every link and button destination not covered by the initial source extraction. Merge subsequent browser inventories and source discovery into this queue before release; retain the originating control and state.
+- External destinations, meaningful query parameters, localized variants, redirected routes, and conditional or account-dependent states are distinct review items where applicable.
+- Page 026 browser captures and separate destination acceptance for `/assistants` and `/kovas` remain pending.
