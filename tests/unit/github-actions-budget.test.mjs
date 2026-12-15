@@ -45,6 +45,9 @@ test("primary CI avoids duplicate branch runs and gates expensive work", async (
     "migration-schema-fingerprint",
     "migration-schema-proof-plan",
     "migration-temp-export-source-proof",
+    "release-rls-matrix\\.json",
+    "rls-two-user",
+    "supabase/config\\.toml",
   ]) {
     assert.ok(
       workflow.includes(databaseProofPath),
@@ -55,6 +58,7 @@ test("primary CI avoids duplicate branch runs and gates expensive work", async (
     workflow,
     /isolated-database:[\s\S]*?needs\.verify\.outputs\.run_database == 'true'/u,
   );
+  assert.match(workflow, /run: npm run release:db:isolated -- --with-rls/u);
   assert.match(
     workflow,
     /browser:\s+if: always\(\) && needs\.verify\.result == 'success' && needs\.verify\.outputs\.run_ci == 'true' && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)/u,
