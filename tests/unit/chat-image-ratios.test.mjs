@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  compactGeneratedImageForChatHistory,
   requestedChatImageRatio,
   resolveChatImageSize,
 } from "../../src/lib/multimodal/image-size-policy.mjs";
@@ -22,4 +23,21 @@ test("chat ingress rejects unsupported size preferences before generation", () =
   const messages = [{ role: "user", content: "Create an image of a blue bird." }];
   assert.equal(normalizeChatPayload({ messages, imageAspectRatio: "3:2" }).imageAspectRatio, "3:2");
   assert.throws(() => normalizeChatPayload({ messages, imageAspectRatio: "custom" }));
+});
+
+test("image follow-up history keeps the generated-image marker without replaying the binary", () => {
+  const data = "a".repeat(40_000);
+  const original = `![generated image](data:image/png;base64,${data})\n\nCaption.`;
+  const content = compactGeneratedImageForChatHistory(original);
+  assert.equal(content, "![generated image](generated-image)\n\nCaption.");
+  assert.equal(compactGeneratedImageForChatHistory("An ordinary reply."), "An ordinary reply.");
+  assert.doesNotThrow(() =>
+    normalizeChatPayload({
+      messages: [
+        { role: "user", content: "Create an image of a bird." },
+        { role: "assistant", content },
+        { role: "user", content: "Make it 16:9." },
+      ],
+    }),
+  );
 });

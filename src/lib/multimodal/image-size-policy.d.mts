@@ -14,3 +14,4 @@ export function resolveChatImageSize(
   preference: unknown,
   model: unknown,
 ): string | null;
+export function compactGeneratedImageForChatHistory(content: string): string;

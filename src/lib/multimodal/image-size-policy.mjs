@@ -59,3 +59,9 @@ export function resolveChatImageSize(prompt, preference, model) {
   if ((ratio === "16:9" || ratio === "9:16") && !supportsCustomImageSizes(model)) return null;
   return IMAGE_SHAPES.find(({ id }) => id === ratio)?.size ?? "1024x1024";
 }
+
+export function compactGeneratedImageForChatHistory(content) {
+  const image =
+    /^!\[(generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+\)/u;
+  return content.replace(image, "![$1](generated-image)");
+}
