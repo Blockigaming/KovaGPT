@@ -5,6 +5,7 @@ import {
   manageCloudBrowserTabs,
   parseCloudBrowserControl as parse,
   resolveCloudBrowserPath,
+  setCloudPageLifecycle,
   transitionCloudBrowserPages,
 } from "../../src/lib/cloud-browser-control.ts";
 
@@ -198,4 +199,40 @@ test("browser address accepts same-site shorthand and explicit Google searches",
   ])
     assert.equal(resolveCloudBrowserAddress("www.google.com", input), null);
   assert.equal(resolveCloudBrowserAddress("example.com", "? send nothing"), null);
+});
+
+test("a slow CDP detach cannot discard an acknowledged sleep or wake", async () => {
+  const events = [];
+  for (const state of ["frozen", "active"]) {
+    const client = {
+      async send(method, params) {
+        assert.equal(method, "Page.setWebLifecycleState");
+        events.push(params.state);
+      },
+      detach() {
+        events.push("detach");
+        return new Promise(() => {});
+      },
+    };
+    await transitionCloudBrowserPages([client], state, setCloudPageLifecycle, 100);
+  }
+  assert.deepEqual(events, ["frozen", "detach", "active", "detach"]);
+});
+
+test("a failed CDP freeze still rejects the whole transition and releases the client", async () => {
+  let detached = false;
+  const client = {
+    async send() {
+      throw new Error("page closed");
+    },
+    async detach() {
+      detached = true;
+      throw new Error("connection closed");
+    },
+  };
+  await assert.rejects(
+    transitionCloudBrowserPages([client], "frozen", setCloudPageLifecycle),
+    /cloud_browser_lifecycle_unavailable/,
+  );
+  assert.equal(detached, true);
 });

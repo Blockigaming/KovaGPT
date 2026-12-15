@@ -44,6 +44,7 @@ import {
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
+  setCloudPageLifecycle,
   transitionCloudBrowserPages,
   type CloudBrowserControl,
   type CloudBrowserResumeAction,
@@ -1085,12 +1086,11 @@ async function controlLocalChatBrowser(
           sleeping ? "frozen" : "active",
           async (target, state) => {
             const cdp = await session.context.newCDPSession(target);
-            try {
-              await cdp.send("Page.setWebLifecycleState", { state });
-            } finally {
-              await cdp.detach().catch(() => undefined);
-            }
+            await setCloudPageLifecycle(cdp, state);
           },
+          // Allow remote attachment on sleep. Wake still needs time to capture
+          // its first frame within the relay deadline.
+          sleeping ? 5500 : 3500,
         );
         getSession();
       } catch {

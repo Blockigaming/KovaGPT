@@ -134,6 +134,25 @@ export async function manageCloudBrowserTabs(action: CloudBrowserTabAction, tabs
   return after;
 }
 
+// Detaching a CDP client is transport cleanup. A slow detach must not turn
+// an acknowledged freeze into a failed transition and destroy the user's tab.
+export async function setCloudPageLifecycle(
+  client: {
+    send: (
+      method: "Page.setWebLifecycleState",
+      params: { state: "active" | "frozen" },
+    ) => Promise<unknown>;
+    detach: () => Promise<void>;
+  },
+  state: "active" | "frozen",
+) {
+  try {
+    await client.send("Page.setWebLifecycleState", { state });
+  } finally {
+    void client.detach().catch(() => undefined);
+  }
+}
+
 // The caller closes the entire remote session if any page fails to transition.
 // Never acknowledge a sleeping state after a partial or timed-out freeze.
 export async function transitionCloudBrowserPages<T>(
