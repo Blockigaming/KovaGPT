@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import cinematic from "@/assets/image-presets/cyberpunk.jpg";
+import character from "@/assets/image-presets/3d-render.jpg";
 import watercolor from "@/assets/image-presets/watercolor.jpg";
-import origami from "@/assets/image-presets/origami.jpg";
 import interior from "@/assets/image-presets/interior-design.jpg";
-import vintage from "@/assets/image-presets/vintage-poster.jpg";
-import isometric from "@/assets/image-presets/isometric.jpg";
-import lineDrawing from "@/assets/image-presets/line-drawing.jpg";
+import comic from "@/assets/image-presets/comic-book.jpg";
 import { IMAGE_SHAPES } from "@/lib/multimodal/image-size-policy.mjs";
+import { CAPABILITY_REGISTRY, PLAN_ALLOWANCE_COPY } from "@/lib/capability-registry";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
 import { PublicFaq } from "./PublicFaq";
@@ -15,34 +15,39 @@ import "./create-images-showcase.css";
 
 const styles = [
   {
-    label: "Watercolor",
-    image: watercolor,
-    prompt: "A watercolor painting of a quiet mountain village, with soft colors and paper texture.",
+    label: "Cinematic",
+    image: cinematic,
+    alt: "A rain-soaked city street illuminated by pink and blue neon lights.",
+    prompt:
+      "A cinematic futuristic city at night, with vibrant neon signs, rain-soaked streets, and reflections.",
   },
   {
-    label: "Origami",
-    image: origami,
-    prompt: "An origami paper sculpture of a bird, with folded pastel paper and soft studio light.",
+    label: "3D illustration",
+    image: character,
+    alt: "A playful yellow toy character in turquoise overalls against a simple studio backdrop.",
+    prompt:
+      "A playful 3D character with rounded shapes, yellow and turquoise colors, and soft studio lighting.",
+  },
+  {
+    label: "Watercolor",
+    image: watercolor,
+    alt: "A mountain landscape with evergreen trees and soft blue and golden watercolor washes.",
+    prompt:
+      "A watercolor mountain landscape with evergreen trees, soft blue shadows, and warm golden light.",
   },
   {
     label: "Interior design",
     image: interior,
-    prompt: "A modern reading room with warm wood, natural light, and comfortable seating.",
+    alt: "A warm sunlit room with large windows, natural wood, and comfortable seating.",
+    prompt:
+      "A sunlit living room with warm wood, large windows, natural textures, and comfortable seating.",
   },
   {
-    label: "Vintage poster",
-    image: vintage,
-    prompt: "A vintage travel poster of a seaside town, with bold shapes and a warm color palette.",
-  },
-  {
-    label: "Isometric",
-    image: isometric,
-    prompt: "An isometric illustration of a miniature bookshop, with a detailed cutaway interior.",
-  },
-  {
-    label: "Line drawing",
-    image: lineDrawing,
-    prompt: "A minimal continuous line drawing of a plant, using black ink on cream paper.",
+    label: "Comic book",
+    image: comic,
+    alt: "A dynamic illustrated rocket surrounded by colorful comic-book panels.",
+    prompt:
+      "A bold retro comic-book illustration of a rocket launching, with bright colors and dynamic ink lines.",
   },
 ] as const;
 
@@ -87,42 +92,56 @@ export function CreateImagesShowcase() {
         <section className="about-intro" aria-labelledby="create-images-title">
           <p className="about-kicker">KovaGPT / Images</p>
           <h1 id="create-images-title">Create images</h1>
-          <p className="about-lead">Turn an idea into something you can see.</p>
+          <p className="about-lead">Bring your imagination to life, one image at a time.</p>
           <div className="about-actions">
             <PublicAction to="/images">Create an image</PublicAction>
             <PublicAction to="/pricing" secondary>
               Compare plans
             </PublicAction>
           </div>
-        </section>
-        <section className="create-images-gallery" aria-labelledby="image-styles-title">
-          <h2 id="image-styles-title">Explore different styles.</h2>
-          <p>Choose a style for an example of how to describe your next image.</p>
-          <div className="create-images-grid" role="group" aria-label="Image style examples">
-            {styles.map((style, index) => (
-              <button
-                key={style.label}
-                type="button"
-                aria-pressed={selected === index}
-                onClick={() => {
-                  copyRevision.current += 1;
-                  setSelected(index);
-                  setCopyStatus("idle");
-                }}
-              >
-                <img src={style.image} alt="" width={512} height={704} decoding="async" />
-                <span>{style.label}</span>
-              </button>
-            ))}
-          </div>
-          <p className="create-images-caption">
-            Existing KovaGPT style previews, not live generation results.
-          </p>
-          <div className="create-images-prompt" aria-live="polite">
-            <div>
-              <h3>{current.label}</h3>
-              <p>{current.prompt}</p>
+          <div className="create-images-gallery">
+            <div className="create-images-grid" role="group" aria-label="Image style examples">
+              {styles.map((style, index) => (
+                <button
+                  key={style.label}
+                  type="button"
+                  aria-label={style.label}
+                  aria-pressed={selected === index}
+                  onClick={() => {
+                    copyRevision.current += 1;
+                    setSelected(index);
+                    setCopyStatus("idle");
+                  }}
+                >
+                  <img
+                    src={style.image}
+                    alt={style.alt}
+                    width={512}
+                    height={704}
+                    decoding="async"
+                  />
+                  <span>{style.label}</span>
+                </button>
+              ))}
             </div>
+            <p className="create-images-caption">
+              Explore visual styles with illustrative image examples.
+            </p>
+          </div>
+        </section>
+        <section className="about-editorial about-vision" aria-labelledby="image-prompt-title">
+          <div className="about-editorial-copy">
+            <h2 id="image-prompt-title">Start with an idea.</h2>
+            <p>
+              From cinematic scenes to playful illustrations, describe the image you have in mind.
+              Select an example above to explore a different style and its suggested prompt.
+            </p>
+            <p>Change the details, experiment with the mood, and make the idea your own.</p>
+          </div>
+          <div className="create-images-prompt" aria-live="polite">
+            <p className="about-kicker">Example prompt</p>
+            <h3>{current.label}</h3>
+            <p className="create-images-prompt-text">{current.prompt}</p>
             <button
               className="public-action is-secondary"
               type="button"
@@ -136,19 +155,11 @@ export function CreateImagesShowcase() {
             )}
           </div>
         </section>
-        <section className="about-editorial about-vision" aria-labelledby="image-shapes-title">
-          <div className="about-editorial-copy">
-            <h2 id="image-shapes-title">Make it fit your idea.</h2>
-            <p>
-              Describe the subject, style, framing, and details. Choose an aspect ratio supported by
-              your selected image model.
-            </p>
-            <p>Review the finished image and refine the prompt when you want something different.</p>
-          </div>
+        <section className="about-editorial about-structure" aria-labelledby="image-shapes-title">
           <div className="create-images-shapes" aria-label="Supported workspace aspect ratios">
             {IMAGE_SHAPES.map((shape) => {
               const [width, height] = shape.id.split(":").map(Number);
-              const scale = 60 / Math.max(width, height);
+              const scale = 68 / Math.max(width, height);
               return (
                 <div key={shape.id} className="create-images-shape">
                   <span
@@ -160,6 +171,14 @@ export function CreateImagesShowcase() {
                 </div>
               );
             })}
+          </div>
+          <div className="about-editorial-copy">
+            <h2 id="image-shapes-title">Make it fit your vision.</h2>
+            <p>
+              Create a square illustration, a wide composition, or a vertical image. Choose a
+              supported aspect ratio for your selected image model.
+            </p>
+            <p>Review the finished image and refine your description whenever you need a change.</p>
           </div>
         </section>
         <section className="about-principles" aria-labelledby="image-workflow-title">
@@ -188,12 +207,29 @@ export function CreateImagesShowcase() {
             </article>
           </div>
         </section>
+        <section className="create-images-plans" aria-labelledby="image-plans-title">
+          <h2 id="image-plans-title">Choose your plan.</h2>
+          <div className="create-images-plan-grid">
+            {(["free", "plus", "pro"] as const).map((tier) => (
+              <article key={tier}>
+                <h3>{CAPABILITY_REGISTRY.plans[tier].name}</h3>
+                <p>{PLAN_ALLOWANCE_COPY[tier].image}</p>
+              </article>
+            ))}
+          </div>
+          <div className="about-actions">
+            <PublicAction to="/pricing">Compare plans</PublicAction>
+            <PublicAction to="/help/plans" secondary>
+              Plan and usage guidance
+            </PublicAction>
+          </div>
+        </section>
         <section className="create-images-faq">
           <PublicFaq items={questions} />
         </section>
         <section className="about-closing" aria-labelledby="image-ready">
           <h2 id="image-ready">What will you create?</h2>
-          <p>Image generation is available when your account has an eligible image allowance.</p>
+          <p>Bring your next idea to Images and explore what you can make.</p>
           <div className="about-actions">
             <PublicAction to="/images">Create an image</PublicAction>
             <PublicAction to="/help/plans" secondary>
