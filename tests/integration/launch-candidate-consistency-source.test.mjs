@@ -20,7 +20,22 @@ test("major workspaces share one accessible page header contract", async () => {
     "library",
   ]) {
     const source = await read(`src/routes/${route}.tsx`);
-    assert.match(source, /WorkspacePageHeader/, `${route} should use the shared page header`);
+    let headerSource = source;
+    if (route === "memory") {
+      assert.match(
+        source,
+        /import\s*\{[^}]*\bMemoryPageLayout\b[^}]*\}\s*from "@\/components\/MemoryPageLayout"/,
+      );
+      assert.match(source, /<MemoryPageLayout\b/);
+      headerSource = await read("src/components/MemoryPageLayout.tsx");
+      assert.match(headerSource, /aria-labelledby="memory-title"/);
+      assert.match(headerSource, /<WorkspacePageHeader\b[^>]*titleId="memory-title"/);
+    }
+    assert.match(
+      headerSource,
+      /<WorkspacePageHeader\b/,
+      `${route} should render the shared page header`,
+    );
   }
 });
 
