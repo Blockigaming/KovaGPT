@@ -354,3 +354,13 @@ test("wrong starter voice, model or phrase leaves the signed answer intact", asy
     await response.arrayBuffer();
   }
 });
+
+test("a long cached response opening is not emitted without its continuation", () => {
+  const segmenter = createSpeechSegmenter();
+  assert.deepEqual(segmenter.push("From a practical standpoint, "), []);
+  const parts = [
+    ...segmenter.push("American history contains many different periods. "),
+    ...segmenter.flush(),
+  ];
+  assert.equal(parts[0], "From a practical standpoint, American history contains many different periods.");
+});

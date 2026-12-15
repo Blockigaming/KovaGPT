@@ -1,3 +1,5 @@
+import { RESPONSE_STARTERS } from "./response-starters.mjs";
+
 // Splits a streaming model reply into speakable segments without waiting for
 // the whole reply. Punctuation is kept inside each segment so the TTS model
 // can apply natural pauses and intonation. The first segment is cut early (at a
@@ -46,7 +48,11 @@ function boundary(text, first) {
       next !== undefined &&
       /\s/u.test(next)
     )
-      return end;
+      {
+        // An opening alone cannot be reused without a substantive continuation.
+        if (RESPONSE_STARTERS.some((entry) => entry.text === speakableText(text.slice(0, end)))) continue;
+        return end;
+      }
     if (
       !first &&
       end >= CLAUSE_MIN &&

@@ -139,18 +139,22 @@ export function createStreamingVoicePlayback({
   };
 
   const write = (bytes, pcm = false) => {
+    const epoch = controller;
+    const target = sink;
     writeChain = writeChain.then(() => {
-      if (!live) return;
-      return pcm ? sink.writePcm(bytes) : sink.write(bytes);
+      if (!live || controller !== epoch) return;
+      return pcm ? target.writePcm(bytes) : target.write(bytes);
     });
     return writeChain;
   };
   // One complete MP3 has been written. Sinks that cannot stream partial MP3 (Web
   // Audio on iOS) decode and schedule it here; streaming sinks ignore it.
   const segmentEnd = () => {
+    const epoch = controller;
+    const target = sink;
     writeChain = writeChain.then(() => {
-      if (!live) return;
-      return sink.segmentEnd?.();
+      if (!live || controller !== epoch) return;
+      return target.segmentEnd?.();
     });
     return writeChain;
   };
@@ -203,6 +207,9 @@ export function createStreamingVoicePlayback({
           policy.realSpeechStarted();
           clearTimer(timer);
           timer = null;
+          // Reserve the first audible answer before an in-flight waiting clip
+          // can append itself after the joined pair.
+          wroteAnything = true;
           const pairSink = sink;
           writeChain = writeChain.then(async () => {
             if (!live || controller !== epoch) return;
@@ -240,7 +247,8 @@ export function createStreamingVoicePlayback({
           }
           if (!wroteAnything) wroteAnything = true;
           await write(value, pcm);
-          if (live && resolveFirstAudio) {
+          if (!live || controller !== epoch) return;
+          if (resolveFirstAudio) {
             clearTimer(firstAudioTimer);
             firstAudioTimer = null;
             resolveFirstAudio(true);
@@ -250,12 +258,13 @@ export function createStreamingVoicePlayback({
         }
         if (!total) throw new Error("speech_unavailable");
         await segmentEnd();
+        if (!live || controller !== epoch) return;
         nextWrite++;
       }
       if (live && closed && nextWrite >= segments.length && !ended) {
         ended = true;
         await writeChain;
-        if (live) await sink.end();
+        if (live && controller === epoch) await sink.end();
       }
     } catch (error) {
       if (controller !== epoch) return;
@@ -347,10 +356,11 @@ export function createStreamingVoicePlayback({
     ackAudibleAt = now();
     // Queue the complete clip as one operation. A reply arriving during the
     // write must not append its bytes before the acknowledgment boundary.
+    const target = sink;
     writeChain = writeChain.then(async () => {
-      if (!live) return;
-      await sink.write(clip.bytes);
-      if (live) await sink.segmentEnd?.();
+      if (!live || controller !== epoch) return;
+      await target.write(clip.bytes);
+      if (live && controller === epoch) await target.segmentEnd?.();
     });
     await writeChain.catch(() => undefined);
   };
