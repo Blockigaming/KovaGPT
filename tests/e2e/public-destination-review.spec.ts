@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
+import { requiresAppAccount } from "../../src/lib/app-access-policy.mjs";
 import { waitForKovaHydration } from "./hydration";
 
 const batchOne = [
@@ -108,9 +109,9 @@ async function capture(page: Page, folder: string, state: string, fullPage = fal
   const position = await page.evaluate(() => ({ left: window.scrollX, top: window.scrollY }));
   if (fullPage) {
     await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
-    await expect.poll(() => page.evaluate(() => window.scrollX === 0 && window.scrollY === 0)).toBe(
-      true,
-    );
+    await expect
+      .poll(() => page.evaluate(() => window.scrollX === 0 && window.scrollY === 0))
+      .toBe(true);
   }
   try {
     await page.screenshot({
@@ -145,9 +146,7 @@ async function reviewControls(page: Page, folder: string, state: string, width: 
     // The skip link is visually hidden until focused; its intended state is keyboard-only.
     const keyboardOnly = await target.evaluate((node) => node.classList.contains("sr-only"));
     if (width >= 1024 && !keyboardOnly) {
-      await target.evaluate((node) =>
-        node.scrollIntoView({ block: "center", inline: "nearest" }),
-      );
+      await target.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
       await target.hover();
       await capture(page, folder, `${prefix}-hover`);
       results.push({ index, label, state: "hover", screenshot: `${prefix}-hover.png` });
@@ -219,7 +218,9 @@ for (const theme of ["light", "dark"] as const) {
           ).toBeVisible();
           await capture(page, folder, "mobile-navigation-open", true);
           states.push(await inventory(page, "mobile-navigation-open"));
-          interactions.push(...(await reviewControls(page, folder, "mobile-navigation-open", width)));
+          interactions.push(
+            ...(await reviewControls(page, folder, "mobile-navigation-open", width)),
+          );
           await page.keyboard.press("Escape");
           await expect(menu).toBeVisible();
           await capture(page, folder, "mobile-navigation-closed", true);
@@ -240,37 +241,64 @@ for (const theme of ["light", "dark"] as const) {
           await capture(page, folder, `${state}-closed`, true);
           states.push(await inventory(page, `${state}-closed`));
         }
-        for (const [label, requested] of [
-          ["Explore Kovas", "/assistants"],
-          ["Create a Kova", "/kovas"],
-          ["Open Kovas workspace", "/kovas"],
-          ["Community directory", "/assistants"],
-          ["Compare plans", "/pricing"],
-          ["Privacy", "/privacy"],
-        ]) {
+        // Exercise every main CTA, including repeated launch links at the end.
+        const mainLinks = page.locator(".public-kovas a[href]");
+        const destinations = await mainLinks.evaluateAll((links) =>
+          links.map((link) => ({
+            label: link.textContent?.trim() ?? "",
+            requested: link.getAttribute("href") ?? "",
+          })),
+        );
+        expect(destinations.map(({ requested }) => requested)).toEqual([
+          "/assistants",
+          "/kovas",
+          "/kovas",
+          "/assistants",
+          "/pricing",
+          "/privacy",
+          "/assistants",
+          "/kovas",
+        ]);
+        for (const [index, { label, requested }] of destinations.entries()) {
           await page.goto("/gpts");
           await settle(page);
-          await page.getByRole("main").getByRole("link", { name: label, exact: true }).first().click();
-          await expect(page).not.toHaveURL(/\/gpts$/);
-          // The root hydration marker may persist while a lazy route is pending.
-          // Preserve the transient frame, then require the actual destination UI.
-          const pending = `handoff-${label.toLowerCase().replaceAll(" ", "-")}-initial`;
-          await capture(page, folder, pending, true);
-          states.push(await inventory(page, pending));
+          const link = mainLinks.nth(index);
+          await expect(link).toHaveAttribute("href", requested);
+          await link.click();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
+          const prefix = `handoff-${index + 1}-${label.toLowerCase().replaceAll(" ", "-")}`;
+          await capture(page, folder, `${prefix}-initial`, true);
+          states.push(await inventory(page, `${prefix}-initial`));
           await settle(page);
-          const heading = page.getByRole("heading", {
-            level: 1,
-            name:
-              requested === "/assistants"
-                ? "KovaGPT Assistants"
-                : requested === "/kovas"
-                  ? "Custom Kovas"
-                  : undefined,
-            exact: true,
-          });
-          await expect(heading.first()).toBeVisible({ timeout: 30_000 });
+          // The existing app policy requires an account for both Kova workspaces.
+          // Verify the genuine guest gate, not a fixture or a bypass.
+          const gated = requiresAppAccount(requested);
+          const main = page.locator("main#main-content");
+          if (gated) {
+            await expect(page.locator("[data-kova-account-entry]")).toBeVisible();
+            await expect(
+              page.getByRole("textbox", { name: "Email address", exact: true }),
+            ).toBeVisible();
+            await expect(
+              page.getByRole("button", { name: "Continue with email", exact: true }),
+            ).toBeEnabled();
+            await expect(
+              page.getByRole("region", { name: "Assistant directory", exact: true }),
+            ).toHaveCount(0);
+            await expect(
+              page.getByRole("heading", { name: "Custom Kovas", exact: true }),
+            ).toHaveCount(0);
+          } else {
+            await expect(page.locator("[data-kova-account-entry]")).toHaveCount(0);
+            await expect(main.locator("h1")).toBeVisible();
+            if (requested === "/pricing") {
+              await expect(main.locator("[data-pricing-plan]")).toHaveCount(3);
+            } else {
+              await expect(main.locator("h1")).toHaveText("Privacy Policy");
+            }
+          }
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          const state = `handoff-${label.toLowerCase().replaceAll(" ", "-")}-settled-not-approved`;
+          const state = `${prefix}-${gated ? "guest-gate" : "public-page"}-not-approved`;
           await capture(page, folder, state, true);
           states.push(await inventory(page, state));
         }
@@ -284,6 +312,7 @@ for (const theme of ["light", "dark"] as const) {
           evidence: "built-browser",
           designApproval: "pending",
           destinationApprovals: "independent-and-pending",
+          authenticatedDestinationReview: "not exercised; pending separate signed-in verification",
           status: captureStatus,
           states,
           interactions,
@@ -294,7 +323,9 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     for (const route of batchOne) {
-      test(`Batch 1 discover destination controls ${route} ${theme} ${width}`, async ({ browser }) => {
+      test(`Batch 1 discover destination controls ${route} ${theme} ${width}`, async ({
+        browser,
+      }) => {
         const slug = route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
         const folder = `${root}/batch-1/${slug}/${theme}-${width}`;
         await mkdir(folder, { recursive: true });
@@ -362,7 +393,9 @@ async function imageQuality(page: Page, state: string) {
     const root = document.querySelector("main") ?? document.body;
     const visible = (node: Element) => {
       const bounds = node.getBoundingClientRect();
-      return bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility !== "hidden";
+      return (
+        bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility !== "hidden"
+      );
     };
     const rows = [];
     for (const node of document.querySelectorAll<HTMLImageElement>("img")) {
@@ -512,7 +545,8 @@ for (const theme of ["light", "dark"] as const) {
                 width,
                 height,
                 dpr,
-                review: "Image density is not proof of artistic sharpness. Unseen states and manual findings remain pending.",
+                review:
+                  "Image density is not proof of artistic sharpness. Unseen states and manual findings remain pending.",
                 states,
               },
               null,
