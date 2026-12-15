@@ -1,4 +1,4 @@
-import { Folder, FolderKanban, Grid2X2, List, Plus, RefreshCw, Search, SlidersHorizontal, Upload, ArrowRight, CheckCheck } from "lucide-react";
+import { Folder, FolderKanban, Grid2X2, List, Plus, RefreshCw, Search, SlidersHorizontal, Upload, ArrowRight, CheckCheck, Star } from "lucide-react";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { MemoryPageLayout, MemorySummaryLoading } from "@/components/MemoryPageLayout";
@@ -96,8 +96,8 @@ function ProjectsLoading({ view }: { view: View }) {
 function LibraryLoading({ view }: { view: View }) {
   return <main id="main-content" className="kova-page kova-secondary-page kova-core-page kova-directory kova-file-directory kova-library-page spec400-management spec400-library">
     <WorkspacePageHeader title="Library" titleId="library-title" description="Your uploaded files and saved creations." actions={<><Button size="sm" variant="outline" tabIndex={-1} className="kova-directory-refresh rounded-full"><RefreshCw />Refresh</Button><Button className="spec400-library-upload" tabIndex={-1}><Upload />Upload</Button></>} />
-    <section className="kova-toolbar kova-file-toolbar"><SearchPlaceholder label="Search Library"/><Button variant="outline" className="spec400-library-filter-trigger" tabIndex={-1}><SlidersHorizontal />Filters</Button><div className="spec400-library-display-controls"><ViewPlaceholder view={view}/></div></section>
-    <div className="kova-file-filters">{["All","Chats","Images","Files","Text"].map((label,i)=><span key={label} className={"flex min-h-11 items-center shrink-0 rounded-full px-4 text-sm font-medium "+(i===0?"bg-[var(--surface-selected)] text-foreground":"text-muted-foreground")}>{label}</span>)}</div>
+    <section className="kova-toolbar kova-file-toolbar"><SearchPlaceholder label="Search Library"/><Button variant="outline" className="spec400-library-filter-trigger" tabIndex={-1}><SlidersHorizontal />Filters</Button><div className="spec400-library-display-controls"><Button variant="outline" size="icon" className="shrink-0 rounded-full" tabIndex={-1}><Star className="h-4 w-4"/></Button><Button variant="outline" className="kova-library-sort min-h-11" tabIndex={-1}>Date saved, newest first</Button><ViewPlaceholder view={view}/></div></section>
+    <div className="kova-file-filters">{["All","Uploads","Documents","Images","Code"].map((label,i)=><span key={label} className={"flex min-h-11 items-center shrink-0 rounded-full px-4 text-sm font-medium "+(i===0?"bg-[var(--surface-selected)] text-foreground":"text-muted-foreground")}>{label}</span>)}</div>
     <LibraryLoadingRows view={view}/>
   </main>;
 }
@@ -117,7 +117,21 @@ function ConnectionsLoading() {
   return <main id="main-content" className="kova-page kova-secondary-page spec400-plugins"><WorkspacePageHeader title="Connections" titleId="apps-title" description="Browse and manage the tools you use with KovaGPT." actions={<Button variant="outline" tabIndex={-1}>Submissions <ArrowRight/></Button>}/><ConnectionsLoadingDirectory/></main>;
 }
 export function ScheduledTaskLoadingRows() {
-  return <div className="kova-destination-rows" role="status" aria-label="Loading scheduled tasks">{Array.from({length:4},(_,i)=><div key={i} className="kova-destination-row"><div className="min-w-0 flex-1"><SkeletonLine className="w-2/5"/><SkeletonLine className="mt-2 w-3/5"/></div><span className="kova-loading-bar h-8 w-16 rounded-full"/></div>)}</div>;
+  return (
+    <ul className="flex flex-col gap-2" aria-label="Loading scheduled tasks" role="status">
+      {Array.from({ length: 3 }, (_, i) => (
+        <li key={i} aria-hidden="true" className="kova-row flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+          <div className="flex-1 min-w-0">
+            <SkeletonLine className="h-4 w-1/3" />
+            <SkeletonLine className="mt-2 w-2/3" />
+            <SkeletonLine className="mt-3 w-full" />
+            <SkeletonLine className="mt-2 w-3/5" />
+          </div>
+          <span className="kova-loading-bar h-9 w-9 rounded-full" />
+        </li>
+      ))}
+    </ul>
+  );
 }
 function ScheduledTasksLoading() {
   return <div className="min-h-screen bg-background text-foreground"><main id="main-content" className="kova-page kova-secondary-page spec400-management spec400-schedules"><header className="spec400-page-header"><div><h1>Scheduled tasks</h1><p>Run a prompt automatically on a schedule</p></div><div className="flex flex-wrap items-center gap-2"><Button variant="ghost" className="spec400-primary" tabIndex={-1}><Plus/> New scheduled task</Button><Button variant="outline" tabIndex={-1}><RefreshCw/> Refresh</Button></div></header><div className="mb-3"><SkeletonLine className="w-48"/></div><div className="mb-4 flex flex-col gap-2 sm:flex-row"><SearchPlaceholder label="Search tasks"/><div className="kova-task-filters flex items-center rounded-full bg-muted p-1">{["Active","Paused","All"].map(label=><span key={label} className="rounded-full px-3 py-2 text-sm">{label}</span>)}</div></div><ScheduledTaskLoadingRows/></main></div>;
@@ -126,13 +140,28 @@ function ImagesLoading() {
   return <main id="main-content" className="kova-images-content w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-24"><h1 className="kova-page-title text-[30px] leading-tight font-normal sm:text-[36px]">Images</h1><div className="mt-5 kova-composer spec400-image-prompt flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"><SkeletonLine className="h-10 flex-1"/><span className="kova-loading-bar size-9 rounded-full"/></div><div className="mt-3 flex items-center gap-3 text-sm">Output shape <span className="kova-loading-bar h-9 w-32 rounded-full"/></div><section className="mt-10"><h2 className="text-xl leading-7 font-semibold tracking-normal">Create an image</h2><div className="mt-4 flex gap-3 overflow-hidden">{Array.from({length:6},(_,i)=><div key={i} className="w-[160px] shrink-0"><div className="aspect-square rounded-xl bg-muted ring-1 ring-border/60"/><SkeletonLine className="mt-2 w-20"/></div>)}</div></section><section className="mt-10"><h2 className="text-xl font-semibold">My images</h2><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({length:4},(_,i)=><div key={i} className="aspect-square rounded-xl bg-muted ring-1 ring-border"/>)}</div></section></main>;
 }
 export function NotificationLoadingRows() {
-  return <div role="status" aria-label="Loading notifications" className="kova-destination-rows">{Array.from({length:4},(_,i)=><div key={i} className="kova-destination-row"><span className="kova-loading-bar size-10 rounded-full"/><div className="min-w-0 flex-1"><SkeletonLine className="w-2/5"/><SkeletonLine className="mt-2 w-3/5"/></div><span className="kova-loading-bar h-3 w-12"/></div>)}</div>;
+  return (
+    <ul role="status" aria-label="Loading notifications" className="kova-tool-list divide-y divide-border rounded-3xl border border-border bg-card">
+      {Array.from({length:4},(_,i)=>(
+        <li key={i} aria-hidden="true" className="p-4 sm:p-5">
+          <div className="flex gap-3">
+            <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-muted" />
+            <div className="min-w-0 flex-1">
+              <div className="flex justify-between gap-2"><SkeletonLine className="w-2/5"/><SkeletonLine className="w-16"/></div>
+              <SkeletonLine className="mt-2 w-3/5"/>
+              <div className="mt-3 flex gap-2"><span className="kova-loading-bar h-9 w-20 rounded-full"/><span className="kova-loading-bar h-9 w-16 rounded-full"/></div>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 function NotificationsLoading() {
   return <main id="main-content" className="kova-tool-page mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 sm:px-6"><section className="kova-tool-panel rounded-xl border border-border bg-card/40 p-4 sm:p-5"><WorkspacePageHeader title="Notifications" titleId="notifications-title" description="Updates from scheduled tasks, shared workspaces, and account activity." meta={<SkeletonLine className="w-28"/>} actions={<Button variant="outline" tabIndex={-1}><CheckCheck className="h-4 w-4"/> Mark all read</Button>}/><div className="mt-5 flex flex-col gap-3 sm:flex-row"><SearchPlaceholder label="Search notifications"/><Button variant="outline" tabIndex={-1} className="sm:min-w-40">All</Button></div></section><NotificationLoadingRows/></main>;
 }
 export function ProjectWorkspaceLoading() {
-  return <main id="main-content" className="spec400-management spec400-project-detail kova-project-workspace"><header className="kova-project-header"><div className="kova-project-breadcrumb">Projects / <SkeletonLine className="inline-block w-24"/></div><div className="kova-project-heading"><div className="min-w-0"><div className="kova-project-title-line"><Folder className="size-6"/><SkeletonLine className="h-7 w-48"/></div><SkeletonLine className="mt-3 w-64 max-w-full"/><SkeletonLine className="mt-3 w-24"/></div></div><p className="kova-project-sharing-note"><SkeletonLine className="w-2/3"/></p><div className="kova-project-actions"><span className="kova-loading-bar h-10 w-28 rounded-full"/><span className="kova-loading-bar h-10 w-10 rounded-full"/></div></header><div className="kova-project-content"><div className="spec400-project-navigation"><div className="flex gap-2 rounded-full bg-muted p-1">{["Chats","Files","Context"].map(label=><span key={label} className="rounded-full px-4 py-2 text-sm">{label}</span>)}</div><span className="kova-loading-bar h-9 w-20 rounded-full"/></div><div className="mt-4"><ProjectDirectoryLoadingRows view="list"/></div></div></main>;
+  return <main id="main-content" className="spec400-management spec400-project-detail kova-project-workspace"><header className="kova-project-header"><div className="kova-project-breadcrumb">Projects / <SkeletonLine className="inline-block w-24"/></div><div className="kova-project-heading"><div className="min-w-0"><div className="kova-project-title-line"><Folder className="size-6"/><SkeletonLine className="h-7 w-48"/></div><SkeletonLine className="mt-3 w-64 max-w-full"/><SkeletonLine className="mt-3 w-24"/></div></div><div className="kova-project-sharing-note"><SkeletonLine className="w-2/3"/></div><div className="kova-project-actions"><span className="kova-loading-bar h-10 w-28 rounded-full"/><span className="kova-loading-bar h-10 w-10 rounded-full"/></div></header><div className="kova-project-content"><div className="spec400-project-navigation"><div className="flex gap-2 rounded-full bg-muted p-1">{["Chats","Files","Context"].map(label=><span key={label} className="rounded-full px-4 py-2 text-sm">{label}</span>)}</div><span className="kova-loading-bar h-9 w-20 rounded-full"/></div><div className="mt-4" role="status" aria-label="Loading project chats"><div className="kova-destination-rows">{Array.from({length:3},(_,i)=><div key={i} className="kova-destination-row"><div className="min-w-0 flex-1"><SkeletonLine className="w-2/5"/><SkeletonLine className="mt-2 w-1/4"/></div><span className="kova-loading-bar h-8 w-8 rounded-full"/></div>)}</div></div></div></main>;
 }
 export function DestinationLoadingBody({ pathname }: { pathname: string }) {
   const { user } = useUser();
