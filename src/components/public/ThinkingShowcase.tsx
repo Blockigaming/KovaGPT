@@ -8,6 +8,11 @@ import "./about-page.css";
 import "./thinking-showcase.css";
 
 const modes = CAPABILITY_REGISTRY.modesByTier.pro;
+const planDescriptions = {
+  free: "Fast, quick thinking. Best for light work.",
+  plus: "For regular users who want a broad variety of powerful models.",
+  pro: "For users who want to go above and beyond with the most advanced and powerful models Kova has to offer.",
+} as const;
 const questions = [
   {
     q: "When should I use Thinking?",
@@ -15,7 +20,7 @@ const questions = [
   },
   {
     q: "Which effort levels can I use?",
-    a: "Available levels follow your plan. The comparison above reflects the current published plan policy; usage limits and serving availability still apply.",
+    a: "Available levels follow your plan. The effort selector shows which plans include each level; usage limits and serving availability still apply.",
   },
   {
     q: "Does choosing a higher effort guarantee a correct answer?",
@@ -86,10 +91,12 @@ export function ThinkingShowcase() {
         <section className="thinking-try" aria-label="Try your selected response effort">
           <PublicTryKova
             configuration={configuration}
+            unframed
+            resumeAfterSignIn
             example="Compare two approaches to a project. Explain their tradeoffs and check the assumptions."
           />
           <p className="thinking-note">
-            Sign in to send a real prompt. Your account must include the selected effort.
+            Your prompt will send after you sign in or create an account. Your plan must include the selected effort.
           </p>
         </section>
         <section className="about-principles" aria-labelledby="thinking-use">
@@ -114,9 +121,7 @@ export function ThinkingShowcase() {
             {(["free", "plus", "pro"] as const).map((tier) => (
               <article key={tier}>
                 <h3>{CAPABILITY_REGISTRY.plans[tier].name}</h3>
-                <p>
-                  {CAPABILITY_REGISTRY.modesByTier[tier].map((mode) => mode.label).join(", ")}
-                </p>
+                <p>{planDescriptions[tier]}</p>
               </article>
             ))}
           </div>
