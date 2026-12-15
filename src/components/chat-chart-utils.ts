@@ -361,23 +361,88 @@ export function chartToCsv(spec: ChartSpec) {
   ].join("\n");
 }
 
-export function extractCharts(
-  content: string,
-): Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> {
-  if (!content.includes("kova-chart") || content.length > 128 * 1024)
+type ChartPart =
+  | { kind: "text"; value: string }
+  | { kind: "chart"; spec: ChartSpec }
+  | { kind: "chart-unavailable" };
+
+/** Find one balanced JSON object at the start of a reserved chart fence.
+ * JSON.parse and the existing bounded schema validator still validate it.
+ */
+function chartJsonEnd(body: string): number | null {
+  const start = body.search(/\S/u);
+  if (start < 0 || body[start] !== "{") return null;
+  const stack: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  for (let index = start; index < Math.min(body.length, 64_000); index++) {
+    const char = body[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") stack.push(char);
+    else if (char === "}" || char === "]") {
+      if (stack.pop() !== (char === "}" ? "{" : "[")) return null;
+      if (!stack.length) return index + 1;
+    }
+  }
+  return null;
+}
+
+export function extractCharts(content: string): ChartPart[] {
+  if (!/kova-chart/i.test(content) || content.length > 128 * 1024)
     return [{ kind: "text", value: content }];
-  const parts: Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> = [];
+
+  const parts: ChartPart[] = [];
   let lastIndex = 0;
   let count = 0;
-  for (const { info, start, body, end } of responseFences(content)) {
-    if (count === 8) break;
-    if (info !== "kova-chart" || body.length > 64_000) continue;
-    const spec = parseChartSpec(body);
-    if (!spec) continue;
-    if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
-    parts.push({ kind: "chart", spec });
-    lastIndex = end;
-    count += 1;
+  let scanStart = 0;
+  // Unclosed top-level chart fences occur during streaming and when a
+  // provider forgets the closing delimiter. Nested examples remain literal.
+  while (scanStart < content.length) {
+    let restartAt: number | null = null;
+    for (const fence of responseFences(content.slice(scanStart), true)) {
+      const { info, body } = fence;
+      if (info.toLowerCase() !== "kova-chart") continue;
+      const start = scanStart + fence.start;
+      const end = scanStart + fence.end;
+      if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
+
+      const jsonEnd = chartJsonEnd(body);
+      const spec = jsonEnd !== null && count < 8 ? parseChartSpec(body.slice(0, jsonEnd)) : null;
+      if (spec) {
+        parts.push({ kind: "chart", spec });
+        count += 1;
+      } else {
+        // A reserved chart payload is not user-facing code.
+        parts.push({ kind: "chart-unavailable" });
+      }
+
+      if (jsonEnd !== null) {
+        // After a complete object, another fenced block belongs to the response.
+        // Its closing delimiter must not be consumed as this chart's missing close.
+        const trailing = body.slice(jsonEnd);
+        const nextFence = responseFences(trailing, true).next().value;
+        if (nextFence) {
+          const explanation = trailing.slice(0, nextFence.start);
+          if (explanation.trim()) parts.push({ kind: "text", value: explanation });
+          const bodyStart = content.indexOf("\n", start) + 1;
+          const nextStart = bodyStart + jsonEnd + nextFence.start;
+          restartAt = nextStart;
+          lastIndex = nextStart;
+          break;
+        }
+        // Preserve explanatory Markdown when the close was omitted or came after prose.
+        if (trailing.trim()) parts.push({ kind: "text", value: trailing });
+      }
+      lastIndex = end;
+    }
+    if (restartAt === null) break;
+    scanStart = restartAt;
   }
   if (lastIndex < content.length) parts.push({ kind: "text", value: content.slice(lastIndex) });
   if (!parts.length) parts.push({ kind: "text", value: content });

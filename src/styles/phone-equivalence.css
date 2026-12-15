@@ -258,10 +258,6 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
       padding-block: 8px;
     }
 
-    .kova-assistant[data-compact-chat-home] .kova-empty-composer .kova-composer-tray {
-      display: none;
-    }
-
     .kova-assistant[data-compact-chat-home]
       .spec400-inline-project-context[data-desktop-tray="true"] {
       display: flex;
@@ -280,26 +276,21 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     }
   }
 
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
+  .kova-composer-full-menu .kova-composer-quick-menu > .kova-composer-action {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     column-gap: 8px;
     row-gap: 1px;
 
-    & > svg {
+    & > :first-child {
       grid-row: span 2;
     }
 
     & > small {
+      display: block;
       grid-column: 2;
+      white-space: normal;
+      text-align: start;
     }
   }
 
@@ -352,6 +343,29 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   .kova-assistant .kova-empty-composer .spec400-composer-input {
     min-height: 32px !important;
     padding: 6px 0 0 !important;
+  }
+
+  /* Keep the existing resource pickers reachable without adding entries to
+     Attach or lifting the writing box away from the bottom of the phone. */
+  .kova-assistant .kova-empty-composer > .spec400-chat-input {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kova-assistant .kova-empty-composer .kova-composer-tray {
+    order: -1;
+    margin: 0 0 6px;
+    padding: 0;
+    gap: 4px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .kova-assistant .kova-empty-composer .kova-composer-tray-action {
+    min-height: 44px;
+    padding: 6px 8px;
+    gap: 6px;
+    font-size: 12px;
   }
 
   /* A keyboard leaves a bounded writing surface. Keep the action row outside
@@ -435,7 +449,8 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   }
 
   .kova-assistant[data-keyboard-open="true"]
-    :is(.spec400-composer-disclaimer, [data-chat-history-migration], .kova-composer-tray) {
+    :is(.spec400-composer-disclaimer, [data-chat-history-migration]),
+  .kova-assistant[data-keyboard-open="true"] .spec400-chat-input .kova-composer-tray {
     display: none;
   }
 

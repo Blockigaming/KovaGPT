@@ -139,7 +139,9 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
-  await expect(buttons).toHaveCount(mobile ? 8 : 6);
+  await expect(buttons).toHaveCount(6);
+  await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
+  await expect(buttons.last().locator("small")).toHaveText("Explain with a more visual approach");
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",

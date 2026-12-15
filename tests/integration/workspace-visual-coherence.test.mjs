@@ -9,6 +9,14 @@ const routes = {
   images: await readFile("src/routes/images.tsx", "utf8"),
 };
 const restoreFocus = await readFile("src/lib/dialog-return-focus.ts", "utf8");
+const destinationLoading = await readFile("src/components/DestinationLoading.tsx", "utf8");
+function loadingComponent(name) {
+  const source = destinationLoading.match(
+    new RegExp(`export function ${name}\\b[\\s\\S]*?\\n\\}`),
+  )?.[0];
+  assert.ok(source, `${name} should exist in DestinationLoading`);
+  return source;
+}
 
 test("workspace discovery routes expose one deliberate main landmark contract", () => {
   for (const [name, source] of Object.entries(routes)) {
@@ -33,7 +41,15 @@ test("Connections uses one page name and one truthful signed-out action", () => 
   assert.doesNotMatch(routes.apps, /FILTER_CATEGORIES|You haven't connected any apps/);
   assert.match(routes.apps, /GitHub connection status is unavailable/);
   assert.match(routes.apps, /min-h-11/);
-  assert.match(routes.apps, /role="status"\s+aria-label="Loading connections"/);
+  assert.match(
+    routes.apps,
+    /import \{ ConnectionsLoadingDirectory \} from "@\/components\/DestinationLoading"/,
+  );
+  assert.match(routes.apps, /\{!isLoaded \? \(\s*<ConnectionsLoadingDirectory\s*\/>/);
+  assert.match(
+    loadingComponent("ConnectionsLoadingDirectory"),
+    /role="status"\s+aria-label="Loading connections"/,
+  );
   assert.doesNotMatch(routes.apps, /aria-busy=\{!isLoaded \|\| undefined\}/);
 });
 
@@ -48,7 +64,17 @@ test("Library preserves search and pagination controls and presents honest empty
   assert.match(routes.library, /aria-pressed=\{filter === item\.id\}/);
   assert.match(routes.library, /actions=\{\s*principalReady \? \(/);
   assert.doesNotMatch(routes.library, /principalReady && \(items\.length > 0 \|\| loadError\)/);
-  assert.match(routes.library, /role="status"[\s\S]{0,180}Loading Library/);
+  assert.match(
+    routes.library,
+    /import \{ LibraryLoadingRows \} from "@\/components\/DestinationLoading"/,
+  );
+  assert.match(
+    routes.library,
+    /loading && items\.length === 0 \? \(\s*<LibraryLoadingRows view=\{view\}\s*\/>/,
+  );
+  const loading = loadingComponent("LibraryLoadingRows");
+  assert.match(loading, /role="status"\s+aria-labelledby="library-loading-title"/);
+  assert.match(loading, /<h2 id="library-loading-title"[^>]*>\s*Loading Library\s*<\/h2>/);
   assert.doesNotMatch(routes.library, /aria-busy=\{!isLoaded \|\| loading \|\| undefined\}/);
   assert.doesNotMatch(routes.library, /Storage totals require backend usage records/);
   assert.doesNotMatch(routes.library, />\s*\{loadError\}\s*</);

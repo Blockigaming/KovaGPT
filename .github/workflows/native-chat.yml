@@ -47,6 +47,47 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app"
           xcrun simctl launch "$device" com.kovagpt.chat
+  ios-release-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Compile the unsigned Release app for iOS devices
+        run: |
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/kova-ios-release-device" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/kova-ios-release-device/Build/Products/Release-iphoneos/KovaChat.app"
+          test -d "$app/PlugIns/KovaChatWidgets.appex"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.kovagpt.chat
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+      - name: Compile the unsigned Release app for iOS Simulator
+        run: |
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/kova-ios-release-simulator" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/kova-ios-release-simulator/Build/Products/Release-iphonesimulator/KovaChat.app"
+          test -d "$app/PlugIns/KovaChatWidgets.appex"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.kovagpt.chat
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+      - name: Install and launch the unsigned Release app in an iPad Simulator
+        run: |
+          device="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          ios = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          for name in sorted((key for key in runtimes if key.startswith(ios)),
+                             key=lambda key: tuple(map(int, key[len(ios):].split("-"))),
+                             reverse=True):
+              for device in runtimes[name]:
+                  if device["name"].startswith("iPad"):
+                      print(device["udid"])
+                      raise SystemExit(0)
+          raise SystemExit("No iPad simulator is installed")
+          ')"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios-release-simulator/Build/Products/Release-iphonesimulator/KovaChat.app"
+          xcrun simctl launch "$device" com.kovagpt.chat
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20

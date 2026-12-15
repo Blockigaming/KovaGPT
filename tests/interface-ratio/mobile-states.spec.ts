@@ -455,11 +455,13 @@ for (const theme of ["light", "dark"] as const) {
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
+    await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Rotation notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("Synthetic notes."),
     });
+    await expect(input).toHaveValue(draft);
     const trigger = page.getByRole("button", { name: "Expand input", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Expand input", exact: true });

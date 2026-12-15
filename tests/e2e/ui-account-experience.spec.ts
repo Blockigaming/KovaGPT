@@ -7,6 +7,15 @@ import { revealSidebar, usesSidebarDrawer } from "./current-ui";
 async function prepare(page: import("@playwright/test").Page) {
   await fixture(page, "dark", true, true, "free");
   await page.addInitScript(() => localStorage.setItem("kova-sidebar-open", "0"));
+  await page.route("**/api/memory?accountSummary=1", (route) =>
+    route.fulfill({
+      json: {
+        text: "I prefer concise answers.",
+        version: "fixture-summary-v1",
+        sourceId: "11111111-1111-4111-8111-111111111111",
+      },
+    }),
+  );
   await page.route("**/_serverFn/**", async (route) => {
     const name =
       resolveFixtureFunctionName(new URL(route.request().url()).pathname.split("/").at(-1)!) ?? "";
@@ -24,18 +33,7 @@ async function prepare(page: import("@playwright/test").Page) {
             images: 1,
             uploads: 1,
           }
-        : name.startsWith("listMemoryCenter_")
-          ? [
-              {
-                id: "11111111-1111-4111-8111-111111111111",
-                title: "Response preferences",
-                content: "I prefer concise answers.",
-                source: "conversation",
-                category: "Conversation summary",
-                updatedAt: "2026-11-01T00:00:00Z",
-              },
-            ]
-          : undefined;
+        : undefined;
     if (result !== undefined) return route.fulfill({ json: { result, context: {} } });
     return route.fallback();
   });

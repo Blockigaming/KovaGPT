@@ -68,9 +68,6 @@
   }
 
   /* ---- Composer action row ---- */
-  .kova-assistant .kova-empty-composer .kova-composer-tray {
-    display: none !important;
-  }
   /* A selected project stays visible (and removable) above the writing area. */
   .kova-assistant .spec400-inline-project-context[data-desktop-tray="true"] {
     display: flex;

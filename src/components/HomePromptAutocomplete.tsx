@@ -83,12 +83,9 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  if (!desktop || draft.length === 0) return null;
+  if (!desktop || draft.length === 0 || suggestions.length === 0) return null;
   return (
     <ul className="kova-home-autocomplete" aria-label="Prompt suggestions">
-      {suggestions.length === 0 && (
-        <li className="kova-home-autocomplete-empty">No matching continuation yet.</li>
-      )}
       {suggestions.map((suggestion) => (
         <li key={suggestion}>
           <button

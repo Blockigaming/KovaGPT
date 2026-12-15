@@ -630,17 +630,24 @@ function ChatMessageInner({
     );
   };
   const renderResponseSection = (content: string, section: number) => {
-    const parts = streaming ? [] : extractCharts(content);
-    if (!parts.some((part) => part.kind === "chart")) {
+    const parts = extractCharts(content);
+    if (!parts.some((part) => part.kind !== "text")) {
       return renderResponseText(content, section === 0 ? undefined : section);
     }
     return (
       <div key={section} className="space-y-2">
         {parts.map((part, index) =>
           part.kind === "chart" ? (
-            <Suspense key={index} fallback={null}>
+            <Suspense
+              key={index}
+              fallback={<p className="text-sm text-muted-foreground">Preparing chart…</p>}
+            >
               <ChatChart spec={part.spec} />
             </Suspense>
+          ) : part.kind === "chart-unavailable" ? (
+            <p key={index} role="status" className="text-sm text-muted-foreground">
+              {streaming ? "Preparing chart…" : "The chart data could not be rendered."}
+            </p>
           ) : part.value.trim() ? (
             renderResponseText(part.value, section === 0 ? index : `${section}:${index}`)
           ) : null,

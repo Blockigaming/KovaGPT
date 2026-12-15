@@ -271,16 +271,20 @@ test("all chosen tools are configurable and Maps retains its release gate", () =
   );
 });
 
-test("Inbox is selectable only for an active mail connection", () => {
+test("Inbox is absent even with a saved shortcut and active mail connection", () => {
   const options = { railShortcuts: ["inbox", "library"] };
   const disconnected = fixture(options);
   const connected = fixture({ ...options, inboxAccounts: { accounts: [{ id: "mail" }] } });
-  const links = (f) => controls(f.find("Additional shortcuts")).map(({ props }) => props.to);
-  const hasInbox = (f) => f.deps.availableShortcuts.some((item) => item.id === "inbox");
-  assert.deepEqual(links(disconnected), ["/library"]);
-  assert.deepEqual(links(connected), ["/inbox", "/library"]);
-  assert.equal(hasInbox(connected), true);
-  assert.equal(hasInbox(disconnected), false);
+  for (const f of [disconnected, connected]) {
+    assert.deepEqual(
+      controls(f.find("Additional shortcuts")).map(({ props }) => props.to),
+      ["/library"],
+    );
+    assert.equal(
+      f.deps.availableShortcuts.some((item) => item.id === "inbox"),
+      false,
+    );
+  }
 });
 
 test("guest/auth and scheduling gates are unchanged and hidden expanded rail is inert", () => {

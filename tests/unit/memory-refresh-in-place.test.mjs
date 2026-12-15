@@ -1,33 +1,41 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loadUiModule } from "../helpers/ui-state-harness.mjs";
+import { loadUiModule, settle } from "../helpers/ui-state-harness.mjs";
+import { memoryEditorHarness, summaryInput } from "../helpers/account-memory-editor-harness.mjs";
 
-const route = readFileSync(new URL("../../src/routes/memory.tsx", import.meta.url), "utf8");
-
-test("a focus or timer refresh keeps the Memory search, filter and list on screen", () => {
-  const effect = route.slice(
-    route.indexOf("let active = true;"),
-    route.indexOf("}, [isLoaded, isSignedIn, list, reloadKey, userKey]);"),
-  );
-  assert.match(
-    effect,
-    /const refreshOnly = Boolean\(isSignedIn && userKey\) && shownUserKeyRef\.current === userKey;/,
-  );
-  const reset = effect.slice(0, effect.indexOf("if (!isSignedIn || !userKey)"));
-  assert.match(
-    reset,
-    /if \(!refreshOnly\) \{[\s\S]*setItems\(\[\]\);[\s\S]*setQuery\(""\);[\s\S]*setSource\("all"\);/,
-  );
-  assert.match(
-    effect,
-    /if \(!refreshOnly\) \{\s*setLoading\(true\);\s*setResolvedUserKey\(null\);\s*\}/,
-  );
-  assert.match(effect, /if \(!active \|\| refreshOnly\) return;/);
-  assert.match(effect, /shownUserKeyRef\.current = userKey;/);
+test("a focus or timer refresh keeps the current account summary available while loading or failing", async () => {
+  const editor = memoryEditorHarness();
+  await editor.load();
+  editor.refresh();
+  assert.equal(editor.reads.length, 2);
+  assert.equal(summaryInput(editor.render()).props.value, "I prefer concise answers.");
+  editor.reads[1].reject(new Error("offline"));
+  await settle();
+  assert.equal(summaryInput(editor.render()).props.value, "I prefer concise answers.");
+  editor.poll();
+  assert.equal(editor.reads.length, 3);
+  editor.reads[2].resolve({ text: "I prefer detailed answers.", version: "memory-v2" });
+  await settle();
+  assert.equal(summaryInput(editor.render()).props.value, "I prefer detailed answers.");
+  editor.unmount();
 });
 
-test("a memory title cut at the saved limit ends on a word with an ellipsis", () => {
+test("late refreshes, source notifications and timer refreshes never replace an unsaved memory draft", async () => {
+  const editor = memoryEditorHarness();
+  await editor.load();
+  editor.refresh();
+  summaryInput(editor.render()).props.onChange({ target: { value: "My unsaved preference." } });
+  editor.render();
+  editor.reads[1].resolve({ text: "An older remote summary.", version: "memory-v2" });
+  await settle();
+  for (const refresh of [editor.refresh, editor.notify, editor.poll]) refresh();
+  assert.equal(editor.reads.length, 2);
+  assert.equal(summaryInput(editor.render()).props.value, "My unsaved preference.");
+  assert.equal(editor.writes.length, 0);
+  editor.unmount();
+});
+
+test("a memory title used outside the summary editor still ends on a whole word at the saved limit", () => {
   const { memoryHeading } = loadUiModule("src/lib/memory-title.ts", {});
   assert.equal(memoryHeading("  Test, test, test.  "), "Test, test, test.");
   const long =
@@ -37,5 +45,4 @@ test("a memory title cut at the saved limit ends on a word with an ellipsis", ()
     memoryHeading(long),
     "Use my connected Gmail account to look up at most one recent inbox message. For this connectivity test, report only…",
   );
-  assert.match(route, /<h2 className="font-medium">\{memoryHeading\(item\.title\)\}<\/h2>/);
 });

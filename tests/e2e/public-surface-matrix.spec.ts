@@ -92,7 +92,7 @@ async function verifyRoute(
   await waitForKovaHydration(page);
   // Guest entry and navigation can change after the session check completes.
   await expect(page.getByRole("dialog", { name: "Checking account", exact: true })).toBeHidden();
-  await expect(page.locator("main.kova-session-shell-main")).toHaveCount(0);
+  await expect(page.locator("[data-kova-loading-destination]")).toHaveCount(0);
   // The account gate lazy-loads the signed-out website after auth resolves.
   // Hydration and dialog dismissal alone do not mean that chunk has rendered.
   const accountGated = requiresAppAccount(route);
