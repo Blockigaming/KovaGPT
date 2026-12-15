@@ -32,13 +32,9 @@ const batchOne = [
 const root = "artifacts/public-destination-review";
 const controls = "a[href],button,summary,[role=button],[role=link],input,select,textarea";
 
-async function openPage(
-  browser: Browser,
-  theme: "light" | "dark",
-  width: number,
-  height: number,
-) {
+async function openPage(browser: Browser, theme: "light" | "dark", width: number, height: number) {
   const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4189",
     viewport: { width, height },
     colorScheme: theme,
     hasTouch: width < 1024,
@@ -154,15 +150,15 @@ for (const theme of ["light", "dark"] as const) {
         await settle(page);
         await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Kovas");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
-        await expect(page.getByRole("link", { name: "Explore Kovas", exact: true })).toHaveAttribute(
-          "href",
-          "/assistants",
-        );
-        await expect(page.getByRole("link", { name: "Create a Kova", exact: true })).toHaveAttribute(
-          "href",
-          "/kovas",
-        );
-        await expect(page.locator(".kova-public-header img[src='/kova-logo.png']").first()).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "Explore Kovas", exact: true }),
+        ).toHaveAttribute("href", "/assistants");
+        await expect(
+          page.getByRole("link", { name: "Create a Kova", exact: true }),
+        ).toHaveAttribute("href", "/kovas");
+        await expect(
+          page.locator(".kova-public-header img[src='/kova-logo.png']").first(),
+        ).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
@@ -172,7 +168,9 @@ for (const theme of ["light", "dark"] as const) {
         const menu = page.getByRole("button", { name: "Open navigation" });
         if (await menu.isVisible()) {
           await menu.click();
-          await expect(page.getByRole("navigation", { name: "Mobile public navigation" })).toBeVisible();
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
           await capture(page, folder, "mobile-navigation-open", true);
           states.push(await inventory(page, "mobile-navigation-open"));
           interactions.push(...(await reviewControls(page, folder, "mobile-navigation-open", width)));
@@ -248,7 +246,9 @@ for (const theme of ["light", "dark"] as const) {
           for (let index = 0; index < (await details.count()); index++) {
             const summary = details.nth(index);
             if (!(await summary.isVisible())) continue;
-            if (!(await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open))) {
+            if (
+              !(await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open))
+            ) {
               await summary.click();
               states.push(await inventory(page, `details-${index + 1}-open`));
               await summary.click();
