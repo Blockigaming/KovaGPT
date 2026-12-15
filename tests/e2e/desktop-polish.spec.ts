@@ -45,11 +45,11 @@ test("collapsed sidebar leaves the layout and reopens from its external control"
   }));
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client + 1);
 });
-test("desktop workspaces remain overflow-free at supported widths", async ({ page }, testInfo) => {
-  test.skip(!desktopProjects.has(testInfo.project.name));
-  // Five full route loads with hydration each take about 20 seconds on CI runners.
-  test.setTimeout(60_000);
-  for (const route of ["/projects", "/library", "/apps", "/scheduled-tasks", "/help"]) {
+// Each route gets an independent browser fixture and the normal test deadline.
+const desktopWorkspaceRoutes = ["/projects", "/library", "/apps", "/scheduled-tasks", "/help"];
+for (const route of desktopWorkspaceRoutes) {
+  test(`desktop workspace ${route} remains overflow-free`, async ({ page }, testInfo) => {
+    test.skip(!desktopProjects.has(testInfo.project.name));
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     await expect(page.locator("body")).toBeVisible();
@@ -60,5 +60,5 @@ test("desktop workspaces remain overflow-free at supported widths", async ({ pag
     expect(overflow.scroll, `${route} should not overflow`).toBeLessThanOrEqual(
       overflow.client + 1,
     );
-  }
-});
+  });
+}

@@ -202,6 +202,25 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
     /if \(path === "\/"\) \{\s*await page\.reload\(\);\s*await waitForKovaHydration\(page\);\s*await expectTheme\(\);/,
   );
 
+  const desktop = specsByPath.get("tests/e2e/desktop-polish.spec.ts");
+  assert.match(
+    desktop,
+    /const desktopWorkspaceRoutes = \["\/projects", "\/library", "\/apps", "\/scheduled-tasks", "\/help"\];/,
+  );
+  assert.match(
+    desktop,
+    /for \(const route of desktopWorkspaceRoutes\) \{\s*test\(`desktop workspace \$\{route\} remains overflow-free`/,
+  );
+  assert.match(
+    desktop,
+    /test\.skip\(!desktopProjects\.has\(testInfo\.project\.name\)\);\s*await page\.goto\(route, \{ waitUntil: "domcontentloaded" \}\);\s*await waitForKovaHydration\(page\);/,
+  );
+  assert.match(
+    desktop,
+    /expect\(overflow\.scroll, `\$\{route\} should not overflow`\)\.toBeLessThanOrEqual\(\s*overflow\.client \+ 1,?\s*\);/,
+  );
+  assert.doesNotMatch(desktop, /test\.setTimeout\(/);
+
   const highImpact = specsByPath.get("tests/e2e/high-impact-chat.spec.ts");
   assert.match(highImpact, /kovagpt:archived:v2:user:22222222-2222-4222-8222-222222222222/);
   assert.match(
