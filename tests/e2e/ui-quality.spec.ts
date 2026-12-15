@@ -766,7 +766,10 @@ test("extended charts use the full plot width without a side legend", async ({
 
   for (const title of ["No legend", "Many series"]) {
     const figure = page.getByRole("figure", { name: `Interactive chart: ${title}` });
-    const plot = figure.getByRole("img");
+    const plot = figure.getByRole("img", {
+      name: title === "No legend" ? "Dot chart" : "Grouped bar chart",
+      exact: true,
+    });
     await expect(plot).toBeVisible();
     // These charts have no side legend: an empty 120px track would squeeze the plot.
     await expect

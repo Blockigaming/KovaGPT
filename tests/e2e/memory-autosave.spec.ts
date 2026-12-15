@@ -55,10 +55,11 @@ test("Back waits for autosave and preserves edits made while a previous save is 
   await expect(editor).toBeVisible();
   expect(pending[1].request().postDataJSON().text).toBe("I prefer detailed answers with examples.");
   await accept(1);
-  await expect(
-    page.getByRole("link", { name: "Review and edit memory", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Review and edit memory", exact: true }).click();
+  // The Settings deep link opens a modal and replaces its URL with `/`.
+  // Returning to that history entry restores the home route, not the modal.
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeVisible();
+  await page.evaluate(() => window.history.forward());
   await expect(editor).toHaveValue("I prefer detailed answers with examples.");
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 });
