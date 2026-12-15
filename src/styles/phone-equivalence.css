@@ -361,6 +361,11 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     background: transparent;
   }
 
+  /* Reserve the same resource row before and after account readiness. */
+  .kova-assistant .kova-home-composer-placeholder .kova-startup-resource-tray {
+    display: flex;
+  }
+
   .kova-assistant .kova-empty-composer .kova-composer-tray-action {
     min-height: 44px;
     padding: 6px 8px;
