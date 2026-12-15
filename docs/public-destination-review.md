@@ -77,7 +77,6 @@ Initial source-backed discovery from Batch 1 and Page 026. No new owner approval
 - [ ] `/features/projects` — Shared footer: Projects; 018 FAQ: Explore Projects
 - [ ] `/features/reasoning` — Shared footer: Thinking
 - [ ] `/features/scheduled-tasks` — Shared footer: Scheduled Tasks
-- [ ] `/gpts` — 010 Overview: Kovas
 - [ ] `/help/getting-started` — Shared footer: Getting started
 - [ ] `/kovas` — 026 Kovas: Create a Kova
 - [ ] `/legal/acceptable-use` — Shared footer: Acceptable use
@@ -97,6 +96,8 @@ Initial source-backed discovery from Batch 1 and Page 026. No new owner approval
 - [ ] `/transparency` — Shared footer: Transparency
 
 ## Previously approved routes requiring handoff verification
+
+- [ ] `/gpts` — 026 approved at `721d409`; 010 Overview: Kovas (handoff review remains pending)
 
 - [ ] `/` — Shared footer: KovaGPT
 - [ ] `/about` — Shared header: About; Shared footer: About; 018 FAQ: About KovaGPT
@@ -125,4 +126,11 @@ Initial source-backed discovery from Batch 1 and Page 026. No new owner approval
 - All interactive Batch 1 states, including FAQ search and pagination, guided help, checkout and account handoffs, feature cards, expandable content, article filters, model selectors, language choices and programmatic navigation.
 - Every link and button destination not covered by the initial source extraction. Merge subsequent browser inventories and source discovery into this queue before release; retain the originating control and state.
 - External destinations, meaningful query parameters, localized variants, redirected routes, and conditional or account-dependent states are distinct review items where applicable.
-- Page 026 browser captures and separate destination acceptance for `/assistants` and `/kovas` remain pending.
+- Page 026 integrated default layout approved at `721d409`; separate signed-in destination acceptance for `/assistants` and `/kovas` and undisplayed interaction-state acceptance remain pending.
+
+## Page 027 — Thinking destinations
+
+- [ ] `/help/plans` — 027 Thinking: Plan and usage guidance
+- [ ] `/features/reasoning` — 027 active; independent design approval pending
+- [ ] `/modes`, `/pricing`, `/help` — existing approved routes; verify every new Thinking handoff separately
+- [ ] `/` — existing approved route; verify signed-in prompt handoff with selected effort and account entitlement; guest sign-in state is not equivalent to a completed inference
