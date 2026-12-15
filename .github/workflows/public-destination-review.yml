@@ -1,0 +1,60 @@
+name: Public page and destination review
+on:
+  pull_request:
+    paths:
+      - "src/routes/**"
+      - "src/components/public/**"
+      - "src/components/PublicFooter.tsx"
+      - "src/lib/public-content.ts"
+      - "src/lib/public-website-footer.mjs"
+      - "tests/e2e/public-destination-review.spec.ts"
+      - "playwright.public-destination.config.ts"
+      - ".github/workflows/public-destination-review.yml"
+permissions:
+  contents: read
+concurrency:
+  group: public-destination-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser-evidence:
+    if: github.head_ref == 'public-pages-batch-2-026-050'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: page-026
+            grep: "Page 026"
+          - scope: batch-1
+            grep: "Batch 1"
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Capture actual browser review
+        run: npx playwright test --config playwright.public-destination.config.ts --grep "${{ matrix.grep }}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: destination-review-${{ matrix.scope }}-${{ github.event.pull_request.head.sha }}
+          path: artifacts/public-destination-review/${{ matrix.scope }}
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: destination-review-failure-${{ matrix.scope }}-${{ github.event.pull_request.head.sha }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
