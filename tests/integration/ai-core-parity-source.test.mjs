@@ -12,8 +12,8 @@ test("chat API delegates model routing, activity, memory, web search, and failur
     "routeAiModel",
     "routeDecision.modelId",
     "createToolActivityEvent",
-    "selectRelevantMemories",
-    "formatMemoryBlock",
+    "readAccountMemorySummary",
+    "formatAccountMemoryBlock",
     'clientTool === "web_search"',
   ]) {
     assert.match(
