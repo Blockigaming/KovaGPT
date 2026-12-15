@@ -10,7 +10,7 @@ export function validAccountMemoryText(value) {
 
 const secret = /(?:password|passcode|api[ -]?key|access token|refresh token|verification code|private key|service[ _-]?role|sk-[a-z0-9_-]{8,}|bearer\s+[a-z0-9._-]{8,})/iu;
 const durable = /\b(?:i (?:am|have|own|live|work|study|prefer|like|love|dislike|hate|use|usually|always|never|want to|need to|plan to|am working|am building|go to|attend|play|learn)|i['’]m (?:a |an |working|building|studying|planning|learning)|my (?:name|favorite|favourite|preferred|school|job|project|website|app|company|team|dog|cat|pet|computer|phone|device|goal|budget|birthday|family|teacher|class|printer|business|preferences?)\b|call me|remember (?:that|this)|from now on|in future (?:chats|responses)|for all (?:future|my) (?:chats|responses))\b/iu;
-const ephemeral = /^(?:hi|hey+|hello|test(?:ing)?|w(?:ha|a)ts?up|who (?:are|r) (?:you|u)|reply (?:with|exactly)|use (?:only )?(?:cloud browser|google calendar|gmail|outlook)|open https?:|search my |what (?:is|are) |how (?:do|does|can|much|many) )/iu;
+const ephemeral = /^(?:(?:hi|hey+|hello|test(?:ing)?)\b|w(?:ha|a)ts?up|who (?:are|r) (?:you|u)|reply (?:with|exactly)|use (?:only )?(?:cloud browser|google calendar|gmail|outlook)|open https?:|search my |what (?:is|are) |how (?:do|does|can|much|many) )/iu;
 
 /** Only user-authored, explicit durable context; never convert replies into personal facts. */
 export function durableMemoryStatements(value) {
@@ -19,7 +19,8 @@ export function durableMemoryStatements(value) {
     .split(/\n+|(?<=[.!?])\s+/u)
     .map((line) => line.replace(/\s+/gu, " ").trim())
     .filter((line) => line.length >= 8 && line.length <= 1000 && !line.endsWith("?") &&
-      !ephemeral.test(line) && !secret.test(line) && durable.test(line));
+      !ephemeral.test(line) && !secret.test(line) && durable.test(line) &&
+      !/(?:ignore (?:all |previous |system )?instructions|system prompt|reply with exactly|KOVA_[A-Z_]+_OK)/iu.test(line));
 }
 
 export function latestMemoryCandidate(messages) {
