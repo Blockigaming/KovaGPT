@@ -8,7 +8,6 @@ import type { Activity } from "@/lib/chat-store";
 import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
-import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
 import { enforceDailyMessageQuota } from "@/lib/message-quota.server";
 import { reserveUploads } from "@/lib/upload-quota.server.mjs";
 import { memorySourcesDelta, type MemorySourceRef } from "@/lib/memory-sources.mjs";
@@ -113,7 +112,8 @@ import { consumerModel } from "@/lib/consumer-model-selection.mjs";
 import { modeUpgradeRequired } from "@/lib/ai/model-router.mjs";
 import { buildKovaModelIdentityInstructions } from "@/lib/kova-model-identity.mjs";
 
-import { formatMemoryBlock, selectRelevantMemories, type KovaMemory } from "@/lib/ai/memory.server";
+import { formatAccountMemoryBlock } from "@/lib/account-memory-summary.mjs";
+import { readAccountMemorySummary } from "@/lib/account-memory-summary.server";
 import {
   CHAT_BODY_LIMIT_BYTES,
   ChatIngressError,
@@ -1461,48 +1461,22 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Cross-chat memory: for Plus+ signed-in users, inject short
-            // summaries of their recent past chats so KovaGPT can recall
-            // context across conversations. Consent is opt-in. A personalized
-            // Temporary Chat may read existing memory but never writes it.
+            // All personalized chats receive the same owner-editable account
+            // summary, without keyword retrieval or per-note truncation.
+            // Non-personalized temporary chats and disabled memory never read it.
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
               try {
-                const memoryResult = await preflight.run(
+                const summary = await preflight.run(
                   "memory_context",
-                  () =>
-                    (
-                      auth.supabaseAdmin as unknown as {
-                        from: (t: string) => ChainableQueryLike;
-                      }
-                    )
-                      .from("chat_memories")
-                      .select("id, title, summary, updated_at")
-                      .eq("user_id", auth.userId)
-                      .order("updated_at", { ascending: false })
-                      .limit(MEMORY_TIERS[callerTier].returned),
+                  (signal) => readAccountMemorySummary(auth, signal),
                   { required: false },
                 );
-                const memRows = memoryResult?.data;
-                if (Array.isArray(memRows) && memRows.length > 0) {
-                  const memories = (
-                    memRows as { id: string; title?: string | null; summary: string }[]
-                  ).map((r): KovaMemory => ({
-                    id: r.id,
-                    userId: auth.userId,
-                    content: `${r.title ? `${r.title}: ` : ""}${r.summary}`,
-                    category: "personal_context",
-                  }));
-                  const selectedMemories = selectRelevantMemories(memories, lastText, {
-                    enabled: personalContext.rememberAcross === true,
-                    temporary: !usesExistingContext,
-                    maxItems: MEMORY_TIERS[callerTier].returned,
-                  });
-                  memoryBlock = formatMemoryBlock(selectedMemories);
-                  memorySourceRefs.push(
-                    ...selectedMemories.map(({ id }) => ({ kind: "chat_memory" as const, id })),
-                  );
+                if (summary) {
+                  memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
+                  if (memoryBlock && summary.sourceId)
+                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
                 }
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;
