@@ -68,7 +68,8 @@ export function rememberPostAuthRedirect() {
   try {
     const url = new URL(window.location.href);
     const isEntry = url.pathname === "/login" || url.pathname === "/signup";
-    const explicitReturn = url.searchParams.get(POST_AUTH_REDIRECT_PARAM) ?? url.searchParams.get("returnTo");
+    const explicitReturn =
+      url.searchParams.get(POST_AUTH_REDIRECT_PARAM) ?? url.searchParams.get("returnTo");
     const path =
       isEntry || (url.pathname === "/auth" && isPublicThinkingAuthReturn(explicitReturn))
         ? safeRelativeRedirect(explicitReturn, url.origin)
