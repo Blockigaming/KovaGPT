@@ -14,7 +14,8 @@ export type AccountMemorySummary = {
   sourceId: string | null;
 };
 
-type MemoryRow = { id: string; summary: string; updated_at: string };
+const PENDING_TITLE = "Kova account memory initialization";
+type MemoryRow = { id: string; summary: string; updated_at: string; title: string | null };
 const versionOf = (row: MemoryRow) => `${row.id}:${row.updated_at}`;
 const snapshotOf = (row: MemoryRow): AccountMemorySummary => ({
   text: row.summary,
@@ -37,7 +38,7 @@ function memoryTable(auth: AuthedCaller) {
 
 async function readCanonical(auth: AuthedCaller, signal: AbortSignal) {
   const result = await memoryTable(auth)
-    .select("id,summary,updated_at")
+    .select("id,summary,updated_at,title")
     .eq("user_id", auth.userId)
     .eq("chat_id", ACCOUNT_MEMORY_CHAT_ID)
     .abortSignal(signal)
@@ -53,7 +54,7 @@ export async function readAccountMemorySummary(
   signal = AbortSignal.timeout(8_000),
 ): Promise<AccountMemorySummary> {
   const row = await readCanonical(auth, signal);
-  if (row) return snapshotOf(row);
+  if (row && row.title !== PENDING_TITLE) return snapshotOf(row);
   // A user who has not edited a canonical summary yet can recover durable
   // facts from previously saved owner notes. Project records stay project-only.
   // Once the canonical row exists (including when emptied), never rebuild it
@@ -66,7 +67,7 @@ export async function readAccountMemorySummary(
     .limit(100)
     .abortSignal(signal);
   if (legacy.error) throw new Error("account_memory_read_unavailable");
-  return { text: initialAccountMemory(legacy.data), version: null, sourceId: null };
+  return { text: initialAccountMemory(legacy.data), version: row ? versionOf(row) : null, sourceId: null };
 }
 
 export async function replaceAccountMemorySummary(
@@ -90,12 +91,12 @@ export async function replaceAccountMemorySummary(
       .insert({
         user_id: auth.userId,
         chat_id: ACCOUNT_MEMORY_CHAT_ID,
-        title: ACCOUNT_MEMORY_TITLE,
+        title: PENDING_TITLE,
         summary: "",
         message_count: 0,
         automatic: false,
       })
-      .select("id,summary,updated_at")
+      .select("id,summary,updated_at,title")
       .abortSignal(signal)
       .single();
     if (seeded.error?.code === "23505") throw new AccountMemoryConflict();
@@ -110,18 +111,18 @@ export async function replaceAccountMemorySummary(
     throw new AccountMemoryConflict();
   signal.throwIfAborted();
 
-  if (row.summary === text) return snapshotOf(row);
+  if (row.summary === text && row.title === ACCOUNT_MEMORY_TITLE) return snapshotOf(row);
 
   // Deletion removes the exact row. A delayed update cannot recreate it or
   // target a new row seeded by a newer request, even across devices.
   const updatedAt = new Date(Math.max(Date.now(), Date.parse(row.updated_at) + 1)).toISOString();
   const result = await memoryTable(auth)
-    .update({ summary: text, updated_at: updatedAt })
+    .update({ title: ACCOUNT_MEMORY_TITLE, summary: text, updated_at: updatedAt })
     .eq("user_id", auth.userId)
     .eq("chat_id", ACCOUNT_MEMORY_CHAT_ID)
     .eq("id", row.id)
     .eq("updated_at", row.updated_at)
-    .select("id,summary,updated_at")
+    .select("id,summary,updated_at,title")
     .abortSignal(signal)
     .maybeSingle();
   if (result.error) throw new Error("account_memory_write_unavailable");
