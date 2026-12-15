@@ -90,7 +90,6 @@ import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 
 import { type Settings, DEFAULT_SETTINGS, settingsTabForSection } from "@/lib/settings-types";
 import { saveStoredSettings } from "@/lib/settings-storage";
-import { normalizeImageRatio } from "@/lib/multimodal/image-size-policy.mjs";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function named<K extends string, M extends Record<K, ComponentType<any>>>(
@@ -2205,10 +2204,6 @@ function KovaGPT() {
             mode: requestMode,
             hostedModel: requestHostedModel,
             clientTool: activeTool,
-            imageAspectRatio:
-              tempChat && tempChatContext === "clean"
-                ? undefined
-                : normalizeImageRatio(settings.imageAspectRatio),
             projectId: tempChat ? undefined : projectContext?.id,
             connectorIds: tempChat ? undefined : activePluginContexts.map((plugin) => plugin.id),
             chatId: nextConvId,

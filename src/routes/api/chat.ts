@@ -432,8 +432,8 @@ async function handleImageRequest(
   prompt: string,
   logContext: SafeLogContext,
   signal: AbortSignal,
-  size: string,
   sheet?: ImageSheetKind,
+  size = "1024x1024",
 ): Promise<Response> {
   const cancellation = new AbortController();
   let closed = false;
@@ -887,14 +887,13 @@ export const Route = createFileRoute("/api/chat")({
               IMAGE_RATIO_FOLLOW_UP.test(lastText)
                 ? previousPrompt.content
                 : null;
-            const explicitImage = clientTool === "image" || detectImageIntent(lastText);
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
               !explicitHostedTool &&
               lastText.length > 0 &&
               (!lastUser?.attachments || lastUser.attachments.length === 0) &&
-              (explicitImage || imageRatioFollowUp !== null);
+              (clientTool === "image" || detectImageIntent(lastText) || !!imageRatioFollowUp);
 
             // Detect the owner account - gets highest tier with no quotas.
             let isOwner = false;
@@ -1159,7 +1158,7 @@ export const Route = createFileRoute("/api/chat")({
               // Recheck after quota authorization too, so a concurrent uninstall or
               // version change cannot reach the provider after the quota boundary.
               await assertSelectedContextsCurrent(request.signal);
-              return handleImageRequest(imagePrompt, logContext, request.signal, size, sheet);
+              return handleImageRequest(imagePrompt, logContext, request.signal, sheet, size);
             }
 
             const missingProvider = capture ? null : missingAiProviderResponse();
