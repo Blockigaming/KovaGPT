@@ -53,10 +53,42 @@ test("long drafts and matching final phrases preserve the entire draft verbatim"
   assert.deepEqual(homePromptSuggestions(long + " password", history), []);
 });
 
-test("completed safe drafts can continue without history; incomplete unmatched drafts stay quiet", () => {
+test("new requests receive useful contextual follow-ups without history", () => {
   const draft = "Compare these approaches.  ";
   const suggestions = homePromptSuggestions(draft);
   assert.equal(suggestions.length, 3);
   assert.ok(suggestions.every((item) => item.startsWith(draft)));
-  assert.deepEqual(homePromptSuggestions("Compare these unrelated approaches"), []);
+  const novel = "Compare these unrelated approaches";
+  assert.ok(homePromptSuggestions(novel).includes(novel + " and explain the important differences"));
+  const problem = "Fix the unexpected layout regression";
+  assert.ok(homePromptSuggestions(problem).includes(problem + " and explain the underlying cause"));
+  assert.deepEqual(homePromptSuggestions("Compare the options with"), []);
+});
+
+test("matching a shared nearby topic can finish a word even when phrasing differs", () => {
+  const saved = [
+    {
+      updatedAt: 1,
+      messages: [{ role: "user", content: "Check the inventory reporting settings carefully" }],
+    },
+  ];
+  const draft = "Please review my inventory and tell me about the rep";
+  const suggestions = homePromptSuggestions(draft, saved);
+  assert.equal(suggestions[0], draft + "orting settings carefully");
+  assert.ok(
+    !homePromptSuggestions("Please review the unrelated document rep", saved).some((item) =>
+      item.includes("inventory"),
+    ),
+  );
+});
+
+test("multiline and very long drafts keep their exact text and can still use memory titles", () => {
+  const draft = "Explain the requirements.\n".repeat(180) + "Then plan my project ";
+  assert.equal(
+    homePromptSuggestions(draft, [], [{ title: "Plan my project milestones" }])[0],
+    draft + "milestones",
+  );
+  assert.deepEqual(homePromptSuggestions("Explain this\npassword"), []);
+  assert.deepEqual(homePromptSuggestions(" ".repeat(20)), []);
+  assert.deepEqual(homePromptSuggestions("x".repeat(16001)), []);
 });
