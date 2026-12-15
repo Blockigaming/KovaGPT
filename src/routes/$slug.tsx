@@ -2,6 +2,7 @@ import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-route
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
 import { AboutPage } from "@/components/public/AboutPage";
+import { KovasShowcase } from "@/components/public/KovasShowcase";
 import { ExplorePage } from "@/components/public/ExplorePage";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
@@ -32,13 +33,6 @@ const PAGE_ACTIONS = new Map([
     { primaryAction: { label: "Prepare a local inquiry", to: "/review/sales-request" } },
   ],
   ["overview", { primaryAction: { label: "Open KovaGPT", to: "/" } }],
-  [
-    "gpts",
-    {
-      primaryAction: { label: "Explore Kovas", to: "/assistants" },
-      secondaryAction: { label: "Create a Kova", to: "/kovas" },
-    },
-  ],
   ["college-students", { primaryAction: { label: "Open Study", to: "/study" } }],
   ["parent-resources", { primaryAction: { label: "Explore family guidance", to: "/families" } }],
   ["health", { primaryAction: { label: "Open KovaGPT", to: "/" } }],
@@ -238,6 +232,7 @@ function Page() {
     );
   const item = data.item;
   if (item.slug === "about") return <AboutPage />;
+  if (item.slug === "gpts") return <KovasShowcase />;
   if (item.slug === "use-cases") return <ExplorePage />;
   if (item.slug === "overview") return <ProductOverview />;
   const actions = PAGE_ACTIONS.get(item.slug);
@@ -251,14 +246,7 @@ function Page() {
       {...actions}
     >
       {item.sections.map((section: { title: string; body: string }) => (
-        <article
-          key={section.title}
-          className={
-            item.slug === "gpts"
-              ? "rounded-2xl bg-background p-6"
-              : "rounded-2xl border border-border bg-background p-6"
-          }
-        >
+        <article key={section.title} className="rounded-2xl border border-border bg-background p-6">
           <h2 className="text-xl font-semibold">{section.title}</h2>
           <p className="mt-3 leading-7 text-muted-foreground">{section.body}</p>
         </article>
