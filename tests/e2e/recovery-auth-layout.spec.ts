@@ -139,6 +139,39 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("heading", { name: "Kova's memory", exact: true })).toBeVisible();
     await expect(page.getByText("Search memories", { exact: true })).toHaveCount(0);
     await expect(page.getByText("How memory is used", { exact: true })).toBeVisible();
+    const header = page.locator(".kova-memory-page .kova-page-header");
+    const title = header.getByRole("heading", { name: "Memory", level: 1, exact: true });
+    const icon = header.locator(".kova-page-icon");
+    const originalViewport = page.viewportSize()!;
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(icon).toBeVisible();
+      await expect
+        .poll(async () => {
+          const [headerBox, titleBox, iconBox] = await Promise.all([
+            header.boundingBox(),
+            title.boundingBox(),
+            icon.boundingBox(),
+          ]);
+          return Boolean(
+            headerBox &&
+              titleBox &&
+              iconBox &&
+              Math.abs(titleBox.x - headerBox.x) <= 1 &&
+              iconBox.x >= titleBox.x + titleBox.width &&
+              iconBox.y < titleBox.y + titleBox.height &&
+              iconBox.y + iconBox.height > titleBox.y &&
+              iconBox.x + iconBox.width <= headerBox.x + headerBox.width + 1,
+          );
+        })
+        .toBe(true);
+      await capture(page, info, `memory-heading-${theme}-${viewport.width}`);
+    }
+    await page.setViewportSize(originalViewport);
     await capture(page, info, `memory-${theme}`);
     await editor.fill("I prefer concise answers. My project is a weather app.");
     await expect.poll(() => writes).toBe(1);
