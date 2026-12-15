@@ -63,7 +63,8 @@ export function consumePublicModelLaunch(storage, owner, options = {}) {
 
 export const PUBLIC_THINKING_AUTH_KEY = "kova-public-thinking-auth";
 export const PUBLIC_THINKING_AUTH_MAX_AGE_MS = 30 * 60 * 1000;
-const THINKING_RETURN = /^\/features\/reasoning\?public_launch=([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/u;
+const THINKING_RETURN =
+  /^\/features\/reasoning\?public_launch=([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/u;
 
 export function isPublicThinkingAuthReturn(value) {
   return typeof value === "string" && THINKING_RETURN.test(value);
