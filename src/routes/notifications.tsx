@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { NotificationLoadingRows } from "@/components/DestinationLoading";
 import { EmptyState, ErrorState } from "@/components/states";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
@@ -207,10 +208,7 @@ function NotificationsRoute() {
           </div>
         </section>
         {principalPending || loading ? (
-          <div className="flex min-h-40 items-center justify-center" role="status">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <span className="sr-only">Loading notifications</span>
-          </div>
+          <NotificationLoadingRows />
         ) : !isSignedIn ? (
           <EmptyState
             icon={Bell}
