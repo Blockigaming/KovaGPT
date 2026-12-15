@@ -577,7 +577,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | Page | Scope                               | Design   | Functional | Production |
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
-| 027  | Thinking (`/features/reasoning`)    | Pending  | Pending    | Pending    |
+| 027  | Thinking (`/features/reasoning`)    | Accepted | Partial    | Pending    |
+| 028  | Create images (`/features/images`)  | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -606,3 +607,9 @@ Candidate `a47bdde42367114fe5c0acb3cef52a05d23b112d` built successfully and prod
 Owner explicitly approved Page 026 after seeing actual integrated captures from commit `721d409640146b0ba327e70fcbfa1c76d0f54f14` (workflow 49565262079; artifact 16891534465). Preserve the About-inspired layout and three equal, standalone title-only example cards with colored icons and no enclosing surface. Six built browser cases passed, including guest handoffs; the signed-in directory and workspace still need individual review. The owner approved the displayed layout, not unseen interaction evidence or every linked destination. Batch 2 design approvals: 1/25. Previous 25 unchanged Batch 1 approvals remain intact. Continue with existing Thinking route `/features/reasoning`, the next outstanding feature after Kovas in the master sitemap. The next-page numbering choice does not remove the independent destination queue.
 
 For all subsequent owner reviews, display genuine integrated browser captures directly in the conversation, each full width and split vertically into readable, sequential sections. Do not shrink entire long pages into tiny images, juxtapose two themes at half width, or require opening external links. Include desktop, tablet, and mobile light/dark, headers, footers, and individual interaction states. Batch 1 image corrections remain part of this PR.
+
+### December 15 — Thinking continuation and Create images review
+
+The owner reported green and directed continuation after receiving the revised Page 027 workflow link. Treat that as acceptance for sequencing the next design, not a separate approval of every interaction or linked destination. The six integrated layouts at `1cc9c3aedf3eaabebaedf0af9009ed98737895b2` passed (run 49575686948, artifact 16901110662), and were displayed header-to-footer in full-width sequential sections. The six effort levels, guest sign-in handoff, direct signed-in and post-auth fixture dispatch, and new plan text are exercised. The real signup, production authentication/provider behavior, and destination reviews remain pending. Preserve the unframed composer, exact revised Free copy and unchanged Plus/Pro copy. Broader formatting and auth-test fixture failures were identified and corrected in source; their new CI results are pending.
+
+Continue with Page 028, the existing `/features/images` public information route. Research/Deep Research is not added to this batch. Use the original in-app style previews at native resolution, explicitly label them as examples rather than live generation, and verify actual preview selection, clipboard, image decoding, and destination handoffs. No paid inference or live provider call is performed in the browser fixture. Review the protected Images workspace separately.
