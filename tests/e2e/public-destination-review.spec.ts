@@ -206,8 +206,20 @@ for (const theme of ["light", "dark"] as const) {
           await settle(page);
           await page.getByRole("link", { name: label, exact: true }).click();
           await expect(page).not.toHaveURL(/\/gpts$/);
+          // The root hydration marker may persist while a lazy route is pending.
+          // Preserve the transient frame, then require the actual destination UI.
+          const pending = `handoff-${requested.slice(1)}-initial`;
+          await capture(page, folder, pending, true);
+          states.push(await inventory(page, pending));
           await settle(page);
-          const state = `handoff-${requested.slice(1)}-not-approved`;
+          const heading = page.getByRole("heading", {
+            level: 1,
+            name: requested === "/assistants" ? "KovaGPT Assistants" : "Custom Kovas",
+            exact: true,
+          });
+          await expect(heading).toBeVisible({ timeout: 30_000 });
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          const state = `handoff-${requested.slice(1)}-settled-not-approved`;
           await capture(page, folder, state, true);
           states.push(await inventory(page, state));
         }
