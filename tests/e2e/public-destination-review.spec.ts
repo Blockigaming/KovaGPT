@@ -602,3 +602,161 @@ for (const theme of ["light", "dark"] as const) {
     }
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ] as const) {
+    test(`Page 027 Thinking actual browser evidence ${theme} ${width}`, async ({ browser }) => {
+      test.setTimeout(600_000);
+      const folder = `${root}/page-027/${theme}-${width}`;
+      await mkdir(folder, { recursive: true });
+      const { context, page } = await openPage(browser, theme, width, height);
+      const states: Awaited<ReturnType<typeof inventory>>[] = [];
+      const interactions: Awaited<ReturnType<typeof reviewControls>> = [];
+      let status = "incomplete";
+      try {
+        await page.goto("/features/reasoning");
+        await settle(page);
+        const main = page.locator("main.public-thinking");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Thinking");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+        const selector = main.getByRole("group", { name: "Response effort" });
+        const composer = main.locator(".public-try-kova");
+        const prompt = composer.getByRole("textbox");
+        const send = composer.getByRole("button", { name: "Send prompt to KovaGPT" });
+        await expect(selector.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(send).toBeDisabled();
+        await capture(page, folder, "default-full", true);
+        states.push(await inventory(page, "default"));
+        interactions.push(...(await reviewControls(page, folder, "default", width)));
+
+        const labels = ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"];
+        await expect(selector.getByRole("button")).toHaveCount(labels.length);
+        for (const [index, label] of labels.entries()) {
+          const option = selector.getByRole("button", { name: label, exact: true });
+          await option.click();
+          await expect(option).toHaveAttribute("aria-pressed", "true");
+          await expect(main.locator(".thinking-selection h3")).toHaveText(label);
+          await expect(composer.locator(".public-try-effort")).toHaveText(label);
+          const state = `effort-${index + 1}-${label.toLowerCase().replaceAll(" ", "-")}`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+        }
+
+        await selector.getByRole("button", { name: "Medium", exact: true }).click();
+        await composer.getByRole("button", { name: "Insert example prompt" }).click();
+        await expect(prompt).toHaveValue(/Compare two approaches/);
+        await expect(send).toBeEnabled();
+        await composer.screenshot({ path: `${folder}/example-prompt.png` });
+        states.push(await inventory(page, "example-prompt"));
+        await prompt.fill("Compare two approaches to a project.");
+        await expect(send).toBeEnabled();
+        await composer.screenshot({ path: `${folder}/edited-prompt.png` });
+        states.push(await inventory(page, "edited-prompt"));
+        // This is a guest context, not an authorized inference test.
+        await send.click();
+        await expect(composer.locator(".public-try-error")).toContainText(
+          "Sign in to send this prompt",
+          { timeout: 15_000 },
+        );
+        await expect(prompt).toHaveValue("Compare two approaches to a project.");
+        await capture(page, folder, "guest-send", true);
+        states.push(await inventory(page, "guest-send"));
+        await page.goto("/features/reasoning");
+        await settle(page);
+
+        const summaries = main.locator(".thinking-faq details > summary");
+        await expect(summaries).toHaveCount(4);
+        for (let index = 0; index < (await summaries.count()); index++) {
+          const summary = summaries.nth(index);
+          await summary.click();
+          await expect(summary.locator("..")).toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-open`, true);
+          states.push(await inventory(page, `faq-${index + 1}-open`));
+          await summary.press("Enter");
+          await expect(summary.locator("..")).not.toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-closed`, true);
+        }
+
+        const menu = page.getByRole("button", { name: "Open navigation" });
+        if (await menu.isVisible()) {
+          await menu.click();
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
+          await capture(page, folder, "mobile-navigation-open", true);
+          states.push(await inventory(page, "mobile-navigation-open"));
+          interactions.push(
+            ...(await reviewControls(page, folder, "mobile-navigation-open", width)),
+          );
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeVisible();
+          await capture(page, folder, "mobile-navigation-closed", true);
+        }
+        const toggles = page.locator(".kova-footer-group-toggle");
+        for (let index = 0; index < (await toggles.count()); index++) {
+          const toggle = toggles.nth(index);
+          if (!(await toggle.isVisible())) continue;
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          const state = `footer-group-${index + 1}-open`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+          interactions.push(...(await reviewControls(page, folder, state, width)));
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await capture(page, folder, `footer-group-${index + 1}-closed`, true);
+        }
+
+        const mainLinks = main.locator("a[href]");
+        const destinations = await mainLinks.evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href") ?? ""),
+        );
+        expect(destinations).toEqual(["/modes", "/pricing", "/pricing", "/help/plans", "/", "/help"]);
+        for (const [index, requested] of destinations.entries()) {
+          await page.goto("/features/reasoning");
+          await settle(page);
+          await mainLinks.nth(index).click();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
+          await settle(page);
+          await expect(page.locator("body")).toBeVisible();
+          const state = `handoff-${index + 1}-not-approved`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+        }
+        status = "passed";
+      } finally {
+        await writeFile(
+          `${folder}/manifest.json`,
+          JSON.stringify(
+            {
+              sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
+              sourceRoute: "/features/reasoning",
+              viewport: { width, height },
+              theme,
+              evidence: "built-browser",
+              designApproval: "pending",
+              signedInInference: "not exercised",
+              destinationApprovals: "independent-and-pending",
+              status,
+              states,
+              interactions,
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+        await context.close();
+      }
+    });
+  }
+}
