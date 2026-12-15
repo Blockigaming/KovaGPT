@@ -130,6 +130,14 @@ export function productionIntegrationConfiguration(environment, now = Date.now()
   return { appOrigin, supabaseOrigin, publishableKey, expectedSha, identities };
 }
 
+export function administratorDenialMode(status, body) {
+  if (status === 403 && body?.error === "forbidden") return "not_allowlisted";
+  // The reviewed route forwards requireAdministrator's empty-allowlist
+  // response. Authentication failures and billing errors use other messages.
+  if (status === 503 && body?.error === "diagnostics_unavailable") return "administration_disabled";
+  return null;
+}
+
 async function boundedJson(response) {
   requireCondition(
     response.headers.get("content-type")?.includes("application/json"),
@@ -170,6 +178,7 @@ export async function runProductionIntegration({
     target: PRODUCTION_INTEGRATION_TARGET.appOrigin,
     projectRef: PRODUCTION_INTEGRATION_TARGET.projectRef,
     checks: {},
+    administratorRestrictions: {},
     mutationRequests: 0,
     limitations,
   };
@@ -229,15 +238,18 @@ export async function runProductionIntegration({
 
     for (const identity of config.identities) {
       // This existing route checks administrator authorization before page
-      // validation. Non-admins receive forbidden; an accidentally allowlisted
-      // admin receives invalid_page before any database query or rate limiter.
+      // validation. Non-admins receive forbidden, or administration is disabled
+      // for everyone by an empty allowlist. An allowlisted admin receives
+      // invalid_page before any business database query or rate limiter.
       const denied = await get(config.appOrigin, "/api/admin/developer-billing?page=-1", identity);
-      if (denied.status !== 403) {
+      if (![403, 503].includes(denied.status)) {
         await denied.body?.cancel();
         throw new IntegrationFailure("non_administrator_denial_required");
       }
       const denial = await boundedJson(denied);
-      requireCondition(denial?.error === "forbidden", "non_administrator_denial_required");
+      const restriction = administratorDenialMode(denied.status, denial);
+      requireCondition(restriction, "non_administrator_denial_required");
+      report.administratorRestrictions[identity.label] = restriction;
       report.checks[`nonAdministrator${identity.label}`] = "passed";
       // GET without renew=1 reads the existing account list; it cannot renew
       // OAuth credentials or invoke a connector. Returned contents are discarded.

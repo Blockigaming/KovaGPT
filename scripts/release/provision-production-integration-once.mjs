@@ -2,6 +2,7 @@ import { mkdir, open } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import {
   PRODUCTION_INTEGRATION_TARGET as target,
+  administratorDenialMode,
   productionIntegrationConfiguration,
   runProductionIntegration,
 } from "./production-integration-readonly.mjs";
@@ -33,9 +34,18 @@ export function productionIntegrationSetupConfiguration(environment) {
     /^sb_publishable_[A-Za-z0-9_-]{16,}$/u.test(environment.SUPABASE_PUBLISHABLE_KEY ?? ""),
     "publishable_key_required",
   );
-  const adminIds = (environment.KOVA_ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim());
   requireCondition(
-    adminIds.length > 0 && adminIds.length <= 25 && adminIds.every((id) => UUID.test(id)),
+    Object.hasOwn(environment, "KOVA_ADMIN_USER_IDS") &&
+      typeof environment.KOVA_ADMIN_USER_IDS === "string",
+    "actual_live_admin_allowlist_required",
+  );
+  // An explicit empty value represents observed live configuration with no
+  // administrators. An absent input is unknown and must not become that proof.
+  const adminIds = environment.KOVA_ADMIN_USER_IDS.trim()
+    ? environment.KOVA_ADMIN_USER_IDS.split(",").map((id) => id.trim())
+    : [];
+  requireCondition(
+    adminIds.length <= 25 && adminIds.every((id) => UUID.test(id)),
     "actual_live_admin_allowlist_required",
   );
   const serviceKey = environment.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -61,6 +71,7 @@ export function productionIntegrationSetupConfiguration(environment) {
     publishableKey: environment.SUPABASE_PUBLISHABLE_KEY,
     serviceKey,
     adminIds,
+    administratorRestriction: adminIds.length ? "not_allowlisted" : "administration_disabled",
   };
 }
 
@@ -153,6 +164,7 @@ export async function provisionProductionIntegrationOnce({
   try {
     requireCondition(typeof onReceipt === "function", "receipt_sink_required");
     const config = productionIntegrationSetupConfiguration(environment);
+    receipt.administratorRestriction = config.administratorRestriction;
     const identities = labels.map((label) => ({
       label,
       email: emailFor(label),
@@ -365,7 +377,7 @@ export async function provisionProductionIntegrationOnce({
         identity,
       });
       requireCondition(
-        denial.status === 403 && denial.data?.error === "forbidden",
+        administratorDenialMode(denial.status, denial.data) === config.administratorRestriction,
         "non_administrator_denial_required",
       );
     }

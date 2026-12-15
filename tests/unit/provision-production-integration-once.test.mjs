@@ -278,7 +278,7 @@ test("wrong targets, missing live allowlist, privileged planned IDs, and invalid
     { SUPABASE_URL: "https://otherproject.supabase.co" },
     { KOVA_PRODUCTION_INTEGRATION_BASE_URL: "https://staging.kovagpt.com" },
     { KOVA_EXPECTED_SHA: "missing" },
-    { KOVA_ADMIN_USER_IDS: "" },
+    { KOVA_ADMIN_USER_IDS: undefined },
     { KOVA_ADMIN_USER_IDS: ids.A },
     { SUPABASE_SERVICE_ROLE_KEY: "missing" },
     {
@@ -290,6 +290,67 @@ test("wrong targets, missing live allowlist, privileged planned IDs, and invalid
     const { report } = await run(mock, { environment: { ...environment(), ...changes } });
     assert.equal(report.status, "failed");
     assert.equal(mock.requests.length, 0);
+    assertRedacted([report]);
+  }
+});
+
+test("an explicitly observed empty live allowlist requires the exact administration-disabled response", async () => {
+  const mock = productionApi({
+    respond: ({ url }) =>
+      url.pathname === "/api/admin/developer-billing"
+        ? Response.json({ error: "diagnostics_unavailable" }, { status: 503 })
+        : undefined,
+  });
+  const { report, receipts } = await run(mock, {
+    environment: { ...environment(), KOVA_ADMIN_USER_IDS: "" },
+  });
+  assert.equal(report.status, "passed");
+  assert.equal(report.administratorRestriction, "administration_disabled");
+  assert.deepEqual(report.verification.administratorRestrictions, {
+    A: "administration_disabled",
+    B: "administration_disabled",
+  });
+  assert.deepEqual(report.mutationRequests, {
+    createUsers: 2,
+    generateLinksWithoutDelivery: 2,
+    verifySessions: 2,
+    createOwnProjects: 2,
+  });
+  assertRedacted([...receipts, report]);
+
+  const missing = environment();
+  delete missing.KOVA_ADMIN_USER_IDS;
+  const blocked = productionApi();
+  const missingResult = await run(blocked, { environment: missing });
+  assert.equal(missingResult.report.failureCategory, "actual_live_admin_allowlist_required");
+  assert.equal(blocked.requests.length, 0);
+});
+
+test("allowlist drift, generic503, authentication503, and administrator400 stop before Project inserts", async () => {
+  for (const [allowlist, status, error] of [
+    ["", 403, "forbidden"],
+    [administrator, 503, "diagnostics_unavailable"],
+    ["", 503, "Authentication is temporarily unavailable."],
+    ["", 503, "billing_diagnostics_unavailable"],
+    ["", 503, undefined],
+    ["", 400, "invalid_page"],
+  ]) {
+    const mock = productionApi({
+      respond: ({ url }) =>
+        url.pathname === "/api/admin/developer-billing"
+          ? Response.json(error ? { error } : {}, { status })
+          : undefined,
+    });
+    const { report } = await run(mock, {
+      environment: { ...environment(), KOVA_ADMIN_USER_IDS: allowlist },
+    });
+    assert.equal(report.failureCategory, "non_administrator_denial_required");
+    assert.equal(
+      mock.requests.some(
+        (request) => request.url.pathname === "/rest/v1/projects" && request.method === "POST",
+      ),
+      false,
+    );
     assertRedacted([report]);
   }
 });

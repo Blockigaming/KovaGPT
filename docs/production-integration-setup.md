@@ -17,16 +17,19 @@ production secret references and the actual live server configuration. Do not
 print those values, copy them into chat or browser UI, put them in source, or
 create a credentials file. The operator must establish that
 `KOVA_ADMIN_USER_IDS` is the value used by the live Kova server, rather than a
-locally invented allowlist.
+locally invented allowlist. When the captured live configuration has no effective
+administrators, pass an explicit empty string for this helper input. An omitted
+input is unknown and remains invalid. Do not add an administrator to enable this
+test.
 
-| Process input                          | Required binding                                                                             |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `KOVA_PRODUCTION_INTEGRATION_BASE_URL` | `https://kovagpt.com`                                                                        |
-| `SUPABASE_URL`                         | `https://mfbycmbjygcfkrsuepxf.supabase.co`                                                   |
-| `SUPABASE_PUBLISHABLE_KEY`             | Existing production publishable key                                                          |
-| `SUPABASE_SERVICE_ROLE_KEY`            | Existing production administrative secret reference, available only to this operator process |
-| `KOVA_ADMIN_USER_IDS`                  | Actual live server administrator allowlist, between one and 25 UUIDs                         |
-| `KOVA_EXPECTED_SHA`                    | Reviewed, already deployed 40-character commit SHA                                           |
+| Process input                          | Required binding                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `KOVA_PRODUCTION_INTEGRATION_BASE_URL` | `https://kovagpt.com`                                                                                    |
+| `SUPABASE_URL`                         | `https://mfbycmbjygcfkrsuepxf.supabase.co`                                                               |
+| `SUPABASE_PUBLISHABLE_KEY`             | Existing production publishable key                                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`            | Existing production administrative secret reference, available only to this operator process             |
+| `KOVA_ADMIN_USER_IDS`                  | Actual live server allowlist, up to 25 UUIDs; explicitly empty when the captured effective list is empty |
+| `KOVA_EXPECTED_SHA`                    | Reviewed, already deployed 40-character commit SHA                                                       |
 
 The helper accepts the existing legacy service-role JWT only when its decoded
 role and project reference match production; opaque `sb_secret_` credentials
@@ -102,12 +105,17 @@ stops after the failed link request with no retry or compensating write.
 Both sessions must pass the published verifier's issuer, user, authenticated
 role, issuance, expiration, and one-hour lifetime checks. Before Project
 creation, the helper reauthenticates each identity through `/auth/v1/user` and
-requires the fixed `/api/admin/developer-billing?page=-1` probe to return
-`403` with `error: "forbidden"`. The existing route checks administrator status
-first; an administrator reaches invalid-page rejection before any database
-query. An MFA-related or other unrelated 403 does not satisfy this check.
+requires the fixed `/api/admin/developer-billing?page=-1` probe to agree with the
+captured live configuration. A populated allowlist must return `403` with
+`error: "forbidden"`; an explicitly empty effective allowlist must return `503`
+with the exact `error: "diagnostics_unavailable"`, recorded separately as
+`administration_disabled`. The existing route checks administrator status first;
+an administrator reaches invalid-page rejection before any business database
+query. A generic or authentication-related 503, an unrelated 403, administrator
+400, or disagreement with the observed configuration stops setup before Project
+creation.
 
-After both Project inserts, the helper invokes the unchanged read-only verifier
+After both Project inserts, the helper invokes the reviewed read-only verifier
 in process. Its 14 checks cover the exact deployed SHA, readiness, identities,
 non-administrator denial, empty connector lists, owner reads, cross-user read
 denial, and anonymous read denial. A failing verifier makes setup fail while

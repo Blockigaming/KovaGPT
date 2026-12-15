@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import {
   PRODUCTION_INTEGRATION_TARGET as target,
+  administratorDenialMode,
   productionIntegrationConfiguration,
   runProductionIntegration,
 } from "../../scripts/release/production-integration-readonly.mjs";
@@ -139,7 +140,7 @@ test("production integration proves only bounded reads using two dedicated non-a
   assert.ok(report.limitations.some((limitation) => limitation.includes("undeployed candidate")));
 });
 
-test("the real invalid-page authorization probe exits before any business database access", async () => {
+test("the live-a50 administrator and invalid-page route fail closed for an empty or populated allowlist", async () => {
   const source = stripTypeScriptTypes(
     await readFile("src/routes/api/admin/developer-billing.ts", "utf8"),
   )
@@ -151,30 +152,78 @@ test("the real invalid-page authorization probe exits before any business databa
     "fetch",
     `${source}\nreturn Route;`,
   );
-  for (const administrator of [false, true]) {
+  const authorizationSource = stripTypeScriptTypes(
+    await readFile("src/lib/administrator.server.ts", "utf8"),
+  )
+    .replace(/^import[^;]+;\s*/gmu, "")
+    .replace(/^export /gmu, "");
+  const loadAuthorization = new Function(
+    "requireUser",
+    "process",
+    `${authorizationSource}\nreturn requireAdministrator;`,
+  );
+  for (const [allowlist, expectedStatus, expectedError, expectedMode] of [
+    [undefined, 503, "diagnostics_unavailable", "administration_disabled"],
+    ["", 503, "diagnostics_unavailable", "administration_disabled"],
+    [ids.B, 403, "forbidden", "not_allowlisted"],
+    [ids.A, 400, "invalid_page", null],
+  ]) {
     let authorizations = 0;
     const unexpectedAccess = () => {
       throw new Error("Probe reached business data or network work");
     };
-    const route = load(
-      () => (configuration) => configuration,
+    const authorize = loadAuthorization(
       async () => {
         authorizations++;
-        return administrator
-          ? { caller: new Proxy({}, { get: unexpectedAccess }) }
-          : { response: Response.json({ error: "forbidden" }, { status: 403 }) };
+        return new Proxy(
+          { userId: ids.A },
+          {
+            get(caller, property) {
+              if (property === "then") return undefined;
+              return property === "userId" ? caller.userId : unexpectedAccess();
+            },
+          },
+        );
       },
-      unexpectedAccess,
+      { env: allowlist === undefined ? {} : { KOVA_ADMIN_USER_IDS: allowlist } },
     );
+    const route = load(() => (configuration) => configuration, authorize, unexpectedAccess);
     const response = await route.server.handlers.GET({
       request: new Request(`${target.appOrigin}/api/admin/developer-billing?page=-1`),
     });
     assert.equal(authorizations, 1);
-    assert.equal(response.status, administrator ? 400 : 403);
-    assert.deepEqual(await response.json(), {
-      error: administrator ? "invalid_page" : "forbidden",
-    });
+    assert.equal(response.status, expectedStatus);
+    const body = await response.json();
+    assert.equal(body.error, expectedError);
+    assert.equal(administratorDenialMode(response.status, body), expectedMode);
   }
+});
+
+test("only the exact empty-allowlist503 is reported as administration disabled", async () => {
+  const mock = mockProduction({
+    respond: ({ url }) =>
+      url.pathname === "/api/admin/developer-billing"
+        ? Response.json({ error: "diagnostics_unavailable" }, { status: 503 })
+        : undefined,
+  });
+  const report = await runProductionIntegration({
+    environment: environment(),
+    fetchImpl: mock.fetchImpl,
+    now,
+  });
+  assert.equal(report.status, "passed");
+  assert.deepEqual(report.administratorRestrictions, {
+    A: "administration_disabled",
+    B: "administration_disabled",
+  });
+  for (const [status, error] of [
+    [503, "Authentication is temporarily unavailable."],
+    [503, "billing_diagnostics_unavailable"],
+    [503, "forbidden"],
+    [403, "diagnostics_unavailable"],
+    [400, "diagnostics_unavailable"],
+  ])
+    assert.equal(administratorDenialMode(status, { error }), null);
 });
 
 test("unsafe target, privileged key, mismatched identity and stale tokens fail before any network", async () => {
