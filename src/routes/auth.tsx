@@ -444,8 +444,7 @@ function AuthPage() {
         if (request) {
           rememberPostAuthRedirect();
           const result = await startNativeHostedOAuth("google", request.signal);
-          if (current() && result.status === "signed-in")
-            finishSignIn();
+          if (current() && result.status === "signed-in") finishSignIn();
           return;
         }
         const context = await resolveLegacyAuthContext();
@@ -466,8 +465,7 @@ function AuthPage() {
         );
         if (!current()) return;
         if ("nativeResult" in result && result.nativeResult) {
-          if (result.nativeResult === "signed-in")
-            finishSignIn();
+          if (result.nativeResult === "signed-in") finishSignIn();
           return;
         }
         if (!result.redirected) throw new Error("google_redirect_missing");
@@ -500,8 +498,7 @@ function AuthPage() {
       if (request) {
         rememberPostAuthRedirect();
         const result = await startNativeHostedOAuth("github", request.signal);
-        if (current() && result.status === "signed-in")
-          finishSignIn();
+        if (current() && result.status === "signed-in") finishSignIn();
         return;
       }
       // Hosted GitHub authority is supported only while hosted auth is enabled.
