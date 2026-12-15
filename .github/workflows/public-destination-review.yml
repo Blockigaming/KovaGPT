@@ -30,9 +30,9 @@ jobs:
           - scope: page-026
             grep: "Page 026"
           - scope: batch-1
-            grep: "^Batch 1"
+            grep: "Batch 1 discover destination controls"
           - scope: image-quality
-            grep: "^Image quality Batch 1"
+            grep: "Image quality Batch 1"
     env:
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
