@@ -57,11 +57,19 @@
 [data-public-shell] .public-create-images .create-images-grid button {
   -webkit-tap-highlight-color: transparent;
 }
-@media (hover: hover) and (pointer: fine) {
-  [data-public-shell] .public-create-images .create-images-grid button:is(:hover, :focus-visible) img {
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .public-create-images
+    .create-images-grid
+    button:is(:hover, :focus-visible)
+    img {
     box-shadow: 0 0 0 2px var(--foreground);
   }
-  [data-public-shell] .public-create-images .create-images-grid button:is(:hover, :focus-visible) span {
+  [data-public-shell]
+    .public-create-images
+    .create-images-grid
+    button:is(:hover, :focus-visible)
+    span {
     background: var(--foreground);
     color: var(--background);
   }
