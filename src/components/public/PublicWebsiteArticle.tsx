@@ -1,5 +1,6 @@
 import "./public-website.css";
 import { ChatShowcase } from "./ChatShowcase";
+import { ThinkingShowcase } from "./ThinkingShowcase";
 import { PublicTryKova } from "./PublicTryKova";
 import { Link } from "@tanstack/react-router";
 import { PhonePageOutline } from "./PhonePageOutline";
@@ -14,6 +15,7 @@ import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
   if (item.path === "/features/chat") return <ChatShowcase item={item} />;
+  if (item.path === "/features/reasoning") return <ThinkingShowcase />;
   if (item.path === "/legal") return <LegalDirectory item={item} />;
   if (item.path === "/features") return <FeaturesDirectory item={item} />;
   if (item.path === "/resources/faq") return <PublicFaqDirectory />;
