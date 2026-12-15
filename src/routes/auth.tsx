@@ -322,6 +322,7 @@ function AuthPage() {
             email: normalizedEmail,
             password,
             ...(isSignUp && fullName.trim() ? { displayName: fullName.trim() } : {}),
+            ...(isSignUp && thinkingReturn ? { return_to: thinkingReturn } : {}),
           },
         );
         const payload = (await response.json().catch(() => ({}))) as {
