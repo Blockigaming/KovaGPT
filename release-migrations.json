@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 252,
-  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
+  "count": 253,
+  "latest": "20261215072000_kova_user_preferences_service_read.sql",
   "migrations": [
     {
       "order": 1,
@@ -5244,6 +5244,20 @@
       "rls": [],
       "policies": [],
       "indexes": ["apple_store_user_subscriptions"]
+    },
+    {
+      "order": 253,
+      "filename": "20261215072000_kova_user_preferences_service_read.sql",
+      "timestamp": "20261215072000",
+      "sha256": "b778907eeef93d5377d93b131f01722b59397d2ef6758937764b22df1cbc6b1b",
+      "tables": [],
+      "functions": [],
+      "destructive": false,
+      "dataBackfill": false,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
     }
   ]
 }

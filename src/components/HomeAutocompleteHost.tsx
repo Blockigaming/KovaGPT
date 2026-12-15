@@ -30,13 +30,7 @@ export default function HomeAutocompleteHost({
   }, [active, anchor]);
   if (!active || !host?.isConnected) return null;
   return createPortal(
-    <Suspense
-      fallback={
-        <ul className="kova-home-autocomplete" aria-label="Prompt suggestions">
-          <li className="kova-home-autocomplete-empty">Finding suggestions…</li>
-        </ul>
-      }
-    >
+    <Suspense fallback={null}>
       <HomePromptAutocomplete
         key={owner ?? "guest"}
         owner={personalize ? owner : null}

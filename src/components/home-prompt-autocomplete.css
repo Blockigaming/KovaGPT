@@ -59,11 +59,6 @@
     --row-height: 44px;
   }
 }
-.kova-home-autocomplete-empty {
-  min-height: var(--row-height);
-  padding: 10px 16px;
-  color: var(--muted-foreground);
-}
 @media (width >= 1024px) {
   /* The draft, not the availability of a match or the lazy portal, owns this
      state. Never bring recent work back while the user is still typing. */

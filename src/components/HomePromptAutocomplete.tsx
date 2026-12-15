@@ -88,7 +88,7 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  const visible = desktop && draft.length > 0 && dismissedDraft !== draft;
+  const visible = desktop && draft.length > 0 && suggestions.length > 0 && dismissedDraft !== draft;
   const shown = visible ? suggestions.slice(0, fit) : [];
   useEffect(() => {
     if (dismissedDraft !== null && dismissedDraft !== draft) setDismissedDraft(null);
@@ -122,7 +122,6 @@ export default function HomePromptAutocomplete({
     };
   }, [visible]);
   const hasRows = shown.length > 0;
-  const showEmpty = visible && suggestions.length === 0 && fit > 0;
   useEffect(() => {
     const list = listRef.current;
     const input =
@@ -164,10 +163,9 @@ export default function HomePromptAutocomplete({
       id={listId}
       className="kova-home-autocomplete"
       aria-label="Prompt suggestions"
-      aria-hidden={(!hasRows && !showEmpty) || undefined}
+      aria-hidden={!hasRows || undefined}
       data-has-suggestions={hasRows || undefined}
     >
-      {showEmpty && <li className="kova-home-autocomplete-empty">No matching continuation yet.</li>}
       {shown.map((suggestion) => (
         <li key={suggestion}>
           <button

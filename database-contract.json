@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 252,
+  "migrationCount": 253,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -2867,6 +2867,7 @@
     "select on table public.project_template_grants to authenticated",
     "select on table public.project_template_versions to authenticated",
     "select on table public.project_templates to authenticated",
+    "select on table public.user_preferences to service_role",
     "select on table public.work_recent_items to authenticated",
     "select on table public.work_saved_records to authenticated",
     "select(id,inviter_id,recipient_id,inviter_email,recipient_email,purpose,policy_version,inviter_consented_at,\n  recipient_consented_at,state,revision,expires_at,created_at,updated_at) on public.trusted_contacts to authenticated",
@@ -4174,6 +4175,7 @@
     { "table": "public.user_onboarding", "role": "authenticated", "granted": true },
     { "table": "public.user_onboarding", "role": "service_role", "granted": true },
     { "table": "public.user_preferences", "role": "authenticated", "granted": true },
+    { "table": "public.user_preferences", "role": "service_role", "granted": true },
     { "table": "public.user_storage", "role": "authenticated", "granted": true },
     { "table": "public.user_storage", "role": "service_role", "granted": true },
     { "table": "public.web_push_subscription_export_rows", "role": "anon", "granted": false },
@@ -4261,5 +4263,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "14dd6d38db7f180eb97333bcbcba72716bca1f41cfa71864cfd05034882716f4"
+  "sha256": "1f7d3e61c2b764261c53ac7f8292aa63bb871c49128c7e8fa4a068623e5f8eb1"
 }

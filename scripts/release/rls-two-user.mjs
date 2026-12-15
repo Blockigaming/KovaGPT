@@ -67,6 +67,28 @@ export function validateRlsMatrix(matrix, databaseContract) {
     ) {
       throw new Error(`rls_matrix_update_patch_missing:${entry.table}`);
     }
+    const seedAuthority = fixture.seedAuthority ?? "service";
+    const cleanup = fixture.cleanup ?? "direct";
+    if (
+      !["service", "owner"].includes(seedAuthority) ||
+      !["direct", "auth-user-cascade"].includes(cleanup)
+    )
+      throw new Error(`rls_matrix_fixture_authority_invalid:${entry.table}`);
+    if (
+      entry.table === "user_preferences" ||
+      seedAuthority === "owner" ||
+      cleanup === "auth-user-cascade"
+    ) {
+      if (
+        entry.table !== "user_preferences" ||
+        entry.accessModel !== "direct_user" ||
+        fixture.idColumn !== "user_id" ||
+        fixture.row.user_id !== "$USER_A" ||
+        seedAuthority !== "owner" ||
+        cleanup !== "auth-user-cascade"
+      )
+        throw new Error(`rls_matrix_owner_fixture_invalid:${entry.table}`);
+    }
     for (const [binding, column] of Object.entries(fixture.bindings ?? {})) {
       if (!/^[A-Z][A-Z0-9_]*$/u.test(binding) || typeof column !== "string" || !column)
         throw new Error(`rls_matrix_binding_invalid:${entry.table}`);
@@ -276,6 +298,8 @@ async function executeMatrix({
   const password = `${crypto.randomUUID()}Aa1!`;
   const users = [];
   const createdRows = [];
+  const cascadeRows = [];
+  const cleanedUserIds = new Set();
   const adminHeaders = dataHeaders(serviceKey, serviceKey);
   const context = { MARKER: marker };
   const call = (url, init) => request(url, init, fetchImpl);
@@ -336,14 +360,18 @@ async function executeMatrix({
       const row = substitute(structuredClone(fixtureDefinition.row), context);
       const inserted = await call(`${supabaseUrl}/rest/v1/${entry.table}`, {
         method: "POST",
-        headers: adminHeaders,
+        // Preferences are written through their existing owner policy. The
+        // server needs read access, not extra DML privileges to seed a test.
+        headers: fixtureDefinition.seedAuthority === "owner" ? headersA : adminHeaders,
         body: JSON.stringify(row),
       });
       if (
         !inserted.response.ok ||
         !Array.isArray(inserted.data) ||
         !inserted.data[0] ||
-        inserted.data[0][fixtureDefinition.idColumn] === undefined
+        inserted.data[0][fixtureDefinition.idColumn] === undefined ||
+        (fixtureDefinition.seedAuthority === "owner" &&
+          inserted.data[0][fixtureDefinition.idColumn] !== context.USER_A)
       ) {
         // Keep the protocol evidence needed to diagnose a real database failure
         // without printing response messages, details, hints, rows, or tokens.
@@ -421,6 +449,12 @@ async function executeMatrix({
   } finally {
     for (const { entry, fixture } of createdRows.reverse()) {
       try {
+        if (entry.fixture.cleanup === "auth-user-cascade") {
+          // The preferences FK owns this deletion lifecycle. Count no cleanup
+          // until the Auth user is gone and a privileged read proves absence.
+          cascadeRows.push({ entry, fixture });
+          continue;
+        }
         if (entry.table === "projects") {
           await cleanupProjectFixture({
             supabaseUrl,
@@ -462,8 +496,21 @@ async function executeMatrix({
         if (!deleted.response.ok || remaining.response.status !== 404)
           throw new Error("user_cleanup_unverified");
         cleanedUsers++;
+        cleanedUserIds.add(user.id);
       } catch {
         cleanupFailures.push("user");
+      }
+    }
+    for (const { entry, fixture } of cascadeRows) {
+      try {
+        if (!cleanedUserIds.has(String(fixture.id)))
+          throw new Error("cascade_owner_cleanup_unverified");
+        const remaining = await selectFixture(supabaseUrl, entry, fixture, adminHeaders, fetchImpl);
+        if (!remaining.response.ok || !Array.isArray(remaining.data) || remaining.data.length !== 0)
+          throw new Error("cascade_fixture_cleanup_unverified");
+        cleanedFixtureRows++;
+      } catch {
+        cleanupFailures.push(`fixture:${entry.table}`);
       }
     }
   }

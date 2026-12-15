@@ -117,6 +117,8 @@
       "operations": ["select", "update", "delete"],
       "fixture": {
         "idColumn": "user_id",
+        "seedAuthority": "owner",
+        "cleanup": "auth-user-cascade",
         "row": {
           "user_id": "$USER_A",
           "settings": {
@@ -240,6 +242,8 @@
           "title": "RLS scheduled task $MARKER",
           "prompt": "RLS fixture",
           "run_at": "2099-01-01T00:00:00Z",
+          "timezone": "UTC",
+          "schedule_local": "2099-01-01T00:00:00",
           "repeat": "none",
           "status": "scheduled"
         },
