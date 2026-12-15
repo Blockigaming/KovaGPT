@@ -58,25 +58,31 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
   if (!privateDestination) return body;
   const pendingShell = (
     <div
-      className="kova-assistant kova-home-startup kova-startup-shell flex h-dvh w-full overflow-hidden bg-background"
+      className="kova-app-shell kova-phone-workspace kova-startup-shell relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
     >
       <div inert aria-hidden="true" className="contents">
         <WorkspaceStartupSidebar />
       </div>
-      <div className="kova-chat-main kova-startup-workspace flex min-w-0 flex-1 flex-col bg-background">
-        <div
-          className="kova-topbar kova-startup-mobile-header shrink-0 lg:hidden"
+      <div className="kova-app-content kova-startup-workspace flex-1 min-w-0 flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+        <header
+          className="kova-topbar sticky top-0 z-30 shrink-0 lg:hidden"
+          inert
           aria-hidden="true"
         >
-          <div className="kova-topbar-inner flex items-center gap-2 px-2 pb-1">
+          <div className="kova-topbar-inner grid min-h-14 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">
             <span className="grid size-11 place-items-center">
               <PanelLeft className="size-5" />
             </span>
-            <span className="spec400-mobile-page-title pl-1">{title}</span>
+            <div className="flex min-w-0 items-center justify-start gap-1 pl-1">
+              <span className="spec400-mobile-page-title min-w-0 truncate text-sm font-medium">
+                KovaGPT
+              </span>
+            </div>
+            <div className="kova-mobile-home-actions flex items-center justify-end gap-0.5" />
           </div>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+        </header>
+        {body}
       </div>
     </div>
   );
