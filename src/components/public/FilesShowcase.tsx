@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Table2, Presentation } from "lucide-react";
+import { FileText, Table2, Monitor } from "lucide-react";
 import { CAPABILITY_REGISTRY, PLAN_ALLOWANCE_COPY } from "@/lib/capability-registry";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
@@ -23,7 +23,7 @@ const examples = [
   {
     label: "Presentation",
     filename: "project-overview.pptx",
-    icon: Presentation,
+    icon: Monitor,
     prompt: "Extract the key points and suggest questions for the discussion.",
   },
 ] as const;
