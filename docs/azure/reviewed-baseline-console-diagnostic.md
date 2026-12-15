@@ -33,6 +33,20 @@ private capture is capped at 2 MiB. Raw stdout, stderr, exception messages,
 WebSocket URLs, tokens, environment values, and unknown marker properties are
 never returned or persisted.
 
+The first diagnostic observed exit code 1 after 4,934 ms, no kill or signal,
+zero stdout bytes, 3,084 stderr bytes, and no runtime marker. It established a
+fast WebSocket failure before runtime output; it did not expose the handshake
+status or establish its cause. That process has exited and its raw in-memory
+capture was not retained.
+
+The diagnostic now additionally reports one explicit `Handshake status` integer
+from 100 through 599, or null when absent or conflicting. Conflicting statuses
+set a separate ambiguity flag. Exception types come only from a fixed list of
+known WebSocket, SSL, and network types appearing as exception lines. Literal
+URI-size, header-size, and malformed-command phrases produce fixed categories;
+no category is inferred merely from an HTTP number. No response headers, raw
+messages, arbitrary type names, or URLs are extracted.
+
 The outer status still comes from the unchanged probe. A valid runtime marker
 followed by timeout or nonzero exit remains **blocked**. A marker found only on
 CLI stderr also cannot satisfy the original stdout proof. A
@@ -62,8 +76,10 @@ and a separate review.
 node --test tests/unit/reviewed-baseline-console-diagnostic.test.mjs
 ```
 
-Ten offline cases cover successful proof, nonzero exit after a valid marker,
+Fourteen offline cases cover successful proof, nonzero exit after a valid marker,
 timeout with and without a marker, malformed/duplicate/rejected markers, safe
 error classification, exact target/command/logging scope, bounded output,
-stderr-only proof rejection, and target failure before spawn. Runtime-generated
+stderr-only proof rejection, target failure before spawn, bounded and ambiguous
+handshake statuses, exact allowlisted exception types, and literal size/command
+classification without guessing from status codes. Runtime-generated
 private canaries verify that neither raw text nor URL/token fields escape.

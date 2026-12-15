@@ -60,6 +60,40 @@ const ERROR_PATTERNS = [
     "python_shutdown_lock_error_observed",
     /(?:_enter_buffered_busy|could not acquire lock)[\s\S]{0,300}at interpreter shutdown/iu,
   ],
+  [
+    "request_uri_too_long_observed",
+    /Request[- ]URI Too (?:Long|Large)|URI Too Long|request (?:uri|target|line) (?:is )?too (?:long|large)/iu,
+  ],
+  [
+    "request_header_too_large_observed",
+    /Request Header Fields Too Large|Request Header Or Cookie Too Large|request headers? (?:is |are )?too (?:long|large)|header too long/iu,
+  ],
+  [
+    "malformed_command_observed",
+    /(?:invalid|malformed|unsupported) (?:startup )?command\b|(?:unable|failed) to parse (?:the )?(?:startup )?command|command (?:parsing failed|parse error)|unterminated quoted string/iu,
+  ],
+];
+const TRANSPORT_EXCEPTION_TYPES = [
+  "WebSocketException",
+  "WebSocketBadStatusException",
+  "WebSocketConnectionClosedException",
+  "WebSocketTimeoutException",
+  "WebSocketProtocolException",
+  "WebSocketPayloadException",
+  "WebSocketAddressException",
+  "WebSocketProxyException",
+  "SSLError",
+  "SSLCertVerificationError",
+  "CertificateError",
+  "TimeoutError",
+  "ConnectionError",
+  "ConnectionRefusedError",
+  "ConnectionResetError",
+  "BrokenPipeError",
+  "gaierror",
+  "ProxyError",
+  "ConnectTimeout",
+  "ReadTimeout",
 ];
 
 const duration = (start, end) =>
@@ -115,6 +149,31 @@ export function observedErrorCategories(stdout, stderr) {
     categories.push("stdout_proxy_error_line_observed");
   if (/(?:^|\n)ERROR:/u.test(stripAnsi(stderr))) categories.push("stderr_cli_error_line_observed");
   return categories;
+}
+
+// Do not extract arbitrary exception names, error messages, response headers,
+// or URLs. The integer must occur in the literal WebSocket handshake wording;
+// conflicting valid statuses remain explicitly ambiguous.
+export function observedTransportDetails(stdout, stderr) {
+  const combined = stripAnsi(`${stdout}\n${stderr}`).slice(0, CAPTURE_LIMIT);
+  const statuses = new Set();
+  for (const match of combined.matchAll(
+    /\bHandshake status[ \t]+([1-5][0-9]{2})(?=[ \t\r\n]|$)/giu,
+  )) {
+    statuses.add(Number(match[1]));
+    if (statuses.size > 1) break;
+  }
+  const exceptionTypes = TRANSPORT_EXCEPTION_TYPES.filter((name) =>
+    new RegExp(
+      `(?:^|\\n)[\\t ]*(?:ERROR:[\\t ]*)?(?:[A-Za-z_][A-Za-z0-9_]*\\.){0,8}${name}:(?:[\\t ]|$)`,
+      "u",
+    ).test(combined),
+  );
+  return {
+    handshakeStatus: statuses.size === 1 ? [...statuses][0] : null,
+    handshakeStatusAmbiguous: statuses.size > 1,
+    exceptionTypes,
+  };
 }
 
 function validateSpawnScope(program, args, options) {
@@ -300,6 +359,7 @@ export function createDiagnosticConsoleRunner({
       firstCompleteStdoutMarkerMs: duration(state.startedAt, state.firstCompleteStdoutMarkerAt),
       stdoutMarker,
       stderrMarker,
+      transport: observedTransportDetails(stdout, stderr),
       classifications: [...new Set(categories)],
     };
   };

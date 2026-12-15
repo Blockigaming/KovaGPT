@@ -12,6 +12,7 @@ import {
   createDiagnosticConsoleRunner,
   inspectSafeRuntimeMarker,
   observedErrorCategories,
+  observedTransportDetails,
   runBaselineConsoleDiagnostic,
 } from "../../scripts/azure/reviewed-baseline-console-diagnostic.mjs";
 import {
@@ -198,6 +199,91 @@ test("known syntax/auth/transport/terminal text produces literal categories with
   assert.equal(categories.includes("stdout_proxy_error_line_observed"), true);
   assert.equal(categories.includes("stderr_cli_error_line_observed"), true);
   assert.equal(JSON.stringify(categories).includes(PRIVATE_CANARY), false);
+});
+
+test("transport detail exposes only a bounded explicit handshake integer and allowlisted exception type", () => {
+  const output = `websocket._exceptions.WebSocketBadStatusException: Handshake status 400 Bad Request - ${PRIVATE_CANARY}\n`;
+  assert.deepEqual(observedTransportDetails("", output), {
+    handshakeStatus: 400,
+    handshakeStatusAmbiguous: false,
+    exceptionTypes: ["WebSocketBadStatusException"],
+  });
+  assert.deepEqual(observedTransportDetails("", `Handshake status 400 Bad Request\n${output}`), {
+    handshakeStatus: 400,
+    handshakeStatusAmbiguous: false,
+    exceptionTypes: ["WebSocketBadStatusException"],
+  });
+  assert.equal(
+    JSON.stringify(observedTransportDetails("", output)).includes(PRIVATE_CANARY),
+    false,
+  );
+});
+
+test("ambiguous, out-of-range, embedded, and malformed status values cannot become a guessed HTTP status", () => {
+  assert.deepEqual(
+    observedTransportDetails(
+      "Handshake status 400 Bad Request\n",
+      "Handshake status 502 Bad Gateway\n",
+    ),
+    {
+      handshakeStatus: null,
+      handshakeStatusAmbiguous: true,
+      exceptionTypes: [],
+    },
+  );
+  for (const value of ["099", "600", "999", "4000", "400.5", "400secret", "-400", "4e2"]) {
+    assert.equal(
+      observedTransportDetails("", `Handshake status ${value} ${PRIVATE_CANARY}`).handshakeStatus,
+      null,
+    );
+  }
+  assert.equal(observedTransportDetails("", "HTTP/1.1 414 URI Too Long").handshakeStatus, null);
+  assert.equal(observedTransportDetails("", PRIVATE_CANARY).handshakeStatus, null);
+});
+
+test("transport exception names are exact allowlisted line types and never arbitrary message content", () => {
+  const output = `ssl.SSLCertVerificationError: ${PRIVATE_CANARY}\nsocket.gaierror: ${PRIVATE_CANARY}\nrequests.exceptions.ProxyError: ${PRIVATE_CANARY}\nWebSocketPrivateCanaryError: ${PRIVATE_CANARY}\nmessage mentions WebSocketTimeoutException: ${PRIVATE_CANARY}\n`;
+  assert.deepEqual(observedTransportDetails("", output).exceptionTypes, [
+    "SSLCertVerificationError",
+    "gaierror",
+    "ProxyError",
+  ]);
+  assert.equal(
+    JSON.stringify(observedTransportDetails("", output)).includes(PRIVATE_CANARY),
+    false,
+  );
+});
+
+test("literal size/command categories do not infer URI length or malformed commands from numeric status", async () => {
+  assert.equal(
+    observedErrorCategories("", "Handshake status 414 failure").includes(
+      "request_uri_too_long_observed",
+    ),
+    false,
+  );
+  const cases = [
+    ["Request-URI Too Long", "request_uri_too_long_observed"],
+    ["Request Header Fields Too Large", "request_header_too_large_observed"],
+    ["Failed to parse startup command", "malformed_command_observed"],
+  ];
+  for (const [text, category] of cases)
+    assert.equal(
+      observedErrorCategories("", `${text}: ${PRIVATE_CANARY}`).includes(category),
+      true,
+    );
+  const h = harness((child) => {
+    child.stderr.write(
+      `ERROR: Handshake status 431 Request Header Fields Too Large ${PRIVATE_CANARY}\nwebsocket._exceptions.WebSocketBadStatusException: ${PRIVATE_CANARY}\n`,
+    );
+    child.finish(1);
+  });
+  const result = await runBaselineConsoleDiagnostic(h);
+  assert.equal(result.status, "blocked");
+  assert.equal(result.failureCategory, "azure_exec_failed");
+  assert.equal(result.console.transport.handshakeStatus, 431);
+  assert.deepEqual(result.console.transport.exceptionTypes, ["WebSocketBadStatusException"]);
+  assert.equal(result.console.classifications.includes("request_header_too_large_observed"), true);
+  assert.equal(JSON.stringify(result).includes(PRIVATE_CANARY), false);
 });
 
 test("candidate, arbitrary command, or altered logging options cannot spawn a diagnostic child", async () => {
