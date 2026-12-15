@@ -158,6 +158,10 @@ async function saveReviewedMemory(
     if (caller.auth.revalidateSession && !(await caller.auth.revalidateSession()))
       return jsonError("Your session changed. Reopen the memory review.", 401);
     request.signal.throwIfAborted();
+    const currentSummary = await readAccountMemorySummary(caller.auth, request.signal);
+    const nextSummary = appendAccountMemory(currentSummary.text, [input.text]);
+    if (nextSummary === currentSummary.text && !currentSummary.text.includes(input.text))
+      return jsonError("The memory summary is full or the text contains credentials. Edit the summary directly.", 409);
     await persistMemorySafely({
       upsert: () =>
         persistChatMemory(caller.auth.supabaseAdmin, epoch, {
@@ -183,6 +187,9 @@ async function saveReviewedMemory(
             (overflow as Array<{ id: string }>).map((record) => record.id),
           ),
     });
+    if (nextSummary !== currentSummary.text) {
+      await replaceAccountMemorySummary(caller.auth, epoch, currentSummary.version, nextSummary, request.signal);
+    }
     return Response.json(
       { ok: true, saved: true, chatId: input.chatId },
       { headers: { "Cache-Control": "no-store" } },
