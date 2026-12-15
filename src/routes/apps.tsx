@@ -77,6 +77,7 @@ import {
   PLUGIN_LIST_STORAGE_BASE,
 } from "@/lib/management-list-preferences.mjs";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { ConnectionsLoadingDirectory } from "@/components/DestinationLoading";
 import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import "@/styles/spec400-plugins.css";
@@ -2405,19 +2406,7 @@ function AppsPage() {
               </p>
             )}
             {!isLoaded ? (
-              <section
-                role="status"
-                aria-label="Loading connections"
-                className="spec400-plugin-grid"
-              >
-                {[1, 2, 3, 4, 5, 6].map((item) => (
-                  <div
-                    key={item}
-                    aria-hidden="true"
-                    className="spec400-plugin-skeleton animate-pulse motion-reduce:animate-none"
-                  />
-                ))}
-              </section>
+              <ConnectionsLoadingDirectory />
             ) : (
               <>
                 {!isSignedIn && (
