@@ -40,7 +40,9 @@
   object-fit: contain;
   border-radius: 18px;
   display: block;
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
 }
 [data-public-shell] .public-create-images .create-images-grid button span {
   padding: 8px 12px;
@@ -61,7 +63,11 @@
   [data-public-shell] .public-create-images .create-images-grid button:hover img {
     transform: translateY(-4px);
   }
-  [data-public-shell] .public-create-images .create-images-grid button:not([aria-pressed="true"]):hover span {
+  [data-public-shell]
+    .public-create-images
+    .create-images-grid
+    button:not([aria-pressed="true"]):hover
+    span {
     background: var(--muted);
   }
 }
