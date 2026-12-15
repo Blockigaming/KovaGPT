@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { ACK_VARIANTS } from "../../src/lib/voice/acknowledgments.mjs";
+import { ACK_VARIANTS, ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
 
 function preview(...args) {
   return spawnSync(process.execPath, ["scripts/generate-voice-acks.mjs", ...args], {
@@ -30,7 +30,8 @@ test("a bounded preview covers every acknowledgment category without any provide
   assert.equal(plan.generate, false);
   assert.equal(plan.provider, "elevenlabs");
   assert.equal(plan.clipsToGenerate, 9);
-  assert.equal(plan.remainingClips, Object.values(ACK_VARIANTS).flat().length - 9);
+  assert.equal(plan.remainingClips, ACK_RECORDING_PLAN.length - 9);
+  assert.equal(plan.targetClips, 100);
   assert.equal(
     plan.characters,
     Object.values(ACK_VARIANTS)
@@ -39,12 +40,33 @@ test("a bounded preview covers every acknowledgment category without any provide
   );
 });
 
+test("the full recording bank is exactly 100 distinct contextual phrases per voice", () => {
+  assert.equal(ACK_RECORDING_PLAN.length, 100);
+  assert.equal(new Set(ACK_RECORDING_PLAN.map((entry) => entry.id)).size, 100);
+  assert.equal(new Set(ACK_RECORDING_PLAN.map((entry) => entry.text)).size, 100);
+  const selected = new Set(ACK_RECORDING_PLAN.map((entry) => entry.id));
+  assert.deepEqual(
+    Object.values(ACK_VARIANTS).map((group) => group.filter((entry) => selected.has(entry.id)).length),
+    [34, 33, 33],
+  );
+  const result = preview("--voice=jessica");
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.equal(plan.clipsPerVoice, 100);
+  assert.equal(plan.clipsToGenerate, 100);
+  assert.equal(plan.remainingClips, 0);
+});
+
 test("invalid batch limits and unknown voices fail closed before provider access", () => {
   for (const args of [
     ["--limit=0"],
     ["--limit=1001"],
     ["--limit=1.5"],
     ["--voice=missing"],
+    ["--core", "--voice=jessica"],
+    ["--core"],
+    ["--verify", "--generate"],
+    ["--catalog-file="],
     ["--voice=jessica", "--voice=jessica"],
   ]) {
     assert.notEqual(preview(...args).status, 0);

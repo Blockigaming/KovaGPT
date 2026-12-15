@@ -28,9 +28,9 @@ export function readVoiceCatalog(env, tier) {
   let entries;
   if (raw !== undefined) {
     try {
-      if (raw.length > 32768) throw new Error("oversize");
+      if (raw.length > 100000) throw new Error("oversize");
       entries = JSON.parse(raw);
-      if (!Array.isArray(entries) || entries.length < 1 || entries.length > 32)
+      if (!Array.isArray(entries) || entries.length < 1 || entries.length > 256)
         throw new Error("invalid");
       const ids = new Set();
       entries = entries.map((entry) => {

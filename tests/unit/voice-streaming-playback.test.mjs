@@ -442,7 +442,7 @@ test("all nine acknowledgment clips exist at the exact URLs the client requests 
       );
       assert.ok(bytes.byteLength / 16000 < 4, `${file} is a short clip`);
     }
-  assert.deepEqual(Object.keys(manifest).sort(), voices);
+  assert.deepEqual(Object.keys(manifest).filter((id) => voices.includes(id)).sort(), voices);
 });
 
 test("listening resumes after a spoken reply, speaking over Kova interrupts, and the glow animates in every phase", () => {

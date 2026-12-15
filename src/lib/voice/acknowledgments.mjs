@@ -80,6 +80,17 @@ export const ACK_VARIANTS = Object.freeze({
     ...ACK_TRANSITIONS.generic,
   ]),
 });
+// The 259-entry phrase bank remains available for future curation. Each voice
+// records the same balanced set of 100 complete, context-specific utterances.
+export const ACK_RECORDING_PLAN = Object.freeze(
+  Array.from({ length: 34 }, (_, index) =>
+    Object.values(ACK_VARIANTS).map((group) => group[index]),
+  )
+    .flat()
+    .slice(0, 100),
+);
+const RECORDING_IDS = new Set(ACK_RECORDING_PLAN.map((entry) => entry.id));
+
 // Reserve the initial response window for generated speech. If a genuine
 // delay persists, a complete acknowledgment may play without being cut off.
 export const ACK_DELAYS_MS = Object.freeze({ search: 1200, reasoning: 1200, generic: 1500 });
@@ -155,6 +166,7 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
     // alternatives are eligible only when the generated asset is in the manifest.
     return ACK_VARIANTS[kind].flatMap((entry, index) => {
       if (index === 0) return [index];
+      if (!RECORDING_IDS.has(entry.id)) return [];
       const meta = inventory && Object.hasOwn(inventory, entry.id) ? inventory[entry.id] : null;
       return meta?.provider === "elevenlabs" &&
         meta.text === entry.text &&
