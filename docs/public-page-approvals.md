@@ -577,7 +577,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | Page | Scope                               | Design   | Functional | Production |
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
-| 027  | Thinking (`/features/reasoning`)     | Pending  | Pending    | Pending    |
+| 027  | Thinking (`/features/reasoning`)    | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
