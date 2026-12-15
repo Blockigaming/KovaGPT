@@ -193,6 +193,49 @@ for (const theme of ["light", "dark"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
+        const purpose = page.locator(".public-kovas .about-vision");
+        const copy = purpose.locator(".about-editorial-copy");
+        const examples = purpose.locator(".kovas-example-list");
+        const cards = examples.locator(".kovas-example");
+        await expect(cards).toHaveCount(3);
+        await expect(cards.locator("h3")).toHaveText([
+          "Writing reviewer",
+          "Study partner",
+          "Coding helper",
+        ]);
+        await expect(examples.locator("p, .kovas-art-caption")).toHaveCount(0);
+        await expect(examples).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        const geometry = await purpose.evaluate((section) => {
+          const copy = section.querySelector(".about-editorial-copy")!;
+          const examples = section.querySelector(".kovas-example-list")!;
+          const textBounds = copy.getBoundingClientRect();
+          const cardBounds = examples.getBoundingClientRect();
+          const rows = Array.from(examples.querySelectorAll(".kovas-example"), (card) =>
+            card.getBoundingClientRect(),
+          );
+          return {
+            textTop: textBounds.top,
+            textBottom: textBounds.bottom,
+            cardsTop: cardBounds.top,
+            cardsBottom: cardBounds.bottom,
+            rowWidths: rows.map((row) => row.width),
+            rowHeights: rows.map((row) => row.height),
+          };
+        });
+        if (width >= 768) {
+          expect(Math.abs(geometry.cardsTop - geometry.textTop)).toBeLessThanOrEqual(1);
+          expect(Math.abs(geometry.cardsBottom - geometry.textBottom)).toBeLessThanOrEqual(1);
+        } else {
+          expect(geometry.cardsTop).toBeGreaterThan(geometry.textBottom);
+        }
+        expect(Math.max(...geometry.rowWidths) - Math.min(...geometry.rowWidths)).toBeLessThanOrEqual(
+          1,
+        );
+        expect(Math.max(...geometry.rowHeights) - Math.min(...geometry.rowHeights)).toBeLessThanOrEqual(
+          1,
+        );
+        await expect(copy).toBeVisible();
+        await purpose.screenshot({ path: `${folder}/purpose-examples.png` });
         await capture(page, folder, "default-full", true);
         states.push(await inventory(page, "default"));
         interactions.push(...(await reviewControls(page, folder, "default", width)));
