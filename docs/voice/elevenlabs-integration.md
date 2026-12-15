@@ -128,7 +128,10 @@ separate, review-before-send ElevenLabs recording tool.
    product rule enforced in code by catalog ID (`VOICE_IDS_BY_PLAN`), not by
    catalog order: Free gets Jessica, Roger, Charlie, River and Alice. Plus
    also gets Jarnathan, Lauren, Sarah, Laura, George, Callum, Harry, Liam,
-   Matilda and Daniel. Pro gets every verified account voice. Follow
+   Matilda and Daniel. Pro gets every verified ElevenLabs-provided voice.
+   Personal cloned, generated and owned professional voices are never included;
+   synchronization admits only premade voices and copied professional library
+   voices, and reports exclusions without personal names or provider IDs. Follow
    [the recording-bank operator sequence](recording-bank.md) to synchronize
    provider identities, exact allowed plan sets and 100 recordings per voice.
    An entry's `allowedPlans` can narrow the rule but never widen it. Set

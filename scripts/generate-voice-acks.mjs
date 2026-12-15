@@ -58,8 +58,25 @@ const catalog = readVoiceCatalog(env, tier ?? "pro");
 if (!catalog.valid || !catalog.entries.length)
   throw new Error("Voice catalog is missing or invalid");
 const model = process.env.KOVA_ACK_TTS_MODEL ?? "eleven_flash_v2_5";
-if (![...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS].includes(model))
-  throw new Error("Invalid ElevenLabs model");
+const allowedModels = new Set([...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS]);
+if (!allowedModels.has(model)) throw new Error("Invalid ElevenLabs model");
+const overrideJson = process.env.KOVA_ACK_MODEL_OVERRIDES ?? "{}";
+let modelOverrides;
+try {
+  if (overrideJson.length > 32768) throw new Error("oversize");
+  const parsed = JSON.parse(overrideJson);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+  const configuredIds = new Set(catalog.entries.map((voice) => voice.id));
+  const overrides = Object.entries(parsed);
+  if (overrides.some(([id, modelId]) => !configuredIds.has(id) || !allowedModels.has(modelId)))
+    throw new Error("unknown voice or model");
+  modelOverrides = new Map(overrides);
+} catch {
+  throw new Error(
+    "Invalid acknowledgment model overrides: use configured voice IDs and allowed models",
+  );
+}
+const modelForVoice = (voice) => modelOverrides.get(voice.id) ?? model;
 const root = "public/voice-acks";
 const manifestPath = root + "/manifest.json";
 const readOptional = async (path) => {
@@ -122,6 +139,7 @@ const pending = [];
 for (const voice of selected) {
   manifest[voice.id] ??= {};
   const seen = new Set();
+  const modelId = modelForVoice(voice);
   for (const entry of ordered) {
     const path = root + "/" + voice.id + "/" + entry.id + ".mp3";
     const bytes = await readOptional(path);
@@ -132,7 +150,7 @@ for (const voice of selected) {
       bytes.byteLength > 0 &&
       bytes.byteLength <= 256 * 1024 &&
       meta?.provider === "elevenlabs" &&
-      meta.modelId === model &&
+      meta.modelId === modelId &&
       meta.voiceFingerprint === voiceFingerprint &&
       meta.text === entry.text &&
       meta.bytes === bytes.byteLength &&
@@ -149,15 +167,20 @@ for (const voice of selected) {
       }
       continue;
     }
-    pending.push({ voice, entry, path, voiceFingerprint });
+    pending.push({ voice, entry, path, voiceFingerprint, modelId });
   }
 }
 const plan = pending.slice(0, limit);
 const characters = plan.reduce((sum, { entry }) => sum + entry.text.length, 0);
+const selectedModels = [...new Set(selected.map(modelForVoice))];
+const charactersByModel = Object.fromEntries(selectedModels.map((modelId) => [modelId, 0]));
+for (const { entry, modelId } of plan) charactersByModel[modelId] += entry.text.length;
 console.log(
   JSON.stringify({
     provider: "elevenlabs",
-    model,
+    model: selectedModels.length === 1 ? selectedModels[0] : null,
+    defaultModel: model,
+    voiceModels: selected.map((voice) => ({ id: voice.id, modelId: modelForVoice(voice) })),
     plan: tier ?? "configured",
     voices: selected.length,
     voiceNames: selected.map((voice) => voice.label),
@@ -168,6 +191,7 @@ console.log(
     clipsToGenerate: plan.length,
     remainingClips: pending.length - plan.length,
     characters,
+    charactersByModel,
     generate,
   }),
 );
@@ -219,13 +243,13 @@ if (!Number.isSafeInteger(maximum) || maximum <= 0 || characters > maximum)
   throw new Error("Generation exceeds explicit character budget; run the preview first");
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error("ELEVENLABS_API_KEY is required");
-for (const { voice, entry, path, voiceFingerprint } of plan) {
+for (const { voice, entry, path, voiceFingerprint, modelId } of plan) {
   const response = await fetch(
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.providerVoiceId)}?output_format=mp3_44100_128`,
     {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-      body: JSON.stringify({ text: entry.text, model_id: model }),
+      body: JSON.stringify({ text: entry.text, model_id: modelId }),
       redirect: "error",
       signal: AbortSignal.timeout(45000),
     },
@@ -257,7 +281,7 @@ for (const { voice, entry, path, voiceFingerprint } of plan) {
     bytes: bytes.byteLength,
     durationMs,
     provider: "elevenlabs",
-    modelId: model,
+    modelId,
     voiceFingerprint,
     text: entry.text,
     sha256: hash(bytes),

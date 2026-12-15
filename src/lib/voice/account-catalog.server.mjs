@@ -10,11 +10,21 @@ const normalize = (value) => {
 };
 const labelFor = (id) => id[0].toUpperCase() + id.slice(1);
 const PROVIDER_ID = /^[a-zA-Z0-9_-]{1,128}$/u;
+const isProviderVoice = (voice) =>
+  voice.category === "premade" ||
+  (voice.category === "professional" && voice.sharing?.status === "copied");
+const exclusionCategory = (voice) =>
+  ["cloned", "generated", "professional"].includes(voice.category)
+    ? voice.category
+    : "unrecognized";
 
 // Preserve reviewed voice identities. For a new named selection, require one
 // unambiguous premade account voice with the exact name (or descriptive suffix).
+// Only ElevenLabs-provided voices may be published. Personal clones, generated
+// voices and owned professional voices remain excluded on every synchronization;
+// a previously reviewed mapping cannot override that product requirement.
 // Account inventory is fetched only by an explicit operator action.
-export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
+export async function syncAccountVoiceCatalogWithReport(env, fetchImpl = fetch) {
   const key = env("ELEVENLABS_API_KEY");
   const existing = readVoiceCatalog(env, "pro");
   if (!key || !existing.valid || !CORE.every((id) => existing.entries.some((v) => v.id === id)))
@@ -61,6 +71,22 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     tokens.add(next);
   }
 
+  const eligible = new Map();
+  const excludedByCategory = {};
+  for (const [providerVoiceId, voice] of found) {
+    if (isProviderVoice(voice)) eligible.set(providerVoiceId, voice);
+    else {
+      const category = exclusionCategory(voice);
+      excludedByCategory[category] = (excludedByCategory[category] ?? 0) + 1;
+    }
+  }
+  const inventory = {
+    discovered: found.size,
+    eligible: eligible.size,
+    excluded: found.size - eligible.size,
+    excludedByCategory,
+  };
+
   const namedByProvider = new Map();
   for (const id of REQUIRED) {
     const reviewed = existing.entries.filter((voice) => normalize(voice.id) === id);
@@ -69,8 +95,10 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     if (providerVoiceId) {
       if (!found.has(providerVoiceId))
         throw new Error("Reviewed voice missing from account: " + id);
+      if (!eligible.has(providerVoiceId))
+        throw new Error("Reviewed voice is not an ElevenLabs-provided voice: " + id);
     } else {
-      const matches = [...found.values()].filter(
+      const matches = [...eligible.values()].filter(
         (voice) => voice.category === "premade" && normalize(voice.name.split(" - ")[0]) === id,
       );
       if (matches.length !== 1) throw new Error("Missing or ambiguous named account voice: " + id);
@@ -80,7 +108,7 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     namedByProvider.set(providerVoiceId, id);
   }
 
-  const entries = Array.from(found, ([providerVoiceId, voice]) => {
+  const entries = Array.from(eligible, ([providerVoiceId, voice]) => {
     const old = byProvider.get(providerVoiceId);
     const named = namedByProvider.get(providerVoiceId);
     const fallbackId =
@@ -116,10 +144,17 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
   for (const [tier, count] of [
     ["free", FREE.length],
     ["plus", REQUIRED.length],
-    ["pro", found.size],
+    ["pro", eligible.size],
   ]) {
     const available = readVoiceCatalog(configured, tier).entries.filter((voice) => voice.available);
     if (available.length !== count) throw new Error("Account voice tier coverage is incomplete");
   }
-  return entries;
+  return { entries, inventory };
+}
+
+// Preserve the operator library's original array-returning interface. The CLI
+// uses the report-capable entry point so exclusions are visible without leaking
+// the names or provider identities of personal voices.
+export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
+  return (await syncAccountVoiceCatalogWithReport(env, fetchImpl)).entries;
 }

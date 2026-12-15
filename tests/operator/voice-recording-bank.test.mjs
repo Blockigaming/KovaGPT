@@ -40,7 +40,7 @@ function titleTag(title) {
   ]);
 }
 
-test("complete short MP3 banks verify with prefix phrase IDs and reject changed audio", async () => {
+test("complete short MP3 banks generate, reuse and verify each reviewed voice model", async () => {
   const directory = await mkdtemp(join(tmpdir(), "kova-ack-fixture-"));
   try {
     const tone = execFileSync(
@@ -98,6 +98,7 @@ test("complete short MP3 banks verify with prefix phrase IDs and reject changed 
     }));
     const root = join(directory, "public", "voice-acks");
     const manifest = {};
+    const overrides = JSON.stringify({ jessica: "eleven_multilingual_v2" });
     for (const voice of catalog) {
       const bank = {};
       await mkdir(join(root, voice.id), { recursive: true });
@@ -108,7 +109,7 @@ test("complete short MP3 banks verify with prefix phrase IDs and reject changed 
           bytes: bytes.byteLength,
           durationMs,
           provider: "elevenlabs",
-          modelId: "eleven_flash_v2_5",
+          modelId: voice.id === "jessica" ? "eleven_multilingual_v2" : "eleven_flash_v2_5",
           voiceFingerprint: hash(voice.providerVoiceId),
           text: entry.text,
           sha256: hash(bytes),
@@ -127,22 +128,72 @@ test("complete short MP3 banks verify with prefix phrase IDs and reject changed 
       noNetwork,
       'globalThis.fetch = () => { throw new Error("Unexpected provider request"); };\n',
     );
-    const result = spawnSync(
-      process.execPath,
-      ["--import", noNetwork, script, "--voice=jessica", "--verify"],
-      {
+    const fixtureAudio = join(directory, "fixture-audio.mp3");
+    const fixtureRequest = join(directory, "fixture-request.json");
+    const run = (args, { preload = noNetwork, modelOverrides = "{}", key = "" } = {}) =>
+      spawnSync(process.execPath, ["--import", preload, script, ...args], {
         cwd: directory,
         encoding: "utf8",
         timeout: 60000,
         env: {
           ...process.env,
-          ELEVENLABS_API_KEY: "",
+          ELEVENLABS_API_KEY: key,
           KOVA_VOICE_CATALOG: JSON.stringify(catalog),
           KOVA_VOICE_DEFAULT_ID: "jessica",
           KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
+          KOVA_ACK_MODEL_OVERRIDES: modelOverrides,
+          KOVA_ACK_GENERATION_MAX_CHARACTERS: String(ACK_RECORDING_PLAN[0].text.length),
+          KOVA_ACK_TEST_AUDIO: fixtureAudio,
+          KOVA_ACK_TEST_REQUEST: fixtureRequest,
         },
-      },
+      });
+    const wrongModel = run(["--voice=jessica", "--verify"]);
+    assert.notEqual(wrongModel.status, 0);
+    assert.match(wrongModel.stderr, /Recording bank is incomplete/);
+    const reused = run(["--voice=jessica"], { modelOverrides: overrides });
+    assert.equal(reused.status, 0, reused.stderr);
+    const reuseReport = JSON.parse(reused.stdout);
+    assert.equal(reuseReport.reusableClips, 100);
+    assert.equal(reuseReport.verifiedClips, 0);
+    assert.equal(reuseReport.characters, 0);
+    assert.deepEqual(reuseReport.charactersByModel, { eleven_multilingual_v2: 0 });
+
+    const generatedPath = join(root, "jessica", "check.mp3");
+    await writeFile(fixtureAudio, await readFile(generatedPath));
+    await rm(generatedPath);
+    const mockProvider = join(directory, "mock-provider.mjs");
+    await writeFile(
+      mockProvider,
+      `
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, "https://api.elevenlabs.io/v1/text-to-speech/fixture-never-live-jessica?output_format=mp3_44100_128");
+  assert.equal(options.method, "POST");
+  const request = JSON.parse(options.body);
+  assert.equal(request.model_id, "eleven_multilingual_v2");
+  assert.equal(request.text, "Let me check that.");
+  assert.equal(existsSync(process.env.KOVA_ACK_TEST_REQUEST), false);
+  writeFileSync(process.env.KOVA_ACK_TEST_REQUEST, JSON.stringify(request));
+  return new Response(readFileSync(process.env.KOVA_ACK_TEST_AUDIO), {
+    headers: { "content-type": "audio/mpeg" },
+  });
+};
+`,
     );
+    const generated = run(["--voice=jessica", "--limit=1", "--generate"], {
+      preload: mockProvider,
+      modelOverrides: overrides,
+      key: "fixture-no-real-provider-key",
+    });
+    assert.equal(generated.status, 0, generated.error?.message ?? generated.stderr);
+    const request = JSON.parse(await readFile(fixtureRequest, "utf8"));
+    assert.equal(request.model_id, "eleven_multilingual_v2");
+    const updated = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
+    assert.equal(updated.jessica.check.modelId, "eleven_multilingual_v2");
+    assert.deepEqual(updated.jessica.check, manifest.jessica.check);
+
+    const result = run(["--voice=jessica", "--verify"], { modelOverrides: overrides });
     assert.equal(result.status, 0, result.error?.message ?? result.stderr);
     const report = JSON.parse(result.stdout);
     assert.equal(report.verifiedClips, 100);

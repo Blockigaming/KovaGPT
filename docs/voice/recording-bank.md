@@ -11,12 +11,21 @@ substantive speech starts.
 - Free (5): Jessica, Roger, Charlie, River, Alice.
 - Plus (15): all Free voices, Jarnathan, Lauren, Sarah, Laura, George, Callum,
   Harry, Liam, Matilda, Daniel.
-- Pro: every account voice in the verified, authorized provider catalog.
+- Pro: every eligible ElevenLabs-provided voice in the verified provider catalog.
 
 Use the canonical `roger` ID for Roger (also referred to as Rodger).
 Jessica remains the default. The server enforces the authenticated tier and
 opaque catalog IDs; catalog configuration can narrow but cannot widen access.
 Plus includes Free and preserves all three original voice choices.
+
+Personal voices are permanently excluded. Inventory synchronization admits only
+ElevenLabs `premade` voices and `professional` library voices whose sharing status
+is `copied`. Personally cloned, generated, owned professional and unrecognized
+voice categories are excluded on every synchronization, including voices that
+were previously configured. A required named mapping to an excluded voice stops
+the operation; prior review cannot override this rule. There is no option to
+enable personal voices. The operator report includes discovered, eligible and
+excluded counts and exclusion categories, never excluded names or provider IDs.
 
 ## Operator sequence
 
@@ -27,9 +36,10 @@ configuration. Preserve the current production configuration until the new
 recording bank and catalog are verified.
 
 1. Run `node scripts/voice/sync-elevenlabs-catalog.mjs` to list the public voice
-   names by tier and count all account voices, following pagination. Reviewed
-   identities take precedence. Unmapped required voices must match exactly one
-   premade provider voice; missing or ambiguous names stop the operation.
+   names by tier and count discovered, eligible and excluded voices, following
+   pagination. Reviewed identities take precedence only after the permanent
+   provider-only filter. Unmapped required voices must match exactly one premade
+   provider voice; missing, personal or ambiguous names stop the operation.
    Review commercial-use permission, model compatibility and custom rates
    for every additional voice before recording or exposing it publicly.
 2. In a private directory, rerun with
@@ -38,9 +48,17 @@ recording bank and catalog are verified.
 3. Preview the Free bank with
    `node scripts/generate-voice-acks.mjs --catalog-file=/private/kova-voice-catalog.json --plan=free`.
    Preview Plus with `--plan=plus` (1500 total recordings) and Pro with
-   `--plan=pro` (100 times the full verified account count).
+   `--plan=pro` (100 times the verified eligible provider-voice count).
    Previews make no synthesis calls. Check account credits and actual rates,
    then approve the character budget.
+   A reviewed voice that cannot use the default model may use an explicit
+   `KOVA_ACK_MODEL_OVERRIDES` JSON map from its opaque catalog ID to an allowed
+   model ID, such as `{"reviewed-voice-id":"eleven_multilingual_v2"}`.
+   Unknown voice IDs or models fail before generation. The default remains
+   `eleven_flash_v2_5`; no model fallback is automatic. Preview reports
+   `voiceModels` and the exact pending batch's `charactersByModel` for checking
+   model-specific credit rates. Use the same override map for generation and
+   verification; cached clips are reused only when their model matches.
 4. Generate the Free bank with the reviewed maximum in
    KOVA_ACK_GENERATION_MAX_CHARACTERS and the same command with `--generate`.
    The script checkpoints each completed clip. Every file must decode with
@@ -51,7 +69,9 @@ recording bank and catalog are verified.
    required for release. The verifier checks exact 100-file inventories,
    duplicate audio, hashes, voice fingerprints, model, text, decoded duration
    and matching per-voice manifests. The Pro check requires the exact set of
-   reviewed account voice directories and manifest entries. The production
+   reviewed eligible provider-voice directories and manifest entries. Personal
+   voice directories or manifest entries cannot remain in the published bank.
+   The production
    build and release tests also run `node scripts/voice/verify-recording-bank.mjs`
    against the committed files, without contacting ElevenLabs.
 6. Listen to samples from each voice and test actual conversational playback.
@@ -62,9 +82,10 @@ recording bank and catalog are verified.
    as the default. Deploy matched catalog and image together after CI, audio
    verification and tier acceptance. Preserve the previous revision for rollback.
 
-Inaccessible or unsuitable voices, catalog overflow, insufficient credits, and
-failed synthesis block a claim of full coverage. No voice is silently truncated,
-and no paid synthesis takes place in CI.
+Inaccessible or unsuitable provider voices, catalog overflow, insufficient credits,
+and failed synthesis block a claim of full coverage. Personal voices are explicitly
+excluded and reported, not counted as a missing public voice. No eligible voice is
+silently truncated, and no paid synthesis takes place in CI.
 
 The generator's ffmpeg fixture regression runs with
 `node --test tests/operator/voice-recording-bank.test.mjs`. It checks complete

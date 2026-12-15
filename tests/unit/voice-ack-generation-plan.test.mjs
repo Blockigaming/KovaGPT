@@ -5,12 +5,17 @@ import { ACK_VARIANTS, ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledg
 import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 
 function previewWithCatalog(catalog, ...args) {
+  return previewWithOverrides(catalog, "{}", ...args);
+}
+
+function previewWithOverrides(catalog, overrides, ...args) {
   return spawnSync(process.execPath, ["scripts/generate-voice-acks.mjs", ...args], {
     encoding: "utf8",
     env: {
       ...process.env,
       ELEVENLABS_API_KEY: "",
       KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
+      KOVA_ACK_MODEL_OVERRIDES: overrides,
       KOVA_VOICE_DEFAULT_ID: "jessica",
       KOVA_VOICE_CATALOG: JSON.stringify(catalog),
     },
@@ -46,6 +51,66 @@ test("a bounded preview covers every acknowledgment category without any provide
       .flatMap((group) => group.slice(0, 3))
       .reduce((sum, entry) => sum + entry.text.length, 0),
   );
+});
+
+test("reviewed per-voice models keep the default and report the exact bounded character split", () => {
+  const catalog = [...VOICE_IDS_BY_PLAN.plus, "hope-fixture"].map((id) => ({
+    id,
+    label: id,
+    providerVoiceId: "fixture-never-live-" + id,
+    allowedPlans: ["free", "plus", "pro"],
+  }));
+  const overrides = JSON.stringify({ "hope-fixture": "eleven_multilingual_v2" });
+  const result = previewWithOverrides(catalog, overrides, "--plan=pro");
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.equal(plan.model, null);
+  assert.equal(plan.defaultModel, "eleven_flash_v2_5");
+  assert.equal(plan.characters, 16 * 2557);
+  assert.deepEqual(plan.charactersByModel, {
+    eleven_flash_v2_5: 15 * 2557,
+    eleven_multilingual_v2: 2557,
+  });
+  assert.deepEqual(plan.voiceModels.at(-1), {
+    id: "hope-fixture",
+    modelId: "eleven_multilingual_v2",
+  });
+  assert.ok(plan.voiceModels.slice(0, -1).every((voice) => voice.modelId === "eleven_flash_v2_5"));
+  const bounded = previewWithOverrides(
+    catalog,
+    JSON.stringify({ roger: "eleven_multilingual_v2" }),
+    "--plan=plus",
+    "--limit=102",
+  );
+  assert.equal(bounded.status, 0, bounded.stderr);
+  assert.deepEqual(JSON.parse(bounded.stdout).charactersByModel, {
+    eleven_flash_v2_5: 2557,
+    eleven_multilingual_v2: ACK_RECORDING_PLAN[0].text.length + ACK_RECORDING_PLAN[1].text.length,
+  });
+});
+
+test("unknown voices, unknown models and malformed override maps stop before generation", () => {
+  const catalog = [
+    {
+      id: "jessica",
+      label: "Jessica",
+      providerVoiceId: "fixture-never-live-jessica",
+      allowedPlans: ["free", "plus", "pro"],
+    },
+  ];
+  for (const overrides of [
+    "not-json",
+    "null",
+    "[]",
+    '{"missing":"eleven_multilingual_v2"}',
+    '{"jessica":"unknown_model"}',
+    '{"jessica":null}',
+  ]) {
+    const result = previewWithOverrides(catalog, overrides, "--voice=jessica", "--generate");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Invalid acknowledgment model overrides/);
+    assert.equal(result.stdout, "");
+  }
 });
 
 test("the full recording bank is exactly 100 distinct contextual phrases per voice", () => {
