@@ -570,14 +570,13 @@ The owner approved the final seven-model directory and article design, including
 
 The owner explicitly approved the final centered Web search design and requested all 25 pages go live. Preserve the centered title, lede, unframed editable search composer, borderless content cards and related links; the Plus and Search controls have neutral hover-only backgrounds, no desktop or phone outline, and normal CSS pixel sizing. Preserve the approved model articles and mobile composer treatment on Page 024, the shared shell and all earlier approvals. The isolated previews and prepared bundles are design evidence only. Integrate the final source and verify all 25 built states, including the 250 viewport/theme checks, authenticated launch behavior and all required CI, before release through GitHub to Azure. Design approvals: 25/25. Production is not yet verified.
 
-
 ## Batch 2 — Pages 026–050 (December 15, 2026)
 
 Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5ce5c06f76ee52bf78`. Preserve all prior approvals. Parallel application/interface PRs remain separately owned; the owner directed this workstream to proceed independently. Production navigation flashing remains an open dependency, not a passed check.
 
-| Page | Scope | Design | Functional | Production |
-| --- | --- | --- | --- | --- |
-| 026 | Kovas — specialized chats (`/gpts`) | Pending | Pending | Pending |
+| Page | Scope                               | Design  | Functional | Production |
+| ---- | ----------------------------------- | ------- | ---------- | ---------- |
+| 026  | Kovas — specialized chats (`/gpts`) | Pending | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -596,3 +595,7 @@ Owner requested the same editorial atmosphere as the approved About page rather 
 The owner expanded PR #831 to include a retroactive Batch 1 image-quality audit and corrective asset changes alongside Pages 026–050. Keep unchanged approved layouts, copy, geometry, and functional controls; preserve original artwork when a genuine higher-resolution source exists. Do not mistake enlarged pixel dimensions, screenshot DPI, or sharpen filters for restored original detail. Record intrinsic raster dimensions, actual rendered crop scale, responsive source selection, device pixel ratio, decoding, CSS image/filter properties, and native-resolution visual evidence. Audit all 24 distinct Batch 1 routes (25 approvals) at desktop 1x/2x, tablet 2x and mobile 3x in both themes. Include image-bearing disclosures, galleries and alternate states; any missing states remain explicit pending work. Confirmed initial source deficiencies: About vision 512 × 580, future 503 × 77 and structure 221 × 96; Overview watercolor atlas 1024 × 680 (eight individual 512 × 170 crops). Features assets 640 × 470, 1400 × 400 and 640 × 476 require actual crop/density review. The prior source artwork for the tiny About crops is not available at higher resolution in the inspected repository or Library; do not claim fidelity recovery from upsampling alone. New replacement art needs its own before/after design approval. Intentional softness in approved watercolor or abstract color fields is distinct from unintended low-resolution blur.
 
 Keep all fixes in PR #831. Preserve independent destination backfill and prior unchanged approvals. Nothing is merged or deployed until the applicable gates pass and the owner approves the affected states.
+
+### Integrated Page 026 evidence and account handoffs
+
+Candidate `a47bdde42367114fe5c0acb3cef52a05d23b112d` built successfully and produced all six default integrated screenshots and individual control/disclosure evidence. The initial guest handoff test incorrectly expected the signed-in directory heading on `/assistants`; the actual settled page is the normal account-entry gate. Both `/assistants` and `/kovas` are protected by the existing `requiresAppAccount` policy. Preserve that policy and test the actual guest gate and all eight main action handoffs, including repeated buttons, without bypassing authentication. Guest evidence does not approve the signed-in destinations, which still require independent review. The 144 Batch 1 destination-discovery cases and 192 image-quality inventory cases passed execution, not owner approval or proof of image sharpness. Asset remediation and individual destination backfill remain pending. Apply the exact hosted formatting diff; no visual design changes are implied by formatting alone.
