@@ -119,7 +119,7 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
     } catch (error) {
       if (!mounted.current) return;
       setConflict(error instanceof MemorySummaryRequestError && error.status === 409);
-      setSaveError(error instanceof Error ? error.message : "Memory could not be saved.");
+      setSaveError(error instanceof MemorySummaryRequestError && error.status === 409 ? "Memory was updated elsewhere. Load the latest summary before saving again." : "Memory could not be saved. Your draft is still here.");
     } finally {
       busy.current = false;
       if (mounted.current) setSaving(false);
@@ -131,6 +131,16 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
     const timer = window.setTimeout(() => void persist(), 750);
     return () => window.clearTimeout(timer);
   }, [draft, dirty, persist, saving, saveError]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   if (!snapshot) {
     return loadError ? (
