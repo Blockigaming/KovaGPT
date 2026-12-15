@@ -105,11 +105,30 @@ async function inventory(page: Page, state: string) {
 }
 
 async function capture(page: Page, folder: string, state: string, fullPage = false) {
-  await page.screenshot({
-    path: `${folder}/${state}.png`,
-    fullPage,
-    animations: "disabled",
-  });
+  const position = await page.evaluate(() => ({ left: window.scrollX, top: window.scrollY }));
+  if (fullPage) {
+    await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => window.scrollX === 0 && window.scrollY === 0)).toBe(
+      true,
+    );
+  }
+  try {
+    await page.screenshot({
+      path: `${folder}/${state}.png`,
+      fullPage,
+      // Keep the whole-document overview manageable; native-scale detail captures
+      // are separate so high-DPI pages cannot exceed browser image size limits.
+      scale: fullPage ? "css" : "device",
+      animations: "disabled",
+    });
+  } finally {
+    if (fullPage) {
+      await page.evaluate(
+        (previous) => window.scrollTo({ ...previous, behavior: "instant" }),
+        position,
+      );
+    }
+  }
 }
 
 async function reviewControls(page: Page, folder: string, state: string, width: number) {
@@ -449,6 +468,21 @@ for (const theme of ["light", "dark"] as const) {
           states.push(await imageQuality(page, "default"));
           await page.evaluate(() => window.scrollTo(0, 0));
           await capture(page, folder, "full-page", true);
+          const visibleArtwork = page.locator("main img");
+          for (let index = 0; index < (await visibleArtwork.count()); index++) {
+            const artwork = visibleArtwork.nth(index);
+            if (!(await artwork.isVisible())) continue;
+            // Capture the cropped atlas container, not its overflowing source image.
+            const isAtlas = await artwork.evaluate((node) =>
+              Boolean(node.closest(".overview-artwork")),
+            );
+            const target = isAtlas ? artwork.locator("..") : artwork;
+            await target.screenshot({
+              path: `${folder}/image-${index + 1}-native.png`,
+              animations: "disabled",
+              scale: "device",
+            });
+          }
           // Include images revealed by actual native disclosure controls. Other
           // carousel, filter, account and dynamic states remain in the review queue.
           const details = page.locator("main details > summary");
