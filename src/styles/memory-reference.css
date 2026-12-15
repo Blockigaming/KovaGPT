@@ -40,7 +40,9 @@
   overflow-wrap: anywhere;
 }
 .kova-memory-summary-editor:focus-visible {
-  outline: none;
+  outline: 2px solid var(--ring);
+  outline-offset: 6px;
+  border-radius: 4px;
 }
 .kova-memory-summary-editor::placeholder {
   color: var(--muted-foreground);
