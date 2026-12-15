@@ -68,7 +68,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
-import { SkeletonLine, EmptyState, ErrorState } from "@/components/states";
+import { EmptyState, ErrorState } from "@/components/states";
+import { ProjectDirectoryLoadingRows } from "@/components/DestinationLoading";
 import {
   listProjects,
   createProject,
@@ -1051,44 +1052,7 @@ function ProjectsPage() {
         )}
 
         {isLoading ? (
-          <section role="status" aria-labelledby="projects-loading-title" className="space-y-6">
-            <h2 id="projects-loading-title" className="sr-only">
-              Loading projects
-            </h2>
-            <div
-              className={
-                view === "list" ? "kova-list kova-project-file-list" : "kova-grid kova-file-grid"
-              }
-              aria-hidden="true"
-            >
-              {Array.from({ length: 6 }, (_, index) => (
-                <div
-                  key={index}
-                  className={
-                    view === "list"
-                      ? "kova-row kova-directory-row kova-project-file kova-project-file-row spec400-project-skeleton-row"
-                      : "kova-card kova-project-file"
-                  }
-                >
-                  <div className="kova-project-file-link spec400-project-skeleton-content">
-                    <span className="kova-project-folder-icon" aria-hidden="true">
-                      <Folder />
-                    </span>
-                    <div className="kova-project-file-summary">
-                      <SkeletonLine className="w-1/2" />
-                      <SkeletonLine className="mt-2 w-4/5" />
-                    </div>
-                    <div className="kova-project-file-stats">
-                      <SkeletonLine className="w-2/3" />
-                    </div>
-                    <div className="kova-project-file-date">
-                      <SkeletonLine className="w-1/3" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <ProjectDirectoryLoadingRows view={view} />
         ) : !isSignedIn ? (
           <section
             className="kova-empty-state mx-auto mt-8 max-w-2xl"
