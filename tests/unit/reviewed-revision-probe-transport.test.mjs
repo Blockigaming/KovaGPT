@@ -18,7 +18,9 @@ import {
 const replica = `${BASELINE.revision}-fixture-123`;
 const execute = promisify(execFile);
 const startupArgv = (command) => {
-  const [executable, ...args] = command.split(/\s+/u);
+  // Model the measured quote behavior and literal whitespace separation only;
+  // this is not a general assertion about ACA's complete command grammar.
+  const [executable, ...args] = command.replaceAll('"', "").split(/\s+/u);
   assert.equal(executable, "node");
   return args;
 };
@@ -27,10 +29,10 @@ function unpack(command) {
   assert.equal(args.length, 2);
   assert.equal(args[0], "-e");
   const bootstrap = args[1];
-  assert.doesNotMatch(bootstrap, /\s/u);
+  assert.doesNotMatch(bootstrap, /[\s"]/u);
   assert.equal(bootstrap.startsWith("(p=>"), true);
-  const payload = bootstrap.match(/Buffer\.from\("([A-Za-z0-9_-]+)","base64url"\)/u)?.[1];
-  const digest = bootstrap.match(/!=="([a-f0-9]{64})"/u)?.[1];
+  const payload = bootstrap.match(/Buffer\.from\('([A-Za-z0-9_-]+)','base64url'\)/u)?.[1];
+  const digest = bootstrap.match(/!=='([a-f0-9]{64})'/u)?.[1];
   assert.ok(payload);
   assert.ok(digest);
   return { bootstrap, payload, digest, program: gunzipSync(Buffer.from(payload, "base64url")) };
@@ -68,7 +70,7 @@ test("complete encoded command queries stay within the hard margin for maximum-l
     const command = revisionProbeCommand(BASELINE, name);
     // For this alphabet URLSearchParams matches quote_plus. It would differ
     // for * or ~, so assert their absence instead of silently undercounting.
-    assert.doesNotMatch(command, /[~*]/u);
+    assert.doesNotMatch(command, /[~*"]/u);
     const query = new URLSearchParams({ command }).toString();
     assert.equal(query.startsWith("command="), true);
     assert.equal(Buffer.byteLength(query) <= MAX_PROBE_QUERY_BYTES, true);
@@ -142,18 +144,22 @@ http.get = (options, callback) => {
   return `--require=${preload}`;
 }
 
-test("literal whitespace argv rejects the former shell quoting and executes the corrected exact proof", async (t) => {
+test("observed quote and whitespace handling rejects former bootstraps and executes the corrected exact proof", async (t) => {
   const command = revisionProbeCommand(BASELINE, replica);
-  const { payload, digest } = unpack(command);
+  const { bootstrap, payload, digest } = unpack(command);
   const formerBootstrap = `const p=require("node:zlib").gunzipSync(Buffer.from("${payload}","base64url"));if(require("node:crypto").createHash("sha256").update(p).digest("hex")!=="${digest}")throw Error("probe_integrity_failed");eval(p.toString("utf8"));`;
   const env = executionEnvironment({ NODE_OPTIONS: await mockLoopback(t) });
-  await assert.rejects(
-    execute(process.execPath, startupArgv(`node -e '${formerBootstrap}'`), {
-      env,
-      timeout: 5000,
-    }),
-    (error) => error.code === 1 && error.stdout === "" && /SyntaxError:/u.test(error.stderr),
-  );
+  for (const formerCommand of [
+    `node -e '${formerBootstrap}'`,
+    `node -e ${bootstrap.replaceAll("'", '"')}`,
+  ])
+    await assert.rejects(
+      execute(process.execPath, startupArgv(formerCommand), {
+        env,
+        timeout: 5000,
+      }),
+      (error) => error.code === 1 && error.stdout === "" && /SyntaxError:/u.test(error.stderr),
+    );
   const { stdout, stderr } = await execute(process.execPath, startupArgv(command), {
     env,
     timeout: 5000,

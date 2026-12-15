@@ -45,13 +45,16 @@ against the exact baseline replica. This establishes that the short command's
 target and transport work; it does not establish the specific cause of the long
 command's 404 or replace the full runtime proof.
 
-The initial compact command subsequently completed the CLI process with exit 0
-but emitted a command syntax error and no runtime marker. A fixed read-only
-comparison, `node -p '173+269'`, returned the literal expression rather than its
-sum, proving that the observed startup path retained the wrapping quotes. The
-reviewed correction supplies a whitespace-free bootstrap without outer shell
-quotes while preserving the decoded program, integrity check, and strict proof
-parser. The full corrected baseline proof is still required.
+Earlier compact commands subsequently completed the CLI process with exit 0
+but emitted command syntax errors and no runtime marker. Fixed read-only
+comparisons showed different handling for each quote type: `node -p '173+269'`
+returned the literal expression, while `node -p "173+269"` returned its sum.
+The observed startup path therefore retained single quotes and removed double
+quotes. The reviewed correction supplies a whitespace-free bootstrap containing
+single-quoted JavaScript strings and no outer wrapping quotes. It explicitly
+rejects double-quote characters while preserving the decoded program, integrity
+check, and strict proof parser. The full corrected baseline proof is still
+required.
 
 The diagnostic now additionally reports one explicit `Handshake status` integer
 from 100 through 599, or null when absent or conflicting. Conflicting statuses

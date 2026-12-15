@@ -283,7 +283,7 @@ http.get = (options, callback) => {
   );
   const replica = `${RELEASE.revision}-fixture-123`;
   const command = revisionProbeCommand(RELEASE, replica);
-  const argv = command.split(/\s+/u);
+  const argv = command.replaceAll('"', "").split(/\s+/u);
   assert.equal(argv.length, 3);
   assert.deepEqual(argv.slice(0, 2), ["node", "-e"]);
   const env = {
