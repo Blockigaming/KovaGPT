@@ -14,6 +14,7 @@ import {
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
   setChatBrowserScripts,
+  transitionChatPage,
   type BrowserNetworkState,
 } from "../../src/lib/chat-browser-network";
 import { offeredDeviceLogin } from "../../src/lib/chat-browser-passkey";
@@ -1083,4 +1084,30 @@ test("a Turnstile-style challenge waits for approval and preserves the owner's m
   } finally {
     await current.context.close();
   }
+});
+
+test("pause suspends foreground timers and wake preserves read-only tabs", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Uses the Chromium lifecycle protocol");
+  await page.setContent(`<input value="keep"><script>
+    let ticks = 0;
+    setInterval(() => { document.title = String(++ticks); }, 20);
+  </script>`);
+  const title = () => page.title();
+  await expect.poll(title).toMatch(/^\d+$/);
+  await transitionChatPage(page, "frozen");
+  const stopped = await title();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await transitionChatPage(page, "active");
+  expect(Number(await title()) - Number(stopped)).toBeLessThan(8);
+  await expect.poll(title).not.toBe(stopped);
+  await expect(page.locator("input")).toHaveValue("keep");
+  await setChatBrowserScripts(page, false);
+  await transitionChatPage(page, "frozen");
+  await transitionChatPage(page, "active");
+  const locked = await title();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(await title()).toBe(locked);
 });

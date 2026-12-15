@@ -1,3 +1,4 @@
+import { setCloudPageLifecycle } from "./cloud-browser-control.ts";
 import { randomUUID } from "node:crypto";
 import type { CDPSession, Frame, Page, Route } from "playwright";
 import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
@@ -699,5 +700,21 @@ export async function setChatBrowserScripts(page: Page, enabled: boolean) {
       await cdp.detach().catch(() => undefined);
       throw error;
     }
+  }
+}
+
+// Headless Chromium may acknowledge a freeze without suspending foreground
+// timers. Preserve any pre-existing read-only restriction across a pause.
+const pausedScripts = new WeakSet<Page>();
+
+export async function transitionChatPage(page: Page, state: "frozen" | "active") {
+  if (state === "frozen" && !disabledPages.has(page)) {
+    await setChatBrowserScripts(page, false);
+    pausedScripts.add(page);
+  }
+  const client = await page.context().newCDPSession(page);
+  await setCloudPageLifecycle(client, state);
+  if (state === "active" && pausedScripts.delete(page)) {
+    await setChatBrowserScripts(page, true);
   }
 }

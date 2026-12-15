@@ -39,12 +39,12 @@ import {
   restrictChatBrowserTransports,
   sealChatBrowserNetwork,
   setChatBrowserScripts,
+  transitionChatPage,
   type BrowserNetworkState,
 } from "@/lib/chat-browser-network";
 import {
   manageCloudBrowserTabs,
   resolveCloudBrowserPath,
-  setCloudPageLifecycle,
   transitionCloudBrowserPages,
   type CloudBrowserControl,
   type CloudBrowserResumeAction,
@@ -1084,10 +1084,7 @@ async function controlLocalChatBrowser(
         await transitionCloudBrowserPages(
           session.context.pages(),
           sleeping ? "frozen" : "active",
-          async (target, state) => {
-            const cdp = await session.context.newCDPSession(target);
-            await setCloudPageLifecycle(cdp, state);
-          },
+          transitionChatPage,
           // Allow remote attachment on sleep. Wake still needs time to capture
           // its first frame within the relay deadline.
           sleeping ? 5500 : 3500,
