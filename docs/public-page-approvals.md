@@ -577,7 +577,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | Page | Scope                               | Design   | Functional | Production |
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
-| 027  | Thinking (`/features/reasoning`)    | Pending  | Partial    | Pending    |
+| 027  | Thinking (`/features/reasoning`)    | Approved | Partial    | Pending    |
 | 028  | Create images (`/features/images`)  | Pending  | Partial    | Pending    |
 | 029  | Work with files (`/features/files`) | Pending  | Pending    | Pending    |
 
@@ -630,3 +630,7 @@ Page 029 uses the next existing canonical feature route, `/features/files`. The 
 ### December 15 — Owner correction: explicit design approval required
 
 The owner clarified that only Page 026 is approved. Pages 027 and 028 are not design-approved; green CI and requests to continue do not constitute approval or permission to skip visual review. Page 029 is an unapproved draft. This correction supersedes all earlier continuation/acceptance entries. Freeze new page authoring, review Page 027 first, then Page 028, then Page 029, presenting genuine full-page browser screenshots in all six viewport/theme combinations and the applicable individual states. Only an explicit owner design approval advances the review. Batch 2 design approvals: 1/25. Do not merge or deploy.
+
+### December 15 — Explicit Page 027 owner approval
+
+Owner explicitly replied “Approved” after receiving the Page 027 PDF review of all six default layouts from the integrated evidence at `45e4c8819ae36178a07e12c059463e8ec6f2bb6a` (artifact 16910012913). Batch 2 design approvals: 2/25. This approval covers the displayed design, not unreviewed interaction states, production inference, or separate destinations. Continue visual review of Page 028 only; Page 029 remains an unapproved draft. Use a paginated PDF for review because inline screenshot delivery failed. No merge or deployment.
