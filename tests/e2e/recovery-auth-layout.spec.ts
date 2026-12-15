@@ -150,25 +150,14 @@ for (const theme of ["light", "dark"] as const) {
     ]) {
       await page.setViewportSize(viewport);
       await expect(icon).toBeVisible();
-      await expect
-        .poll(async () => {
-          const [headerBox, titleBox, iconBox] = await Promise.all([
-            header.boundingBox(),
-            title.boundingBox(),
-            icon.boundingBox(),
-          ]);
-          return Boolean(
-            headerBox &&
-              titleBox &&
-              iconBox &&
-              Math.abs(titleBox.x - headerBox.x) <= 1 &&
-              iconBox.x >= titleBox.x + titleBox.width &&
-              iconBox.y < titleBox.y + titleBox.height &&
-              iconBox.y + iconBox.height > titleBox.y &&
-              iconBox.x + iconBox.width <= headerBox.x + headerBox.width + 1,
-          );
-        })
-        .toBe(true);
+      const headerBox = (await header.boundingBox())!;
+      const titleBox = (await title.boundingBox())!;
+      const iconBox = (await icon.boundingBox())!;
+      expect(Math.abs(titleBox.x - headerBox.x)).toBeLessThanOrEqual(1);
+      expect(iconBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+      expect(iconBox.y).toBeLessThan(titleBox.y + titleBox.height);
+      expect(iconBox.y + iconBox.height).toBeGreaterThan(titleBox.y);
+      expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
       await capture(page, info, `memory-heading-${theme}-${viewport.width}`);
     }
     await page.setViewportSize(originalViewport);
