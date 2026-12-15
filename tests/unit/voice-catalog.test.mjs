@@ -26,7 +26,7 @@ const catalog = [
     showWhenLocked: true,
   },
   {
-    id: "river",
+    id: "sam",
     label: "Fixture Private",
     providerVoiceId: "providerFixtureC",
     allowedPlans: ["pro"],
@@ -62,7 +62,7 @@ test("Free Plus Pro enforce exact owner-configured plan lists", () => {
     const value = readVoiceCatalog(env(), tier);
     assert.equal(selectCatalogVoice(value, "jessica").providerVoiceId, "providerFixtureA");
     assert.equal("providerVoiceId" in selectCatalogVoice(value, "lauren"), tier !== "free");
-    assert.equal("providerVoiceId" in selectCatalogVoice(value, "river"), tier === "pro");
+    assert.equal("providerVoiceId" in selectCatalogVoice(value, "sam"), tier === "pro");
   }
   const nonhierarchical = readVoiceCatalog(
     env({ KOVA_VOICE_CATALOG: JSON.stringify([{ ...catalog[0], allowedPlans: ["free"] }]) }),
@@ -172,7 +172,7 @@ test("handler uses verified tier, denies paidvoice before quota and ignores clie
 });
 test("selection rechecked for every request including downgrade and stale IDs", async () => {
   const downgraded = fixture("free");
-  assert.equal((await downgraded.run(request("river"))).status, 403);
+  assert.equal((await downgraded.run(request("sam"))).status, 403);
   assert.equal((await downgraded.run(request("removed"))).status, 400);
   assert.equal(downgraded.charged, 0);
 });
@@ -254,8 +254,22 @@ test("unsupported configured models fail before quota; client overrides cannot s
   assert.deepEqual(events, ["quota", "execute"]);
 });
 
-test("plan rule: Free gets Jessica, Plus gets Jarnathan/Jessica/Lauren, Pro gets every voice", () => {
-  const ids = ["jarnathan", "jessica", "lauren", "river", "sam"];
+test("plan rule: five Free voices, fifteen Plus voices and every Pro voice", () => {
+  const free = ["jessica", "roger", "charlie", "river", "alice"];
+  const plus = [
+    ...free,
+    "jarnathan",
+    "lauren",
+    "sarah",
+    "laura",
+    "george",
+    "callum",
+    "harry",
+    "liam",
+    "matilda",
+    "daniel",
+  ];
+  const ids = [...plus, "sam", "voice-extra"];
   const all = ids.map((id) => ({
     id,
     label: id,
@@ -268,10 +282,9 @@ test("plan rule: Free gets Jessica, Plus gets Jarnathan/Jessica/Lauren, Pro gets
     readVoiceCatalog(withCatalog, tier)
       .entries.filter((entry) => entry.available)
       .map((entry) => entry.id);
-  assert.deepEqual(available("free"), ["jessica"]);
-  assert.deepEqual(available("plus"), ["jarnathan", "jessica", "lauren"]);
+  assert.deepEqual(available("free"), free);
+  assert.deepEqual(available("plus"), plus);
   assert.deepEqual(available("pro"), ids);
-  // The realtime flag no longer reshuffles access by catalog position.
   const realtime = env({
     KOVA_VOICE_CATALOG: JSON.stringify(all),
     KOVA_VOICE_REALTIME_ENABLED: "true",
@@ -280,12 +293,13 @@ test("plan rule: Free gets Jessica, Plus gets Jarnathan/Jessica/Lauren, Pro gets
     readVoiceCatalog(realtime, "free")
       .entries.filter((entry) => entry.available)
       .map((entry) => entry.id),
-    ["jessica"],
+    free,
   );
-  // Locked voices stay visible but unavailable and cannot be selected.
-  const free = readVoiceCatalog(withCatalog, "free");
-  assert.equal(publicVoiceCatalog(free).filter((voice) => !voice.available).length, 4);
-  assert.equal(selectCatalogVoice(free, "jarnathan").status, 403);
+  const freeCatalog = readVoiceCatalog(withCatalog, "free");
+  assert.equal(publicVoiceCatalog(freeCatalog).filter((voice) => !voice.available).length, 12);
+  assert.equal(selectCatalogVoice(freeCatalog, "jarnathan").status, 403);
+  assert.equal(selectCatalogVoice(freeCatalog, "river").catalogId, "river");
+  assert.equal(selectCatalogVoice(readVoiceCatalog(withCatalog, "plus"), "sam").status, 403);
   assert.equal(readVoiceCatalog(withCatalog, "free").defaultVoiceId, "jessica");
 });
 
@@ -294,12 +308,12 @@ test("an entry's own allowedPlans can narrow the plan rule but never widen it", 
     env({
       KOVA_VOICE_CATALOG: JSON.stringify([
         { id: "jessica", label: "J", providerVoiceId: "a", allowedPlans: ["pro"] },
-        { id: "river", label: "R", providerVoiceId: "b", allowedPlans: ["free", "plus", "pro"] },
+        { id: "sam", label: "R", providerVoiceId: "b", allowedPlans: ["free", "plus", "pro"] },
       ]),
     }),
     "free",
   );
   const byId = Object.fromEntries(widened.entries.map((entry) => [entry.id, entry.available]));
-  assert.deepEqual(byId, { jessica: false, river: false });
+  assert.deepEqual(byId, { jessica: false, sam: false });
   assert.equal(widened.defaultVoiceId, null);
 });

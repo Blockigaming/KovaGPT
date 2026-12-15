@@ -72,7 +72,7 @@ Run `node --test tests/unit/elevenlabs-voice.test.mjs tests/unit/voice-pcm.test.
 
 ## Multiple voices and account plans
 
-`KOVA_VOICE_CATALOG` is an optional server-only JSON array of 1–256 owner-reviewed entries (at most 100,000 JSON characters). Each entry requires `id` (opaque catalog ID, ASCII letters/digits/underscore/hyphen, 1–64 characters), `label` (nonempty trimmed display text, at most 80 characters, no control characters), `providerVoiceId` (existing accessible ElevenLabs voice ID), and `allowedPlans` (explicit nonempty subset of `free`, `plus`, `pro`, without duplicates). Optional `showWhenLocked: true` explicitly permits displaying the label/catalog ID as a locked choice to other account plans. Omitted/false hides that entry from ineligible accounts. No actual voice, tier mapping, or commercial entitlement is supplied by this code.
+`KOVA_VOICE_CATALOG` is an optional server-only JSON array of 1–256 owner-reviewed entries (at most 100,000 JSON characters). Each entry requires `id` (opaque catalog ID, ASCII letters/digits/underscore/hyphen, 1–64 characters), `label` (nonempty trimmed display text, at most 80 characters, no control characters), `providerVoiceId` (existing accessible ElevenLabs voice ID), and `allowedPlans` (explicit nonempty subset of `free`, `plus`, `pro`, without duplicates). Optional `showWhenLocked: true` explicitly permits displaying the label/catalog ID as a locked choice to other account plans. Omitted/false hides that entry from ineligible accounts. The plan rule below constrains voice access; the private catalog supplies reviewed provider mappings.
 
 `KOVA_VOICE_DEFAULT_ID` optionally selects a catalog ID. If that voice is not allowed for the caller, the first allowed catalog entry is used. A default ID absent from the catalog is invalid configuration. An explicit malformed/empty/oversized/duplicate-ID catalog disables voice entirely; it never falls back to the old voice. Allowed plans are exact sets, not an inferred hierarchy: the owner must include every intended plan.
 
@@ -126,14 +126,13 @@ separate, review-before-send ElevenLabs recording tool.
    and bind the new version to the existing `ELEVENLABS_API_KEY` server setting.
 2. Set `KOVA_VOICE_CATALOG` to the curated provider voices. Plan access is a
    product rule enforced in code by catalog ID (`VOICE_IDS_BY_PLAN`), not by
-   catalog order: Free gets `jessica` only, Plus gets `jarnathan`, `jessica` and
-   `lauren`, and Pro gets every configured voice. Use exactly those IDs for the
-   three named voices; any other ID is Pro-only. An entry's `allowedPlans` can
-   narrow this rule but never widen it, so list `free`, `plus` and `pro` for
-   Jessica and `plus` and `pro` for Jarnathan and Lauren. Set
-   `showWhenLocked: true` so lower plans see the other voices as locked in
-   Settings. Test each chosen voice with the configured ElevenLabs key and TTS
-   model.
+   catalog order: Free gets Jessica, Roger, Charlie, River and Alice. Plus
+   also gets Jarnathan, Lauren, Sarah, Laura, George, Callum, Harry, Liam,
+   Matilda and Daniel. Pro gets every verified account voice. Follow
+   [the recording-bank operator sequence](recording-bank.md) to synchronize
+   provider identities, exact allowed plan sets and 100 recordings per voice.
+   An entry's `allowedPlans` can narrow the rule but never widen it. Set
+   `showWhenLocked: true` only when locked choices should be visible.
 3. Confirm the existing voice/audio/speech flags, account feature flag, and
    production model receipt settings. Set `voiceRealtimeEnabled=true` in
    the Azure deployment parameters. Validate microphone consent, consecutive

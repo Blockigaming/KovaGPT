@@ -9,11 +9,24 @@ export const TTS_MODEL_IDS = Object.freeze([
 export const STREAM_TTS_MODEL_IDS = Object.freeze(["eleven_flash_v2_5", "eleven_v4_turbo"]);
 const PLANS = new Set(["free", "plus", "pro"]);
 // Product rule for which catalog voices each plan may use, keyed by catalog ID.
-// Free: Jessica only. Plus: Jarnathan, Jessica and Lauren. Pro: every voice.
+// Free: the five named voices. Plus: those five and ten more. Pro: every voice.
 // An entry's own allowedPlans can only narrow this further, never widen it.
+const FREE_VOICES = Object.freeze(["jessica", "roger", "charlie", "river", "alice"]);
 export const VOICE_IDS_BY_PLAN = Object.freeze({
-  free: Object.freeze(["jessica"]),
-  plus: Object.freeze(["jarnathan", "jessica", "lauren"]),
+  free: FREE_VOICES,
+  plus: Object.freeze([
+    ...FREE_VOICES,
+    "jarnathan",
+    "lauren",
+    "sarah",
+    "laura",
+    "george",
+    "callum",
+    "harry",
+    "liam",
+    "matilda",
+    "daniel",
+  ]),
   pro: null,
 });
 export function planIncludesVoice(tier, catalogId) {

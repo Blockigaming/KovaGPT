@@ -3,6 +3,20 @@ import assert from "node:assert/strict";
 import { syncAccountVoiceCatalog } from "../../src/lib/voice/account-catalog.server.mjs";
 import { readVoiceCatalog } from "../../src/lib/voice/catalog.server.mjs";
 
+const free = ["jessica", "roger", "charlie", "river", "alice"];
+const plus = [
+  ...free,
+  "jarnathan",
+  "lauren",
+  "sarah",
+  "laura",
+  "george",
+  "callum",
+  "harry",
+  "liam",
+  "matilda",
+  "daniel",
+];
 const core = ["jessica", "jarnathan", "lauren"].map((id) => ({
   id,
   label: id,
@@ -11,10 +25,14 @@ const core = ["jessica", "jarnathan", "lauren"].map((id) => ({
 }));
 const env = (name) =>
   ({ ELEVENLABS_API_KEY: "fixture-only", KOVA_VOICE_CATALOG: JSON.stringify(core) })[name];
-const voices = core.map((voice) => ({ voice_id: voice.providerVoiceId, name: voice.label }));
+const voices = plus.map((id) => ({
+  voice_id: "fixture-" + id,
+  name: id === "roger" ? "Roger - Conversational" : id,
+  category: "premade",
+}));
 const extra = { voice_id: "fixture-extra", name: "Additional voice" };
 
-test("account sync paginates, preserves core identities and grants exact tier access", async () => {
+test("account sync paginates and grants five Free, fifteen Plus and every Pro voice", async () => {
   const pages = [];
   const entries = await syncAccountVoiceCatalog(env, async (url, options) => {
     assert.equal(url.origin, "https://api.elevenlabs.io");
@@ -28,20 +46,48 @@ test("account sync paginates, preserves core identities and grants exact tier ac
     );
   });
   assert.deepEqual(pages, [null, "page-2"]);
-  assert.equal(entries.length, 4);
-  assert.deepEqual(entries.slice(0, 3).map((v) => v.id), core.map((v) => v.id));
+  assert.equal(entries.length, 16);
+  assert.deepEqual(
+    entries.slice(0, 15).map((voice) => voice.id),
+    plus,
+  );
   const read = (name) => (name === "KOVA_VOICE_CATALOG" ? JSON.stringify(entries) : env(name));
   const available = (tier) =>
-    readVoiceCatalog(read, tier).entries.filter((v) => v.available).map((v) => v.id);
-  assert.deepEqual(available("free"), ["jessica"]);
-  assert.deepEqual(available("plus"), core.map((v) => v.id));
-  assert.deepEqual(available("pro"), entries.map((v) => v.id));
-  assert.match(entries[3].id, /^el-[a-f0-9]{32}$/u);
+    readVoiceCatalog(read, tier)
+      .entries.filter((voice) => voice.available)
+      .map((voice) => voice.id);
+  assert.deepEqual(available("free"), free);
+  assert.deepEqual(available("plus"), plus);
+  assert.deepEqual(
+    available("pro"),
+    entries.map((voice) => voice.id),
+  );
+  assert.match(entries[15].id, /^el-[a-f0-9]{32}$/u);
+  assert.equal(entries.find((voice) => voice.id === "roger").label, "Roger");
+  for (const voice of core)
+    assert.equal(entries.find((entry) => entry.id === voice.id).providerVoiceId, voice.providerVoiceId);
 });
 
-test("missing core voices, repeated tokens and provider failures block catalog sync", async () => {
+test("missing, ambiguous or unverified named account voices block catalog sync", async () => {
+  const duplicate = { voice_id: "other-roger", name: "Rodger", category: "premade" };
+  for (const inventory of [
+    [extra],
+    voices.filter((voice) => voice.voice_id !== "fixture-alice"),
+    [...voices, duplicate],
+    voices.map((voice) =>
+      voice.voice_id === "fixture-charlie" ? { ...voice, category: "cloned" } : voice,
+    ),
+  ]) {
+    await assert.rejects(
+      syncAccountVoiceCatalog(env, async () =>
+        Response.json({ voices: inventory, has_more: false }),
+      ),
+    );
+  }
+});
+
+test("repeated pagination tokens and provider failures block catalog sync", async () => {
   for (const response of [
-    () => Response.json({ voices: [extra], has_more: false }),
     () => Response.json({ voices, has_more: true, next_page_token: "same" }),
     () => new Response(null, { status: 403 }),
   ])

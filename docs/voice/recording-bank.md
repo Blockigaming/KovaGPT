@@ -1,53 +1,62 @@
 # 100 recordings per voice
 
 The recording bank selects 34 search, 33 reasoning and 33 general delay utterances.
-Each is a complete, short phrase, not the beginning of a fabricated answer. The
-original nine legacy recordings must be regenerated to establish provider and voice
-provenance. Playback never switches voices or plays a prerecorded acknowledgment
-after substantive speech starts.
+Each is a complete short phrase, not the beginning of a fabricated answer. The
+nine legacy recordings must be regenerated to establish provider and voice
+provenance. Playback never switches voices or starts an acknowledgment after
+substantive speech starts.
+
+## Plan access
+
+- Free (5): Jessica, Roger, Charlie, River, Alice.
+- Plus (15): all Free voices, Jarnathan, Lauren, Sarah, Laura, George, Callum,
+  Harry, Liam, Matilda, Daniel.
+- Pro: every account voice in the verified, authorized provider catalog.
+
+Use the canonical `roger` ID for Roger (also referred to as Rodger).
+Jessica remains the default. The server enforces the authenticated tier and
+opaque catalog IDs; catalog configuration can narrow but cannot widen access.
+Plus includes Free and preserves all three original voice choices.
 
 ## Operator sequence
 
 Use a trusted checkout with Node.js and ffmpeg, the existing private
-ELEVENLABS_API_KEY and the existing reviewed KOVA_VOICE_CATALOG environment.
-Do not paste credentials into chat, commit private catalog data, or put the key in
-client configuration. Preserve the current production voice configuration until
-the replacement is verified.
+ELEVENLABS_API_KEY and reviewed KOVA_VOICE_CATALOG environment. Never paste
+credentials into chat, commit the private catalog, or put a key into client
+configuration. Preserve the current production configuration until the new
+recording bank and catalog are verified.
 
-1. Run `node scripts/voice/sync-elevenlabs-catalog.mjs` to count every voice returned
-   by the account inventory, following pagination. The three existing core
-   provider mappings must be present. Review every additional voice's name,
-   commercial-use permission, rate and suitability for the public product.
+1. Run `node scripts/voice/sync-elevenlabs-catalog.mjs` to list the public voice
+   names by tier and count all account voices, following pagination. Reviewed
+   identities take precedence. Unmapped required voices must match exactly one
+   premade provider voice; missing or ambiguous names stop the operation.
+   Review commercial-use permission, model compatibility and custom rates
+   for every additional voice before recording or exposing it publicly.
 2. In a private directory, rerun with
    `--output=/private/kova-voice-catalog.json`. The file is created exclusively
    with mode 0600. It is deployment configuration, not a repository artifact.
-3. Preview the first 300 recordings:
-   `node scripts/generate-voice-acks.mjs --catalog-file=/private/kova-voice-catalog.json --core`.
-   This is read-only and requires no synthesis calls. Inspect the character count,
-   check the account's remaining credits and approve a bounded character budget.
-4. With the reviewed maximum set in KOVA_ACK_GENERATION_MAX_CHARACTERS, repeat the
-   same command with `--generate`. The script checkpoints after each clip.
-   Each new file must decode using ffmpeg and last between 0.2 and 5 seconds.
-   Failures stop the batch; do not repeatedly retry a rejected provider request.
-5. Repeat with `--verify` instead of `--generate` to verify all 300 files,
-   hashes, selected voice fingerprints, model, text, decoded duration and
-   per-voice manifests. Browsers load only the selected voice's manifest, not
-   the full account inventory.
-6. Preview without `--core` for the remaining account voices, review their
-   separate budget, then generate and verify the full inventory. A fourth voice
-   requires 400 total files, a fifth 500, and so on. The provider inventory is a
-   snapshot; refresh and verify when the account changes.
-7. Review the audio and public manifest before committing only the intended
-   recording assets. Never commit the private catalog. Configure Azure with the
-   reviewed catalog and Jessica as the default, through its private environment
-   configuration. Deploy the matched image and catalog together only after CI,
-   full recording verification and tier acceptance. Preserve the previous
-   revision for rollback.
+3. Preview the Free bank with
+   `node scripts/generate-voice-acks.mjs --catalog-file=/private/kova-voice-catalog.json --plan=free`.
+   Preview Plus with `--plan=plus` (1500 total recordings) and Pro with
+   `--plan=pro` (100 times the full verified account count).
+   Previews make no synthesis calls. Check account credits and actual rates,
+   then approve the character budget.
+4. Generate the Free bank with the reviewed maximum in
+   KOVA_ACK_GENERATION_MAX_CHARACTERS and the same command with `--generate`.
+   The script checkpoints each completed clip. Every file must decode with
+   ffmpeg, contain non-silent audio and last 0.2 to 5 seconds.
+5. Repeat with `--verify` instead of `--generate` to check all 500 Free
+   recordings. Repeat the preview, generation and verification for Plus and
+   Pro; verified files are reused across tiers. Full Pro verification is
+   required for release. The verifier checks exact 100-file inventories,
+   duplicate audio, hashes, voice fingerprints, model, text, decoded duration
+   and matching per-voice manifests.
+6. Listen to samples from each voice and test actual conversational playback.
+   Commit only the intended audio assets and public manifests, not the private
+   catalog. Configure Azure privately using the reviewed catalog and Jessica
+   as the default. Deploy matched catalog and image together after CI, audio
+   verification and tier acceptance. Preserve the previous revision for rollback.
 
-Free selects Jessica; Plus selects Jessica, Jarnathan and Lauren; Pro selects
-every entry in the verified account catalog. The server continues to enforce
-the authenticated tier and opaque catalog IDs. The operator sync assigns the
-exact plan lists, without weakening the server's existing allowlist behavior.
-An inaccessible or unsuitable voice, catalog overflow, unavailable credits or
-failed synthesis blocks a claim of full account coverage; no voice is silently
-truncated and no paid synthesis occurs in CI.
+Inaccessible or unsuitable voices, catalog overflow, insufficient credits, and
+failed synthesis block a claim of full coverage. No voice is silently truncated,
+and no paid synthesis takes place in CI.

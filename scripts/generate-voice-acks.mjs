@@ -5,12 +5,13 @@
 // are regenerated so their provider and selected-voice identity are recorded.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { ACK_RECORDING_PLAN } from "../src/lib/voice/acknowledgments.mjs";
 import {
   readVoiceCatalog,
   TTS_MODEL_IDS,
   STREAM_TTS_MODEL_IDS,
+  VOICE_IDS_BY_PLAN,
 } from "../src/lib/voice/catalog.server.mjs";
 
 const args = process.argv.slice(2);
@@ -18,17 +19,20 @@ const voices = args.filter((arg) => arg.startsWith("--voice="));
 const limits = args.filter((arg) => arg.startsWith("--limit="));
 const catalogs = args.filter((arg) => arg.startsWith("--catalog-file="));
 const verify = args.includes("--verify");
-const core = args.includes("--core");
+const plans = args.filter((arg) => arg.startsWith("--plan="));
+const tier = plans[0]?.slice("--plan=".length);
 if (
   new Set(args).size !== args.length ||
   voices.length > 1 ||
   limits.length > 1 ||
   catalogs.length > 1 ||
-  (core && voices.length > 0) ||
+  plans.length > 1 ||
+  (plans.length > 0 && (voices.length > 0 || !["free", "plus", "pro"].includes(tier))) ||
   (verify && (args.includes("--generate") || limits.length > 0)) ||
   args.some(
     (arg) =>
-      !["--generate", "--verify", "--core"].includes(arg) &&
+      !["--generate", "--verify"].includes(arg) &&
+      !plans.includes(arg) &&
       !voices.includes(arg) &&
       !limits.includes(arg) &&
       !catalogs.includes(arg),
@@ -50,7 +54,7 @@ if (catalogs.length && !catalogPath) throw new Error("Missing private catalog pa
 const catalogJson = catalogPath ? await readFile(catalogPath, "utf8") : undefined;
 const env = (name) =>
   name === "KOVA_VOICE_CATALOG" && catalogJson !== undefined ? catalogJson : process.env[name];
-const catalog = readVoiceCatalog(env, "pro");
+const catalog = readVoiceCatalog(env, tier ?? "pro");
 if (!catalog.valid || !catalog.entries.length)
   throw new Error("Voice catalog is missing or invalid");
 const model = process.env.KOVA_ACK_TTS_MODEL ?? "eleven_flash_v2_5";
@@ -69,12 +73,15 @@ const readOptional = async (path) => {
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const previous = await readOptional(manifestPath);
 const manifest = previous ? JSON.parse(previous.toString("utf8")) : {};
-const coreIds = ["jessica", "jarnathan", "lauren"];
 const selected = catalog.entries.filter(
-  (voice) =>
-    (!selectedVoice || voice.id === selectedVoice) && (!core || coreIds.includes(voice.id)),
+  (voice) => voice.available && (!selectedVoice || voice.id === selectedVoice),
 );
-if (!selected.length || (core && selected.length !== coreIds.length))
+const required = tier === "pro" ? VOICE_IDS_BY_PLAN.plus : VOICE_IDS_BY_PLAN[tier];
+if (
+  !selected.length ||
+  (required && !required.every((id) => selected.some((voice) => voice.id === id))) ||
+  (tier === "pro" && selected.length !== catalog.entries.length)
+)
   throw new Error("Requested voice selection is missing from the configured catalog");
 if (generate || verify) {
   const decoder = spawnSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 });
@@ -104,12 +111,17 @@ function decodedDuration(bytes) {
   const duration = Math.round((result.stdout?.byteLength ?? 0) / 32);
   if (result.status !== 0 || duration < 200 || duration > 5000)
     throw new Error("Acknowledgment must decode successfully and last 0.2 to 5 seconds");
+  let peak = 0;
+  for (let offset = 0; offset + 1 < result.stdout.length; offset += 2)
+    peak = Math.max(peak, Math.abs(result.stdout.readInt16LE(offset)));
+  if (peak < 128) throw new Error("Acknowledgment audio is effectively silent");
   return duration;
 }
 const ordered = ACK_RECORDING_PLAN;
 const pending = [];
 for (const voice of selected) {
   manifest[voice.id] ??= {};
+  const seen = new Set();
   for (const entry of ordered) {
     const path = root + "/" + voice.id + "/" + entry.id + ".mp3";
     const bytes = await readOptional(path);
@@ -129,8 +141,12 @@ for (const voice of selected) {
       meta.durationMs >= 200 &&
       meta.durationMs <= 5000
     ) {
-      if (verify && decodedDuration(bytes) !== meta.durationMs)
-        throw new Error("Recorded duration does not match decoded audio");
+      if (verify) {
+        if (decodedDuration(bytes) !== meta.durationMs)
+          throw new Error("Recorded duration does not match decoded audio");
+        if (seen.has(meta.sha256)) throw new Error("Duplicate recorded audio in one voice bank");
+        seen.add(meta.sha256);
+      }
       continue;
     }
     pending.push({ voice, entry, path, voiceFingerprint });
@@ -142,7 +158,9 @@ console.log(
   JSON.stringify({
     provider: "elevenlabs",
     model,
+    plan: tier ?? "configured",
     voices: selected.length,
+    voiceNames: selected.map((voice) => voice.label),
     clipsPerVoice: ordered.length,
     targetClips: selected.length * ordered.length,
     verifiedClips: selected.length * ordered.length - pending.length,
@@ -161,7 +179,16 @@ async function writeVoiceManifest(voice) {
   await writeFile(voiceManifestPath(voice), voiceManifest(voice));
 }
 if (verify) {
+  const expected = ordered.map((entry) => entry.id + ".mp3").sort();
   for (const voice of selected) {
+    const keys = Object.keys(manifest[voice.id]).sort();
+    const names = await readdir(root + "/" + voice.id);
+    const mp3s = names.filter((name) => name.endsWith(".mp3")).sort();
+    if (
+      JSON.stringify(mp3s) !== JSON.stringify(expected) ||
+      JSON.stringify(keys.map((id) => id + ".mp3")) !== JSON.stringify(expected)
+    )
+      throw new Error("Voice bank must contain exactly the 100 planned recordings: " + voice.id);
     const recorded = await readOptional(voiceManifestPath(voice));
     if (!recorded || recorded.toString("utf8") !== voiceManifest(voice))
       throw new Error("Missing or inconsistent per-voice manifest: " + voice.id);

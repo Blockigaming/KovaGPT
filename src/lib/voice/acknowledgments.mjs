@@ -82,10 +82,9 @@ export const ACK_VARIANTS = Object.freeze({
 });
 // The 259-entry phrase bank remains available for future curation. Each voice
 // records the same balanced set of 100 complete, context-specific utterances.
+const phraseGroups = Object.values(ACK_VARIANTS);
 export const ACK_RECORDING_PLAN = Object.freeze(
-  Array.from({ length: 34 }, (_, index) =>
-    Object.values(ACK_VARIANTS).map((group) => group[index]),
-  )
+  Array.from({ length: 34 }, (_, index) => phraseGroups.map((group) => group[index]))
     .flat()
     .slice(0, 100),
 );
@@ -174,8 +173,7 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
           // Older releases have only a shared manifest for the original voices.
           legacyRequest ??= readInventory("/voice-acks/manifest.json", 2 * 1024 * 1024);
           const legacy = await legacyRequest;
-          if (legacy && Object.hasOwn(legacy, voiceId))
-            inventories.set(voiceId, legacy[voiceId]);
+          if (legacy && Object.hasOwn(legacy, voiceId)) inventories.set(voiceId, legacy[voiceId]);
         })(),
       );
     }
@@ -216,12 +214,15 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
               return null;
             const bytes = new Uint8Array(await response.arrayBuffer());
             if (!bytes.byteLength || bytes.byteLength > 256 * 1024) return null;
-            // 128 kbps MP3 is 16000 bytes per second.
-            return {
-              bytes,
-              durationMs: Math.round((bytes.byteLength / 16000) * 1000),
-              text: ACK_VARIANTS[kind][variant].text,
-            };
+            const entry = ACK_VARIANTS[kind][variant];
+            const meta = inventories.get(voiceId)?.[entry.id];
+            if (meta?.provider === "elevenlabs" && meta.bytes !== bytes.byteLength) return null;
+            // Verified recordings carry decoded duration; legacy files use 128 kbps.
+            const durationMs =
+              Number.isSafeInteger(meta?.durationMs) && meta.durationMs >= 200 && meta.durationMs <= 5000
+                ? meta.durationMs
+                : Math.round((bytes.byteLength / 16000) * 1000);
+            return { bytes, durationMs, text: entry.text };
           })
           .catch(() => null),
       );

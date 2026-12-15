@@ -457,15 +457,25 @@ test("all configured REST speech models use server-only selection; invalid model
 });
 
 test("Live Voice mints only a scoped token and reserves daily usage for Free and Plus", async () => {
-  // Plan rule: Free gets Jessica only; Plus gets Jarnathan, Jessica and Lauren; Pro gets all.
+  // Plan rule: five Free voices, fifteen Plus voices and every Pro voice.
   const catalog = [
-    "jarnathan",
     "jessica",
+    "roger",
+    "charlie",
+    "river",
+    "alice",
+    "jarnathan",
     "lauren",
+    "sarah",
+    "laura",
+    "george",
+    "callum",
+    "harry",
+    "liam",
+    "matilda",
+    "daniel",
     "voice-3",
     "voice-4",
-    "voice-5",
-    "voice-6",
   ].map((id, index) => ({
     id,
     label: `Voice ${index}`,
@@ -478,9 +488,9 @@ test("Live Voice mints only a scoped token and reserves daily usage for Free and
     KOVA_VOICE_CATALOG: JSON.stringify(catalog),
   };
   for (const [tier, count, dailyLimit] of [
-    ["free", 1, 1],
-    ["plus", 3, 3],
-    ["pro", 7, 3],
+    ["free", 5, 1],
+    ["plus", 15, 3],
+    ["pro", 17, 3],
   ]) {
     const calls = [];
     const getEnv = (key) => flags[key];

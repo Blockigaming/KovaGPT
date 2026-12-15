@@ -25,7 +25,7 @@ the existing `live-reply` path are unchanged and remain the fallback.
 | Usage accounting                      | Plan daily voice quota (`enforceQuota(..., "voice", ...)`) and the three paid-provider rate buckets are charged **once per reply**, even when segments arrive in parallel (per-turn admission ledger). A different reply is a new charge. A denied reply stays denied.                                                                                                                                    |
 | Abuse limits                          | Max 48 segments, 1000 characters per segment, 4000 per reply; replaying a segment index is 409; ledger is bounded and expires after 10 minutes.                                                                                                                                                                                                                                                           |
 | Model and effort                      | Nothing in this path chooses or lowers the chat model or reasoning effort. Client hints (`search`, `reasoning`) only select which acknowledgment may play.                                                                                                                                                                                                                                                |
-| Plan entitlements and voice selection | Unchanged (Free: Jessica; Plus: three voices; Pro: all; changed only in Settings).                                                                                                                                                                                                                                                                                                                        |
+| Plan entitlements and voice selection | Free: five voices; Plus: fifteen; Pro: all verified account voices.                                                                                                                                                                                                                                                                                                                                       |
 
 Multi-replica note: the ledger is per instance. A reply whose segments hit two replicas can be charged
 twice (conservative, never free). Sticky sessions or a shared ledger would remove this; not needed for
@@ -53,9 +53,9 @@ Each segment is sent with the previous segment as `previous_text` so intonation 
 
 ## Acknowledgments
 
-The catalog contains 259 distinct phrases per configured voice: 86 search, 85 reasoning and 88
-general delay acknowledgments. This includes "Let me look more into that." The additional 200 transitions are complete delay utterances, so an unfinished connective cannot
-be joined to an unrelated answer. Search clips require an actual running search/source activity.
+The phrase library contains 259 candidates; the recording bank selects 100 per voice:
+34 search, 33 reasoning and 33 general delay acknowledgments. All selected transitions
+are complete delay utterances, so an unfinished connective cannot be joined to an unrelated answer. Search clips require an actual running search/source activity.
 Source attribution such as “According to [source]” is generated within the signed answer using
 the evidence available to the model, not spliced into it. When a prerecorded clip actually begins
 playing, its exact text is recorded in the Voice session transcript and the corresponding saved
@@ -64,7 +64,7 @@ read-aloud authorization and future model context. Missing or unplayed clips are
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. With the current three voices, the full catalog requires 777 recordings.
+when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. The full bank requires 500 recordings for Free, 1500 for Plus, and 100 per Pro voice. See the [recording-bank operator sequence](recording-bank.md).
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.

@@ -5,6 +5,7 @@ import {
   createAcknowledgmentPolicy,
   ackClipUrl,
   ACK_VARIANTS,
+  ACK_RECORDING_PLAN,
   classifyVoiceDelay,
 } from "../../src/lib/voice/acknowledgments.mjs";
 import {
@@ -440,9 +441,16 @@ test("all nine acknowledgment clips exist at the exact URLs the client requests 
         bytes.byteLength > 4000 && bytes.byteLength < 256 * 1024,
         `${file} size is bounded`,
       );
-      assert.ok(bytes.byteLength / 16000 < 4, `${file} is a short clip`);
+      const meta = manifest[voice][ACK_KINDS[kind].id];
+      assert.ok(
+        meta?.provider === "elevenlabs" ? meta.durationMs <= 5000 : bytes.byteLength / 16000 < 4,
+        `${file} is a short clip`,
+      );
     }
-  assert.deepEqual(Object.keys(manifest).filter((id) => voices.includes(id)).sort(), voices);
+  const core = Object.keys(manifest)
+    .filter((id) => voices.includes(id))
+    .sort();
+  assert.deepEqual(core, voices);
 });
 
 test("listening resumes after a spoken reply, speaking over Kova interrupts, and the glow animates in every phase", () => {
@@ -600,8 +608,7 @@ test("older shared manifests remain usable when a per-voice manifest is missing"
     useManifest: true,
     fetchImpl: async (url) => {
       urls.push(url);
-      if (url === "/voice-acks/jessica/manifest.json")
-        return new Response(null, { status: 404 });
+      if (url === "/voice-acks/jessica/manifest.json") return new Response(null, { status: 404 });
       if (url === "/voice-acks/manifest.json")
         return Response.json({
           jessica: {
@@ -621,6 +628,47 @@ test("older shared manifests remain usable when a per-voice manifest is missing"
   await cache.get("jessica", "search");
   assert.equal((await cache.get("jessica", "search")).text, alternative.text);
   assert.ok(urls.includes("/voice-acks/manifest.json"));
+});
+
+test("every planned recording rotates within its selected voice and reason category", async () => {
+  const clips = Object.fromEntries(
+    ACK_RECORDING_PLAN.map((entry) => [
+      entry.id,
+      {
+        provider: "elevenlabs",
+        text: entry.text,
+        bytes: 16000,
+        durationMs: 1020,
+        sha256: "a".repeat(64),
+        voiceFingerprint: "b".repeat(64),
+      },
+    ]),
+  );
+  const urls = [];
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.endsWith("/manifest.json")) return Response.json({ voiceId: "roger", clips });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("roger");
+  const heard = new Set();
+  for (const kind of Object.keys(ACK_KINDS)) {
+    const expected = ACK_VARIANTS[kind].filter((entry) => Object.hasOwn(clips, entry.id));
+    const actual = [];
+    for (const _entry of expected) actual.push((await cache.get("roger", kind)).text);
+    assert.deepEqual(
+      actual,
+      expected.map((entry) => entry.text),
+    );
+    for (const text of actual) heard.add(text);
+    assert.equal((await cache.get("roger", kind)).text, expected[0].text);
+  }
+  assert.equal(heard.size, 100);
+  assert.equal(urls.filter((url) => url.endsWith(".mp3")).length, 100);
+  assert.ok(urls.every((url) => url.startsWith("/voice-acks/roger/")));
 });
 
 test("a delayed TTS response can receive one acknowledgment after signed text arrives", async () => {

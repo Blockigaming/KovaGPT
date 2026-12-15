@@ -20,6 +20,12 @@ console.log(
     free: entries.filter((v) => v.allowedPlans.includes("free")).length,
     plus: entries.filter((v) => v.allowedPlans.includes("plus")).length,
     pro: entries.filter((v) => v.allowedPlans.includes("pro")).length,
+    voiceNamesByTier: Object.fromEntries(
+      ["free", "plus", "pro"].map((tier) => [
+        tier,
+        entries.filter((voice) => voice.allowedPlans.includes(tier)).map((voice) => voice.label),
+      ]),
+    ),
     targetRecordings: entries.length * 100,
     privateCatalogWritten: Boolean(output),
   }),

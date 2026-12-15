@@ -46,7 +46,9 @@ test("the full recording bank is exactly 100 distinct contextual phrases per voi
   assert.equal(new Set(ACK_RECORDING_PLAN.map((entry) => entry.text)).size, 100);
   const selected = new Set(ACK_RECORDING_PLAN.map((entry) => entry.id));
   assert.deepEqual(
-    Object.values(ACK_VARIANTS).map((group) => group.filter((entry) => selected.has(entry.id)).length),
+    Object.values(ACK_VARIANTS).map(
+      (group) => group.filter((entry) => selected.has(entry.id)).length,
+    ),
     [34, 33, 33],
   );
   const result = preview("--voice=jessica");
@@ -63,8 +65,12 @@ test("invalid batch limits and unknown voices fail closed before provider access
     ["--limit=1001"],
     ["--limit=1.5"],
     ["--voice=missing"],
-    ["--core", "--voice=jessica"],
-    ["--core"],
+    ["--plan=free", "--voice=jessica"],
+    ["--plan=free"],
+    ["--plan=plus"],
+    ["--plan=pro"],
+    ["--plan=invalid"],
+    ["--plan=plus", "--plan=pro"],
     ["--verify", "--generate"],
     ["--catalog-file="],
     ["--voice=jessica", "--voice=jessica"],

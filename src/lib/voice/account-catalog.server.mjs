@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto";
-import { readVoiceCatalog } from "./catalog.server.mjs";
+import { readVoiceCatalog, VOICE_IDS_BY_PLAN } from "./catalog.server.mjs";
 
 const CORE = ["jessica", "jarnathan", "lauren"];
+const REQUIRED = VOICE_IDS_BY_PLAN.plus;
+const FREE = VOICE_IDS_BY_PLAN.free;
+const normalize = (value) => {
+  const name = value.trim().toLowerCase();
+  return name === "rodger" ? "roger" : name;
+};
+const labelFor = (id) => id[0].toUpperCase() + id.slice(1);
 const PROVIDER_ID = /^[a-zA-Z0-9_-]{1,128}$/u;
 
-// Preserve reviewed core mappings, never guess identity from provider names.
+// Preserve reviewed voice identities. For a new named selection, require one
+// unambiguous premade account voice with the exact name (or descriptive suffix).
 // Account inventory is fetched only by an explicit operator action.
 export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
   const key = env("ELEVENLABS_API_KEY");
@@ -53,19 +61,37 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     tokens.add(next);
   }
 
-  for (const id of CORE) {
-    const entry = existing.entries.find((voice) => voice.id === id);
-    if (!found.has(entry.providerVoiceId)) throw new Error("Core voice missing from account: " + id);
+  const namedByProvider = new Map();
+  for (const id of REQUIRED) {
+    const reviewed = existing.entries.filter((voice) => normalize(voice.id) === id);
+    if (reviewed.length > 1) throw new Error("Ambiguous reviewed voice: " + id);
+    let providerVoiceId = reviewed[0]?.providerVoiceId;
+    if (providerVoiceId) {
+      if (!found.has(providerVoiceId)) throw new Error("Reviewed voice missing from account: " + id);
+    } else {
+      const matches = [...found.values()].filter(
+        (voice) => voice.category === "premade" && normalize(voice.name.split(" - ")[0]) === id,
+      );
+      if (matches.length !== 1) throw new Error("Missing or ambiguous named account voice: " + id);
+      providerVoiceId = matches[0].voice_id;
+    }
+    if (namedByProvider.has(providerVoiceId)) throw new Error("Named voice identity collision");
+    namedByProvider.set(providerVoiceId, id);
   }
+
   const entries = Array.from(found, ([providerVoiceId, voice]) => {
     const old = byProvider.get(providerVoiceId);
-    const id =
-      old?.id ?? "el-" + createHash("sha256").update(providerVoiceId).digest("hex").slice(0, 32);
-    const allowedPlans =
-      id === "jessica" ? ["free", "plus", "pro"] : CORE.includes(id) ? ["plus", "pro"] : ["pro"];
+    const named = namedByProvider.get(providerVoiceId);
+    const fallbackId = "el-" + createHash("sha256").update(providerVoiceId).digest("hex").slice(0, 32);
+    const id = named ?? old?.id ?? fallbackId;
+    const allowedPlans = FREE.includes(id)
+      ? ["free", "plus", "pro"]
+      : REQUIRED.includes(id)
+        ? ["plus", "pro"]
+        : ["pro"];
     return {
       id,
-      label: old?.label ?? voice.name.trim().slice(0, 80),
+      label: named ? labelFor(named) : (old?.label ?? voice.name.trim().slice(0, 80)),
       providerVoiceId,
       modelId: old?.modelId ?? "eleven_multilingual_v2",
       allowedPlans,
@@ -73,7 +99,7 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
     };
   });
   entries.sort((a, b) => {
-    const rank = (id) => (CORE.includes(id) ? CORE.indexOf(id) : CORE.length);
+    const rank = (id) => (REQUIRED.includes(id) ? REQUIRED.indexOf(id) : REQUIRED.length);
     return rank(a.id) - rank(b.id) || a.id.localeCompare(b.id);
   });
   const serialized = JSON.stringify(entries);
@@ -85,5 +111,13 @@ export async function syncAccountVoiceCatalog(env, fetchImpl = fetch) {
         : env(name);
   if (!readVoiceCatalog(configured, "pro").valid)
     throw new Error("Account inventory exceeds catalog bounds or contains invalid metadata");
+  for (const [tier, count] of [
+    ["free", FREE.length],
+    ["plus", REQUIRED.length],
+    ["pro", found.size],
+  ]) {
+    const available = readVoiceCatalog(configured, tier).entries.filter((voice) => voice.available);
+    if (available.length !== count) throw new Error("Account voice tier coverage is incomplete");
+  }
   return entries;
 }
