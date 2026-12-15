@@ -9,6 +9,8 @@ const routes = {
   files: await readFile("src/routes/files.tsx", "utf8"),
   memory: await readFile("src/routes/memory.tsx", "utf8"),
 };
+const memoryLayout = await readFile("src/components/MemoryPageLayout.tsx", "utf8");
+const destinationLoading = await readFile("src/components/DestinationLoading.tsx", "utf8");
 const projectSyntax = ts.createSourceFile(
   "projects.$projectId.tsx",
   routes.project,
@@ -28,12 +30,14 @@ const nodesWithin = (root) => {
 
 test("workspace routes provide the shell skip-link target in every render branch", () => {
   for (const [name, source] of Object.entries(routes)) {
-    assert.match(source, /<main[\s\S]{0,180}id="main-content"/, `${name} needs a main target`);
+    assert.match(name === "memory" ? memoryLayout : source, /<main[\s\S]{0,180}id="main-content"/, `${name} needs a main target`);
   }
 
   assert.match(routes.projects, /aria-busy=\{isLoading \|\| undefined\}/);
-  assert.match(routes.projects, /id="projects-loading-title"/);
-  assert.match(routes.project, /id="project-loading-title"/);
+  assert.match(routes.projects, /<ProjectDirectoryLoadingRows view=\{view\}/);
+  assert.match(destinationLoading, /id="projects-loading-title"/);
+  assert.match(routes.project, /<ProjectWorkspaceLoading/);
+  assert.match(destinationLoading, /export function ProjectWorkspaceLoading/);
 });
 
 test("project and collection loaders reject stale principal responses and expose retries", () => {
@@ -43,22 +47,28 @@ test("project and collection loaders reject stale principal responses and expose
   assert.match(routes.project, /Project could not be opened/);
   assert.doesNotMatch(routes.project, /if \(loading \|\| !project\)/);
 
-  for (const source of [routes.files, routes.memory]) {
+  for (const source of [routes.files]) {
     assert.match(source, /let active = true/);
     assert.match(source, /active = false/);
     assert.match(source, /resolvedUserKey/);
     assert.match(source, />\s*Try again\s*</);
   }
+  assert.match(routes.memory, /key=\{user.id\} ownerId=\{user.id\}/);
+  assert.match(routes.memory, /ticket !== generation.current/);
+  assert.match(routes.memory, /mounted.current = false/);
+  assert.match(routes.memory, />Try again<\/Button>/);
 });
 
 test("workspace route error panels never expose raw backend messages", () => {
   for (const routeName of ["files", "memory", "projects", "project"]) {
     const source = routes[routeName];
     assert.doesNotMatch(source, /description=\{loadError\}/, routeName);
-    if (routeName !== "project")
+    if (routeName !== "project" && routeName !== "memory")
       assert.doesNotMatch(source, />\s*\{(?:error|loadError)(?:\s*\?\?[^}]*)?\}\s*</, routeName);
   }
 
+  assert.match(routes.memory, /setLoadError\("Memory could not be loaded\. Try again\."\)/);
+  assert.match(routes.memory, /Your draft is still here/);
   // These tabs now render literal recovery messages. Keep the existing guards
   // elsewhere; this check does not attempt whole-file backend-error taint analysis.
   const tabs = projectSyntax.statements.filter(
@@ -102,10 +112,10 @@ test("file sizes and memory identities preserve their edge-case invariants", () 
   assert.match(routes.files, /if \(n === 0\) return "0 B"/);
   assert.match(routes.files, /if \(n === null\) return "Size unavailable"/);
 
-  assert.match(routes.memory, /function memoryRecordKey/);
-  assert.match(routes.memory, /memoryRecordKey\(value\) === memoryRecordKey\(item\)/);
-  assert.match(routes.memory, /memoryRecordKey\(duplicate\) === memoryRecordKey\(item\)/);
-  assert.match(routes.memory, /editing === memoryRecordKey\(item\)/);
+  assert.match(routes.memory, /account-memory-summary/);
+  assert.match(routes.memory, /base\.version/);
+  assert.match(routes.memory, /draftRef\.current/);
+  assert.doesNotMatch(routes.memory, /memoryRecordKey|Search memories/);
 });
 
 test("signed-out workspace states offer real authentication and hide data-only controls", () => {
@@ -114,5 +124,5 @@ test("signed-out workspace states offer real authentication and hide data-only c
   }
 
   assert.match(routes.files, /!isSignedIn \? \(/);
-  assert.match(routes.memory, /isSignedIn && !isLoading && !error/);
+  assert.match(routes.memory, /isSignedIn && user\?\.id/);
 });
