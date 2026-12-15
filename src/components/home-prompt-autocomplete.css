@@ -34,6 +34,16 @@
   }
 }
 
-.kova-empty-chat-content:has(> .kova-home-autocomplete) > .kova-desktop-recent-work {
-  display: none;
+.kova-home-autocomplete-empty {
+  min-height: 42px;
+  padding: 10px 16px;
+  color: var(--muted-foreground);
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  /* The draft, not the availability of a match or the lazy portal, owns this
+     state. Never bring recent work back while the user is still typing. */
+  .kova-empty-chat-content:has(.spec400-composer[data-has-text="true"])
+    > .kova-desktop-recent-work {
+    display: none;
+  }
 }

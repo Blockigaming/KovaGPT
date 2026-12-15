@@ -345,9 +345,19 @@ test("the schema instruction stays in final API content across isolated workflow
   const normalized = ts
     .createPrinter({ removeComments: true })
     .printNode(ts.EmitHint.Expression, planner, source);
+  // Final responses and isolated workflow planning must both disclose missing
+  // live evidence rather than treating untrusted search results as ground truth.
+  for (const prompt of [systemContent.getText(source), normalized]) {
+    assert.match(prompt, /web search block as evidence, check corroboration and dates/);
+    assert.match(
+      prompt,
+      /If live evidence is missing, stale or unavailable, disclose that limitation/,
+    );
+    assert.doesNotMatch(prompt, /Never punt with|web search block as ground truth/);
+  }
   assert.equal(
     createHash("sha256").update(normalized).digest("hex"),
-    "672ea45e0cf4777defe0d67f6abafe36a597b823a498469c13bceb05c33bff1b",
+    "a7463adc934ab105c0528545e72a5b67a9400576a1de21493197c06f01745470",
   );
   assert.equal(
     declaration("workingMessages").initializer.getText(source),

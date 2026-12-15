@@ -1,7 +1,7 @@
 export const HOSTED_MODEL_MAP: Readonly<Record<string, string>>;
 export type FreeChatMode = "instant" | "thinking";
 export const FREE_CHAT_MODELS: Readonly<
-  Record<FreeChatMode, Readonly<{ foundation: string; label: string; effort: "low" | "medium" }>>
+  Record<FreeChatMode, Readonly<{ foundation: string; label: string; effort: "none" | "low" }>>
 >;
 export function isKovaHostedModelId(value: unknown): value is string;
 export function prepareKovaHostedRequest(

@@ -195,12 +195,25 @@ test("phone navigation keeps a direct Chat link and access to hidden workspace s
     railShortcuts: ["library", "projects"],
     path: "/library",
   });
-  assert.deepEqual(
-    controls(f.tree)
-      .filter(({ type }) => type === "Link")
-      .map(({ props }) => props.to),
-    ["/", "/library", "/projects", "/apps"],
+  const destinations = all(f.tree).find(
+    ({ props }) => props.className === "kova-sidebar-destinations",
   );
+  const more = all(f.tree).find(({ type }) => type === "details");
+  const links = (tree) =>
+    controls(tree)
+      .filter(({ type }) => type === "Link")
+      .map(({ props }) => props.to);
+  assert.deepEqual(links(destinations), ["/", "/library", "/projects"]);
+  assert.deepEqual(links(more), [
+    "/scheduled-tasks",
+    "/apps",
+    "/memory",
+    "/settings/general",
+    "/notifications",
+  ]);
+  assert.equal(more.props.open, undefined);
+  const paths = links(f.tree);
+  assert.equal(new Set(paths).size, paths.length, "each destination appears only once");
 });
 
 test("More never displays Work, including on the direct Work route", () => {

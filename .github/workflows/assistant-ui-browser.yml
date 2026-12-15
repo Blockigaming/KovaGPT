@@ -17,6 +17,9 @@ on:
       - tests/e2e/chatgpt-shell-parity.spec.ts
       - tests/e2e/composer-actual-app.spec.ts
       - tests/e2e/chat-image-actions.spec.ts
+      - tests/e2e/chat-controls-owner-review.spec.ts
+      - tests/e2e/requested-account-chat.spec.ts
+      - tests/e2e/settings-sidebar-polish.spec.ts
       - tests/e2e/api-tools-access.spec.ts
       - tests/e2e/connectors-tasks-settings.spec.ts
       - tests/e2e/dialog-positioning-regressions.spec.ts
@@ -60,6 +63,8 @@ on:
       - package-lock.json
       - tsconfig.json
       - vite.config.ts
+      - scripts/ci/assert-playwright-native-runtime.mjs
+      - scripts/ci/install-playwright-browsers.sh
   workflow_dispatch:
 
 permissions:
@@ -252,15 +257,14 @@ jobs:
     name: Assistant quality (${{ matrix.project }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    # Avoid the unbounded job-container download before the first step.
+    # Keep the exact Chromium revision and all existing visual assertions.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         project: [desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700]
     env:
-      HOME: /root
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
     steps:
@@ -282,9 +286,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The Azure mirror stalled two runners before browser tests could run.
-          # Keep Ubuntu's signed archives and every browser/check unchanged.
           bash scripts/ci/install-playwright-browsers.sh chromium
+          node scripts/ci/assert-playwright-native-runtime.mjs chromium
       - name: Select existing strict quality tests and isolated preview
         run: |
           mkdir -p test-results/assistant-quality
@@ -367,23 +370,23 @@ jobs:
           - id: desktop-1280
             project: desktop-1280x800
             specs: >-
-              auth-entry-and-dialog chatgpt-shell-parity composer-actual-app core-app-review recovery-shell rounded-actual-app settings-theme-transition work-browser-takeover chat-image-actions
+              auth-entry-and-dialog chatgpt-shell-parity composer-actual-app core-app-review recovery-shell rounded-actual-app settings-theme-transition work-browser-takeover chat-image-actions requested-account-chat settings-sidebar-polish
           - id: desktop-1440
             project: desktop-1440x900
             specs: >-
-              auth-entry-and-dialog chatgpt-shell-parity composer-actual-app core-app-review recovery-shell rounded-actual-app settings-theme-transition work-browser-takeover chat-image-actions
+              auth-entry-and-dialog chatgpt-shell-parity composer-actual-app core-app-review recovery-shell rounded-actual-app settings-theme-transition work-browser-takeover chat-image-actions requested-account-chat settings-sidebar-polish
           - id: tablet-768
             project: tablet-768x1024
-            specs: mobile-quality chat-image-actions
+            specs: mobile-quality chat-image-actions requested-account-chat chat-controls-owner-review
           - id: landscape-844
             project: phone-landscape-844x390
-            specs: workspace-select-controls composer-actual-app core-app-review chat-image-actions
+            specs: workspace-select-controls composer-actual-app core-app-review chat-image-actions requested-account-chat
           - id: phone-375
             project: phone-375x812
-            specs: work-model-controls chat-image-actions
+            specs: work-model-controls chat-image-actions requested-account-chat
           - id: phone-390
             project: phone-390x844
-            specs: production-audit chat-image-actions
+            specs: production-audit chat-image-actions requested-account-chat
     env:
       HOME: /root
       AI_GENERATION_ENABLED: "false"
@@ -432,17 +435,19 @@ jobs:
             "settings-theme-transition",
             "work-browser-takeover",
             "chat-image-actions",
+            "requested-account-chat",
+            "settings-sidebar-polish",
           ]);
           const selections = new Map([
             ["desktop-1280x800", desktopSpecs],
             ["desktop-1440x900", desktopSpecs],
-            ["tablet-768x1024", new Set(["mobile-quality", "chat-image-actions"])],
+            ["tablet-768x1024", new Set(["mobile-quality", "chat-image-actions", "requested-account-chat", "chat-controls-owner-review"])],
             [
               "phone-landscape-844x390",
-              new Set(["workspace-select-controls", "composer-actual-app", "core-app-review", "chat-image-actions"]),
+              new Set(["workspace-select-controls", "composer-actual-app", "core-app-review", "chat-image-actions", "requested-account-chat"]),
             ],
-            ["phone-375x812", new Set(["work-model-controls", "chat-image-actions"])],
-            ["phone-390x844", new Set(["production-audit", "chat-image-actions"])],
+            ["phone-375x812", new Set(["work-model-controls", "chat-image-actions", "requested-account-chat"])],
+            ["phone-390x844", new Set(["production-audit", "chat-image-actions", "requested-account-chat"])],
           ]);
           const spec = process.env.KOVA_EARLY_UI_SPEC ?? "";
           const project = process.env.KOVA_EARLY_UI_PROJECT ?? "";
@@ -458,6 +463,10 @@ jobs:
             ...core,
             testDir: path.join(root, "tests/e2e"),
             testMatch: `${spec}.spec.ts`,
+            // The account spec also contains the complete public catalog sweep;
+            // keep that coverage in the full matrix and run its Activity/Share
+            // regression here as an additional early check on every selected viewport.
+            ...(spec === "requested-account-chat" ? { grep: /requested: Share confirms/ } : {}),
             outputDir: path.join(output, project, spec, "results"),
             reporter: [["list"], ["json", { outputFile: path.join(output, project, `${spec}.json`) }]],
             webServer: { ...actualApp.webServer, cwd: root },

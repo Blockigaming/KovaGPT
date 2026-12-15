@@ -75,10 +75,19 @@ function fixture({
     createdAt: "2026-01-01T00:00:00.000Z",
     durable: true,
   };
+  // useChatBranches preserves the original row when it creates another branch.
+  const original = {
+    ...target,
+    id: "branch-a",
+    conversationId: chatId,
+    active: true,
+    label: "Original",
+    branchFromMessageIndex: null,
+  };
   const branched = { ...active, id: "chat-new", title: "New branch" };
   const branchState = {
-    branches: [target],
-    activeBranch: null,
+    branches: [original, target],
+    activeBranch: original,
     loading: false,
     error: null,
     activate(id) {

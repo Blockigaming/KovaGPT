@@ -6,6 +6,50 @@ and native task notifications together. It is source code for a release candidat
 represent an App Store submission, an enrolled developer account, or a production
 deployment.
 
+## Run before Apple enrollment
+
+Use the existing `ios/KovaChat.xcodeproj` and its `KovaChat` scheme. The app opens
+the existing KovaGPT deployment and uses its account, chat, and authentication
+services. An empty Debug staging setting and every Release build use
+`https://kovagpt.com`; the approved Debug staging option is described below.
+
+The available pre-enrollment path is an unsigned iPhone or iPad simulator build
+on a Mac with Xcode and an installed iOS simulator runtime. Apple provides
+[Xcode and simulators without a paid membership](https://developer.apple.com/documentation/safari-developer-tools/installing-xcode-and-simulators).
+Run these commands from the repository root:
+
+```sh
+KOVA_IOS_BUILD_DIR="$(mktemp -d -t kova-ios.XXXXXX)"
+xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat \
+  -configuration Debug -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$KOVA_IOS_BUILD_DIR" CODE_SIGNING_ALLOWED=NO build
+xcrun simctl list devices available
+```
+
+Choose an available iPhone or iPad simulator UUID from that list, then install
+and launch the compiled app:
+
+```sh
+KOVA_SIMULATOR_ID="<available simulator UUID>"
+xcrun simctl bootstatus "$KOVA_SIMULATOR_ID" -b
+xcrun simctl install "$KOVA_SIMULATOR_ID" \
+  "$KOVA_IOS_BUILD_DIR/Build/Products/Debug-iphonesimulator/KovaChat.app"
+xcrun simctl launch "$KOVA_SIMULATOR_ID" com.kovagpt.chat
+```
+
+This is the app's real web-backed interface inside its native shell. Simulator
+startup still needs acceptance of navigation, sign-in, chat, voice, and layout
+against the selected server. It does not establish real-device microphone,
+Bluetooth, push, Apple login, or purchase behavior. An unsigned device build
+only proves compilation; it is not an installable signed iPhone release.
+
+Apple also supports limited personal-device testing with a
+[free Personal Team in Xcode](https://developer.apple.com/help/account/basics/about-your-developer-account/).
+That path has not been validated for this app's Apple sign-in and APNs
+entitlements. Preserve the app identity and capabilities while preparing the
+signed-device acceptance described below.
+[TestFlight and App Store distribution require Apple Developer Program membership](https://developer.apple.com/documentation/xcode/distribution).
+
 ## What the app now connects
 
 | Feature                 | App behavior                                                                                               | Server authority                                                                                                                                          |
@@ -121,12 +165,22 @@ selected HTTPS origin. An invalid nonempty setting trusts no site and shows the
 normal loading failure screen. An empty setting uses production.
 
 The Release configuration always uses `https://kovagpt.com` and ignores the
-staging setting. Staging does not change the bundle identity `com.kovagpt.chat`,
-so a properly signed Debug build can use that app's real App Store Sandbox
-products. Configure the staging server for Sandbox verification and development
-APNs separately; this build setting does not install server keys, deploy the
-backend, or grant a paid entitlement. Sandbox transactions cannot grant a paid
-production plan.
+staging setting. Staging preserves the bundle identity `com.kovagpt.chat` and
+the existing Apple sign-in and APNs entitlements. Changing the host does not
+enable TestFlight or Sandbox purchase acceptance.
+
+End-to-end TestFlight/Sandbox purchase acceptance is not implemented or
+configured for this candidate. The verifier recognizes guarded Sandbox
+transactions, but the current `billing_user_plan_tier` resolver only accepts
+`Production` subscriptions, including when the server runs in staging. Keep
+`KOVA_APP_STORE_ENABLED=false` for the first owner beta until isolated Sandbox
+support is implemented, configured, and independently verified. Sandbox
+transactions must never grant paid production plans. See the
+[verification guards](../src/lib/apple-store-verification.server.mjs) and
+[billing resolver](../supabase/migrations/20261211190000_kova_apple_store_subscriptions.sql).
+
+Development APNs setup is separate. The staging build setting does not install
+server keys, deploy the backend, or grant a paid entitlement.
 
 Google and GitHub native sign-in use a system `ASWebAuthenticationSession` with
 an isolated browser PKCE attempt. The native bridge pins the existing production

@@ -90,6 +90,20 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   await expect(page.locator(".kova-response-emphasis")).toHaveCSS("color", "rgb(124, 196, 255)");
 
   const sidebar = await revealSidebar(page);
+  const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  const title = header.locator(".spec400-chat-title");
+  await expect(title).toBeVisible();
+  for (const control of [search, collapse]) {
+    await expect(control).toBeVisible();
+    await expect
+      .poll(async () => {
+        const titleBox = (await title.boundingBox())!;
+        const controlBox = (await control.boundingBox())!;
+        return Math.abs(titleBox.y + titleBox.height / 2 - (controlBox.y + controlBox.height / 2));
+      })
+      .toBeLessThanOrEqual(1);
+  }
   await sidebar.getByRole("button", { name: "New chat", exact: true }).click();
   const canvas = await page
     .locator(".kova-chat-main")
@@ -100,4 +114,20 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   await expect(
     page.getByRole("region", { name: "Continue working" }).getByRole("button").first(),
   ).toHaveCSS("background-color", canvas);
+
+  const recent = page.getByRole("region", { name: "Continue working" });
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  const suggestions = page.getByRole("list", { name: "Prompt suggestions" });
+  await input.fill("How to");
+  await expect(suggestions.getByRole("button").first()).toBeVisible();
+  await expect(recent).toBeHidden();
+  await input.fill("A deliberately unmatched continuation that is still being typed");
+  await expect(suggestions).toBeVisible();
+  await expect(recent).toBeHidden();
+  await input.fill("An unfinished sentence ".repeat(12));
+  await expect(suggestions).toBeVisible();
+  await expect(recent).toBeHidden();
+  await input.fill("");
+  await expect(suggestions).toBeHidden();
+  await expect(recent).toBeVisible();
 });

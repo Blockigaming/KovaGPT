@@ -46,7 +46,7 @@ test("approved model mapping and trusted Kova identity on every native Responses
     assert.equal(body.model, foundation);
     assert.match(body.instructions, /Introduce yourself using your Kova product name/);
     assert(body.instructions.includes(foundation));
-    assert.match(body.instructions, /Never claim that Kova trained/);
+    assert.match(body.instructions, /Never claim unverified Kova training or fine-tuning/);
     assert.equal(
       body.reasoning.effort,
       ["kova-xenon-5", "kova-xenon-6.1"].includes(model) ? "low" : "none",

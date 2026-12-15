@@ -14,6 +14,10 @@ test("browser CI uses the Node preview without changing the production preset", 
     workflow.indexOf("  verify:"),
     workflow.indexOf("\n  public-surface:"),
   );
+  const publicJob = workflow.slice(
+    workflow.indexOf("\n  public-surface:"),
+    workflow.indexOf("\n  browser:"),
+  );
   const browserJob = workflow.slice(
     workflow.indexOf("\n  browser:"),
     workflow.indexOf("\n  release-e2e:"),
@@ -65,6 +69,17 @@ test("browser CI uses the Node preview without changing the production preset", 
     /run: npm run test:e2e -- \$\{\{ matrix\.projects \}\} --shard=\$\{\{ matrix\.shard \}\} --workers=2/,
   );
   assert.match(jobEnvironment(releaseE2eJob), /^      KOVA_BROWSER_PREVIEW: "node"$/m);
+  // Compilation is not server startup. Do not spend Playwright's readiness
+  // deadline building the candidate again inside its webServer command.
+  assert.match(releaseE2eJob, /- name: Browser preview build\s+run: npm run build/);
+  assert.match(
+    releaseE2eJob,
+    /- name: Release browser tests\s+env:\s+PLAYWRIGHT_PREBUILT: "1"\s+run: npm run test:e2e/,
+  );
+  assert.ok(
+    releaseE2eJob.indexOf("- name: Browser preview build") <
+      releaseE2eJob.indexOf("- name: Release browser tests"),
+  );
   assert.match(
     releaseE2eJob,
     /if: always\(\) && needs\.verify\.result == 'success' && needs\.verify\.outputs\.run_ci == 'true' && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)/,
@@ -73,6 +88,18 @@ test("browser CI uses the Node preview without changing the production preset", 
     releaseE2eJob,
     /run: npm run test:e2e -- --shard=\$\{\{ matrix\.shard \}\}\/8 --reporter=list,blob --workers=2/,
   );
+  // The runner's container setup can take over half an hour. Keep the
+  // original execution budgets independent of the job-level setup allowance.
+  assert.match(verifyJob, /^    timeout-minutes: 95$/m);
+  assert.match(publicJob, /^    timeout-minutes: 90$/m);
+  assert.match(publicJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 45/);
+  assert.match(releaseE2eJob, /^    timeout-minutes: 105$/m);
+  assert.match(releaseE2eJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 60/);
+  assert.match(releaseE2eJob, /shard: \[1, 2, 3, 4, 5, 6, 7, 8\]/);
+  for (const job of [publicJob, browserJob, releaseE2eJob]) {
+    assert.match(job, /run: npm run build\n        timeout-minutes: 10/);
+    assert.doesNotMatch(job, /continue-on-error|--retries|--grep-invert/);
+  }
   // GitHub's container checkout path can differ from github.workspace.
   // The fixture must explicitly trust only the actual candidate checkout.
   assert.ok(
