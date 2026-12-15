@@ -280,26 +280,21 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     }
   }
 
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
+  .kova-composer-full-menu .kova-composer-quick-menu > .kova-composer-action {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     column-gap: 8px;
     row-gap: 1px;
 
-    & > svg {
+    & > :first-child {
       grid-row: span 2;
     }
 
     & > small {
+      display: block;
       grid-column: 2;
+      white-space: normal;
+      text-align: start;
     }
   }
 
