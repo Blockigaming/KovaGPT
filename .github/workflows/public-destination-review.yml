@@ -7,6 +7,12 @@ on:
       - "src/components/PublicFooter.tsx"
       - "src/lib/public-content.ts"
       - "src/lib/public-website-footer.mjs"
+      - "src/lib/public-model-launch.*"
+      - "src/lib/principal-browser-storage.mjs"
+      - "src/lib/oauth-session.ts"
+      - "src/lib/kova-auth-http.server.ts"
+      - "src/components/auth/AuthDialog.tsx"
+      - "tests/unit/public-model-launch.test.mjs"
       - "public/images/**"
       - "public/artwork/**"
       - "src/assets/image-presets/**"
@@ -47,6 +53,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate one-shot prompt handoffs
+        if: matrix.scope == 'page-027'
+        run: node --test tests/unit/public-model-launch.test.mjs
       - run: npx playwright install chromium
       - run: npm run build
       - name: Capture actual browser review
