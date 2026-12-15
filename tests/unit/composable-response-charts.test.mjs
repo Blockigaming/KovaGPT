@@ -151,3 +151,36 @@ test("waterfalls preserve signed changes and range charts require ordered bounds
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":5,"high":4}]}'), null);
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":4,"high":5}]}')?.type, "range");
 });
+
+test("a missing chart closing fence never exposes JSON or swallows the explanation", () => {
+  const spec = {
+    type: "diverging-bar",
+    title: "Sample comparison",
+    xKey: "topic",
+    keys: ["Alpha", "Beta"],
+    colors: ["#3b82f6", "#ef4444"],
+    data: [{ topic: "One", Alpha: -2, Beta: 3 }],
+  };
+  const prefix = "Before\n\n" + "\x60\x60\x60kova-chart\n";
+  const explanation = "\n**How to read it:** These values are illustrative.";
+  for (const suffix of ["", "\n\x60\x60\x60\n"]) {
+    assert.deepEqual(extractCharts(prefix + JSON.stringify(spec) + explanation + suffix), [
+      { kind: "text", value: "Before\n\n" },
+      { kind: "chart", spec },
+      { kind: "text", value: explanation + (suffix ? "\n" : "") },
+    ]);
+  }
+});
+
+test("partial and invalid reserved chart blocks show a status instead of raw JSON", () => {
+  const fence = "\x60\x60\x60kova-chart\n";
+  assert.deepEqual(extractCharts(fence + '{"type":"bar","data":['), [
+    { kind: "chart-unavailable" },
+  ]);
+  assert.deepEqual(
+    extractCharts(fence + '{"type":"bar","data":[{"x":{"invalid":1}}]}\n\x60\x60\x60'),
+    [{ kind: "chart-unavailable" }],
+  );
+  const spec = { type: "bar", data: [{ name: 'Braces } and "quoted" text', value: 2 }] };
+  assert.deepEqual(extractCharts(fence + JSON.stringify(spec)), [{ kind: "chart", spec }]);
+});

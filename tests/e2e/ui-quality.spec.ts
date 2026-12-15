@@ -668,3 +668,57 @@ test("a streamed response composes interactive study, simulation, diagram, and c
   await expect(draft.getByRole("img", { name: "Example document, page 1" })).toBeVisible();
   await expect(page.getByText("The examples use sample data.", { exact: true })).toBeVisible();
 });
+
+test("a missing chart closing fence renders the chart and preserves prose; code boxes have only Copy", async ({
+  page,
+}) => {
+  const fence = "\x60\x60\x60";
+  const chart = {
+    type: "diverging-bar",
+    title: "Sample comparison",
+    xKey: "topic",
+    keys: ["Alpha", "Beta"],
+    colors: ["#3b82f6", "#ef4444"],
+    data: [
+      { topic: "One", Alpha: -2, Beta: 3 },
+      { topic: "Two", Alpha: 1, Beta: -1 },
+    ],
+  };
+  const response = [
+    fence + "python",
+    'print("Example")',
+    fence,
+    "",
+    fence + "kova-chart",
+    JSON.stringify(chart),
+    "**How to read it:** The values are illustrative.",
+  ].join("\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body:
+        "data: " +
+        JSON.stringify({ choices: [{ delta: { content: response } }] }) +
+        "\n\ndata: [DONE]\n\n",
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show a sample chart.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const figure = page.getByRole("figure", { name: "Interactive chart: Sample comparison" });
+  await expect(figure.getByRole("img", { name: "Diverging bar chart" })).toBeVisible();
+  await expect(figure.locator(".recharts-bar-rectangle").first()).toBeVisible();
+  await expect(figure.getByRole("button")).toHaveCount(0);
+  await expect(figure.getByRole("combobox")).toHaveCount(0);
+  await expect(figure).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.getByText("How to read it:", { exact: true })).toBeVisible();
+  await expect(page.locator("code.language-kova-chart")).toHaveCount(0);
+  const block = page.locator('.kova-response-output[data-output-kind="code"]').first();
+  await expect(block.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(block.getByRole("button")).toHaveCount(1);
+});

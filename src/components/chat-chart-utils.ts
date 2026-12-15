@@ -361,23 +361,68 @@ export function chartToCsv(spec: ChartSpec) {
   ].join("\n");
 }
 
-export function extractCharts(
-  content: string,
-): Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> {
-  if (!content.includes("kova-chart") || content.length > 128 * 1024)
+type ChartPart =
+  | { kind: "text"; value: string }
+  | { kind: "chart"; spec: ChartSpec }
+  | { kind: "chart-unavailable" };
+
+/** Find one balanced JSON object at the start of a reserved chart fence.
+ * JSON.parse and the existing bounded schema validator still validate it.
+ */
+function chartJsonEnd(body: string): number | null {
+  const start = body.search(/\S/u);
+  if (start < 0 || body[start] !== "{") return null;
+  const stack: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  for (let index = start; index < Math.min(body.length, 64_000); index++) {
+    const char = body[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") stack.push(char);
+    else if (char === "}" || char === "]") {
+      if (stack.pop() !== (char === "}" ? "{" : "[")) return null;
+      if (!stack.length) return index + 1;
+    }
+  }
+  return null;
+}
+
+export function extractCharts(content: string): ChartPart[] {
+  if (!/kova-chart/i.test(content) || content.length > 128 * 1024)
     return [{ kind: "text", value: content }];
-  const parts: Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> = [];
+
+  const parts: ChartPart[] = [];
   let lastIndex = 0;
   let count = 0;
-  for (const { info, start, body, end } of responseFences(content)) {
-    if (count === 8) break;
-    if (info !== "kova-chart" || body.length > 64_000) continue;
-    const spec = parseChartSpec(body);
-    if (!spec) continue;
+  // Unclosed top-level chart fences occur during streaming and when a
+  // provider forgets the closing delimiter. Nested examples remain literal.
+  for (const { info, start, body, end } of responseFences(content, true)) {
+    if (info.toLowerCase() !== "kova-chart") continue;
     if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
-    parts.push({ kind: "chart", spec });
+
+    const jsonEnd = chartJsonEnd(body);
+    const spec = jsonEnd !== null && count < 8 ? parseChartSpec(body.slice(0, jsonEnd)) : null;
+    if (spec) {
+      parts.push({ kind: "chart", spec });
+      count += 1;
+    } else {
+      // A reserved chart payload is not user-facing code.
+      parts.push({ kind: "chart-unavailable" });
+    }
+
+    if (jsonEnd !== null) {
+      // Preserve explanatory Markdown after an otherwise complete JSON object,
+      // even when the closing delimiter was omitted or appeared after prose.
+      const trailing = body.slice(jsonEnd);
+      if (trailing.trim()) parts.push({ kind: "text", value: trailing });
+    }
     lastIndex = end;
-    count += 1;
   }
   if (lastIndex < content.length) parts.push({ kind: "text", value: content.slice(lastIndex) });
   if (!parts.length) parts.push({ kind: "text", value: content });
