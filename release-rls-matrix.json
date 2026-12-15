@@ -2,6 +2,21 @@
   "schemaVersion": 2,
   "protectedTables": [
     {
+      "table": "user_storage",
+      "accessModel": "server_managed",
+      "operations": ["select", "update", "delete"],
+      "fixture": {
+        "idColumn": "user_id",
+        "row": {
+          "user_id": "$USER_A",
+          "bytes_used": 1
+        },
+        "updatePatch": {
+          "bytes_used": 999
+        }
+      }
+    },
+    {
       "table": "projects",
       "accessModel": "project_membership",
       "operations": ["select", "update", "delete"],
@@ -230,21 +245,6 @@
         },
         "updatePatch": {
           "title": "Cross-user task mutation $MARKER"
-        }
-      }
-    },
-    {
-      "table": "user_storage",
-      "accessModel": "server_managed",
-      "operations": ["select", "update", "delete"],
-      "fixture": {
-        "idColumn": "user_id",
-        "row": {
-          "user_id": "$USER_A",
-          "bytes_used": 1
-        },
-        "updatePatch": {
-          "bytes_used": 999
         }
       }
     },

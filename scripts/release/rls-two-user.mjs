@@ -190,6 +190,81 @@ async function assertFixtureStillExists(supabaseUrl, entry, fixture, adminHeader
     throw new Error(`rls_fixture_missing_after_denial:${entry.table}`);
 }
 
+async function cleanupProjectFixture({ supabaseUrl, fixture, ownerId, adminHeaders, fetchImpl }) {
+  const projectId = String(fixture.id);
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+  if (fixture.idColumn !== "id" || !uuid.test(projectId) || !uuid.test(ownerId))
+    throw new Error("project_fixture_cleanup_scope_invalid");
+
+  const call = (url, init) => request(url, { headers: adminHeaders, ...init }, fetchImpl);
+  const assertEmpty = async (table, filters) => {
+    const query = new URLSearchParams({ ...filters, limit: "1" });
+    const remaining = await call(`${supabaseUrl}/rest/v1/${table}?${query}`);
+    if (!remaining.response.ok || !Array.isArray(remaining.data) || remaining.data.length !== 0)
+      throw new Error("project_fixture_cleanup_unverified");
+  };
+  const scope = {
+    p_user_id: ownerId,
+    p_project_id: projectId,
+    p_attempt_id: crypto.randomUUID(),
+  };
+  const claimed = await call(`${supabaseUrl}/rest/v1/rpc/claim_project_deletion`, {
+    method: "POST",
+    body: JSON.stringify(scope),
+  });
+  if (
+    !claimed.response.ok ||
+    claimed.data?.state !== "claimed" ||
+    claimed.data?.projectId !== projectId
+  )
+    throw new Error("project_fixture_cleanup_claim_failed");
+
+  // Child fixtures are removed in reverse order. This runner uploads no Storage
+  // objects, so any remaining metadata or object must block finalization.
+  await assertEmpty("project_files", { project_id: `eq.${projectId}` });
+  const storage = await call(`${supabaseUrl}/storage/v1/object/list/project-files`, {
+    method: "POST",
+    body: JSON.stringify({
+      prefix: projectId,
+      limit: 1,
+      offset: 0,
+      sortBy: { column: "name", order: "asc" },
+    }),
+  });
+  if (!storage.response.ok || !Array.isArray(storage.data) || storage.data.length !== 0)
+    throw new Error("project_fixture_storage_not_empty");
+
+  const finalized = await call(`${supabaseUrl}/rest/v1/rpc/finalize_project_deletion`, {
+    method: "POST",
+    body: JSON.stringify({ ...scope, p_retained_paths: [] }),
+  });
+  if (!finalized.response.ok || finalized.data?.deleted !== true)
+    throw new Error("project_fixture_cleanup_finalize_failed");
+  await assertEmpty("projects", { id: `eq.${projectId}` });
+  await assertEmpty("project_members", { project_id: `eq.${projectId}` });
+
+  // A native file fixture creates provenance without a cascading foreign key.
+  // The completed deletion job also persists until its owner is deleted.
+  for (const [table, filters, verification] of [
+    [
+      "project_storage_source_provenance",
+      { project_id: `eq.${projectId}`, owner_id: `eq.${ownerId}` },
+      { project_id: `eq.${projectId}` },
+    ],
+    [
+      "project_deletion_jobs",
+      { project_id: `eq.${projectId}`, owner_id: `eq.${ownerId}`, status: "eq.completed" },
+      { project_id: `eq.${projectId}` },
+    ],
+  ]) {
+    const deleted = await call(`${supabaseUrl}/rest/v1/${table}?${new URLSearchParams(filters)}`, {
+      method: "DELETE",
+    });
+    if (!deleted.response.ok) throw new Error("project_fixture_cleanup_unverified");
+    await assertEmpty(table, verification);
+  }
+}
+
 async function executeMatrix({
   matrix,
   supabaseUrl,
@@ -338,6 +413,17 @@ async function executeMatrix({
   } finally {
     for (const { entry, fixture } of createdRows.reverse()) {
       try {
+        if (entry.table === "projects") {
+          await cleanupProjectFixture({
+            supabaseUrl,
+            fixture,
+            ownerId: context.USER_A,
+            adminHeaders,
+            fetchImpl,
+          });
+          cleanedFixtureRows++;
+          continue;
+        }
         const deleted = await call(
           `${supabaseUrl}/rest/v1/${entry.table}?${encodeURIComponent(fixture.idColumn)}=eq.${encodeURIComponent(String(fixture.id))}`,
           { method: "DELETE", headers: adminHeaders },
