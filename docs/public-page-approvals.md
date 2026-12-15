@@ -578,7 +578,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
 | 027  | Thinking (`/features/reasoning`)    | Accepted | Partial    | Pending    |
-| 028  | Create images (`/features/images`)  | Pending  | Pending    | Pending    |
+| 028  | Create images (`/features/images`)  | Accepted | Partial    | Pending    |
+| 029  | Work with files (`/features/files`) | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -619,3 +620,9 @@ Continue with Page 028, the existing `/features/images` public information route
 Owner rejected the initial Create images gallery layout and requested a polished, image-led feature page consistent with Page 027 and the other approved pages. The revised design uses the same centered hero, About typography and spacing, alternating editorial sections, borderless neutral surfaces, plan cards, FAQ disclosures, and closing actions. Five prominent existing style illustrations show distinct visual possibilities (cinematic, 3D illustration, watercolor, interior design, comic book). Images retain their native aspect ratios, with responsive width limits chosen for the tested pixel densities. These are illustrative existing presets, not evidence of new live KovaGPT generations. The selected sample updates the suggested prompt; the clipboard action uses the real clipboard. All eight main action handoffs and all five image style states require integrated evidence and separate applicable approval.
 
 Use this editorial structure for subsequent feature pages. Adapt the prominent visual examples and functional demonstration to each feature rather than copying identical generic cards or claiming unavailable capabilities. The current revised Page 028 design remains pending owner approval. No other approved page is redesigned by this change.
+
+### December 15 — Page 028 continuation and Page 029 active
+
+The owner reported green and requested continuation. The integrated Page 028 review passed at `45e4c8819ae36178a07e12c059463e8ec6f2bb6a` (run 49596194822, artifact 16908498771). Accept this as permission to sequence the next design, not approval of every individual screenshot or linked destination. Apply the exact hosted formatting diff for the image showcase CSS and browser spec without altering the accepted design. Broader verification must still be green before release.
+
+Page 029 uses the next existing canonical feature route, `/features/files`. The master sitemap also calls for separate image editing and image understanding coverage; these do not yet have canonical feature routes and remain outstanding. The new Files page uses the shared About/Thinking editorial layout, interactive sample document, spreadsheet and presentation previews, supported-format guidance, plan allowances from the capability registry, FAQs and real application handoffs. Samples are illustrative local content, not real uploaded files, extracted documents or AI analysis. Do not claim execution or original Office rendering. Actual signed-in uploads, extraction, file retrieval and all destination approvals remain separate gates.
