@@ -252,10 +252,15 @@ for (const { width, height, textSize } of typographyCases) {
       const openImage = page.getByRole("button", { name: "View full size" });
       const preview = page.locator(".kova-response-image");
       const hoverDetail = preview.locator(".kova-image-hover-detail");
+      // The response can place the image under the pointer left by Send.
+      // Establish the non-hover state before checking its hidden detail.
+      await header.hover();
       await expect(hoverDetail).toBeHidden();
       if (width === 1440) {
         await preview.getByRole("button", { name: "Responsive preview", exact: true }).hover();
         await expect(hoverDetail).toBeVisible();
+        await header.hover();
+        await expect(hoverDetail).toBeHidden();
       }
       await openImage.click();
       const imageView = page.getByRole("dialog", { name: "Responsive preview" });
