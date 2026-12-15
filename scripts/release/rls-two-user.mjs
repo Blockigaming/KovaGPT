@@ -345,7 +345,15 @@ async function executeMatrix({
         !inserted.data[0] ||
         inserted.data[0][fixtureDefinition.idColumn] === undefined
       ) {
-        throw new Error(`rls_fixture_insert_failed:${entry.table}`);
+        // Keep the protocol evidence needed to diagnose a real database failure
+        // without printing response messages, details, hints, rows, or tokens.
+        const status = inserted.response.status;
+        const rawCode = inserted.data?.code;
+        const code =
+          typeof rawCode === "string" && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/u.test(rawCode)
+            ? rawCode
+            : "unavailable";
+        throw new Error(`rls_fixture_insert_failed:${entry.table}:status_${status}:code_${code}`);
       }
 
       const insertedRow = inserted.data[0];

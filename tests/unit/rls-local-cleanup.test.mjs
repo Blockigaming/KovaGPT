@@ -44,6 +44,7 @@ function localApi({
   provenanceRemains = false,
   deletionJobRemains = false,
   genericFixture = false,
+  fixtureInsertResponse = null,
 } = {}) {
   const calls = [];
   const users = new Map();
@@ -152,6 +153,10 @@ function localApi({
     if (url.pathname === `/rest/v1/${genericFixture ? "writing_documents" : "projects"}`) {
       if (method === "POST") {
         assert.equal(admin, true);
+        if (fixtureInsertResponse)
+          return Response.json(fixtureInsertResponse.body, {
+            status: fixtureInsertResponse.status,
+          });
         row = JSON.parse(init.body);
         return Response.json([row]);
       }
@@ -329,6 +334,66 @@ test("an account created before a failed sign-in is still deleted and checked", 
     mock.calls.some((call) => call.path.startsWith("/rest/")),
     false,
   );
+});
+
+test("failed fixture inserts retain only protocol status and a bounded database error code", async () => {
+  for (const [responseStatus, code] of [
+    [400, "55000"],
+    [409, "23505"],
+    [406, "PGRST116"],
+  ]) {
+    const mock = localApi({
+      fixtureInsertResponse: {
+        status: responseStatus,
+        body: {
+          code,
+          message: "REDACTION_SENTINEL_response_message",
+          details: `Bearer ${status.SERVICE_ROLE_KEY}`,
+          hint: "REDACTION_SENTINEL_upstream_hint",
+        },
+      },
+    });
+    await assert.rejects(execute(mock), (error) => {
+      assert.equal(
+        error.message,
+        `rls_fixture_insert_failed:projects:status_${responseStatus}:code_${code}`,
+      );
+      assert.equal(error.cause, undefined);
+      assert.doesNotMatch(error.stack, /REDACTION_SENTINEL|Bearer|test-signature/u);
+      return true;
+    });
+    assert.equal(mock.users.size, 0);
+    assert.equal(
+      mock.calls.some((call) => call.path.includes("/rpc/")),
+      false,
+    );
+    assert.equal(
+      mock.calls.filter(
+        (call) => call.path.startsWith("/auth/v1/admin/users/") && call.method === "DELETE",
+      ).length,
+      2,
+    );
+  }
+});
+
+test("untrusted codes and malformed successful insert responses never enter failure output", async () => {
+  for (const fixtureInsertResponse of [
+    { status: 400, body: { code: status.SERVICE_ROLE_KEY, message: "REDACTION_SENTINEL" } },
+    { status: 400, body: { code: "23505\nREDACTION_SENTINEL", details: "REDACTION_SENTINEL" } },
+    { status: 400, body: { code: { secret: "REDACTION_SENTINEL" } } },
+    { status: 201, body: [] },
+  ]) {
+    const mock = localApi({ fixtureInsertResponse });
+    await assert.rejects(execute(mock), (error) => {
+      assert.equal(
+        error.message,
+        `rls_fixture_insert_failed:projects:status_${fixtureInsertResponse.status}:code_unavailable`,
+      );
+      assert.doesNotMatch(error.stack, /REDACTION_SENTINEL|test-signature/u);
+      return true;
+    });
+    assert.equal(mock.users.size, 0);
+  }
 });
 
 test("the secondary identity must authenticate as its created user before any fixture writes", async () => {
