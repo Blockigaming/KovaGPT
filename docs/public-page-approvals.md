@@ -577,8 +577,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | Page | Scope                               | Design   | Functional | Production |
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
-| 027  | Thinking (`/features/reasoning`)    | Accepted | Partial    | Pending    |
-| 028  | Create images (`/features/images`)  | Accepted | Partial    | Pending    |
+| 027  | Thinking (`/features/reasoning`)    | Pending  | Partial    | Pending    |
+| 028  | Create images (`/features/images`)  | Pending  | Partial    | Pending    |
 | 029  | Work with files (`/features/files`) | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
@@ -626,3 +626,7 @@ Use this editorial structure for subsequent feature pages. Adapt the prominent v
 The owner reported green and requested continuation. The integrated Page 028 review passed at `45e4c8819ae36178a07e12c059463e8ec6f2bb6a` (run 49596194822, artifact 16908498771). Accept this as permission to sequence the next design, not approval of every individual screenshot or linked destination. Apply the exact hosted formatting diff for the image showcase CSS and browser spec without altering the accepted design. Broader verification must still be green before release.
 
 Page 029 uses the next existing canonical feature route, `/features/files`. The master sitemap also calls for separate image editing and image understanding coverage; these do not yet have canonical feature routes and remain outstanding. The new Files page uses the shared About/Thinking editorial layout, interactive sample document, spreadsheet and presentation previews, supported-format guidance, plan allowances from the capability registry, FAQs and real application handoffs. Samples are illustrative local content, not real uploaded files, extracted documents or AI analysis. Do not claim execution or original Office rendering. Actual signed-in uploads, extraction, file retrieval and all destination approvals remain separate gates.
+
+### December 15 — Owner correction: explicit design approval required
+
+The owner clarified that only Page 026 is approved. Pages 027 and 028 are not design-approved; green CI and requests to continue do not constitute approval or permission to skip visual review. Page 029 is an unapproved draft. This correction supersedes all earlier continuation/acceptance entries. Freeze new page authoring, review Page 027 first, then Page 028, then Page 029, presenting genuine full-page browser screenshots in all six viewport/theme combinations and the applicable individual states. Only an explicit owner design approval advances the review. Batch 2 design approvals: 1/25. Do not merge or deploy.
