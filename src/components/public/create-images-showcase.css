@@ -63,7 +63,7 @@
     .create-images-grid
     button:is(:hover, :focus-visible)
     img {
-    box-shadow: 0 0 0 0.5px var(--foreground);
+    box-shadow: 0 0 0 0.1px var(--foreground);
   }
   [data-public-shell]
     .public-create-images
