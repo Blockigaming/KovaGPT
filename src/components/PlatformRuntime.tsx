@@ -4,15 +4,11 @@ import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
 import { optionalLazy } from "@/lib/optional-lazy.mjs";
-// Background parts on every page: if one's file fails to load, the page carries on without it.
-const WorkSyncRuntime = optionalLazy(() =>
-  import("@/components/WorkSyncStatus").then((module) => module.WorkSyncRuntime),
-);
+import { ChatHistoryRuntime, WorkSyncRuntime } from "@/components/SyncRuntimeLoader";
+// PWA user-action paths can initialize independently. Sync runtimes instead
+// share explicit recovery with their account-bound controls.
 const PwaRuntime = optionalLazy(() =>
   import("@/components/PwaRuntime").then((module) => module.PwaRuntime),
-);
-const ChatHistoryRuntime = optionalLazy(() =>
-  import("./ChatHistorySync").then((module) => module.ChatHistorySyncRuntime),
 );
 
 const DeveloperConsole = import.meta.env.DEV

@@ -31,10 +31,16 @@ test("a background part that never loads renders nothing instead of breaking the
   assert.equal(loaded.default(), null);
 });
 
-test("the always-mounted sync and install runtimes load as optional parts", () => {
+test("PWA stays optional while both sync runtimes and controls use shared recovery", () => {
   const runtime = readFileSync("src/components/PlatformRuntime.tsx", "utf8");
-  for (const name of ["WorkSyncRuntime", "PwaRuntime", "ChatHistoryRuntime"])
-    assert.match(runtime, new RegExp(`const ${name} = optionalLazy\\(`));
+  assert.match(runtime, /const PwaRuntime = optionalLazy\(/);
+  assert.match(
+    runtime,
+    /import\s*\{\s*ChatHistoryRuntime,\s*WorkSyncRuntime,?\s*\}\s*from "@\/components\/SyncRuntimeLoader"/,
+  );
   const controls = readFileSync("src/components/ChatWorkspaceControls.tsx", "utf8");
-  assert.match(controls, /const HistoryStatus = optionalLazy\(/);
+  assert.match(
+    controls,
+    /import\s*\{\s*ChatHistoryStatus,\s*WorkSyncLoadNotice,?\s*\}\s*from "@\/components\/SyncRuntimeLoader"/,
+  );
 });

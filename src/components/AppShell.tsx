@@ -18,6 +18,7 @@ const ShareChatDialog = lazy(() =>
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { TimersWidget } from "@/components/TimersWidget";
 import { AppErrorBoundary, OfflineBanner } from "@/components/states";
+import { WorkSyncLoadNotice } from "@/components/SyncRuntimeLoader";
 import { MobileTopBar } from "@/components/MobileTopBar";
 import { installShortcutListener } from "@/lib/shortcuts";
 import { PanelLeft } from "lucide-react";
@@ -351,6 +352,11 @@ export function AppShell({
           </button>
         )}
         <WorkspacePageUtilities.Provider value={utilitiesInHeader ? utilities : null}>
+          {isLoaded && userKey && (
+            <div className="mx-auto w-full max-w-5xl px-4">
+              <WorkSyncLoadNotice key={userKey} />
+            </div>
+          )}
           <AppErrorBoundary>{children}</AppErrorBoundary>
         </WorkspacePageUtilities.Provider>
       </div>
