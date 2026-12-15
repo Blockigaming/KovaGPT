@@ -578,7 +578,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | ---- | ----------------------------------- | -------- | ---------- | ---------- |
 | 026  | Kovas — specialized chats (`/gpts`) | Approved | Partial    | Pending    |
 | 027  | Thinking (`/features/reasoning`)    | Approved | Partial    | Pending    |
-| 028  | Create images (`/features/images`)  | Pending  | Partial    | Pending    |
+| 028  | Create images (`/features/images`)  | Approved | Partial    | Pending    |
 | 029  | Work with files (`/features/files`) | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
@@ -638,3 +638,7 @@ Owner explicitly replied “Approved” after receiving the Page 027 PDF review 
 ### December 15 — Resting navigation and hover evidence correction
 
 The owner questioned the heavy KovaGPT header wordmark and decorative highlights visible without hovering. Compared the actual prior integrated Page 028 capture with the approved Batch 1 audit: the public shell already uses the semibold wordmark (font-semibold, 600); retain its font, weight, logo, size and geometry. The app home uses a distinct header and is not changed. The previously selected-section fill resembled hover. Remove the resting filled pill from shared PublicShell navigation while retaining current-route semantics and accessible focus indicators. Page 028 image labels, 0.1px outlines and 32px lift now respond only to true desktop hover; keep separate keyboard focus styling and no persistent touch highlight. Default and other full-page captures park the pointer away from controls; explicit hover and focus captures are isolated. Shared-header correction needs new integrated evidence across reviewed pages; their body approvals remain intact. Page 028 is still pending approval, Page 029 remains an unapproved draft, and Batch 2 has 2/25 body design approvals. No merge or deployment.
+
+### December 15 — Explicit Page 028 owner approval
+
+Owner explicitly approved Page 028 after reviewing the six uncropped built-browser layouts and the separate gallery hover/header/aspect-ratio captures from `b4860cf030fbab5a899a6a03dfae903d097a1e57`, run 49632529544, artifact 16927035360. All six Page 028 cases passed. Batch 2 design approvals: 3/25. The independent linked destinations and remaining functional/release gates are not waived. Page 029 Work with files is the next visual review; its six browser cases passed in the same run (artifact 16926900666). It remains pending explicit owner approval. Application Interface Fit and Public design captures were still failing at that candidate. No merge or deployment.
