@@ -14,8 +14,21 @@ export function conversationTextTokens(text) {
   return Math.ceil(encoder.encode(text).byteLength / 3);
 }
 
+// Generated PNGs are stored as Markdown for rendering. Only their label and
+// accompanying text belong in the next model request or transcript estimate.
+export function conversationMessageText({ role, content }) {
+  if (role !== "assistant" || !content.startsWith("![")) return content;
+  return content.replace(
+    /^!\[(generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(data:image\/png;base64,[A-Za-z0-9+/]+={0,2}\)/u,
+    "[$1]",
+  );
+}
+
 export function conversationTokens(messages) {
-  return messages.reduce((total, message) => total + conversationTextTokens(message.content), 0);
+  return messages.reduce(
+    (total, message) => total + conversationTextTokens(conversationMessageText(message)),
+    0,
+  );
 }
 
 export function conversationTokenLimit(tier, reasoning) {

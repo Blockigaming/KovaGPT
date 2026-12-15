@@ -641,3 +641,45 @@ test("chats saved with three follow-ups before the two-suggestion limit still re
   // Screens and newly completed replies still offer only two.
   assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
 });
+
+test("large generated images survive cloud history without exhausting the conversation or the next request", async () => {
+  const { conversationTokens, conversationSendLimitMessage } =
+    await import("../../src/lib/conversation-limits.mjs");
+  const { chatRequestMessages } = await import("../../src/lib/chat-store.ts");
+  const item = chat();
+  const content = "![generated image](data:image/png;base64," + "AAAA".repeat(250000) + ")";
+  const image = { id: "image", role: "assistant", content, requestedTool: "image" };
+  item.messages.push(image);
+  const normalized = normalizeChatHistory(item, OWNER);
+  const restored = await applyChatHistoryPage(await loaded(), page([row(normalized)]));
+  assert.equal(restored.records.chat.local.messages[1].content, content);
+  assert.equal(normalized.messages[1].content, content);
+  assert.equal(conversationTokens(normalized.messages), 8);
+  assert.equal(conversationSendLimitMessage(normalized.messages, "continue", "free", false), null);
+  const next = chatRequestMessages(normalized.messages, {
+    id: "next",
+    role: "user",
+    content: "continue",
+  });
+  assert.equal(next[1].content, "[generated image]");
+  assert.equal(next[2].content, "continue");
+  for (const bad of [
+    { ...image, role: "user" },
+    { ...image, content: content + "x".repeat(300001) },
+    { ...image, content: content.slice(0, -1) },
+  ]) {
+    assert.throws(
+      () => normalizeChatHistory({ ...item, messages: [bad] }, OWNER),
+      /chat_history_invalid/,
+    );
+  }
+  assert.throws(() =>
+    normalizeChatHistory(
+      {
+        ...item,
+        messages: [{ ...image, content: content.replace("AAAA", "AAAA".repeat(1050000)) }],
+      },
+      OWNER,
+    ),
+  );
+});
