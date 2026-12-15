@@ -16,7 +16,6 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const PREFIX = "KOVA_REVIEWED_REVISION_PROBE=";
-const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 export const MAX_PROBE_QUERY_BYTES = 1900;
 
 export function revisionProbeProgram(release, replica) {
@@ -82,8 +81,11 @@ export function revisionProbeCommand(release, replica) {
   const encoded = gzipSync(Buffer.from(code, "utf8"), { level: 9 }).toString("base64url");
   // Compress only the public, reviewed program. Verify its exact UTF-8 bytes
   // before evaluation; the inner runtime proof is unchanged.
-  const bootstrap = `const p=require("node:zlib").gunzipSync(Buffer.from("${encoded}","base64url"));if(require("node:crypto").createHash("sha256").update(p).digest("hex")!=="${sha256(code)}")throw Error("probe_integrity_failed");eval(p.toString("utf8"));`;
-  const command = `node -e ${shellQuote(bootstrap)}`;
+  const bootstrap = `(p=>{if(require("node:crypto").createHash("sha256").update(p).digest("hex")!=="${sha256(code)}")throw(Error("probe_integrity_failed"));eval(p.toString("utf8"))})(require("node:zlib").gunzipSync(Buffer.from("${encoded}","base64url")));`;
+  // The observed ACA startup path retains shell quotes. Supply the bootstrap
+  // as one whitespace-free argument, without assuming shell quote removal.
+  requireCondition(!/\s/u.test(bootstrap), "runtime_probe_bootstrap_whitespace");
+  const command = `node -e ${bootstrap}`;
   // Mirror urllib.parse.quote_plus, including punctuation encodeURIComponent
   // leaves unescaped. Count the complete query with margin below 2,048 bytes.
   const query = `command=${encodeURIComponent(command)

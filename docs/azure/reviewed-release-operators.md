@@ -32,7 +32,7 @@ file, Git commit, or receipt.
 | File in `scripts/azure/`                    | Reviewed SHA256                                                    |
 | ------------------------------------------- | ------------------------------------------------------------------ |
 | `reviewed-release-guards.mjs`               | `83af075619b05a6df926d7602d85df8615b7d984b916cc0c2b14a09f0f2e2f51` |
-| `reviewed-revision-probe.mjs`               | `9f3b3b3a706994cd29fba78c31bc2a6e88ad986ea3be5bf8aca541479d542609` |
+| `reviewed-revision-probe.mjs`               | `16294f72ffea7d3db534f0addf81fb8e3b3987486f85fd619a469c5bc91d3746` |
 | `reviewed-production-rollout.mjs`           | `9457ad56b0375e9987dda3700c8e8870081592e51e4aad5bc3d9f686989c98e6` |
 | `reviewed-production-integration-setup.mjs` | `e85d41c6309157b39192547d63201f88a60430d73b5061006576f8504c69f090` |
 
@@ -74,11 +74,18 @@ as Azure CLI, must fit within 1,900 bytes; generation fails otherwise. This
 preserves the target, internal requests, identity checks, and acceptance rules.
 The specific cause of the original 404 has not been established.
 
-Local tests prove the compact command in a POSIX shell, reject corrupted payloads
-and hashes before evaluation, and verify the adapter's terminal restoration.
-They do not prove this full runtime check against the installed Cloud Shell CLI
-and ACA command parser. Establish that read-only proof before creating a
-candidate:
+The initial compact command retained shell-style wrapping quotes and produced a
+syntax error without a runtime marker. A read-only startup comparison proved
+that the observed console path passes those outer quotes into Node. The builder
+therefore supplies a whitespace-free bootstrap without wrapping quotes, as the
+single argument after `node -e`. It rejects any accidental bootstrap whitespace.
+This does not assume other details of the server's command parser.
+
+Local tests execute the corrected command as literal whitespace-separated argv,
+reproduce the former command's syntax failure, reject corrupted payloads and
+hashes before evaluation, and verify the adapter's terminal restoration. They
+do not prove this full runtime check against the installed Cloud Shell CLI and
+ACA command parser. Establish that read-only proof before creating a candidate:
 
 ```bash
 node reviewed-revision-probe.mjs --baseline
@@ -222,8 +229,9 @@ verify that time spent in preflight cannot eliminate the POST budget and that an
 already aborted entry cannot write. The compact-command cases verify the
 pre-correction program hash, the complete encoded query budget for maximum-length
 replica names, corrupt payload and hash rejection before evaluation, and real
-POSIX-shell execution with a mocked loopback module. The console tests include
-timeout, interruption, and non-TTY rejection.
+Node execution through literal startup argv with a mocked loopback module. They
+also reproduce the former shell-quoted command's failure under that same argv
+model. The console tests include timeout, interruption, and non-TTY rejection.
 
 The separate offline full-contract harness accepts an explicit local directory
 containing the two reviewed frozen files:

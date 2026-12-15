@@ -253,7 +253,7 @@ test("runtime parser rejects mismatches and duplicate markers and projects only 
   );
 });
 
-test("generated quoted multiline command runs in a POSIX shell with exact loopback request assertions", async (t) => {
+test("generated startup argv runs with exact loopback request assertions", async (t) => {
   const root = await scratch(t);
   const preload = join(root, "loopback-mock.cjs");
   await writeFile(
@@ -283,6 +283,9 @@ http.get = (options, callback) => {
   );
   const replica = `${RELEASE.revision}-fixture-123`;
   const command = revisionProbeCommand(RELEASE, replica);
+  const argv = command.split(/\s+/u);
+  assert.equal(argv.length, 3);
+  assert.deepEqual(argv.slice(0, 2), ["node", "-e"]);
   const env = {
     ...process.env,
     NODE_OPTIONS: `--require=${preload}`,
@@ -290,14 +293,14 @@ http.get = (options, callback) => {
     CONTAINER_APP_REVISION: RELEASE.revision,
     CONTAINER_APP_REPLICA_NAME: replica,
   };
-  const { stdout, stderr } = await promisify(execFile)("/bin/sh", ["-c", command], {
+  const { stdout, stderr } = await promisify(execFile)(process.execPath, argv.slice(1), {
     env,
     timeout: 5000,
   });
   assert.equal(stderr, "");
   assert.equal(parseRevisionProbe(stdout, RELEASE).sourceSha, RELEASE.sha);
   await assert.rejects(
-    promisify(execFile)("/bin/sh", ["-c", command], {
+    promisify(execFile)(process.execPath, argv.slice(1), {
       env: { ...env, CONTAINER_APP_REVISION: BASELINE.revision },
       timeout: 5000,
     }),

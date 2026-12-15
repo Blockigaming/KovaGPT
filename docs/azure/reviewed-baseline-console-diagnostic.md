@@ -45,6 +45,14 @@ against the exact baseline replica. This establishes that the short command's
 target and transport work; it does not establish the specific cause of the long
 command's 404 or replace the full runtime proof.
 
+The initial compact command subsequently completed the CLI process with exit 0
+but emitted a command syntax error and no runtime marker. A fixed read-only
+comparison, `node -p '173+269'`, returned the literal expression rather than its
+sum, proving that the observed startup path retained the wrapping quotes. The
+reviewed correction supplies a whitespace-free bootstrap without outer shell
+quotes while preserving the decoded program, integrity check, and strict proof
+parser. The full corrected baseline proof is still required.
+
 The diagnostic now additionally reports one explicit `Handshake status` integer
 from 100 through 599, or null when absent or conflicting. Conflicting statuses
 set a separate ambiguity flag. Exception types come only from a fixed list of
@@ -78,8 +86,9 @@ resolves to `da4c0548a2725ea3d08b1d94b8e7fa1b0b07256e`.
 - A fixed Python shutdown-lock classification covers the known buffered-I/O finalization diagnostic documented in [CPython's implementation](https://github.com/python/cpython/blob/v3.13.1/Modules/_io/bufferedio.c#L289-L319). The actual Cloud Shell failure has not yet been attributed to that condition or to a Python version.
 
 These facts motivate the observations; they do not establish the cause of the
-live failure. The separately reviewed compact command preserves the original
-program and requires a new successful baseline proof before any release write.
+original HTTP 404. The separately reviewed startup-argument correction preserves
+the original program and requires a new successful baseline proof before any
+release write.
 
 ## Focused verification
 

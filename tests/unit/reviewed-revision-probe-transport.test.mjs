@@ -17,11 +17,18 @@ import {
 
 const replica = `${BASELINE.revision}-fixture-123`;
 const execute = promisify(execFile);
-const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+const startupArgv = (command) => {
+  const [executable, ...args] = command.split(/\s+/u);
+  assert.equal(executable, "node");
+  return args;
+};
 function unpack(command) {
-  assert.equal(command.startsWith("node -e '"), true);
-  assert.equal(command.endsWith("'"), true);
-  const bootstrap = command.slice(9, -1).replaceAll("'\\''", "'");
+  const args = startupArgv(command);
+  assert.equal(args.length, 2);
+  assert.equal(args[0], "-e");
+  const bootstrap = args[1];
+  assert.doesNotMatch(bootstrap, /\s/u);
+  assert.equal(bootstrap.startsWith("(p=>"), true);
   const payload = bootstrap.match(/Buffer\.from\("([A-Za-z0-9_-]+)","base64url"\)/u)?.[1];
   const digest = bootstrap.match(/!=="([a-f0-9]{64})"/u)?.[1];
   assert.ok(payload);
@@ -80,7 +87,7 @@ test("oversized or unrelated replica identities are still rejected before comman
   );
 });
 
-test("corrupt gzip, changed payload, and changed digest fail in a real shell before evaluating the program", async () => {
+test("corrupt gzip, changed payload, and changed digest fail before evaluating the program", async () => {
   const original = unpack(revisionProbeCommand(BASELINE, replica));
   const corrupted = Buffer.from(original.payload, "base64url");
   corrupted[0] ^= 0xff;
@@ -94,7 +101,7 @@ test("corrupt gzip, changed payload, and changed digest fail in a real shell bef
   ];
   for (const bootstrap of mutations) {
     await assert.rejects(
-      execute("/bin/sh", ["-c", `node -e ${shellQuote(bootstrap)}`], {
+      execute(process.execPath, startupArgv(`node -e ${bootstrap}`), {
         env: executionEnvironment(),
         timeout: 5000,
       }),
@@ -135,15 +142,22 @@ http.get = (options, callback) => {
   return `--require=${preload}`;
 }
 
-test("compact command executes through POSIX quoting and retains all exact loopback proof checks", async (t) => {
-  const { stdout, stderr } = await execute(
-    "/bin/sh",
-    ["-c", revisionProbeCommand(BASELINE, replica)],
-    {
-      env: executionEnvironment({ NODE_OPTIONS: await mockLoopback(t) }),
+test("literal whitespace argv rejects the former shell quoting and executes the corrected exact proof", async (t) => {
+  const command = revisionProbeCommand(BASELINE, replica);
+  const { payload, digest } = unpack(command);
+  const formerBootstrap = `const p=require("node:zlib").gunzipSync(Buffer.from("${payload}","base64url"));if(require("node:crypto").createHash("sha256").update(p).digest("hex")!=="${digest}")throw Error("probe_integrity_failed");eval(p.toString("utf8"));`;
+  const env = executionEnvironment({ NODE_OPTIONS: await mockLoopback(t) });
+  await assert.rejects(
+    execute(process.execPath, startupArgv(`node -e '${formerBootstrap}'`), {
+      env,
       timeout: 5000,
-    },
+    }),
+    (error) => error.code === 1 && error.stdout === "" && /SyntaxError:/u.test(error.stderr),
   );
+  const { stdout, stderr } = await execute(process.execPath, startupArgv(command), {
+    env,
+    timeout: 5000,
+  });
   assert.equal(stderr, "");
   assert.deepEqual(parseRevisionProbe(stdout, BASELINE), {
     sourceSha: BASELINE.sha,
@@ -160,7 +174,7 @@ test("compact command preserves runtime rejection for a wrong platform identity 
     { KOVA_PROBE_TEST_FAILURE: "health" },
   ]) {
     await assert.rejects(
-      execute("/bin/sh", ["-c", revisionProbeCommand(BASELINE, replica)], {
+      execute(process.execPath, startupArgv(revisionProbeCommand(BASELINE, replica)), {
         env: executionEnvironment({ NODE_OPTIONS: nodeOptions, ...change }),
         timeout: 5000,
       }),
