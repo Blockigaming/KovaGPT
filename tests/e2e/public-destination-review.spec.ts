@@ -109,6 +109,8 @@ async function inventory(page: Page, state: string) {
 async function capture(page: Page, folder: string, state: string, fullPage = false) {
   const position = await page.evaluate(() => ({ left: window.scrollX, top: window.scrollY }));
   if (fullPage) {
+    // Full-page content states must never inherit a previous pointer hover.
+    await page.mouse.move(0, 0);
     await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
     await expect
       .poll(() => page.evaluate(() => window.scrollX === 0 && window.scrollY === 0))
@@ -147,6 +149,9 @@ async function reviewControls(page: Page, folder: string, state: string, width: 
     // The skip link is visually hidden until focused; its intended state is keyboard-only.
     const keyboardOnly = await target.evaluate((node) => node.classList.contains("sr-only"));
     if (width >= 1024 && !keyboardOnly) {
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
       await target.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
       await target.hover();
       await capture(page, folder, `${prefix}-hover`);
@@ -154,12 +159,17 @@ async function reviewControls(page: Page, folder: string, state: string, width: 
     }
     // Establish keyboard modality before focusing an individual control.
     // This is focus-state evidence, not a claim of complete tab-order verification.
+    await page.mouse.move(0, 0);
     await page.keyboard.press("Tab");
     await target.focus();
     await expect(target).toBeFocused();
     await capture(page, folder, `${prefix}-focus`);
     results.push({ index, label, state: "focus", screenshot: `${prefix}-focus.png` });
   }
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
   return results;
 }
 
@@ -876,6 +886,31 @@ for (const theme of ["light", "dark"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
         );
+        const header = page.locator(".kova-public-header");
+        const wordmark = header.locator("nav:first-child > a:first-child span");
+        await expect(wordmark).toHaveText("KovaGPT");
+        await expect(wordmark).toHaveCSS("font-weight", "600");
+        if (width >= 1024) {
+          const links = header.locator(".kova-public-desktop-links > a");
+          const pills = () =>
+            links.evaluateAll((nodes) =>
+              nodes.map((node) => getComputedStyle(node, "::before").backgroundColor),
+            );
+          const transparent = "rgba(0, 0, 0, 0)";
+          const resting = (await links.all()).map(() => transparent);
+          await page.mouse.move(0, 0);
+          await expect.poll(pills).toEqual(resting);
+          const features = links.filter({ hasText: /^Features$/ });
+          await expect(features).toHaveAttribute("data-current-section", "true");
+          await features.hover();
+          await expect
+            .poll(async () => (await pills()).filter((color) => color !== transparent).length)
+            .toBe(1);
+          await header.screenshot({ path: `${folder}/header-features-hover.png` });
+          await page.mouse.move(0, 0);
+          await expect.poll(pills).toEqual(resting);
+          await header.screenshot({ path: `${folder}/header-resting.png` });
+        }
         const gallery = main.getByRole("group", { name: "Image style examples" });
         const options = gallery.getByRole("button");
         const labels = [
