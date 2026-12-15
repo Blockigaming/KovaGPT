@@ -135,6 +135,9 @@ for (const viewport of viewports) {
           });
         }
         await test.step("long select options and keyboard selection", async () => {
+          // The previous pointer test leaves the cursor over the opening menu.
+          // Keep hover out of this keyboard-only interaction while the list animates.
+          await page.mouse.move(0, 0);
           await visit("select");
           await page.getByTestId("trigger").focus();
           await page.keyboard.press("ArrowDown");
