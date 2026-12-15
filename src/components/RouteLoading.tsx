@@ -1,11 +1,15 @@
 import { useRouterState } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { PanelLeft } from "lucide-react";
 import { HomeChatStartup, WorkspaceStartupSidebar } from "@/components/HomeChatStartup";
 import { ContactSupportLoading } from "@/components/public/ContactSupportLoading";
 import { DestinationLoadingBody } from "@/components/DestinationLoading";
-import { AppShell } from "@/components/AppShell";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
+
+const AppShell = lazy(() =>
+  import("@/components/AppShell").then((module) => ({ default: module.AppShell })),
+);
 
 const destinationTitles: Record<string, string> = {
   library: "Library",
@@ -52,13 +56,7 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
     </div>
   );
   if (!privateDestination) return body;
-  if (isLoaded && isSignedIn)
-    return (
-      <AppShell hideUtilities utilitiesInHeader>
-        {body}
-      </AppShell>
-    );
-  return (
+  const pendingShell = (
     <div
       className="kova-assistant kova-home-startup kova-startup-shell flex h-dvh w-full overflow-hidden bg-background"
       data-ui="modern"
@@ -82,4 +80,13 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
       </div>
     </div>
   );
+  if (isLoaded && isSignedIn)
+    return (
+      <Suspense fallback={pendingShell}>
+        <AppShell hideUtilities utilitiesInHeader>
+          {body}
+        </AppShell>
+      </Suspense>
+    );
+  return pendingShell;
 }
