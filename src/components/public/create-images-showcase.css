@@ -53,22 +53,26 @@
   text-align: center;
   transition: transform 160ms ease;
 }
-/* Prompt selection is independent from the visual hover/focus indication. */
+/* Prompt selection and keyboard focus are independent from decorative hover. */
 [data-public-shell] .public-create-images .create-images-grid button {
   -webkit-tap-highlight-color: transparent;
+}
+[data-public-shell] .public-create-images .create-images-grid button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   [data-public-shell]
     .public-create-images
     .create-images-grid
-    button:is(:hover, :focus-visible)
+    button:hover
     img {
     box-shadow: 0 0 0 0.1px var(--foreground);
   }
   [data-public-shell]
     .public-create-images
     .create-images-grid
-    button:is(:hover, :focus-visible)
+    button:hover
     span {
     background: var(--foreground);
     color: var(--background);
