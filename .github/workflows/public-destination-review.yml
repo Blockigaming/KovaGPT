@@ -7,6 +7,9 @@ on:
       - "src/components/PublicFooter.tsx"
       - "src/lib/public-content.ts"
       - "src/lib/public-website-footer.mjs"
+      - "public/images/**"
+      - "public/artwork/**"
+      - "src/assets/image-presets/**"
       - "tests/e2e/public-destination-review.spec.ts"
       - "playwright.public-destination.config.ts"
       - ".github/workflows/public-destination-review.yml"
@@ -27,7 +30,9 @@ jobs:
           - scope: page-026
             grep: "Page 026"
           - scope: batch-1
-            grep: "Batch 1"
+            grep: "^Batch 1"
+          - scope: image-quality
+            grep: "^Image quality Batch 1"
     env:
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
