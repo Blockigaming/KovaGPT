@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
+const STARTER_IDS = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 import {
   STREAM_TTS_MODEL_IDS,
   TTS_MODEL_IDS,
@@ -34,7 +36,7 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
     .sort();
   if (!same(ids, dirs)) throw new Error("Voice directories and manifest disagree");
 
-  const names = ACK_RECORDING_PLAN.map((entry) => entry.id).sort();
+  const names = VOICE_RECORDING_PLAN.map((entry) => entry.id).sort();
   const expectedFiles = names.map((name) => name + ".mp3").sort();
   const fingerprints = new Set();
   let clips = 0;
@@ -51,8 +53,9 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
 
     const voiceFingerprints = new Set();
     const models = new Set();
+    const starterModels = new Set();
     const audio = new Set();
-    for (const entry of ACK_RECORDING_PLAN) {
+    for (const entry of VOICE_RECORDING_PLAN) {
       const meta = bank[entry.id];
       const bytes = await readFile(join(root, id, entry.id + ".mp3"));
       const signature =
@@ -61,6 +64,7 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
       if (
         meta?.provider !== "elevenlabs" ||
         !MODELS.has(meta.modelId) ||
+        (STARTER_IDS.has(entry.id) && !STREAM_TTS_MODEL_IDS.includes(meta.modelId)) ||
         meta.text !== entry.text ||
         !SHA.test(meta.voiceFingerprint ?? "") ||
         !SHA.test(meta.sha256 ?? "") ||
@@ -76,17 +80,17 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
       )
         throw new Error("Invalid or duplicate recording: " + id + "/" + entry.id);
       voiceFingerprints.add(meta.voiceFingerprint);
-      models.add(meta.modelId);
+      (STARTER_IDS.has(entry.id) ? starterModels : models).add(meta.modelId);
       audio.add(meta.sha256);
       clips++;
       totalBytes += bytes.byteLength;
     }
     const fingerprint = voiceFingerprints.values().next().value;
-    if (voiceFingerprints.size !== 1 || models.size !== 1 || fingerprints.has(fingerprint))
+    if (voiceFingerprints.size !== 1 || models.size !== 1 || starterModels.size !== 1 || fingerprints.has(fingerprint))
       throw new Error("Inconsistent or shared voice identity: " + id);
     fingerprints.add(fingerprint);
   }
-  return { voices: ids.length, clips, totalBytes, clipsPerVoice: ACK_RECORDING_PLAN.length };
+  return { voices: ids.length, clips, totalBytes, clipsPerVoice: VOICE_RECORDING_PLAN.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

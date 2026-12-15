@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { ACK_VARIANTS, ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { ACK_VARIANTS, ACK_RECORDING_PLAN, VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 
 function previewWithCatalog(catalog, ...args) {
@@ -15,6 +16,7 @@ function previewWithOverrides(catalog, overrides, ...args) {
       ...process.env,
       ELEVENLABS_API_KEY: "",
       KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
+      KOVA_STARTER_TTS_MODEL: "eleven_flash_v2_5",
       KOVA_ACK_MODEL_OVERRIDES: overrides,
       KOVA_VOICE_DEFAULT_ID: "jessica",
       KOVA_VOICE_CATALOG: JSON.stringify(catalog),
@@ -43,8 +45,8 @@ test("a bounded preview covers every acknowledgment category without any provide
   assert.equal(plan.generate, false);
   assert.equal(plan.provider, "elevenlabs");
   assert.equal(plan.clipsToGenerate, 9);
-  assert.equal(plan.remainingClips, ACK_RECORDING_PLAN.length - 9);
-  assert.equal(plan.targetClips, 100);
+  assert.equal(plan.remainingClips, VOICE_RECORDING_PLAN.length - 9);
+  assert.equal(plan.targetClips, 150);
   assert.equal(
     plan.characters,
     Object.values(ACK_VARIANTS)
@@ -54,6 +56,7 @@ test("a bounded preview covers every acknowledgment category without any provide
 });
 
 test("reviewed per-voice models keep the default and report the exact bounded character split", () => {
+  const starterCharacters = RESPONSE_STARTERS.reduce((sum, entry) => sum + entry.text.length, 0);
   const catalog = [...VOICE_IDS_BY_PLAN.plus, "hope-fixture"].map((id) => ({
     id,
     label: id,
@@ -66,9 +69,9 @@ test("reviewed per-voice models keep the default and report the exact bounded ch
   const plan = JSON.parse(result.stdout);
   assert.equal(plan.model, null);
   assert.equal(plan.defaultModel, "eleven_flash_v2_5");
-  assert.equal(plan.characters, 16 * 2557);
+  assert.equal(plan.characters, 16 * (2557 + starterCharacters));
   assert.deepEqual(plan.charactersByModel, {
-    eleven_flash_v2_5: 15 * 2557,
+    eleven_flash_v2_5: 15 * 2557 + 16 * starterCharacters,
     eleven_multilingual_v2: 2557,
   });
   assert.deepEqual(plan.voiceModels.at(-1), {
@@ -80,11 +83,11 @@ test("reviewed per-voice models keep the default and report the exact bounded ch
     catalog,
     JSON.stringify({ roger: "eleven_multilingual_v2" }),
     "--plan=plus",
-    "--limit=102",
+    "--limit=152",
   );
   assert.equal(bounded.status, 0, bounded.stderr);
   assert.deepEqual(JSON.parse(bounded.stdout).charactersByModel, {
-    eleven_flash_v2_5: 2557,
+    eleven_flash_v2_5: 2557 + starterCharacters,
     eleven_multilingual_v2: ACK_RECORDING_PLAN[0].text.length + ACK_RECORDING_PLAN[1].text.length,
   });
 });
@@ -127,12 +130,12 @@ test("the full recording bank is exactly 100 distinct contextual phrases per voi
   const result = preview("--voice=jessica");
   assert.equal(result.status, 0, result.stderr);
   const plan = JSON.parse(result.stdout);
-  assert.equal(plan.clipsPerVoice, 100);
-  assert.equal(plan.clipsToGenerate, 100);
+  assert.equal(plan.clipsPerVoice, 150);
+  assert.equal(plan.clipsToGenerate, 150);
   assert.equal(plan.remainingClips, 0);
 });
 
-test("tier previews enumerate 500, 1500 and all account recordings without synthesis", () => {
+test("tier previews enumerate 750, 2250 and all account recordings without synthesis", () => {
   const catalog = [...VOICE_IDS_BY_PLAN.plus, "extra-voice"].map((id) => ({
     id,
     label: id,
@@ -148,9 +151,9 @@ test("tier previews enumerate 500, 1500 and all account recordings without synth
     assert.equal(result.status, 0, result.stderr);
     const plan = JSON.parse(result.stdout);
     assert.equal(plan.generate, false);
-    assert.equal(plan.targetClips, count * 100);
-    assert.equal(plan.clipsToGenerate, count * 100);
-    assert.equal(plan.characters, count * 2557);
+    assert.equal(plan.targetClips, count * 150);
+    assert.equal(plan.clipsToGenerate, count * 150);
+    assert.equal(plan.characters, count * (2557 + RESPONSE_STARTERS.reduce((sum, entry) => sum + entry.text.length, 0)));
   }
 });
 

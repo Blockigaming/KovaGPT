@@ -6,7 +6,8 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { ACK_RECORDING_PLAN } from "../src/lib/voice/acknowledgments.mjs";
+import { VOICE_RECORDING_PLAN } from "../src/lib/voice/acknowledgments.mjs";
+import { RESPONSE_STARTERS } from "../src/lib/voice/response-starters.mjs";
 import {
   readVoiceCatalog,
   TTS_MODEL_IDS,
@@ -134,13 +135,16 @@ function decodedDuration(bytes) {
   if (peak < 128) throw new Error("Acknowledgment audio is effectively silent");
   return duration;
 }
-const ordered = ACK_RECORDING_PLAN;
+const ordered = VOICE_RECORDING_PLAN;
+const starterIds = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
+const starterModel = process.env.KOVA_STARTER_TTS_MODEL ?? process.env.KOVA_VOICE_STREAM_TTS_MODEL ?? "eleven_flash_v2_5";
+if (!STREAM_TTS_MODEL_IDS.includes(starterModel)) throw new Error("Invalid response starter streaming model");
 const pending = [];
 for (const voice of selected) {
   manifest[voice.id] ??= {};
   const seen = new Set();
-  const modelId = modelForVoice(voice);
   for (const entry of ordered) {
+    const modelId = starterIds.has(entry.id) ? starterModel : modelForVoice(voice);
     const path = root + "/" + voice.id + "/" + entry.id + ".mp3";
     const bytes = await readOptional(path);
     const meta = manifest[voice.id][entry.id];
@@ -172,7 +176,7 @@ for (const voice of selected) {
 }
 const plan = pending.slice(0, limit);
 const characters = plan.reduce((sum, { entry }) => sum + entry.text.length, 0);
-const selectedModels = [...new Set(selected.map(modelForVoice))];
+const selectedModels = [...new Set([...selected.map(modelForVoice), starterModel])];
 const charactersByModel = Object.fromEntries(selectedModels.map((modelId) => [modelId, 0]));
 for (const { entry, modelId } of plan) charactersByModel[modelId] += entry.text.length;
 console.log(
@@ -180,6 +184,7 @@ console.log(
     provider: "elevenlabs",
     model: selectedModels.length === 1 ? selectedModels[0] : null,
     defaultModel: model,
+    starterModel,
     voiceModels: selected.map((voice) => ({ id: voice.id, modelId: modelForVoice(voice) })),
     plan: tier ?? "configured",
     voices: selected.length,
@@ -226,7 +231,7 @@ if (verify) {
       JSON.stringify(mp3s) !== JSON.stringify(expected) ||
       JSON.stringify(keys.map((id) => id + ".mp3").sort()) !== JSON.stringify(expected)
     )
-      throw new Error("Voice bank must contain exactly the 100 planned recordings: " + voice.id);
+      throw new Error("Voice bank must contain exactly the 150 planned recordings: " + voice.id);
     const recorded = await readOptional(voiceManifestPath(voice));
     if (!recorded || recorded.toString("utf8") !== voiceManifest(voice))
       throw new Error("Missing or inconsistent per-voice manifest: " + voice.id);

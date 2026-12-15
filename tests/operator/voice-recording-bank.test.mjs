@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { VOICE_RECORDING_PLAN as ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
 import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 import { verifyRecordingBank } from "../../scripts/voice/verify-recording-bank.mjs";
 
@@ -109,7 +109,7 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
           bytes: bytes.byteLength,
           durationMs,
           provider: "elevenlabs",
-          modelId: voice.id === "jessica" ? "eleven_multilingual_v2" : "eleven_flash_v2_5",
+          modelId: voice.id === "jessica" && !entry.id.startsWith("starter-") ? "eleven_multilingual_v2" : "eleven_flash_v2_5",
           voiceFingerprint: hash(voice.providerVoiceId),
           text: entry.text,
           sha256: hash(bytes),
@@ -153,10 +153,10 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
     const reused = run(["--voice=jessica"], { modelOverrides: overrides });
     assert.equal(reused.status, 0, reused.stderr);
     const reuseReport = JSON.parse(reused.stdout);
-    assert.equal(reuseReport.reusableClips, 100);
+    assert.equal(reuseReport.reusableClips, 150);
     assert.equal(reuseReport.verifiedClips, 0);
     assert.equal(reuseReport.characters, 0);
-    assert.deepEqual(reuseReport.charactersByModel, { eleven_multilingual_v2: 0 });
+    assert.deepEqual(reuseReport.charactersByModel, { eleven_multilingual_v2: 0, eleven_flash_v2_5: 0 });
 
     const generatedPath = join(root, "jessica", "check.mp3");
     await writeFile(fixtureAudio, await readFile(generatedPath));
@@ -196,12 +196,12 @@ globalThis.fetch = async (url, options) => {
     const result = run(["--voice=jessica", "--verify"], { modelOverrides: overrides });
     assert.equal(result.status, 0, result.error?.message ?? result.stderr);
     const report = JSON.parse(result.stdout);
-    assert.equal(report.verifiedClips, 100);
+    assert.equal(report.verifiedClips, 150);
     assert.equal(report.clipsToGenerate, 0);
     assert.equal(report.generate, false);
     const published = await verifyRecordingBank(root);
     assert.equal(published.voices, 15);
-    assert.equal(published.clips, 1500);
+    assert.equal(published.clips, 2250);
     const alteredPath = join(root, "jessica", "check.mp3");
     const altered = await readFile(alteredPath);
     altered[altered.length - 1] ^= 1;

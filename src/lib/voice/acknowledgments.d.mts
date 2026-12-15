@@ -2,6 +2,7 @@ type AckKind = "search" | "reasoning" | "generic";
 export const ACK_KINDS: Readonly<Record<AckKind, { id: string; text: string }>>;
 export const ACK_VARIANTS: Readonly<Record<AckKind, readonly { id: string; text: string }[]>>;
 export const ACK_RECORDING_PLAN: readonly { id: string; text: string }[];
+export const VOICE_RECORDING_PLAN: readonly { id: string; text: string }[];
 export function classifyVoiceDelay(delta: Record<string, unknown> | undefined): "search" | null;
 export const ACK_DELAYS_MS: Readonly<Record<AckKind, number>>;
 export function ackClipUrl(

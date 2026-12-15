@@ -2,6 +2,7 @@
 // Clips are static files generated once per configured voice by
 // scripts/generate-voice-acks.mjs, so no provider call happens during a turn.
 import { ACK_TRANSITIONS } from "./acknowledgment-transitions.mjs";
+import { RESPONSE_STARTERS } from "./response-starters.mjs";
 
 export const ACK_KINDS = Object.freeze({
   search: { id: "check", text: "Let me check that." },
@@ -88,6 +89,7 @@ export const ACK_RECORDING_PLAN = Object.freeze(
     .flat()
     .slice(0, 100),
 );
+export const VOICE_RECORDING_PLAN = Object.freeze([...ACK_RECORDING_PLAN, ...RESPONSE_STARTERS]);
 const RECORDING_IDS = new Set(ACK_RECORDING_PLAN.map((entry) => entry.id));
 
 // Reserve the initial response window for generated speech. If a genuine
