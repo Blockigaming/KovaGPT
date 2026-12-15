@@ -70,9 +70,7 @@ export function KovasShowcase() {
               Set a clear goal for a conversation, then use instructions and relevant context to
               guide how it responds.
             </p>
-            <p>
-              Explore published Kovas or create one tailored to a task you return to often.
-            </p>
+            <p>Explore published Kovas or create one tailored to a task you return to often.</p>
           </div>
           <div className="kovas-example-art" aria-label="Illustrative specialized chats">
             <span className="kovas-art-caption">Examples of specialized chats</span>
@@ -87,7 +85,9 @@ export function KovasShowcase() {
                 </div>
               </article>
             ))}
-            <span className="kovas-art-caption">Illustrative examples, not published listings.</span>
+            <span className="kovas-art-caption">
+              Illustrative examples, not published listings.
+            </span>
           </div>
         </section>
         <section className="about-statement" aria-labelledby="kovas-statement">
@@ -121,7 +121,9 @@ export function KovasShowcase() {
               <strong>Context and tools</strong>
               <p>Choose supported options that fit your task.</p>
             </div>
-            <span className="kovas-art-caption">Illustration only. Configure real Kovas in the app.</span>
+            <span className="kovas-art-caption">
+              Illustration only. Configure real Kovas in the app.
+            </span>
           </div>
           <div className="about-editorial-copy">
             <h2 id="kovas-create">Make it your own.</h2>
