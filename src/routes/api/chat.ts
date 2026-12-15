@@ -423,6 +423,11 @@ function parseToolHopResponse(
   };
 }
 
+const IMAGE_RATIO_FOLLOW_UP =
+  /^(?:please\s+)?(?:make|change|resize|regenerate|redo|recreate|switch|set|use)\b/iu;
+const GENERATED_CHAT_IMAGE =
+  /^!\[(?:generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(/u;
+
 async function handleImageRequest(
   prompt: string,
   logContext: SafeLogContext,
@@ -873,25 +878,23 @@ export const Route = createFileRoute("/api/chat")({
             const lastUserIndex = lastUser ? messages.lastIndexOf(lastUser) : -1;
             const previousReply = messages[lastUserIndex - 1];
             const previousPrompt = messages[lastUserIndex - 2];
+            const replyText = previousReply?.role === "assistant" ? previousReply.content : "";
+            const followsImage = GENERATED_CHAT_IMAGE.test(replyText);
             const imageRatioFollowUp =
+              followsImage &&
+              previousPrompt?.role === "user" &&
               requestedChatImageRatio(lastText) &&
-              /^(?:please\s+)?(?:make|change|resize|regenerate|redo|recreate|switch|set|use)\b/iu.test(
-                lastText,
-              ) &&
-              previousReply?.role === "assistant" &&
-              /^!\[(?:generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(/u.test(
-                previousReply.content,
-              ) &&
-              previousPrompt?.role === "user"
+              IMAGE_RATIO_FOLLOW_UP.test(lastText)
                 ? previousPrompt.content
                 : null;
+            const explicitImage = clientTool === "image" || detectImageIntent(lastText);
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
               !explicitHostedTool &&
               lastText.length > 0 &&
               (!lastUser?.attachments || lastUser.attachments.length === 0) &&
-              (clientTool === "image" || detectImageIntent(lastText) || imageRatioFollowUp !== null);
+              (explicitImage || imageRatioFollowUp !== null);
 
             // Detect the owner account - gets highest tier with no quotas.
             let isOwner = false;
