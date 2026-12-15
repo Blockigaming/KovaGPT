@@ -153,3 +153,12 @@ The prompt is not placed in an authentication URL or an email. A separate tab wi
 - [ ] `/pricing`, `/help/plans` — verify new handoffs independently.
 
 No production image generation is implied by marketing artwork or clipboard tests.
+
+### Page 029 — Work with files
+
+- [ ] `/features/files` — independently review all sample types and FAQ states.
+- [ ] `/` — two separate chat handoffs; verify the real attachment and extraction workflow.
+- [ ] `/files`, `/projects`, `/library` — distinct protected workspaces; guest account entry does not approve the signed-in states.
+- [ ] `/pricing`, `/help/plans`, `/help/files` — independently review linked destinations.
+- [ ] Separate image editing and image understanding coverage from the master sitemap — canonical routes and evidence remain outstanding.
+
