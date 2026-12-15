@@ -1,42 +1,28 @@
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { listMemoryCenter, type MemoryRecord } from "@/lib/workspace.functions";
+import { fetchAccountMemorySummary } from "@/lib/account-memory-summary-client";
 import { MEMORY_SOURCES_CHANGED_EVENT } from "@/lib/memory-sources.mjs";
 
-export function MemoryOverview({
-  ownerId,
-  automaticMemory = false,
-}: {
-  ownerId: string | null;
-  automaticMemory?: boolean;
-}) {
-  const list = useServerFn(listMemoryCenter);
-  const [state, setState] = useState<{
-    owner: string | null;
-    items: MemoryRecord[];
-    error: boolean;
-  }>({ owner: null, items: [], error: false });
+export function MemoryOverview({ ownerId, automaticMemory = false }: { ownerId: string | null; automaticMemory?: boolean }) {
+  const [state, setState] = useState<{ owner: string; text: string; error: boolean } | null>(null);
   useEffect(() => {
     if (!ownerId) return;
-    let active = true,
-      generation = 0;
+    let active = true;
+    let generation = 0;
     const refresh = async () => {
-      const request = ++generation;
+      const ticket = ++generation;
       try {
-        const items = await list({});
-        if (active && request === generation) setState({ owner: ownerId, items, error: false });
+        const result = await fetchAccountMemorySummary(ownerId, AbortSignal.timeout(15_000));
+        if (active && ticket === generation) setState({ owner: ownerId, text: result.text, error: false });
       } catch {
-        if (active && request === generation) setState({ owner: ownerId, items: [], error: true });
+        if (active && ticket === generation) setState({ owner: ownerId, text: "", error: true });
       }
     };
-    const visible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
+    const visible = () => { if (document.visibilityState === "visible") void refresh(); };
     void refresh();
     window.addEventListener("focus", visible);
     window.addEventListener(MEMORY_SOURCES_CHANGED_EVENT, visible);
-    const timer = window.setInterval(visible, 30000);
+    const timer = window.setInterval(visible, 30_000);
     return () => {
       active = false;
       generation++;
@@ -44,38 +30,19 @@ export function MemoryOverview({
       window.removeEventListener("focus", visible);
       window.removeEventListener(MEMORY_SOURCES_CHANGED_EVENT, visible);
     };
-  }, [ownerId, list]);
-  const current = state.owner === ownerId ? state : null;
+  }, [ownerId]);
+  const current = state?.owner === ownerId ? state : null;
   return (
-    <section
-      className="rounded-3xl border border-border bg-muted/20 p-5"
-      aria-label="Saved memory summary"
-    >
-      <h3 className="font-medium">What Kova remembers</h3>
-      <div className="my-3 space-y-2 text-sm text-muted-foreground">
-        {!ownerId
-          ? "Sign in to review your memory."
-          : !current
-            ? "Loading your memory…"
-            : current.error
-              ? "Memory couldn't be loaded. Reopen this tab to retry."
-              : !current.items.length
-                ? automaticMemory
-                  ? "No summaries yet. Brief summaries of your synced conversations will appear here automatically."
-                  : "No saved notes yet. Turn on conversation updates, or save a reviewed memory from a chat."
-                : current.items.slice(0, 3).map((item) => (
-                    <p key={`${item.source}:${item.id}`} className="whitespace-pre-wrap">
-                      {item.content.slice(0, 220)}
-                      {item.content.length > 220 ? "…" : ""}
-                    </p>
-                  ))}
-      </div>
-      <Link
-        to="/memory"
-        className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-medium"
-      >
-        Review and edit memory
-      </Link>
+    <section className="rounded-3xl bg-muted/40 p-5" aria-label="Saved memory summary">
+      <h3 className="font-medium">Kova's memory</h3>
+      <p className="my-3 text-sm text-muted-foreground whitespace-pre-wrap break-words">
+        {!ownerId ? "Sign in to review your memory." : !current ? "Loading your memory…" :
+          current.error ? "Memory couldn't be loaded. Reopen this tab to retry." :
+          current.text ? current.text : automaticMemory ?
+          "Useful details and preferences from your conversations will appear here." :
+          "Your summary is empty. Open Memory to add information you want Kova to remember."}
+      </p>
+      <Link to="/memory" className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-medium">Review and edit memory</Link>
     </section>
   );
 }
