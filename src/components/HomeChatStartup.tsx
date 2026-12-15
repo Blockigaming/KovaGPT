@@ -96,17 +96,8 @@ const startupDestinations = [
   { label: "More", Icon: MoreGlyph },
 ];
 
-// Paint one inert, responsive public shell while account authority resolves.
-export function HomeChatStartup() {
+export function WorkspaceStartupSidebar() {
   return (
-    <div
-      className="kova-assistant kova-home-startup kova-startup-shell flex h-dvh w-full overflow-hidden bg-background"
-      data-ui="modern"
-      data-kova-home-startup=""
-      data-compact-chat-home="true"
-      aria-hidden="true"
-      inert
-    >
       <aside className="kova-startup-sidebar">
         <header className="kova-sidebar-header">
           <span className="kova-sidebar-brand flex items-center gap-2">
@@ -136,6 +127,21 @@ export function HomeChatStartup() {
           <span className="kova-loading-bar" />
         </div>
       </aside>
+  );
+}
+
+// Paint one inert, responsive public shell while account authority resolves.
+export function HomeChatStartup() {
+  return (
+    <div
+      className="kova-assistant kova-home-startup kova-startup-shell flex h-dvh w-full overflow-hidden bg-background"
+      data-ui="modern"
+      data-kova-home-startup=""
+      data-compact-chat-home="true"
+      aria-hidden="true"
+      inert
+    >
+      <WorkspaceStartupSidebar />
       <div className="kova-chat-main kova-startup-workspace flex min-w-0 flex-1 flex-col bg-background">
         <div className="kova-topbar kova-startup-mobile-header shrink-0 lg:hidden">
           <div className="kova-topbar-inner grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">
