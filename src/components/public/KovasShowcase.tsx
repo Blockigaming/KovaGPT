@@ -8,19 +8,16 @@ import "./kovas-showcase.css";
 const examples = [
   {
     title: "Writing reviewer",
-    description: "Improve clarity, structure and tone.",
     icon: PenLine,
     color: "rose",
   },
   {
     title: "Study partner",
-    description: "Explore a topic with explanations and practice questions.",
     icon: BookOpen,
     color: "blue",
   },
   {
     title: "Coding helper",
-    description: "Reason through an implementation and check possible solutions.",
     icon: Code2,
     color: "gold",
   },
@@ -72,22 +69,19 @@ export function KovasShowcase() {
             </p>
             <p>Explore published Kovas or create one tailored to a task you return to often.</p>
           </div>
-          <div className="kovas-example-art" aria-label="Illustrative specialized chats">
-            <span className="kovas-art-caption">Examples of specialized chats</span>
-            {examples.map(({ title, description, icon: Icon, color }) => (
+          <div
+            className="kovas-example-list"
+            role="group"
+            aria-label="Illustrative specialized chat examples, not published listings"
+          >
+            {examples.map(({ title, icon: Icon, color }) => (
               <article className="kovas-example" data-color={color} key={title}>
                 <span className="kovas-example-icon">
-                  <Icon size={24} strokeWidth={1.7} aria-hidden="true" />
+                  <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
                 </span>
-                <div>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                </div>
+                <h3>{title}</h3>
               </article>
             ))}
-            <span className="kovas-art-caption">
-              Illustrative examples, not published listings.
-            </span>
           </div>
         </section>
         <section className="about-statement" aria-labelledby="kovas-statement">
