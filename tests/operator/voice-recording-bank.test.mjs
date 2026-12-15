@@ -141,6 +141,7 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
           KOVA_VOICE_CATALOG: JSON.stringify(catalog),
           KOVA_VOICE_DEFAULT_ID: "jessica",
           KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
+          KOVA_STARTER_TTS_MODEL: "eleven_flash_v2_5",
           KOVA_ACK_MODEL_OVERRIDES: modelOverrides,
           KOVA_ACK_GENERATION_MAX_CHARACTERS: String(ACK_RECORDING_PLAN[0].text.length),
           KOVA_ACK_TEST_AUDIO: fixtureAudio,

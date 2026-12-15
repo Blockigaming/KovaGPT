@@ -471,7 +471,7 @@ test("listening resumes after a spoken reply, speaking over Kova interrupts, and
   // iOS: Web Audio sink when MP3 MediaSource is missing; audio unlocked inside the tap.
   assert.match(
     dialog,
-    /supportsStreamingMp3\(\) \? createBrowserSpeechSink : createWebAudioSegmentSink/u,
+    /supportsWebAudio\(\) \? createWebAudioSegmentSink : createBrowserSpeechSink/u,
   );
   assert.match(
     readBytes("src/components/ChatInput.tsx", "utf8"),
@@ -852,4 +852,43 @@ test("stopping while awaiting speech never starts a whole-reply recovery", async
   await h.advance(15000);
   assert.equal(h.playback.recoverableFailure, false);
   assert.deepEqual(h.states.at(-1), ["idle", undefined]);
+});
+
+test("starter waits for the complete continuation, never duplicates the transcript, and uses one joined write", async () => {
+  const calls = [];
+  let stream;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o", voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: async () => ({ bytes: new Uint8Array([1, 2]), modelId: "eleven_flash_v2_5", voiceFingerprint: "b".repeat(64) }),
+    },
+    createSink: () => ({
+      async write() { calls.push("ordinary"); },
+      async writeJoined(prefix, suffix) { calls.push([Array.from(prefix), Array.from(suffix)]); },
+      async end() { calls.push("end"); },
+      dispose() {},
+    }),
+    onAcknowledgment: () => calls.push("duplicate transcript"),
+    fetchImpl: async (_url, init) => {
+      assert.equal(init.headers["X-Kova-Voice-Starter"], "starter-01:eleven_flash_v2_5:" + "b".repeat(64));
+      return new Response(new ReadableStream({ start(controller) { stream = controller; } }), {
+        headers: { "Content-Type": "audio/mpeg", "X-Kova-Speech-Starter": "starter-01", "X-Kova-Speech-Model": "eleven_flash_v2_5" },
+      });
+    },
+  });
+  playback.begin();
+  playback.segment(seg(0, "So, basically, American history is complicated."));
+  for (let i = 0; i < 50 && !stream; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+  assert.ok(stream);
+  stream.enqueue(new Uint8Array([3]));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(calls, []);
+  stream.enqueue(new Uint8Array([4]));
+  stream.close();
+  playback.finish();
+  assert.equal(await playback.waitForFirstAudio(), true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(calls, [[[1, 2], [3, 4]], "end"]);
+  playback.stop();
 });

@@ -4,6 +4,7 @@
 // byte goes through the single sink, an acknowledgment can never overlap the
 // real response, and Stop silences everything at once.
 import { createAcknowledgmentPolicy } from "./acknowledgments.mjs";
+import { matchResponseStarter } from "./response-starters.mjs";
 
 const MAX_IN_FLIGHT = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -156,13 +157,14 @@ export function createStreamingVoicePlayback({
 
   const pump = async () => {
     if (pumping) return;
+    const epoch = controller;
     pumping = true;
     try {
       while (live) {
         const item = segments[nextWrite];
         if (!item) break;
         const response = await item.response;
-        if (!live) return;
+        if (!live || controller !== epoch) return;
         if (!response.ok) {
           void response.body?.cancel().catch(() => undefined);
           throw new Error(STATUS_CODES[response.status] ?? "speech_unavailable");
@@ -172,10 +174,58 @@ export function createStreamingVoicePlayback({
         if (!response.body || (!pcm && mediaType !== "audio/mpeg"))
           throw new Error("speech_unavailable");
         item.reader = response.body.getReader();
+        const selectedStarter = response.headers.get("X-Kova-Speech-Starter");
+        if (selectedStarter) {
+          // Never emit the prefix until the entire continuation is received,
+          // checked and decoded with it. The original answer already contains
+          // the prefix, so it is NOT reported as acknowledgment metadata.
+          if (nextWrite !== 0 || item.starter?.entry.id !== selectedStarter ||
+              response.headers.get("X-Kova-Speech-Model") !== item.starter.clip.modelId ||
+              pcm || typeof sink.writeJoined !== "function")
+            throw new Error("speech_unavailable");
+          const chunks = [];
+          let size = 0;
+          for (;;) {
+            const { done, value } = await item.reader.read();
+            if (!live || controller !== epoch) return;
+            if (done) break;
+            size += value.byteLength;
+            if (size > MAX_BYTES) throw new Error("speech_unavailable");
+            if (value.byteLength) chunks.push(value);
+          }
+          if (!size) throw new Error("speech_unavailable");
+          const suffix = new Uint8Array(size);
+          let offset = 0;
+          for (const chunk of chunks) {
+            suffix.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+          policy.realSpeechStarted();
+          clearTimer(timer);
+          timer = null;
+          const pairSink = sink;
+          writeChain = writeChain.then(async () => {
+            if (!live || controller !== epoch) return;
+            await pairSink.writeJoined(item.starter.clip.bytes, suffix);
+          });
+          await writeChain;
+          if (!live || controller !== epoch) return;
+          realAudioReady = true;
+          wroteAnything = true;
+          if (resolveFirstAudio) {
+            clearTimer(firstAudioTimer);
+            firstAudioTimer = null;
+            resolveFirstAudio(true);
+            resolveFirstAudio = null;
+          }
+          markSubstantive();
+          nextWrite++;
+          continue;
+        }
         let total = 0;
         while (live) {
           const { done, value } = await item.reader.read();
-          if (!live) return;
+          if (!live || controller !== epoch) return;
           if (done) break;
           total += value.byteLength;
           if (total > MAX_BYTES) throw new Error("speech_unavailable");
@@ -208,13 +258,14 @@ export function createStreamingVoicePlayback({
         if (live) await sink.end();
       }
     } catch (error) {
+      if (controller !== epoch) return;
       fail(
         typeof error?.message === "string" && error.message.startsWith("speech_")
           ? error.message
           : "speech_unavailable",
       );
     } finally {
-      pumping = false;
+      if (controller === epoch) pumping = false;
     }
   };
 
@@ -222,7 +273,25 @@ export function createStreamingVoicePlayback({
     while (live && inFlight < MAX_IN_FLIGHT && queue.length) {
       const item = queue.shift();
       inFlight++;
+      const epoch = controller;
       item.response = (async () => {
+        const candidate = item.index === 0 && !wroteAnything && typeof sink?.writeJoined === "function"
+          ? matchResponseStarter(item.text) : null;
+        if (candidate && voiceId && ackCache?.getStarter) {
+          let timerId;
+          try {
+            const clip = await Promise.race([
+              ackCache.getStarter(voiceId, candidate.entry),
+              new Promise((resolve) => { timerId = setTimer(() => resolve(null), 180); }),
+            ]);
+            if (clip && live && controller === epoch && !wroteAnything) item.starter = { entry: candidate.entry, clip };
+          } catch {
+            // Missing/slow static audio is never a reason to lose the answer.
+          } finally {
+            clearTimer(timerId);
+          }
+        }
+        if (!live || controller !== epoch) throw new Error("speech_unavailable");
         const body = {
           ownerId,
           chatId: item.chatId,
@@ -234,6 +303,7 @@ export function createStreamingVoicePlayback({
           segmentReceipt: item.receipt,
           ...(voiceId ? { voiceId } : {}),
         };
+        if (!live || controller !== epoch) throw new Error("speech_unavailable");
         return fetchImpl("/api/speech", {
           method: "POST",
           credentials: "same-origin",
@@ -241,13 +311,18 @@ export function createStreamingVoicePlayback({
           headers: {
             "Content-Type": "application/json",
             "X-Kova-Owner": ownerId,
-            ...(typeof sink?.writePcm === "function" ? { Accept: "audio/pcm" } : {}),
+            ...(item.starter
+              ? { "X-Kova-Voice-Starter": [
+                  item.starter.entry.id, item.starter.clip.modelId, item.starter.clip.voiceFingerprint,
+                ].join(":") }
+              : typeof sink?.writePcm === "function" ? { Accept: "audio/pcm" } : {}),
           },
           body: JSON.stringify(body),
-          signal: controller.signal,
+          signal: epoch.signal,
         });
       })();
       const release = () => {
+        if (controller !== epoch) return;
         inFlight--;
         launch();
       };

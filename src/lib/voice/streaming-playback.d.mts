@@ -12,11 +12,15 @@ export function createStreamingVoicePlayback(options: {
   }) => {
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;
+    writeJoined?(prefix: Uint8Array, continuation: Uint8Array): Promise<void>;
     segmentEnd?(): Promise<void>;
     end(): Promise<void>;
     dispose(): void;
   };
-  ackCache?: { get(voiceId: string, kind: string): Promise<unknown> };
+  ackCache?: {
+    get(voiceId: string, kind: string): Promise<unknown>;
+    getStarter?(voiceId: string, entry: { id: string; text: string }): Promise<unknown>;
+  };
   tracker?: unknown;
   policy?: unknown;
   setTimer?: (fn: () => void, ms: number) => unknown;

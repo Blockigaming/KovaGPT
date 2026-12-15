@@ -47,6 +47,7 @@ import {
   createWebAudioSegmentSink,
   primeVoiceAudio,
   supportsStreamingMp3,
+  supportsWebAudio,
 } from "@/lib/voice/webaudio-sink.mjs";
 
 // In-memory only: no text, audio or identifiers. Read it from the console with
@@ -844,10 +845,10 @@ export function ComposerVoiceDialog({
         setVoiceLog((log) => [...log.slice(-49), { speaker: "Kova", text, at: Date.now() }]);
         recordAcknowledgment?.(text);
       },
-      // MediaSource streams MP3 where available; otherwise (iPhone) segments are
-      // decoded and scheduled with Web Audio on a context unlocked by the tap.
+      // Use one Web Audio timeline for verified starter joins and PCM streaming.
+      // MediaSource remains available if Web Audio is not supported.
       createSink: (options) =>
-        (supportsStreamingMp3() ? createBrowserSpeechSink : createWebAudioSegmentSink)({
+        (supportsWebAudio() ? createWebAudioSegmentSink : createBrowserSpeechSink)({
           ...options,
           onLevel: (level: number) => {
             playbackLevelSeen.current = true;

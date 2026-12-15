@@ -9,6 +9,10 @@ let sharedContext = null;
 
 const contextClass = () => globalThis.AudioContext ?? globalThis.webkitAudioContext;
 
+export function supportsWebAudio() {
+  return typeof contextClass() === "function";
+}
+
 /** True when the MediaSource sink can stream MP3 (desktop Chrome, Firefox, Safari, Android). */
 export function supportsStreamingMp3() {
   return (
@@ -176,6 +180,17 @@ export function createWebAudioSegmentSink({
   };
 
   return {
+    async writeJoined(prefix, continuation) {
+      signal.throwIfAborted();
+      // Decode both before scheduling a single source. This eliminates
+      // scheduling gaps and allows bounded silence at the splice to be removed.
+      const [head, tail] = await Promise.all([decode(prefix), decode(continuation)]);
+      const joined = joinVoiceOpening(context, head, tail);
+      await decoding;
+      signal.throwIfAborted();
+      if (disposed || failed) throw new Error("speech_playback_failed");
+      await scheduleAudio(joined);
+    },
     async write(bytes) {
       signal.throwIfAborted();
       chunks.push(bytes);
@@ -247,4 +262,45 @@ export function createWebAudioSegmentSink({
       pcmTail = new Uint8Array(0);
     },
   };
+}
+
+// Trim only a short silent pad at the interior boundary, never the spoken
+// opening or continuation. Excessive silence or incompatible decoding fails
+// before any starter is audible, allowing the existing full-reply fallback.
+export function joinVoiceOpening(context, head, tail) {
+  const rate = head.sampleRate;
+  if (!rate || tail.sampleRate !== rate || head.numberOfChannels !== 1 ||
+      tail.numberOfChannels !== 1 || !head.length || !tail.length)
+    throw new Error("speech_playback_failed");
+  const a = head.getChannelData(0);
+  const b = tail.getChannelData(0);
+  const threshold = 0.003;
+  const block = Math.max(1, Math.round(rate * 0.005));
+  const quiet = (samples, start, end) => {
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += samples[i] * samples[i];
+    return Math.sqrt(sum / Math.max(1, end - start)) < threshold;
+  };
+  let end = a.length;
+  while (end >= block && quiet(a, end - block, end)) end -= block;
+  let start = 0;
+  while (start + block <= b.length && quiet(b, start, start + block)) start += block;
+  if (end < rate * 0.08 || b.length - start < rate * 0.08 ||
+      a.length - end > rate * 0.25 || start > rate * 0.25)
+    throw new Error("speech_playback_failed");
+  const pad = Math.round(rate * 0.02);
+  end = Math.min(a.length, end + pad);
+  start = Math.max(0, start - pad);
+  const joined = context.createBuffer(1, end + b.length - start, rate);
+  const samples = joined.getChannelData(0);
+  samples.set(a.subarray(0, end));
+  samples.set(b.subarray(start), end);
+  // Fade the tiny join edges to avoid discontinuity clicks without adding silence.
+  const fade = Math.min(Math.round(rate * 0.002), end, b.length - start);
+  for (let i = 0; i < fade; i++) {
+    const gain = (i + 1) / (fade + 1);
+    samples[end - 1 - i] *= gain;
+    samples[end + i] *= gain;
+  }
+  return joined;
 }

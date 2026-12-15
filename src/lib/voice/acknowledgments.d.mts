@@ -21,5 +21,8 @@ export function createAckCache(options?: { fetchImpl?: typeof fetch; useManifest
     voiceId: string,
     kind: string,
   ): Promise<{ bytes: Uint8Array; durationMs: number; text: string } | null>;
+  getStarter(voiceId: string, entry: { id: string; text: string }): Promise<{
+    bytes: Uint8Array; durationMs: number; text: string; modelId: string; voiceFingerprint: string;
+  } | null>;
   warm(voiceId: string): Promise<unknown>;
 };

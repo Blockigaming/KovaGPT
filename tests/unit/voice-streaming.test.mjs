@@ -319,3 +319,38 @@ test("a short complete greeting starts synthesis without waiting for a longer se
   assert.deepEqual(s.push("How can I help?"), []);
   assert.deepEqual(s.flush(), ["How can I help?"]);
 });
+
+test("a matching cached starter requests only the signed continuation, retaining quota and replay checks", async () => {
+  const { handler, calls } = fixture();
+  const text = "So, basically, American history is complicated.";
+  const body = segmentBody(0, text);
+  const request = post(body);
+  request.headers.set("X-Kova-Voice-Starter", "starter-01:eleven_flash_v2_5:" + digest("mockVoice"));
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.deepEqual(JSON.parse(calls.provider[0][1].body), {
+    text: "American history is complicated.", model_id: "eleven_flash_v2_5", previous_text: "So, basically,",
+  });
+  await response.arrayBuffer();
+  assert.equal(calls.quota, 1);
+  assert.equal((await handler(post(body))).status, 409);
+});
+
+test("wrong starter voice, model or phrase leaves the signed answer intact", async () => {
+  const text = "So, basically, American history is complicated.";
+  for (const header of [
+    "starter-01:eleven_flash_v2_5:" + digest("differentVoice"),
+    "starter-01:eleven_v4_turbo:" + digest("mockVoice"),
+    "starter-02:eleven_flash_v2_5:" + digest("mockVoice"),
+  ]) {
+    const { handler, calls } = fixture();
+    const request = post(segmentBody(0, text));
+    request.headers.set("X-Kova-Voice-Starter", header);
+    const response = await handler(request);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Kova-Speech-Starter"), null);
+    assert.equal(JSON.parse(calls.provider[0][1].body).text, text);
+    await response.arrayBuffer();
+  }
+});

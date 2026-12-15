@@ -64,7 +64,7 @@ read-aloud authorization and future model context. Missing or unplayed clips are
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. The full bank requires 500 recordings for Free, 1500 for Plus, and 100 per Pro voice. See the [recording-bank operator sequence](recording-bank.md).
+when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. The full bank requires 750 recordings for Free, 2250 for Plus, and 150 per Pro voice (100 delay clips and 50 exact response openings). See the [recording-bank operator sequence](recording-bank.md).
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.
@@ -130,3 +130,5 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
   latency or provider-format compatibility has been measured on a physical iOS device yet.
 - Barge-in thresholds are conservative and untested on physical speakers/headsets here.
 - `firstSubstantive` after an acknowledgment is estimated from the clip length.
+
+A verified response starter is an exact prefix of the signed first segment, not a waiting phrase. The joined MP3s are fully buffered and decoded on the same Web Audio timeline before playback. The cached starter must match the server-selected voice fingerprint and live streaming model; otherwise the original segment is synthesized intact. The text, authorization, admission and saved reply remain unchanged. Real audio listening is a separate release requirement.

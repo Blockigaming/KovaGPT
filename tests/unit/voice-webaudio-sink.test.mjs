@@ -221,3 +221,20 @@ test("a rejected audio context resume cannot be reported as playing or finished"
   assert.equal(e.ended, 0);
   assert.equal(log.started.length, 1, "only the silent unlock was attempted");
 });
+
+test("starter join removes bounded interior padding without a scheduling gap", async () => {
+  const { joinVoiceOpening } = await load();
+  const rate = 1000;
+  const buffer = (samples) => ({
+    sampleRate: rate, length: samples.length, numberOfChannels: 1,
+    getChannelData: () => samples,
+  });
+  const context = { createBuffer: (_channels, length) => buffer(new Float32Array(length)) };
+  const head = new Float32Array(400);
+  head.fill(0.2, 0, 300);
+  const tail = new Float32Array(400);
+  tail.fill(0.2, 100);
+  const joined = joinVoiceOpening(context, buffer(head), buffer(tail));
+  assert.equal(joined.length, 640); // 300+20 ms on each side
+  assert.throws(() => joinVoiceOpening(context, buffer(new Float32Array(400)), buffer(tail)), /speech_playback_failed/);
+});

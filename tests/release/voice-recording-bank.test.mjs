@@ -6,7 +6,7 @@ import { verifyRecordingBank } from "../../scripts/voice/verify-recording-bank.m
 // phrase catalog alone. The release must include every recorded voice bank.
 test("every published voice bank has 150 complete recordings with matching provenance", async () => {
   const report = await verifyRecordingBank();
-  assert.ok(report.voices >= 15);
+  assert.equal(report.voices, 38);
   assert.equal(report.clipsPerVoice, 150);
   assert.equal(report.clips, report.voices * 150);
 });

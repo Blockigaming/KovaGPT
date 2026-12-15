@@ -236,6 +236,38 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
     return clips.get(url);
   };
   return {
+    async getStarter(voiceId, entry) {
+      if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return null;
+      if (!RESPONSE_STARTERS.some((candidate) => candidate.id === entry?.id && candidate.text === entry.text))
+        return null;
+      await discover(voiceId);
+      const meta = inventories.get(voiceId)?.[entry.id];
+      if (
+        meta?.provider !== "elevenlabs" ||
+        meta.text !== entry.text ||
+        !["eleven_flash_v2_5", "eleven_v4_turbo"].includes(meta.modelId) ||
+        !/^[a-f0-9]{64}$/u.test(meta.sha256 ?? "") ||
+        !/^[a-f0-9]{64}$/u.test(meta.voiceFingerprint ?? "") ||
+        !Number.isSafeInteger(meta.bytes) ||
+        meta.bytes <= 0 || meta.bytes > 256 * 1024 ||
+        !Number.isSafeInteger(meta.durationMs) || meta.durationMs < 200 || meta.durationMs > 5000
+      ) return null;
+      const url = "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
+      if (!clips.has(url)) {
+        clips.set(url, (async () => {
+          const response = await fetchImpl(url, { credentials: "same-origin" });
+          if (!response.ok || response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg")
+            return null;
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          if (bytes.byteLength !== meta.bytes) return null;
+          const digest = await crypto.subtle.digest("SHA-256", bytes);
+          const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          if (hash !== meta.sha256) return null;
+          return { bytes, durationMs: meta.durationMs, text: entry.text, modelId: meta.modelId, voiceFingerprint: meta.voiceFingerprint };
+        })().catch(() => null));
+      }
+      return clips.get(url);
+    },
     async get(voiceId, kind) {
       if (!ackClipUrl(voiceId, kind)) return null;
       // Inventory discovery is not on the critical path for the first clip.

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { matchResponseStarter } from "./voice/response-starters.mjs";
 import { readResponseBytesBounded } from "./endpoint-reliability.mjs";
 import {
   createRequestDeadline,
@@ -260,6 +261,18 @@ export function createSpeechHandler({
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);
+      // A starter is only a rendering choice for an already authorized exact
+      // first segment. A missing/stale cache or model/voice mismatch keeps
+      // the complete original text on the provider path.
+      const opening = liveSegment && input.segmentIndex === 0 && !pcm
+        ? matchResponseStarter(text)
+        : null;
+      const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
+      const selectedStarter = opening &&
+        request.headers.get("X-Kova-Voice-Starter") ===
+          [opening.entry.id, modelId, fingerprint].join(":")
+        ? opening : null;
+      const providerText = selectedStarter?.remainder ?? text;
       const policy = modelPolicy?.();
       // Older saved replies predate model receipts. Ownership, exact saved text,
       // session revalidation, and paid-provider rate limits apply to every reply.
@@ -396,9 +409,11 @@ export function createSpeechHandler({
               Accept: outputType,
             },
             body: JSON.stringify({
-              text,
+              text: providerText,
               model_id: modelId,
-              ...(previousText ? { previous_text: previousText } : {}),
+              ...(selectedStarter
+                ? { previous_text: selectedStarter.entry.text }
+                : previousText ? { previous_text: previousText } : {}),
             }),
           },
         ),
@@ -461,6 +476,7 @@ export function createSpeechHandler({
           "Content-Type": pcm ? "audio/pcm; rate=24000" : "audio/mpeg",
           "X-Kova-Speech-Provider": "elevenlabs",
           "X-Kova-Speech-Model": modelId,
+          ...(selectedStarter ? { "X-Kova-Speech-Starter": selectedStarter.entry.id } : {}),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Accel-Buffering": "no",
