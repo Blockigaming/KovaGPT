@@ -9,7 +9,7 @@ import "./thinking-showcase.css";
 
 const modes = CAPABILITY_REGISTRY.modesByTier.pro;
 const planDescriptions = {
-  free: "Fast, quick thinking. Best for light work.",
+  free: "Fast and quick thinking that best suits light, non-repetitive work.",
   plus: "For regular users who want a broad variety of powerful models.",
   pro: "For users who want to go above and beyond with the most advanced and powerful models Kova has to offer.",
 } as const;
