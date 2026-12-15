@@ -56,9 +56,29 @@
   margin-inline: auto;
   padding-bottom: var(--about-space);
 }
-[data-public-shell] .public-thinking .public-try-kova > h2 {
-  font-size: 28px;
-  margin-bottom: 20px;
+[data-public-shell] .public-thinking .public-try-chat-pane {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0;
+}
+[data-public-shell] .public-thinking .public-try-center {
+  padding: 0;
+}
+[data-public-shell] .public-thinking .public-try-brand {
+  display: none;
+}
+[data-public-shell] .public-thinking .public-try-composer {
+  max-width: 800px;
+  min-height: 112px;
+  border-radius: 30px;
+}
+[data-public-shell] .public-thinking .public-try-plus {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
 }
 [data-public-shell] .public-thinking .public-try-kova {
   --model-accent: light-dark(#245caf, #86aaff);
@@ -105,13 +125,8 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  [data-public-shell] .public-thinking .public-try-chat-pane {
-    background: transparent;
-    padding: 0;
-    min-height: 0;
-  }
-  [data-public-shell] .public-thinking .public-try-brand {
-    display: none;
+  [data-public-shell] .public-thinking .public-try-composer {
+    min-height: 92px;
   }
   [data-public-shell] .public-thinking .public-try-pill {
     height: 32px;
