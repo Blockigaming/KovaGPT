@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import watercolor from "@/assets/image-presets/watercolor.jpg";
 import origami from "@/assets/image-presets/origami.jpg";
@@ -69,13 +69,15 @@ export function CreateImagesShowcase() {
   const [selected, setSelected] = useState(0);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
   const current = styles[selected];
+  const copyRevision = useRef(0);
 
   async function copyPrompt() {
+    const revision = ++copyRevision.current;
     try {
       await navigator.clipboard.writeText(current.prompt);
-      setCopyStatus("copied");
+      if (revision === copyRevision.current) setCopyStatus("copied");
     } catch {
-      setCopyStatus("error");
+      if (revision === copyRevision.current) setCopyStatus("error");
     }
   }
 
@@ -103,6 +105,7 @@ export function CreateImagesShowcase() {
                 type="button"
                 aria-pressed={selected === index}
                 onClick={() => {
+                  copyRevision.current += 1;
                   setSelected(index);
                   setCopyStatus("idle");
                 }}
@@ -143,13 +146,20 @@ export function CreateImagesShowcase() {
             <p>Review the finished image and refine the prompt when you want something different.</p>
           </div>
           <div className="create-images-shapes" aria-label="Supported workspace aspect ratios">
-            {IMAGE_SHAPES.map((shape) => (
-              <div key={shape.id} className="create-images-shape">
-                <span style={{ aspectRatio: shape.id.replace(":", " / ") }} aria-hidden="true" />
-                <span>{shape.label}</span>
-                <small>{shape.id}</small>
-              </div>
-            ))}
+            {IMAGE_SHAPES.map((shape) => {
+              const [width, height] = shape.id.split(":").map(Number);
+              const scale = 60 / Math.max(width, height);
+              return (
+                <div key={shape.id} className="create-images-shape">
+                  <span
+                    style={{ width: width * scale, height: height * scale }}
+                    aria-hidden="true"
+                  />
+                  <span>{shape.label}</span>
+                  <small>{shape.id}</small>
+                </div>
+              );
+            })}
           </div>
         </section>
         <section className="about-principles" aria-labelledby="image-workflow-title">
