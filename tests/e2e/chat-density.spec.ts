@@ -25,6 +25,8 @@ test("reply bubbles, adjacent actions, and the compact composer fit the viewport
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   const composer = page.locator('[data-composer-surface="conversation"] .spec400-composer');
   const homeWithHistory = page.locator(".kova-empty-chat:has(.spec400-recent-work)");
+  // Account initialization restores the pending chat before enabling the composer.
+  // The inert startup home must not choose the history-navigation branch.
   await expect(input).toBeEditable();
   await expect(bubble.or(homeWithHistory).first()).toBeVisible();
   if (!(await bubble.isVisible())) {
