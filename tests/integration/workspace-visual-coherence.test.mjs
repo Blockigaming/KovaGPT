@@ -62,7 +62,20 @@ test("Library preserves search and pagination controls and presents honest empty
   assert.match(routes.library, /Saved in this browser/);
   assert.match(routes.library, /role="group"\s+aria-label="Library filters"/);
   assert.match(routes.library, /aria-pressed=\{filter === item\.id\}/);
-  assert.match(routes.library, /actions=\{\s*principalReady \? \(/);
+  // Keep the header's action space while account-owned rows are still loading.
+  // Interaction guards are asserted here and exercised by directory-mobile-density.
+  assert.match(
+    routes.library,
+    /actions=\{\s*<>\s*<Button\s+size="sm"\s+variant="outline"\s+className="kova-directory-refresh rounded-full"/,
+  );
+  assert.match(
+    routes.library,
+    /disabled=\{!principalReady \|\| loading \|\| folderBusy\}\s+onClick=\{principalReady \? refreshLibrary : undefined\}/,
+  );
+  assert.match(
+    routes.library,
+    /\{isSignedIn && \(\s*<Button\s+className="spec400-library-upload"\s+disabled=\{!principalReady\}\s+onClick=\{principalReady \? \(\) => setUploadOpen\(true\) : undefined\}/,
+  );
   assert.doesNotMatch(routes.library, /principalReady && \(items\.length > 0 \|\| loadError\)/);
   assert.match(
     routes.library,

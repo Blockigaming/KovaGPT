@@ -39,9 +39,10 @@
   resize: vertical;
   overflow-wrap: anywhere;
 }
-.kova-memory-summary-editor:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 6px;
+/* The borderless editor needs a keyboard cue above the shared field resets. */
+:root:not([data-kova-input-modality="pointer"]) #account-memory-summary:focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 6px !important;
   border-radius: 4px;
 }
 .kova-memory-summary-editor::placeholder {
