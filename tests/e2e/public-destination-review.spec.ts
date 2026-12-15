@@ -925,7 +925,12 @@ for (const theme of ["light", "dark"] as const) {
               return { top: bounds.top + window.scrollY, width: bounds.width };
             }),
           );
+        const highlighted = () =>
+          gallery.locator("img").evaluateAll((images) =>
+            images.map((image) => getComputedStyle(image).boxShadow !== "none"),
+          );
         const baseline = await galleryGeometry();
+        expect(await highlighted()).toEqual(labels.map(() => false));
         if (width >= 1024) {
           const tops = baseline.map((image) => image.top);
           expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
@@ -936,6 +941,7 @@ for (const theme of ["light", "dark"] as const) {
           for (const [index, label] of labels.entries()) {
             const option = gallery.getByRole("button", { name: label, exact: true });
             await option.hover();
+            await expect.poll(highlighted).toEqual(labels.map((_, other) => other === index));
             const lifted = await galleryGeometry();
             for (const [otherIndex, original] of baseline.entries()) {
               const expectedTop = original.top - (otherIndex === index ? 32 : 0);
@@ -945,6 +951,7 @@ for (const theme of ["light", "dark"] as const) {
             await gallery.screenshot({ path: `${folder}/gallery-hover-${index + 1}.png` });
             states.push(await inventory(page, `gallery-hover-${index + 1}`));
             await page.mouse.move(0, 0);
+            await expect.poll(highlighted).toEqual(labels.map(() => false));
             const restored = await galleryGeometry();
             expect(restored).toEqual(baseline);
           }
@@ -953,8 +960,14 @@ for (const theme of ["light", "dark"] as const) {
         interactions.push(...(await reviewControls(page, folder, "default", width)));
         for (const [index, label] of labels.entries()) {
           const option = gallery.getByRole("button", { name: label, exact: true });
-          await option.click();
+          if (width < 1024) {
+            await option.tap();
+          } else {
+            await option.click();
+            await page.mouse.move(0, 0);
+          }
           await expect(option).toHaveAttribute("aria-pressed", "true");
+          await expect.poll(highlighted).toEqual(labels.map(() => false));
           await expect(gallery.locator('[aria-pressed="true"]')).toHaveCount(1);
           const panel = main.locator(".create-images-prompt");
           await expect(panel.locator("h3")).toHaveText(label);
@@ -977,7 +990,8 @@ for (const theme of ["light", "dark"] as const) {
         ]);
         const shapes = main.locator(".create-images-shapes");
         const shapeGeometry = await shapes.evaluate((container) => ({
-          center: container.getBoundingClientRect().left + container.getBoundingClientRect().width / 2,
+          center:
+            container.getBoundingClientRect().left + container.getBoundingClientRect().width / 2,
           cards: Array.from(container.children).map((card) => {
             const bounds = card.getBoundingClientRect();
             return {
