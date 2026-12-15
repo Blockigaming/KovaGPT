@@ -569,3 +569,14 @@ The owner approved the final seven-model directory and article design, including
 ## December 10 — Page 025 owner approval and release authorization
 
 The owner explicitly approved the final centered Web search design and requested all 25 pages go live. Preserve the centered title, lede, unframed editable search composer, borderless content cards and related links; the Plus and Search controls have neutral hover-only backgrounds, no desktop or phone outline, and normal CSS pixel sizing. Preserve the approved model articles and mobile composer treatment on Page 024, the shared shell and all earlier approvals. The isolated previews and prepared bundles are design evidence only. Integrate the final source and verify all 25 built states, including the 250 viewport/theme checks, authenticated launch behavior and all required CI, before release through GitHub to Azure. Design approvals: 25/25. Production is not yet verified.
+
+
+## Batch 2 — Pages 026–050 (December 15, 2026)
+
+Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5ce5c06f76ee52bf78`. Preserve all prior approvals. Parallel application/interface PRs remain separately owned; the owner directed this workstream to proceed independently. Production navigation flashing remains an open dependency, not a passed check.
+
+| Page | Scope | Design | Functional | Production |
+| --- | --- | --- | --- | --- |
+| 026 | Kovas — specialized chats; canonical route to be verified | Pending | Pending | Pending |
+
+Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
