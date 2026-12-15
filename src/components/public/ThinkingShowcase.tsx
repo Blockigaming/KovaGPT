@@ -96,7 +96,8 @@ export function ThinkingShowcase() {
             example="Compare two approaches to a project. Explain their tradeoffs and check the assumptions."
           />
           <p className="thinking-note">
-            Your prompt will send after you sign in or create an account. Your plan must include the selected effort.
+            Your prompt will send after you sign in or create an account. Your plan must include the
+            selected effort.
           </p>
         </section>
         <section className="about-principles" aria-labelledby="thinking-use">
