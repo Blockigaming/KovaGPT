@@ -856,7 +856,9 @@ for (const theme of ["light", "dark"] as const) {
     [820, 1180],
     [390, 844],
   ] as const) {
-    test(`Page 028 Create images actual browser evidence ${theme} ${width}`, async ({ browser }) => {
+    test(`Page 028 Create images actual browser evidence ${theme} ${width}`, async ({
+      browser,
+    }) => {
       test.setTimeout(600_000);
       const folder = `${root}/page-028/${theme}-${width}`;
       await mkdir(folder, { recursive: true });
@@ -876,7 +878,13 @@ for (const theme of ["light", "dark"] as const) {
         );
         const gallery = main.getByRole("group", { name: "Image style examples" });
         const options = gallery.getByRole("button");
-        const labels = ["Cinematic", "3D illustration", "Watercolor", "Interior design", "Comic book"];
+        const labels = [
+          "Cinematic",
+          "3D illustration",
+          "Watercolor",
+          "Interior design",
+          "Comic book",
+        ];
         await expect(options).toHaveCount(labels.length);
         const raster = await gallery.locator("img").evaluateAll(async (images) => {
           return Promise.all(
@@ -1024,6 +1032,175 @@ for (const theme of ["light", "dark"] as const) {
               evidence: "built-browser",
               designApproval: "pending",
               generation: "not exercised; five illustrative existing image presets",
+              destinationApprovals: "independent-and-pending",
+              status,
+              states,
+              interactions,
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+        await context.close();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ] as const) {
+    test(`Page 029 Work with files actual browser evidence ${theme} ${width}`, async ({
+      browser,
+    }) => {
+      test.setTimeout(600_000);
+      const folder = `${root}/page-029/${theme}-${width}`;
+      await mkdir(folder, { recursive: true });
+      const { context, page } = await openPage(browser, theme, width, height);
+      const states: Awaited<ReturnType<typeof inventory>>[] = [];
+      const interactions: Awaited<ReturnType<typeof reviewControls>> = [];
+      let status = "incomplete";
+      try {
+        await page.goto("/features/files");
+        await settle(page);
+        const main = page.locator("main.public-files-showcase");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Work with files");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+        const options = main.getByRole("group", { name: "Example file types" });
+        const labels = ["Document", "Spreadsheet", "Presentation"];
+        const filenames = ["project-brief.pdf", "weekly-budget.xlsx", "project-overview.pptx"];
+        const titles = ["Community garden", "Weekly project budget", "A better community garden"];
+        await expect(options.getByRole("button")).toHaveCount(3);
+        await expect(main.locator(".files-format-name")).toHaveText([
+          "PDF",
+          "DOCX",
+          "XLSX",
+          "PPTX",
+          "CSV",
+          "TXT",
+        ]);
+        await expect(main.locator(".files-plan-grid article h3")).toHaveText(["Free", "Plus", "Pro"]);
+        await expect(main.locator(".files-plan-grid article p")).toHaveText([
+          "Limited file uploads",
+          "Expanded file uploads",
+          "Expanded file uploads",
+        ]);
+        await capture(page, folder, "default-full", true);
+        states.push(await inventory(page, "default"));
+        interactions.push(...(await reviewControls(page, folder, "default", width)));
+
+        for (const [index, label] of labels.entries()) {
+          const option = options.getByRole("button", { name: label, exact: true });
+          await option.click();
+          await expect(option).toHaveAttribute("aria-pressed", "true");
+          await expect(options.locator('[aria-pressed="true"]')).toHaveCount(1);
+          await expect(main.locator(".files-example-filename")).toHaveText(filenames[index]);
+          await expect(main.locator(".files-preview-sheet h3")).toHaveText(titles[index]);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width + 1);
+          if (index === 1) {
+            await expect(main.getByRole("table", { name: "Sample project expenses" })).toBeVisible();
+            await expect(main.locator(".files-preview-budget tfoot td")).toHaveText("$190");
+          }
+          const state = `example-${index + 1}-${label.toLowerCase()}`;
+          await capture(page, folder, state, true);
+          await main.locator(".files-example").screenshot({ path: `${folder}/${state}-detail.png` });
+          states.push(await inventory(page, state));
+        }
+        const summaries = main.locator(".files-faq details > summary");
+        await expect(summaries).toHaveCount(4);
+        for (let index = 0; index < (await summaries.count()); index++) {
+          const summary = summaries.nth(index);
+          await summary.click();
+          await expect(summary.locator("..")).toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-open`, true);
+          states.push(await inventory(page, `faq-${index + 1}-open`));
+          await summary.press("Enter");
+          await expect(summary.locator("..")).not.toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-closed`, true);
+        }
+        const menu = page.getByRole("button", { name: "Open navigation" });
+        if (await menu.isVisible()) {
+          await menu.click();
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
+          await capture(page, folder, "mobile-navigation-open", true);
+          states.push(await inventory(page, "mobile-navigation-open"));
+          interactions.push(
+            ...(await reviewControls(page, folder, "mobile-navigation-open", width)),
+          );
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeVisible();
+          await capture(page, folder, "mobile-navigation-closed", true);
+        }
+        const toggles = page.locator(".kova-footer-group-toggle");
+        for (let index = 0; index < (await toggles.count()); index++) {
+          const toggle = toggles.nth(index);
+          if (!(await toggle.isVisible())) continue;
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          const state = `footer-group-${index + 1}-open`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+          interactions.push(...(await reviewControls(page, folder, state, width)));
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await capture(page, folder, `footer-group-${index + 1}-closed`, true);
+        }
+        const mainLinks = main.locator("a[href]");
+        const destinations = await mainLinks.evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href") ?? ""),
+        );
+        expect(destinations).toEqual([
+          "/",
+          "/files",
+          "/projects",
+          "/library",
+          "/pricing",
+          "/help/plans",
+          "/",
+          "/help/files",
+        ]);
+        for (const [index, requested] of destinations.entries()) {
+          await page.goto("/features/files");
+          await settle(page);
+          await mainLinks.nth(index).click();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
+          await settle(page);
+          const gated = requiresAppAccount(requested);
+          if (gated) {
+            await expect(page.locator("[data-kova-account-entry]")).toBeVisible();
+            await expect(
+              page.getByRole("textbox", { name: "Email address", exact: true }),
+            ).toBeVisible();
+          } else {
+            await expect(page.locator("main#main-content h1")).toBeVisible();
+          }
+          const state = `handoff-${index + 1}-not-approved`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+        }
+        status = "passed";
+      } finally {
+        await writeFile(
+          `${folder}/manifest.json`,
+          JSON.stringify(
+            {
+              sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
+              sourceRoute: "/features/files",
+              viewport: { width, height },
+              theme,
+              evidence: "built-browser",
+              designApproval: "pending",
+              fileAnalysis: "not exercised; interactive illustrative sample content only",
               destinationApprovals: "independent-and-pending",
               status,
               states,
