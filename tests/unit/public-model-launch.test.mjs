@@ -119,7 +119,12 @@ test("Thinking intents reject stale, unrelated, malformed and unauthorized launc
     assert.equal(isPublicThinkingAuthReturn(candidate), false);
   assert.equal(preparePublicThinkingAuthLaunch(storage, thinkingRequest, "bad", now), null);
   assert.equal(
-    preparePublicThinkingAuthLaunch(storage, { ...thinkingRequest, tool: "web_search" }, nonce, now),
+    preparePublicThinkingAuthLaunch(
+      storage,
+      { ...thinkingRequest, tool: "web_search" },
+      nonce,
+      now,
+    ),
     null,
   );
   assert.equal(preparePublicThinkingAuthLaunch(null, thinkingRequest, nonce, now), null);
@@ -134,7 +139,12 @@ test("Thinking intents reject stale, unrelated, malformed and unauthorized launc
   assert.equal(writePublicModelLaunch(storage, "alice", launch, "free").ok, false);
   const expired = preparePublicThinkingAuthLaunch(storage, thinkingRequest, nonce, now);
   assert.equal(
-    consumePublicThinkingAuthLaunch(storage, expired, "alice", now + PUBLIC_THINKING_AUTH_MAX_AGE_MS + 1),
+    consumePublicThinkingAuthLaunch(
+      storage,
+      expired,
+      "alice",
+      now + PUBLIC_THINKING_AUTH_MAX_AGE_MS + 1,
+    ),
     null,
   );
   assert.equal(storage.getItem(principalScopedStorageKey(PUBLIC_THINKING_AUTH_KEY, null)), null);
