@@ -59,7 +59,9 @@ test("new requests receive useful contextual follow-ups without history", () => 
   assert.equal(suggestions.length, 3);
   assert.ok(suggestions.every((item) => item.startsWith(draft)));
   const novel = "Compare these unrelated approaches";
-  assert.ok(homePromptSuggestions(novel).includes(novel + " and explain the important differences"));
+  assert.ok(
+    homePromptSuggestions(novel).includes(novel + " and explain the important differences"),
+  );
   const problem = "Fix the unexpected layout regression";
   assert.ok(homePromptSuggestions(problem).includes(problem + " and explain the underlying cause"));
   assert.deepEqual(homePromptSuggestions("Compare the options with"), []);
