@@ -3,6 +3,7 @@ import { ChatShowcase } from "./ChatShowcase";
 import { ThinkingShowcase } from "./ThinkingShowcase";
 import { CreateImagesShowcase } from "./CreateImagesShowcase";
 import { FilesShowcase } from "./FilesShowcase";
+import { ProjectsShowcase } from "./ProjectsShowcase";
 import { PublicTryKova } from "./PublicTryKova";
 import { Link } from "@tanstack/react-router";
 import { PhonePageOutline } from "./PhonePageOutline";
@@ -20,6 +21,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
   if (item.path === "/features/reasoning") return <ThinkingShowcase />;
   if (item.path === "/features/images") return <CreateImagesShowcase />;
   if (item.path === "/features/files") return <FilesShowcase />;
+  if (item.path === "/features/projects") return <ProjectsShowcase />;
   if (item.path === "/legal") return <LegalDirectory item={item} />;
   if (item.path === "/features") return <FeaturesDirectory item={item} />;
   if (item.path === "/resources/faq") return <PublicFaqDirectory />;
