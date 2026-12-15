@@ -559,23 +559,58 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
 });
 
-test("text fields show a visible border when focused", async ({ page }) => {
+test("text fields show visible focus indicators", async ({ page }) => {
   await fixture(page, "dark", true);
-  const darkensOnFocus = async (field: import("@playwright/test").Locator) => {
+  const summary = {
+    text: "I prefer concise answers.",
+    version: "fixture-summary-v1",
+    sourceId: "11111111-1111-4111-8111-111111111111",
+  };
+  await page.route("**/api/memory?accountSummary=1", (route) => route.fulfill({ json: summary }));
+  const darkensOnFocus = async (
+    field: import("@playwright/test").Locator,
+    side: "top" | "bottom" = "top",
+  ) => {
     await expect(field).toBeVisible();
+    const borderColor = `border-${side}-color`;
     // Settings may focus its search on open, so measure the field unfocused first.
-    const idle = await field.evaluate((node) => {
+    const idle = await field.evaluate((node, property) => {
       (node as HTMLElement).blur();
-      return getComputedStyle(node).borderTopColor;
-    });
+      return getComputedStyle(node).getPropertyValue(property);
+    }, borderColor);
     await field.focus();
     await expect(field).toBeFocused();
-    const focused = await field.evaluate((node) => getComputedStyle(node).borderTopColor);
-    expect(focused).not.toBe(idle);
+    await expect
+      .poll(() =>
+        field.evaluate(
+          (node, property) => getComputedStyle(node).getPropertyValue(property),
+          borderColor,
+        ),
+      )
+      .not.toBe(idle);
   };
   await page.goto("/memory");
   await waitForKovaHydration(page);
-  await darkensOnFocus(page.getByPlaceholder("Search memories", { exact: true }));
+  const editor = page.getByRole("textbox", { name: "Edit Kova's memory", exact: true });
+  await expect(editor).toHaveValue(summary.text);
+  await editor.focus();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveCSS("outline-style", "solid");
+  await expect(editor).toHaveCSS("outline-width", "2px");
+  await expect(editor).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+
+  // Help keeps shared Input coverage on phones, where Settings search is hidden.
+  await page.goto("/help");
+  await waitForKovaHydration(page);
+  const helpSearch = page.getByRole("searchbox", { name: "Search help", exact: true });
+  await darkensOnFocus(helpSearch, "bottom");
+  await expect(helpSearch).toHaveCSS("border-bottom-style", "solid");
+  expect(
+    await helpSearch.evaluate((node) =>
+      Number.parseFloat(getComputedStyle(node).borderBottomWidth),
+    ),
+  ).toBeGreaterThan(0);
+
   await page.goto("/?settings=responses");
   await waitForKovaHydration(page);
   const settings = page.getByRole("dialog").first();

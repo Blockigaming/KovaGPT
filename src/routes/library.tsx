@@ -1818,31 +1818,33 @@ function LibraryPage() {
           titleId="library-title"
           description="Your uploaded files and saved creations."
           actions={
-            principalReady ? (
-              <>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="kova-directory-refresh rounded-full"
+                aria-label="Refresh Library"
+                title="Refresh Library"
+                disabled={!principalReady || loading || folderBusy}
+                onClick={principalReady ? refreshLibrary : undefined}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+                />
+                <span>Refresh</span>
+              </Button>
+              {isSignedIn && (
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className="kova-directory-refresh rounded-full"
-                  aria-label="Refresh Library"
-                  title="Refresh Library"
-                  disabled={loading || folderBusy}
-                  onClick={refreshLibrary}
+                  className="spec400-library-upload"
+                  disabled={!principalReady}
+                  onClick={principalReady ? () => setUploadOpen(true) : undefined}
                 >
-                  <RefreshCw
-                    aria-hidden="true"
-                    className={loading ? "animate-spin motion-reduce:animate-none" : ""}
-                  />
-                  <span>Refresh</span>
+                  <Upload aria-hidden="true" />
+                  <span>Upload</span>
                 </Button>
-                {isSignedIn && (
-                  <Button className="spec400-library-upload" onClick={() => setUploadOpen(true)}>
-                    <Upload aria-hidden="true" />
-                    <span>Upload</span>
-                  </Button>
-                )}
-              </>
-            ) : null
+              )}
+            </>
           }
         />
 

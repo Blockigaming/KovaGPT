@@ -195,12 +195,12 @@ function LibraryLoading({ view }: { view: View }) {
               tabIndex={-1}
               className="kova-directory-refresh rounded-full"
             >
-              <RefreshCw />
-              Refresh
+              <RefreshCw aria-hidden="true" />
+              <span>Refresh</span>
             </Button>
             <Button className="spec400-library-upload" tabIndex={-1}>
-              <Upload />
-              Upload
+              <Upload aria-hidden="true" />
+              <span>Upload</span>
             </Button>
           </>
         }
