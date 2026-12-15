@@ -2,8 +2,9 @@
 
 The first live baseline probe returned `azure_exec_failed`; no production
 mutation occurred. This diagnostic observes the same reviewed adapter and exact
-baseline probe without changing their acceptance rules. The four existing
-operator files remain byte-for-byte unchanged.
+baseline probe without changing their acceptance rules. The separately reviewed
+compact command builder changes only the transport representation of the same
+probe program; the shared guards, rollout, and setup operators remain unchanged.
 
 After publishing and hash-checking this additional module into the same
 directory as the reviewed operators, run:
@@ -12,7 +13,7 @@ directory as the reviewed operators, run:
 node reviewed-baseline-console-diagnostic.mjs --baseline
 ```
 
-The only target is the existing fixed c466 baseline. The module performs the
+The only target is the existing fixed baseline. The module performs the
 original account/app/revision/replica metadata checks and the existing internal
 GET probe. It does not retrieve service credentials, create receipts, change
 traffic or configuration, install an extension, send terminal input, or retry
@@ -37,7 +38,12 @@ The first diagnostic observed exit code 1 after 4,934 ms, no kill or signal,
 zero stdout bytes, 3,084 stderr bytes, and no runtime marker. It established a
 fast WebSocket failure before runtime output; it did not expose the handshake
 status or establish its cause. That process has exited and its raw in-memory
-capture was not retained.
+capture was not retained. A subsequent diagnostic identified an unambiguous
+HTTP 404 handshake with `WebSocketBadStatusException`, still with no runtime
+output. A short `node --version` command then passed through the same adapter
+against the exact baseline replica. This establishes that the short command's
+target and transport work; it does not establish the specific cause of the long
+command's 404 or replace the full runtime proof.
 
 The diagnostic now additionally reports one explicit `Handshake status` integer
 from 100 through 599, or null when absent or conflicting. Conflicting statuses
@@ -46,6 +52,11 @@ known WebSocket, SSL, and network types appearing as exception lines. Literal
 URI-size, header-size, and malformed-command phrases produce fixed categories;
 no category is inferred merely from an HTTP number. No response headers, raw
 messages, arbitrary type names, or URLs are extracted.
+
+An optional bounded IIS 404 substatus is extracted only from explicit `HTTP Error
+404.N` or `IIS Detailed Error - 404.N` text, with a separate ambiguity flag.
+Literal query-string-too-long wording has its own category. A generic HTTP 404
+does not establish either finding.
 
 The outer status still comes from the unchanged probe. A valid runtime marker
 followed by timeout or nonzero exit remains **blocked**. A marker found only on
@@ -67,8 +78,8 @@ resolves to `da4c0548a2725ea3d08b1d94b8e7fa1b0b07256e`.
 - A fixed Python shutdown-lock classification covers the known buffered-I/O finalization diagnostic documented in [CPython's implementation](https://github.com/python/cpython/blob/v3.13.1/Modules/_io/bufferedio.c#L289-L319). The actual Cloud Shell failure has not yet been attributed to that condition or to a Python version.
 
 These facts motivate the observations; they do not establish the cause of the
-live failure. Any adapter correction requires the resulting concrete evidence
-and a separate review.
+live failure. The separately reviewed compact command preserves the original
+program and requires a new successful baseline proof before any release write.
 
 ## Focused verification
 
@@ -76,10 +87,11 @@ and a separate review.
 node --test tests/unit/reviewed-baseline-console-diagnostic.test.mjs
 ```
 
-Fourteen offline cases cover successful proof, nonzero exit after a valid marker,
+Sixteen offline cases cover successful proof, nonzero exit after a valid marker,
 timeout with and without a marker, malformed/duplicate/rejected markers, safe
 error classification, exact target/command/logging scope, bounded output,
 stderr-only proof rejection, target failure before spawn, bounded and ambiguous
-handshake statuses, exact allowlisted exception types, and literal size/command
-classification without guessing from status codes. Runtime-generated
-private canaries verify that neither raw text nor URL/token fields escape.
+handshake statuses, exact allowlisted exception types, literal size/command
+classification without guessing from status codes, and bounded literal IIS
+substatus/query-length evidence. Runtime-generated private canaries verify that
+neither raw text nor URL/token fields escape.

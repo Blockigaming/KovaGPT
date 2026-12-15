@@ -7,16 +7,19 @@ import {
   readSnapshot,
   requireCondition,
   safeFailure,
+  sha256,
   validateContext,
   validateRelease,
   validateRevision,
 } from "./reviewed-release-guards.mjs";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const PREFIX = "KOVA_REVIEWED_REVISION_PROBE=";
 const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+export const MAX_PROBE_QUERY_BYTES = 1900;
 
-export function revisionProbeCommand(release, replica) {
+export function revisionProbeProgram(release, replica) {
   validateRelease(release);
   requireCondition(
     typeof replica === "string" &&
@@ -71,7 +74,26 @@ const get = path => new Promise((resolve, reject) => {
   process.exitCode = 1;
 });
 `;
-  return `node -e ${shellQuote(code)}`;
+  return code;
+}
+
+export function revisionProbeCommand(release, replica) {
+  const code = revisionProbeProgram(release, replica);
+  const encoded = gzipSync(Buffer.from(code, "utf8"), { level: 9 }).toString("base64url");
+  // Compress only the public, reviewed program. Verify its exact UTF-8 bytes
+  // before evaluation; the inner runtime proof is unchanged.
+  const bootstrap = `const p=require("node:zlib").gunzipSync(Buffer.from("${encoded}","base64url"));if(require("node:crypto").createHash("sha256").update(p).digest("hex")!=="${sha256(code)}")throw Error("probe_integrity_failed");eval(p.toString("utf8"));`;
+  const command = `node -e ${shellQuote(bootstrap)}`;
+  // Mirror urllib.parse.quote_plus, including punctuation encodeURIComponent
+  // leaves unescaped. Count the complete query with margin below 2,048 bytes.
+  const query = `command=${encodeURIComponent(command)
+    .replace(/[!'()*]/gu, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replaceAll("%20", "+")}`;
+  requireCondition(
+    Buffer.byteLength(query, "utf8") <= MAX_PROBE_QUERY_BYTES,
+    "runtime_probe_query_budget_exceeded",
+  );
+  return command;
 }
 
 export function parseRevisionProbe(output, release) {

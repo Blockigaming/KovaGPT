@@ -206,11 +206,15 @@ test("transport detail exposes only a bounded explicit handshake integer and all
   assert.deepEqual(observedTransportDetails("", output), {
     handshakeStatus: 400,
     handshakeStatusAmbiguous: false,
+    iis404Substatus: null,
+    iis404SubstatusAmbiguous: false,
     exceptionTypes: ["WebSocketBadStatusException"],
   });
   assert.deepEqual(observedTransportDetails("", `Handshake status 400 Bad Request\n${output}`), {
     handshakeStatus: 400,
     handshakeStatusAmbiguous: false,
+    iis404Substatus: null,
+    iis404SubstatusAmbiguous: false,
     exceptionTypes: ["WebSocketBadStatusException"],
   });
   assert.equal(
@@ -228,6 +232,8 @@ test("ambiguous, out-of-range, embedded, and malformed status values cannot beco
     {
       handshakeStatus: null,
       handshakeStatusAmbiguous: true,
+      iis404Substatus: null,
+      iis404SubstatusAmbiguous: false,
       exceptionTypes: [],
     },
   );
@@ -252,6 +258,42 @@ test("transport exception names are exact allowlisted line types and never arbit
     JSON.stringify(observedTransportDetails("", output)).includes(PRIVATE_CANARY),
     false,
   );
+});
+
+test("IIS substatus and query-length evidence require literal bounded text rather than a generic 404", () => {
+  const text = `<title>IIS Detailed Error - 404.15 - Not Found</title>\nThe query string is too long. ${PRIVATE_CANARY}`;
+  assert.equal(observedTransportDetails("", text).iis404Substatus, 15);
+  assert.equal(observedTransportDetails("", text).iis404SubstatusAmbiguous, false);
+  assert.equal(observedErrorCategories("", text).includes("query_string_too_long_observed"), true);
+  assert.equal(
+    observedTransportDetails("", "Handshake status 404 Not Found").iis404Substatus,
+    null,
+  );
+  assert.equal(
+    observedErrorCategories("", "HTTP Error 404.15 - Not Found").includes(
+      "query_string_too_long_observed",
+    ),
+    false,
+  );
+  assert.equal(JSON.stringify(observedTransportDetails("", text)).includes(PRIVATE_CANARY), false);
+});
+
+test("conflicting, unbounded, or out-of-context IIS substatus values cannot become a guessed cause", () => {
+  const details = observedTransportDetails(
+    "HTTP Error 404.15 - Not Found",
+    "HTTP Error 404.14 - Not Found",
+  );
+  assert.equal(details.iis404Substatus, null);
+  assert.equal(details.iis404SubstatusAmbiguous, true);
+  for (const text of [
+    "HTTP Error 404.999 - Error",
+    "HTTP Error 404.-1 - Error",
+    "HTTP Error 404.15secret - Error",
+    "HTTP Error 404.15.2 - Error",
+    "status=404.15",
+    "HTTP Error 500.15 - Error",
+  ])
+    assert.equal(observedTransportDetails("", text).iis404Substatus, null);
 });
 
 test("literal size/command categories do not infer URI length or malformed commands from numeric status", async () => {

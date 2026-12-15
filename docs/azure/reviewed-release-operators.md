@@ -3,30 +3,20 @@
 These temporary operators support the existing KovaGPT production app. They are
 prepared source, not evidence that a deployment or integration setup has run.
 They do not create an Azure app, resource group, subscription, Supabase project,
-or mobile project. The operator transport branch is based on public main
-`c46676ce1ed6040c1ee87c1fab6808b9e0681fa7`; publishing these files does not deploy
-them or merge the separate staging integration work into the web release.
+or mobile project. The operator transport branch is based on the existing
+repository's main branch; publishing these files does not deploy them or merge
+the separate staging integration work into the web release.
 
 ## Fixed target and reviewed baseline
 
-The source pins the already public subscription and tenant from the repository's
-existing Azure operators, the resource group `rg-kovagpt-prod`, the app
-`kovagpt-prod-web`, its single `web` container, and the canonical public origin
-`https://kovagpt.com`. The only backend is
-`https://mfbycmbjygcfkrsuepxf.supabase.co`. No target overrides are accepted.
+The source pins one existing subscription, tenant, resource group, app, container,
+canonical public origin, and backend. No target overrides are accepted. Use the
+reviewed private operational record to verify those fixed operator constants and
+the baseline source, exact revision, immutable image, traffic, and capacity
+bindings before execution.
 
-The baseline last verified in the Azure UI is:
-
-| Binding  | Exact value                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| Source   | `c46676ce1ed6040c1ee87c1fab6808b9e0681fa7`                                                                 |
-| Revision | `kovagpt-prod-web--release-c46676ce1ed6`                                                                   |
-| Image    | `ghcr.io/blockigaming/kovagpt-web@sha256:1f3298e2c3d2058f049b23d3697ad7b5a616379e93124aaa24175c962d0dc856` |
-| Traffic  | Explicit named revision at 100%                                                                            |
-| Capacity | Minimum 1, maximum 4; 0.25 CPU and 0.5 GiB per replica                                                     |
-
-The source checks this state again. A later live change is a reason to stop and
-review new concrete pins, not to replace these constants with guessed values.
+The source checks the live state again. A later live change is a reason to stop
+and review new concrete pins, not to replace these constants with guessed values.
 The new release SHA, exact revision name, and immutable image digest are mandatory
 arguments. Tags, repeated-character placeholder values, a revision inconsistent
 with its SHA, and reuse of the baseline are rejected.
@@ -42,7 +32,7 @@ file, Git commit, or receipt.
 | File in `scripts/azure/`                    | Reviewed SHA256                                                    |
 | ------------------------------------------- | ------------------------------------------------------------------ |
 | `reviewed-release-guards.mjs`               | `83af075619b05a6df926d7602d85df8615b7d984b916cc0c2b14a09f0f2e2f51` |
-| `reviewed-revision-probe.mjs`               | `0f7641aea541ee762bc93dafcbde9d677638534f3f1ed96f053d7978a592a273` |
+| `reviewed-revision-probe.mjs`               | `9f3b3b3a706994cd29fba78c31bc2a6e88ad986ea3be5bf8aca541479d542609` |
 | `reviewed-production-rollout.mjs`           | `9457ad56b0375e9987dda3700c8e8870081592e51e4aad5bc3d9f686989c98e6` |
 | `reviewed-production-integration-setup.mjs` | `e85d41c6309157b39192547d63201f88a60430d73b5061006576f8504c69f090` |
 
@@ -73,9 +63,22 @@ stdin, captures both output streams privately, suppresses CLI file logging and
 telemetry, bounds output and duration, and restores terminal mode on completion,
 failure, timeout, or handled interruption. The official CLI forwards the command
 string unchanged and URL-encodes it for the selected container's WebSocket.
-Local tests prove the quoted multiline command in a POSIX shell and the adapter's
-terminal restoration. They do not prove the installed Cloud Shell CLI and ACA
-command parser. Establish that read-only proof before creating a candidate:
+
+The original long command received an HTTP 404 WebSocket handshake response
+before producing runtime output. A short `node --version` command through the
+same adapter and exact baseline replica succeeded. The command builder now
+compresses the byte-identical public probe program with gzip and base64url. A
+small Node bootstrap verifies its embedded SHA256 before evaluating the decoded
+program. The complete `command=` query, encoded with the same `quote_plus` rules
+as Azure CLI, must fit within 1,900 bytes; generation fails otherwise. This
+preserves the target, internal requests, identity checks, and acceptance rules.
+The specific cause of the original 404 has not been established.
+
+Local tests prove the compact command in a POSIX shell, reject corrupted payloads
+and hashes before evaluation, and verify the adapter's terminal restoration.
+They do not prove this full runtime check against the installed Cloud Shell CLI
+and ACA command parser. Establish that read-only proof before creating a
+candidate:
 
 ```bash
 node reviewed-revision-probe.mjs --baseline
@@ -89,8 +92,8 @@ Primary implementation references:
 
 - [Azure CLI containerapp exec](https://learn.microsoft.com/cli/azure/containerapp#az-containerapp-exec)
 - [ACA console access](https://learn.microsoft.com/azure/container-apps/container-console)
-- [Azure CLI containerapp command implementation](https://github.com/Azure/azure-cli/blob/dev/src/azure-cli/azure/cli/command_modules/containerapp/custom.py)
-- [Azure CLI containerapp SSH transport](https://github.com/Azure/azure-cli/blob/dev/src/azure-cli/azure/cli/command_modules/containerapp/_ssh_utils.py)
+- [Azure CLI 2.91.0 containerapp command implementation](https://github.com/Azure/azure-cli/blob/da4c0548a2725ea3d08b1d94b8e7fa1b0b07256e/src/azure-cli/azure/cli/command_modules/containerapp/custom.py)
+- [Azure CLI 2.91.0 containerapp SSH transport](https://github.com/Azure/azure-cli/blob/da4c0548a2725ea3d08b1d94b8e7fa1b0b07256e/src/azure-cli/azure/cli/command_modules/containerapp/_ssh_utils.py)
 
 ## Web release phases
 
@@ -203,10 +206,10 @@ service/public key values, raw CLI output, raw exceptions, or response bodies.
 Run the built-in source-only suite from the repository root:
 
 ```bash
-node --test tests/unit/reviewed-release-guards.test.mjs tests/unit/reviewed-production-rollout.test.mjs tests/unit/reviewed-production-integration-setup.test.mjs
+node --test tests/unit/reviewed-release-guards.test.mjs tests/unit/reviewed-production-rollout.test.mjs tests/unit/reviewed-production-integration-setup.test.mjs tests/unit/reviewed-revision-probe-transport.test.mjs
 ```
 
-The 38 focused cases use mocked Azure and HTTP with real filesystem journals.
+The 44 focused cases use mocked Azure and HTTP with real filesystem journals.
 Credential-shaped test keys and private diagnostic, response, recovery, and
 session payloads are generated with `node:crypto` in the test process. Their
 values are not stored in source. Redaction assertions require that none of these
@@ -216,9 +219,11 @@ healthy and unhealthy candidate rollback, changed configuration, missing/replace
 receipts, three runtime setup gates, the eight-request cap, one helper invocation,
 source hash rejection, and secret-free safe projections. The deadline cases
 verify that time spent in preflight cannot eliminate the POST budget and that an
-already aborted entry cannot write. The command-generation test executes the
-actual quoted Node program with a mocked loopback module; the
-console tests include timeout, interruption, and non-TTY rejection.
+already aborted entry cannot write. The compact-command cases verify the
+pre-correction program hash, the complete encoded query budget for maximum-length
+replica names, corrupt payload and hash rejection before evaluation, and real
+POSIX-shell execution with a mocked loopback module. The console tests include
+timeout, interruption, and non-TTY rejection.
 
 The separate offline full-contract harness accepts an explicit local directory
 containing the two reviewed frozen files:

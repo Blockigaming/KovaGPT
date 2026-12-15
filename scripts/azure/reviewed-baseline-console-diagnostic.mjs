@@ -72,6 +72,7 @@ const ERROR_PATTERNS = [
     "malformed_command_observed",
     /(?:invalid|malformed|unsupported) (?:startup )?command\b|(?:unable|failed) to parse (?:the )?(?:startup )?command|command (?:parsing failed|parse error)|unterminated quoted string/iu,
   ],
+  ["query_string_too_long_observed", /query string(?: length)? (?:is |was )?too (?:long|large)/iu],
 ];
 const TRANSPORT_EXCEPTION_TYPES = [
   "WebSocketException",
@@ -163,6 +164,13 @@ export function observedTransportDetails(stdout, stderr) {
     statuses.add(Number(match[1]));
     if (statuses.size > 1) break;
   }
+  const iis404Substatuses = new Set();
+  for (const match of combined.matchAll(
+    /\b(?:HTTP Error|IIS Detailed Error[ \t]*-)[ \t]+404\.([0-9]{1,2})(?=[ \t\r\n<:-]|$)/giu,
+  )) {
+    iis404Substatuses.add(Number(match[1]));
+    if (iis404Substatuses.size > 1) break;
+  }
   const exceptionTypes = TRANSPORT_EXCEPTION_TYPES.filter((name) =>
     new RegExp(
       `(?:^|\\n)[\\t ]*(?:ERROR:[\\t ]*)?(?:[A-Za-z_][A-Za-z0-9_]*\\.){0,8}${name}:(?:[\\t ]|$)`,
@@ -172,6 +180,8 @@ export function observedTransportDetails(stdout, stderr) {
   return {
     handshakeStatus: statuses.size === 1 ? [...statuses][0] : null,
     handshakeStatusAmbiguous: statuses.size > 1,
+    iis404Substatus: iis404Substatuses.size === 1 ? [...iis404Substatuses][0] : null,
+    iis404SubstatusAmbiguous: iis404Substatuses.size > 1,
     exceptionTypes,
   };
 }
