@@ -917,8 +917,38 @@ for (const theme of ["light", "dark"] as const) {
           "Expanded image generation",
         ]);
         await expect(gallery.locator("img")).toHaveCount(5);
+        await page.mouse.move(0, 0);
+        const galleryGeometry = () =>
+          gallery.locator("img").evaluateAll((images) =>
+            images.map((image) => {
+              const bounds = image.getBoundingClientRect();
+              return { top: bounds.top + window.scrollY, width: bounds.width };
+            }),
+          );
+        const baseline = await galleryGeometry();
+        if (width >= 1024) {
+          const tops = baseline.map((image) => image.top);
+          expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+        }
         await capture(page, folder, "default-full", true);
         await gallery.screenshot({ path: `${folder}/gallery-native.png` });
+        if (width >= 1024) {
+          for (const [index, label] of labels.entries()) {
+            const option = gallery.getByRole("button", { name: label, exact: true });
+            await option.hover();
+            const lifted = await galleryGeometry();
+            for (const [otherIndex, original] of baseline.entries()) {
+              const expectedTop = original.top - (otherIndex === index ? 32 : 0);
+              expect(Math.abs(lifted[otherIndex].top - expectedTop)).toBeLessThanOrEqual(1);
+              expect(Math.abs(lifted[otherIndex].width - original.width)).toBeLessThanOrEqual(1);
+            }
+            await gallery.screenshot({ path: `${folder}/gallery-hover-${index + 1}.png` });
+            states.push(await inventory(page, `gallery-hover-${index + 1}`));
+            await page.mouse.move(0, 0);
+            const restored = await galleryGeometry();
+            expect(restored).toEqual(baseline);
+          }
+        }
         states.push(await inventory(page, "default"));
         interactions.push(...(await reviewControls(page, folder, "default", width)));
         for (const [index, label] of labels.entries()) {
@@ -945,6 +975,29 @@ for (const theme of ["light", "dark"] as const) {
           "16:9",
           "9:16",
         ]);
+        const shapes = main.locator(".create-images-shapes");
+        const shapeGeometry = await shapes.evaluate((container) => ({
+          center: container.getBoundingClientRect().left + container.getBoundingClientRect().width / 2,
+          cards: Array.from(container.children).map((card) => {
+            const bounds = card.getBoundingClientRect();
+            return {
+              top: bounds.top,
+              left: bounds.left,
+              right: bounds.right,
+              width: bounds.width,
+              height: bounds.height,
+            };
+          }),
+        }));
+        const { cards, center } = shapeGeometry;
+        const widths = cards.map((card) => card.width);
+        const heights = cards.map((card) => card.height);
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+        expect(Math.abs(cards[0].top - cards[2].top)).toBeLessThanOrEqual(1);
+        expect(Math.abs(cards[3].top - cards[4].top)).toBeLessThanOrEqual(1);
+        expect(Math.abs((cards[3].left + cards[4].right) / 2 - center)).toBeLessThanOrEqual(1);
+        await main.locator(".about-structure").screenshot({ path: `${folder}/aspect-ratios.png` });
         const summaries = main.locator(".create-images-faq details > summary");
         await expect(summaries).toHaveCount(4);
         for (let index = 0; index < (await summaries.count()); index++) {
