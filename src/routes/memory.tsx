@@ -206,6 +206,8 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
         maxLength={ACCOUNT_MEMORY_MAX_CHARS}
         placeholder="Kova will remember useful details about you, your preferences and your ongoing goals here. You can edit or remove anything."
         onChange={(event) => {
+          // New typing supersedes any summary reload that was already in flight.
+          generation.current++;
           draftRef.current = event.target.value;
           setDraft(event.target.value);
           if (!conflict) setSaveError("");

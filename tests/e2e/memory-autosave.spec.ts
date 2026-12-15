@@ -84,3 +84,51 @@ test("failed navigation saves keep the draft available for retry", async ({ page
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await expect(editor).toHaveValue("My project is a weather app.");
 });
+
+test("typing after a conflict reload starts survives its delayed response", async ({ page }) => {
+  const { editor, pending } = await prepare(page);
+  await editor.fill("My project is a weather app.");
+  await expect.poll(() => pending.length).toBe(1);
+  await pending[0].fulfill({ status: 409, json: { error: "Memory changed elsewhere" } });
+  const reload = page.getByRole("button", {
+    name: "Load latest summary (discard draft)",
+    exact: true,
+  });
+  await expect(reload).toBeVisible();
+
+  const reads: Route[] = [];
+  const latest: Summary = {
+    text: "I prefer concise answers with sources.",
+    version: "memory-v2",
+    sourceId: "11111111-1111-4111-8111-111111111111",
+  };
+  await page.route("**/api/memory?accountSummary=1", (route) => {
+    reads.push(route);
+  });
+  await reload.click();
+  await expect.poll(() => reads.length).toBe(1);
+  const newerDraft = "My project is a weather app with live radar.";
+  await editor.fill(newerDraft);
+  const loaded = page.waitForResponse((response) =>
+    response.url().endsWith("/api/memory?accountSummary=1"),
+  );
+  await reads[0].fulfill({ json: latest });
+  await (await loaded).finished();
+  // Let the completed fetch and its React render settle before checking preservation.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(editor).toHaveValue(newerDraft);
+  await expect(reload).toBeVisible();
+  expect(pending).toHaveLength(1);
+
+  // A new explicit discard still applies the latest summary when no newer typing intervenes.
+  await reload.click();
+  await expect.poll(() => reads.length).toBe(2);
+  await reads[1].fulfill({ json: latest });
+  await expect(editor).toHaveValue(latest.text);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+});
