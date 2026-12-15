@@ -400,29 +400,49 @@ export function extractCharts(content: string): ChartPart[] {
   const parts: ChartPart[] = [];
   let lastIndex = 0;
   let count = 0;
+  let scanStart = 0;
   // Unclosed top-level chart fences occur during streaming and when a
   // provider forgets the closing delimiter. Nested examples remain literal.
-  for (const { info, start, body, end } of responseFences(content, true)) {
-    if (info.toLowerCase() !== "kova-chart") continue;
-    if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
+  while (scanStart < content.length) {
+    let restartAt: number | null = null;
+    for (const fence of responseFences(content.slice(scanStart), true)) {
+      const { info, body } = fence;
+      if (info.toLowerCase() !== "kova-chart") continue;
+      const start = scanStart + fence.start;
+      const end = scanStart + fence.end;
+      if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
 
-    const jsonEnd = chartJsonEnd(body);
-    const spec = jsonEnd !== null && count < 8 ? parseChartSpec(body.slice(0, jsonEnd)) : null;
-    if (spec) {
-      parts.push({ kind: "chart", spec });
-      count += 1;
-    } else {
-      // A reserved chart payload is not user-facing code.
-      parts.push({ kind: "chart-unavailable" });
-    }
+      const jsonEnd = chartJsonEnd(body);
+      const spec = jsonEnd !== null && count < 8 ? parseChartSpec(body.slice(0, jsonEnd)) : null;
+      if (spec) {
+        parts.push({ kind: "chart", spec });
+        count += 1;
+      } else {
+        // A reserved chart payload is not user-facing code.
+        parts.push({ kind: "chart-unavailable" });
+      }
 
-    if (jsonEnd !== null) {
-      // Preserve explanatory Markdown after an otherwise complete JSON object,
-      // even when the closing delimiter was omitted or appeared after prose.
-      const trailing = body.slice(jsonEnd);
-      if (trailing.trim()) parts.push({ kind: "text", value: trailing });
+      if (jsonEnd !== null) {
+        // After a complete object, another fenced block belongs to the response.
+        // Its closing delimiter must not be consumed as this chart's missing close.
+        const trailing = body.slice(jsonEnd);
+        const nextFence = responseFences(trailing, true).next().value;
+        if (nextFence) {
+          const explanation = trailing.slice(0, nextFence.start);
+          if (explanation.trim()) parts.push({ kind: "text", value: explanation });
+          const bodyStart = content.indexOf("\n", start) + 1;
+          const nextStart = bodyStart + jsonEnd + nextFence.start;
+          restartAt = nextStart;
+          lastIndex = nextStart;
+          break;
+        }
+        // Preserve explanatory Markdown when the close was omitted or came after prose.
+        if (trailing.trim()) parts.push({ kind: "text", value: trailing });
+      }
+      lastIndex = end;
     }
-    lastIndex = end;
+    if (restartAt === null) break;
+    scanStart = restartAt;
   }
   if (lastIndex < content.length) parts.push({ kind: "text", value: content.slice(lastIndex) });
   if (!parts.length) parts.push({ kind: "text", value: content });

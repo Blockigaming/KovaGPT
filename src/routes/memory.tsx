@@ -1,8 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   MemoryPageLayout,
   MemorySummaryLoading,
@@ -62,6 +72,15 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
   const busy = useRef(false);
   const generation = useRef(0);
   const dirty = snapshot !== null && snapshot.text !== draft;
+  const hasUnsavedChanges = useCallback(
+    () => busy.current || Boolean(current.current && current.current.text !== draftRef.current),
+    [],
+  );
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: hasUnsavedChanges,
+    enableBeforeUnload: hasUnsavedChanges,
+    withResolver: true,
+  });
 
   const load = useCallback(
     async (discardDraft = false) => {
@@ -153,14 +172,12 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
   }, [draft, dirty, persist, saving, saveError]);
 
   useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+    if (navigationBlocker.status !== "blocked" || saving) return;
+    // Route changes do not fire beforeunload. Hold the editor mounted until
+    // every edit is saved, including typing that arrived during an older save.
+    if (!dirty) navigationBlocker.proceed();
+    else if (!saveError) void persist();
+  }, [dirty, saving, saveError, persist, navigationBlocker]);
 
   if (!snapshot) {
     return loadError ? (
@@ -226,6 +243,30 @@ function MemoryEditor({ ownerId }: { ownerId: string }) {
           )}
         </div>
       )}
+      <AlertDialog
+        open={navigationBlocker.status === "blocked" && Boolean(saveError)}
+        onOpenChange={(open) => {
+          if (!open) navigationBlocker.reset?.();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving memory?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your latest changes could not be saved. Stay here to keep your draft and retry, or
+              leave and discard the unsaved changes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => navigationBlocker.reset?.()}>
+              Stay here
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => navigationBlocker.proceed?.()}>
+              Leave without saving
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MemorySummarySurface>
   );
 }

@@ -184,3 +184,56 @@ test("partial and invalid reserved chart blocks show a status instead of raw JSO
   const spec = { type: "bar", data: [{ name: 'Braces } and "quoted" text', value: 2 }] };
   assert.deepEqual(extractCharts(fence + JSON.stringify(spec)), [{ kind: "chart", spec }]);
 });
+
+test("an unclosed chart preserves the next chart and interactive block boundaries", async () => {
+  const { splitInteractiveContent } = await import("../../src/lib/interactive-ui.mjs");
+  const fence = "`".repeat(3);
+  const first = { type: "bar", title: "First", data: [{ name: "A", value: 4 }] };
+  const second = { type: "bar", title: "Second", data: [{ name: "A", value: 8 }] };
+  const prefix = `${fence}kova-chart\n${JSON.stringify(first)}\n\nExplanation.\n\n`;
+  const nextChart = `${fence}kova-chart\n${JSON.stringify(second)}\n${fence}\n\nAfter.`;
+  const parts = extractCharts(prefix + nextChart);
+  assert.deepEqual(
+    parts.filter((part) => part.kind === "chart").map((part) => part.spec),
+    [first, second],
+  );
+  assert.equal(
+    parts
+      .filter((part) => part.kind === "text")
+      .map((part) => part.value)
+      .join(""),
+    "\n\nExplanation.\n\n\nAfter.",
+  );
+
+  const quiz = {
+    version: 1,
+    type: "flashcards",
+    id: "study",
+    title: "Study",
+    cards: [{ front: "A", back: "B" }],
+  };
+  const nextInteractive = `${fence}kova-interactive\n${JSON.stringify(quiz)}\n${fence}\n\nAfter.`;
+  const interactiveParts = extractCharts(prefix + nextInteractive).flatMap((part) =>
+    part.kind === "text" ? splitInteractiveContent(part.value) : [],
+  );
+  assert.equal(interactiveParts.filter((part) => part.kind === "interactive").length, 1);
+  assert.equal(interactiveParts.at(-1)?.text, "\nAfter.");
+});
+
+test("chart recovery keeps nested examples literal and shares the eight-chart limit", () => {
+  const fence = "`".repeat(3);
+  const spec = { type: "bar", data: [{ name: "A", value: 4 }] };
+  const unclosed = `${fence}kova-chart\n${JSON.stringify(spec)}\n\n`;
+  const literal = `${fence}\x60md\n${unclosed}${fence}\n${fence}\x60\n`;
+  assert.deepEqual(extractCharts(unclosed + literal), [
+    { kind: "chart", spec },
+    { kind: "text", value: literal },
+  ]);
+  const many = extractCharts(unclosed.repeat(10) + fence);
+  assert.equal(many.filter((part) => part.kind === "chart").length, 8);
+  assert.equal(many.filter((part) => part.kind === "chart-unavailable").length, 2);
+  assert.equal(
+    many.some((part) => part.kind === "text" && part.value.includes("kova-chart")),
+    false,
+  );
+});

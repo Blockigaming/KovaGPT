@@ -722,3 +722,72 @@ test("a missing chart closing fence renders the chart and preserves prose; code 
   await expect(block.getByRole("button", { name: "Copy code" })).toBeVisible();
   await expect(block.getByRole("button")).toHaveCount(1);
 });
+
+test("extended charts use the full plot width without a side legend", async ({
+  page,
+}, testInfo) => {
+  const manyKeys = Array.from({ length: 9 }, (_, index) => `Series ${index + 1}`);
+  const charts = [
+    {
+      type: "dot",
+      title: "No legend",
+      keys: ["value"],
+      data: [
+        { name: "First", value: 1 },
+        { name: "Second", value: 3 },
+      ],
+    },
+    {
+      type: "grouped-bar",
+      title: "Many series",
+      keys: manyKeys,
+      data: [
+        { name: "First", ...Object.fromEntries(manyKeys.map((key, index) => [key, index + 1])) },
+      ],
+    },
+  ];
+  const response = charts
+    .map((chart) => ["```kova-chart", JSON.stringify(chart), "```"].join("\n"))
+    .join("\n\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart layout regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show chart layouts.");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  for (const title of ["No legend", "Many series"]) {
+    const figure = page.getByRole("figure", { name: `Interactive chart: ${title}` });
+    const plot = figure.getByRole("img");
+    await expect(plot).toBeVisible();
+    // These charts have no side legend: an empty 120px track would squeeze the plot.
+    await expect
+      .poll(() =>
+        plot.evaluate((element) =>
+          Math.abs(
+            element.parentElement!.getBoundingClientRect().width -
+              element.getBoundingClientRect().width,
+          ),
+        ),
+      )
+      .toBeLessThan(1);
+    if (testInfo.project.name === "desktop-1440x900")
+      expect((await figure.boundingBox())!.width).toBeGreaterThanOrEqual(600);
+    const legend = figure.getByRole("list", { name: "Chart legend" });
+    if (title === "No legend") await expect(legend).toHaveCount(0);
+    else {
+      await expect(legend.getByRole("listitem")).toHaveCount(9);
+      const plotBounds = (await plot.boundingBox())!;
+      const legendBounds = (await legend.boundingBox())!;
+      expect(legendBounds.y).toBeGreaterThanOrEqual(plotBounds.y + plotBounds.height);
+    }
+  }
+});

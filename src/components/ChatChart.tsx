@@ -293,7 +293,10 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         <figcaption className="mb-2 break-words text-sm font-semibold">{spec.title}</figcaption>
       )}
       {extra ? (
-        <div className="kova-chart-layout">
+        <div
+          className="kova-chart-layout"
+          data-compact-legend={extraKeys.length > 8 ? "true" : undefined}
+        >
           <ChatChartExtra spec={spec} type={extra} colors={colors} xKey={xKey} keys={extraKeys} />
           {["grouped-bar", "diverging-bar", "combo"].includes(extra) && (
             <ChartLegend labels={extraKeys} colors={colors} />
