@@ -258,11 +258,6 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
       padding-block: 8px;
     }
 
-    .kova-assistant[data-compact-chat-home]
-      .spec400-inline-project-context[data-desktop-tray="true"] {
-      display: flex;
-    }
-
     .kova-phone-resource-actions {
       display: grid;
       gap: 2px;
@@ -373,6 +368,13 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     font-size: 12px;
   }
 
+  .kova-assistant .kova-composer-tray-remove {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin: 0;
+  }
+
   /* A keyboard leaves a bounded writing surface. Keep the action row outside
      its scrolling content so a long draft or file never scrolls Send away. */
   .kova-assistant[data-keyboard-open="true"] .kova-empty-chat {
@@ -457,6 +459,12 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     :is(.spec400-composer-disclaimer, [data-chat-history-migration]),
   .kova-assistant[data-keyboard-open="true"] .spec400-chat-input .kova-composer-tray {
     display: none;
+  }
+
+  /* Keep one selected-project control when the keyboard hides its resource row. */
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-inline-project-context[data-desktop-tray="true"] {
+    display: flex;
   }
 
   .kova-assistant[data-keyboard-open="true"] .kova-conversation-scroll {

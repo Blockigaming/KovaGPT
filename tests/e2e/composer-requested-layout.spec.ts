@@ -249,6 +249,79 @@ test("opening Choose project uses the prefetched list", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("selected project stays removable through resource row and keyboard changes", async ({
+  page,
+}) => {
+  await start(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Keep this project draft");
+  await openResource(page, "Choose project");
+  const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await expect(picker).toBeHidden();
+  const removeProject = page.getByRole("button", { name: "Remove project Review project" });
+  const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+  await expect(removeProject).toBeVisible();
+  const phoneLayout = await page.evaluate(
+    () =>
+      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+        .matches,
+  );
+  if (phoneLayout) {
+    const target = (await removeProject.boundingBox())!;
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await input.click();
+    await expect(input).toBeFocused();
+    const originalViewport = await page.evaluate(() => {
+      const visual = window.visualViewport!;
+      const original = { height: visual.height, offsetTop: visual.offsetTop };
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: Math.max(180, innerHeight - 300) },
+        offsetTop: { configurable: true, value: 0 },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+      return original;
+    });
+    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(resources).toBeHidden();
+    await expect(removeProject).toBeVisible();
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+    await page.evaluate(({ height, offsetTop }) => {
+      const visual = window.visualViewport!;
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: height },
+        offsetTop: { configurable: true, value: offsetTop },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+    }, originalViewport);
+    await expect(resources).toBeVisible();
+  } else {
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+  }
+
+  await openResource(page, "Choose project");
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Project context retained."}}]}\n\ndata: [DONE]\n\n',
+    }),
+  );
+  await page.getByTestId("send-button").click();
+  await expect(page.getByText("Project context retained.", { exact: true })).toBeVisible();
+  await expect(resources).toBeHidden();
+  await expect(removeProject).toBeVisible();
+  await removeProject.click();
+  await expect(removeProject).toHaveCount(0);
+});
+
 test("requested: connected plugin rows come only from current account status", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.route("**/api/google/status", (route) =>
