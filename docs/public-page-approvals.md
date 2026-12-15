@@ -577,6 +577,14 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 
 | Page | Scope | Design | Functional | Production |
 | --- | --- | --- | --- | --- |
-| 026 | Kovas — specialized chats; canonical route to be verified | Pending | Pending | Pending |
+| 026 | Kovas — specialized chats (`/gpts`) | Pending | Pending | Pending |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
+
+### Mandatory independent destination backfill
+
+Page 026 is the existing public product overview at `/gpts` (Kovas — specialized chats). The public community directory at `/assistants` and the authenticated management and creation workspace at `/kovas` are separate destination reviews; no destination is implicitly approved by the overview. Preserve all 25 prior page design approvals without treating those approvals as evidence for other routes or previously unseen states.
+
+This rule is retroactive to all Batch 1 links, including header/footer, support and help answer links, pricing/checkout and authentication flows, all 37 Academy readers, articles, model details, localized pages, and destinations reachable through a menu, filter, form, expandable control, or button. Keep a durable source-to-destination queue for all batches. Record requested URL (including meaningful parameters), final route after any redirect, originating page, control label, state, review evidence, and separate owner approval. Record in-page anchors as distinct interaction states rather than new pages. An exact unchanged previously approved destination may retain its existing individual approval, but its new handoff and any new state still need verification. Unverified destinations, newly discovered links, conditional content, and programmatic navigation without a resolved destination remain pending; never silently remove them.
+
+Present actual captures directly in the review conversation, not only artifact links. For each page, provide full desktop, tablet, and mobile light/dark views and each individual applicable interactive state. A source inventory, fixture, screenshot artifact, or passing navigation test does not constitute owner approval. Do not advance beyond Page 026 without its explicit design approval. Keep destination backfill independently tracked through the end of the program; no release gate is waived.
