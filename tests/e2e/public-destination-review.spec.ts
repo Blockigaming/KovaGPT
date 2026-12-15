@@ -876,14 +876,7 @@ for (const theme of ["light", "dark"] as const) {
         );
         const gallery = main.getByRole("group", { name: "Image style examples" });
         const options = gallery.getByRole("button");
-        const labels = [
-          "Watercolor",
-          "Origami",
-          "Interior design",
-          "Vintage poster",
-          "Isometric",
-          "Line drawing",
-        ];
+        const labels = ["Cinematic", "3D illustration", "Watercolor", "Interior design", "Comic book"];
         await expect(options).toHaveCount(labels.length);
         const raster = await gallery.locator("img").evaluateAll(async (images) => {
           return Promise.all(
@@ -905,7 +898,19 @@ for (const theme of ["light", "dark"] as const) {
           expect(image.sourceWidth + 1).toBeGreaterThanOrEqual(image.width * targetDpr);
           expect(image.sourceHeight + 1).toBeGreaterThanOrEqual(image.height * targetDpr);
         }
+        await expect(main.locator(".create-images-plan-grid article h3")).toHaveText([
+          "Free",
+          "Plus",
+          "Pro",
+        ]);
+        await expect(main.locator(".create-images-plan-grid article p")).toHaveText([
+          "Limited image generation",
+          "Expanded image generation",
+          "Expanded image generation",
+        ]);
+        await expect(gallery.locator("img")).toHaveCount(5);
         await capture(page, folder, "default-full", true);
+        await gallery.screenshot({ path: `${folder}/gallery-native.png` });
         states.push(await inventory(page, "default"));
         interactions.push(...(await reviewControls(page, folder, "default", width)));
         for (const [index, label] of labels.entries()) {
@@ -915,7 +920,7 @@ for (const theme of ["light", "dark"] as const) {
           await expect(gallery.locator('[aria-pressed="true"]')).toHaveCount(1);
           const panel = main.locator(".create-images-prompt");
           await expect(panel.locator("h3")).toHaveText(label);
-          const prompt = await panel.locator("p").first().innerText();
+          const prompt = await panel.locator(".create-images-prompt-text").innerText();
           const state = `style-${index + 1}`;
           await capture(page, folder, state, true);
           states.push(await inventory(page, state));
@@ -982,6 +987,8 @@ for (const theme of ["light", "dark"] as const) {
           "/pricing",
           "/images",
           "/library",
+          "/pricing",
+          "/help/plans",
           "/images",
           "/help/plans",
         ]);
@@ -1016,7 +1023,7 @@ for (const theme of ["light", "dark"] as const) {
               theme,
               evidence: "built-browser",
               designApproval: "pending",
-              generation: "not exercised; illustrative existing presets only",
+              generation: "not exercised; five illustrative existing image presets",
               destinationApprovals: "independent-and-pending",
               status,
               states,
