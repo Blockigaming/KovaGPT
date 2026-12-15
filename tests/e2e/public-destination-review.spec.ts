@@ -642,7 +642,7 @@ for (const theme of ["light", "dark"] as const) {
           "rgba(0, 0, 0, 0)",
         );
         await expect(main.locator(".thinking-plan-grid article p")).toHaveText([
-          "Fast, quick thinking. Best for light work.",
+          "Fast and quick thinking that best suits light, non-repetitive work.",
           "For regular users who want a broad variety of powerful models.",
           "For users who want to go above and beyond with the most advanced and powerful models Kova has to offer.",
         ]);
