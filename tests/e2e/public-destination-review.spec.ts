@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { requiresAppAccount } from "../../src/lib/app-access-policy.mjs";
 import { waitForKovaHydration } from "./hydration";
+import { installAuthenticatedFixture } from "./authenticated-fixture";
 
 const batchOne = [
   "/contact-support",
@@ -635,6 +636,16 @@ for (const theme of ["light", "dark"] as const) {
           "true",
         );
         await expect(send).toBeDisabled();
+        await expect(composer.locator("h2, .public-try-brand")).toHaveCount(0);
+        await expect(composer.locator(".public-try-chat-pane")).toHaveCSS(
+          "background-color",
+          "rgba(0, 0, 0, 0)",
+        );
+        await expect(main.locator(".thinking-plan-grid article p")).toHaveText([
+          "Fast, quick thinking. Best for light work.",
+          "For regular users who want a broad variety of powerful models.",
+          "For users who want to go above and beyond with the most advanced and powerful models Kova has to offer.",
+        ]);
         await capture(page, folder, "default-full", true);
         states.push(await inventory(page, "default"));
         interactions.push(...(await reviewControls(page, folder, "default", width)));
@@ -664,13 +675,24 @@ for (const theme of ["light", "dark"] as const) {
         states.push(await inventory(page, "edited-prompt"));
         // This is a guest context, not an authorized inference test.
         await send.click();
-        await expect(composer.locator(".public-try-error")).toContainText(
-          "Sign in to send this prompt",
-          { timeout: 15_000 },
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+        await settle(page);
+        const returnTo = new URL(page.url()).searchParams.get("return_to");
+        expect(returnTo).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+        expect(page.url()).not.toContain(encodeURIComponent("Compare two approaches to a project."));
+        await expect(page.getByRole("textbox", { name: "Email address", exact: true })).toBeVisible();
+        const pending = await page.evaluate(() =>
+          sessionStorage.getItem("kova-public-thinking-auth:v2:guest"),
         );
-        await expect(prompt).toHaveValue("Compare two approaches to a project.");
-        await capture(page, folder, "guest-send", true);
-        states.push(await inventory(page, "guest-send"));
+        expect(JSON.parse(pending ?? "{}").payload).toMatchObject({
+          returnTo,
+          launch: {
+            prompt: "Compare two approaches to a project.",
+            modeId: "thinking",
+          },
+        });
+        await capture(page, folder, "guest-send-login-not-approved", true);
+        states.push(await inventory(page, "guest-send-login-not-approved"));
         await page.goto("/features/reasoning");
         await settle(page);
 
@@ -760,3 +782,55 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("Page 027 signed-in Send and post-auth resume reach one actual chat request boundary", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  for (const guestFirst of [false, true]) {
+    const { context, page } = await openPage(browser, "light", 1440, 900);
+    const requests: Record<string, unknown>[] = [];
+    try {
+      if (!guestFirst) {
+        await installAuthenticatedFixture(page, { tier: "free", preserveStorageOnReload: true });
+      }
+      await page.route("**/api/chat", async (route) => {
+        requests.push(route.request().postDataJSON());
+        await route.fulfill({
+          status: 200,
+          contentType: "text/event-stream",
+          body: 'data: {"choices":[{"delta":{"content":"Thinking launch fixture response"}}]}\n\ndata: [DONE]\n\n',
+        });
+      });
+      await page.route("**/api/title", (route) =>
+        route.fulfill({ json: { title: "Thinking launch" } }),
+      );
+      await page.goto("/features/reasoning");
+      await settle(page);
+      const prompt = "Compare two ways to plan this project.";
+      await page.locator(".public-thinking .public-try-composer textarea").fill(prompt);
+      await page.getByRole("button", { name: "Send prompt to KovaGPT" }).click();
+      if (guestFirst) {
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+        expect(requests).toHaveLength(0);
+        const returnTo = new URL(page.url()).searchParams.get("return_to");
+        expect(returnTo).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+        // Fixture substitutes the completed authentication boundary, not the
+        // real signup provider, credential verification or model response.
+        await installAuthenticatedFixture(page, { tier: "free", preserveStorageOnReload: true });
+        await page.goto(returnTo!);
+      }
+      await expect.poll(() => requests.length, { timeout: 30_000 }).toBe(1);
+      expect(requests[0].mode).toBe("thinking");
+      expect(requests[0].hostedModel).toBe("kova-argon-4.6");
+      expect(JSON.stringify(requests[0])).toContain(prompt);
+      await expect(page.getByText("Thinking launch fixture response", { exact: true })).toBeVisible();
+      await page.reload();
+      await settle(page);
+      expect(requests).toHaveLength(1);
+      expect(await page.evaluate(() => sessionStorage.getItem("kova-public-thinking-auth:v2:guest"))).toBe(null);
+    } finally {
+      await context.close();
+    }
+  }
+});
