@@ -25,13 +25,15 @@ test("reply bubbles, adjacent actions, and the compact composer fit the viewport
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   const composer = page.locator('[data-composer-surface="conversation"] .spec400-composer');
   const homeWithHistory = page.locator(".kova-empty-chat:has(.spec400-recent-work)");
+  await expect(input).toBeEditable();
   await expect(bubble.or(homeWithHistory).first()).toBeVisible();
   if (!(await bubble.isVisible())) {
     const recommendations = await revealContinueWorking(page);
-    await recommendations.getByRole("button", { name: /Composer review chat/ }).click();
+    await recommendations
+      .getByRole("button", { name: /^(?:Open chat )?Composer review chat(?:$| Updated\b)/ })
+      .click();
   }
   await expect(bubble).toBeVisible();
-  await expect(input).toBeEditable();
   await expect(page.locator("[data-chat-transcript]")).toHaveCSS("scroll-behavior", "auto");
   const [responseBox, actionBox, composerBox] = await Promise.all([
     bubble.boundingBox(),

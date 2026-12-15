@@ -1014,7 +1014,7 @@ html[data-kova-density="compact"]
 }
 
 /* Equal toolbar geometry, including icon-only controls. */
-.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar input,
+.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar .kova-directory-search input,
 .kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar button {
   min-height: 44px;
   height: 44px;
