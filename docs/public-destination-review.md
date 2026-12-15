@@ -161,4 +161,3 @@ No production image generation is implied by marketing artwork or clipboard test
 - [ ] `/files`, `/projects`, `/library` — distinct protected workspaces; guest account entry does not approve the signed-in states.
 - [ ] `/pricing`, `/help/plans`, `/help/files` — independently review linked destinations.
 - [ ] Separate image editing and image understanding coverage from the master sitemap — canonical routes and evidence remain outstanding.
-

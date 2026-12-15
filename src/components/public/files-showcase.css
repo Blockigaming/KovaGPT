@@ -6,34 +6,62 @@
   width: 100%;
   max-width: 1000px;
   margin-top: clamp(20px, 4vw, 44px);
-  padding: clamp(18px, 3vw, 36px);
-  border-radius: 24px;
-  background: var(--muted);
+  padding: 0;
+  background: transparent;
 }
+/* Match the existing Connections primary segmented control. */
 [data-public-shell] .public-files-showcase .files-example-options {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 24px;
+  align-items: center;
+  width: min(100%, 440px);
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 auto 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
 }
 [data-public-shell] .public-files-showcase .files-example-options button {
   display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: var(--background);
-  color: var(--foreground);
+  background: transparent;
+  color: var(--muted-foreground);
+  box-shadow: none;
   font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
 }
 [data-public-shell] .public-files-showcase .files-example-options button[aria-pressed="true"] {
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--surface-app, var(--background));
+  color: var(--foreground);
+  box-shadow: 0 1px 3px #0000000a;
+}
+[data-public-shell] .public-files-showcase .files-example-options button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .public-files-showcase
+    .files-example-options
+    button:hover:not([aria-pressed="true"]) {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
 }
 [data-public-shell] .public-files-showcase .files-example-body {
   display: grid;
@@ -51,7 +79,7 @@
   padding: clamp(20px, 3vw, 32px);
   border-radius: 14px;
   color: #25313d;
-  background: #fdfdfb;
+  background: var(--muted);
 }
 [data-public-shell] .public-files-showcase .files-preview-sheet h3 {
   font-size: clamp(23px, 2.8vw, 32px);
@@ -72,6 +100,13 @@
   color: #516272;
   font-size: 12px;
   font-weight: 500;
+}
+/* Neutral dark file paper and legible content, rather than a bright white sheet. */
+.dark [data-public-shell] .public-files-showcase .files-preview-sheet {
+  color: var(--foreground);
+}
+.dark [data-public-shell] .public-files-showcase .files-preview-sheet .files-preview-eyebrow {
+  color: var(--muted-foreground);
 }
 [data-public-shell] .public-files-showcase .files-preview-document ol {
   padding-left: 20px;
@@ -101,6 +136,17 @@
   background: #e7f0df;
   color: #294635;
 }
+.dark [data-public-shell] .public-files-showcase .files-preview-budget :is(th, td) {
+  border-color: var(--border);
+}
+.dark [data-public-shell] .public-files-showcase .files-preview-budget :is(thead, tfoot) {
+  background: #303d35;
+  color: #d4ead9;
+}
+.dark [data-public-shell] .public-files-showcase .files-preview-slide {
+  background: #28352e;
+  color: #dce9d9;
+}
 [data-public-shell] .public-files-showcase .files-slide-art {
   display: flex;
   align-items: end;
@@ -110,6 +156,9 @@
   padding: 12px;
   border-radius: 12px;
   background: #f8f4e9;
+}
+.dark [data-public-shell] .public-files-showcase .files-slide-art {
+  background: #202a24;
 }
 [data-public-shell] .public-files-showcase .files-slide-art span {
   display: block;
@@ -140,7 +189,7 @@
   padding: 12px 16px;
   max-width: 100%;
   border-radius: 12px;
-  background: var(--background);
+  background: var(--muted);
   font-size: 14px;
 }
 [data-public-shell] .public-files-showcase .files-example-filename svg {
@@ -191,11 +240,19 @@
   background: #e3edf9;
 }
 [data-public-shell] .public-files-showcase .files-format-grid > div:nth-child(3) .files-format-name,
-[data-public-shell] .public-files-showcase .files-format-grid > div:nth-child(5) .files-format-name {
+[data-public-shell]
+  .public-files-showcase
+  .files-format-grid
+  > div:nth-child(5)
+  .files-format-name {
   color: #286343;
   background: #deeee2;
 }
-[data-public-shell] .public-files-showcase .files-format-grid > div:nth-child(4) .files-format-name {
+[data-public-shell]
+  .public-files-showcase
+  .files-format-grid
+  > div:nth-child(4)
+  .files-format-name {
   color: #9a502a;
   background: #f8e5d6;
 }
@@ -236,14 +293,29 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  [data-public-shell] .public-files-showcase .files-example {
-    padding: 14px;
-  }
   [data-public-shell] .public-files-showcase .files-preview-sheet {
     min-height: 0;
   }
   [data-public-shell] .public-files-showcase .files-example-question {
     gap: 14px;
     padding: 8px 4px;
+  }
+}
+
+@media (max-width: 479px) {
+  [data-public-shell] .public-files-showcase .files-example-options {
+    gap: 2px;
+  }
+  [data-public-shell] .public-files-showcase .files-example-options button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  [data-public-shell] .public-files-showcase .files-example-options button svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell] .public-files-showcase .files-example-options button {
+    transition: none;
   }
 }

@@ -961,9 +961,11 @@ for (const theme of ["light", "dark"] as const) {
             }),
           );
         const highlighted = () =>
-          gallery.locator("img").evaluateAll((images) =>
-            images.map((image) => getComputedStyle(image).boxShadow !== "none"),
-          );
+          gallery
+            .locator("img")
+            .evaluateAll((images) =>
+              images.map((image) => getComputedStyle(image).boxShadow !== "none"),
+            );
         const baseline = await galleryGeometry();
         expect(await highlighted()).toEqual(labels.map(() => false));
         if (width >= 1024) {
@@ -1179,6 +1181,28 @@ for (const theme of ["light", "dark"] as const) {
         const filenames = ["project-brief.pdf", "weekly-budget.xlsx", "project-overview.pptx"];
         const titles = ["Community garden", "Weekly project budget", "A better community garden"];
         await expect(options.getByRole("button")).toHaveCount(3);
+        await expect(main.locator(".files-example")).toHaveCSS(
+          "background-color",
+          "rgba(0, 0, 0, 0)",
+        );
+        await expect(main.locator(".files-example")).toHaveCSS("padding", "0px");
+        await expect(options).toHaveCSS("border-radius", "999px");
+        const segmentLayout = await options.evaluate((track) => {
+          const bounds = track.getBoundingClientRect();
+          return Array.from(track.querySelectorAll("button")).map((button) => {
+            const rect = button.getBoundingClientRect();
+            return {
+              top: rect.top,
+              width: rect.width,
+              contained: rect.left >= bounds.left && rect.right <= bounds.right,
+              fits: button.scrollWidth <= button.clientWidth + 1,
+            };
+          });
+        });
+        expect(segmentLayout.every((segment) => segment.contained && segment.fits)).toBe(true);
+        expect(new Set(segmentLayout.map((segment) => segment.top)).size).toBe(1);
+        const segmentWidths = segmentLayout.map((segment) => segment.width);
+        expect(Math.max(...segmentWidths) - Math.min(...segmentWidths)).toBeLessThanOrEqual(1);
         await expect(main.locator(".files-format-name")).toHaveText([
           "PDF",
           "DOCX",
@@ -1187,7 +1211,11 @@ for (const theme of ["light", "dark"] as const) {
           "CSV",
           "TXT",
         ]);
-        await expect(main.locator(".files-plan-grid article h3")).toHaveText(["Free", "Plus", "Pro"]);
+        await expect(main.locator(".files-plan-grid article h3")).toHaveText([
+          "Free",
+          "Plus",
+          "Pro",
+        ]);
         await expect(main.locator(".files-plan-grid article p")).toHaveText([
           "Limited file uploads",
           "Expanded file uploads",
@@ -1204,16 +1232,37 @@ for (const theme of ["light", "dark"] as const) {
           await expect(options.locator('[aria-pressed="true"]')).toHaveCount(1);
           await expect(main.locator(".files-example-filename")).toHaveText(filenames[index]);
           await expect(main.locator(".files-preview-sheet h3")).toHaveText(titles[index]);
+          await page.mouse.move(0, 0);
+          for (const [otherIndex, otherLabel] of labels.entries()) {
+            if (otherIndex !== index) {
+              await expect(options.getByRole("button", { name: otherLabel })).toHaveCSS(
+                "background-color",
+                "rgba(0, 0, 0, 0)",
+              );
+            }
+          }
+          if (theme === "dark") {
+            const background = await main
+              .locator(".files-preview-sheet")
+              .evaluate((node) => getComputedStyle(node).backgroundColor);
+            const channels = background.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number);
+            expect(channels).toHaveLength(3);
+            expect(Math.max(...(channels ?? [255]))).toBeLessThan(100);
+          }
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width + 1);
           if (index === 1) {
-            await expect(main.getByRole("table", { name: "Sample project expenses" })).toBeVisible();
+            await expect(
+              main.getByRole("table", { name: "Sample project expenses" }),
+            ).toBeVisible();
             await expect(main.locator(".files-preview-budget tfoot td")).toHaveText("$190");
           }
           const state = `example-${index + 1}-${label.toLowerCase()}`;
           await capture(page, folder, state, true);
-          await main.locator(".files-example").screenshot({ path: `${folder}/${state}-detail.png` });
+          await main
+            .locator(".files-example")
+            .screenshot({ path: `${folder}/${state}-detail.png` });
           states.push(await inventory(page, state));
         }
         const summaries = main.locator(".files-faq details > summary");

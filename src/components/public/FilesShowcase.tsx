@@ -169,8 +169,8 @@ export function FilesShowcase() {
           <div className="about-editorial-copy">
             <h2 id="files-input-title">Bring the right context.</h2>
             <p>
-              Add a document, spreadsheet, or other supported attachment to your conversation.
-              Ask about specific sections, compare information, or summarize the main points.
+              Add a document, spreadsheet, or other supported attachment to your conversation. Ask
+              about specific sections, compare information, or summarize the main points.
             </p>
             <p>Document text extraction supports files up to 10 MB.</p>
           </div>
