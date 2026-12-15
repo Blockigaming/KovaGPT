@@ -50,8 +50,13 @@ recording bank and catalog are verified.
    Pro; verified files are reused across tiers. Full Pro verification is
    required for release. The verifier checks exact 100-file inventories,
    duplicate audio, hashes, voice fingerprints, model, text, decoded duration
-   and matching per-voice manifests.
+   and matching per-voice manifests. The Pro check requires the exact set of
+   reviewed account voice directories and manifest entries. The production
+   build and release tests also run `node scripts/voice/verify-recording-bank.mjs`
+   against the committed files, without contacting ElevenLabs.
 6. Listen to samples from each voice and test actual conversational playback.
+   A structural file check is not a substitute for decoded playback, current
+   account inventory verification or listening acceptance.
    Commit only the intended audio assets and public manifests, not the private
    catalog. Configure Azure privately using the reviewed catalog and Jessica
    as the default. Deploy matched catalog and image together after CI, audio

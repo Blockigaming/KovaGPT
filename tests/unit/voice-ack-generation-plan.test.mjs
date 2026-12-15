@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { ACK_VARIANTS, ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 
-function preview(...args) {
+function previewWithCatalog(catalog, ...args) {
   return spawnSync(process.execPath, ["scripts/generate-voice-acks.mjs", ...args], {
     encoding: "utf8",
     env: {
@@ -11,16 +12,23 @@ function preview(...args) {
       ELEVENLABS_API_KEY: "",
       KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
       KOVA_VOICE_DEFAULT_ID: "jessica",
-      KOVA_VOICE_CATALOG: JSON.stringify([
-        {
-          id: "jessica",
-          label: "Jessica",
-          providerVoiceId: "fixture-voice-never-live",
-          allowedPlans: ["free", "plus", "pro"],
-        },
-      ]),
+      KOVA_VOICE_CATALOG: JSON.stringify(catalog),
     },
   });
+}
+
+function preview(...args) {
+  return previewWithCatalog(
+    [
+      {
+        id: "jessica",
+        label: "Jessica",
+        providerVoiceId: "fixture-voice-never-live",
+        allowedPlans: ["free", "plus", "pro"],
+      },
+    ],
+    ...args,
+  );
 }
 
 test("a bounded preview covers every acknowledgment category without any provider key", () => {
@@ -57,6 +65,28 @@ test("the full recording bank is exactly 100 distinct contextual phrases per voi
   assert.equal(plan.clipsPerVoice, 100);
   assert.equal(plan.clipsToGenerate, 100);
   assert.equal(plan.remainingClips, 0);
+});
+
+test("tier previews enumerate 500, 1500 and all account recordings without synthesis", () => {
+  const catalog = [...VOICE_IDS_BY_PLAN.plus, "extra-voice"].map((id) => ({
+    id,
+    label: id,
+    providerVoiceId: "fixture-never-live-" + id,
+    allowedPlans: ["free", "plus", "pro"],
+  }));
+  for (const [tier, count] of [
+    ["free", 5],
+    ["plus", 15],
+    ["pro", 16],
+  ]) {
+    const result = previewWithCatalog(catalog, "--plan=" + tier);
+    assert.equal(result.status, 0, result.stderr);
+    const plan = JSON.parse(result.stdout);
+    assert.equal(plan.generate, false);
+    assert.equal(plan.targetClips, count * 100);
+    assert.equal(plan.clipsToGenerate, count * 100);
+    assert.equal(plan.characters, count * 2557);
+  }
 });
 
 test("invalid batch limits and unknown voices fail closed before provider access", () => {

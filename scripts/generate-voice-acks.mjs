@@ -179,6 +179,19 @@ async function writeVoiceManifest(voice) {
   await writeFile(voiceManifestPath(voice), voiceManifest(voice));
 }
 if (verify) {
+  if (tier === "pro") {
+    const expectedVoices = selected.map((voice) => voice.id).sort();
+    const publishedVoices = Object.keys(manifest).sort();
+    const dirs = (await readdir(root, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    if (
+      JSON.stringify(expectedVoices) !== JSON.stringify(publishedVoices) ||
+      JSON.stringify(expectedVoices) !== JSON.stringify(dirs)
+    )
+      throw new Error("Published voice banks must exactly match the reviewed Pro catalog");
+  }
   const expected = ordered.map((entry) => entry.id + ".mp3").sort();
   for (const voice of selected) {
     const keys = Object.keys(manifest[voice.id]).sort();
