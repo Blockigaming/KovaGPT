@@ -134,3 +134,13 @@ Initial source-backed discovery from Batch 1 and Page 026. No new owner approval
 - [ ] `/features/reasoning` — 027 active; independent design approval pending
 - [ ] `/modes`, `/pricing`, `/help` — existing approved routes; verify every new Thinking handoff separately
 - [ ] `/` — existing approved route; verify signed-in prompt handoff with selected effort and account entitlement; guest sign-in state is not equivalent to a completed inference
+
+### Page 027 revised prompt launch flow
+
+- [ ] `/login?return_to=...` — 027 guest composer Send; separately approve the sign-in and create-account surfaces.
+- [ ] `/auth` — email/password continuation and MFA; independently review sign-in, signup, and applicable error states.
+- [ ] `/api/auth/verify` — owned signup email confirmation; preserve explicit verification and login, no automatic session from a verification link.
+- [ ] Thinking return with opaque `public_launch` marker — same-tab, expiring, one-use intent; verify the requested effort and newly authenticated principal before handoff.
+- [ ] `/` — signed-in new chat and actual prompt dispatch; no duplicate send, no unrelated draft overwrite, no paid-mode bypass. Verify the real provider/auth integration before claiming production success.
+
+The prompt is not placed in an authentication URL or an email. A separate tab without the original session storage cannot claim the guest intent; return to the original tab. All guest auth and authenticated destination approvals remain pending.
