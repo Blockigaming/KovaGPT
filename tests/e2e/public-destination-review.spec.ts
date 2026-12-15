@@ -32,10 +32,17 @@ const batchOne = [
 const root = "artifacts/public-destination-review";
 const controls = "a[href],button,summary,[role=button],[role=link],input,select,textarea";
 
-async function openPage(browser: Browser, theme: "light" | "dark", width: number, height: number) {
+async function openPage(
+  browser: Browser,
+  theme: "light" | "dark",
+  width: number,
+  height: number,
+  deviceScaleFactor = 1,
+) {
   const context = await browser.newContext({
     baseURL: "http://127.0.0.1:4189",
     viewport: { width, height },
+    deviceScaleFactor,
     colorScheme: theme,
     hasTouch: width < 1024,
     isMobile: width === 390,
@@ -119,7 +126,9 @@ async function reviewControls(page: Page, folder: string, state: string, width: 
     // The skip link is visually hidden until focused; its intended state is keyboard-only.
     const keyboardOnly = await target.evaluate((node) => node.classList.contains("sr-only"));
     if (width >= 1024 && !keyboardOnly) {
-      await target.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+      await target.evaluate((node) =>
+        node.scrollIntoView({ block: "center", inline: "nearest" }),
+      );
       await target.hover();
       await capture(page, folder, `${prefix}-hover`);
       results.push({ index, label, state: "hover", screenshot: `${prefix}-hover.png` });
@@ -222,7 +231,7 @@ for (const theme of ["light", "dark"] as const) {
         ]) {
           await page.goto("/gpts");
           await settle(page);
-          await page.getByRole("link", { name: label, exact: true }).first().click();
+          await page.getByRole("main").getByRole("link", { name: label, exact: true }).first().click();
           await expect(page).not.toHaveURL(/\/gpts$/);
           // The root hydration marker may persist while a lazy route is pending.
           // Preserve the transient frame, then require the actual destination UI.
@@ -312,6 +321,164 @@ for (const theme of ["light", "dark"] as const) {
                 viewport: { width, height },
                 theme,
                 scope: "initial discovery; dynamic and unresolved controls remain pending",
+                states,
+              },
+              null,
+              2,
+            ) + "\n",
+          );
+          await context.close();
+        }
+      });
+    }
+  }
+}
+
+// Audit actual decoded source pixels rather than screenshot resolution or HTML
+// width/height hints. Oversized images, cropped atlases, and CSS backgrounds
+// remain separately visible in the inventory. No automatic visual approval.
+async function imageQuality(page: Page, state: string) {
+  const images = await page.evaluate(async () => {
+    const dpr = devicePixelRatio;
+    const root = document.querySelector("main") ?? document.body;
+    const visible = (node: Element) => {
+      const bounds = node.getBoundingClientRect();
+      return bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility !== "hidden";
+    };
+    const rows = [];
+    for (const node of document.querySelectorAll<HTMLImageElement>("img")) {
+      if (!visible(node)) continue;
+      try {
+        await node.decode();
+      } catch {
+        // Preserve the failure in the manifest.
+      }
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      const url = node.currentSrc || node.src;
+      const vector = /\.svg(?:[?#]|$)/i.test(url) || url.startsWith("data:image/svg+xml");
+      let pixelWidth = node.naturalWidth;
+      let pixelHeight = node.naturalHeight;
+      if (!vector && url && new URL(url, location.href).origin === location.origin) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) throw Error("Image request failed");
+          const bitmap = await createImageBitmap(await response.blob());
+          pixelWidth = bitmap.width;
+          pixelHeight = bitmap.height;
+          bitmap.close();
+        } catch {
+          // Intrinsic fallback is explicitly labeled below.
+        }
+      }
+      const requiredWidth = Math.ceil(rect.width * dpr);
+      const requiredHeight = Math.ceil(rect.height * dpr);
+      const widthRatio = pixelWidth / Math.max(1, requiredWidth);
+      const heightRatio = pixelHeight / Math.max(1, requiredHeight);
+      const ratio =
+        style.objectFit === "contain" || style.objectFit === "scale-down"
+          ? Math.max(widthRatio, heightRatio)
+          : Math.min(widthRatio, heightRatio);
+      rows.push({
+        type: "img",
+        url,
+        alt: node.alt,
+        loaded: node.complete && node.naturalWidth > 0,
+        pixelWidth,
+        pixelHeight,
+        renderedWidth: Math.round(rect.width),
+        renderedHeight: Math.round(rect.height),
+        requiredWidth,
+        requiredHeight,
+        dpr,
+        vector,
+        objectFit: style.objectFit,
+        scaleRatio: vector ? null : Number(ratio.toFixed(3)),
+        quality: vector ? "vector-visual-review" : ratio >= 1 ? "density-pass" : "under-resolution",
+        filter: style.filter,
+        imageRendering: style.imageRendering,
+      });
+    }
+    // Raster backgrounds can use cover, atlases, layers or repeated tiles.
+    // Do not pretend a box width is the actual crop geometry: flag these for
+    // native-resolution visual inspection instead.
+    const backgrounds = Array.from(root.querySelectorAll<HTMLElement>("*"))
+      .filter(visible)
+      .flatMap((node) => {
+        const style = getComputedStyle(node);
+        if (!style.backgroundImage.includes("url(")) return [];
+        const rect = node.getBoundingClientRect();
+        return [
+          {
+            type: "css-background",
+            image: style.backgroundImage,
+            size: style.backgroundSize,
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+            dpr,
+            quality: "manual-crop-review",
+          },
+        ];
+      });
+    return { rows, backgrounds };
+  });
+  return { state, ...images };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height, dpr] of [
+    [1440, 900, 1],
+    [1440, 900, 2],
+    [820, 1180, 2],
+    [390, 844, 3],
+  ] as const) {
+    for (const route of batchOne) {
+      test(`Image quality Batch 1 ${route} ${theme} ${width} dpr${dpr}`, async ({ browser }) => {
+        const slug = route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
+        const folder = `${root}/image-quality/${slug}/${theme}-${width}-dpr${dpr}`;
+        await mkdir(folder, { recursive: true });
+        const { context, page } = await openPage(browser, theme, width, height, dpr);
+        const states: Awaited<ReturnType<typeof imageQuality>>[] = [];
+        try {
+          await page.goto(route);
+          await settle(page);
+          // Lazy image decoding is forced only for evidence collection, not in production.
+          await page.locator("img").evaluateAll((nodes) => {
+            for (const node of nodes) (node as HTMLImageElement).loading = "eager";
+          });
+          states.push(await imageQuality(page, "default"));
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await capture(page, folder, "full-page", true);
+          // Include images revealed by actual native disclosure controls. Other
+          // carousel, filter, account and dynamic states remain in the review queue.
+          const details = page.locator("main details > summary");
+          for (let index = 0; index < (await details.count()); index++) {
+            const summary = details.nth(index);
+            if (!(await summary.isVisible())) continue;
+            const wasOpen = await summary.evaluate(
+              (node) => (node.parentElement as HTMLDetailsElement).open,
+            );
+            if (!wasOpen) await summary.click();
+            const state = `disclosure-${index + 1}`;
+            const quality = await imageQuality(page, state);
+            states.push(quality);
+            if (quality.rows.some((row) => row.url && !row.url.endsWith("/kova-logo.png"))) {
+              await capture(page, folder, state);
+            }
+            if (!wasOpen) await summary.click();
+          }
+        } finally {
+          await writeFile(
+            `${folder}/manifest.json`,
+            JSON.stringify(
+              {
+                sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
+                route,
+                theme,
+                width,
+                height,
+                dpr,
+                review: "Image density is not proof of artistic sharpness. Unseen states and manual findings remain pending.",
                 states,
               },
               null,
