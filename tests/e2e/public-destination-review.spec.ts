@@ -229,12 +229,12 @@ for (const theme of ["light", "dark"] as const) {
         } else {
           expect(geometry.cardsTop).toBeGreaterThan(geometry.textBottom);
         }
-        expect(Math.max(...geometry.rowWidths) - Math.min(...geometry.rowWidths)).toBeLessThanOrEqual(
-          1,
-        );
-        expect(Math.max(...geometry.rowHeights) - Math.min(...geometry.rowHeights)).toBeLessThanOrEqual(
-          1,
-        );
+        expect(
+          Math.max(...geometry.rowWidths) - Math.min(...geometry.rowWidths),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.max(...geometry.rowHeights) - Math.min(...geometry.rowHeights),
+        ).toBeLessThanOrEqual(1);
         await expect(copy).toBeVisible();
         await purpose.screenshot({ path: `${folder}/purpose-examples.png` });
         await capture(page, folder, "default-full", true);
@@ -679,8 +679,12 @@ for (const theme of ["light", "dark"] as const) {
         await settle(page);
         const returnTo = new URL(page.url()).searchParams.get("return_to");
         expect(returnTo).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
-        expect(page.url()).not.toContain(encodeURIComponent("Compare two approaches to a project."));
-        await expect(page.getByRole("textbox", { name: "Email address", exact: true })).toBeVisible();
+        expect(page.url()).not.toContain(
+          encodeURIComponent("Compare two approaches to a project."),
+        );
+        await expect(
+          page.getByRole("textbox", { name: "Email address", exact: true }),
+        ).toBeVisible();
         const pending = await page.evaluate(() =>
           sessionStorage.getItem("kova-public-thinking-auth:v2:guest"),
         );
@@ -743,7 +747,14 @@ for (const theme of ["light", "dark"] as const) {
         const destinations = await mainLinks.evaluateAll((links) =>
           links.map((link) => link.getAttribute("href") ?? ""),
         );
-        expect(destinations).toEqual(["/modes", "/pricing", "/pricing", "/help/plans", "/", "/help"]);
+        expect(destinations).toEqual([
+          "/modes",
+          "/pricing",
+          "/pricing",
+          "/help/plans",
+          "/",
+          "/help",
+        ]);
         for (const [index, requested] of destinations.entries()) {
           await page.goto("/features/reasoning");
           await settle(page);
@@ -824,11 +835,15 @@ test("Page 027 signed-in Send and post-auth resume reach one actual chat request
       expect(requests[0].mode).toBe("thinking");
       expect(requests[0].hostedModel).toBe("kova-argon-4.6");
       expect(JSON.stringify(requests[0])).toContain(prompt);
-      await expect(page.getByText("Thinking launch fixture response", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("Thinking launch fixture response", { exact: true }),
+      ).toBeVisible();
       await page.reload();
       await settle(page);
       expect(requests).toHaveLength(1);
-      expect(await page.evaluate(() => sessionStorage.getItem("kova-public-thinking-auth:v2:guest"))).toBe(null);
+      expect(
+        await page.evaluate(() => sessionStorage.getItem("kova-public-thinking-auth:v2:guest")),
+      ).toBe(null);
     } finally {
       await context.close();
     }
