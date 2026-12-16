@@ -185,8 +185,10 @@ The browser starts the recording at one of three points (`commitAt`):
 - `begin`: immediately at end of speech, only when the last three turns show the rest of the sentence
   arrived before the recording finished, the speech server's voice and model match the recording, and
   the server honored an opening in this chat and model last time (a custom Kova or a skill never plans one).
-- `stream`: when the first answer text confirms the opening (the default).
-- `segment`: when the first sentence's speech request is answered (used after rough joins).
+- `stream`: when the first answer text confirms the opening (the default once the speech server has
+  reported that it uses the recording's voice and model).
+- `segment`: when the first sentence's speech request is answered (used before the speech server has
+  confirmed the recording's voice and model on this device, and after rough joins).
 
 The first sentence's remainder is synthesized with the opening as `previous_text`, streamed as 24 kHz
 PCM, and scheduled on the same Web Audio timeline. The recording's trailing silence and the
