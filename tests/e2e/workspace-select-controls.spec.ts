@@ -149,6 +149,15 @@ for (const theme of ["light", "dark"] as const) {
     if (page.viewportSize()!.width < 1024) {
       await page.setViewportSize({ width: 1024, height: 768 });
       await verifyLibraryView();
+      await choose(page, sort, "Size");
+      await expect(sort).toContainText("Size");
+      await filters.click();
+      await choose(page, source, "Manual");
+      await choose(page, date, "Last 90 days");
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(filters).toBeFocused();
+      await expect(rows).toHaveCount(2);
     }
     expect(errors).toEqual([]);
   });
@@ -164,6 +173,9 @@ for (const theme of ["light", "dark"] as const) {
     const settings = page.locator(".kova-settings-dialog");
     const format = settings.getByRole("combobox", { name: "Format", exact: true });
     const tone = settings.getByRole("combobox", { name: "Tone", exact: true });
+    const ratio = settings.getByRole("combobox", { name: "Default image ratio", exact: true });
+    await expect(ratio).toContainText("Square (1:1)");
+    await choose(page, ratio, "Widescreen (16:9)");
     await expect(format).toContainText("Automatic");
     await dismissWithKeyboard(page, format);
     await format.press("ArrowDown");
@@ -226,6 +238,7 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     await expect(format).toContainText("Plain text");
     await expect(tone).toContainText("Formal");
+    await expect(ratio).toContainText("Widescreen (16:9)");
     await expect(artifact).toContainText("Split view");
     await expect(
       settings.getByRole("combobox", { name: "Project defaults", exact: true }),

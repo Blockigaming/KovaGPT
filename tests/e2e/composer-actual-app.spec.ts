@@ -705,47 +705,57 @@ test("requested polish: phone sidebar leaves a chat preview and settings has tou
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("requested polish: temporary-chat notice remains compact and its privacy details expand", async ({
-  page,
-}, info) => {
-  await fixture(page, "dark", true);
-  await page.goto("/");
-  await waitForKovaHydration(page);
-  const temporary = page
-    .getByRole("button", { name: "Start temporary chat", exact: true })
-    .filter({ visible: true })
-    .first();
-  await temporary.click();
-  const dialog = page.getByRole("dialog", { name: "Start a temporary chat", exact: true });
-  await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
-  const banner = page.locator(".kova-temporary-banner");
-  await expect(banner).toBeVisible();
-  await expect(banner).toHaveCSS("border-top-width", "0px");
-  await banner.locator("summary").click();
-  await expect(banner.getByText(/does not use or update saved memory/)).toBeVisible();
-  await page.screenshot({
-    path: info.outputPath("polish-temporary-chat.png"),
-    animations: "disabled",
-  });
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: temporary chat notice and draft controls`, async ({ page }, info) => {
+    await fixture(page, theme, true);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const draft = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await draft.fill("Keep this unsent temporary-chat draft");
+    const temporary = page
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .filter({ visible: true })
+      .first();
+    await temporary.click();
+    const dialog = page.getByRole("dialog", { name: "Start a temporary chat", exact: true });
+    await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+    const banner = page.locator(".kova-temporary-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS("border-top-width", "0px");
+    await banner.locator("summary").click();
+    await expect(banner.getByText(/does not use or update saved memory/)).toBeVisible();
+    await expect(draft).toHaveValue("Keep this unsent temporary-chat draft");
+    await page.screenshot({
+      path: info.outputPath("polish-temporary-chat.png"),
+      animations: "disabled",
+    });
 
-  await page.getByRole("button", { name: "Turn off temporary chat", exact: true }).click();
-  await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
-  await expect(temporary).toBeVisible();
-  await expect
-    .poll(() =>
-      temporary.evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        return button.contains(
-          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
-        );
-      }),
-    )
-    .toBe(true);
-  await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
-  await temporary.click();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("radio", { name: /Start fresh/ })).toBeChecked();
-});
+    await page.getByRole("button", { name: "Turn off temporary chat", exact: true }).click();
+    await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
+    await expect(temporary).toBeVisible();
+    await expect
+      .poll(() =>
+        temporary.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+          );
+        }),
+      )
+      .toBe(true);
+    await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
+    await temporary.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: /Start fresh/ })).toBeChecked();
+    await dialog.getByRole("radio", { name: /Use my existing context/ }).click();
+    await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+    await banner.locator("summary").click();
+    await expect(banner.getByText(/on with existing context/)).toBeVisible();
+    await expect(draft).toHaveValue("Keep this unsent temporary-chat draft");
+    await page.getByRole("button", { name: "Turn off temporary chat", exact: true }).click();
+    await expect(draft).toHaveValue("Keep this unsent temporary-chat draft");
+  });
+}
 
 test("a reply in another chat shows a top-right notification and an unread dot", async ({
   page,
