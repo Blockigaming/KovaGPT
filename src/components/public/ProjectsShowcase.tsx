@@ -51,8 +51,8 @@ export function ProjectsShowcase() {
           <p className="about-kicker">KovaGPT / Projects</p>
           <h1 id="projects-title">Projects</h1>
           <p className="about-lead">
-            Give your ideas a place to grow. Keep conversations, files, and instructions together
-            as your work evolves.
+            Give your ideas a place to grow. Keep conversations, files, and instructions together as
+            your work evolves.
           </p>
           <div className="about-actions">
             <PublicAction to="/projects">Open Projects</PublicAction>
@@ -75,7 +75,11 @@ export function ProjectsShowcase() {
                 <span>3 files</span>
               </div>
             </div>
-            <div className="projects-example-options" role="group" aria-label="Project example views">
+            <div
+              className="projects-example-options"
+              role="group"
+              aria-label="Project example views"
+            >
               {views.map((label) => (
                 <button
                   key={label}

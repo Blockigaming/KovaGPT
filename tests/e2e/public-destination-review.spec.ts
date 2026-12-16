@@ -1245,7 +1245,10 @@ for (const theme of ["light", "dark"] as const) {
             const background = await main
               .locator(".files-preview-sheet")
               .evaluate((node) => getComputedStyle(node).backgroundColor);
-            const channels = background.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number);
+            const channels = background
+              .match(/\d+(?:\.\d+)?/g)
+              ?.slice(0, 3)
+              .map(Number);
             expect(channels).toHaveLength(3);
             expect(Math.max(...(channels ?? [255]))).toBeLessThan(100);
           }
