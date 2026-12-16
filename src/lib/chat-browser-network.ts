@@ -1,4 +1,3 @@
-import { setCloudPageLifecycle } from "./cloud-browser-control.ts";
 import { randomUUID } from "node:crypto";
 import type { CDPSession, Frame, Page, Route } from "playwright";
 import { createBrowserEgress } from "../../work-runner/browser-egress.mjs";
@@ -712,8 +711,11 @@ export async function transitionChatPage(page: Page, state: "frozen" | "active")
     await setChatBrowserScripts(page, false);
     pausedScripts.add(page);
   }
-  const client = await page.context().newCDPSession(page);
-  await setCloudPageLifecycle(client, state);
+  // Reuse the script guard's attached session. A second remote attachment
+  // can stall, and detaching the guard would reset Chromium's script policy.
+  const client = disabledPages.get(page);
+  if (!client) throw new Error("cloud_browser_script_guard_missing");
+  await client.send("Page.setWebLifecycleState", { state });
   if (state === "active" && pausedScripts.delete(page)) {
     await setChatBrowserScripts(page, true);
   }
