@@ -205,6 +205,25 @@ test("inventory CLI reports exclusions without publishing personal identities", 
     assert.equal(catalog.length, 16);
     assert.ok(catalog.every((voice) => voice.providerVoiceId !== "private-identity"));
     assert.equal((await stat(output)).mode & 0o777, 0o600);
+    // A second run never replaces an existing private catalog.
+    const before = await readFile(output, "utf8");
+    const again = spawnSync(
+      process.execPath,
+      ["--import", mock, "scripts/voice/sync-elevenlabs-catalog.mjs", "--output=" + output],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ELEVENLABS_API_KEY: "fixture-only",
+          KOVA_VOICE_CATALOG: JSON.stringify(core),
+          KOVA_VOICE_DEFAULT_ID: "jessica",
+        },
+      },
+    );
+    assert.notEqual(again.status, 0);
+    assert.match(again.stderr, /EEXIST/u);
+    assert.equal(again.stdout, "");
+    assert.equal(await readFile(output, "utf8"), before);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
