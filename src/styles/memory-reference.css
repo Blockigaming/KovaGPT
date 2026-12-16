@@ -8,24 +8,6 @@
 .kova-memory-page .kova-page-header {
   margin-block: 0;
 }
-.kova-memory-page .kova-page-identity {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0 8px;
-}
-.kova-memory-page .kova-page-identity > div {
-  display: contents;
-}
-.kova-memory-page .kova-page-title {
-  grid-area: 1 / 1;
-}
-.kova-memory-page .kova-page-icon {
-  grid-area: 1 / 2;
-  justify-self: start;
-}
-.kova-memory-page .kova-page-description {
-  grid-column: 1 / -1;
-}
 .kova-memory-summary-surface {
   display: flex;
   min-width: 0;

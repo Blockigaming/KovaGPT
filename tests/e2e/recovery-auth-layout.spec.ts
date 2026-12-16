@@ -150,14 +150,23 @@ for (const theme of ["light", "dark"] as const) {
     ]) {
       await page.setViewportSize(viewport);
       await expect(icon).toBeVisible();
-      const headerBox = (await header.boundingBox())!;
-      const titleBox = (await title.boundingBox())!;
-      const iconBox = (await icon.boundingBox())!;
-      expect(Math.abs(titleBox.x - headerBox.x)).toBeLessThanOrEqual(1);
-      expect(iconBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
-      expect(iconBox.y).toBeLessThan(titleBox.y + titleBox.height);
-      expect(iconBox.y + iconBox.height).toBeGreaterThan(titleBox.y);
-      expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
+      await expect(title).toBeVisible();
+      const geometry = await header.evaluate((element) => {
+        const headerBox = element.getBoundingClientRect();
+        const titleBox = element.querySelector("h1")!.getBoundingClientRect();
+        const iconBox = element.querySelector(".kova-page-icon")!.getBoundingClientRect();
+        return {
+          headingInset: Math.abs(titleBox.left - headerBox.left),
+          trailingGap: iconBox.left - titleBox.right,
+          rowOverlap:
+            Math.min(titleBox.bottom, iconBox.bottom) - Math.max(titleBox.top, iconBox.top),
+          iconOverflow: iconBox.right - headerBox.right,
+        };
+      });
+      expect(geometry.headingInset).toBeLessThanOrEqual(1);
+      expect(geometry.trailingGap).toBeGreaterThanOrEqual(0);
+      expect(geometry.rowOverlap).toBeGreaterThan(0);
+      expect(geometry.iconOverflow).toBeLessThanOrEqual(1);
       await capture(page, info, `memory-heading-${theme}-${viewport.width}`);
     }
     await page.setViewportSize(originalViewport);

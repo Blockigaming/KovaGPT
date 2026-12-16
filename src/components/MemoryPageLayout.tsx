@@ -25,6 +25,7 @@ export function MemoryPageLayout({
     >
       <WorkspacePageHeader
         icon={Brain}
+        iconAfterTitle
         title="Memory"
         titleId="memory-title"
         description="Review saved account memories and project context. Temporary chats are never stored here."
