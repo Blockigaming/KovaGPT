@@ -77,6 +77,8 @@ test("sidebar resizes, customizes, scrolls and matches account popup insets", as
   await sidebar.getByRole("button", { name: "Customize sidebar", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("border-width", "0px");
+  await expect(dialog.getByRole("switch", { name: "Inbox", exact: true })).toHaveCount(0);
   await dialog.getByLabel("Search position").selectOption("navigation");
   await expect(dialog.getByRole("switch", { name: "Images", exact: true })).toHaveCount(0);
   await dialog.getByRole("switch", { name: "Projects", exact: true }).click();
