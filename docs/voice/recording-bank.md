@@ -30,8 +30,12 @@ excluded counts and exclusion categories, never excluded names or provider IDs.
 
 ## Operator sequence
 
-Use a trusted checkout with Node.js and ffmpeg, the existing private
-ELEVENLABS_API_KEY and reviewed KOVA_VOICE_CATALOG environment. Never paste
+Use a trusted checkout with Node.js, the existing private ELEVENLABS_API_KEY and
+reviewed KOVA_VOICE_CATALOG environment. ffmpeg is needed only to download
+(`--write`) or generate clips; the history preview runs without it. Where no
+catalog is configured yet, seed KOVA_VOICE_CATALOG with the three reviewed core
+voices (`jessica` for Free, Plus and Pro; `jarnathan` and `lauren` for Plus and
+Pro), each with its account voice ID; the sync then adds every other voice. Never paste
 credentials into chat, commit the private catalog, or put a key into client
 configuration. Preserve the current production configuration until the new
 recording bank and catalog are verified.

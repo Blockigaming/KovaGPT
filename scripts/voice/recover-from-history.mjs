@@ -40,7 +40,8 @@ if (!catalog.valid || !catalog.entries.length)
   throw new Error("Voice catalog is missing or invalid");
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error("ELEVENLABS_API_KEY is required");
-if (spawnSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 }).status !== 0)
+// The preview only counts history matches; ffmpeg is needed to verify downloads.
+if (write && spawnSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 }).status !== 0)
   throw new Error("ffmpeg is required to verify playable MP3 audio");
 
 const root = "public/voice-acks";

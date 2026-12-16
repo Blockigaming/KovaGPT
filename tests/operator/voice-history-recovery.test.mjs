@@ -148,3 +148,43 @@ globalThis.fetch = async (url, options) => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("the free preview runs without ffmpeg, and downloading still requires it", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kova-history-noffmpeg-"));
+  try {
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      `globalThis.fetch = async () => Response.json({ history: [], has_more: false });\n`,
+    );
+    const env = {
+      // An empty PATH hides ffmpeg; node itself is started by absolute path.
+      PATH: directory,
+      ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
+      KOVA_VOICE_CATALOG: JSON.stringify([
+        {
+          id: "jessica",
+          label: "Jessica",
+          providerVoiceId: "fixture-voice",
+          allowedPlans: ["free", "plus", "pro"],
+        },
+      ]),
+      KOVA_VOICE_DEFAULT_ID: "jessica",
+    };
+    const run = (args) =>
+      spawnSync(process.execPath, ["--import", mock, recover, ...args], {
+        cwd: directory,
+        encoding: "utf8",
+        timeout: 60000,
+        env,
+      });
+    const preview = run([]);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.equal(JSON.parse(preview.stdout).missing, VOICE_RECORDING_PLAN.length);
+    const written = run(["--write"]);
+    assert.notEqual(written.status, 0);
+    assert.match(written.stderr, /ffmpeg is required/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
