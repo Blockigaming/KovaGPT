@@ -216,6 +216,11 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     return route.continue();
   });
 
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning")
+      console.log(`[voice-page ${message.type()}] ${message.text()}`);
+  });
+  page.on("pageerror", (error) => console.log(`[voice-page error] ${error.message}`));
   const status = page.locator("#kova-inline-voice [role=status]");
   return {
     sockets,
@@ -267,6 +272,91 @@ async function noHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+test("this browser can capture the microphone for Live Voice", async ({ page }, info) => {
+  await fixture(page, "dark");
+  await installVoice(page);
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  // A real click gives the page the user activation that audio needs.
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).click();
+  const steps = await page.evaluate(async () => {
+    const result: Record<string, string> = {
+      mediaRecorder: typeof MediaRecorder,
+      audioWorklet: typeof AudioWorkletNode,
+    };
+    const within = <T>(promise: Promise<T>, ms: number) =>
+      Promise.race([
+        promise,
+        new Promise<string>((resolve) => setTimeout(() => resolve("timeout"), ms)),
+      ]);
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      result.mic = String(mic.getAudioTracks().length);
+      let context = new AudioContext({ sampleRate: 16000 });
+      result.context = `${context.sampleRate} ${context.state}`;
+      try {
+        context.createMediaStreamSource(mic);
+        result.source = "16000";
+      } catch (error) {
+        result.source16 = `${(error as Error).name}: ${(error as Error).message}`;
+        void context.close();
+        context = new AudioContext();
+        context.createMediaStreamSource(mic);
+        result.source = String(context.sampleRate);
+      }
+      result.module = String(
+        await within(
+          context.audioWorklet.addModule("/worklets/voice-pcm.js").then(() => "ok"),
+          5_000,
+        ),
+      );
+      const node = new AudioWorkletNode(context, "kova-voice-pcm", {
+        processorOptions: { inputRate: context.sampleRate },
+      });
+      result.resume = String(
+        await within(
+          context.resume().then(() => context.state),
+          3_000,
+        ),
+      );
+      context.createMediaStreamSource(mic).connect(node);
+      result.chunk = String(
+        await within(
+          new Promise<string>((resolve) => {
+            node.port.onmessage = ({ data }) =>
+              resolve(`${(data as ArrayBuffer).byteLength} bytes`);
+          }),
+          3_000,
+        ),
+      );
+      const socket = new WebSocket(
+        "wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=probe",
+      );
+      result.socket = String(
+        await within(
+          new Promise<string>((resolve) => {
+            socket.onmessage = ({ data }) => resolve(String(data));
+            socket.onerror = () => resolve("error");
+            socket.onclose = () => resolve("closed");
+          }),
+          3_000,
+        ),
+      );
+      socket.close();
+      void context.close();
+    } catch (error) {
+      result.error = `${(error as Error).name}: ${(error as Error).message}`;
+    }
+    return result;
+  });
+  console.log(`[voice-probe] ${info.project.name} ${JSON.stringify(steps)}`);
+  expect(steps.error).toBeUndefined();
+  expect(steps.module).toBe("ok");
+  expect(steps.resume).toBe("running");
+  expect(steps.chunk).toBe("3200 bytes");
+  expect(steps.socket).toContain("session_started");
+});
+
 for (const theme of ["light", "dark"] as const) {
   test.describe(`${theme}: Live Voice`, () => {
     test("simple questions are answered directly with no filler, and it listens again", async ({
@@ -309,10 +399,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(voice.status).toHaveText("Listening…");
       const direct = (await voice.latency()).filter((record) => record.kind === "direct");
       const firstSound = direct.find((record) => "firstSubstantive" in record);
-      info.annotations.push({
-        type: "latency",
-        description: JSON.stringify(direct),
-      });
+      console.log(`[voice-latency] direct ${info.project.name} ${JSON.stringify(direct)}`);
       expect(firstSound, "the direct answer was heard").toBeTruthy();
       // Browser-side work between the end of speech and the first sound of the
       // answer, with instant simulated services, stays far under half a second.
@@ -370,7 +457,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(3);
 
       const records = await voice.latency();
-      info.annotations.push({ type: "latency", description: JSON.stringify(records) });
+      console.log(`[voice-latency] starter ${info.project.name} ${JSON.stringify(records)}`);
       const gaps = records
         .filter((record) => "openingGap" in record)
         .map((record) => Number(record.openingGap));
@@ -388,23 +475,24 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/");
       await waitForKovaHydration(page);
       await voice.start();
-      const before = voice.clipRequests.length;
       voice.reply({
         text: "Leaves drift down in red and gold. The air turns crisp and cold.",
         delayMs: 2_600,
       });
-      const said = await voice.say("Write a short poem about autumn");
-      await expect
-        .poll(() => voice.clipRequests.length, { timeout: 5_000 })
-        .toBeGreaterThan(before);
-      const clip = voice.clipRequests[before];
-      // Not before the generic delay: quick answers never hear filler.
-      expect(clip.at - said).toBeGreaterThanOrEqual(1_200);
+      await voice.say("Write a short poem about autumn");
       const spoken = page.locator("[data-voice-acknowledgment]");
       await expect(spoken).toHaveCount(1, { timeout: 10_000 });
       const texts = ACK_VARIANTS.generic.map((item) => item.text);
       expect(texts).toContain((await spoken.textContent())?.trim());
       await expect(page.getByText("Leaves drift down in red and gold.").first()).toBeVisible();
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      const records = (await voice.latency()).filter((record) => record.kind === "wait");
+      console.log(`[voice-latency] wait ${info.project.name} ${JSON.stringify(records)}`);
+      const clip = records.find((record) => "firstFeedback" in record);
+      const answer = records.find((record) => "firstSubstantive" in record);
+      // The waiting clip is heard only after a real delay, and before the answer.
+      expect(Number(clip?.firstFeedback)).toBeGreaterThanOrEqual(1_200);
+      expect(Number(answer?.firstSubstantive)).toBeGreaterThan(Number(clip?.firstFeedback));
       await noHorizontalOverflow(page);
       await page.screenshot({ path: info.outputPath(`voice-waiting-${theme}.png`) });
     });
@@ -441,7 +529,7 @@ for (const theme of ["light", "dark"] as const) {
       const interrupts = (await voice.latency())
         .filter((record) => "interrupt" in record)
         .map((record) => Number(record.interrupt));
-      info.annotations.push({ type: "interrupt", description: JSON.stringify(interrupts) });
+      console.log(`[voice-latency] interrupt ${info.project.name} ${JSON.stringify(interrupts)}`);
       expect(interrupts.length).toBeGreaterThan(0);
       expect(Math.max(...interrupts)).toBeLessThan(200);
 
