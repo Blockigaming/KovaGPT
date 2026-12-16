@@ -263,9 +263,14 @@ function fixture(initial = {}, options = {}) {
   }
   class FakeAudioContext {
     constructor() {
-      this.state = "running";
+      this.state = options.audioStartsSuspended ? "suspended" : "running";
       this.closed = 0;
+      this.resumes = 0;
       audioContexts.push(this);
+    }
+    async resume() {
+      this.resumes++;
+      if (this.resumes >= 2) this.state = "running";
     }
     createMediaStreamSource() {
       return { connect() {}, disconnect() {} };
@@ -2218,6 +2223,65 @@ test("speaking over a live reply cancels its chat and audio, then reuses the mic
     const start = Date.now();
     await f.bargeInAt(0.4, start + 500);
     await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, true);
+    assert.equal(speech.init.signal.aborted, true);
+    assert.ok(f.playbackSinks[0].disposed > 0);
+    assert.equal(listening.length, 1, "wait for the cancelled chat state to settle");
+    turn.resolve(savedVoiceReply());
+    await f.update({ isStreaming: false });
+    assert.equal(listening.length, 2);
+    assert.equal(listening[1].stream, microphone);
+    assert.equal(f.microphoneRequests.length, 1, "no second microphone permission request");
+    assert.equal(f.requests.length, 2, "old reply cannot restart synthesis");
+  } finally {
+    f.unmount();
+  }
+});
+
+test("talking over Kova still works when the browser starts the level monitor suspended", async () => {
+  const listening = [];
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn(options) {
+        listening.push(options);
+        options.onListening();
+        if (listening.length === 1) return "Hello";
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+            once: true,
+          });
+        });
+      },
+      streamingPlayback: createStreamingVoicePlayback,
+      audioStartsSuspended: true,
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    const turn = f.voiceSubmissions[0];
+    await f.update({ isStreaming: true });
+    turn.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is the answer.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    speech.resolve(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    const microphone = await f.acquire();
+    const start = Date.now();
+    await f.bargeInAt(0.4, start + 500);
+    await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, false, "nothing is read while the monitor is suspended");
+    assert.ok(f.audioContexts.at(-1).resumes >= 2, "the monitor keeps asking to start");
+    await f.bargeInAt(0.4, start + 900);
+    await f.bargeInAt(0.4, start + 1200);
     assert.equal(turn.signal.aborted, true);
     assert.equal(speech.init.signal.aborted, true);
     assert.ok(f.playbackSinks[0].disposed > 0);

@@ -51,6 +51,9 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
   // A controllable microphone: silence until the test "speaks".
   await page.addInitScript(() => {
     const state: { context?: AudioContext; gain?: GainNode } = {};
+    const fakeStreams = new WeakSet<MediaStream>();
+    const localGains: GainNode[] = [];
+    let level_ = 0;
     const ensure = () => {
       if (!state.context) {
         const context = new AudioContext();
@@ -73,6 +76,9 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         speak(level: number) {
           const { gain, context } = ensure();
           gain.gain.setValueAtTime(level, context.currentTime);
+          level_ = level;
+          for (const local of localGains)
+            local.gain.setValueAtTime(level, local.context.currentTime);
         },
       },
     });
@@ -87,8 +93,36 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
       ]);
       const destination = context.createMediaStreamDestination();
       gain.connect(destination);
+      fakeStreams.add(destination.stream);
       return destination.stream;
     };
+    // Firefox delivers no samples from a Web Audio stream into a different
+    // AudioContext, which a real microphone does not run into. There the test
+    // microphone is rebuilt inside the context that asks for it, and the real
+    // engine's rule is kept: only a context at the device's rate may connect.
+    if (navigator.userAgent.includes("Firefox")) {
+      const original = AudioContext.prototype.createMediaStreamSource;
+      AudioContext.prototype.createMediaStreamSource = function (
+        this: AudioContext,
+        stream: MediaStream,
+      ) {
+        if (!fakeStreams.has(stream)) return original.call(this, stream);
+        const { context: device } = ensure();
+        if (this.sampleRate !== device.sampleRate)
+          throw new DOMException(
+            "AudioContext.createMediaStreamSource: Connecting AudioNodes from AudioContexts with different sample-rate is currently not supported.",
+            "NotSupportedError",
+          );
+        const oscillator = this.createOscillator();
+        const local = this.createGain();
+        oscillator.frequency.value = 180;
+        local.gain.value = level_;
+        oscillator.connect(local);
+        oscillator.start();
+        localGains.push(local);
+        return local as unknown as MediaStreamAudioSourceNode;
+      };
+    }
     for (const target of [MediaDevices.prototype, navigator.mediaDevices]) {
       Object.defineProperty(target, "getUserMedia", {
         configurable: true,

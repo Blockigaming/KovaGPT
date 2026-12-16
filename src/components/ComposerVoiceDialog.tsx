@@ -806,6 +806,12 @@ export function ComposerVoiceDialog({
         });
         detector.reset(performance.now());
         const interval = setInterval(() => {
+          // Safari can leave a context made outside a tap suspended until the
+          // microphone capture registers; keep asking so talking over Kova works.
+          if (context.state === "suspended") {
+            void context.resume?.().catch(() => undefined);
+            return;
+          }
           analyser.getFloatTimeDomainData(samples);
           let energy = 0;
           for (const value of samples) energy += value * value;
