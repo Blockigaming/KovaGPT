@@ -92,7 +92,14 @@ export async function siteRequest(
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
-    const value = JSON.parse(new TextDecoder().decode(bytes));
+    const value = (() => {
+      try {
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        signal.throwIfAborted();
+        throw new SiteRequestError(response.ok ? 503 : response.status, "site_response_invalid");
+      }
+    })();
     signal.throwIfAborted();
     if (!response.ok)
       throw new SiteRequestError(
@@ -117,6 +124,9 @@ export function siteError(error: unknown): string {
       return "Private files can be saved. Site hosting is not available yet.";
     if (error.code.includes("file") || error.code.includes("index"))
       return "Check the files. Include index.html, use supported file types and simple paths, and keep the version below 8 MB.";
+    // An outage or a page in place of data is not a request the person needs to repeat or confirm.
+    if (error.status >= 500 || error.code === "site_response_invalid")
+      return "Sites are unavailable right now. Refresh to try again.";
   }
   return "The request could not be confirmed. Retry the same request or refresh to check the result.";
 }

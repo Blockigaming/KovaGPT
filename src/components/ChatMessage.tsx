@@ -4,6 +4,7 @@ import { segmentReply } from "@/lib/activity-groups.mjs";
 import { LiveThinking } from "./LiveThinking";
 import "./response-action-refinement.css";
 import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
+import { libraryTitleFromResponse } from "@/lib/library-title";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
 import "./prompt-activity.css";
 import { PromptMessage } from "./PromptMessage";
@@ -870,14 +871,7 @@ function ChatMessageInner({
           "This response is too large for Library. Open the result and export the complete text instead.",
         );
       const codeRatio = (content.match(/```/g)?.length ?? 0) >= 2;
-      let title: string;
-      if (codeRatio) title = "Saved code response";
-      else if (content.length > 1200) title = "Saved writing draft";
-      else {
-        const firstSentence = content.split(/(?<=[.!?])\s+/)[0] ?? content;
-        const words = firstSentence.replace(/\s+/g, " ").split(" ").slice(0, 10).join(" ");
-        title = words ? words.slice(0, 120) : "Saved chat response";
-      }
+      const title = libraryTitleFromResponse(content);
       const payload = {
         title,
         item_type: (codeRatio ? "code" : "chat_artifact") as "code" | "chat_artifact",

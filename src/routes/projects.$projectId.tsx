@@ -1419,13 +1419,8 @@ function ChatsTab({
     source: HTMLElement | null,
   ) => { complete: () => void; cancel: () => void } | null;
 }) {
-  const navigate = useNavigate();
-  const fnCreate = useServerFn(createProjectChat);
   const fnDeleteChat = useServerFn(deleteProjectChat);
   const [deletingChat, setDeletingChat] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState("New chat");
-  const [busy, setBusy] = useState(false);
   const { isSignedIn, user } = useUser();
   const requestKey = isSignedIn && user?.id ? JSON.stringify([user.id, projectId]) : null;
   const moveScope = useMemo(() => ({ key: requestKey, active: false }), [requestKey]);
@@ -1573,23 +1568,6 @@ function ChatsTab({
     }
   }
 
-  async function handleCreate() {
-    if (!title.trim()) return;
-    setBusy(true);
-    try {
-      const { id } = await fnCreate({
-        data: { project_id: projectId, title: title.trim(), messages: [] },
-      });
-      setCreating(false);
-      await onRefresh();
-      navigate({ to: "/projects/$projectId/chat/$chatId", params: { projectId, chatId: id } });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div
       ref={chatsRegionRef}
@@ -1606,12 +1584,6 @@ function ChatsTab({
             {chats.length} chat{chats.length === 1 ? "" : "s"} in this project
           </p>
         </div>
-        {canEdit && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="w-4 h-4" />
-            New chat
-          </Button>
-        )}
       </div>
       {chats.length === 0 ? (
         <EmptyState
@@ -1849,29 +1821,6 @@ function ChatsTab({
               onClick={handleMove}
             >
               {moving ? "Moving…" : "Move chat"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>New chat</DialogTitle>
-          </DialogHeader>
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={200}
-            autoFocus
-          />
-          {busy && <ChatLoadingIndicator label="Creating chat" />}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreating(false)}>
-              Cancel
-            </Button>
-            <Button disabled={busy || !title.trim()} onClick={handleCreate}>
-              Create
             </Button>
           </DialogFooter>
         </DialogContent>

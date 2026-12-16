@@ -695,6 +695,10 @@ test("a missing chart closing fence renders the chart and preserves prose; code 
     'print("Example")',
     fence,
     "",
+    fence + "essay",
+    "A short essay keeps its words readable and gives the reader one Copy action.",
+    fence,
+    "",
     fence + "kova-chart",
     JSON.stringify(chart),
     "**How to read it:** The values are illustrative.",
@@ -722,11 +726,17 @@ test("a missing chart closing fence renders the chart and preserves prose; code 
   await expect(figure.getByRole("button")).toHaveCount(0);
   await expect(figure.getByRole("combobox")).toHaveCount(0);
   await expect(figure).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(figure).toHaveCSS("border-top-width", "0px");
   await expect(page.getByText("How to read it:", { exact: true })).toBeVisible();
   await expect(page.locator("code.language-kova-chart")).toHaveCount(0);
   const block = page.locator('.kova-response-output[data-output-kind="code"]').first();
   await expect(block.getByRole("button", { name: "Copy code" })).toBeVisible();
   await expect(block.getByRole("button")).toHaveCount(1);
+  const essay = page.locator('.kova-response-output[data-output-kind="text"]').filter({
+    hasText: "A short essay keeps its words readable",
+  });
+  await expect(essay.getByRole("button", { name: "Copy text", exact: true })).toBeVisible();
+  await expect(essay.getByRole("button")).toHaveCount(1);
 });
 
 test("extended charts use the full plot width without a side legend", async ({

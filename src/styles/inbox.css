@@ -47,7 +47,8 @@
 .kova-mail-header {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 200px minmax(0, 720px) minmax(0, 1fr);
+  /* The account picker keeps a usable width; the search box gives up space first. */
+  grid-template-columns: 200px minmax(0, 720px) minmax(180px, 1fr);
   align-items: center;
   gap: 12px;
   min-width: 0;

@@ -35,7 +35,7 @@ function RecentWorkPlaceholder() {
 
 function HomeChatPlaceholder() {
   return (
-    <HomeChatFrame heading="Welcome back!" recentWork={<RecentWorkPlaceholder />}>
+    <HomeChatFrame heading="Loading KovaGPT…" recentWork={<RecentWorkPlaceholder />}>
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
@@ -118,7 +118,7 @@ export function WorkspaceStartupSidebar() {
         ))}
       </div>
       <div className="kova-startup-history">
-        <h2>Recent chats</h2>
+        <h2>Workspace</h2>
         {[86, 64, 92, 73].map((width) => (
           <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
         ))}

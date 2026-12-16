@@ -21,6 +21,8 @@ import {
   Ellipsis,
   Link2,
   Sparkles,
+  CreditCard,
+  Heart,
   Layers3,
   Folder,
   Calendar,
@@ -138,6 +140,8 @@ const categoryIcons: Partial<Record<ConnectorItem["category"], typeof Layers3>> 
   "Notes & Docs": StickyNote,
   Development: Code2,
   "Social & Media": Image,
+  Finance: CreditCard,
+  "Health & Fitness": Heart,
 };
 
 export const Route = createFileRoute("/apps")({
@@ -1485,8 +1489,13 @@ function AppsPage() {
     otherConnections.data?.configuredProviders.some(({ id }) => id === "notion-private") === true;
   const notionOAuthConfigured =
     otherConnections.data?.configuredProviders.some(({ id }) => id === "notion") === true;
+  // Until the provider list arrives, these connections are still being checked, not "Coming soon".
+  const providerListPending =
+    Boolean(isLoaded && isSignedIn) && !otherConnections.data && !otherConnections.error;
   const configuredOf = (id: string) => {
     if (id === "github") return visibleGithubData?.configured !== false;
+    if (providerListPending && (id === "notion" || id === "oura" || CONNECTION_FLOWS[id]))
+      return true;
     if (id === "notion") return notionKeyConfigured || notionOAuthConfigured;
     if (NATIVE_HEALTH_IDS.has(id)) return true;
     if (id === "oura")
@@ -1530,7 +1539,7 @@ function AppsPage() {
       return "idle";
     }
     if (id === "oura") {
-      if (otherConnections.loading) return "syncing";
+      if (otherConnections.loading || providerListPending) return "syncing";
       if (otherConnections.error || !configuredOf(id)) return "temporarily_unavailable";
       const accounts =
         otherConnections.data?.accounts.filter((account) => account.provider_id === id) ?? [];
@@ -1545,7 +1554,7 @@ function AppsPage() {
       return accounts.length ? "reauthorize" : "idle";
     }
     if (CONNECTION_FLOWS[id]) {
-      if (otherConnections.loading) return "syncing";
+      if (otherConnections.loading || providerListPending) return "syncing";
       if (otherConnections.error || !configuredOf(id)) return "temporarily_unavailable";
       if (
         id === "notion" &&

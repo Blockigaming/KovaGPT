@@ -55,7 +55,17 @@ function ChartLegend({ labels, colors }: { labels: string[]; colors: string[] })
   );
 }
 
-function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; keys: string[] }) {
+function ChartHeatmap({
+  spec,
+  xKey,
+  keys,
+  colors,
+}: {
+  spec: ChartSpec;
+  xKey: string;
+  keys: string[];
+  colors: string[];
+}) {
   const values = spec.data.flatMap((row) =>
     keys.map((key) => row[key]).filter((value): value is number => typeof value === "number"),
   );
@@ -103,7 +113,7 @@ function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; key
                     key={key}
                     className="border border-border p-2 tabular-nums"
                     style={{
-                      backgroundColor: `color-mix(in srgb, var(--primary) ${Math.round(ratio * 32)}%, var(--card))`,
+                      backgroundColor: `color-mix(in srgb, ${colors[0]} ${Math.round(ratio * 32)}%, var(--card))`,
                     }}
                   >
                     {typeof value === "number" ? value : "—"}
@@ -319,7 +329,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       ) : candles ? (
         <CandlePlot rows={candles} />
       ) : noCompatibleSeries ? null : type === "heatmap" ? (
-        <ChartHeatmap spec={spec} xKey={xKey} keys={keys} />
+        <ChartHeatmap spec={spec} xKey={xKey} keys={keys} colors={colors} />
       ) : (
         <div
           className="kova-chart-layout"

@@ -60,9 +60,8 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Encuentra respuestas, obtén ayuda o informa un problema.",
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de inicio de sesión, dispositivos de confianza y protección.",
-    "Your account email and email preferences.":
-      "El correo de tu cuenta y tus preferencias de correo.",
-    "Manage parental controls for this account.": "Gestiona el control parental de esta cuenta.",
+    "Your account email address.": "El correo electrónico de tu cuenta.",
+    "Where to set up parental controls for now.": "Dónde configurar el control parental por ahora.",
     "Choose how Live Voice looks and responds.": "Elige cómo se ve y responde la voz en vivo.",
     "Review and manage your stored files.": "Revisa y gestiona tus archivos guardados.",
     "Keyboard shortcuts for working faster on desktop.":
@@ -72,7 +71,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Permisos del navegador, sitios web y reglas guardadas.",
     "Manage family access and shared plan settings.":
       "Gestiona el acceso familiar y el plan compartido.",
-    "Control how your location is used.": "Controla cómo se usa tu ubicación.",
+    "How Kova uses your location.": "Cómo usa Kova tu ubicación.",
     "Tell us what went wrong so we can help.": "Cuéntanos qué salió mal para poder ayudarte.",
     "App information and important links.": "Información de la app y enlaces importantes.",
     Thinking: "Pensando",
@@ -184,8 +183,9 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Trouvez des réponses, obtenez de l'aide ou signalez un problème.",
     "Sign-in methods, trusted devices, and account protection.":
       "Méthodes de connexion, appareils de confiance et protection.",
-    "Your account email and email preferences.": "L'e-mail du compte et vos préférences e-mail.",
-    "Manage parental controls for this account.": "Gérez le contrôle parental de ce compte.",
+    "Your account email address.": "L'adresse e-mail de votre compte.",
+    "Where to set up parental controls for now.":
+      "Où configurer le contrôle parental pour l'instant.",
     "Choose how Live Voice looks and responds.":
       "Choisissez l'apparence et les réponses de la voix en direct.",
     "Review and manage your stored files.": "Consultez et gérez vos fichiers stockés.",
@@ -196,7 +196,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Autorisations, sites web et règles enregistrées.",
     "Manage family access and shared plan settings.":
       "Gérez l'accès familial et le forfait partagé.",
-    "Control how your location is used.": "Contrôlez l'utilisation de votre position.",
+    "How Kova uses your location.": "Comment Kova utilise votre position.",
     "Tell us what went wrong so we can help.":
       "Dites-nous ce qui ne va pas pour que nous puissions aider.",
     "App information and important links.": "Informations sur l'app et liens utiles.",
@@ -307,8 +307,8 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Antworten finden, Hilfe erhalten oder Problem melden.",
     "Sign-in methods, trusted devices, and account protection.":
       "Anmeldemethoden, vertrauenswürdige Geräte und Kontoschutz.",
-    "Your account email and email preferences.": "Konto-E-Mail und E-Mail-Einstellungen.",
-    "Manage parental controls for this account.": "Kindersicherung für dieses Konto verwalten.",
+    "Your account email address.": "Die E-Mail-Adresse deines Kontos.",
+    "Where to set up parental controls for now.": "Wo du die Kindersicherung vorerst einrichtest.",
     "Choose how Live Voice looks and responds.":
       "Lege fest, wie Live-Sprache aussieht und antwortet.",
     "Review and manage your stored files.": "Gespeicherte Dateien prüfen und verwalten.",
@@ -318,7 +318,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Browserberechtigungen, Websites und Regeln.",
     "Manage family access and shared plan settings.":
       "Familienzugang und geteilten Tarif verwalten.",
-    "Control how your location is used.": "Steuere, wie dein Standort genutzt wird.",
+    "How Kova uses your location.": "Wie Kova deinen Standort nutzt.",
     "Tell us what went wrong so we can help.": "Sag uns, was schiefgelaufen ist.",
     "App information and important links.": "App-Informationen und wichtige Links.",
     Thinking: "Denkt nach",
@@ -429,8 +429,9 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Encontre respostas, obtenha suporte ou relate um problema.",
     "Sign-in methods, trusted devices, and account protection.":
       "Métodos de login, dispositivos confiáveis e proteção da conta.",
-    "Your account email and email preferences.": "E-mail da conta e preferências de e-mail.",
-    "Manage parental controls for this account.": "Gerencie o controle parental desta conta.",
+    "Your account email address.": "O e-mail da sua conta.",
+    "Where to set up parental controls for now.":
+      "Onde configurar o controle parental por enquanto.",
     "Choose how Live Voice looks and responds.": "Escolha como a voz ao vivo aparece e responde.",
     "Review and manage your stored files.": "Revise e gerencie seus arquivos armazenados.",
     "Keyboard shortcuts for working faster on desktop.":
@@ -440,7 +441,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "Permissões do navegador, sites e regras salvas.",
     "Manage family access and shared plan settings.":
       "Gerencie o acesso familiar e o plano compartilhado.",
-    "Control how your location is used.": "Controle como sua localização é usada.",
+    "How Kova uses your location.": "Como o Kova usa sua localização.",
     "Tell us what went wrong so we can help.": "Conte o que deu errado para podermos ajudar.",
     "App information and important links.": "Informações do app e links importantes.",
     Thinking: "Pensando",
@@ -549,9 +550,8 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "回答を探す、サポートを受ける、問題を報告する。",
     "Sign-in methods, trusted devices, and account protection.":
       "サインイン方法、信頼済みデバイス、アカウント保護。",
-    "Your account email and email preferences.": "アカウントのメールとメール設定。",
-    "Manage parental controls for this account.":
-      "このアカウントのペアレンタルコントロールを管理。",
+    "Your account email address.": "アカウントのメールアドレス。",
+    "Where to set up parental controls for now.": "現在ペアレンタルコントロールを設定できる場所。",
     "Choose how Live Voice looks and responds.": "ライブ音声の見た目と応答を選択。",
     "Review and manage your stored files.": "保存したファイルを確認・管理。",
     "Keyboard shortcuts for working faster on desktop.":
@@ -560,7 +560,7 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Browser permissions, websites, and saved rules.":
       "ブラウザの権限、ウェブサイト、保存済みルール。",
     "Manage family access and shared plan settings.": "家族のアクセスと共有プランを管理。",
-    "Control how your location is used.": "位置情報の使われ方を管理。",
+    "How Kova uses your location.": "Kovaによる位置情報の使い方。",
     "Tell us what went wrong so we can help.": "問題の内容を教えてください。",
     "App information and important links.": "アプリ情報と重要なリンク。",
     Thinking: "考え中",
@@ -667,15 +667,15 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
     "Find answers, get support, or report a problem.": "답변 찾기, 지원 받기, 문제 신고.",
     "Sign-in methods, trusted devices, and account protection.":
       "로그인 방법, 신뢰할 수 있는 기기, 계정 보호.",
-    "Your account email and email preferences.": "계정 이메일 및 이메일 환경설정.",
-    "Manage parental controls for this account.": "이 계정의 자녀 보호 관리.",
+    "Your account email address.": "계정 이메일 주소.",
+    "Where to set up parental controls for now.": "현재 자녀 보호를 설정할 수 있는 곳.",
     "Choose how Live Voice looks and responds.": "라이브 음성의 모양과 응답 방식 선택.",
     "Review and manage your stored files.": "저장된 파일 검토 및 관리.",
     "Keyboard shortcuts for working faster on desktop.": "데스크톱에서 더 빠르게 작업하는 단축키.",
     "Your current usage and plan allowances.": "현재 사용량 및 요금제 한도.",
     "Browser permissions, websites, and saved rules.": "브라우저 권한, 웹사이트, 저장된 규칙.",
     "Manage family access and shared plan settings.": "가족 접근 및 공유 요금제 관리.",
-    "Control how your location is used.": "위치 사용 방식 관리.",
+    "How Kova uses your location.": "Kova의 위치 사용 방식.",
     "Tell us what went wrong so we can help.": "무엇이 잘못되었는지 알려주세요.",
     "App information and important links.": "앱 정보 및 주요 링크.",
     Thinking: "생각 중",
@@ -783,15 +783,15 @@ export const LOCALIZED_LABELS: Partial<Record<SupportedLocale, Record<string, st
       "ابحث عن إجابات أو احصل على دعم أو أبلغ عن مشكلة.",
     "Sign-in methods, trusted devices, and account protection.":
       "طرق تسجيل الدخول والأجهزة الموثوقة وحماية الحساب.",
-    "Your account email and email preferences.": "البريد الإلكتروني للحساب وتفضيلاته.",
-    "Manage parental controls for this account.": "إدارة الرقابة الأبوية لهذا الحساب.",
+    "Your account email address.": "البريد الإلكتروني لحسابك.",
+    "Where to set up parental controls for now.": "أين يمكنك إعداد الرقابة الأبوية حاليًا.",
     "Choose how Live Voice looks and responds.": "اختر شكل الصوت المباشر وطريقة رده.",
     "Review and manage your stored files.": "راجع ملفاتك المخزنة وأدرها.",
     "Keyboard shortcuts for working faster on desktop.": "اختصارات لوحة المفاتيح للعمل بسرعة أكبر.",
     "Your current usage and plan allowances.": "استخدامك الحالي وحدود خطتك.",
     "Browser permissions, websites, and saved rules.": "أذونات المتصفح والمواقع والقواعد المحفوظة.",
     "Manage family access and shared plan settings.": "إدارة وصول العائلة والخطة المشتركة.",
-    "Control how your location is used.": "تحكم في كيفية استخدام موقعك.",
+    "How Kova uses your location.": "كيف يستخدم Kova موقعك.",
     "Tell us what went wrong so we can help.": "أخبرنا بما حدث لنتمكن من المساعدة.",
     "App information and important links.": "معلومات التطبيق والروابط المهمة.",
     Thinking: "يفكر",

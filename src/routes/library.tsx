@@ -9,6 +9,7 @@ import { createLibraryDocumentViewMemory } from "@/lib/library-document-preview"
 import { LibrarySelectedDownloadsDialog } from "@/components/LibrarySelectedDownloadsDialog";
 import { selectedLibraryDownloadSnapshot } from "@/lib/library-selected-downloads";
 import { libraryListMetadata } from "@/lib/library-list-metadata";
+import { displayLibraryTitle } from "@/lib/library-title";
 import { LibraryUploadDialog } from "@/components/LibraryUploadDialog";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { WorkOutputDownloadAction } from "@/components/WorkOutputDownloadAction";
@@ -86,6 +87,17 @@ import {
   LibraryFolderOrganizer,
   type LibraryFolderScope,
 } from "@/components/LibraryFolderOrganizer";
+
+/** Row labels match the Library filter names, in the same capitalization as Chat and Work. */
+const LIBRARY_TYPE_LABELS: Record<string, string> = {
+  upload: "Upload",
+  image: "Image",
+  chat_artifact: "Saved reply",
+  document: "Document",
+  code: "Code",
+  website_draft: "Website draft",
+  other: "Saved item",
+};
 
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
   return loadConversations(userKey).map((chat): LibItem => ({
@@ -1658,7 +1670,7 @@ function LibraryPage() {
       ? "Chat"
       : item.id.startsWith("work:")
         ? "Work"
-        : item.item_type.replace(/_/g, " ");
+        : (LIBRARY_TYPE_LABELS[item.item_type] ?? "Saved item");
     const metadata = libraryListMetadata(item);
     const dateLabel = new Date(metadata.savedAt).toLocaleDateString();
     const modifiedLabel = metadata.modifiedAt
@@ -1707,11 +1719,11 @@ function LibraryPage() {
           <div className="kova-file-row-name">
             <button
               type="button"
-              title={item.title}
+              title={displayLibraryTitle(item.title)}
               onClick={openPreview}
               data-kova-button-shape="preserve"
             >
-              <span className="spec400-library-row-title">{item.title}</span>
+              <span className="spec400-library-row-title">{displayLibraryTitle(item.title)}</span>
               {metadata.filename !== item.title ? (
                 <span className="kova-file-row-type" title={metadata.filename}>
                   File: {metadata.filename}
@@ -1747,7 +1759,7 @@ function LibraryPage() {
       >
         <button
           type="button"
-          title={item.title}
+          title={displayLibraryTitle(item.title)}
           className="kova-file-open"
           onClick={openPreview}
           data-kova-button-shape="preserve"
@@ -1767,7 +1779,7 @@ function LibraryPage() {
             >
               {image ? <ImageIcon /> : <FileText />}
             </span>
-            <span className="kova-file-title">{item.title}</span>
+            <span className="kova-file-title">{displayLibraryTitle(item.title)}</span>
           </span>
         </button>
         <div className="kova-file-card-footer">
@@ -1806,31 +1818,33 @@ function LibraryPage() {
           titleId="library-title"
           description="Your uploaded files and saved creations."
           actions={
-            principalReady ? (
-              <>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="kova-directory-refresh rounded-full"
+                aria-label="Refresh Library"
+                title="Refresh Library"
+                disabled={!principalReady || loading || folderBusy}
+                onClick={principalReady ? refreshLibrary : undefined}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+                />
+                <span>Refresh</span>
+              </Button>
+              {isSignedIn && (
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className="kova-directory-refresh rounded-full"
-                  aria-label="Refresh Library"
-                  title="Refresh Library"
-                  disabled={loading || folderBusy}
-                  onClick={refreshLibrary}
+                  className="spec400-library-upload"
+                  disabled={!principalReady}
+                  onClick={principalReady ? () => setUploadOpen(true) : undefined}
                 >
-                  <RefreshCw
-                    aria-hidden="true"
-                    className={loading ? "animate-spin motion-reduce:animate-none" : ""}
-                  />
-                  <span>Refresh</span>
+                  <Upload aria-hidden="true" />
+                  <span>Upload</span>
                 </Button>
-                {isSignedIn && (
-                  <Button className="spec400-library-upload" onClick={() => setUploadOpen(true)}>
-                    <Upload aria-hidden="true" />
-                    <span>Upload</span>
-                  </Button>
-                )}
-              </>
-            ) : null
+              )}
+            </>
           }
         />
 
@@ -1899,6 +1913,12 @@ function LibraryPage() {
                   align="end"
                   className="spec400-library-filter-panel"
                   aria-label="Filter Library items"
+                  onInteractOutside={(event) => {
+                    const target = event.detail.originalEvent.target;
+                    if (target instanceof Element && target.closest("[data-library-filter-menu]")) {
+                      event.preventDefault();
+                    }
+                  }}
                 >
                   <p className="font-medium">Filter loaded items</p>
                   <div className="spec400-library-metadata-filters">
@@ -1908,7 +1928,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-source-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent nativeScroll>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">All sources</SelectItem>
                           <SelectItem value="upload">Uploads</SelectItem>
                           <SelectItem value="chat">Chat</SelectItem>
@@ -1924,7 +1944,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-date-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent nativeScroll>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">Any time</SelectItem>
                           <SelectItem value="7">Last 7 days</SelectItem>
                           <SelectItem value="30">Last 30 days</SelectItem>

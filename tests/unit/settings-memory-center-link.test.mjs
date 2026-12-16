@@ -71,7 +71,7 @@ test("the destination is the existing Memory Center route and dirty review gains
   const route = readFileSync("src/routes/memory.tsx", "utf8");
   const layout = readFileSync("src/components/MemoryPageLayout.tsx", "utf8");
   assert.match(route, /createFileRoute\("\/memory"\)/);
-  assert.match(route, /<MemoryPageLayout/);
+  assert.match(route, /<MemoryPageLayout loading=\{!isLoaded\}>/);
   assert.match(layout, /title="Memory"/);
   assert.match(layout, /data-ui-reference="chatgpt\.settings\.memory"/);
   const dialog = readFileSync("src/components/ReviewedMemoryDialog.tsx", "utf8");

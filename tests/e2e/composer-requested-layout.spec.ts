@@ -271,6 +271,16 @@ test("selected project stays removable through resource row and keyboard changes
     const target = (await removeProject.boundingBox())!;
     expect(target.width).toBeGreaterThanOrEqual(44);
     expect(target.height).toBeGreaterThanOrEqual(44);
+    await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+      name: "Project keyboard notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Keep this attachment while changing project context."),
+    });
+    const attachment = page.getByRole("button", {
+      name: "Remove Project keyboard notes.txt",
+      exact: true,
+    });
+    await expect(attachment).toBeVisible();
     await input.click();
     await expect(input).toBeFocused();
     const originalViewport = await page.evaluate(() => {
@@ -287,6 +297,26 @@ test("selected project stays removable through resource row and keyboard changes
     await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
     await expect(resources).toBeHidden();
     await expect(removeProject).toBeVisible();
+    const visibleViewport = await page.evaluate(() => ({
+      x: visualViewport!.offsetLeft,
+      y: visualViewport!.offsetTop,
+      width: visualViewport!.width,
+      height: visualViewport!.height,
+    }));
+    for (const control of [input, removeProject, page.getByTestId("send-button")]) {
+      const box = (await control.boundingBox())!;
+      if (control !== input) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(box.x).toBeGreaterThanOrEqual(visibleViewport.x - 1);
+      expect(box.y).toBeGreaterThanOrEqual(visibleViewport.y - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(visibleViewport.x + visibleViewport.width + 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        visibleViewport.y + visibleViewport.height + 1,
+      );
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
     await removeProject.click();
     await expect(removeProject).toHaveCount(0);
     await expect(input).toHaveValue("Keep this project draft");
@@ -300,6 +330,8 @@ test("selected project stays removable through resource row and keyboard changes
       visual.dispatchEvent(new Event("scroll"));
     }, originalViewport);
     await expect(resources).toBeVisible();
+    await expect(attachment).toBeVisible();
+    await attachment.click();
   } else {
     await removeProject.click();
     await expect(removeProject).toHaveCount(0);

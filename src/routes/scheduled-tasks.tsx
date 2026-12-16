@@ -704,8 +704,8 @@ function ScheduledTasksPage() {
               {visibleAccess === "eligible" && tierStatus === "ready" && (
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {taskPlanLimit === null
-                    ? `${activeTaskCount} active tasks · Pro has no plan-based task count limit`
-                    : `${activeTaskCount} of ${taskPlanLimit} active tasks · ${tier === "plus" ? "Plus" : "Free"} plan`}
+                    ? `${activeTaskCount} scheduled or paused tasks · Pro has no plan-based task count limit`
+                    : `${activeTaskCount} of ${taskPlanLimit} task slots used, paused tasks included · ${tier === "plus" ? "Plus" : "Free"} plan`}
                 </p>
               )}
             </div>
@@ -1140,10 +1140,23 @@ function ScheduledTasksPage() {
                   </div>
                 ) : visibleTasks.length === 0 ? (
                   <div className="kova-empty-state">
-                    <div className="font-medium">No matching tasks</div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Try another search or filter.
-                    </p>
+                    {query.trim() || filter === "all" ? (
+                      <>
+                        <div className="font-medium">No matching tasks</div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Try another search or filter.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-medium">
+                          {filter === "active" ? "No active tasks" : "No paused tasks"}
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Choose All to see your other tasks.
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <ul className="flex flex-col gap-2">

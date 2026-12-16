@@ -12,7 +12,14 @@ async function prepare(page: Page) {
     sourceId: "11111111-1111-4111-8111-111111111111",
   };
   const pending: Route[] = [];
-  await page.route("**/api/memory?accountSummary=1", (route) => route.fulfill({ json: summary }));
+  let reads = 0;
+  let failRefresh = false;
+  await page.route("**/api/memory?accountSummary=1", (route) => {
+    reads += 1;
+    return failRefresh
+      ? route.fulfill({ status: 503, json: { error: "Storage unavailable" } })
+      : route.fulfill({ json: summary });
+  });
   await page.route("**/api/memory", (route) => {
     expect(route.request().method()).toBe("POST");
     expect(route.request().headers()["x-kova-owner"]).toBe(owner);
@@ -26,6 +33,12 @@ async function prepare(page: Page) {
   return {
     editor,
     pending,
+    get reads() {
+      return reads;
+    },
+    failRefresh() {
+      failRefresh = true;
+    },
     async accept(index: number) {
       const route = pending[index];
       const request = route.request().postDataJSON();
@@ -83,6 +96,38 @@ test("failed navigation saves keep the draft available for retry", async ({ page
   await accept(1);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await expect(editor).toHaveValue("My project is a weather app.");
+});
+
+test("background refresh keeps the single memory editor mounted and never replaces an unsaved draft", async ({
+  page,
+}) => {
+  const state = await prepare(page);
+  const { editor } = state;
+  const original = await editor.elementHandle();
+  const reads = state.reads;
+  state.failRefresh();
+  const response = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/memory?accountSummary=1") && response.status() === 503,
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await response;
+  expect(state.reads).toBe(reads + 1);
+  await expect(editor).toHaveValue("I prefer concise answers.");
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+  const draft = "My project reference is https://example.invalid/" + "long-reference".repeat(30);
+  await editor.fill(draft);
+  await expect.poll(() => state.pending.length).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect(state.reads).toBe(reads + 1);
+  await expect(editor).toHaveValue(draft);
+  await expect(page.getByRole("region", { name: "Memory summary", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Memory", exact: true })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+  await state.accept(0);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await expect(editor).toHaveValue(draft);
 });
 
 test("typing after a conflict reload starts survives its delayed response", async ({ page }) => {

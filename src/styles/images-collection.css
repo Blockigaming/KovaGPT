@@ -73,6 +73,13 @@
   border-radius: 16px;
   background: var(--surface-secondary);
 }
+/* The style row scrolls with its arrow buttons or a swipe, without a scrollbar track under the cards. */
+.kova-image-presets-scroll {
+  scrollbar-width: none;
+}
+.kova-image-presets-scroll::-webkit-scrollbar {
+  display: none;
+}
 @media (max-width: 599px) {
   .kova-image-presets-scroll {
     overscroll-behavior-inline: contain;
