@@ -69,6 +69,23 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         );
       }
     };
+    const peaks = new Map<string, number>();
+    let spoke = false;
+    const readLevels = AnalyserNode.prototype.getFloatTimeDomainData;
+    AnalyserNode.prototype.getFloatTimeDomainData = function (
+      this: AnalyserNode,
+      array: Float32Array<ArrayBuffer>,
+    ) {
+      readLevels.call(this, array);
+      if (!spoke) return;
+      let energy = 0;
+      for (const value of array) energy += value * value;
+      const key = `context ${contexts.indexOf(this.context as AudioContext) + 1}`;
+      peaks.set(
+        key,
+        Math.max(peaks.get(key) ?? 0, Math.round(Math.sqrt(energy / array.length) * 1000) / 1000),
+      );
+    };
     const fakeStreams = new WeakSet<MediaStream>();
     const localGains: GainNode[] = [];
     let level_ = 0;
@@ -90,13 +107,19 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     Object.assign(window, {
       __kovaTestMic: {
         note,
-        debug: () => ({ log: debugLog, contexts: contexts.map((c) => c.state) }),
+        debug: () => ({
+          log: debugLog,
+          contexts: contexts.map((c) => c.state),
+          // Loudest level each context's analyser read after the test spoke.
+          analysers: Object.fromEntries(peaks),
+        }),
         state: () =>
           state.context ? `${state.context.sampleRate} ${state.context.state}` : "none",
         speak(level: number) {
           const { gain, context } = ensure();
           gain.gain.setValueAtTime(level, context.currentTime);
           level_ = level;
+          spoke = level > 0;
           for (const local of localGains)
             local.gain.setValueAtTime(level, local.context.currentTime);
         },
@@ -119,10 +142,13 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
       return destination.stream;
     };
     // Firefox delivers no samples from a Web Audio stream into a different
-    // AudioContext, which a real microphone does not run into. There the test
-    // microphone is rebuilt inside the context that asks for it, and the real
-    // engine's rule is kept: only a context at the device's rate may connect.
-    if (navigator.userAgent.includes("Firefox")) {
+    // AudioContext, and WebKit does so only some of the time; a real microphone
+    // runs into neither. There the test microphone is rebuilt inside the context
+    // that asks for it, and Firefox's real rule is kept: only a context at the
+    // device's rate may connect.
+    const firefox = navigator.userAgent.includes("Firefox");
+    const webkit = !firefox && !navigator.userAgent.includes("Chrome");
+    if (firefox || webkit) {
       const original = AudioContext.prototype.createMediaStreamSource;
       AudioContext.prototype.createMediaStreamSource = function (
         this: AudioContext,
@@ -130,7 +156,7 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
       ) {
         if (!fakeStreams.has(stream)) return original.call(this, stream);
         const { context: device } = ensure();
-        if (this.sampleRate !== device.sampleRate)
+        if (firefox && this.sampleRate !== device.sampleRate)
           throw new DOMException(
             "AudioContext.createMediaStreamSource: Connecting AudioNodes from AudioContexts with different sample-rate is currently not supported.",
             "NotSupportedError",
