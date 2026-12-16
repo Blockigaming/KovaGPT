@@ -189,7 +189,7 @@ const numberedProduct = (value) =>
 // me?"). It needs no research, no tools and no opening: the answer is short.
 // "How is everything going?" is small talk; "How was everything made?" is not.
 export const ABOUT_ASSISTANT =
-  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s|s| is| was| are) (?:your|it going|(?:life|everything|things)(?: going)?(?: (?:with you|today|lately))?[?!.\s]*$)|how have you been|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s|s| is| was| are) (?:your|it going|(?:life|everything|things)(?: going)?(?: (?:with you|today|lately))?[?!.\s]*$)|how have you been|how do you (?:feel|know)(?! (?:if|when|whether|what|which|how|where|who)\b)|tell me about yourself|can i ask you|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
 
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {

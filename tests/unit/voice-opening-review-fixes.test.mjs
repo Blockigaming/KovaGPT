@@ -635,3 +635,59 @@ test("pass 7: settled who, when, where and how-much questions are answered at on
   ])
     assert.equal(voiceShouldResearch(text), true, text);
 });
+
+test("pass 7: quick how questions and questions to Kova get no opening that cannot fit", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const kinds = (q) => planVoiceOpening(q);
+  for (const q of [
+    "How do you say hello in Spanish?",
+    "How do you spell necessary?",
+    "How do you pronounce quinoa?",
+    "How do you think the universe began?",
+  ])
+    assert.notEqual(kinds(q).kind, "starter", q);
+  for (const q of [
+    "How do you feel about cats?",
+    "How do you know that?",
+    "Tell me about yourself",
+    "Can I ask you something?",
+  ])
+    assert.equal(kinds(q).kind, "direct", q);
+  // A real procedure still gets its step openings.
+  assert.equal(kinds("How do I change a tire?").starters[0].text, "First,");
+  // "Which planet is the biggest?" is a fact: no advice openings in front of it.
+  const which = kinds("Which planet is the biggest?").starters.map((s) => s.text);
+  for (const text of ["The important thing is", "The key point is", "What matters here is"])
+    assert.ok(!which.includes(text), text);
+  assert.ok(which.length > 0);
+  // Asking for a recommendation is still advice.
+  assert.ok(
+    kinds("Which phone is better for gaming?").starters.some(
+      (s) => s.text === "The important thing is",
+    ),
+  );
+});
+
+test("pass 7: damaged opening memory on the device starts fresh instead of throwing", () => {
+  for (const saved of [
+    { recent: 5, samples: [], servers: {} },
+    { recent: "x", samples: [], servers: {} },
+    { recent: {}, samples: [null, 3, { at: "soon", mode: "begin" }], servers: {} },
+    { recent: [], samples: [], servers: { v: "bad" } },
+    { recent: { v: "starter-01" }, samples: [], servers: null },
+  ]) {
+    const store = new Map([["k", JSON.stringify(saved)]]);
+    const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+    const learner = createOpeningLearner({ storage, key: "k", now: () => 1_000 });
+    assert.doesNotThrow(() => {
+      learner.remember("v", "starter-02");
+      learner.record({ mode: "begin", leadMs: 10, gapMs: 5 });
+      learner.enabled();
+      learner.commitAt(900, { voiceId: "v", scope: "s", clip: { modelId: "m" } });
+    }, JSON.stringify(saved));
+    assert.deepEqual(learner.recent("v").at(-1), "starter-02", JSON.stringify(saved));
+    // What it saves back reads cleanly next time.
+    const again = createOpeningLearner({ storage, key: "k", now: () => 1_000 });
+    assert.equal(again.recent("v").at(-1), "starter-02", JSON.stringify(saved));
+  }
+});

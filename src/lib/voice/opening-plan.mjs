@@ -77,9 +77,19 @@ function shape(q) {
   if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s)) return "why";
   if (/\b(?:difference between|differ|compared? (?:to|with)|vs\.?|versus|better than)\b/u.test(s))
     return "compare";
+  // "How do you say hello in Spanish?" or "How do you think it began?" is not
+  // a procedure: step openings ("First,") cannot fit it.
+  if (/^how (?:do|can|would|should) (?:i|you|we) (?:say|spell|pronounce|think)\b/u.test(s))
+    return "general";
   if (/^how (?:do|can|should) (?:i|you|we)\b|^how to\b|\bsteps? to\b/u.test(s)) return "howTo";
   if (/^how (?:does|do)\b|\bhow (?:does|do|did) .* work\b/u.test(s)) return "howWorks";
   if (/^how (?:did|is|are|was|were|can|could|has|have)\b/u.test(s)) return "howExplain";
+  // "Which planet is the biggest?" asks a fact; "Which phone is better?" asks advice.
+  if (
+    /^which\b/u.test(s) &&
+    !/\b(?:better|best|worse|worst|should|recommend|worth|prefer|choose|pick|buy)\b/u.test(s)
+  )
+    return "what";
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
     return "advice";
   if (/^(?:tell me about|explain|describe|define|meaning of)\b/u.test(s)) return "explain";
@@ -177,6 +187,7 @@ export function continueOpening(entry, head, final = false) {
   return rest;
 }
 
+const plain = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const SAMPLE_TTL_MS = 30 * 60_000;
 const SEAMLESS_GAP_MS = 100;
 
@@ -202,12 +213,20 @@ export function createOpeningLearner({
     if (loaded) return loaded;
     loaded = { recent: {}, samples: [], servers: {} };
     try {
+      // Keep only the parts that have the expected shape, so damaged memory
+      // (another version, an edit by hand) can never throw during a voice turn.
       const saved = JSON.parse(storage?.getItem(key) ?? "null");
-      if (saved && typeof saved === "object" && Array.isArray(saved.samples) && saved.recent)
+      if (plain(saved))
         loaded = {
-          recent: saved.recent,
-          samples: saved.samples.slice(-24),
-          servers: saved.servers && typeof saved.servers === "object" ? saved.servers : {},
+          recent: plain(saved.recent) ? saved.recent : {},
+          samples: Array.isArray(saved.samples)
+            ? saved.samples
+                .filter((sample) => plain(sample) && Number.isFinite(sample.at))
+                .slice(-24)
+            : [],
+          servers: plain(saved.servers)
+            ? Object.fromEntries(Object.entries(saved.servers).filter(([, value]) => plain(value)))
+            : {},
         };
     } catch {
       // Unreadable memory only means starting fresh.
