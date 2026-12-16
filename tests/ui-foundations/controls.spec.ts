@@ -51,6 +51,7 @@ async function dispatchSheetTouch(
 
 async function bounded(locator: Locator, page: Page) {
   await expect(locator).toBeVisible();
+  await expect(locator).toHaveCSS("border-width", "0px");
   await expect
     .poll(async () => {
       const rect = await locator.boundingBox();

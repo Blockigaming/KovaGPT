@@ -1289,7 +1289,7 @@ export function SettingsDialog({
         closeLabel="Close settings"
         data-ui-reference="chatgpt.settings"
         data-settings-open={open ? "true" : undefined}
-        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border border-border overflow-hidden flex flex-col gap-0 p-0`}
+        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border-0 overflow-hidden flex flex-col gap-0 p-0`}
         onOpenAutoFocus={() => {
           // Capture once per opening, before the dialog moves focus. Navigating
           // Settings sections must not replace the original external invoker.

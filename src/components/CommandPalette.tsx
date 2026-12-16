@@ -578,7 +578,7 @@ export function CommandPalette({
     >
       <div
         data-slot="command-palette-content"
-        className="flex min-w-0 w-full max-w-[720px] flex-col overflow-hidden rounded-[var(--kova-radius-panel)] border border-border bg-popover text-popover-foreground shadow-[var(--shadow-floating)] animate-in fade-in duration-100"
+        className="flex min-w-0 w-full max-w-[720px] flex-col overflow-hidden rounded-[var(--kova-radius-panel)] border-0 bg-popover text-popover-foreground shadow-[var(--shadow-floating)] animate-in fade-in duration-100"
         style={{
           maxHeight:
             "min(80dvh, calc(var(--kova-visible-height, 100dvh) - var(--kova-palette-top) - var(--kova-palette-bottom)))",
