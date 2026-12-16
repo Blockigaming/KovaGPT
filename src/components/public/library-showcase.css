@@ -88,7 +88,7 @@
   font-size: 16px;
   overflow-wrap: anywhere;
 }
-[data-public-shell] .library-note {
+[data-public-shell] .public-about.library-showcase .library-note {
   text-align: center;
   margin-top: 20px;
 }

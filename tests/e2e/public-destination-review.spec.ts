@@ -1608,6 +1608,13 @@ for (const theme of ["light", "dark"] as const) {
             expect(
               await page.evaluate(() => document.documentElement.scrollWidth),
             ).toBeLessThanOrEqual(width + 1);
+            const captionGap = await main.locator(".library-sample").evaluate((sample) => {
+              const items = sample.querySelector(".library-items");
+              const note = sample.querySelector(".library-note");
+              if (!items || !note) throw new Error("Library sample is incomplete");
+              return note.getBoundingClientRect().top - items.getBoundingClientRect().bottom;
+            });
+            expect(captionGap).toBeGreaterThanOrEqual(20);
             const state = `example-${layout.toLowerCase()}-${label.toLowerCase()}`;
             await capture(page, folder, state, true);
             await main
