@@ -167,12 +167,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(chart.getByText("Cost comparison", { exact: true })).toBeVisible();
     await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const legend = chart.getByRole("list", { name: "Chart legend" });
-    const estimate = legend.getByRole("button", { name: "estimate", exact: true });
-    await estimate.click();
-    await expect(estimate).toHaveAttribute("aria-pressed", "false");
-    const chartDownload = page.waitForEvent("download");
-    await chart.getByRole("button", { name: "Image", exact: true }).click();
-    expect((await chartDownload).suggestedFilename()).toBe("Cost comparison.svg");
+    await expect(legend.getByRole("listitem")).toHaveText(["cost", "estimate"]);
+    const values = chart.getByRole("table", { name: "Data used in Cost comparison" });
+    await expect(values.getByRole("row", { name: "First 24 28" })).toHaveCount(1);
+    await expect(values.getByRole("row", { name: "Second 36 34" })).toHaveCount(1);
 
     const volume = page.getByRole("figure", { name: "Interactive chart: Sample field" });
     await expect(

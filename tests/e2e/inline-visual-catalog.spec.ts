@@ -131,10 +131,12 @@ for (const theme of ["light", "dark"] as const) {
     const packed = page.getByRole("figure", { name: "Interactive chart: Groups" });
     await packed.locator("svg[role=img] circle").first().click();
     await expect(packed.getByRole("status")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "0.75", exact: true })).toHaveAttribute(
+    const heatmap = page.getByRole("region", { name: "Scrollable heatmap" });
+    await expect(heatmap.getByRole("cell", { name: "0.75", exact: true })).toHaveAttribute(
       "title",
       /Test A.*Test B.*0.75/,
     );
+    await expect(heatmap.locator("xpath=ancestor::figure").getByRole("table")).toHaveCount(1);
     const map = page.getByRole("figure", { name: "Interactive chart: Locations" });
     await map.locator("svg circle").last().click();
     await expect(map.getByRole("status")).toHaveText("Boston: 7");
