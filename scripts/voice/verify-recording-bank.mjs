@@ -86,7 +86,12 @@ export async function verifyRecordingBank(root = "public/voice-acks") {
       totalBytes += bytes.byteLength;
     }
     const fingerprint = voiceFingerprints.values().next().value;
-    if (voiceFingerprints.size !== 1 || models.size !== 1 || starterModels.size !== 1 || fingerprints.has(fingerprint))
+    if (
+      voiceFingerprints.size !== 1 ||
+      models.size !== 1 ||
+      starterModels.size !== 1 ||
+      fingerprints.has(fingerprint)
+    )
       throw new Error("Inconsistent or shared voice identity: " + id);
     fingerprints.add(fingerprint);
   }

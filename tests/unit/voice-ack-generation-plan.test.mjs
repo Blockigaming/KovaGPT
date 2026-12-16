@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { ACK_VARIANTS, ACK_RECORDING_PLAN, VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import {
+  ACK_VARIANTS,
+  ACK_RECORDING_PLAN,
+  VOICE_RECORDING_PLAN,
+} from "../../src/lib/voice/acknowledgments.mjs";
 import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 
@@ -153,7 +157,10 @@ test("tier previews enumerate 750, 2250 and all account recordings without synth
     assert.equal(plan.generate, false);
     assert.equal(plan.targetClips, count * 150);
     assert.equal(plan.clipsToGenerate, count * 150);
-    assert.equal(plan.characters, count * (2557 + RESPONSE_STARTERS.reduce((sum, entry) => sum + entry.text.length, 0)));
+    assert.equal(
+      plan.characters,
+      count * (2557 + RESPONSE_STARTERS.reduce((sum, entry) => sum + entry.text.length, 0)),
+    );
   }
 });
 

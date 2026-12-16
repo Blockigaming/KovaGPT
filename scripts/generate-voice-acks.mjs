@@ -137,8 +137,12 @@ function decodedDuration(bytes) {
 }
 const ordered = VOICE_RECORDING_PLAN;
 const starterIds = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
-const starterModel = process.env.KOVA_STARTER_TTS_MODEL ?? process.env.KOVA_VOICE_STREAM_TTS_MODEL ?? "eleven_flash_v2_5";
-if (!STREAM_TTS_MODEL_IDS.includes(starterModel)) throw new Error("Invalid response starter streaming model");
+const starterModel =
+  process.env.KOVA_STARTER_TTS_MODEL ??
+  process.env.KOVA_VOICE_STREAM_TTS_MODEL ??
+  "eleven_flash_v2_5";
+if (!STREAM_TTS_MODEL_IDS.includes(starterModel))
+  throw new Error("Invalid response starter streaming model");
 const pending = [];
 for (const voice of selected) {
   manifest[voice.id] ??= {};

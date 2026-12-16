@@ -47,12 +47,12 @@ function boundary(text, first) {
       ",;:—–".includes(ch) &&
       next !== undefined &&
       /\s/u.test(next)
-    )
-      {
-        // An opening alone cannot be reused without a substantive continuation.
-        if (RESPONSE_STARTERS.some((entry) => entry.text === speakableText(text.slice(0, end)))) continue;
-        return end;
-      }
+    ) {
+      // An opening alone cannot be reused without a substantive continuation.
+      if (RESPONSE_STARTERS.some((entry) => entry.text === speakableText(text.slice(0, end))))
+        continue;
+      return end;
+    }
     if (
       !first &&
       end >= CLAUSE_MIN &&

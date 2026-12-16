@@ -109,7 +109,10 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
           bytes: bytes.byteLength,
           durationMs,
           provider: "elevenlabs",
-          modelId: voice.id === "jessica" && !entry.id.startsWith("starter-") ? "eleven_multilingual_v2" : "eleven_flash_v2_5",
+          modelId:
+            voice.id === "jessica" && !entry.id.startsWith("starter-")
+              ? "eleven_multilingual_v2"
+              : "eleven_flash_v2_5",
           voiceFingerprint: hash(voice.providerVoiceId),
           text: entry.text,
           sha256: hash(bytes),
@@ -157,7 +160,10 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
     assert.equal(reuseReport.reusableClips, 150);
     assert.equal(reuseReport.verifiedClips, 0);
     assert.equal(reuseReport.characters, 0);
-    assert.deepEqual(reuseReport.charactersByModel, { eleven_multilingual_v2: 0, eleven_flash_v2_5: 0 });
+    assert.deepEqual(reuseReport.charactersByModel, {
+      eleven_multilingual_v2: 0,
+      eleven_flash_v2_5: 0,
+    });
 
     const generatedPath = join(root, "jessica", "check.mp3");
     await writeFile(fixtureAudio, await readFile(generatedPath));

@@ -59,8 +59,7 @@ export function matchResponseStarter(text) {
   for (const entry of RESPONSE_STARTERS) {
     if (!text.startsWith(entry.text + " ")) continue;
     const remainder = text.slice(entry.text.length + 1).trim();
-    if (remainder.length >= 12 && /[\p{L}\p{N}]/u.test(remainder))
-      return { entry, remainder };
+    if (remainder.length >= 12 && /[\p{L}\p{N}]/u.test(remainder)) return { entry, remainder };
   }
   return null;
 }

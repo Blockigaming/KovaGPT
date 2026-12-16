@@ -325,12 +325,17 @@ test("a matching cached starter requests only the signed continuation, retaining
   const text = "So, basically, American history is complicated.";
   const body = segmentBody(0, text);
   const request = post(body);
-  request.headers.set("X-Kova-Voice-Starter", "starter-01:eleven_flash_v2_5:" + digest("mockVoice"));
+  request.headers.set(
+    "X-Kova-Voice-Starter",
+    "starter-01:eleven_flash_v2_5:" + digest("mockVoice"),
+  );
   const response = await handler(request);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
   assert.deepEqual(JSON.parse(calls.provider[0][1].body), {
-    text: "American history is complicated.", model_id: "eleven_flash_v2_5", previous_text: "So, basically,",
+    text: "American history is complicated.",
+    model_id: "eleven_flash_v2_5",
+    previous_text: "So, basically,",
   });
   await response.arrayBuffer();
   assert.equal(calls.quota, 1);
@@ -362,5 +367,8 @@ test("a long cached response opening is not emitted without its continuation", (
     ...segmenter.push("American history contains many different periods. "),
     ...segmenter.flush(),
   ];
-  assert.equal(parts[0], "From a practical standpoint, American history contains many different periods.");
+  assert.equal(
+    parts[0],
+    "From a practical standpoint, American history contains many different periods.",
+  );
 });
