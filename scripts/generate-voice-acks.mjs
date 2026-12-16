@@ -62,10 +62,11 @@ const env = (name) =>
 const catalog = readVoiceCatalog(env, tier ?? "pro");
 if (!catalog.valid || !catalog.entries.length)
   throw new Error("Voice catalog is missing or invalid");
-const model = process.env.KOVA_ACK_TTS_MODEL ?? "eleven_flash_v2_5";
+// A blank variable counts as unset, as the speech server treats it.
+const model = process.env.KOVA_ACK_TTS_MODEL || "eleven_flash_v2_5";
 const allowedModels = new Set([...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS]);
 if (!allowedModels.has(model)) throw new Error("Invalid ElevenLabs model");
-const overrideJson = process.env.KOVA_ACK_MODEL_OVERRIDES ?? "{}";
+const overrideJson = process.env.KOVA_ACK_MODEL_OVERRIDES || "{}";
 let modelOverrides;
 try {
   if (overrideJson.length > 32768) throw new Error("oversize");
@@ -152,8 +153,8 @@ function decodedDuration(bytes) {
 const ordered = VOICE_RECORDING_PLAN;
 const starterIds = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 const starterModel =
-  process.env.KOVA_STARTER_TTS_MODEL ??
-  process.env.KOVA_VOICE_STREAM_TTS_MODEL ??
+  process.env.KOVA_STARTER_TTS_MODEL ||
+  process.env.KOVA_VOICE_STREAM_TTS_MODEL ||
   "eleven_flash_v2_5";
 if (!STREAM_TTS_MODEL_IDS.includes(starterModel))
   throw new Error("Invalid response starter streaming model");

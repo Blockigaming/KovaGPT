@@ -183,3 +183,59 @@ test("invalid batch limits and unknown voices fail closed before provider access
     assert.notEqual(preview(...args).status, 0);
   }
 });
+
+test("pass 6: blank model variables count as unset, as the speech server treats them", async () => {
+  const catalog = [
+    {
+      id: "jessica",
+      label: "Jessica",
+      providerVoiceId: "fixture-voice-never-live",
+      allowedPlans: ["free", "plus", "pro"],
+    },
+  ];
+  const blank = {
+    ...process.env,
+    ELEVENLABS_API_KEY: "",
+    KOVA_ACK_TTS_MODEL: "",
+    KOVA_STARTER_TTS_MODEL: "",
+    KOVA_VOICE_STREAM_TTS_MODEL: "",
+    KOVA_ACK_MODEL_OVERRIDES: "",
+    KOVA_VOICE_DEFAULT_ID: "jessica",
+    KOVA_VOICE_CATALOG: JSON.stringify(catalog),
+  };
+  const budget = spawnSync(
+    process.execPath,
+    ["scripts/generate-voice-acks.mjs", "--voice=jessica", "--limit=1"],
+    { encoding: "utf8", env: blank },
+  );
+  assert.equal(budget.status, 0, budget.stderr);
+  const plan = JSON.parse(budget.stdout);
+  assert.equal(plan.defaultModel, "eleven_flash_v2_5");
+  assert.equal(plan.starterModel, "eleven_flash_v2_5");
+
+  // The history preview reads no audio, so an empty mocked history is enough.
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = await mkdtemp(join(tmpdir(), "kova-blank-env-"));
+  try {
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      "globalThis.fetch = async () => Response.json({ history: [], has_more: false });\n",
+    );
+    const recovered = spawnSync(
+      process.execPath,
+      ["--import", mock, join(process.cwd(), "scripts/voice/recover-from-history.mjs")],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...blank, ELEVENLABS_API_KEY: "fixture-no-real-provider-key" },
+      },
+    );
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.equal(JSON.parse(recovered.stdout).perVoice[0].starterModel, "eleven_flash_v2_5");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

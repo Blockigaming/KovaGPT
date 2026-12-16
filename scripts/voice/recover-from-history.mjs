@@ -53,10 +53,11 @@ const manifestPath = root + "/manifest.json";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const starterIds = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 const waitModels = new Set([...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS]);
-// Same setting the generator uses for starters (default Flash v2.5).
+// Same setting the generator uses for starters (default Flash v2.5); a blank
+// variable counts as unset, as the speech server treats it.
 const starterModel =
-  process.env.KOVA_STARTER_TTS_MODEL ??
-  process.env.KOVA_VOICE_STREAM_TTS_MODEL ??
+  process.env.KOVA_STARTER_TTS_MODEL ||
+  process.env.KOVA_VOICE_STREAM_TTS_MODEL ||
   "eleven_flash_v2_5";
 if (!STREAM_TTS_MODEL_IDS.includes(starterModel))
   throw new Error("Invalid response starter streaming model");
