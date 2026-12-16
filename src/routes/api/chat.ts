@@ -1443,15 +1443,21 @@ export const Route = createFileRoute("/api/chat")({
             const explicitWebSearch =
               !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
             const researchPlan = webResearchPlan(m.id, lastText);
+            // Optional research must not hold a spoken answer for long.
+            if (voiceFast)
+              researchPlan.timeoutMs = Math.min(
+                researchPlan.timeoutMs,
+                VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+              );
             let webBlock = "";
             let webSources: KovaSource[] = [];
             if (
               !scheduleRequest &&
               !explicitHostedTool &&
               !lockdownBlocksNetwork &&
-              !voiceClockReply &&
               (!customKova || customKova.allows("web")) &&
               lastText &&
+              !voiceClockReply &&
               !hasImages &&
               !explicitBrowser &&
               !searchOptOut
@@ -1472,11 +1478,7 @@ export const Route = createFileRoute("/api/chat")({
                     signal,
                     requestId,
                     researchMode: m.id,
-                    timeoutMs: explicitWebSearch
-                      ? 20_000
-                      : voiceFast
-                        ? Math.min(researchPlan.timeoutMs, VOICE_AUTO_RESEARCH_TIMEOUT_MS)
-                        : researchPlan.timeoutMs,
+                    timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
                   });
                 };
                 const result = explicitWebSearch
@@ -1486,10 +1488,7 @@ export const Route = createFileRoute("/api/chat")({
                     })
                   : await preflight.run("web_search", search, {
                       required: false,
-                      // Optional research must not hold a spoken answer for long.
-                      timeoutMs: voiceFast
-                        ? Math.min(researchPlan.timeoutMs, VOICE_AUTO_RESEARCH_TIMEOUT_MS)
-                        : researchPlan.timeoutMs,
+                      timeoutMs: researchPlan.timeoutMs,
                     });
                 if (explicitWebSearch && result?.status !== "ok")
                   return Response.json(
