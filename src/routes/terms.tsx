@@ -136,9 +136,12 @@ function TermsPage() {
             <p>
               Paid plans provide access to additional features and higher limits. Features and
               limits may change over time. You are responsible for managing your subscription. You
-              can cancel using the Stripe billing portal from your account settings; canceling stops
-              future renewals but your current plan may remain active until the end of the billing
-              period.
+              can cancel Stripe-billed subscriptions using the Stripe billing portal from your
+              account settings. Where Apple in-app subscriptions are offered, manage renewal or
+              cancellation through your Apple Account's subscription settings instead. Canceling
+              stops future renewals but your current plan may remain active until the end of the
+              billing period. Deleting a KovaGPT account does not cancel an Apple subscription;
+              cancel it separately.
             </p>
             <p>
               If an Enterprise agreement includes monthly API credits, the agreed allocation is
@@ -153,8 +156,9 @@ function TermsPage() {
           <p className="legal-section">
             Checkout shows the recurring price, billing period, any applicable tax and any
             introductory offer before purchase. A plan change takes effect only after confirmation
-            in Stripe. See the Refund Policy for billing errors and refund requests. Nothing in
-            these terms excludes rights or remedies that cannot be excluded under applicable law.
+            by the billing provider and verification by KovaGPT. See the Refund Policy for billing
+            errors and refund requests. Nothing in these terms excludes rights or remedies that
+            cannot be excluded under applicable law.
           </p>
           <section id="account-security" data-legal-section className="legal-section">
             <h2>Account Security</h2>
