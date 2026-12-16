@@ -4,6 +4,14 @@ import { Copy, Download, Pin, PinOff, RotateCcw, Table2 } from "lucide-react";
 import { serializeChartSvg, serializeHeatmap } from "@/lib/chart-svg-export";
 import { safeResponseFilename } from "@/lib/response-files.mjs";
 import { useLayout } from "@/hooks/use-mobile";
+import { toast } from "sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sankey,
   Treemap,
@@ -33,12 +41,15 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import {
+  CHART_TYPES,
   isExtraChartType,
   candlestickRows,
+  chartToCsv,
   histogramRows,
   sankeyData,
   rangeChartRows,
   type ChartSpec,
+  type ChartType,
 } from "./chat-chart-utils";
 import { ChatChartExtra } from "./ChatChartExtra";
 import "./chat-chart.css";
@@ -65,31 +76,7 @@ const CHART_PALETTES = {
 } as const;
 type ChartPalette = keyof typeof CHART_PALETTES | "original";
 
-function ChartLegend({ labels, colors }: { labels: string[]; colors: string[] }) {
-  if (!labels.length) return null;
-  return (
-    <ul className="kova-chart-legend" aria-label="Chart legend">
-      {labels.map((label, index) => (
-        <li key={`${index}:${label}`}>
-          <span aria-hidden="true" style={{ backgroundColor: colors[index % colors.length] }} />
-          {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ChartHeatmap({
-  spec,
-  xKey,
-  keys,
-  colors,
-}: {
-  spec: ChartSpec;
-  xKey: string;
-  keys: string[];
-  colors: string[];
-}) {
+function ChartHeatmap({ spec, xKey, keys }: { spec: ChartSpec; xKey: string; keys: string[] }) {
   const values = spec.data.flatMap((row) =>
     keys.map((key) => row[key]).filter((value): value is number => typeof value === "number"),
   );
@@ -355,7 +342,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
       !nonNegative) ||
     (type === "treemap" && !tree.length) ||
     (type === "bubble" && !hasBubble);
-  // Extended chart families retain their own data and rendering shapes.
+  // Extended families keep their own shape; the picker offers only that type.
   const extra = isExtraChartType(type) ? type : null;
   const reserved = new Set([
     "lat",
@@ -423,16 +410,15 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
   );
   const tooltip = <Tooltip trigger={tooltipTrigger} isAnimationActive={false} />;
 
-  const columns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
-  const tableOnly = !extra && noCompatibleSeries && !candles && !(type === "sankey" && flow);
-
   return (
-    <figure
-      className="kova-chart my-4 min-w-0"
-      aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
-    >
-      {spec.title && (
-        <figcaption className="mb-2 break-words text-sm font-semibold">{spec.title}</figcaption>
+    <>
+      {pinned && (
+        <div className="kova-chart-pinned-placeholder my-4 rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+          {spec.title ?? "Chart"} is pinned to the corner.{" "}
+          <button type="button" className="underline" onClick={() => setPinned(false)}>
+            Return it here
+          </button>
+        </div>
       )}
       <figure
         ref={figure}
@@ -705,175 +691,15 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         ) : type === "sankey" && flow ? (
           <div className="h-64 w-full sm:h-80" role="img" aria-label="Sankey flow diagram">
             <ResponsiveContainer width="100%" height="100%">
-              {intervals ? (
-                <BarChart data={intervals}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="label" fontSize={12} />
-                  <YAxis domain={["auto", "auto"]} fontSize={12} />
-                  <Tooltip
-                    trigger={tooltipTrigger}
-                    isAnimationActive={false}
-                    formatter={(value: number | number[], name, item) => {
-                      if (type === "waterfall" && item.payload)
-                        return [String(item.payload.detail), "Change"];
-                      return [Array.isArray(value) ? value.join(" to ") : value, name];
-                    }}
-                  />
-                  <Bar isAnimationActive={false} dataKey="interval" name="Range">
-                    {intervals.map((item, index) => (
-                      <Cell
-                        key={index}
-                        fill={
-                          type === "waterfall" && item.detail < 0
-                            ? "var(--destructive)"
-                            : colors[index % colors.length]
-                        }
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              ) : type === "treemap" ? (
-                <Treemap
-                  data={tree}
-                  dataKey="size"
-                  nameKey="name"
-                  fill={colors[0]}
-                  stroke="var(--card)"
-                  isAnimationActive={false}
-                >
-                  {tooltip}
-                </Treemap>
-              ) : type === "histogram" ? (
-                <BarChart data={histogram} barCategoryGap={2}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="range" fontSize={11} />
-                  <YAxis allowDecimals={false} fontSize={12} />
-                  <Tooltip
-                    trigger={tooltipTrigger}
-                    isAnimationActive={false}
-                    labelFormatter={(label, payload) => {
-                      const bin = payload[0]?.payload;
-                      return bin
-                        ? `${label}: ${Number(bin.lower.toPrecision(4))} to ${Number(bin.upper.toPrecision(4))}`
-                        : label;
-                    }}
-                  />
-                  <Bar isAnimationActive={false} dataKey="count" name="Count" fill={colors[0]} />
-                </BarChart>
-              ) : type === "funnel" ? (
-                <FunnelChart>
-                  {tooltip}
-                  <Funnel
-                    isAnimationActive={false}
-                    data={spec.data}
-                    dataKey={keys[0]}
-                    nameKey={xKey}
-                    fill={colors[0]}
-                  />
-                </FunnelChart>
-              ) : type === "radar" ? (
-                <RadarChart data={spec.data}>
-                  <PolarGrid stroke="var(--border)" />
-                  <PolarAngleAxis
-                    dataKey={xKey}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                  />
-                  <PolarRadiusAxis tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-                  {tooltip}
-                  {keys.map((key, index) => (
-                    <Radar
-                      isAnimationActive={false}
-                      key={key}
-                      dataKey={key}
-                      fill={colors[index % colors.length]}
-                      stroke={colors[index % colors.length]}
-                      fillOpacity={0.18}
-                    />
-                  ))}
-                </RadarChart>
-              ) : type === "pie" || type === "donut" ? (
-                <PieChart>
-                  {tooltip}
-                  <Pie
-                    isAnimationActive={false}
-                    data={spec.data}
-                    dataKey={keys[0]}
-                    nameKey={xKey}
-                    innerRadius={type === "donut" ? "45%" : 0}
-                    outerRadius="75%"
-                    label
-                  >
-                    {spec.data.map((_, index) => (
-                      <Cell key={index} fill={colors[index % colors.length]} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              ) : type === "bar" || type === "stacked-bar" || percent || horizontal ? (
-                <BarChart
-                  data={spec.data}
-                  layout={horizontal ? "vertical" : "horizontal"}
-                  stackOffset={percent ? "expand" : undefined}
-                >
-                  {axes}
-                  {keys.map((key, index) => (
-                    <Bar
-                      isAnimationActive={false}
-                      key={key}
-                      dataKey={key}
-                      fill={colors[index % colors.length]}
-                      stackId={type === "stacked-bar" || percent ? "series" : undefined}
-                      radius={type === "bar" ? [4, 4, 0, 0] : undefined}
-                    />
-                  ))}
-                </BarChart>
-              ) : type === "area" || type === "stacked-area" ? (
-                <AreaChart data={spec.data}>
-                  {axes}
-                  {keys.map((key, index) => (
-                    <Area
-                      isAnimationActive={false}
-                      key={key}
-                      dataKey={key}
-                      stackId={type === "stacked-area" ? "series" : undefined}
-                      stroke={colors[index % colors.length]}
-                      fill={colors[index % colors.length]}
-                      fillOpacity={0.28}
-                    />
-                  ))}
-                </AreaChart>
-              ) : scatter ? (
-                <ScatterChart>
-                  {axes}
-                  {type === "bubble" && <ZAxis type="number" dataKey={sizeKey} range={[30, 360]} />}
-                  {(type === "bubble" && bubbleY ? [bubbleY] : keys.slice(0, 1)).map(
-                    (key, index) => (
-                      <Scatter
-                        isAnimationActive={false}
-                        key={key}
-                        name={key}
-                        data={spec.data}
-                        dataKey={key}
-                        fill={colors[index]}
-                      />
-                    ),
-                  )}
-                </ScatterChart>
-              ) : (
-                <LineChart data={spec.data}>
-                  {axes}
-                  {keys.map((key, index) => (
-                    <Line
-                      isAnimationActive={false}
-                      key={key}
-                      type={type === "step" ? "stepAfter" : "monotone"}
-                      dataKey={key}
-                      stroke={colors[index % colors.length]}
-                      strokeWidth={2}
-                      activeDot={{ r: 5 }}
-                    />
-                  ))}
-                </LineChart>
-              )}
+              <Sankey
+                data={flow}
+                nodePadding={6}
+                nodeWidth={14}
+                node={{ fill: colors[0] }}
+                link={{ stroke: colors[0], strokeOpacity: 0.35 }}
+              >
+                {tooltip}
+              </Sankey>
             </ResponsiveContainer>
           </div>
         ) : candles ? (
