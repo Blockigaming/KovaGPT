@@ -98,7 +98,9 @@ export function LibraryShowcase() {
                 </article>
               ))}
             </div>
-            <p className="library-note">Illustrative examples. These are not items in your account.</p>
+            <p className="library-note">
+              Illustrative examples. These are not items in your account.
+            </p>
           </div>
         </section>
         <section className="about-editorial about-vision">

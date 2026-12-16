@@ -1557,7 +1557,9 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/features/library");
         await settle(page);
         const main = page.locator("main.library-showcase");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Your work, ready when you are.");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+          "Your work, ready when you are.",
+        );
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
@@ -1608,7 +1610,9 @@ for (const theme of ["light", "dark"] as const) {
             ).toBeLessThanOrEqual(width + 1);
             const state = `example-${layout.toLowerCase()}-${label.toLowerCase()}`;
             await capture(page, folder, state, true);
-            await main.locator(".library-sample").screenshot({ path: `${folder}/${state}-detail.png` });
+            await main
+              .locator(".library-sample")
+              .screenshot({ path: `${folder}/${state}-detail.png` });
             states.push(await inventory(page, state));
           }
         }
