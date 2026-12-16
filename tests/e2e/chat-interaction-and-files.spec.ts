@@ -251,7 +251,7 @@ for (const theme of ["light", "dark"] as const) {
     const box = page.locator('.kova-response-output[data-output-kind="code"]');
     const actions = box.locator(".kova-response-copy-panel > button");
     await expect(actions).toHaveCount(1);
-    const copy = box.getByRole("button", { name: "Copy", exact: true });
+    const copy = box.getByRole("button", { name: "Copy code", exact: true });
     await expect(copy).toBeVisible();
     await expect(box.locator("pre code")).toBeVisible();
     const { width, height } = (await copy.boundingBox())!;
