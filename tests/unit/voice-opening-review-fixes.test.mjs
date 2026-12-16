@@ -584,3 +584,54 @@ test("pass 6: small talk with Kova is answered directly, and a how question gets
     ),
   );
 });
+
+test("pass 7: a how question about life, everything or things is small talk only when it asks how they are going", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const text of [
+    "How is everything going?",
+    "How's it going?",
+    "How are things?",
+    "Hows things going with you?",
+    "How is life?",
+    "How is your day going?",
+  ])
+    assert.equal(planVoiceOpening(text).kind, "direct", text);
+  for (const text of [
+    "How was everything made?",
+    "How is life possible on Earth?",
+    "How are things made in a factory?",
+  ])
+    assert.equal(planVoiceOpening(text).kind, "starter", text);
+});
+
+test("pass 7: settled who, when, where and how-much questions are answered at once; changing facts still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const text of [
+    "Who is Zeus?",
+    "Who is the author of Hamlet?",
+    "Who is the main character in The Outsiders?",
+    "When is Christmas?",
+    "When will the sun die?",
+    "Where can I find the Liberty Bell?",
+    "How much does the Earth weigh?",
+    "Compare ionic and covalent bonds",
+    "Explain Article 1 of the Constitution",
+    "What does Amendment 10 say?",
+    "What is Chapter 5 of the Constitution about?",
+  ])
+    assert.equal(voiceShouldResearch(text), false, text);
+  for (const text of [
+    "Who is the CEO of Nvidia?",
+    "Who is the current president?",
+    "Who is the queen of England?",
+    "Who is Taylor Swift dating?",
+    "When is the next Patriots game?",
+    "When does Target open?",
+    "Where can I buy a PS5?",
+    "How much does a Tesla cost?",
+    "How much does a teacher make?",
+    "Is GTA 6 out?",
+    "Compare the Pixel 10 and iPhone 17",
+  ])
+    assert.equal(voiceShouldResearch(text), true, text);
+});

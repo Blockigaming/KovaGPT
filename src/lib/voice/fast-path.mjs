@@ -155,16 +155,41 @@ const CURRENT_NAME = /\b(?:Claude|Gemini|Windows|Galaxy|Pixel|Mac)\b/u;
 // "Patriots" is left out: it is also a team whose games are current.
 const HISTORICAL =
   /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|colonists?|colonial|colonies|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
-// "Who is", "when will", "where can", "how much does" ask how things stand now.
-const PRESENT_FACT =
-  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:who (?:is|are)|what happened|when (?:is|will|does)|where (?:can)|how much does|compare)\b/iu;
-// A product, game or version name with a number ("GTA 6", "iOS 26", "Pixel 10").
+// Present-tense questions research only when what they ask about changes:
+// "Who is the CEO of Nvidia?" (not "Who is Zeus?"), "When is the next game?"
+// (not "When is Christmas?"), "Where can I buy…" (not where the Liberty Bell
+// is), "How much does it cost?" (not how much the Earth weighs).
+const LEAD_IN = String.raw`^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you (?:please )?tell me |(?:do|would) you know |please tell me |tell me )?`;
+const PRESENT_WHO = new RegExp(LEAD_IN + String.raw`who (?:is|are)\b`, "iu");
+const CHANGING_ROLE =
+  /\b(?:ceo|president|prime minister|chancellor|premier|coach|quarterback|pitcher|goalie|leader|head of|owner|chair(?:man|woman|person)?|governor|mayor|senators?|congress(?:man|woman)|representative|speaker of|secretary of|king|queen|pope|champions?|winners?|richest|best|top|number one|in charge|running for|leading|starting|captain|manager|host of|dating|married|engaged|playing for|signed|traded|ranked|favou?red|record holder)\b/iu;
+const PRESENT_WHEN = new RegExp(LEAD_IN + String.raw`when (?:is|will|does|do|are)\b`, "iu");
+const EVENT_WORD =
+  /\b(?:next|games?|match|race|show|concert|tour|release|released|come out|coming out|launch|election|season|draft|premiere|sale|opens?|closes?|deadline|tickets?)\b/iu;
+const PRESENT_WHERE = new RegExp(
+  LEAD_IN +
+    String.raw`where can (?:i|we|you)\s+(?:buy|watch|stream|get|order|eat|rent|download|park|stay)\b`,
+  "iu",
+);
+const PRESENT_COST = new RegExp(
+  LEAD_IN +
+    String.raw`how much (?:does|do)\b[^?.!]*\b(?:cost|costs|pay|paid|charge|charges|earn|earns|make|makes|worth|sell for|price)\b`,
+  "iu",
+);
+const PRESENT_EVENT = new RegExp(LEAD_IN + String.raw`what happened\b`, "iu");
+// A product, game or version name with a number ("GTA 6", "iOS 26", "Pixel 10"),
+// but not a numbered part of a text or course ("Article 1", "Chapter 5").
 const NUMBERED_NAME = /\b(?:[A-Z]|i[A-Z])[\p{L}]*\s+\d+\b/u;
+const NUMBERED_PART =
+  /\b(?:article|amendment|chapter|section|unit|lesson|page|psalm|room|apollo|problem|question|exercise|grade|level|part|book|act|scene|volume|verse|figure|table|step|day|week|year|number|period|class|module|quiz|test)\s+\d+\b/iu;
+const numberedProduct = (value) =>
+  NUMBERED_NAME.test(value.replace(new RegExp(NUMBERED_PART.source, "giu"), ""));
 
 // Small talk with Kova itself ("How are you?", "Who are you?", "Can you hear
 // me?"). It needs no research, no tools and no opening: the answer is short.
+// "How is everything going?" is small talk; "How was everything made?" is not.
 export const ABOUT_ASSISTANT =
-  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s| is| was) (?:your|it going|life|everything|things)|how have you been|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s|s| is| was| are) (?:your|it going|(?:life|everything|things)(?: going)?(?: (?:with you|today|lately))?[?!.\s]*$)|how have you been|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
 
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
@@ -179,10 +204,18 @@ export function voiceShouldResearch(text, preference) {
     return true;
   if (NEWS_TRIGGER.test(topic) && !HISTORICAL.test(topic)) return true;
   if (settled || HISTORICAL.test(value)) return false;
-  // A present-tense fact may have changed since the model learned it. Other
-  // questions ("How did the Revolutionary War start?", "What is DNA?") are
-  // answered from what the model knows, unless they name a numbered product.
-  return PRESENT_FACT.test(value) || NUMBERED_NAME.test(value);
+  // A present-tense fact that changes may differ from what the model learned.
+  // Other questions ("How did the Revolutionary War start?", "What is DNA?",
+  // "Who is Zeus?") are answered from what the model knows, unless they name a
+  // numbered product.
+  return (
+    (PRESENT_WHO.test(value) && CHANGING_ROLE.test(value)) ||
+    (PRESENT_WHEN.test(value) && EVENT_WORD.test(value)) ||
+    PRESENT_WHERE.test(value) ||
+    PRESENT_COST.test(value) ||
+    PRESENT_EVENT.test(value) ||
+    numberedProduct(value)
+  );
 }
 
 /** Optional (not user-requested) research on a spoken turn gives up after this. */
