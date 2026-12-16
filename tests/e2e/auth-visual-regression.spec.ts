@@ -149,12 +149,27 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
 
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
-  await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
-    animations: "disabled",
-    caret: "hide",
-    maxDiffPixelRatio: 0.005,
-    scale: "css",
-  });
+  try {
+    await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: 0.005,
+      scale: "css",
+    });
+  } catch (error) {
+    const screenshot = await page.screenshot({
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+    });
+    const encoded = screenshot.toString("base64");
+    for (let offset = 0; offset < encoded.length; offset += 2048) {
+      console.error(
+        `guest-auth-fixture-screenshot ${offset} ${encoded.slice(offset, offset + 2048)}`,
+      );
+    }
+    throw error;
+  }
   await captureCandidateVisual(page, testInfo, `guest-auth-dialog-${theme}`);
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
