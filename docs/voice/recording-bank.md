@@ -3,8 +3,8 @@
 The recording bank selects 34 search, 33 reasoning and 33 general delay utterances.
 Each is a complete short phrase, not the beginning of a fabricated answer. The
 50 exact response openings are additionally recorded in the live streaming model. The
-nine legacy recordings must be regenerated to establish provider and voice
-provenance. Playback never switches voices or starts an acknowledgment after
+nine legacy recordings are replaced, from history or by new synthesis, so each
+records its provider and voice provenance. Playback never switches voices or starts an acknowledgment after
 substantive speech starts.
 
 ## Plan access
