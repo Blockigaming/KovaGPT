@@ -708,6 +708,17 @@ export async function setChatBrowserScripts(page: Page, enabled: boolean) {
 // timers. Preserve any pre-existing read-only restriction across a pause.
 const pausedScripts = new WeakSet<Page>();
 
+// Some hosted targets reject lifecycle commands. Only allow a guarded pause
+// on an offline, script-disabled tab with no child frames or media. Keep the
+// guard attached and verify the animation clock on both transitions.
+const pausedRates = new WeakMap<Page, number>();
+
+async function setAnimationRate(client: CDPSession, playbackRate: number) {
+  await client.send("Animation.setPlaybackRate", { playbackRate });
+  const current = await client.send("Animation.getPlaybackRate");
+  if (current.playbackRate !== playbackRate) throw new Error("cloud_browser_clock_failed");
+}
+
 export async function transitionChatPage(page: Page, state: "frozen" | "active") {
   // The network guard is already attached with Page enabled. Never detach it
   // on wake, even when this pause temporarily disabled script execution.
@@ -720,7 +731,36 @@ export async function transitionChatPage(page: Page, state: "frozen" | "active")
     step = "lifecycle";
     const client = disabledPages.get(page);
     if (!client) throw new Error("cloud_browser_script_guard_missing");
-    await client.send("Page.setWebLifecycleState", { state });
+    const savedRate = pausedRates.get(page);
+    if (savedRate !== undefined) {
+      if (state === "frozen") return;
+      step = "restore_clock";
+      await setAnimationRate(client, savedRate);
+      pausedRates.delete(page);
+    } else {
+      try {
+        await client.send("Page.setWebLifecycleState", { state });
+      } catch (error) {
+        if (state !== "frozen" || sealedPages.get(page) !== client) throw error;
+        if (!(error instanceof Error) || !error.message.includes("Protocol error")) throw error;
+        if (page.isClosed() || page.frames().length !== 1) throw error;
+        step = "check_document";
+        const { root } = await client.send("DOM.getDocument", { depth: -1, pierce: true });
+        const pending = [root];
+        while (pending.length) {
+          const node = pending.pop();
+          if (!node) break;
+          if (/^(audio|video|embed|object|iframe|frame)$/i.test(node.nodeName)) throw error;
+          if (node.children) pending.push(...node.children);
+          if (node.shadowRoots) pending.push(...node.shadowRoots);
+        }
+        step = "pause_clock";
+        const { playbackRate } = await client.send("Animation.getPlaybackRate");
+        if (!Number.isFinite(playbackRate)) throw error;
+        await setAnimationRate(client, 0);
+        pausedRates.set(page, playbackRate);
+      }
+    }
     if (state === "active" && pausedScripts.delete(page)) {
       step = "restore_scripts";
       await setChatBrowserScripts(page, true);
