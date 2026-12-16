@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+
+// Needs real ffmpeg. The provider is mocked; no real account is contacted.
+const recover = fileURLToPath(
+  new URL("../../scripts/voice/recover-from-history.mjs", import.meta.url),
+);
+const generate = fileURLToPath(new URL("../../scripts/generate-voice-acks.mjs", import.meta.url));
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+test("already generated clips come back from account history without new synthesis", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kova-history-fixture-"));
+  try {
+    const tone = execFileSync(
+      "ffmpeg",
+      [
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=0.4",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
+        "-ar",
+        "44100",
+        "-id3v2_version",
+        "0",
+        "-f",
+        "mp3",
+        "pipe:1",
+      ],
+      { timeout: 10000, maxBuffer: 256 * 1024 },
+    );
+    await writeFile(join(directory, "tone.mp3"), tone);
+    const wait = VOICE_RECORDING_PLAN.find((entry) => !entry.id.startsWith("starter-"));
+    const starter = VOICE_RECORDING_PLAN.find((entry) => entry.id.startsWith("starter-"));
+    const history = [
+      {
+        history_item_id: "h1",
+        voice_id: "fixture-voice",
+        model_id: "eleven_multilingual_v2",
+        text: wait.text,
+      },
+      // A starter made with a non-streaming model cannot join a live answer.
+      {
+        history_item_id: "h2",
+        voice_id: "fixture-voice",
+        model_id: "eleven_multilingual_v2",
+        text: starter.text,
+      },
+      {
+        history_item_id: "h3",
+        voice_id: "fixture-voice",
+        model_id: "eleven_flash_v2_5",
+        text: starter.text,
+      },
+      {
+        history_item_id: "h4",
+        voice_id: "someone-else",
+        model_id: "eleven_flash_v2_5",
+        text: wait.text,
+      },
+    ];
+    await writeFile(join(directory, "history.json"), JSON.stringify(history));
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      `import { readFileSync } from "node:fs";
+const dir = ${JSON.stringify(directory)};
+globalThis.fetch = async (url, options) => {
+  if (options?.method && options.method !== "GET") throw new Error("Unexpected synthesis");
+  const u = new URL(url);
+  if (u.pathname === "/v1/history") {
+    if (u.searchParams.get("voice_id") !== "fixture-voice") throw new Error("wrong voice");
+    return Response.json({ history: JSON.parse(readFileSync(dir + "/history.json", "utf8")), has_more: false });
+  }
+  const id = u.pathname.split("/")[3];
+  // Distinct bytes per take keep each clip unique within the bank.
+  return new Response(Buffer.concat([readFileSync(dir + "/tone.mp3"), Buffer.from(id)]), {
+    headers: { "content-type": "audio/mpeg" },
+  });
+};
+`,
+    );
+    const catalog = [
+      {
+        id: "jessica",
+        label: "Jessica",
+        providerVoiceId: "fixture-voice",
+        allowedPlans: ["free", "plus", "pro"],
+      },
+    ];
+    const env = {
+      ...process.env,
+      ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
+      KOVA_VOICE_CATALOG: JSON.stringify(catalog),
+      KOVA_VOICE_DEFAULT_ID: "jessica",
+      KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
+      KOVA_STARTER_TTS_MODEL: "eleven_flash_v2_5",
+    };
+    const run = (script, args) =>
+      spawnSync(process.execPath, ["--import", mock, script, ...args], {
+        cwd: directory,
+        encoding: "utf8",
+        timeout: 60000,
+        env,
+      });
+
+    const preview = run(recover, []);
+    assert.equal(preview.status, 0, preview.stderr);
+    const previewReport = JSON.parse(preview.stdout);
+    assert.equal(previewReport.foundInHistory, 2);
+    assert.equal(previewReport.recovered, 0);
+    assert.equal(previewReport.missing, VOICE_RECORDING_PLAN.length - 2);
+
+    const written = run(recover, ["--write"]);
+    assert.equal(written.status, 0, written.stderr);
+    assert.equal(JSON.parse(written.stdout).recovered, 2);
+    const manifest = JSON.parse(
+      await readFile(join(directory, "public/voice-acks/manifest.json"), "utf8"),
+    );
+    assert.equal(manifest.jessica[wait.id].modelId, "eleven_multilingual_v2");
+    assert.equal(manifest.jessica[starter.id].modelId, "eleven_flash_v2_5");
+    const bytes = await readFile(join(directory, "public/voice-acks/jessica", starter.id + ".mp3"));
+    assert.equal(manifest.jessica[starter.id].sha256, hash(bytes));
+    assert.equal(manifest.jessica[starter.id].voiceFingerprint, hash("fixture-voice"));
+
+    // The generator reuses recovered takes and budgets only the rest.
+    const budget = run(generate, ["--voice=jessica"]);
+    assert.equal(budget.status, 0, budget.stderr);
+    const report = JSON.parse(budget.stdout);
+    assert.equal(report.reusableClips, 2);
+    assert.equal(report.clipsToGenerate, VOICE_RECORDING_PLAN.length - 2);
+
+    const again = run(recover, []);
+    assert.equal(JSON.parse(again.stdout).alreadyPresent, 2);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

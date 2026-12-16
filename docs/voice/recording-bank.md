@@ -46,6 +46,17 @@ recording bank and catalog are verified.
 2. In a private directory, rerun with
    `--output=/private/kova-voice-catalog.json`. The file is created exclusively
    with mode 0600. It is deployment configuration, not a repository artifact.
+   Before any paid preview, bring back clips the account already generated:
+   `node scripts/voice/recover-from-history.mjs --catalog-file=/private/kova-voice-catalog.json`
+   reports how many planned lines each voice's ElevenLabs history can supply;
+   rerun with `--write` to download them. History downloads use no characters.
+   Only takes made with the same provider voice and exact planned text are used,
+   starters only from a streaming model, and every file must pass the same decode,
+   size and per-voice uniqueness checks. Recovered clips keep their original model
+   (`"recovered": "history"` in the manifest), and the generator reuses them, so the
+   step 3 preview then budgets only what history could not supply. Its regression
+   runs with `node --test tests/operator/voice-history-recovery.test.mjs`.
+
 3. Preview the Free bank with
    `node scripts/generate-voice-acks.mjs --catalog-file=/private/kova-voice-catalog.json --plan=free`.
    Preview Plus with `--plan=plus` (2250 total recordings) and Pro with

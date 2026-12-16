@@ -158,7 +158,12 @@ for (const voice of selected) {
       bytes.byteLength > 0 &&
       bytes.byteLength <= 256 * 1024 &&
       meta?.provider === "elevenlabs" &&
-      meta.modelId === modelId &&
+      (meta.modelId === modelId ||
+        // A clip recovered from the account's own history keeps its original model.
+        (meta.recovered === "history" &&
+          (starterIds.has(entry.id)
+            ? STREAM_TTS_MODEL_IDS.includes(meta.modelId)
+            : allowedModels.has(meta.modelId)))) &&
       meta.voiceFingerprint === voiceFingerprint &&
       meta.text === entry.text &&
       meta.bytes === bytes.byteLength &&
