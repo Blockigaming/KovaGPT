@@ -688,15 +688,17 @@ export async function setChatBrowserScripts(page: Page, enabled: boolean) {
     if (!existing) return;
     await existing.send("Emulation.setScriptExecutionDisabled", { value: false });
     disabledPages.delete(page);
-    await existing.detach();
+    if (existing !== sealedPages.get(page)) await existing.detach();
   } else if (!existing) {
-    const cdp = await page.context().newCDPSession(page);
+    const guard = sealedPages.get(page);
+    const cdp = guard ?? (await page.context().newCDPSession(page));
     try {
+      if (!guard) await cdp.send("Page.enable");
       await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
       disabledPages.set(page, cdp);
       page.once("close", () => disabledPages.delete(page));
     } catch (error) {
-      await cdp.detach().catch(() => undefined);
+      if (!guard) await cdp.detach().catch(() => undefined);
       throw error;
     }
   }
@@ -707,16 +709,31 @@ export async function setChatBrowserScripts(page: Page, enabled: boolean) {
 const pausedScripts = new WeakSet<Page>();
 
 export async function transitionChatPage(page: Page, state: "frozen" | "active") {
-  if (state === "frozen" && !disabledPages.has(page)) {
-    await setChatBrowserScripts(page, false);
-    pausedScripts.add(page);
-  }
-  // Reuse the script guard's attached session. A second remote attachment
-  // can stall, and detaching the guard would reset Chromium's script policy.
-  const client = disabledPages.get(page);
-  if (!client) throw new Error("cloud_browser_script_guard_missing");
-  await client.send("Page.setWebLifecycleState", { state });
-  if (state === "active" && pausedScripts.delete(page)) {
-    await setChatBrowserScripts(page, true);
+  // The network guard is already attached with Page enabled. Never detach it
+  // on wake, even when this pause temporarily disabled script execution.
+  let step = "script_guard";
+  try {
+    if (state === "frozen" && !disabledPages.has(page)) {
+      await setChatBrowserScripts(page, false);
+      pausedScripts.add(page);
+    }
+    step = "lifecycle";
+    const client = disabledPages.get(page);
+    if (!client) throw new Error("cloud_browser_script_guard_missing");
+    await client.send("Page.setWebLifecycleState", { state });
+    if (state === "active" && pausedScripts.delete(page)) {
+      step = "restore_scripts";
+      await setChatBrowserScripts(page, true);
+    }
+  } catch (error) {
+    // Remote protocol errors may contain private details. Only log fixed labels.
+    const reason = error instanceof Error ? error.message : "";
+    const category = /closed|detached/i.test(reason)
+      ? "closed"
+      : /not found|not supported|wasn't found|unknown method/i.test(reason)
+        ? "unsupported"
+        : "protocol";
+    console.warn("[cloud-browser] transition failed", { state, step, category });
+    throw error;
   }
 }
