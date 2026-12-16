@@ -1655,6 +1655,8 @@ function KovaGPT() {
       setTempChatConfirmed(true);
       window.setTimeout(() => setTempChatConfirmed(false), 1400);
       toast.success("Temporary chat on", {
+        className: "pointer-events-none!",
+        closeButton: false,
         description:
           context === "personalized"
             ? "No history or new memory. Your enabled context and connected apps may be used."
@@ -1682,6 +1684,8 @@ function KovaGPT() {
       setTempChat(enabled);
       setTempChatContext("clean");
       toast.message("Temporary chat off", {
+        className: "pointer-events-none!",
+        closeButton: false,
         description: settings.rememberAcross
           ? "New chats save on this device and may use saved memory."
           : "New chats save on this device. Saved memory stays off.",

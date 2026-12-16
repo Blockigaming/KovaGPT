@@ -711,11 +711,11 @@ test("requested polish: temporary-chat notice remains compact and its privacy de
   await fixture(page, "dark", true);
   await page.goto("/");
   await waitForKovaHydration(page);
-  await page
+  const temporary = page
     .getByRole("button", { name: "Start temporary chat", exact: true })
     .filter({ visible: true })
-    .first()
-    .click();
+    .first();
+  await temporary.click();
   const dialog = page.getByRole("dialog", { name: "Start a temporary chat", exact: true });
   await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
   const banner = page.locator(".kova-temporary-banner");
@@ -727,6 +727,24 @@ test("requested polish: temporary-chat notice remains compact and its privacy de
     path: info.outputPath("polish-temporary-chat.png"),
     animations: "disabled",
   });
+
+  await page.getByRole("button", { name: "Turn off temporary chat", exact: true }).click();
+  await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
+  await expect(temporary).toBeVisible();
+  await expect
+    .poll(() =>
+      temporary.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(page.getByText("Temporary chat off", { exact: true })).toBeVisible();
+  await temporary.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /Start fresh/ })).toBeChecked();
 });
 
 test("a reply in another chat shows a top-right notification and an unread dot", async ({
