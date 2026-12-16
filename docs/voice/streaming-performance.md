@@ -158,8 +158,11 @@ Server side (`/api/chat`, voice turns only):
   Words that are often about school or the world ("events", "notes", "teams", "linear") count only
   with the user's own "my" or "our", or as a request to act ("Send a message to Sam").
 - Settled topics ("Tell me about the American Revolution", "Who was George Washington?") are answered
-  without optional web research (`voiceShouldResearch`); anything current, local or about a product
-  still researches. The browser plans its opening by the same rule.
+  without optional web research (`voiceShouldResearch`), and so are questions like "How did the
+  Revolutionary War start?" or "What is DNA?". A war, attack or crisis of the past ("the War of
+  1812") is history, not news. Anything current, local, a present-tense fact ("Who is the CEO of
+  Nvidia?") or a numbered product ("GTA 6") still researches. The browser plans its opening by the
+  same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
 - Lite effort of the selected model (see the table above).

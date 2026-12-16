@@ -136,25 +136,38 @@ export function voiceNeedsConnectorTools(text) {
 // answered from what the model already knows: a spoken turn does not wait on
 // web research for it. Anything current, local or about a product ("Who won the
 // Super Bowl?", "the nearest pharmacy", "the iPhone 17", this decade's events)
-// still researches, as does an explicit request to search.
+// still researches, as does an explicit request to search. So does news ("the
+// war in Ukraine"), but not a war, attack or crisis of the past.
 const SETTLED_TOPIC =
   /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:tell me about|what do (?:we|you) know about|who (?:was|were)|when (?:did|was|were)|where (?:is|are|was|were|did)|what happened (?:in|at|during|to|after|before|on))\b/iu;
 const CURRENT_TOPIC =
-  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
+  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|interest rates?|inflation|earnings|announce(?:d|ment|ments)?|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
+
+// Words of the past and of school history. A war, attack or crisis with one of
+// these ("the Revolutionary War", "the War of 1812") is history, not news.
+const HISTORICAL =
+  /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|colonists?|colonial|colonies|patriots|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
+// "Who is", "when will", "where can", "how much does" ask how things stand now.
+const PRESENT_FACT =
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:who (?:is|are)|what happened|when (?:is|will|does)|where (?:can)|how much does|compare)\b/iu;
+// A product, game or version name with a number ("GTA 6", "iOS 26", "Pixel 10").
+const NUMBERED_NAME = /\b(?:[A-Z]|i[A-Z])[\p{L}]*\s+\d+\b/u;
 
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
   const value = String(text ?? "").trim();
   if (!shouldAutoResearch(value, preference)) return false;
-  if (!SETTLED_TOPIC.test(value)) return true;
+  if (isExplicitWebSearchRequest(value)) return true;
   // Judge the topic itself: the "happened" of "What happened at…" is not news.
-  const topic = value.replace(SETTLED_TOPIC, "");
-  return (
-    SEARCH_TRIGGER.test(topic) ||
-    NEWS_TRIGGER.test(topic) ||
-    CURRENT_TOPIC.test(topic) ||
-    isExplicitWebSearchRequest(value)
-  );
+  const settled = SETTLED_TOPIC.test(value);
+  const topic = settled ? value.replace(SETTLED_TOPIC, "") : value;
+  if (SEARCH_TRIGGER.test(topic) || CURRENT_TOPIC.test(topic)) return true;
+  if (NEWS_TRIGGER.test(topic) && !HISTORICAL.test(topic)) return true;
+  if (settled || HISTORICAL.test(value)) return false;
+  // A present-tense fact may have changed since the model learned it. Other
+  // questions ("How did the Revolutionary War start?", "What is DNA?") are
+  // answered from what the model knows, unless they name a numbered product.
+  return PRESENT_FACT.test(value) || NUMBERED_NAME.test(value);
 }
 
 /** Optional (not user-requested) research on a spoken turn gives up after this. */

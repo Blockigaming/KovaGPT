@@ -432,3 +432,35 @@ test("pass 3: settled school questions are answered at once, not after up to 4 s
   const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
   assert.match(chat, /voiceFast\s*\?\s*voiceShouldResearch\(lastText/u);
 });
+
+test("pass 4: history, science and wars of the past are answered at once; current events still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const text of [
+    "When did the Revolutionary War start?",
+    "How did the Revolutionary War start?",
+    "What happened during the Civil War?",
+    "When did the War of 1812 begin?",
+    "Explain the Boston Tea Party",
+    "Why did Great Britain tax the colonies?",
+    "Who are the Loyalists?",
+    "What is MgCl2?",
+    "What is DNA?",
+    "What is 5 times 7?",
+  ]) {
+    assert.equal(voiceShouldResearch(text), false, text);
+    assert.notEqual(planVoiceOpening(text).kind, "search", text);
+  }
+  for (const text of [
+    "When did the war in Ukraine start?",
+    "What happened to interest rates?",
+    "Is GTA 6 out?",
+    "Who is the CEO of Nvidia?",
+    "Who won the World Series?",
+    "What happened in Gaza this week?",
+    "Search the web for Saratoga",
+  ]) {
+    assert.equal(voiceShouldResearch(text), true, text);
+    assert.equal(planVoiceOpening(text).kind, "search", text);
+  }
+});

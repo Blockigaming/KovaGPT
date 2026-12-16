@@ -242,11 +242,15 @@ async function listenOnce(
               resolve(event.text.trim());
             }
             break;
+          // Informational: the session stays open (a rejected key-term update
+          // included, per the provider's event reference).
           case "partial_transcript":
           case "eager_end_of_turn":
           case "turn_resumed":
           case "keepalive":
           case "warning":
+          case "keyterms_updated":
+          case "keyterms_update_rejected":
             break;
           default:
             // Provider errors end the turn. New informational message types the
@@ -259,12 +263,10 @@ async function listenOnce(
             )
               fail(
                 "Live Voice paused. Tap Voice to reconnect.",
-                // Only a rejected request (the provider refusing the newer model
+                // Only an invalid request (the provider refusing the newer model
                 // or its settings) means turn prediction is unavailable. A quota,
-                // sign-in or rate error is not, and must not slow later turns.
-                /invalid_request|unsupported|unaccepted|reject/u.test(
-                  String(event.message_type ?? ""),
-                ),
+                // sign-in, terms or rate error is not, and must not slow later turns.
+                /invalid_request|unsupported/u.test(String(event.message_type ?? "")),
               );
         }
       };
