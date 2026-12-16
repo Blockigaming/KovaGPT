@@ -1,5 +1,28 @@
 import Foundation
 
+// A free Personal Team cannot provision Apple sign-in or APNs, and the
+// personal-device acceptance run must not initiate real App Store purchases.
+// The ordinary Debug and Release builds retain the complete native bridge.
+#if KOVA_PERSONAL_DEVICE && !DEBUG
+#error("The personal-device configuration must be a Debug build")
+#endif
+
+enum KovaNativeBridgePolicy {
+    static var personalDevice: Bool {
+        #if KOVA_PERSONAL_DEVICE
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static func accountHandlers(carPlay: Bool) -> [String] {
+        guard !carPlay else { return [] }
+        if personalDevice { return ["kovaHostedOAuth"] }
+        return ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"]
+    }
+}
+
 enum KovaChatDeployment {
     static let productionOrigin = URL(string: "https://kovagpt.com")!
 
