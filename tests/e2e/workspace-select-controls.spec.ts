@@ -126,6 +126,30 @@ for (const theme of ["light", "dark"] as const) {
     await choose(page, date, "Any time");
     await page.keyboard.press("Escape");
     await expect(rows).toHaveCount(4);
+
+    const search = page.getByPlaceholder("Search Library", { exact: true });
+    const list = page.getByRole("button", { name: "List view", exact: true });
+    const grid = page.getByRole("button", { name: "Grid view", exact: true });
+    const cards = page.locator(".kova-file-card");
+    const verifyLibraryView = async () => {
+      await search.fill("Release notes");
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText("Release notes");
+      await grid.click();
+      await expect(grid).toHaveAttribute("aria-pressed", "true");
+      await expect(cards).toHaveCount(1);
+      await expect(cards.first()).toContainText("Release notes");
+      await list.click();
+      await expect(list).toHaveAttribute("aria-pressed", "true");
+      await expect(rows).toHaveCount(1);
+      await search.clear();
+      await expect(rows).toHaveCount(4);
+    };
+    await verifyLibraryView();
+    if (page.viewportSize()!.width < 1024) {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await verifyLibraryView();
+    }
     expect(errors).toEqual([]);
   });
 
