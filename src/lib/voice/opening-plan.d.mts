@@ -29,5 +29,14 @@ export function createOpeningLearner(options?: {
   remember(voiceId: string, id: string): void;
   record(sample: { mode: OpeningCommitAt; leadMs?: number; gapMs?: number }): void;
   enabled(): boolean;
-  commitAt(durationMs: number): OpeningCommitAt;
+  server(voice: { voiceId?: string; modelId: string; fingerprint: string }): void;
+  answered(scope: string | undefined, honored: boolean): void;
+  commitAt(
+    durationMs: number,
+    context?: {
+      voiceId?: string;
+      scope?: string;
+      clip?: { modelId?: string; voiceFingerprint?: string };
+    },
+  ): OpeningCommitAt;
 };

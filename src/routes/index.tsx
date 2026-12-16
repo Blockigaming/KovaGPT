@@ -3176,6 +3176,14 @@ function KovaGPT() {
       requestStatusPanel={requestStatusPanel}
       isStreaming={isStreaming}
       voiceMode={composerVoiceMode}
+      voiceOpeningScope={
+        // The server never honors a recorded opening for a custom Kova or a
+        // skill; the rest of what it checks (its approved models) is learned
+        // per chat and model from whether it honored the last one.
+        active?.kova || selectedWorkflowSkill
+          ? undefined
+          : `${activeId ?? "new"}|${hostedModel ?? "default"}`
+      }
       voiceSessionContext={
         composerVoiceSessionRef.current &&
         sameNextPromptScope(composerVoiceSessionRef.current.scope, nextPromptScope)

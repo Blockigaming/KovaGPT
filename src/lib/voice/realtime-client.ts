@@ -168,12 +168,15 @@ async function listenOnce(
         clearTimeout(connectDeadline);
         signal.removeEventListener("abort", abort);
       };
-      const fail = (message: string) => {
+      const fail = (message: string, refused = false) => {
         cleanup();
-        // A newer endpointing mode refused before any audio was captured can
-        // be retried with silence endpointing; the user has said nothing yet.
+        // Only an explicit refusal by the provider before the session started
+        // (an error message, or a close that says the request was not accepted)
+        // means turn prediction is unavailable; then it is retried once with
+        // silence endpointing, as the user has said nothing yet. A slow or lost
+        // connection is not a refusal and keeps turn prediction for next time.
         reject(
-          turnPrediction && !sessionStarted
+          turnPrediction && !sessionStarted && refused
             ? new TurnPredictionRejected(message)
             : new Error(message),
         );
@@ -184,7 +187,12 @@ async function listenOnce(
       );
       if (signal.aborted) abort();
       connection.onerror = () => fail("Live Voice lost its connection. Tap Voice to reconnect.");
-      connection.onclose = () => fail("Live Voice disconnected. Tap Voice to reconnect.");
+      connection.onclose = (event?: { code?: number }) =>
+        fail(
+          "Live Voice disconnected. Tap Voice to reconnect.",
+          // Unsupported data, invalid payload, policy, or an application refusal.
+          [1003, 1007, 1008].includes(event?.code ?? 0) || (event?.code ?? 0) >= 4000,
+        );
       connection.onmessage = ({ data }) => {
         let event: { message_type?: string; text?: string; error?: unknown };
         try {
@@ -245,11 +253,11 @@ async function listenOnce(
             // provider adds later are ignored rather than dropping the session.
             if (
               typeof event.error === "string" ||
-              /error|invalid|exceed|limit|throttl|exhaust|unaccepted|insufficient|reject/u.test(
+              /error|invalid|exceed|limit|throttl|exhaust|unaccepted|insufficient|reject|terminat|expire|denied|unauthori|forbidden|quota|closed/u.test(
                 String(event.message_type ?? "error"),
               )
             )
-              fail("Live Voice paused. Tap Voice to reconnect.");
+              fail("Live Voice paused. Tap Voice to reconnect.", true);
         }
       };
       node.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {

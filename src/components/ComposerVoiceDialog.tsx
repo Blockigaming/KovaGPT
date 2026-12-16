@@ -147,6 +147,12 @@ export interface ComposerVoiceDialogProps {
   onVoicePlaybackProgress?: (fraction: number | null) => void;
   /** Selected chat reasoning mode; only predicts which acknowledgment may play. */
   chatMode?: string;
+  /**
+   * The chat settings a recorded opening depends on (this chat, its mode and
+   * model). Undefined when the server can never honor one here, such as a
+   * custom Kova or a skill: then no opening is planned at all.
+   */
+  openingScope?: string;
   latestAssistantText?: string;
   latestAssistantReply?: { chatId: string; messageId: string; content: string };
   isStreaming: boolean;
@@ -216,6 +222,7 @@ export function ComposerVoiceDialog({
   conversationModelControl,
   onCloseAutoFocus,
   chatMode,
+  openingScope,
 }: ComposerVoiceDialogProps) {
   const transcriptId = useId();
   const voiceGlow = useRef<HTMLDivElement>(null);
@@ -295,6 +302,7 @@ export function ComposerVoiceDialog({
     onVoicePlaybackProgress,
     onOpenChange,
     chatMode,
+    openingScope,
   });
   current.current = {
     open,
@@ -309,6 +317,7 @@ export function ComposerVoiceDialog({
     onVoicePlaybackProgress,
     onOpenChange,
     chatMode,
+    openingScope,
   };
   const streamingBlocked = mode !== "voice" && isStreaming;
   const mounted = useRef(false);
@@ -859,6 +868,7 @@ export function ComposerVoiceDialog({
     let words = 0;
     let answerStarted = false;
     let recordAcknowledgment: ((text: string) => void) | undefined;
+    const openingScopeForTurn = current.current.openingScope;
     const playback = createStreamingVoicePlayback({
       ownerId: scope.userId,
       voiceId: scope.voiceId,
@@ -868,6 +878,8 @@ export function ComposerVoiceDialog({
       ackCache,
       tracker: latencyTracker,
       onOpening: (result) => openingLearner.record(result),
+      onOpeningAnswer: ({ honored }) => openingLearner.answered(openingScopeForTurn, honored),
+      onServerVoice: (voice) => openingLearner.server(voice),
       onAcknowledgment: (text) => {
         if (!isCurrent(scope) || voicePlayback.current !== playback) return;
         setVoiceLog((log) => [...log.slice(-49), { speaker: "Kova", text, at: Date.now() }]);
@@ -930,7 +942,12 @@ export function ComposerVoiceDialog({
     const plan = planVoiceOpening(transcript);
     let openingId: string | undefined;
     let opening = null;
-    if (plan.kind === "starter" && scope.voiceId && openingLearner.enabled()) {
+    if (
+      plan.kind === "starter" &&
+      scope.voiceId &&
+      openingScopeForTurn &&
+      openingLearner.enabled()
+    ) {
       const voiceId = scope.voiceId;
       const recorded = plan.starters.filter((entry) => ackCache.hasStarter(voiceId, entry));
       const entry = pickFresh(recorded, openingLearner.recent(voiceId));
@@ -940,7 +957,8 @@ export function ComposerVoiceDialog({
         opening = {
           entry,
           clip: ackCache.getStarter(voiceId, entry),
-          commitAt: (durationMs: number) => openingLearner.commitAt(durationMs),
+          commitAt: (durationMs: number, clip: { modelId?: string; voiceFingerprint?: string }) =>
+            openingLearner.commitAt(durationMs, { voiceId, scope: openingScopeForTurn, clip }),
         };
       }
     }

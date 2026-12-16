@@ -296,6 +296,7 @@ export function ChatInput({
   latestAssistantReply,
   voiceMode,
   voiceSessionContext,
+  voiceOpeningScope,
   onVoiceModeChange,
   onVoiceSubmit,
   onVoicePlaybackProgress,
@@ -370,6 +371,8 @@ export function ChatInput({
   /** Controlled by the chat route so opening a new voice chat survives layout changes. */
   voiceMode?: "dictate" | "voice" | null;
   voiceSessionContext?: string;
+  /** See ComposerVoiceDialog: when a recorded spoken opening may be planned. */
+  voiceOpeningScope?: string;
   onVoiceModeChange?: (mode: "dictate" | "voice" | null) => void;
   /** Uses the existing chat/history path and returns only a confirmed saved reply. */
   onVoiceSubmit?: ComposerVoiceSubmit;
@@ -2419,6 +2422,7 @@ export function ChatInput({
         autoStartVoice
         mode={activeVoiceMode ?? "dictate"}
         chatMode={mode}
+        openingScope={voiceOpeningScope}
         onOpenChange={(open) => {
           if (!open && voiceMountedRef.current && voiceIdentityRef.current === voiceScope)
             setVoiceOpenMode(null);

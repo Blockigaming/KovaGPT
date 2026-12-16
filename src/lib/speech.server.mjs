@@ -265,13 +265,17 @@ export function createSpeechHandler({
       // first segment. A missing/stale cache or model/voice mismatch keeps
       // the complete original text on the provider path. The continuation can
       // stream as PCM, so the browser plays the recorded opening while the rest
-      // of the sentence is still being synthesized.
-      const opening = liveSegment && input.segmentIndex === 0 ? matchResponseStarter(text) : null;
+      // of the sentence is still being synthesized. A short remainder is
+      // accepted only when the browser names that exact recording, because it
+      // may already be playing and the full text would repeat the opening.
+      const starterHeader = request.headers.get("X-Kova-Voice-Starter");
+      const opening =
+        liveSegment && input.segmentIndex === 0
+          ? matchResponseStarter(text, { minRemainder: starterHeader ? 1 : 12 })
+          : null;
       const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
       const selectedStarter =
-        opening &&
-        request.headers.get("X-Kova-Voice-Starter") ===
-          [opening.entry.id, modelId, fingerprint].join(":")
+        opening && starterHeader === [opening.entry.id, modelId, fingerprint].join(":")
           ? opening
           : null;
       const providerText = selectedStarter?.remainder ?? text;
@@ -480,6 +484,9 @@ export function createSpeechHandler({
           "Content-Type": pcm ? "audio/pcm; rate=24000" : "audio/mpeg",
           "X-Kova-Speech-Provider": "elevenlabs",
           "X-Kova-Speech-Model": modelId,
+          // Lets the browser check its recorded openings match this voice before
+          // it plays one ahead of the server's answer (a hash, not the voice ID).
+          ...(liveSegment ? { "X-Kova-Speech-Voice": fingerprint } : {}),
           ...(selectedStarter ? { "X-Kova-Speech-Starter": selectedStarter.entry.id } : {}),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",

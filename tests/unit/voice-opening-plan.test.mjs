@@ -125,14 +125,22 @@ test("the learner starts openings earlier only when recent turns prove it is sea
   const memory = new Map();
   const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
   const learner = createOpeningLearner({ storage, now: () => clock });
-  assert.equal(learner.commitAt(900), "stream");
+  const fingerprint = "c".repeat(64);
+  const context = {
+    voiceId: "jessica",
+    scope: "chat|model",
+    clip: { modelId: "eleven_flash_v2_5", voiceFingerprint: fingerprint },
+  };
+  learner.server({ voiceId: "jessica", modelId: "eleven_flash_v2_5", fingerprint });
+  learner.answered("chat|model", true);
+  assert.equal(learner.commitAt(900, context), "stream");
   for (const leadMs of [500, 620, 580]) learner.record({ mode: "stream", leadMs });
-  assert.equal(learner.commitAt(900), "begin");
-  assert.equal(learner.commitAt(600), "stream");
+  assert.equal(learner.commitAt(900, context), "begin");
+  assert.equal(learner.commitAt(600, context), "stream");
   learner.record({ mode: "stream", gapMs: 300 });
   learner.record({ mode: "stream", gapMs: 250 });
   learner.record({ mode: "stream", leadMs: 1500 });
-  assert.equal(learner.commitAt(900), "segment");
+  assert.equal(learner.commitAt(900, context), "segment");
   learner.record({ mode: "segment", gapMs: 400 });
   learner.record({ mode: "segment", gapMs: 400 });
   assert.equal(learner.enabled(), false);

@@ -37,6 +37,10 @@ export function createStreamingVoicePlayback(options: {
     leadMs?: number;
     gapMs?: number;
   }) => void;
+  /** The answer text started, with or without the planned opening. */
+  onOpeningAnswer?: (result: { honored: boolean }) => void;
+  /** The model and voice hash the server synthesized a live segment with. */
+  onServerVoice?: (voice: { voiceId?: string; modelId: string; fingerprint: string }) => void;
   onLevel?: (level: number) => void;
 }): {
   begin(): void;
@@ -47,7 +51,13 @@ export function createStreamingVoicePlayback(options: {
       entry: { id: string; text: string };
       clip: Promise<unknown> | unknown;
       commitAt?:
-        "begin" | "stream" | "segment" | ((durationMs: number) => "begin" | "stream" | "segment");
+        | "begin"
+        | "stream"
+        | "segment"
+        | ((
+            durationMs: number,
+            clip: { modelId?: string; voiceFingerprint?: string },
+          ) => "begin" | "stream" | "segment");
     } | null;
   }): void;
   answerText(text: string): void;

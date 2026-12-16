@@ -53,13 +53,19 @@ export const RESPONSE_STARTERS = Object.freeze([
   Object.freeze({ id: "starter-50", text: "If you think about it," }),
 ]);
 
-/** Only use words already present in the authorized answer; never insert text. */
-export function matchResponseStarter(text) {
+/**
+ * Only uses words already present in the authorized answer; never inserts text.
+ * The recorded opening an answer starts with, and the words after it. A short
+ * remainder is accepted only when the caller allows it (minRemainder), because
+ * the opening is already playing or was asked for by its exact recording.
+ */
+export function matchResponseStarter(text, { minRemainder = 12 } = {}) {
   if (typeof text !== "string") return null;
+  const least = Number.isSafeInteger(minRemainder) && minRemainder > 0 ? minRemainder : 12;
   for (const entry of RESPONSE_STARTERS) {
     if (!text.startsWith(entry.text + " ")) continue;
     const remainder = text.slice(entry.text.length + 1).trim();
-    if (remainder.length >= 12 && /[\p{L}\p{N}]/u.test(remainder)) return { entry, remainder };
+    if (remainder.length >= least && /[\p{L}\p{N}]/u.test(remainder)) return { entry, remainder };
   }
   return null;
 }

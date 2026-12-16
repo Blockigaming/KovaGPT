@@ -200,3 +200,43 @@ test("a browser whose audio never starts gets a clear error instead of hanging o
   await assert.rejects(turn, /could not start live audio/);
   assert.equal(listening, false);
 });
+
+test("review fix: a lost connection before the session starts keeps turn prediction for the next turn", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].onerror();
+  await assert.rejects(turn, /lost its connection/);
+  assert.equal(r.sockets.length, 1, "no second 15-second attempt");
+  const next = r.listen(options());
+  await settle();
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "turn_prediction");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hi" });
+  assert.equal(await next, "Hi");
+});
+
+test("review fix: a close that refuses the request before the session starts falls back to silence endpointing", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].onclose({ code: 1008 });
+  await settle();
+  assert.equal(r.sockets.length, 2);
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "vad");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hello" });
+  assert.equal(await turn, "Hello");
+});
+
+test("review fix: a fatal provider message of a new kind ends the turn instead of hanging", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[0].emit({ message_type: "session_terminated" });
+  await assert.rejects(turn, /Live Voice paused/);
+});

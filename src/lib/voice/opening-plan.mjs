@@ -22,9 +22,13 @@ const FITS = Object.freeze({
   explain: ids(1, 2, 4, 5, 7, 15, 23, 24, 25, 12),
   compare: ids(38, 8, 6, 1),
   advice: ids(40, 39, 6, 47, 26),
-  yesNo: ids(6, 3, 26, 27, 23),
+  // Hedges ("For the most part,", "In most cases,") are not offered for a yes or
+  // no question: forced in front of a definite answer they would mislead.
+  yesNo: ids(6, 3),
   example: ids(41, 42, 13),
-  general: ids(6, 7, 8, 3, 2, 5, 23, 25),
+  // Anything else ("Tell me a joke", "I'm tired today") gets no forced opening:
+  // no prerecorded phrase is sure to fit it, so a waiting clip covers a delay.
+  general: [],
 });
 
 const GREETING =
@@ -78,6 +82,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   // Very short turns ("why?", "and then?") are answered directly and briefly.
   if (words < 3) return { kind: "direct", starters: [] };
   const fits = FITS[shape(q)];
+  if (!fits.length) return { kind: "wait", starters: [] };
   return { kind: "starter", starters: fits.map((id) => BY_ID.get(id)).filter(Boolean) };
 }
 
@@ -137,7 +142,10 @@ export function continueOpening(entry, head, final = false) {
     }
     index++;
   }
-  if (consumed === target.length) rest = rest.slice(index).replace(/^[\s,:;.\-–—]+/u, "");
+  // Drop a repeated opening only when it ends on a word boundary: "Firstly"
+  // must never become "ly" after "First,".
+  if (consumed === target.length && !/^[\p{L}\p{N}]/u.test(rest.slice(index)))
+    rest = rest.slice(index).replace(/^[\s,:;.\-–—]+/u, "");
   if (!entry.text.endsWith(":")) {
     const first = /^([\p{L}']+)/u.exec(rest)?.[1];
     if (first && first !== "I" && LOWER_FIRST.has(first.toLowerCase()))
@@ -161,14 +169,23 @@ export function createOpeningLearner({
   now = Date.now,
 } = {}) {
   let loaded = null;
+  // The chat settings (this chat, mode and model) under which the server last
+  // honored an opening. Only then may one start before the server confirms it,
+  // because a custom Kova, a skill or an unapproved model never honors one.
+  let honoredScope = null;
+  const HASH = /^[a-f0-9]{64}$/u;
   // Read lazily: nothing touches storage until a voice turn needs it.
   const read = () => {
     if (loaded) return loaded;
-    loaded = { recent: {}, samples: [] };
+    loaded = { recent: {}, samples: [], servers: {} };
     try {
       const saved = JSON.parse(storage?.getItem(key) ?? "null");
       if (saved && typeof saved === "object" && Array.isArray(saved.samples) && saved.recent)
-        loaded = { recent: saved.recent, samples: saved.samples.slice(-24) };
+        loaded = {
+          recent: saved.recent,
+          samples: saved.samples.slice(-24),
+          servers: saved.servers && typeof saved.servers === "object" ? saved.servers : {},
+        };
     } catch {
       // Unreadable memory only means starting fresh.
     }
@@ -211,14 +228,47 @@ export function createOpeningLearner({
     enabled() {
       return !rough("segment");
     },
-    /** The earliest start that recent turns show will join without a gap. */
-    commitAt(durationMs) {
+    /** What the server last synthesized this voice with (model and voice hash). */
+    server({ voiceId, modelId, fingerprint } = {}) {
+      if (
+        typeof voiceId !== "string" ||
+        typeof modelId !== "string" ||
+        !HASH.test(fingerprint ?? "")
+      )
+        return;
+      const state = read();
+      const known = state.servers[voiceId];
+      if (known?.modelId === modelId && known?.fingerprint === fingerprint) return;
+      state.servers = { ...state.servers, [voiceId]: { modelId, fingerprint } };
+      save();
+    },
+    /** The answer started; it either began with the planned opening or not. */
+    answered(scope, honored) {
+      if (honored && typeof scope === "string" && scope) honoredScope = scope;
+      else if (!honored) honoredScope = null;
+    },
+    /**
+     * The earliest start that recent turns show will join without a gap. An
+     * opening starts before the server answers only when its recording was made
+     * with the voice and model the server uses now; otherwise the server decides.
+     */
+    commitAt(durationMs, { voiceId, scope, clip } = {}) {
+      const known = typeof voiceId === "string" ? read().servers[voiceId] : null;
+      if (
+        !known ||
+        !clip ||
+        known.modelId !== clip.modelId ||
+        known.fingerprint !== clip.voiceFingerprint
+      )
+        return "segment";
       const leads = live()
         .filter((sample) => Number.isFinite(sample.leadMs))
         .slice(-3)
         .map((sample) => sample.leadMs);
       if (
         leads.length === 3 &&
+        typeof scope === "string" &&
+        scope === honoredScope &&
         Number.isFinite(durationMs) &&
         Math.max(...leads) + SEAMLESS_GAP_MS <= durationMs &&
         !rough("begin")

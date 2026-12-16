@@ -74,6 +74,12 @@ export function createStreamingVoicePlayback({
   onEnded = () => {},
   onAcknowledgment = () => {},
   onOpening = () => {},
+  // The answer text started; whether it began with the planned opening (the
+  // server honored it) or not. Lets the caller learn when "begin" is safe.
+  onOpeningAnswer = () => {},
+  // Every live speech response reports the server's model and voice hash, so
+  // recorded openings are only played early when they match what it synthesizes.
+  onServerVoice = () => {},
   onLevel,
 }) {
   let controller = null;
@@ -108,6 +114,8 @@ export function createStreamingVoicePlayback({
   // committed, committedAt }. It plays as soon as it is safe, and the first
   // segment's remainder streams straight after it.
   let opening = null;
+  // A recorded opening failed to play this turn; do not try one again.
+  let starterFailed = false;
 
   // The clip's due time depends on the reason, which may be learned after begin().
   const arm = () => {
@@ -161,11 +169,23 @@ export function createStreamingVoicePlayback({
     const epoch = controller;
     const target = sink;
     const bytes = opening.ready.bytes;
-    writeChain = writeChain.then(() => {
-      if (!live || controller !== epoch) return;
-      return target.writeStarter(bytes);
-    });
-    writeChain.catch(() => undefined);
+    const committed = opening;
+    writeChain = writeChain
+      .then(() => {
+        if (!live || controller !== epoch) return;
+        return target.writeStarter(bytes);
+      })
+      .catch(() => {
+        // The recording could not be played (for example it failed to decode),
+        // so nothing of the answer is audible yet. Forget it: the turn can still
+        // be recovered with the complete reply instead of dying here.
+        if (!live || controller !== epoch || opening !== committed) return;
+        opening = null;
+        starterFailed = true;
+        wroteAnything = false;
+        // The wait is silent again, so a waiting clip may cover it after all.
+        if (!realAudioReady) arm();
+      });
     return true;
   };
 
@@ -200,6 +220,18 @@ export function createStreamingVoicePlayback({
         if (!item) break;
         const response = await item.response;
         if (!live || controller !== epoch) return;
+        if (item.skip) {
+          // The first sentence was only the opening, and it is already playing.
+          realAudioReady = true;
+          if (resolveFirstAudio) {
+            clearTimer(firstAudioTimer);
+            firstAudioTimer = null;
+            resolveFirstAudio(true);
+            resolveFirstAudio = null;
+          }
+          nextWrite++;
+          continue;
+        }
         if (!response.ok) {
           void response.body?.cancel().catch(() => undefined);
           throw new Error(STATUS_CODES[response.status] ?? "speech_unavailable");
@@ -209,6 +241,10 @@ export function createStreamingVoicePlayback({
         if (!response.body || (!pcm && mediaType !== "audio/mpeg"))
           throw new Error("speech_unavailable");
         item.reader = response.body.getReader();
+        const serverModel = response.headers.get("X-Kova-Speech-Model");
+        const serverVoice = response.headers.get("X-Kova-Speech-Voice");
+        if (serverModel && serverVoice)
+          onServerVoice({ voiceId, modelId: serverModel, fingerprint: serverVoice });
         const selectedStarter = response.headers.get("X-Kova-Speech-Starter");
         const streamedOpening =
           Boolean(selectedStarter) && pcm && typeof sink.writeStarter === "function";
@@ -225,6 +261,9 @@ export function createStreamingVoicePlayback({
           if (!opening.committed && !commitOpening()) throw new Error("speech_unavailable");
           await writeChain;
           if (!live || controller !== epoch) return;
+          // The opening failed to play; this response holds only the rest of
+          // the sentence, so recover with the complete reply instead.
+          if (!opening?.committed) throw new Error("speech_unavailable");
           item.continuation = true;
         } else if (selectedStarter) {
           // Never emit the prefix until the entire continuation is received,
@@ -280,6 +319,10 @@ export function createStreamingVoicePlayback({
           nextWrite++;
           continue;
         }
+        // A committed opening followed by a whole sentence (the server's voice or
+        // model changed since this device last checked) is spoken as is: that is
+        // better than losing the answer, and onServerVoice above means the next
+        // turn waits for the server instead.
         let total = 0;
         while (live) {
           const { done, value } = await item.reader.read();
@@ -342,7 +385,22 @@ export function createStreamingVoicePlayback({
       item.response = (async () => {
         const streamsOpening =
           typeof sink?.writeStarter === "function" && typeof sink?.writePcm === "function";
-        const match = item.index === 0 ? matchResponseStarter(item.text) : null;
+        // With a planned opening, a short rest of the sentence still uses it:
+        // sending the whole sentence would repeat the opening out loud.
+        const match =
+          item.index === 0
+            ? matchResponseStarter(item.text, { minRemainder: opening ? 1 : 12 })
+            : null;
+        if (
+          item.index === 0 &&
+          opening?.committed &&
+          item.text.startsWith(opening.entry.text) &&
+          !/[\p{L}\p{N}]/u.test(item.text.slice(opening.entry.text.length))
+        ) {
+          // Nothing follows the opening in this sentence and it is already playing.
+          item.skip = true;
+          return null;
+        }
         if (item.index === 0 && opening && match?.entry.id !== opening.entry.id) {
           // The answer did not begin with the planned opening. If it is already
           // audible, nothing can be undone; otherwise forget it.
@@ -370,6 +428,7 @@ export function createStreamingVoicePlayback({
         const candidate =
           !item.starter &&
           !opening &&
+          !starterFailed &&
           item.index === 0 &&
           !wroteAnything &&
           (streamsOpening || typeof sink?.writeJoined === "function")
@@ -453,12 +512,31 @@ export function createStreamingVoicePlayback({
     void pump();
   };
 
+  // The first sentence's rest was already requested to follow a recorded opening.
+  // A waiting clip in front of it would make that response unusable, so the
+  // opening itself fills the wait instead (it is the start of the answer).
+  const openingAwaitsResponse = () =>
+    Boolean(
+      opening &&
+      !opening.committed &&
+      opening.ready &&
+      segments[0]?.starter?.entry.id === opening.entry.id,
+    );
+
   const fireAcknowledgment = async () => {
     timer = null;
     const kind = policy.due();
     if (!kind || !live || realAudioReady || !ackCache) return;
+    if (openingAwaitsResponse()) {
+      commitOpening();
+      return;
+    }
     const epoch = controller;
     const clip = await ackCache.get(voiceId, kind);
+    if (live && controller === epoch && openingAwaitsResponse()) {
+      commitOpening();
+      return;
+    }
     // Real audio may have arrived while the clip loaded; then skip it.
     if (!clip || !live || controller !== epoch || realAudioReady || wroteAnything) return;
     acknowledgmentText = typeof clip.text === "string" ? clip.text : null;
@@ -519,6 +597,7 @@ export function createStreamingVoicePlayback({
       inFlight = 0;
       pumping = false;
       wroteAnything = false;
+      starterFailed = false;
       ackAudibleAt = null;
       acknowledgmentText = null;
       acknowledgmentReported = false;
@@ -592,7 +671,7 @@ export function createStreamingVoicePlayback({
         (clip) => {
           if (opening !== current || !clip) return;
           current.ready = clip;
-          if (current.commitAt === null) current.commitAt = chosen.commitAt(clip.durationMs);
+          if (current.commitAt === null) current.commitAt = chosen.commitAt(clip.durationMs, clip);
           if (current.commitAt === "begin" || (current.commitAt === "stream" && current.streamSeen))
             commitOpening();
         },
@@ -601,8 +680,11 @@ export function createStreamingVoicePlayback({
     },
     /** Answer text started arriving; it begins with the planned opening when honored. */
     answerText(text) {
-      if (!live || !opening || opening.committed || typeof text !== "string") return;
-      if (!text.startsWith(opening.entry.text)) {
+      if (!live || !opening || typeof text !== "string") return;
+      const honored = text.startsWith(opening.entry.text);
+      onOpeningAnswer({ honored });
+      if (opening.committed) return;
+      if (!honored) {
         if (!wroteAnything) opening = null;
         return;
       }

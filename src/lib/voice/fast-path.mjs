@@ -93,8 +93,14 @@ export function fixedReplySse(content) {
 const CONNECTOR_INTENT =
   /\b(?:calendar|schedule|meeting|meetings|event|events|appointment|e-?mails?|inbox|mail|gmail|outlook|drive|docs?|documents?|sheets?|spreadsheets?|slides|notion|slack|teams|github|jira|linear|asana|trello|hubspot|contacts?|tasks?|to-?dos?|reminders?|remind|files?|notes?|messages?|send|reply|draft|invite|my account|my accounts|connected|connector|app|apps)\b/iu;
 
+// Questions about the user's own time that name no app ("What do I have going
+// on tomorrow?", "Am I free Friday?") still need the calendar.
+const PERSONAL_SCHEDULE =
+  /\b(?:agenda|availability|upcoming|deadlines?|my (?:day|week|weekend|morning|afternoon|evening|plans?)|(?:do i have|have i got|is there anything|anything)\b[^?.!]*\b(?:going on|planned|on my plate|lined up|due|booked|today|tonight|tomorrow|this week|next week|this weekend)|(?:am i|are we) (?:free|busy|booked|available)|(?:what's|what is|whats) (?:on|going on|happening|planned)\b[^?.!]*\b(?:today|tonight|tomorrow|this week|next week|this weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu;
+
 export function voiceNeedsConnectorTools(text) {
-  return CONNECTOR_INTENT.test(String(text ?? ""));
+  const value = String(text ?? "");
+  return CONNECTOR_INTENT.test(value) || PERSONAL_SCHEDULE.test(value);
 }
 
 /** Optional (not user-requested) research on a spoken turn gives up after this. */

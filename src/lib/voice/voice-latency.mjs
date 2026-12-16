@@ -59,6 +59,9 @@ export function createVoiceLatencyTracker({
   const record = (metric, value) => {
     const entry = { [metric]: Math.max(0, Math.round(value * 10) / 10) };
     if (turn?.kind) entry.kind = turn.kind;
+    // A turn's question type can be learned after its first measurement
+    // (the endpoint); label() fills it in on every record of the turn.
+    turn?.entries?.push(entry);
     records.push(entry);
     if (records.length > maxRecords) records.shift();
   };
@@ -71,23 +74,27 @@ export function createVoiceLatencyTracker({
     speechEnded(at = now()) {
       const known = heard;
       heard = null;
-      turn = null;
-      let start = at;
-      if (
+      const measured =
         known &&
         Number.isFinite(known.lastSpeechAt) &&
         Number.isFinite(known.committedAt) &&
         known.lastSpeechAt <= known.committedAt &&
-        at - known.lastSpeechAt < 10_000
-      ) {
-        start = known.lastSpeechAt;
-        record("endpoint", known.committedAt - known.lastSpeechAt);
-      }
-      turn = { start, feedback: false, substantive: false, interruptAt: null, stages: new Set() };
+        at - known.lastSpeechAt < 10_000;
+      turn = {
+        start: measured ? known.lastSpeechAt : at,
+        feedback: false,
+        substantive: false,
+        interruptAt: null,
+        stages: new Set(),
+        entries: [],
+      };
+      if (measured) record("endpoint", known.committedAt - known.lastSpeechAt);
     },
     /** Label the current turn's question type for per-type summaries. */
     label(kind) {
-      if (turn && typeof kind === "string") turn.kind = kind;
+      if (!turn || typeof kind !== "string") return;
+      turn.kind = kind;
+      for (const entry of turn.entries) entry.kind = kind;
     },
     /** A measured duration that is not counted from end of speech. */
     measure(name, ms) {

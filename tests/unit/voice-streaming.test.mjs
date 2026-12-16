@@ -372,3 +372,24 @@ test("a long cached response opening is not emitted without its continuation", (
     "From a practical standpoint, American history contains many different periods.",
   );
 });
+
+test("review fix: a short rest after the browser's exact recording is synthesized alone, and live audio names its voice", async () => {
+  const { handler, calls } = fixture();
+  const request = post(segmentBody(0, "So, basically, yes."));
+  request.headers.set(
+    "X-Kova-Voice-Starter",
+    "starter-01:eleven_flash_v2_5:" + digest("mockVoice"),
+  );
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.equal(response.headers.get("X-Kova-Speech-Voice"), digest("mockVoice"));
+  assert.equal(JSON.parse(calls.provider[0][1].body).text, "yes.");
+  await response.arrayBuffer();
+  // Without the browser naming its recording, a short rest is never cut.
+  const plain = fixture();
+  const whole = await plain.handler(post(segmentBody(0, "So, basically, yes.")));
+  assert.equal(whole.headers.get("X-Kova-Speech-Starter"), null);
+  assert.equal(JSON.parse(plain.calls.provider[0][1].body).text, "So, basically, yes.");
+  await whole.arrayBuffer();
+});
