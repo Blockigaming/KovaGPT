@@ -145,12 +145,12 @@ Goal: under 500 ms from the end of the user's speech to the first audible words 
 
 Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
 
-| Kind      | Examples                                                                         | What plays first                                                               |
-| --------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `direct`  | greetings, "what time is it", arithmetic, very short asks                        | The answer itself. No waiting clip, even if it is slow.                        |
-| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                      | A recorded opening that fits the question, joined to the streamed answer.      |
-| `search`  | current events, scores, prices, places nearby, products (not settled history)    | The answer; a search clip only if a search really runs and the answer is late. |
-| `wait`    | connector work (my mail, my calendar), long writing tasks, turns no opening fits | A random, fitting waiting clip if the answer is late.                          |
+| Kind      | Examples                                                                          | What plays first                                                               |
+| --------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `direct`  | greetings, small talk ("How are you?"), "what time is it", arithmetic, short asks | The answer itself. No waiting clip, even if it is slow.                        |
+| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                       | A recorded opening that fits the question, joined to the streamed answer.      |
+| `search`  | current events, scores, prices, places nearby, products (not settled history)     | The answer; a search clip only if a search really runs and the answer is late. |
+| `wait`    | connector work (my mail, my calendar), long writing tasks, turns no opening fits  | A random, fitting waiting clip if the answer is late.                          |
 
 Server side (`/api/chat`, voice turns only):
 

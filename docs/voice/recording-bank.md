@@ -65,7 +65,9 @@ recording bank and catalog are verified.
    `waitModel`); a line found only in another model is counted in
    `otherModelTakes` and regenerated, and new clips for that voice are made in the
    same model, so each voice stays on one model as the verifier requires.
-   Starters are recovered only in `KOVA_STARTER_TTS_MODEL` (default Flash v2.5). Its regression
+   Starters are recovered only in `KOVA_STARTER_TTS_MODEL`, else
+   `KOVA_VOICE_STREAM_TTS_MODEL` (default Flash v2.5; a blank value counts as unset,
+   as on the speech server), the same setting the generator uses. Its regression
    runs with `node --test tests/operator/voice-history-recovery.test.mjs`.
 
 3. Preview the Free bank with
