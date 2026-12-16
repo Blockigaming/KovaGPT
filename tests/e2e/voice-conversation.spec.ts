@@ -531,8 +531,8 @@ for (const theme of ["light", "dark"] as const) {
       console.log(`[voice-latency] direct ${info.project.name} ${JSON.stringify(direct)}`);
       expect(firstSound, "the direct answer was heard").toBeTruthy();
       // Browser-side work between the end of speech and the first sound of the
-      // answer, with instant simulated services, stays far under half a second.
-      expect(Number(firstSound!.firstSubstantive)).toBeLessThan(750);
+      // answer, with instant simulated services, stays under half a second.
+      expect(Number(firstSound!.firstSubstantive)).toBeLessThan(500);
 
       // A short question with a slow reply still gets no waiting clip.
       const before = voice.clipRequests.length;
@@ -592,6 +592,12 @@ for (const theme of ["light", "dark"] as const) {
         .map((record) => Number(record.openingGap));
       expect(gaps.length, "the opening joined a continuation").toBeGreaterThan(0);
       for (const gap of gaps) expect(gap).toBeLessThan(100);
+      // The opening is heard within half a second of the end of speech.
+      const heard = records
+        .filter((record) => record.kind === "starter" && "firstSubstantive" in record)
+        .map((record) => Number(record.firstSubstantive));
+      expect(heard.length, "the opening was heard").toBeGreaterThan(0);
+      for (const ms of heard) expect(ms).toBeLessThan(500);
       await noHorizontalOverflow(page);
       await page.screenshot({ path: info.outputPath(`voice-starter-${theme}.png`) });
     });

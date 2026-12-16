@@ -481,3 +481,33 @@ test("pass 5: when a recorded opening fails to play, a waiting clip can still co
   assert.ok(!h.states.some(([state]) => state === "error"));
   h.playback.stop();
 });
+
+test("pass 5: a spoken explicit web search keeps its normal research limit; only optional research is capped", () => {
+  const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  const cap =
+    /if \(([^)]*)\)\s*researchPlan\.timeoutMs = Math\.min\(\s*researchPlan\.timeoutMs,\s*VOICE_AUTO_RESEARCH_TIMEOUT_MS/u.exec(
+      chat,
+    );
+  assert.ok(cap, "the voice research cap is present");
+  assert.match(cap[1], /voiceFast/u);
+  assert.match(cap[1], /!explicitWebSearch/u);
+});
+
+test("pass 5: current sports questions research; the Patriots of 1775 are still history", async () => {
+  // Only questions the shared research rule already allows; a spoken turn narrows it, never widens it.
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const text of [
+    "When does the Patriots game start?",
+    "When is the next Patriots game?",
+    "Who is the Patriots quarterback?",
+    "Who plays in the Super Bowl?",
+  ])
+    assert.equal(voiceShouldResearch(text), true, text);
+  for (const text of [
+    "Who were the Patriots and Loyalists?",
+    "Why did the Patriots fight the British?",
+    "How did the Revolutionary War start?",
+    "What happened at Saratoga?",
+  ])
+    assert.equal(voiceShouldResearch(text), false, text);
+});

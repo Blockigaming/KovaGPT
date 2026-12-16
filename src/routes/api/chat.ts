@@ -1444,8 +1444,9 @@ export const Route = createFileRoute("/api/chat")({
             const explicitWebSearch =
               !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
             const researchPlan = webResearchPlan(m.id, lastText);
-            // Optional research must not hold a spoken answer for long.
-            if (voiceFast)
+            // Optional research must not hold a spoken answer for long. A search the
+            // user asked for keeps its normal limit; a waiting clip covers it.
+            if (voiceFast && !explicitWebSearch)
               researchPlan.timeoutMs = Math.min(
                 researchPlan.timeoutMs,
                 VOICE_AUTO_RESEARCH_TIMEOUT_MS,

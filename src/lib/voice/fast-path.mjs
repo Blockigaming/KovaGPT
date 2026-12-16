@@ -141,12 +141,13 @@ export function voiceNeedsConnectorTools(text) {
 const SETTLED_TOPIC =
   /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:tell me about|what do (?:we|you) know about|who (?:was|were)|when (?:did|was|were)|where (?:is|are|was|were|did)|what happened (?:in|at|during|to|after|before|on))\b/iu;
 const CURRENT_TOPIC =
-  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|interest rates?|inflation|earnings|announce(?:d|ment|ments)?|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
+  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|interest rates?|inflation|earnings|announce(?:d|ment|ments)?|(?:this|next) season|playoffs?|super bowl|world series|stanley cup|nba finals|quarterback|roster|lineup|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
 
 // Words of the past and of school history. A war, attack or crisis with one of
 // these ("the Revolutionary War", "the War of 1812") is history, not news.
+// "Patriots" is left out: it is also a team whose games are current.
 const HISTORICAL =
-  /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|colonists?|colonial|colonies|patriots|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
+  /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|colonists?|colonial|colonies|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
 // "Who is", "when will", "where can", "how much does" ask how things stand now.
 const PRESENT_FACT =
   /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:who (?:is|are)|what happened|when (?:is|will|does)|where (?:can)|how much does|compare)\b/iu;
