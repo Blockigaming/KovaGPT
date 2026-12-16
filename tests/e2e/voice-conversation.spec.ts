@@ -68,6 +68,8 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     };
     Object.assign(window, {
       __kovaTestMic: {
+        state: () =>
+          state.context ? `${state.context.sampleRate} ${state.context.state}` : "none",
         speak(level: number) {
           const { gain, context } = ensure();
           gain.gain.setValueAtTime(level, context.currentTime);
@@ -332,6 +334,10 @@ test("this browser can capture the microphone for Live Voice", async ({ page }, 
       );
       // Same graph as the app: a worklet that reaches no output is not run.
       context.createMediaStreamSource(mic).connect(node).connect(context.destination);
+      node.onprocessorerror = () => (result.processorError = "yes");
+      result.micContext = (
+        window as unknown as { __kovaTestMic: { state(): string } }
+      ).__kovaTestMic.state();
       result.chunk = String(
         await within(
           new Promise<string>((resolve) => {
@@ -341,6 +347,27 @@ test("this browser can capture the microphone for Live Voice", async ({ page }, 
           3_000,
         ),
       );
+      if (result.chunk === "timeout") {
+        // Separate "the worklet never runs" from "the microphone stream is empty".
+        const direct = new AudioWorkletNode(context, "kova-voice-pcm", {
+          processorOptions: { inputRate: context.sampleRate },
+        });
+        const tone = context.createOscillator();
+        tone.connect(direct).connect(context.destination);
+        tone.start();
+        result.direct = String(
+          await within(
+            new Promise<string>((resolve) => {
+              direct.port.onmessage = ({ data }) =>
+                resolve(`${(data as ArrayBuffer).byteLength} bytes`);
+            }),
+            3_000,
+          ),
+        );
+        result.micContextAfter = (
+          window as unknown as { __kovaTestMic: { state(): string } }
+        ).__kovaTestMic.state();
+      }
       const socket = new WebSocket(
         "wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=probe",
       );
