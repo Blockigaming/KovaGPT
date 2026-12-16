@@ -275,6 +275,7 @@ for (const theme of ["dark", "light"] as const) {
       const dialog = page.getByRole("dialog", { name: "Search chats", exact: true });
       const query = dialog.getByRole("searchbox", { name: "Search chats", exact: true });
       await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveCSS("border-width", "0px");
       await expect(query).toBeFocused();
       await page.keyboard.press("Control+K");
       await expect(query).toBeFocused();
