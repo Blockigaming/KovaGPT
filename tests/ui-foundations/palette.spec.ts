@@ -8,7 +8,10 @@ for (const width of [320, 1024]) {
     await page.goto("/palette.html");
     await page.getByTestId("trigger").click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toHaveCSS("border-width", "0px");
+    await expect(dialog.locator('[data-slot="command-palette-content"]')).toHaveCSS(
+      "border-width",
+      "0px",
+    );
     const input = dialog.getByRole("combobox");
     await expect(input).toBeFocused();
     const bounds = await input.boundingBox();
