@@ -16,6 +16,7 @@ export function createAcknowledgmentPolicy(options?: { delays?: Record<AckKind, 
   realSpeechStarted(): void;
   due(): AckKind | null;
   suppress(): void;
+  reopen(): void;
 };
 export function createAckCache(options?: {
   fetchImpl?: typeof fetch;

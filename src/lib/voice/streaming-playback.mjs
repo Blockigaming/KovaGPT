@@ -184,7 +184,10 @@ export function createStreamingVoicePlayback({
         starterFailed = true;
         wroteAnything = false;
         // The wait is silent again, so a waiting clip may cover it after all.
-        if (!realAudioReady) arm();
+        if (!realAudioReady) {
+          policy.reopen?.();
+          arm();
+        }
       });
     return true;
   };

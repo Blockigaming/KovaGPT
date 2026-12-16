@@ -95,7 +95,9 @@ Policy (`acknowledgments.mjs`):
 Realtime Scribe ends a turn with Scribe v3 Live turn prediction (`commit_strategy=turn_prediction`,
 `end_of_turn_threshold=0.8`, 1.2 s silence fallback for mid-sentence pauses), so a finished question
 commits from what was said rather than after a fixed pause. If the provider refuses turn prediction
-before the session starts, the page switches once to Scribe v2 silence endpointing at 0.45 s.
+as an invalid request before the session starts, the page switches once to Scribe v2 silence
+endpointing at 0.45 s. A quota, sign-in, terms or rate error, or a lost connection, keeps turn
+prediction for the next turn.
 Physical-device testing must check that normal pauses are not cut short. The first complete spoken
 sentence can be emitted at three characters rather than twenty, while the minimum opening-clause
 length remains twenty. Static acknowledgment warmup runs alongside microphone startup, not on the

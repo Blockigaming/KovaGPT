@@ -118,6 +118,9 @@ export function ackClipUrl(voiceId, kind, variant = 0) {
 export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
   let kind = "generic";
   let settled = false;
+  // Why the policy settled: only a recorded opening that then failed to play
+  // can hand the wait back to a waiting clip.
+  let closedFor = null;
   return {
     /** Milliseconds after end of speech at which the clip for the known reason is due. */
     get delayMs() {
@@ -131,15 +134,24 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
     /** Real reply audio is being dispatched; no acknowledgment may start any more. */
     realSpeechStarted() {
       settled = true;
+      closedFor ??= "speech";
     },
     /** A simple question is answered directly: no waiting clip this turn. */
     suppress() {
       settled = true;
+      closedFor = "direct";
+    },
+    /** A recorded opening could not be played: the wait is silent again. */
+    reopen() {
+      if (closedFor !== "speech") return;
+      settled = false;
+      closedFor = null;
     },
     /** Delay expired with nothing audible. Returns the kind once, else null. */
     due() {
       if (settled) return null;
       settled = true;
+      closedFor = "played";
       return kind;
     },
   };

@@ -464,3 +464,20 @@ test("pass 4: history, science and wars of the past are answered at once; curren
     assert.equal(planVoiceOpening(text).kind, "search", text);
   }
 });
+
+test("pass 5: when a recorded opening fails to play, a waiting clip can still cover a long wait", async () => {
+  const h = harness({ writeStarter: () => Promise.reject(new Error("decode failed")) });
+  h.playback.answerText("So, basically, ");
+  await h.waitFor(() => h.calls.length > 0);
+  await new Promise((r) => setTimeout(r, 5));
+  // The answer is slow (for example a search), and the waiting-clip timer fires.
+  for (const fn of h.timers.filter(Boolean)) fn();
+  await h.waitFor(() => h.calls.includes("mp3"));
+  assert.ok(h.calls.includes("mp3"), "a waiting clip covers the silence");
+  h.playback.segment(seg(0, "So, basically, the answer is longer than this."));
+  h.playback.finish();
+  await h.waitFor(() => h.calls.includes("end"));
+  assert.equal(h.streams[0].text, "So, basically, the answer is longer than this.");
+  assert.ok(!h.states.some(([state]) => state === "error"));
+  h.playback.stop();
+});
