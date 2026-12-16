@@ -31,7 +31,12 @@ test plan, not evidence that any unchecked item passed.
       fixture, checks the real local StoreKit product catalog, a local purchase,
       unfinished transaction and acknowledgement, and account-token isolation.
       The PersonalDevice host never exposes the StoreKit web bridge; no production
-      purchase or entitlement endpoint is contacted by the test. Exercise further
+      purchase or entitlement endpoint is contacted by the test. CI explicitly
+      uses the iOS 26.2 simulator and Xcode 26.2 for this test because the 26.5
+      simulator has a documented StoreKitTest regression
+      ([Apple FB22237318](https://developer.apple.com/forums/thread/826971)).
+      Use that runtime, or a later runtime with the fix verified, for a local
+      reproduction. Exercise further
       cancellation, pending, renewal, refund and interrupted-network cases before
       distribution. Local testing is distinct from Apple's server sandbox.
 - [ ] Audit the actual deployed data flows and prepare the final privacy label,

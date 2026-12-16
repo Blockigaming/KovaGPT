@@ -21,6 +21,17 @@ final class KovaStoreKitLocalTests: XCTestCase {
             session.resetToDefaultState()
         }
 
+        // Fail with the precise catalog mismatch, before attempting any purchase.
+        // SKTestSession may log a configuration failure without throwing it.
+        let localProducts = try await Product.products(for: ids)
+        let loadedIDs = Set(localProducts.map(\.id))
+        guard loadedIDs == Set(ids) else {
+            XCTFail("Local StoreKit configuration did not load: expected \(ids.sorted()), got \(loadedIDs.sorted())")
+            return
+        }
+        XCTAssertTrue(localProducts.allSatisfy { $0.type == .autoRenewable && $0.subscription != nil })
+        XCTAssertEqual(Set(localProducts.compactMap { $0.subscription?.subscriptionGroupID }).count, 1)
+
         let store = KovaStoreKit()
         let owner = UUID().uuidString.lowercased()
         let other = UUID().uuidString.lowercased()

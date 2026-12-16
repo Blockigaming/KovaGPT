@@ -192,17 +192,26 @@ jobs:
           done
       - name: Run actual local StoreKit transactions in the simulator
         shell: bash
+        # iOS 26.5 Simulator fails to connect SKTestSession to its test server
+        # (FB22237318). The iOS 26.6 runtime contains Apple's fix, but this
+        # runner's Xcode 26.6 still ships the 26.5 SDK/runtime. Use the known
+        # pre-regression 26.2 toolchain/runtime for this test ONLY. The device
+        # archive and all other native builds still use the default Xcode.
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
         run: |
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          xcrun simctl list runtimes
           device="$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           runtimes = json.load(sys.stdin)["devices"]
-          ios = "com.apple.CoreSimulator.SimRuntime.iOS-"
-          for key in sorted((k for k in runtimes if k.startswith(ios)), reverse=True):
-              for device in runtimes[key]:
-                  if device["name"].startswith("iPhone"):
-                      print(device["udid"])
-                      raise SystemExit(0)
-          raise SystemExit("No iPhone simulator is installed")
+          key = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+          for device in runtimes.get(key, []):
+              if device["name"].startswith("iPhone"):
+                  print(device["udid"])
+                  raise SystemExit(0)
+          raise SystemExit("Required iOS 26.2 iPhone simulator is not installed; do not fall back to broken 26.5")
           ')"
           xcrun simctl bootstatus "$device" -b
           xcodebuild -project ios/KovaChat.xcodeproj -scheme 'KovaChat StoreKit Local' \
