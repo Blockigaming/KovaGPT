@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 235,
-  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
+  "count": 236,
+  "latest": "20261216194000_kova_native_ai_consent.sql",
   "migrations": [
     {
       "order": 1,
@@ -4902,6 +4902,24 @@
       "rls": [],
       "policies": [],
       "indexes": ["apple_store_user_subscriptions"]
+    },
+    {
+      "order": 236,
+      "filename": "20261216194000_kova_native_ai_consent.sql",
+      "timestamp": "20261216194000",
+      "sha256": "1e9ecf4b654a592b9000e9791fd8652bdd263d3683a4adbced3913262f6398c7",
+      "tables": ["kova_native_ai_consent"],
+      "functions": [
+        "kova_native_ai_consent_state",
+        "kova_native_ai_consent_decide",
+        "kova_native_ai_background_allowed"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["kova_native_ai_consent"],
+      "policies": [],
+      "indexes": []
     }
   ]
 }
