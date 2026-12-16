@@ -146,6 +146,13 @@ import {
   voiceModelPolicy,
 } from "@/lib/voice/openai-model-eligibility.server.mjs";
 import { relayEligibleVoiceChat } from "@/lib/voice/chat-model-receipt.server.mjs";
+import { openingFromId, openingInstruction } from "@/lib/voice/opening-plan.mjs";
+import {
+  fixedReplySse,
+  VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+  voiceClockAnswer,
+  voiceNeedsConnectorTools,
+} from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
   readRequestCapturePlan,
@@ -1150,7 +1157,26 @@ export const Route = createFileRoute("/api/chat")({
             const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
             // Guests always receive the basic instant agent, even if a custom
             // client attempts to submit a higher mode directly to the API.
-            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
+            // Live Voice must start answering within a conversational window. Higher
+            // efforts add native reasoning and sequential review passes before the
+            // first token, so a spoken turn uses the Lite effort of the selected
+            // model. Plan, model, quota and voice admission are unchanged.
+            const voiceFast = Boolean(
+              auth && ingress.voice === true && !customKova && !clientTool && !workflowSkill,
+            );
+            const m = !auth
+              ? getMode("instant")
+              : voiceFast
+                ? getMode("instant")
+                : allowed
+                  ? requested
+                  : getMode("auto");
+            // The user's own current time or date is answered from the server clock
+            // in the browser-reported time zone: no model call, search or reasoning.
+            const voiceClockReply =
+              voiceFast && uploadedAttachments.length === 0
+                ? voiceClockAnswer(lastText, { timeZone: timezone })
+                : null;
             const MAX_ATTACHMENTS_PER_REQUEST = 2;
             // Quotas apply to files submitted in this turn, not attachments in
             // older conversation history. This also keeps edit/regenerate from
@@ -1326,6 +1352,21 @@ export const Route = createFileRoute("/api/chat")({
                 { status: 403, headers: { "Cache-Control": "no-store" } },
               );
             }
+            // A prerecorded opening the browser chose for this spoken answer. Honored
+            // only when this reply will be relayed as signed voice segments, so the
+            // opening the user hears and the text the model continues always match.
+            const voiceOpening =
+              voiceFast &&
+              !voiceClockReply &&
+              !temporary &&
+              chatId &&
+              request.headers.get("x-kova-assistant-message-id") &&
+              eligibleVoiceModel(voiceModelPolicy(runtimeEnv), {
+                provider: isKovaHostedModelId(model) ? "openai" : getAiProviderConfig().provider,
+                modelId: freeChatModel?.foundation ?? (HOSTED_MODEL_MAP[model] || model),
+              })
+                ? openingFromId(request.headers.get("x-kova-voice-opening"))
+                : null;
             let browserUrl: URL | undefined;
             if (explicitBrowser) {
               if (!auth?.emailVerified) {
@@ -1408,6 +1449,7 @@ export const Route = createFileRoute("/api/chat")({
               !scheduleRequest &&
               !explicitHostedTool &&
               !lockdownBlocksNetwork &&
+              !voiceClockReply &&
               (!customKova || customKova.allows("web")) &&
               lastText &&
               !hasImages &&
@@ -1430,7 +1472,11 @@ export const Route = createFileRoute("/api/chat")({
                     signal,
                     requestId,
                     researchMode: m.id,
-                    timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
+                    timeoutMs: explicitWebSearch
+                      ? 20_000
+                      : voiceFast
+                        ? Math.min(researchPlan.timeoutMs, VOICE_AUTO_RESEARCH_TIMEOUT_MS)
+                        : researchPlan.timeoutMs,
                   });
                 };
                 const result = explicitWebSearch
@@ -1440,7 +1486,10 @@ export const Route = createFileRoute("/api/chat")({
                     })
                   : await preflight.run("web_search", search, {
                       required: false,
-                      timeoutMs: researchPlan.timeoutMs,
+                      // Optional research must not hold a spoken answer for long.
+                      timeoutMs: voiceFast
+                        ? Math.min(researchPlan.timeoutMs, VOICE_AUTO_RESEARCH_TIMEOUT_MS)
+                        : researchPlan.timeoutMs,
                     });
                 if (explicitWebSearch && result?.status !== "ok")
                   return Response.json(
@@ -1796,6 +1845,7 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\n--- Conversation goal set by the user ---\n${goal}\n--- End goal ---\nWork toward this goal in each reply. When it looks complete, say so plainly and suggest what is left, if anything.`
                       : "") +
                     voiceStyle +
+                    (voiceOpening ? openingInstruction(voiceOpening) : "") +
                     memoryBlock +
                     (conversationSummary?.block ?? "") +
                     projectBlock +
@@ -1877,7 +1927,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply
                 ? ((await preflight.run(
                     "connector_tools",
                     () => getGoogleToolContext(auth.userId),
@@ -1893,7 +1945,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply
                 ? ((await preflight.run(
                     "other_connector_tools",
                     () => getConnectedToolContext(auth.userId),
@@ -2911,6 +2965,11 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
+              } else if (voiceClockReply) {
+                // Server-owned fixed reply: no provider call, no provider cost.
+                upstream = new Response(fixedReplySse(voiceClockReply), {
+                  headers: { "Content-Type": "text/event-stream" },
+                });
               } else {
                 providerCalls += 1;
                 upstream = await chatCompletions(
@@ -3270,6 +3329,7 @@ export const Route = createFileRoute("/api/chat")({
                       signal: AbortSignal.any([request.signal, voiceRelayCancellation.signal]),
                       policy: voicePolicy,
                       identity: voiceIdentity,
+                      opening: voiceOpening,
                       emit(frame) {
                         usageBuffer += frame;
                         controller.enqueue(enc.encode(frame));

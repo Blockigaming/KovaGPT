@@ -532,10 +532,15 @@ export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, o
 
 export { completedChatReply } from "./response-followups.mjs";
 
-export function chatRequestHeaders(requestId, messageId) {
+export function chatRequestHeaders(requestId, messageId, voiceRequest) {
   return {
     "Content-Type": "application/json",
     "Idempotency-Key": requestId,
     "X-Kova-Assistant-Message-Id": messageId,
+    // A recorded opening the live voice answer starts with (validated server-side).
+    ...(typeof voiceRequest?.openingId === "string" &&
+    /^starter-\d{2}$/u.test(voiceRequest.openingId)
+      ? { "X-Kova-Voice-Opening": voiceRequest.openingId }
+      : {}),
   };
 }

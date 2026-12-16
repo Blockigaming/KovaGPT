@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  continueOpening,
+  createOpeningLearner,
+  openingFromId,
+  openingInstruction,
+  pickFresh,
+  planVoiceOpening,
+} from "../../src/lib/voice/opening-plan.mjs";
+import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
+import { relayEligibleVoiceChat } from "../../src/lib/voice/chat-model-receipt.server.mjs";
+
+const byId = (id) => RESPONSE_STARTERS.find((entry) => entry.id === id);
+
+test("simple questions are answered directly with no filler", () => {
+  for (const q of ["What time is it?", "hi", "Thanks!", "what's 12 times 4", "why?", "okay cool"])
+    assert.equal(planVoiceOpening(q).kind, "direct", q);
+});
+
+test("searches, app work and long tasks never get a recorded opening", () => {
+  assert.equal(planVoiceOpening("What's the weather today?").kind, "search");
+  assert.equal(planVoiceOpening("Who won the game last night?").kind, "search");
+  assert.equal(planVoiceOpening("What's on my calendar tomorrow?").kind, "wait");
+  assert.equal(planVoiceOpening("Write me a poem about the ocean").kind, "wait");
+});
+
+test("explanations get openings that fit the question", () => {
+  const why = planVoiceOpening("Why is the sky blue?");
+  assert.equal(why.kind, "starter");
+  assert.ok(why.starters.some((entry) => entry.text === "Here's why:"));
+  const how = planVoiceOpening("How does a refrigerator work?");
+  assert.ok(how.starters.some((entry) => entry.text === "Here's how it works:"));
+  const compare = planVoiceOpening("What's the difference between a virus and bacteria?");
+  assert.ok(compare.starters.some((entry) => entry.text === "The difference is"));
+  for (const q of [
+    "Explain photosynthesis to me",
+    "How do I tie a tie?",
+    "Should I learn Python first?",
+  ]) {
+    const plan = planVoiceOpening(q);
+    assert.equal(plan.kind, "starter", q);
+    assert.ok(plan.starters.length >= 3, q);
+    for (const entry of plan.starters) assert.doesNotMatch(entry.text, /according to/iu);
+  }
+});
+
+test("openings are random and avoid ones heard recently", () => {
+  const candidates = RESPONSE_STARTERS.slice(0, 5);
+  const recent = candidates.slice(0, 4).map((entry) => entry.id);
+  assert.equal(pickFresh(candidates, recent, () => 0).id, candidates[4].id);
+  // Everything heard: only the last three are excluded.
+  const all = candidates.map((entry) => entry.id);
+  assert.equal(pickFresh(candidates, all, () => 0).id, candidates[0].id);
+  assert.equal(pickFresh([candidates[0]], [candidates[0].id]), null);
+  const seen = new Set();
+  for (let i = 0; i < 5; i++) seen.add(pickFresh(candidates, [], () => i / 5).id);
+  assert.equal(seen.size, 5);
+});
+
+test("the server accepts only known openings and tells the model to continue them", () => {
+  assert.equal(openingFromId("starter-01"), byId("starter-01"));
+  assert.equal(openingFromId("starter-99"), null);
+  assert.equal(openingFromId("__proto__"), null);
+  assert.match(openingInstruction(byId("starter-01")), /"So, basically,"/u);
+});
+
+test("the model's first words join the opening as one sentence", () => {
+  const basically = byId("starter-01");
+  assert.equal(continueOpening(basically, "Th"), null);
+  assert.equal(
+    continueOpening(basically, "The sky looks blue because"),
+    "the sky looks blue because",
+  );
+  assert.equal(continueOpening(basically, "So, basically, the sky is blue."), "the sky is blue.");
+  assert.equal(
+    continueOpening(basically, "Rayleigh scattering makes", false),
+    "Rayleigh scattering makes",
+  );
+  assert.equal(continueOpening(basically, "I think", true), "I think");
+  const why = byId("starter-18");
+  assert.equal(
+    continueOpening(why, "Because sunlight scatters off air.", true),
+    "Because sunlight scatters off air.",
+  );
+});
+
+test("the relayed reply starts with the opening and is signed as one answer", async () => {
+  const frames = [
+    { choices: [{ index: 0, delta: { role: "assistant", content: "" } }] },
+    { choices: [{ index: 0, delta: { content: "The sky " } }] },
+    {
+      choices: [
+        {
+          index: 0,
+          delta: { content: "scatters blue light more than red light, so we see blue." },
+        },
+      ],
+    },
+    { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+  ];
+  const body =
+    frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("") + "data: [DONE]\n\n";
+  const out = [];
+  await relayEligibleVoiceChat(new Response(body).body, {
+    emit: (frame) => out.push(frame),
+    policy: { valid: false },
+    identity: { ownerId: "o", chatId: "c", messageId: "m", provider: "openai", modelId: "gpt" },
+    opening: byId("starter-01"),
+  });
+  const text = out
+    .map((frame) => JSON.parse(frame.slice(6)).choices?.[0]?.delta)
+    .filter((delta) => typeof delta?.content === "string" && delta.kind === undefined)
+    .map((delta) => delta.content)
+    .join("");
+  assert.equal(
+    text,
+    "So, basically, the sky scatters blue light more than red light, so we see blue.",
+  );
+  assert.ok(out.some((frame) => frame.includes('"finish_reason":"stop"')));
+});
+
+test("the learner starts openings earlier only when recent turns prove it is seamless", () => {
+  let clock = 0;
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const learner = createOpeningLearner({ storage, now: () => clock });
+  assert.equal(learner.commitAt(900), "stream");
+  for (const leadMs of [500, 620, 580]) learner.record({ mode: "stream", leadMs });
+  assert.equal(learner.commitAt(900), "begin");
+  assert.equal(learner.commitAt(600), "stream");
+  learner.record({ mode: "stream", gapMs: 300 });
+  learner.record({ mode: "stream", gapMs: 250 });
+  learner.record({ mode: "stream", leadMs: 1500 });
+  assert.equal(learner.commitAt(900), "segment");
+  learner.record({ mode: "segment", gapMs: 400 });
+  learner.record({ mode: "segment", gapMs: 400 });
+  assert.equal(learner.enabled(), false);
+  // Memory survives a reload, and old samples expire.
+  const again = createOpeningLearner({ storage, now: () => clock });
+  assert.equal(again.enabled(), false);
+  clock += 31 * 60_000;
+  assert.equal(again.enabled(), true);
+  again.remember("jessica", "starter-01");
+  assert.deepEqual(createOpeningLearner({ storage }).recent("jessica"), ["starter-01"]);
+});

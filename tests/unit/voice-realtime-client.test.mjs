@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+
+const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+
+function load() {
+  const sockets = [];
+  let clock = 1000;
+  class FakeSocket {
+    static OPEN = 1;
+    constructor(url) {
+      this.url = new URL(url);
+      this.readyState = 1;
+      this.bufferedAmount = 0;
+      this.sent = [];
+      this.closed = false;
+      sockets.push(this);
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data));
+    }
+    close() {
+      this.closed = true;
+    }
+    emit(message) {
+      this.onmessage?.({ data: JSON.stringify(message) });
+    }
+  }
+  const nodes = [];
+  const context = {
+    exports: {},
+    URL,
+    URLSearchParams,
+    Promise,
+    Error,
+    Int16Array,
+    Uint8Array,
+    JSON,
+    Math,
+    String,
+    btoa,
+    setTimeout,
+    clearTimeout,
+    WebSocket: FakeSocket,
+    performance: { now: () => clock },
+    navigator: {
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getAudioTracks: () => [{ enabled: true, stop() {} }],
+          getTracks: () => [{ stop() {} }],
+        }),
+      },
+    },
+    AudioWorkletNode: class {
+      constructor() {
+        this.port = { close() {}, onmessage: null };
+        nodes.push(this);
+      }
+      connect(next) {
+        return next;
+      }
+    },
+    AudioContext: class {
+      constructor() {
+        this.sampleRate = 16000;
+        this.destination = {};
+        this.audioWorklet = { addModule: async () => undefined };
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+      createMediaStreamSource() {
+        return { connect: (next) => next };
+      }
+    },
+  };
+  vm.runInNewContext(source, context);
+  return {
+    listen: context.exports.listenForVoiceTurn,
+    sockets,
+    nodes,
+    tick: (ms) => (clock += ms),
+  };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const options = (extra = {}) => ({
+  signal: new AbortController().signal,
+  getToken: async () => "single-use",
+  onListening() {},
+  ...extra,
+});
+
+test("turns end by turn prediction and report when the user stopped talking", async () => {
+  const r = load();
+  const timings = [];
+  const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+  await settle();
+  const socket = r.sockets[0];
+  assert.equal(socket.url.searchParams.get("model_id"), "scribe_v3_live");
+  assert.equal(socket.url.searchParams.get("commit_strategy"), "turn_prediction");
+  const threshold = Number(socket.url.searchParams.get("end_of_turn_threshold"));
+  assert.ok(threshold >= 0.7 && threshold <= 0.95);
+  socket.emit({ message_type: "session_started" });
+  await settle();
+  const loud = new Int16Array(160).fill(8000);
+  r.nodes[0].port.onmessage({ data: loud.buffer });
+  r.tick(120);
+  socket.emit({ message_type: "eager_end_of_turn" });
+  socket.emit({ message_type: "keyterms_updated" });
+  socket.emit({ message_type: "committed_transcript", text: " What time is it? " });
+  assert.equal(await turn, "What time is it?");
+  assert.equal(timings[0].endpointing, "turn_prediction");
+  assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 120);
+});
+
+test("if turn prediction is refused before the session starts, silence endpointing takes over", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "invalid_request", error: "unsupported commit_strategy" });
+  await settle();
+  assert.equal(r.sockets.length, 2);
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "vad");
+  assert.equal(r.sockets[1].url.searchParams.get("model_id"), "scribe_v2_realtime");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hello" });
+  assert.equal(await turn, "Hello");
+  // Later turns go straight to the working mode.
+  const next = r.listen(options());
+  await settle();
+  assert.equal(r.sockets[2].url.searchParams.get("commit_strategy"), "vad");
+  r.sockets[2].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[2].emit({ message_type: "committed_transcript", text: "Again" });
+  assert.equal(await next, "Again");
+});
+
+test("a provider error after the session started ends the turn without retrying", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[0].emit({ message_type: "quota_exceeded", error: "quota" });
+  await assert.rejects(turn, /Live Voice paused/);
+  assert.equal(r.sockets.length, 1);
+});

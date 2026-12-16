@@ -15,14 +15,31 @@ export function createAcknowledgmentPolicy(options?: { delays?: Record<AckKind, 
   reason(kind: "search" | "reasoning"): void;
   realSpeechStarted(): void;
   due(): AckKind | null;
+  suppress(): void;
 };
-export function createAckCache(options?: { fetchImpl?: typeof fetch; useManifest?: boolean }): {
+export function createAckCache(options?: {
+  fetchImpl?: typeof fetch;
+  useManifest?: boolean;
+  random?: () => number;
+}): {
   get(
     voiceId: string,
     kind: string,
   ): Promise<{ bytes: Uint8Array; durationMs: number; text: string } | null>;
-  getStarter(voiceId: string, entry: { id: string; text: string }): Promise<{
-    bytes: Uint8Array; durationMs: number; text: string; modelId: string; voiceFingerprint: string;
+  hasStarter(voiceId: string, entry: { id: string; text: string }): boolean;
+  getStarter(
+    voiceId: string,
+    entry: { id: string; text: string },
+  ): Promise<{
+    bytes: Uint8Array;
+    durationMs: number;
+    text: string;
+    modelId: string;
+    voiceFingerprint: string;
   } | null>;
   warm(voiceId: string): Promise<unknown>;
+  prefetchStarters(
+    voiceId: string,
+    entries: readonly { id: string; text: string }[],
+  ): Promise<void>;
 };

@@ -9,9 +9,11 @@ export function createStreamingVoicePlayback(options: {
     onPlaying: () => void;
     onEnded: () => void;
     onError: () => void;
+    onJoin?: (gapMs: number) => void;
   }) => {
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;
+    writeStarter?(bytes: Uint8Array): Promise<void>;
     writeJoined?(prefix: Uint8Array, continuation: Uint8Array): Promise<void>;
     segmentEnd?(): Promise<void>;
     end(): Promise<void>;
@@ -29,10 +31,26 @@ export function createStreamingVoicePlayback(options: {
   onState?: (state: "loading" | "playing" | "idle" | "error", code?: string) => void;
   onEnded?: () => void;
   onAcknowledgment?: (text: string) => void;
+  /** How a recorded opening went: time to its continuation, or the join gap. */
+  onOpening?: (result: {
+    mode: "begin" | "stream" | "segment";
+    leadMs?: number;
+    gapMs?: number;
+  }) => void;
   onLevel?: (level: number) => void;
 }): {
   begin(): void;
   delay(kind: "search" | "reasoning"): void;
+  plan(plan: {
+    kind: "direct" | "search" | "starter" | "wait";
+    opening?: {
+      entry: { id: string; text: string };
+      clip: Promise<unknown> | unknown;
+      commitAt?:
+        "begin" | "stream" | "segment" | ((durationMs: number) => "begin" | "stream" | "segment");
+    } | null;
+  }): void;
+  answerText(text: string): void;
   segment(segment: VoiceSegmentEvent): void;
   finishAcknowledgment(): Promise<void>;
   finish(): boolean;

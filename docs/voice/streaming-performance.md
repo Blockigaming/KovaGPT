@@ -24,7 +24,7 @@ the existing `live-reply` path are unchanged and remain the fallback.
 | Moderation / output authorization     | Only text relayed from the authenticated, already-moderated chat stream is signed. The speech route never accepts unsigned text in this mode.                                                                                                                                                                                                                                                             |
 | Usage accounting                      | Plan daily voice quota (`enforceQuota(..., "voice", ...)`) and the three paid-provider rate buckets are charged **once per reply**, even when segments arrive in parallel (per-turn admission ledger). A different reply is a new charge. A denied reply stays denied.                                                                                                                                    |
 | Abuse limits                          | Max 48 segments, 1000 characters per segment, 4000 per reply; replaying a segment index is 409; ledger is bounded and expires after 10 minutes.                                                                                                                                                                                                                                                           |
-| Model and effort                      | Nothing in this path chooses or lowers the chat model or reasoning effort. Client hints (`search`, `reasoning`) only select which acknowledgment may play.                                                                                                                                                                                                                                                |
+| Model and effort                      | The selected model is never changed. A live spoken turn uses that model's Lite (instant) effort so the first words arrive in a conversational window; typed chat and saved Read aloud are unchanged. Client hints (`search`, `reasoning`) only select which acknowledgment may play.                                                                                                                      |
 | Plan entitlements and voice selection | Free: five voices; Plus: fifteen; Pro: all verified ElevenLabs-provided voices. Personal voices are permanently excluded.                                                                                                                                                                                                                                                                                 |
 
 Multi-replica note: the ledger is per instance. A reply whose segments hit two replicas can be charged
@@ -84,16 +84,19 @@ Policy (`acknowledgments.mjs`):
 - Search/tool or reasoning delay: clip due after 1200 ms from transcript commitment.
 - Unknown reason: 1500 ms. When the first signed segment is already synthesizing, delay feedback
   until 2200 ms so a normal reply has a chance to arrive first.
-- At most one per turn, including greetings when they are slow. An acknowledgment that has started
+- At most one per turn, and never for a direct answer (greetings, the time or date, arithmetic,
+  very short questions). An acknowledgment that has started
   plays naturally to completion before generated speech, including the whole-reply fallback.
   Both audio paths retain ordered playback. User-initiated interruption still stops playback.
   Chat request ownership remains valid while acknowledgment or reply audio plays.
 
 ## Experience
 
-Realtime Scribe VAD uses an explicit 0.55-second silence threshold instead of the provider's
-1.5-second documented default. This reduces the configured endpointing wait by 0.95 seconds;
-physical-device testing must check that normal pauses are not cut short. The first complete spoken
+Realtime Scribe ends a turn with Scribe v3 Live turn prediction (`commit_strategy=turn_prediction`,
+`end_of_turn_threshold=0.8`, 1.2 s silence fallback for mid-sentence pauses), so a finished question
+commits from what was said rather than after a fixed pause. If the provider refuses turn prediction
+before the session starts, the page switches once to Scribe v2 silence endpointing at 0.45 s.
+Physical-device testing must check that normal pauses are not cut short. The first complete spoken
 sentence can be emitted at three characters rather than twenty, while the minimum opening-clause
 length remains twenty. Static acknowledgment warmup runs alongside microphone startup, not on the
 reply's critical path. These are configuration/implementation changes, not measured live latency.
@@ -132,3 +135,63 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
 - `firstSubstantive` after an acknowledgment is estimated from the clip length.
 
 A verified response starter is an exact prefix of the signed first segment, not a waiting phrase. The joined MP3s are fully buffered and decoded on the same Web Audio timeline before playback. The cached starter must match the server-selected voice fingerprint and live streaming model; otherwise the original segment is synthesized intact. The text, authorization, admission and saved reply remain unchanged. Real audio listening is a separate release requirement.
+
+## Sub-half-second path
+
+Goal: under 500 ms from the end of the user's speech to the first audible words of the answer
+(`firstSubstantive`), with no filler on simple questions and no repeated clips.
+
+Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
+
+| Kind      | Examples                                                    | What plays first                                                               |
+| --------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `direct`  | greetings, "what time is it", arithmetic, very short asks   | The answer itself. No waiting clip, even if it is slow.                        |
+| `starter` | explanations, why/how, comparisons, advice, yes/no + reason | A recorded opening that fits the question, joined to the streamed answer.      |
+| `search`  | questions the auto-search policy would research             | The answer; a search clip only if a search really runs and the answer is late. |
+| `wait`    | connector work (mail, calendar, files), long writing tasks  | A random, fitting waiting clip if the answer is late.                          |
+
+Server side (`/api/chat`, voice turns only):
+
+- The user's own current time or date is answered from the server clock in the browser-reported time
+  zone (`fast-path.mjs`), with no model call, search or reasoning.
+- Connector tool planning runs only when the request needs a connector (`voiceNeedsConnectorTools`).
+- Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
+  its normal limit.
+- Lite effort of the selected model (see the table above).
+
+### Recorded openings joined to the live answer
+
+For a `starter` turn the browser picks one of the 50 recorded openings for the voice (only ones whose
+verified recording is in the manifest), never one heard in the last 15 turns, and sends its id as
+`X-Kova-Voice-Opening`. The chat route honors it only for a reply that is relayed as signed voice
+segments: it emits the opening as the first answer text, tells the model the reply already began with
+those exact words, and tidies the model's first words (`continueOpening`) so nothing is repeated. The
+stored, displayed and spoken reply is one continuous answer that starts with the opening.
+
+The browser starts the recording at one of three points (`commitAt`):
+
+- `begin`: immediately at end of speech, only when the last three turns show the rest of the sentence
+  arrived before the recording finished.
+- `stream`: when the first answer text confirms the opening (the default).
+- `segment`: when the first sentence's speech request is answered (used after rough joins).
+
+The first sentence's remainder is synthesized with the opening as `previous_text`, streamed as 24 kHz
+PCM, and scheduled on the same Web Audio timeline. The recording's trailing silence and the
+continuation's leading silence are trimmed to 20 ms each. The gap between them is measured on every
+join (`openingGap`); when two of the last four joins left more than 100 ms of silence, the device
+falls back to later commit points and finally to waiting clips until joins are smooth again. If the
+answer does not start with the planned opening and nothing has played yet, the opening is dropped and
+the answer plays as normal.
+
+### Waiting clips
+
+Clips are picked at random from the recordings that fit the reason, excluding the last eight heard for
+that voice (fewer when a voice has few recordings). If every fitting clip was heard recently, no clip
+plays rather than repeating one.
+
+### Measuring
+
+`window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
+"wait")` reports one question type. Additional per-turn stages: `endpoint` (last speech to commit),
+`firstSegment`, `firstAudioBytes`, `opening`, `continuation` and `openingGap`. The chat route logs
+`[chat] preflight stage` durations, which show where server time goes before the model starts.

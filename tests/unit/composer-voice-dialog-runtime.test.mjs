@@ -6,10 +6,13 @@ import {
   predictedDelay,
 } from "../../src/lib/voice/streaming-playback.mjs";
 import { createVoiceLatencyTracker } from "../../src/lib/voice/voice-latency.mjs";
+import * as openingPlan from "../../src/lib/voice/opening-plan.mjs";
+import * as responseStarters from "../../src/lib/voice/response-starters.mjs";
 import {
   createWebAudioSegmentSink,
   primeVoiceAudio,
   supportsStreamingMp3,
+  supportsWebAudio,
 } from "../../src/lib/voice/webaudio-sink.mjs";
 import * as voicePcm from "../../src/lib/voice-pcm.mjs";
 import assert from "node:assert/strict";
@@ -332,6 +335,8 @@ function fixture(initial = {}, options = {}) {
       predictedDelay,
     },
     "@/lib/voice/voice-latency.mjs": { createVoiceLatencyTracker },
+    "@/lib/voice/opening-plan.mjs": openingPlan,
+    "@/lib/voice/response-starters.mjs": responseStarters,
     "@/lib/voice/webaudio-sink.mjs": {
       createWebAudioSegmentSink: options.webAudioOutput
         ? (sinkOptions) => {
@@ -342,6 +347,11 @@ function fixture(initial = {}, options = {}) {
           }
         : createWebAudioSegmentSink,
       primeVoiceAudio,
+      supportsWebAudio: options.webAudioOutput
+        ? () => true
+        : options.streamingPlayback
+          ? () => false
+          : supportsWebAudio,
       supportsStreamingMp3: options.webAudioOutput
         ? () => false
         : options.streamingPlayback
@@ -2047,7 +2057,74 @@ test("canceling inline dictation rejects late microphone access and stops all ac
   f.unmount();
 });
 
-test("a slow greeting can play an acknowledgment and signed reply while its own chat stream is active", async () => {
+test("a slow long task can play an acknowledgment and signed reply while its own chat stream is active", async () => {
+  let fireAck;
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn({ onListening }) {
+        onListening();
+        return "Write me a detailed study plan for my history quiz on the American Revolution.";
+      },
+      streamingPlayback: (opts) =>
+        createStreamingVoicePlayback({
+          ...opts,
+          ackCache: {
+            async get() {
+              return { bytes: new Uint8Array([1, 2, 3]), durationMs: 200 };
+            },
+          },
+          setTimer(fn) {
+            fireAck = fn;
+            return 1;
+          },
+          clearTimer() {},
+        }),
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    assert.equal(f.voiceSubmissions.length, 1);
+    const submission = f.voiceSubmissions[0];
+    assert.equal(submission.realtime, true);
+    assert.equal(
+      submission.value,
+      "Write me a detailed study plan for my history quiz on the American Revolution.",
+    );
+    await f.update({ isStreaming: true });
+    fireAck();
+    await f.flush();
+    const sink = f.playbackSinks[0];
+    assert.equal(sink.writes.length, 1, "slow long tasks may receive feedback");
+    assert.equal(submission.signal.aborted, false);
+    submission.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is a five day plan.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    assert.equal(speech.url, "/api/speech");
+    assert.equal(JSON.parse(speech.init.body).mode, "live-segment");
+    speech.resolve(
+      new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    assert.equal(sink.writes.length, 2, "substantive speech starts before chat completes");
+    submission.resolve(savedVoiceReply({ content: "Here is a five day plan." }));
+    await f.flush();
+    assert.equal(sink.ended, 1, "speaking does not invalidate the owned chat request");
+    assert.equal(submission.signal.aborted, false);
+    assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
+    await f.update({ isStreaming: false });
+  } finally {
+    f.unmount();
+  }
+});
+
+test("a greeting gets the answer itself with no waiting clip", async () => {
   let fireAck;
   const f = fixture(
     { mode: "voice", autoStartVoice: true },
@@ -2074,16 +2151,11 @@ test("a slow greeting can play an acknowledgment and signed reply while its own 
   );
   try {
     await f.ready({ ...configured, realtime: true });
-    assert.equal(f.voiceSubmissions.length, 1);
     const submission = f.voiceSubmissions[0];
-    assert.equal(submission.realtime, true);
-    assert.equal(submission.value, "Hello?");
     await f.update({ isStreaming: true });
-    fireAck();
+    fireAck?.();
     await f.flush();
-    const sink = f.playbackSinks[0];
-    assert.equal(sink.writes.length, 1, "slow greetings may receive feedback");
-    assert.equal(submission.signal.aborted, false);
+    assert.equal(f.playbackSinks[0]?.writes.length ?? 0, 0, "no filler before a simple answer");
     submission.events.onStream({
       kind: "voice_segment",
       chatId: "chat-a",
@@ -2093,18 +2165,14 @@ test("a slow greeting can play an acknowledgment and signed reply while its own 
       receipt: "a".repeat(20) + "." + "b".repeat(43),
     });
     const speech = await waitForRequest(f, 2);
-    assert.equal(speech.url, "/api/speech");
     assert.equal(JSON.parse(speech.init.body).mode, "live-segment");
     speech.resolve(
       new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "audio/mpeg" } }),
     );
     await f.flush();
-    assert.equal(sink.writes.length, 2, "substantive speech starts before chat completes");
+    assert.equal(f.playbackSinks[0].writes.length, 1, "the first sound is the answer");
     submission.resolve(savedVoiceReply({ content: "Hi, how can I help you today?" }));
     await f.flush();
-    assert.equal(sink.ended, 1, "speaking does not invalidate the owned chat request");
-    assert.equal(submission.signal.aborted, false);
-    assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
     await f.update({ isStreaming: false });
   } finally {
     f.unmount();

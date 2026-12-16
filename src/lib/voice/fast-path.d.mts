@@ -1,0 +1,8 @@
+export function classifyClockQuestion(text: unknown): "time" | "date" | null;
+export function voiceClockAnswer(
+  text: unknown,
+  options?: { timeZone?: unknown; now?: Date },
+): string | null;
+export function fixedReplySse(content: string): string;
+export function voiceNeedsConnectorTools(text: unknown): boolean;
+export const VOICE_AUTO_RESEARCH_TIMEOUT_MS: number;

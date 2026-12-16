@@ -132,6 +132,10 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
     realSpeechStarted() {
       settled = true;
     },
+    /** A simple question is answered directly: no waiting clip this turn. */
+    suppress() {
+      settled = true;
+    },
     /** Delay expired with nothing audible. Returns the kind once, else null. */
     due() {
       if (settled) return null;
@@ -142,9 +146,15 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
 }
 
 /** In-memory cache of the static clips; a missing clip is remembered and skipped. */
-export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) {
+export function createAckCache({
+  fetchImpl = fetch,
+  useManifest = false,
+  random = Math.random,
+} = {}) {
   const clips = new Map();
-  const cursors = new Map();
+  // Recently heard clip ids per voice. A clip is not heard again until several
+  // others have played; with too few recordings the clip is skipped, not repeated.
+  const served = new Map();
   const inventories = new Map();
   const requests = new Map();
   let legacyRequest;
@@ -235,36 +245,71 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
       );
     return clips.get(url);
   };
+  const starterMeta = (voiceId, entry) => {
+    const meta = inventories.get(voiceId)?.[entry?.id];
+    return meta?.provider === "elevenlabs" &&
+      meta.text === entry.text &&
+      ["eleven_flash_v2_5", "eleven_v4_turbo"].includes(meta.modelId) &&
+      /^[a-f0-9]{64}$/u.test(meta.sha256 ?? "") &&
+      /^[a-f0-9]{64}$/u.test(meta.voiceFingerprint ?? "") &&
+      Number.isSafeInteger(meta.bytes) &&
+      meta.bytes > 0 &&
+      meta.bytes <= 256 * 1024 &&
+      Number.isSafeInteger(meta.durationMs) &&
+      meta.durationMs >= 200 &&
+      meta.durationMs <= 5000
+      ? meta
+      : null;
+  };
   return {
+    /** True when this voice's verified recording of the opening is known to exist. */
+    hasStarter(voiceId, entry) {
+      return Boolean(
+        useManifest &&
+        RESPONSE_STARTERS.some(
+          (candidate) => candidate.id === entry?.id && candidate.text === entry.text,
+        ) &&
+        starterMeta(voiceId, entry),
+      );
+    },
     async getStarter(voiceId, entry) {
       if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return null;
-      if (!RESPONSE_STARTERS.some((candidate) => candidate.id === entry?.id && candidate.text === entry.text))
+      if (
+        !RESPONSE_STARTERS.some(
+          (candidate) => candidate.id === entry?.id && candidate.text === entry.text,
+        )
+      )
         return null;
       await discover(voiceId);
-      const meta = inventories.get(voiceId)?.[entry.id];
-      if (
-        meta?.provider !== "elevenlabs" ||
-        meta.text !== entry.text ||
-        !["eleven_flash_v2_5", "eleven_v4_turbo"].includes(meta.modelId) ||
-        !/^[a-f0-9]{64}$/u.test(meta.sha256 ?? "") ||
-        !/^[a-f0-9]{64}$/u.test(meta.voiceFingerprint ?? "") ||
-        !Number.isSafeInteger(meta.bytes) ||
-        meta.bytes <= 0 || meta.bytes > 256 * 1024 ||
-        !Number.isSafeInteger(meta.durationMs) || meta.durationMs < 200 || meta.durationMs > 5000
-      ) return null;
+      const meta = starterMeta(voiceId, entry);
+      if (!meta) return null;
       const url = "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
       if (!clips.has(url)) {
-        clips.set(url, (async () => {
-          const response = await fetchImpl(url, { credentials: "same-origin" });
-          if (!response.ok || response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg")
-            return null;
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          if (bytes.byteLength !== meta.bytes) return null;
-          const digest = await crypto.subtle.digest("SHA-256", bytes);
-          const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-          if (hash !== meta.sha256) return null;
-          return { bytes, durationMs: meta.durationMs, text: entry.text, modelId: meta.modelId, voiceFingerprint: meta.voiceFingerprint };
-        })().catch(() => null));
+        clips.set(
+          url,
+          (async () => {
+            const response = await fetchImpl(url, { credentials: "same-origin" });
+            if (
+              !response.ok ||
+              response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg"
+            )
+              return null;
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (bytes.byteLength !== meta.bytes) return null;
+            const digest = await crypto.subtle.digest("SHA-256", bytes);
+            const hash = [...new Uint8Array(digest)]
+              .map((byte) => byte.toString(16).padStart(2, "0"))
+              .join("");
+            if (hash !== meta.sha256) return null;
+            return {
+              bytes,
+              durationMs: meta.durationMs,
+              text: entry.text,
+              modelId: meta.modelId,
+              voiceFingerprint: meta.voiceFingerprint,
+            };
+          })().catch(() => null),
+        );
       }
       return clips.get(url);
     },
@@ -274,12 +319,32 @@ export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) 
       // Before it resolves, play the original rather than guessing asset URLs.
       void discover(voiceId);
       const variants = available(voiceId, kind);
-      const key = voiceId + ":" + kind;
-      const start = (cursors.get(key) ?? 0) % variants.length;
-      const variant = variants[start];
-      cursors.set(key, (start + 1) % variants.length);
-      const clip = await load(voiceId, kind, variant);
-      return clip ?? (variant === 0 ? null : await load(voiceId, kind, 0));
+      const recent = served.get(voiceId) ?? [];
+      const window = Math.min(8, Math.max(3, variants.length - 1));
+      const heard = new Set(recent.slice(-window));
+      const pool = variants.filter((index) => !heard.has(ACK_VARIANTS[kind][index].id));
+      // Random order among fresh clips; at most two downloads on the delay path.
+      const tries = [];
+      while (pool.length && tries.length < 2) {
+        const at = Math.min(pool.length - 1, Math.floor(random() * pool.length));
+        tries.push(pool.splice(at, 1)[0]);
+      }
+      if (!tries.includes(0) && !heard.has(ACK_VARIANTS[kind][0].id)) tries.push(0);
+      for (const variant of tries) {
+        const clip = await load(voiceId, kind, variant);
+        if (!clip) continue;
+        served.set(voiceId, [...recent, ACK_VARIANTS[kind][variant].id].slice(-12));
+        return clip;
+      }
+      return null;
+    },
+    /** Download the given recorded openings in the background, two at a time. */
+    async prefetchStarters(voiceId, entries) {
+      const queue = [...entries];
+      const worker = async () => {
+        while (queue.length) await this.getStarter(voiceId, queue.shift()).catch(() => null);
+      };
+      await Promise.all([worker(), worker()]);
     },
     /** Warm the three original clips and discover recorded alternatives in parallel. */
     warm: (voiceId) =>

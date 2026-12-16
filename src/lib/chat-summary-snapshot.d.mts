@@ -126,5 +126,5 @@ export { completedChatReply } from "./response-followups.mjs";
 export function chatRequestHeaders(
   requestId: string,
   messageId: string,
-  voiceRequest?: { signal: AbortSignal },
+  voiceRequest?: { signal: AbortSignal; openingId?: string },
 ): Record<string, string>;

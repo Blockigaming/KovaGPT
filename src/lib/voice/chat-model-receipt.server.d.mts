@@ -12,5 +12,7 @@ export function relayEligibleVoiceChat(
       provider: string;
       modelId: string;
     };
+    /** A prerecorded opening the spoken answer starts with. */
+    opening?: { id: string; text: string } | null;
   },
 ): Promise<string | null>;

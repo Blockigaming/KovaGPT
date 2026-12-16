@@ -263,15 +263,17 @@ export function createSpeechHandler({
         throw fail("speech_model_not_eligible", 403);
       // A starter is only a rendering choice for an already authorized exact
       // first segment. A missing/stale cache or model/voice mismatch keeps
-      // the complete original text on the provider path.
-      const opening = liveSegment && input.segmentIndex === 0 && !pcm
-        ? matchResponseStarter(text)
-        : null;
+      // the complete original text on the provider path. The continuation can
+      // stream as PCM, so the browser plays the recorded opening while the rest
+      // of the sentence is still being synthesized.
+      const opening = liveSegment && input.segmentIndex === 0 ? matchResponseStarter(text) : null;
       const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
-      const selectedStarter = opening &&
+      const selectedStarter =
+        opening &&
         request.headers.get("X-Kova-Voice-Starter") ===
           [opening.entry.id, modelId, fingerprint].join(":")
-        ? opening : null;
+          ? opening
+          : null;
       const providerText = selectedStarter?.remainder ?? text;
       const policy = modelPolicy?.();
       // Older saved replies predate model receipts. Ownership, exact saved text,
@@ -413,7 +415,9 @@ export function createSpeechHandler({
               model_id: modelId,
               ...(selectedStarter
                 ? { previous_text: selectedStarter.entry.text }
-                : previousText ? { previous_text: previousText } : {}),
+                : previousText
+                  ? { previous_text: previousText }
+                  : {}),
             }),
           },
         ),

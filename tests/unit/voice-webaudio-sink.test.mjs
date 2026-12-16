@@ -226,7 +226,9 @@ test("starter join removes bounded interior padding without a scheduling gap", a
   const { joinVoiceOpening } = await load();
   const rate = 1000;
   const buffer = (samples) => ({
-    sampleRate: rate, length: samples.length, numberOfChannels: 1,
+    sampleRate: rate,
+    length: samples.length,
+    numberOfChannels: 1,
     getChannelData: () => samples,
   });
   const context = { createBuffer: (_channels, length) => buffer(new Float32Array(length)) };
@@ -236,5 +238,71 @@ test("starter join removes bounded interior padding without a scheduling gap", a
   tail.fill(0.2, 100);
   const joined = joinVoiceOpening(context, buffer(head), buffer(tail));
   assert.equal(joined.length, 640); // 300+20 ms on each side
-  assert.throws(() => joinVoiceOpening(context, buffer(new Float32Array(400)), buffer(tail)), /speech_playback_failed/);
+  assert.throws(
+    () => joinVoiceOpening(context, buffer(new Float32Array(400)), buffer(tail)),
+    /speech_playback_failed/,
+  );
+});
+
+test("a recorded opening is trimmed and the streamed answer follows with no audible gap", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log, sources } = installAudio();
+  // 1 s opening at 24 kHz: 600 ms of speech, then 400 ms of silence.
+  const rate = 24000;
+  const opening = new Float32Array(rate);
+  opening.fill(0.2, 0, rate * 0.6);
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    log.decoded.push(bytes.byteLength);
+    ok({
+      sampleRate: rate,
+      numberOfChannels: 1,
+      length: opening.length,
+      duration: 1,
+      getChannelData: () => opening,
+    });
+  };
+  const joins = [];
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink({ ...options, onJoin: (gap) => joins.push(gap) });
+  await sink.writeStarter(new Uint8Array([1, 2, 3]));
+  await settle();
+  assert.equal(e.playing, 1, "the opening is the first sound");
+  assert.equal(sources.length, 1);
+  // Trailing silence is cut to 20 ms after the last word.
+  assert.ok(Math.abs(sources[0].buffer.duration - 0.62) < 0.006);
+  // The continuation starts with 200 ms of silence, then speech.
+  const pcm = new Uint8Array(9600 + 3840);
+  const view = new DataView(pcm.buffer);
+  for (let i = 9600; i < pcm.byteLength; i += 2) view.setInt16(i, 8000, true);
+  await sink.writePcm(pcm.subarray(0, 4800));
+  await settle();
+  assert.equal(sources.length, 1, "leading silence is held, not played");
+  await sink.writePcm(pcm.subarray(4800));
+  await sink.segmentEnd();
+  await settle();
+  assert.equal(joins.length, 1);
+  assert.equal(joins[0], 0, "the answer is scheduled right where the opening ends");
+  assert.equal(log.started[1], log.started[0] + sources[0].buffer.duration);
+  // Only 20 ms of the 200 ms lead silence survives.
+  const played = sources.slice(1).reduce((sum, s) => sum + s.buffer.duration, 0);
+  assert.ok(Math.abs(played - (0.02 + 0.08)) < 0.002, `played ${played}`);
+});
+
+test("an opening with no real speech is refused so the turn can fall back", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log } = installAudio();
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    log.decoded.push(bytes.byteLength);
+    const silent = new Float32Array(24000);
+    ok({
+      sampleRate: 24000,
+      numberOfChannels: 1,
+      length: silent.length,
+      duration: 1,
+      getChannelData: () => silent,
+    });
+  };
+  const { options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  await assert.rejects(sink.writeStarter(new Uint8Array([1])), /speech_playback_failed/);
 });

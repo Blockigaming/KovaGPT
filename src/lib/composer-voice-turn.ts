@@ -23,6 +23,8 @@ export type VoiceSegmentEvent = {
 export type VoiceTurnEvents = {
   /** Bind spoken feedback to the exact assistant message, not to signed answer content. */
   onAcknowledgmentTarget?: (record: (text: string) => void) => void;
+  /** A recorded opening the spoken answer starts with, when one fits the question. */
+  openingId?: string;
   /** Every raw stream delta; validated and used by the lazily loaded voice module. */
   onStream?: (delta: Record<string, unknown> | undefined) => void;
 };

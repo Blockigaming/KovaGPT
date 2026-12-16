@@ -48,6 +48,7 @@ export function createWebAudioSegmentSink({
   onError,
   onLevel,
   onProgress,
+  onJoin,
 }) {
   const AudioContextClass = contextClass();
   if (!AudioContextClass) {
@@ -76,6 +77,13 @@ export function createWebAudioSegmentSink({
   let completed = false;
   let frame;
   const sources = new Set();
+  // After a recorded opening: drop the continuation's leading silence and report
+  // how long the listener would hear nothing between the two.
+  let openingEnd = null;
+  let leadTrim = false;
+  let leadBuffered = new Uint8Array(0);
+  const LEAD_MAX_BYTES = 14400; // 300 ms
+  const LEAD_PAD_BYTES = 960; // 20 ms kept before the first word
 
   const sample = () => {
     if (disposed) return;
@@ -145,6 +153,11 @@ export function createWebAudioSegmentSink({
     source.buffer = audio;
     source.connect(output);
     const startAt = Math.max(context.currentTime + 0.03, nextStart);
+    if (openingEnd !== null && !leadTrim) {
+      const gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000));
+      openingEnd = null;
+      onJoin?.(gapMs);
+    }
     nextStart = startAt + audio.duration;
     pending++;
     sources.add(source);
@@ -179,7 +192,64 @@ export function createWebAudioSegmentSink({
     });
   };
 
+  const pcmLoud = (bytes, offset) =>
+    Math.abs(new DataView(bytes.buffer, bytes.byteOffset + offset, 2).getInt16(0, true)) > 100;
+  const takeLead = (bytes) => {
+    // Hold the continuation's first bytes until speech begins (or 300 ms), then
+    // keep a 20 ms pad so the join sounds like one breath, not a cut.
+    const joined = new Uint8Array(leadBuffered.byteLength + bytes.byteLength);
+    joined.set(leadBuffered);
+    joined.set(bytes, leadBuffered.byteLength);
+    const even = joined.byteLength - (joined.byteLength % 2);
+    let onset = -1;
+    for (let i = 0; i < even; i += 2) {
+      if (pcmLoud(joined, i)) {
+        onset = i;
+        break;
+      }
+    }
+    if (onset < 0 && joined.byteLength < LEAD_MAX_BYTES) {
+      leadBuffered = joined;
+      return null;
+    }
+    leadTrim = false;
+    leadBuffered = new Uint8Array(0);
+    const from = onset < 0 ? 0 : Math.max(0, onset - LEAD_PAD_BYTES);
+    return joined.slice(from - (from % 2));
+  };
+
   return {
+    /**
+     * Schedule a recorded opening now; the next PCM written continues it. Its
+     * trailing silence is trimmed so the continuation follows without a gap.
+     */
+    async writeStarter(bytes) {
+      signal.throwIfAborted();
+      const head = await decode(bytes);
+      if (head.numberOfChannels !== 1 && head.numberOfChannels !== undefined)
+        throw new Error("speech_playback_failed");
+      const a = head.getChannelData(0);
+      const rate = head.sampleRate;
+      const block = Math.max(1, Math.round(rate * 0.005));
+      let end = a.length;
+      const quiet = (from, to) => {
+        let sum = 0;
+        for (let i = from; i < to; i++) sum += a[i] * a[i];
+        return Math.sqrt(sum / Math.max(1, to - from)) < 0.003;
+      };
+      while (end >= block && quiet(end - block, end)) end -= block;
+      if (end < rate * 0.08) throw new Error("speech_playback_failed");
+      end = Math.min(a.length, end + Math.round(rate * 0.02));
+      const trimmed = context.createBuffer(1, end, rate);
+      trimmed.getChannelData(0).set(a.subarray(0, end));
+      await decoding;
+      signal.throwIfAborted();
+      if (disposed || failed) throw new Error("speech_playback_failed");
+      await scheduleAudio(trimmed);
+      openingEnd = nextStart;
+      leadTrim = true;
+      leadBuffered = new Uint8Array(0);
+    },
     async writeJoined(prefix, continuation) {
       signal.throwIfAborted();
       // Decode both before scheduling a single source. This eliminates
@@ -197,6 +267,10 @@ export function createWebAudioSegmentSink({
     },
     async writePcm(bytes) {
       signal.throwIfAborted();
+      if (leadTrim) {
+        bytes = takeLead(bytes);
+        if (!bytes) return;
+      }
       const joined = new Uint8Array(pcmTail.byteLength + bytes.byteLength);
       joined.set(pcmTail);
       joined.set(bytes, pcmTail.byteLength);
@@ -212,6 +286,12 @@ export function createWebAudioSegmentSink({
     /** Finish either a compressed clip or the final short PCM block. */
     async segmentEnd() {
       signal.throwIfAborted();
+      if (leadTrim && leadBuffered.byteLength) {
+        const rest = leadBuffered;
+        leadTrim = false;
+        leadBuffered = new Uint8Array(0);
+        await this.writePcm(rest);
+      }
       if (pcmTail.byteLength) {
         if (pcmTail.byteLength % 2 !== 0) throw new Error("speech_invalid_pcm");
         enqueuePcm(pcmTail);
@@ -269,8 +349,14 @@ export function createWebAudioSegmentSink({
 // before any starter is audible, allowing the existing full-reply fallback.
 export function joinVoiceOpening(context, head, tail) {
   const rate = head.sampleRate;
-  if (!rate || tail.sampleRate !== rate || head.numberOfChannels !== 1 ||
-      tail.numberOfChannels !== 1 || !head.length || !tail.length)
+  if (
+    !rate ||
+    tail.sampleRate !== rate ||
+    head.numberOfChannels !== 1 ||
+    tail.numberOfChannels !== 1 ||
+    !head.length ||
+    !tail.length
+  )
     throw new Error("speech_playback_failed");
   const a = head.getChannelData(0);
   const b = tail.getChannelData(0);
@@ -285,8 +371,12 @@ export function joinVoiceOpening(context, head, tail) {
   while (end >= block && quiet(a, end - block, end)) end -= block;
   let start = 0;
   while (start + block <= b.length && quiet(b, start, start + block)) start += block;
-  if (end < rate * 0.08 || b.length - start < rate * 0.08 ||
-      a.length - end > rate * 0.25 || start > rate * 0.25)
+  if (
+    end < rate * 0.08 ||
+    b.length - start < rate * 0.08 ||
+    a.length - end > rate * 0.25 ||
+    start > rate * 0.25
+  )
     throw new Error("speech_playback_failed");
   const pad = Math.round(rate * 0.02);
   end = Math.min(a.length, end + pad);

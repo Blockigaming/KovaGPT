@@ -1,0 +1,231 @@
+// Decides, from the user's words alone, how a live spoken answer opens:
+//   direct  - simple question: speak the answer itself, no filler at all
+//   search  - research will run: a "let me check" clip only if it is really slow
+//   starter - a prerecorded opening ("So, basically,") the answer is built on,
+//             played the moment it is safe so speech starts while the rest streams
+//   wait    - longer work (drafting, apps): a waiting clip only on a real delay
+// The browser and the server use the same rules, so an opening the browser plays
+// is always the opening the model is told to continue.
+import { shouldAutoResearch } from "../ai/search-policy.mjs";
+import { classifyClockQuestion, voiceNeedsConnectorTools } from "./fast-path.mjs";
+import { RESPONSE_STARTERS } from "./response-starters.mjs";
+
+const BY_ID = new Map(RESPONSE_STARTERS.map((entry) => [entry.id, entry]));
+const ids = (...numbers) => numbers.map((n) => "starter-" + String(n).padStart(2, "0"));
+
+// Each question shape lists only openings that read naturally before its answer.
+// Attribution openings ("According to") are never prerecorded: a source must be real.
+const FITS = Object.freeze({
+  why: ids(18, 37, 1, 3, 4),
+  howWorks: ids(16, 15, 1, 2, 5, 4),
+  howTo: ids(22, 21, 20, 43, 49),
+  explain: ids(1, 2, 4, 5, 7, 15, 23, 24, 25, 12),
+  compare: ids(38, 8, 6, 1),
+  advice: ids(40, 39, 6, 47, 26),
+  yesNo: ids(6, 3, 26, 27, 23),
+  example: ids(41, 42, 13),
+  general: ids(6, 7, 8, 3, 2, 5, 23, 25),
+});
+
+const GREETING =
+  /^(?:hi|hello|hey|yo|sup|thanks|thank you|thx|ok(?:ay)?|cool|nice|great|yes|yeah|yep|no|nope|good (?:morning|afternoon|evening|night)|bye|goodbye|see you|stop|wait|continue|go on|never ?mind|got it|sure|what|huh|sorry)(?:\s+(?:kova(?:gpt)?|there|so much|you))*[!?.,\s]*$/iu;
+const ARITHMETIC =
+  /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
+const LONG_TASK =
+  /^(?:(?:can|could|would) you\s+|please\s+)?(?:write|draft|rewrite|summari[sz]e|translate|edit|proofread|format|brainstorm|compose|roleplay|imagine|pretend|create|draw|generate|code|implement|debug|make|plan|list)\b/iu;
+
+function normalize(text) {
+  return String(text ?? "")
+    .replace(/[’‘]/gu, "'")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function shape(q) {
+  const s = q
+    .toLowerCase()
+    .replace(/^(?:(?:hey|so|okay|ok|um+|uh+)[, ]+)?(?:kova(?:gpt)?[, ]+)?/u, "");
+  if (/\b(?:example|examples|for instance)\b/u.test(s)) return "example";
+  if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s)) return "why";
+  if (/\b(?:difference between|differ|compared? (?:to|with)|vs\.?|versus|better than)\b/u.test(s))
+    return "compare";
+  if (/^how (?:do|can|should) (?:i|you|we)\b|^how to\b|\bsteps? to\b/u.test(s)) return "howTo";
+  if (/^how (?:does|do|did|is|are|can)\b|\bhow (?:does|do) .* work\b/u.test(s)) return "howWorks";
+  if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
+    return "advice";
+  if (
+    /^(?:what|who|whats|what's|tell me about|explain|describe|define|what does|what do|meaning of)\b/u.test(
+      s,
+    )
+  )
+    return "explain";
+  if (/^(?:is|are|does|do|did|can|could|will|would|was|were|has|have)\b/u.test(s)) return "yesNo";
+  return "general";
+}
+
+/**
+ * Plan the opening of a spoken answer from the user's transcript.
+ * `webSearch` is the user's web-search preference when known (false = off).
+ */
+export function planVoiceOpening(text, { webSearch } = {}) {
+  const q = normalize(text);
+  if (!q) return { kind: "direct", starters: [] };
+  if (classifyClockQuestion(q) || GREETING.test(q) || ARITHMETIC.test(q))
+    return { kind: "direct", starters: [] };
+  const words = q.split(" ").length;
+  if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
+  if (shouldAutoResearch(q, webSearch)) return { kind: "search", starters: [] };
+  // Very short turns ("why?", "and then?") are answered directly and briefly.
+  if (words < 3) return { kind: "direct", starters: [] };
+  const fits = FITS[shape(q)];
+  return { kind: "starter", starters: fits.map((id) => BY_ID.get(id)).filter(Boolean) };
+}
+
+/** Random choice that avoids recently heard openings; repeats only when nothing else fits. */
+export function pickFresh(candidates, recent = [], random = Math.random) {
+  if (!candidates.length) return null;
+  const heard = new Set(recent);
+  let pool = candidates.filter((entry) => !heard.has(entry.id));
+  if (!pool.length) {
+    const lastFew = new Set(recent.slice(-3));
+    pool = candidates.filter((entry) => !lastFew.has(entry.id));
+  }
+  if (!pool.length) return null;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+}
+
+/** Server: a valid opening id from the request header, else null. */
+export function openingFromId(value) {
+  return typeof value === "string" && BY_ID.has(value) ? BY_ID.get(value) : null;
+}
+
+/** Server: the model continues an opening that is already being spoken. */
+export function openingInstruction(entry) {
+  return (
+    `\n\nThis spoken reply has already started with the exact words "${entry.text}". ` +
+    "Write only what comes next, continuing that same sentence naturally and grammatically so the two read as one answer. " +
+    "Do not repeat those opening words, do not start a new unrelated sentence first, and keep the answer accurate."
+  );
+}
+
+const LOWER_FIRST = new Set(
+  "the a an it its it's this that these those there they their you your we our he she his her when if in on at for to of most many some each every one both people what how why because since as by with yes no not just basically essentially generally usually often all any more less".split(
+    " ",
+  ),
+);
+const letters = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Server: tidy the first words the model writes after an opening. Drops a
+ * repeated opening and lowercases a common first word after a comma or a
+ * mid-sentence opening ("In short, the..."). Returns null while more text is
+ * needed to decide (call again with more, or with final=true).
+ */
+export function continueOpening(entry, head, final = false) {
+  const text = head.replace(/^\s+/u, "");
+  const need = entry.text.length + 2;
+  if (!final && (text.length < need || !/\s/u.test(text.slice(1)))) return null;
+  let rest = text;
+  const target = letters(entry.text);
+  let consumed = 0;
+  let index = 0;
+  while (index < rest.length && consumed < target.length) {
+    const ch = rest[index].toLowerCase();
+    if (/[\p{L}\p{N}]/u.test(ch)) {
+      if (ch !== target[consumed]) break;
+      consumed++;
+    }
+    index++;
+  }
+  if (consumed === target.length) rest = rest.slice(index).replace(/^[\s,:;.\-–—]+/u, "");
+  if (!entry.text.endsWith(":")) {
+    const first = /^([\p{L}']+)/u.exec(rest)?.[1];
+    if (first && first !== "I" && LOWER_FIRST.has(first.toLowerCase()))
+      rest = first.toLowerCase() + rest.slice(first.length);
+  }
+  return rest;
+}
+
+const SAMPLE_TTL_MS = 30 * 60_000;
+const SEAMLESS_GAP_MS = 100;
+
+/**
+ * Browser memory of how recorded openings went on this device: which ones were
+ * heard recently (so they are not repeated) and how long the streamed rest took.
+ * It only ever chooses a safer moment to start an opening, or stops using them
+ * when joins are not seamless, so the waiting clips take over instead.
+ */
+export function createOpeningLearner({
+  storage,
+  key = "kova.voice.openings.v1",
+  now = Date.now,
+} = {}) {
+  let loaded = null;
+  // Read lazily: nothing touches storage until a voice turn needs it.
+  const read = () => {
+    if (loaded) return loaded;
+    loaded = { recent: {}, samples: [] };
+    try {
+      const saved = JSON.parse(storage?.getItem(key) ?? "null");
+      if (saved && typeof saved === "object" && Array.isArray(saved.samples) && saved.recent)
+        loaded = { recent: saved.recent, samples: saved.samples.slice(-24) };
+    } catch {
+      // Unreadable memory only means starting fresh.
+    }
+    return loaded;
+  };
+  const save = () => {
+    const state = read();
+    try {
+      storage?.setItem(key, JSON.stringify(state));
+    } catch {
+      // Private browsing or a full quota: keep working from memory.
+    }
+  };
+  const live = () => read().samples.filter((sample) => now() - sample.at < SAMPLE_TTL_MS);
+  const rough = (mode) =>
+    live()
+      .filter((sample) => sample.mode === mode && Number.isFinite(sample.gapMs))
+      .slice(-4)
+      .filter((sample) => sample.gapMs > SEAMLESS_GAP_MS).length >= 2;
+  return {
+    recent(voiceId) {
+      const list = read().recent[voiceId];
+      return Array.isArray(list) ? list.slice() : [];
+    },
+    remember(voiceId, id) {
+      if (typeof voiceId !== "string" || typeof id !== "string") return;
+      read().recent[voiceId] = [...this.recent(voiceId), id].slice(-15);
+      save();
+    },
+    record({ mode, leadMs, gapMs }) {
+      if (!["begin", "stream", "segment"].includes(mode)) return;
+      const sample = { at: now(), mode };
+      if (Number.isFinite(leadMs)) sample.leadMs = Math.round(leadMs);
+      if (Number.isFinite(gapMs)) sample.gapMs = Math.round(gapMs);
+      const state = read();
+      state.samples = [...state.samples, sample].slice(-24);
+      save();
+    },
+    /** False once even the safest start keeps leaving audible gaps. */
+    enabled() {
+      return !rough("segment");
+    },
+    /** The earliest start that recent turns show will join without a gap. */
+    commitAt(durationMs) {
+      const leads = live()
+        .filter((sample) => Number.isFinite(sample.leadMs))
+        .slice(-3)
+        .map((sample) => sample.leadMs);
+      if (
+        leads.length === 3 &&
+        Number.isFinite(durationMs) &&
+        Math.max(...leads) + SEAMLESS_GAP_MS <= durationMs &&
+        !rough("begin")
+      )
+        return "begin";
+      if (!rough("stream")) return "stream";
+      return "segment";
+    },
+  };
+}

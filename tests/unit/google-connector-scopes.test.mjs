@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { voiceNeedsConnectorTools } from "../../src/lib/voice/fast-path.mjs";
 import ts from "typescript";
 import * as policy from "../../src/lib/google-account-policy.mjs";
 
@@ -174,6 +175,9 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
       hasAttachments: false,
       m: { id: "instant" },
       lastText: "Find my latest email",
+      voiceFast: false,
+      voiceClockReply: null,
+      voiceNeedsConnectorTools,
       ...input,
     });
   assert.equal(enabled({}), true);
@@ -198,6 +202,10 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     { scheduleRequest: "Remind me tomorrow" },
     { explicitBrowser: true },
     { customKova: { config: { apps: [] } } },
+    // A spoken turn plans connector tools only when it asks for connected data.
+    { voiceFast: true, lastText: "Why is the sky blue?" },
+    { voiceFast: true, voiceClockReply: "It's 9:12 PM.", lastText: "What time is it?" },
   ])
     assert.equal(enabled(input), false);
+  assert.equal(enabled({ voiceFast: true, lastText: "Find my latest email" }), true);
 });

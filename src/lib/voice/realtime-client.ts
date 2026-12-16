@@ -1,11 +1,42 @@
 const REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 
+// Turn prediction ends a turn from what was said, not only from silence, so a
+// finished question commits without waiting out a fixed pause. A mid-sentence
+// pause still has the silence fallback. If the provider rejects the newer
+// model, the page falls back to the previous silence-only endpointing.
+export const TURN_PREDICTION_PARAMS = Object.freeze({
+  model_id: "scribe_v3_live",
+  audio_format: "pcm_16000",
+  commit_strategy: "turn_prediction",
+  end_of_turn_threshold: "0.8",
+  vad_silence_threshold_secs: "1.2",
+});
+export const SILENCE_ENDPOINT_PARAMS = Object.freeze({
+  model_id: "scribe_v2_realtime",
+  audio_format: "pcm_16000",
+  commit_strategy: "vad",
+  vad_silence_threshold_secs: "0.45",
+});
+let turnPredictionUnavailable = false;
+// Local level above which the microphone is treated as the user talking. Used
+// only to time-stamp the end of speech for latency measurement.
+const SPEECH_LEVEL = 0.02;
+
+export type VoiceTurnTiming = {
+  /** performance.now() when the microphone last carried speech before the commit. */
+  lastSpeechAt: number | null;
+  /** performance.now() when the committed transcript arrived. */
+  committedAt: number;
+  endpointing: "turn_prediction" | "silence";
+};
+
 export async function listenForVoiceTurn({
   signal,
   getToken,
   onListening,
   onMicrophone,
   onLevel,
+  onCommitted,
   stream: existingStream,
 }: {
   signal: AbortSignal;
@@ -14,7 +45,67 @@ export async function listenForVoiceTurn({
   onListening: () => void;
   onMicrophone?: (stream: MediaStream) => void;
   onLevel?: (level: number) => void;
+  onCommitted?: (timing: VoiceTurnTiming) => void;
 }): Promise<string> {
+  if (turnPredictionUnavailable)
+    return listenOnce(SILENCE_ENDPOINT_PARAMS, {
+      signal,
+      getToken,
+      onListening,
+      onMicrophone,
+      onLevel,
+      onCommitted,
+      stream: existingStream,
+    });
+  try {
+    return await listenOnce(TURN_PREDICTION_PARAMS, {
+      signal,
+      getToken,
+      onListening,
+      onMicrophone,
+      onLevel,
+      onCommitted,
+      stream: existingStream,
+    });
+  } catch (error) {
+    // Only a refusal before the session started falls back; the microphone
+    // stream was not handed out, so a second attempt opens its own.
+    if (!(error instanceof TurnPredictionRejected) || signal.aborted) throw error;
+    turnPredictionUnavailable = true;
+    return listenOnce(SILENCE_ENDPOINT_PARAMS, {
+      signal,
+      getToken,
+      onListening,
+      onMicrophone,
+      onLevel,
+      onCommitted,
+    });
+  }
+}
+
+class TurnPredictionRejected extends Error {}
+
+async function listenOnce(
+  params: Readonly<Record<string, string>>,
+  {
+    signal,
+    getToken,
+    onListening,
+    onMicrophone,
+    onLevel,
+    onCommitted,
+    stream: existingStream,
+  }: {
+    signal: AbortSignal;
+    stream?: MediaStream;
+    getToken: () => Promise<string>;
+    onListening: () => void;
+    onMicrophone?: (stream: MediaStream) => void;
+    onLevel?: (level: number) => void;
+    onCommitted?: (timing: VoiceTurnTiming) => void;
+  },
+): Promise<string> {
+  const turnPrediction = params.commit_strategy === "turn_prediction";
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined")
     throw new Error("Live Voice needs a browser with microphone and Web Audio support.");
 
@@ -43,15 +134,9 @@ export async function listenForVoiceTurn({
     signal.throwIfAborted();
 
     const url = new URL(REALTIME_URL);
-    url.search = new URLSearchParams({
-      token,
-      model_id: "scribe_v2_realtime",
-      audio_format: "pcm_16000",
-      commit_strategy: "vad",
-      // Explicit endpointing instead of waiting for the provider's default
-      // silence interval. Retain provider VAD and committed transcripts.
-      vad_silence_threshold_secs: "0.55",
-    }).toString();
+    url.search = new URLSearchParams({ token, ...params }).toString();
+    let sessionStarted = false;
+    let lastSpeechAt: number | null = null;
 
     const connection = new WebSocket(url);
     socket = connection;
@@ -71,7 +156,13 @@ export async function listenForVoiceTurn({
       };
       const fail = (message: string) => {
         cleanup();
-        reject(new Error(message));
+        // A newer endpointing mode refused before any audio was captured can
+        // be retried with silence endpointing; the user has said nothing yet.
+        reject(
+          turnPrediction && !sessionStarted
+            ? new TurnPredictionRejected(message)
+            : new Error(message),
+        );
       };
       const connectDeadline = setTimeout(
         () => fail("Live Voice took too long to connect."),
@@ -81,7 +172,7 @@ export async function listenForVoiceTurn({
       connection.onerror = () => fail("Live Voice lost its connection. Tap Voice to reconnect.");
       connection.onclose = () => fail("Live Voice disconnected. Tap Voice to reconnect.");
       connection.onmessage = ({ data }) => {
-        let event: { message_type?: string; text?: string };
+        let event: { message_type?: string; text?: string; error?: unknown };
         try {
           event = JSON.parse(data);
         } catch {
@@ -90,6 +181,7 @@ export async function listenForVoiceTurn({
         }
         switch (event.message_type) {
           case "session_started":
+            sessionStarted = true;
             void audio
               .resume()
               .then(() => {
@@ -103,14 +195,30 @@ export async function listenForVoiceTurn({
           case "committed_transcript":
             if (microphone.enabled && typeof event.text === "string" && event.text.trim()) {
               cleanup();
+              onCommitted?.({
+                lastSpeechAt,
+                committedAt: performance.now(),
+                endpointing: turnPrediction ? "turn_prediction" : "silence",
+              });
               resolve(event.text.trim());
             }
             break;
           case "partial_transcript":
+          case "eager_end_of_turn":
+          case "turn_resumed":
+          case "keepalive":
           case "warning":
             break;
           default:
-            fail("Live Voice paused. Tap Voice to reconnect.");
+            // Provider errors end the turn. New informational message types the
+            // provider adds later are ignored rather than dropping the session.
+            if (
+              typeof event.error === "string" ||
+              /error|invalid|exceed|limit|throttl|exhaust|unaccepted|insufficient|reject/u.test(
+                String(event.message_type ?? "error"),
+              )
+            )
+              fail("Live Voice paused. Tap Voice to reconnect.");
         }
       };
       node.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
@@ -120,11 +228,13 @@ export async function listenForVoiceTurn({
           fail("Your connection is too slow for Live Voice. Try again.");
           return;
         }
-        if (onLevel && data.byteLength > 0) {
+        if (data.byteLength > 0) {
           const pcm = new Int16Array(data);
           let energy = 0;
           for (const sample of pcm) energy += (sample / 32768) ** 2;
-          onLevel(Math.sqrt(energy / pcm.length));
+          const level = Math.sqrt(energy / pcm.length);
+          if (level >= SPEECH_LEVEL) lastSpeechAt = performance.now();
+          onLevel?.(level);
         }
         const bytes = new Uint8Array(data);
         connection.send(
