@@ -339,3 +339,39 @@ test("review fix: a whole MP3 sentence after an opening ends the trim and report
   await settle();
   assert.ok(sources.length > 2, "later PCM plays as written, not held back");
 });
+
+test("pass 7: a continuation silent past the hold window reports that silence as the gap", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { sources } = installAudio();
+  const rate = 24000;
+  const opening = new Float32Array(rate);
+  opening.fill(0.2, 0, rate * 0.6);
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    ok({
+      sampleRate: rate,
+      numberOfChannels: 1,
+      length: opening.length,
+      duration: 1,
+      getChannelData: () => opening,
+    });
+  };
+  const joins = [];
+  const { options } = events();
+  const sink = createWebAudioSegmentSink({ ...options, onJoin: (gap) => joins.push(gap) });
+  await sink.writeStarter(new Uint8Array([1, 2, 3]));
+  await settle();
+  // 400 ms of silence (past the 300 ms hold), then speech.
+  const pcm = new Uint8Array(19200 + 3840);
+  const view = new DataView(pcm.buffer);
+  for (let i = 19200; i < pcm.byteLength; i += 2) view.setInt16(i, 8000, true);
+  // It streams in pieces, so the hold runs out before speech arrives.
+  await sink.writePcm(pcm.subarray(0, 9600));
+  await sink.writePcm(pcm.subarray(9600, 19200));
+  await sink.writePcm(pcm.subarray(19200));
+  await sink.segmentEnd();
+  await settle();
+  assert.ok(sources.length > 1);
+  assert.equal(joins.length, 1);
+  // The listener hears at least the 300 ms of silence that could not be held back.
+  assert.ok(joins[0] >= 300, `gap ${joins[0]}`);
+});

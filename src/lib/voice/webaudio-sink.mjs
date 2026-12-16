@@ -82,6 +82,9 @@ export function createWebAudioSegmentSink({
   let openingEnd = null;
   let leadTrim = false;
   let leadBuffered = new Uint8Array(0);
+  // Silence that could not be held back (no speech within 300 ms) is heard
+  // as part of the join, so it counts toward the reported gap.
+  let leadSilenceMs = 0;
   const LEAD_MAX_BYTES = 14400; // 300 ms
   const LEAD_PAD_BYTES = 960; // 20 ms kept before the first word
 
@@ -154,8 +157,9 @@ export function createWebAudioSegmentSink({
     source.connect(output);
     const startAt = Math.max(context.currentTime + 0.03, nextStart);
     if (openingEnd !== null && !leadTrim) {
-      const gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000));
+      const gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000)) + leadSilenceMs;
       openingEnd = null;
+      leadSilenceMs = 0;
       onJoin?.(gapMs);
     }
     nextStart = startAt + audio.duration;
@@ -214,6 +218,8 @@ export function createWebAudioSegmentSink({
     }
     leadTrim = false;
     leadBuffered = new Uint8Array(0);
+    // 24 kHz, 16-bit mono: 48 bytes per millisecond.
+    leadSilenceMs = onset < 0 ? Math.round(joined.byteLength / 48) : 0;
     const from = onset < 0 ? 0 : Math.max(0, onset - LEAD_PAD_BYTES);
     return joined.slice(from - (from % 2));
   };
@@ -249,6 +255,7 @@ export function createWebAudioSegmentSink({
       openingEnd = nextStart;
       leadTrim = true;
       leadBuffered = new Uint8Array(0);
+      leadSilenceMs = 0;
     },
     async writeJoined(prefix, continuation) {
       signal.throwIfAborted();
