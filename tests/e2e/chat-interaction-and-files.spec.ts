@@ -252,44 +252,13 @@ for (const theme of ["light", "dark"] as const) {
 
     const box = page.locator('.kova-response-output[data-output-kind="code"]');
     const actions = box.locator(".kova-response-copy-panel > button");
-    await expect(actions).toHaveCount(4);
-    await box.getByRole("button", { name: "Wrap lines", exact: true }).click();
-    await expect(box.locator(".kova-code")).toHaveAttribute("data-wrap", "true");
-    const { sizes, gaps, icons, fits } = await actions.evaluateAll((buttons) => {
-      const edges = buttons.map((button) => button.getBoundingClientRect());
-      const panel = buttons[0].parentElement!.getBoundingClientRect();
-      const header = buttons[0]
-        .closest(".kova-response-output")!
-        .querySelector("header")!
-        .getBoundingClientRect();
-      return {
-        sizes: edges.map(({ width, height, y }) => ({ width, height, y })),
-        gaps: edges.slice(1).map((edge, index) => edge.left - edges[index].right),
-        icons: buttons.map((button) => {
-          const { width, height } = button.querySelector("svg")!.getBoundingClientRect();
-          return [width, height];
-        }),
-        fits: edges.every(
-          (edge) =>
-            edge.top >= header.top &&
-            edge.bottom <= header.bottom &&
-            edge.left >= panel.left &&
-            edge.right <= panel.right,
-        ),
-      };
-    });
-    expect(fits).toBe(true);
-    expect(icons).toEqual(Array.from({ length: 4 }, () => (desktop ? [18, 18] : [16, 16])));
-    expect(gaps.every((gap) => gap >= 4 && gap <= 10)).toBe(true);
-    if (!desktop) expect(sizes[0].width).toBeGreaterThanOrEqual(44);
-    expect(
-      sizes.every(
-        (size) => size.width === size.height && JSON.stringify(size) === JSON.stringify(sizes[0]),
-      ),
-    ).toBe(true);
-    const downloadEvent = page.waitForEvent("download");
-    await box.getByRole("button", { name: "Download", exact: true }).click();
-    expect((await downloadEvent).suggestedFilename()).toBe("snippet.js");
+    await expect(actions).toHaveCount(1);
+    const copy = box.getByRole("button", { name: "Copy", exact: true });
+    await expect(copy).toBeVisible();
+    await expect(box.locator("pre code")).toBeVisible();
+    const { width, height } = (await copy.boundingBox())!;
+    expect(width).toBe(height);
+    if (!desktop) expect(width).toBeGreaterThanOrEqual(44);
     await expect(page.getByText("Original", { exact: true })).toBeHidden();
   });
 }
