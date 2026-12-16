@@ -580,7 +580,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 027  | Thinking (`/features/reasoning`)    | Approved | Partial    | Pending    |
 | 028  | Create images (`/features/images`)  | Approved | Partial    | Pending    |
 | 029  | Work with files (`/features/files`) | Approved | Partial    | Pending    |
-| 030  | Projects (`/features/projects`)     | Pending  | Pending    | Pending    |
+| 030  | Projects (`/features/projects`)     | Approved | Partial    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -651,3 +651,7 @@ Remove the enclosing Files demo background and padding. Keep the individual samp
 ### December 15 — Page 029 approval and Page 030 review
 
 The owner explicitly approved the revised Page 029 visual design after reviewing the six local full-page previews and three example selector states derived from candidate `9d46ce7d0f57b5b3ac9c92d8f44893d1928a9507`. This is a design approval of the shown local rendering, not acceptance of the as-yet-unverified integrated build. Require the actual updated six-layout captures and applicable independent interactions, destinations, and release gates before deployment. Batch 2 design approvals: 4/25. Page 030 is the canonical marketing route `/features/projects`. Preserve the shared header, theme-aware surfaces, connected segmented control, and responsive layout. Use an illustrative Community garden workspace to explain chats, files, and project instructions; do not create actual account data or claim live project operation from a marketing demo. Verify guest handoffs and separately review real signed-in and shared-project controls. No merge or deployment.
+
+### December 16 — Page 030 owner approval; Page 031 active
+
+The owner approved the blue-folder Projects design after reviewing the six actual browser layouts and selector states for commit `3d3333757c0bad0175a024931c06f4e22da54b7e` (run 49698701749, artifact 16956670920). Batch 2 design approvals: 5/25. The illustrated workspace does not establish live project operations or approve separate destinations. The blue is a chosen value pending confirmation against the existing accent token. Continue with the existing Library feature route `/features/library` as Page 031, subject to independent design and functional review. No merge or deployment.
