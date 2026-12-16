@@ -174,8 +174,8 @@ jobs:
           archive="$RUNNER_TEMP/kova-pre-enrollment/KovaGPT.xcarchive"
           python3 tests/native/ios/check_release_bundle.py --archive "$archive"
           app="$archive/Products/Applications/KovaChat.app"
-          xcrun lipo -verify_arch arm64 "$app/KovaChat"
-          xcrun lipo -verify_arch arm64 "$app/PlugIns/KovaChatWidgets.appex/KovaChatWidgets"
+          xcrun lipo "$app/KovaChat" -verify_arch arm64
+          xcrun lipo "$app/PlugIns/KovaChatWidgets.appex/KovaChatWidgets" -verify_arch arm64
           for product in KovaChat KovaChatWidgets; do
             if [ "$product" = KovaChat ]; then
               binary="$app/KovaChat"
@@ -184,8 +184,11 @@ jobs:
               binary="$app/PlugIns/KovaChatWidgets.appex/KovaChatWidgets"
               dsym="$archive/dSYMs/KovaChatWidgets.appex.dSYM/Contents/Resources/DWARF/KovaChatWidgets"
             fi
-            diff <(xcrun dwarfdump --uuid "$binary" | awk '{print $2, $3}' | sort) \
-                 <(xcrun dwarfdump --uuid "$dsym" | awk '{print $2, $3}' | sort)
+            binary_uuids="$(xcrun dwarfdump --uuid "$binary" | awk '/^UUID:/ {print $2, $3}' | sort)"
+            dsym_uuids="$(xcrun dwarfdump --uuid "$dsym" | awk '/^UUID:/ {print $2, $3}' | sort)"
+            test -n "$binary_uuids"
+            test -n "$dsym_uuids"
+            test "$binary_uuids" = "$dsym_uuids"
           done
       - name: Run actual local StoreKit transactions in the simulator
         shell: bash
