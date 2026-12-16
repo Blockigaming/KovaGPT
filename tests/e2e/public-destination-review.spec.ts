@@ -1568,10 +1568,46 @@ for (const theme of ["light", "dark"] as const) {
         const layouts = main.getByRole("group", { name: "Example layout" });
         const labels = ["All", "Chats", "Images", "Files", "Text"];
         const names = [
-          "Weekend plans",
-          "Garden inspiration",
-          "Project brief.pdf",
-          "Notes for the garden",
+          [
+            "Weekend plans",
+            "Garden inspiration",
+            "Project brief.pdf",
+            "Notes for the garden",
+            "Study practice",
+            "City at dusk",
+            "Weekly budget.xlsx",
+            "Reading notes",
+            "Trip itinerary",
+            "Botanical sketch",
+          ],
+          [
+            "Weekend plans",
+            "Study practice",
+            "Trip itinerary",
+            "Writing feedback",
+            "Meal ideas",
+          ],
+          [
+            "Garden inspiration",
+            "City at dusk",
+            "Botanical sketch",
+            "Coastal landscape",
+            "Interior concept",
+          ],
+          [
+            "Project brief.pdf",
+            "Weekly budget.xlsx",
+            "Project overview.pptx",
+            "Meeting notes.docx",
+            "Plant list.csv",
+          ],
+          [
+            "Notes for the garden",
+            "Reading notes",
+            "Article outline",
+            "Brainstorm ideas",
+            "Weekly checklist",
+          ],
         ];
         await expect(options.getByRole("button")).toHaveCount(5);
         await expect(layouts.getByRole("button")).toHaveCount(2);
@@ -1602,9 +1638,12 @@ for (const theme of ["light", "dark"] as const) {
             else await option.click();
             await expect(option).toHaveAttribute("aria-pressed", "true");
             await expect(options.locator('[aria-pressed="true"]')).toHaveCount(1);
-            await expect(main.locator(".library-items h3")).toHaveText(
-              index === 0 ? names : [names[index - 1]],
+            await expect(main.locator(".library-items h3")).toHaveText(names[index]);
+            const columns = layout === "List" ? 1 : width > 1100 ? 5 : width > 767 ? 3 : 2;
+            const cardRows = await main.locator(".library-items article").evaluateAll((cards) =>
+              new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
             );
+            expect(cardRows).toBe(Math.ceil(names[index].length / columns));
             expect(
               await page.evaluate(() => document.documentElement.scrollWidth),
             ).toBeLessThanOrEqual(width + 1);

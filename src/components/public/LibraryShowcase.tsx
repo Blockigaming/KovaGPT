@@ -14,6 +14,22 @@ const samples = [
   { name: "Garden inspiration", kind: "Images", description: "Image", icon: Image },
   { name: "Project brief.pdf", kind: "Files", description: "File", icon: FileText },
   { name: "Notes for the garden", kind: "Text", description: "Text", icon: FileText },
+  { name: "Study practice", kind: "Chats", description: "Conversation", icon: MessageSquare },
+  { name: "City at dusk", kind: "Images", description: "Image", icon: Image },
+  { name: "Weekly budget.xlsx", kind: "Files", description: "File", icon: FileText },
+  { name: "Reading notes", kind: "Text", description: "Text", icon: FileText },
+  { name: "Trip itinerary", kind: "Chats", description: "Conversation", icon: MessageSquare },
+  { name: "Botanical sketch", kind: "Images", description: "Image", icon: Image },
+  { name: "Writing feedback", kind: "Chats", description: "Conversation", icon: MessageSquare },
+  { name: "Meal ideas", kind: "Chats", description: "Conversation", icon: MessageSquare },
+  { name: "Coastal landscape", kind: "Images", description: "Image", icon: Image },
+  { name: "Interior concept", kind: "Images", description: "Image", icon: Image },
+  { name: "Project overview.pptx", kind: "Files", description: "File", icon: FileText },
+  { name: "Meeting notes.docx", kind: "Files", description: "File", icon: FileText },
+  { name: "Plant list.csv", kind: "Files", description: "File", icon: FileText },
+  { name: "Article outline", kind: "Text", description: "Text", icon: FileText },
+  { name: "Brainstorm ideas", kind: "Text", description: "Text", icon: FileText },
+  { name: "Weekly checklist", kind: "Text", description: "Text", icon: FileText },
 ] as const;
 
 const questions = [
@@ -34,7 +50,8 @@ const questions = [
 export function LibraryShowcase() {
   const [filter, setFilter] = useState<Filter>("All");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const visible = samples.filter((item) => filter === "All" || item.kind === filter);
+  const visible =
+    filter === "All" ? samples.slice(0, 10) : samples.filter((item) => item.kind === filter);
   return (
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="public-about library-showcase">
