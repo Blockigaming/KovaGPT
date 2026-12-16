@@ -24,6 +24,7 @@ import { formatDisplayDateTime } from "@/lib/time-format";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import { parseAccountDeletionStatus, requestAccountDeletion } from "@/lib/account-deletion-client";
 import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
+import { NativeAIConsentSettings } from "@/components/NativeAIConsent";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
 import { TRASH_RETENTION_OPTIONS } from "@/lib/chat-trash-policy.mjs";
 import { PwaSettings } from "@/components/PwaSettings";
@@ -2516,6 +2517,7 @@ export function SettingsDialog({
                 className="kova-settings-data-panel"
               >
                 <h3 className="text-sm font-semibold">Privacy and data</h3>
+                <NativeAIConsentSettings />
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={() => selectTab("memory")}>
                     Saved memory

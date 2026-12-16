@@ -183,6 +183,9 @@ async function writeRunStart(task: ClaimedScheduledTask, workerId: string): Prom
   return result.data;
 }
 async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
+  if (runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true" &&
+      !(await (await import("@/lib/native-ai-consent.server")).nativeAIBackgroundAllowed("scheduled_task",run.task.id)))
+    throw new TaskConnectionError();
   const task = run.task,
     signal = AbortSignal.timeout(50000),
     started = Date.now();
@@ -265,6 +268,9 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
     if (checked.error || checked.data !== true) throw new TaskConnectionError();
     signal.throwIfAborted();
     dispatched = true;
+    if (runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true" &&
+        !(await (await import("@/lib/native-ai-consent.server")).nativeAIBackgroundAllowed("scheduled_task",task.id)))
+      throw new TaskConnectionError();
     const response = await chatCompletions(
       { model: model.id, stream: false, max_completion_tokens: bounds.maxOutput, messages },
       { signal },

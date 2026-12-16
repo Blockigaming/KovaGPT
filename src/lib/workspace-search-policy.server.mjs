@@ -30,7 +30,7 @@ function value(result) {
   if (!result || result.error) throw new Error("workspace_search_unavailable");
   return result.data;
 }
-export async function processWorkspaceSearchJobs({ rpc, embed, model }) {
+export async function processWorkspaceSearchJobs({ rpc, embed, model, authorizeJob }) {
   const jobs = value(await rpc("claim_workspace_search_jobs", { p_model: model }));
   if (!Array.isArray(jobs) || jobs.length > 4) throw new Error("invalid_workspace_claim");
   if (
@@ -42,19 +42,18 @@ export async function processWorkspaceSearchJobs({ rpc, embed, model }) {
     )
   )
     throw new Error("invalid_workspace_claim");
+  const allowed = [];
+  for (const [index,job] of jobs.entries()) {
+    try { if (!authorizeJob || await authorizeJob(job.id)) allowed.push(index); } catch { /* fail closed */ }
+  }
   let vectors = null;
-  if (jobs.length) {
+  if (allowed.length) {
     try {
-      vectors = await embed(jobs.map((job) => job.input_text));
-      if (
-        !Array.isArray(vectors) ||
-        vectors.length !== jobs.length ||
-        !vectors.every(validWorkspaceVector)
-      )
-        vectors = null;
-    } catch {
-      vectors = null;
-    }
+      const batch = await embed(allowed.map((index) => jobs[index].input_text));
+      if (Array.isArray(batch) && batch.length === allowed.length && batch.every(validWorkspaceVector)) {
+        vectors = new Map(allowed.map((index,offset)=>[index,batch[offset]]));
+      }
+    } catch { vectors = null; }
   }
   const result = { claimed: jobs.length, completed: 0, retrying: 0, superseded: 0 };
   for (const [index, job] of jobs.entries()) {
@@ -64,11 +63,11 @@ export async function processWorkspaceSearchJobs({ rpc, embed, model }) {
         p_revision: job.revision,
         p_lease: job.lease_token,
         p_model: model,
-        p_embedding: vectors?.[index] ?? null,
+        p_embedding: vectors?.get(index) ?? null,
       }),
     );
     if (accepted !== true) result.superseded++;
-    else if (vectors) result.completed++;
+    else if (vectors?.has(index)) result.completed++;
     else result.retrying++;
   }
   return result;

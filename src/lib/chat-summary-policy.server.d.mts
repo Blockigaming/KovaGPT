@@ -32,7 +32,7 @@ export function processChatSummaryBatch(dependencies: {
     name: string,
     args: Record<string, unknown>,
   ) => PromiseLike<{ data: unknown; error?: unknown }>;
-  summarize: (messages: SummaryMessage[], previousSummary: string | null) => Promise<string | null>;
+  summarize: (messages: SummaryMessage[], previousSummary: string | null, jobId: string) => Promise<string | null>;
 }): Promise<{
   claimed: number;
   completed: number;
