@@ -74,7 +74,7 @@ test("browser release workflows retain version-matched containers or verified na
   const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
   const workflows = [
     [".github/workflows/assistant-ui-browser.yml", 3, 4],
-    [".github/workflows/ci.yml", 4, 4],
+    [".github/workflows/ci.yml", 5, 5],
     [".github/workflows/interface-fit-audit.yml", 1, 1],
   ];
   for (const [path, expectedImages, expectedInstalls] of workflows) {
