@@ -11,6 +11,7 @@ function processor(inputRate) {
     Number,
     Math,
     Int16Array,
+    Float32Array,
     AudioWorkletProcessor: class {
       constructor() {
         this.port = {
@@ -72,4 +73,14 @@ test("content far above the speech band is damped when resampling", () => {
   const node = processor(48000);
   feed(node, 48000, 1, 15000, 0.5);
   assert.ok(rms(node.port.posted) < 0.2);
+});
+
+test("an input with no channels (Firefox's silent audio) is sent as timed silence", () => {
+  const node = processor(44100);
+  // One second of 128-frame render blocks with no input channels.
+  for (let i = 0; i < Math.ceil(44100 / 128); i++) node.process([[]]);
+  const samples = node.port.posted.reduce((total, chunk) => total + chunk.length, 0);
+  assert.equal(node.port.posted.length, 10);
+  assert.ok(Math.abs(samples - 16000) <= 1600);
+  assert.ok(node.port.posted.every((chunk) => chunk.every((value) => value === 0)));
 });

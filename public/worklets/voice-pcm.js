@@ -4,6 +4,8 @@
 // browser that ignores the requested 16 kHz), each output sample is the
 // average of the input samples it covers, which also damps content above the
 // speech band before it can alias.
+const SILENCE = new Float32Array(128);
+
 class VoicePcmProcessor extends AudioWorkletProcessor {
   buffer = new Int16Array(1600);
   offset = 0;
@@ -28,8 +30,9 @@ class VoicePcmProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs) {
-    const channel = inputs[0]?.[0];
-    if (!channel) return true;
+    // Firefox hands an input with no channels for silent audio. Send it as
+    // silence so speech-to-text keeps time and can hear the pause end a turn.
+    const channel = inputs[0]?.[0] ?? SILENCE;
     if (this.ratio === 1) {
       for (const sample of channel) this.push(sample);
       return true;

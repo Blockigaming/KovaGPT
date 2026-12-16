@@ -51,6 +51,24 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
   // A controllable microphone: silence until the test "speaks".
   await page.addInitScript(() => {
     const state: { context?: AudioContext; gain?: GainNode } = {};
+    // Every AudioContext the page makes, so a failed run can show which one
+    // never started.
+    const started = performance.now();
+    const debugLog: string[] = [];
+    const note = (event: string) =>
+      debugLog.push(`${Math.round(performance.now() - started)} ${event}`);
+    const contexts: AudioContext[] = [];
+    const NativeAudioContext = window.AudioContext;
+    window.AudioContext = class extends NativeAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        contexts.push(this);
+        note(`context ${contexts.length} ${this.sampleRate} ${this.state}`);
+        this.addEventListener("statechange", () =>
+          note(`context ${contexts.indexOf(this) + 1} ${this.state}`),
+        );
+      }
+    };
     const fakeStreams = new WeakSet<MediaStream>();
     const localGains: GainNode[] = [];
     let level_ = 0;
@@ -71,6 +89,8 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     };
     Object.assign(window, {
       __kovaTestMic: {
+        note,
+        debug: () => ({ log: debugLog, contexts: contexts.map((c) => c.state) }),
         state: () =>
           state.context ? `${state.context.sampleRate} ${state.context.state}` : "none",
         speak(level: number) {
@@ -85,6 +105,7 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     // Patch the prototype too: WebKit keeps calling the real method when only
     // the instance property is replaced.
     const fakeGetUserMedia = async () => {
+      note("getUserMedia");
       const { context, gain } = ensure();
       // Firefox delivers no samples from a stream whose context is not running.
       await Promise.race([
@@ -94,6 +115,7 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
       const destination = context.createMediaStreamDestination();
       gain.connect(destination);
       fakeStreams.add(destination.stream);
+      note(`getUserMedia ready, mic context ${context.state}`);
       return destination.stream;
     };
     // Firefox delivers no samples from a Web Audio stream into a different
@@ -584,6 +606,11 @@ for (const theme of ["light", "dark"] as const) {
       });
       await voice.say("Tell me something long");
       await expect(voice.status).toHaveText("Kova is speaking…", { timeout: 10_000 });
+      await page.evaluate(() =>
+        (window as unknown as { __kovaTestMic: { note: (e: string) => void } }).__kovaTestMic.note(
+          "test sees speaking",
+        ),
+      );
       await page.screenshot({ path: info.outputPath(`voice-speaking-${theme}.png`) });
       await page.waitForTimeout(700);
       const sockets = voice.sockets.length;
@@ -592,7 +619,19 @@ for (const theme of ["light", "dark"] as const) {
           window as unknown as { __kovaTestMic: { speak(level: number): void } }
         ).__kovaTestMic.speak(0.6),
       );
-      await expect(voice.status).toHaveText(/Listening…|Starting Voice…/u, { timeout: 2_000 });
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { note?: (e: string) => void } }
+        ).__kovaTestMic.note?.("test speaks"),
+      );
+      try {
+        await expect(voice.status).toHaveText(/Listening…|Starting Voice…/u, { timeout: 2_000 });
+      } finally {
+        const debug = await page.evaluate(() =>
+          (window as unknown as { __kovaTestMic: { debug(): unknown } }).__kovaTestMic.debug(),
+        );
+        console.log(`[voice-bargein] ${info.project.name} ${theme} ${JSON.stringify(debug)}`);
+      }
       await expect.poll(() => voice.sockets.length, { timeout: 5_000 }).toBeGreaterThan(sockets);
       await page.evaluate(() =>
         (
