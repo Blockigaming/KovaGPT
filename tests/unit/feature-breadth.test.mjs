@@ -54,8 +54,7 @@ test("structured charts support inline visualization without code execution", ()
   for (const type of ["bar", "line", "pie", "donut", "scatter"])
     assert.match(chartUtils, new RegExp(`\\"${type}\\"`));
   assert.match(chartUtils, /chartToCsv/);
-  assert.match(chart, /Chart type/);
-  assert.match(chart, /chartToCsv\(spec\)/);
+  assert.doesNotMatch(chart, /<button\b|<Select\b/);
   assert.match(chart, /<table/);
   assert.doesNotMatch(chart, /eval\(|dangerouslySetInnerHTML/);
 });
