@@ -2,6 +2,7 @@
 // Operator-only inventory. Never write provider IDs or private catalog data to stdout.
 import { writeFile } from "node:fs/promises";
 import { syncAccountVoiceCatalogWithReport } from "../../src/lib/voice/account-catalog.server.mjs";
+import { VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
 
 const args = process.argv.slice(2);
 if (args.length > 1 || args.some((arg) => !arg.startsWith("--output=")))
@@ -27,7 +28,7 @@ console.log(
         entries.filter((voice) => voice.allowedPlans.includes(tier)).map((voice) => voice.label),
       ]),
     ),
-    targetRecordings: entries.length * 100,
+    targetRecordings: entries.length * VOICE_RECORDING_PLAN.length,
     privateCatalogWritten: Boolean(output),
   }),
 );

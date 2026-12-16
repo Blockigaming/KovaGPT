@@ -15,6 +15,10 @@ import {
   VOICE_IDS_BY_PLAN,
 } from "../src/lib/voice/catalog.server.mjs";
 
+// ffmpeg decodes each clip to prove it plays. FFMPEG may name a binary that is
+// not on PATH, such as a static build unpacked into a home directory.
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+
 const args = process.argv.slice(2);
 const voices = args.filter((arg) => arg.startsWith("--voice="));
 const limits = args.filter((arg) => arg.startsWith("--limit="));
@@ -77,7 +81,16 @@ try {
     "Invalid acknowledgment model overrides: use configured voice IDs and allowed models",
   );
 }
-const modelForVoice = (voice) => modelOverrides.get(voice.id) ?? model;
+// Waiting clips recovered from history keep their model; new ones for that
+// voice are made in the same model so the bank stays consistent per voice.
+const recoveredModel = (voice) => {
+  const tally = new Map();
+  for (const [id, meta] of Object.entries(manifest[voice.id] ?? {}))
+    if (!starterIds.has(id) && meta?.recovered === "history" && allowedModels.has(meta.modelId))
+      tally.set(meta.modelId, (tally.get(meta.modelId) ?? 0) + 1);
+  return [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+};
+const modelForVoice = (voice) => modelOverrides.get(voice.id) ?? recoveredModel(voice) ?? model;
 const root = "public/voice-acks";
 const manifestPath = root + "/manifest.json";
 const readOptional = async (path) => {
@@ -102,12 +115,13 @@ if (
 )
   throw new Error("Requested voice selection is missing from the configured catalog");
 if (generate || verify) {
-  const decoder = spawnSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 });
-  if (decoder.status !== 0) throw new Error("ffmpeg is required to verify playable MP3 audio");
+  const decoder = spawnSync(FFMPEG, ["-version"], { stdio: "ignore", timeout: 10000 });
+  if (decoder.status !== 0)
+    throw new Error("ffmpeg is required to verify playable MP3 audio (set FFMPEG to its path)");
 }
 function decodedDuration(bytes) {
   const result = spawnSync(
-    "ffmpeg",
+    FFMPEG,
     [
       "-v",
       "error",
@@ -158,12 +172,9 @@ for (const voice of selected) {
       bytes.byteLength > 0 &&
       bytes.byteLength <= 256 * 1024 &&
       meta?.provider === "elevenlabs" &&
-      (meta.modelId === modelId ||
-        // A clip recovered from the account's own history keeps its original model.
-        (meta.recovered === "history" &&
-          (starterIds.has(entry.id)
-            ? STREAM_TTS_MODEL_IDS.includes(meta.modelId)
-            : allowedModels.has(meta.modelId)))) &&
+      // A clip recovered from history counts when it is in this voice's model
+      // (which recovered clips set, unless an override names another).
+      meta.modelId === modelId &&
       meta.voiceFingerprint === voiceFingerprint &&
       meta.text === entry.text &&
       meta.bytes === bytes.byteLength &&
@@ -240,7 +251,12 @@ if (verify) {
       JSON.stringify(mp3s) !== JSON.stringify(expected) ||
       JSON.stringify(keys.map((id) => id + ".mp3").sort()) !== JSON.stringify(expected)
     )
-      throw new Error("Voice bank must contain exactly the 150 planned recordings: " + voice.id);
+      throw new Error(
+        "Voice bank must contain exactly the " +
+          ordered.length +
+          " planned recordings: " +
+          voice.id,
+      );
     const recorded = await readOptional(voiceManifestPath(voice));
     if (!recorded || recorded.toString("utf8") !== voiceManifest(voice))
       throw new Error("Missing or inconsistent per-voice manifest: " + voice.id);

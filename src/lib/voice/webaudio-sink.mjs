@@ -299,6 +299,10 @@ export function createWebAudioSegmentSink({
         pcmTail = new Uint8Array(0);
       }
       if (!chunks.length) return;
+      // A compressed sentence after an opening is not a PCM continuation: there
+      // is no lead silence to hold back, so later PCM plays as written.
+      leadTrim = false;
+      leadBuffered = new Uint8Array(0);
       const total = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
       const joined = new Uint8Array(total);
       let offset = 0;

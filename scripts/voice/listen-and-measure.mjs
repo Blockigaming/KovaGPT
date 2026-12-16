@@ -58,7 +58,7 @@ const characters = SAMPLES.reduce(
 
 const headers = { "xi-api-key": key, "Content-Type": "application/json" };
 const json = async (path) => {
-  const response = await fetch(API + path, { headers });
+  const response = await fetch(API + path, { headers, signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`${path} returned ${response.status}`);
   return response.json();
 };
@@ -90,6 +90,7 @@ async function speak(text, previousText) {
     {
       method: "POST",
       headers,
+      signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         text,
         model_id: MODEL,

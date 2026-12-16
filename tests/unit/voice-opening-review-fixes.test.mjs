@@ -324,3 +324,21 @@ test("pass 2: a turn's question type is attached to every measurement of that tu
   ]);
   assert.equal(tracker.summary("starter").endpoint.count, 1);
 });
+
+test("pass 2: news, weather and TV questions about today don't wait on connected apps", () => {
+  for (const text of [
+    "Is there anything interesting in the news today?",
+    "What's happening in the world today?",
+    "Anything good on TV tonight?",
+    "What's the weather going to be like tomorrow?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(text), false, text);
+  for (const text of [
+    "Is there anything on my calendar today?",
+    "What's going on today?",
+    "Anything due tomorrow?",
+    "Do I have anything due this week?",
+    "Do I have a game tomorrow?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(text), true, text);
+});

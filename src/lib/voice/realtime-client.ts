@@ -70,8 +70,8 @@ export async function listenForVoiceTurn({
       stream: existingStream,
     });
   } catch (error) {
-    // Only a refusal before the session started falls back; the microphone
-    // stream was not handed out, so a second attempt opens its own.
+    // Only a refusal before the session started falls back. The first attempt
+    // already stopped its microphone stream, so the second one opens its own.
     if (!(error instanceof TurnPredictionRejected) || signal.aborted) throw error;
     turnPredictionUnavailable = true;
     return listenOnce(SILENCE_ENDPOINT_PARAMS, {

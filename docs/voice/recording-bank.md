@@ -32,7 +32,9 @@ excluded counts and exclusion categories, never excluded names or provider IDs.
 
 Use a trusted checkout with Node.js, the existing private ELEVENLABS_API_KEY and
 reviewed KOVA_VOICE_CATALOG environment. ffmpeg is needed only to download
-(`--write`) or generate clips; the history preview runs without it. Where no
+(`--write`), generate or verify clips; the history preview runs without it. Where
+ffmpeg is not on PATH (a cloud shell, for example), set `FFMPEG` to the full path of
+a static build; both scripts use it. Where no
 catalog is configured yet, seed KOVA_VOICE_CATALOG with the three reviewed core
 voices (`jessica` for Free, Plus and Pro; `jarnathan` and `lauren` for Plus and
 Pro), each with its account voice ID; the sync then adds every other voice. Never paste
@@ -58,7 +60,12 @@ recording bank and catalog are verified.
    starters only from a streaming model, and every file must pass the same decode,
    size and per-voice uniqueness checks. Recovered clips keep their original model
    (`"recovered": "history"` in the manifest), and the generator reuses them, so the
-   step 3 preview then budgets only what history could not supply. Its regression
+   step 3 preview then budgets only what history could not supply. A voice's
+   waiting clips come from the model most of its history used (the report's
+   `waitModel`); a line found only in another model is counted in
+   `otherModelTakes` and regenerated, and new clips for that voice are made in the
+   same model, so each voice stays on one model as the verifier requires.
+   Starters are recovered only in `KOVA_STARTER_TTS_MODEL` (default Flash v2.5). Its regression
    runs with `node --test tests/operator/voice-history-recovery.test.mjs`.
 
 3. Preview the Free bank with
@@ -120,8 +127,9 @@ or audio from a different voice to satisfy the release gate.
 
 Only exact opening words already in the signed first segment can be reused.
 The client requests the suffix when a verified cache entry matches the voice
-fingerprint and live model. It buffers the full suffix and decodes both pieces
-before starting their joined audio. Otherwise the existing generated speech or
+fingerprint and live model. The suffix streams as PCM right after the recording
+on the same Web Audio timeline; where only MP3 is available, it buffers the full
+suffix and decodes both pieces before starting their joined audio. Otherwise the existing generated speech or
 waiting acknowledgment path is used. The starter is not added a second time
 to the visible transcript. Human listening and measured real-browser
 acceptance remain required; the splice test alone cannot establish prosody.

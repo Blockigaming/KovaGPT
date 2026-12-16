@@ -98,9 +98,17 @@ const CONNECTOR_INTENT =
 const PERSONAL_SCHEDULE =
   /\b(?:agenda|availability|upcoming|deadlines?|my (?:day|week|weekend|morning|afternoon|evening|plans?)|(?:do i have|have i got|is there anything|anything)\b[^?.!]*\b(?:going on|planned|on my plate|lined up|due|booked|today|tonight|tomorrow|this week|next week|this weekend)|(?:am i|are we) (?:free|busy|booked|available)|(?:what's|what is|whats) (?:on|going on|happening|planned)\b[^?.!]*\b(?:today|tonight|tomorrow|this week|next week|this weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu;
 
+// "Anything in the news today?" is about the world, not the user's own day,
+// unless the user says it is theirs ("Do I have a game tomorrow?").
+const WORLD_TOPIC =
+  /\b(?:news|headlines?|world|weather|forecast|temperature|scores?|games?|match|stocks?|markets?|prices?|tv|television|movies?|shows?|concerts?|in (?:the )?(?:city|town|area))\b/iu;
+
 export function voiceNeedsConnectorTools(text) {
   const value = String(text ?? "");
-  return CONNECTOR_INTENT.test(value) || PERSONAL_SCHEDULE.test(value);
+  return (
+    CONNECTOR_INTENT.test(value) ||
+    (PERSONAL_SCHEDULE.test(value) && (!WORLD_TOPIC.test(value) || /\b(?:i|my|me)\b/iu.test(value)))
+  );
 }
 
 /** Optional (not user-requested) research on a spoken turn gives up after this. */

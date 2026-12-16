@@ -306,3 +306,36 @@ test("an opening with no real speech is refused so the turn can fall back", asyn
   const sink = createWebAudioSegmentSink(options);
   await assert.rejects(sink.writeStarter(new Uint8Array([1])), /speech_playback_failed/);
 });
+
+test("review fix: a whole MP3 sentence after an opening ends the trim and reports the join", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log, sources } = installAudio();
+  const rate = 24000;
+  const opening = new Float32Array(rate);
+  opening.fill(0.2, 0, rate * 0.6);
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    log.decoded.push(bytes.byteLength);
+    ok({
+      sampleRate: rate,
+      numberOfChannels: 1,
+      length: opening.length,
+      duration: 1,
+      getChannelData: () => opening,
+    });
+  };
+  const joins = [];
+  const { options } = events();
+  const sink = createWebAudioSegmentSink({ ...options, onJoin: (gap) => joins.push(gap) });
+  await sink.writeStarter(new Uint8Array([1, 2, 3]));
+  // The server answered with a whole MP3 sentence instead of a PCM continuation.
+  await sink.write(new Uint8Array([9, 9, 9]));
+  await sink.segmentEnd();
+  await settle();
+  assert.equal(sources.length, 2);
+  assert.deepEqual(joins, [0], "the join is reported once the MP3 is scheduled");
+  // The next sentence's PCM is not held back as if it continued the opening.
+  const pcm = new Uint8Array(4800);
+  await sink.writePcm(pcm);
+  await settle();
+  assert.ok(sources.length > 2, "later PCM plays as written, not held back");
+});

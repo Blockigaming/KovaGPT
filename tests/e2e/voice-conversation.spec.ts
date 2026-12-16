@@ -257,10 +257,18 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     const chat = chats.find((item) => item.messageId === body.messageId) as
       (ChatCall & { speechMs?: number }) | undefined;
     const ms = chat?.speechMs ?? 500;
-    const starter = headers["x-kova-voice-starter"]?.split(":");
-    const extra: Record<string, string> = starter
-      ? { "X-Kova-Speech-Starter": starter[0], "X-Kova-Speech-Model": starter[1] }
-      : {};
+    // Like /api/speech: every live segment names the server's model and voice
+    // fingerprint, and a starter is honored only for this exact recording.
+    const requested = headers["x-kova-voice-starter"];
+    const starter =
+      requested && requested.split(":")[1] === STARTER_MODEL && requested.endsWith(FINGERPRINT)
+        ? requested.split(":")
+        : undefined;
+    const extra: Record<string, string> = {
+      "X-Kova-Speech-Model": STARTER_MODEL,
+      "X-Kova-Speech-Voice": FINGERPRINT,
+      ...(starter ? { "X-Kova-Speech-Starter": starter[0] } : {}),
+    };
     if (!starter || headers.accept === "audio/pcm")
       return route.fulfill({
         status: 200,

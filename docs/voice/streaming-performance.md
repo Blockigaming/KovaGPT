@@ -134,7 +134,7 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
 - Barge-in thresholds are conservative and untested on physical speakers/headsets here.
 - `firstSubstantive` after an acknowledgment is estimated from the clip length.
 
-A verified response starter is an exact prefix of the signed first segment, not a waiting phrase. The joined MP3s are fully buffered and decoded on the same Web Audio timeline before playback. The cached starter must match the server-selected voice fingerprint and live streaming model; otherwise the original segment is synthesized intact. The text, authorization, admission and saved reply remain unchanged. Real audio listening is a separate release requirement.
+A verified response starter is an exact prefix of the signed first segment, not a waiting phrase. Normally the rest of the first sentence streams as PCM right after the recording on the same Web Audio timeline (see below); where only MP3 is available, both pieces are fully buffered and decoded before they play as one. The cached starter must match the voice fingerprint and live streaming model the speech server reports; otherwise the original segment is synthesized intact. The text, authorization, admission and saved reply remain unchanged. Real audio listening is a separate release requirement.
 
 ## Sub-half-second path
 
@@ -143,12 +143,12 @@ Goal: under 500 ms from the end of the user's speech to the first audible words 
 
 Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
 
-| Kind      | Examples                                                    | What plays first                                                               |
-| --------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `direct`  | greetings, "what time is it", arithmetic, very short asks   | The answer itself. No waiting clip, even if it is slow.                        |
-| `starter` | explanations, why/how, comparisons, advice, yes/no + reason | A recorded opening that fits the question, joined to the streamed answer.      |
-| `search`  | questions the auto-search policy would research             | The answer; a search clip only if a search really runs and the answer is late. |
-| `wait`    | connector work (mail, calendar, files), long writing tasks  | A random, fitting waiting clip if the answer is late.                          |
+| Kind      | Examples                                                                          | What plays first                                                               |
+| --------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `direct`  | greetings, "what time is it", arithmetic, very short asks                         | The answer itself. No waiting clip, even if it is slow.                        |
+| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                       | A recorded opening that fits the question, joined to the streamed answer.      |
+| `search`  | questions the auto-search policy would research                                   | The answer; a search clip only if a search really runs and the answer is late. |
+| `wait`    | connector work (mail, calendar, files), long writing tasks, turns no opening fits | A random, fitting waiting clip if the answer is late.                          |
 
 Server side (`/api/chat`, voice turns only):
 
@@ -171,7 +171,8 @@ stored, displayed and spoken reply is one continuous answer that starts with the
 The browser starts the recording at one of three points (`commitAt`):
 
 - `begin`: immediately at end of speech, only when the last three turns show the rest of the sentence
-  arrived before the recording finished.
+  arrived before the recording finished, the speech server's voice and model match the recording, and
+  the server honored an opening in this chat and model last time (a custom Kova or a skill never plans one).
 - `stream`: when the first answer text confirms the opening (the default).
 - `segment`: when the first sentence's speech request is answered (used after rough joins).
 
@@ -181,7 +182,8 @@ continuation's leading silence are trimmed to 20 ms each. The gap between them i
 join (`openingGap`); when two of the last four joins left more than 100 ms of silence, the device
 falls back to later commit points and finally to waiting clips until joins are smooth again. If the
 answer does not start with the planned opening and nothing has played yet, the opening is dropped and
-the answer plays as normal.
+the answer plays as normal. If the recording itself fails to play, the whole first sentence is spoken
+instead, so no words are lost. Yes-or-no questions only get openings that don't hedge.
 
 ### Waiting clips
 

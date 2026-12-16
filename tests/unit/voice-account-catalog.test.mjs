@@ -197,7 +197,8 @@ test("inventory CLI reports exclusions without publishing personal identities", 
       excludedByCategory: { cloned: 1 },
     });
     assert.equal(report.pro, 16);
-    assert.equal(report.targetRecordings, 1600);
+    // 100 waiting clips and 50 starters per voice.
+    assert.equal(report.targetRecordings, 16 * 150);
     assert.equal(report.privateCatalogWritten, true);
     assert.doesNotMatch(result.stdout, /private-identity|Never print|fixture-/u);
     const catalog = JSON.parse(await readFile(output, "utf8"));

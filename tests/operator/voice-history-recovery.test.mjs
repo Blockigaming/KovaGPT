@@ -141,6 +141,9 @@ globalThis.fetch = async (url, options) => {
     const report = JSON.parse(budget.stdout);
     assert.equal(report.reusableClips, 2);
     assert.equal(report.clipsToGenerate, VOICE_RECORDING_PLAN.length - 2);
+    // New waiting clips are made in the recovered clips' model, so the voice's
+    // bank stays one model and verifies.
+    assert.deepEqual(report.voiceModels, [{ id: "jessica", modelId: "eleven_multilingual_v2" }]);
 
     const again = run(recover, []);
     assert.equal(JSON.parse(again.stdout).alreadyPresent, 2);
@@ -184,6 +187,71 @@ test("the free preview runs without ffmpeg, and downloading still requires it", 
     const written = run(["--write"]);
     assert.notEqual(written.status, 0);
     assert.match(written.stderr, /ffmpeg is required/);
+    // A static ffmpeg outside PATH (as in a cloud shell's home directory) is
+    // named with FFMPEG; the generator accepts the same setting.
+    const ffmpeg = execFileSync("sh", ["-c", "command -v ffmpeg"], { encoding: "utf8" }).trim();
+    const named = spawnSync(process.execPath, ["--import", mock, recover, "--write"], {
+      cwd: directory,
+      encoding: "utf8",
+      timeout: 60000,
+      env: { ...env, FFMPEG: ffmpeg },
+    });
+    assert.equal(named.status, 0, named.stderr);
+    const verify = spawnSync(process.execPath, [generate, "--voice=jessica", "--verify"], {
+      cwd: directory,
+      encoding: "utf8",
+      timeout: 60000,
+      env: { ...env, FFMPEG: ffmpeg },
+    });
+    assert.doesNotMatch(verify.stderr, /ffmpeg is required/);
+    assert.match(verify.stderr, /Recording bank is incomplete/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("review fix: recovery keeps one model per voice so the bank still verifies", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kova-history-models-"));
+  try {
+    const waits = VOICE_RECORDING_PLAN.filter((entry) => !entry.id.startsWith("starter-"));
+    const history = [
+      { model: "eleven_multilingual_v2", entry: waits[0] },
+      { model: "eleven_multilingual_v2", entry: waits[1] },
+      { model: "eleven_flash_v2_5", entry: waits[2] },
+    ].map(({ model, entry }, index) => ({
+      history_item_id: "m" + index,
+      voice_id: "fixture-voice",
+      model_id: model,
+      text: entry.text,
+    }));
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      `globalThis.fetch = async () => Response.json({ history: ${JSON.stringify(history)}, has_more: false });\n`,
+    );
+    const result = spawnSync(process.execPath, ["--import", mock, recover], {
+      cwd: directory,
+      encoding: "utf8",
+      timeout: 60000,
+      env: {
+        ...process.env,
+        ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
+        KOVA_VOICE_CATALOG: JSON.stringify([
+          {
+            id: "jessica",
+            label: "Jessica",
+            providerVoiceId: "fixture-voice",
+            allowedPlans: ["free", "plus", "pro"],
+          },
+        ]),
+        KOVA_VOICE_DEFAULT_ID: "jessica",
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const [voice] = JSON.parse(result.stdout).perVoice;
+    assert.equal(voice.waitModel, "eleven_multilingual_v2");
+    assert.equal(voice.found, 2, "only takes in the voice's main model are used");
+    assert.equal(voice.otherModelTakes, 1);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

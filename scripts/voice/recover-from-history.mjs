@@ -20,6 +20,10 @@ import {
   TTS_MODEL_IDS,
 } from "../../src/lib/voice/catalog.server.mjs";
 
+// ffmpeg decodes each clip to prove it plays. FFMPEG may name a binary that is
+// not on PATH, such as a static build unpacked into a home directory.
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+
 const args = process.argv.slice(2);
 const catalogs = args.filter((arg) => arg.startsWith("--catalog-file="));
 const write = args.includes("--write");
@@ -41,14 +45,21 @@ if (!catalog.valid || !catalog.entries.length)
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error("ELEVENLABS_API_KEY is required");
 // The preview only counts history matches; ffmpeg is needed to verify downloads.
-if (write && spawnSync("ffmpeg", ["-version"], { stdio: "ignore", timeout: 10000 }).status !== 0)
-  throw new Error("ffmpeg is required to verify playable MP3 audio");
+if (write && spawnSync(FFMPEG, ["-version"], { stdio: "ignore", timeout: 10000 }).status !== 0)
+  throw new Error("ffmpeg is required to verify playable MP3 audio (set FFMPEG to its path)");
 
 const root = "public/voice-acks";
 const manifestPath = root + "/manifest.json";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const starterIds = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 const waitModels = new Set([...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS]);
+// Same setting the generator uses for starters (default Flash v2.5).
+const starterModel =
+  process.env.KOVA_STARTER_TTS_MODEL ??
+  process.env.KOVA_VOICE_STREAM_TTS_MODEL ??
+  "eleven_flash_v2_5";
+if (!STREAM_TTS_MODEL_IDS.includes(starterModel))
+  throw new Error("Invalid response starter streaming model");
 const allowed = (entry, modelId) =>
   starterIds.has(entry.id) ? STREAM_TTS_MODEL_IDS.includes(modelId) : waitModels.has(modelId);
 const readOptional = async (path) => {
@@ -91,7 +102,7 @@ async function historyFor(providerVoiceId) {
 
 function decodedDuration(bytes) {
   const result = spawnSync(
-    "ffmpeg",
+    FFMPEG,
     [
       "-v",
       "error",
@@ -149,7 +160,30 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
       .map((meta) => meta?.sha256)
       .filter(Boolean),
   );
-  const counts = { id: voice.id, present: 0, found: 0, recovered: 0, missing: 0 };
+  // The verifier requires one model for a voice's waiting clips and one for its
+  // starters. Waiting clips use the model most of this voice's history used, so
+  // recovered takes don't mix; the generator then makes the rest in that model.
+  const dominant = () => {
+    const tally = new Map();
+    for (const entry of VOICE_RECORDING_PLAN) {
+      if (starterIds.has(entry.id)) continue;
+      const newest = (byText.get(entry.text) ?? []).find((item) => allowed(entry, item.model_id));
+      if (newest) tally.set(newest.model_id, (tally.get(newest.model_id) ?? 0) + 1);
+    }
+    return [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+  };
+  // Starters must match the live streaming model, or the server won't join them.
+  const preferred = { wait: dominant(), starter: starterModel };
+  const counts = {
+    id: voice.id,
+    present: 0,
+    found: 0,
+    recovered: 0,
+    missing: 0,
+    waitModel: preferred.wait,
+    starterModel: preferred.starter,
+    otherModelTakes: 0,
+  };
   for (const entry of VOICE_RECORDING_PLAN) {
     const path = root + "/" + voice.id + "/" + entry.id + ".mp3";
     const meta = manifest[voice.id][entry.id];
@@ -163,10 +197,13 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
       counts.present += 1;
       continue;
     }
-    const candidates = (byText.get(entry.text) ?? []).filter((item) =>
-      allowed(entry, item.model_id),
-    );
+    const want = starterIds.has(entry.id) ? preferred.starter : preferred.wait;
+    const all = (byText.get(entry.text) ?? []).filter((item) => allowed(entry, item.model_id));
+    // Only takes in the voice's preferred model are used; a line found only in
+    // another model is regenerated rather than mixed into the bank.
+    const candidates = all.filter((item) => item.model_id === want);
     if (!candidates.length) {
+      if (all.length) counts.otherModelTakes += 1;
       counts.missing += 1;
       continue;
     }
@@ -198,7 +235,9 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
     else counts.missing += 1;
   }
   if (write) {
-    // Checkpoint per voice; a rerun skips everything already recovered.
+    // Checkpoint per voice; a rerun skips everything already recovered. A voice
+    // with nothing in history still gets its (empty) folder and manifest.
+    await mkdir(root + "/" + voice.id, { recursive: true });
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
     await writeFile(
       root + "/" + voice.id + "/manifest.json",

@@ -133,7 +133,8 @@ separate, review-before-send ElevenLabs recording tool.
    synchronization admits only premade voices and copied professional library
    voices, and reports exclusions without personal names or provider IDs. Follow
    [the recording-bank operator sequence](recording-bank.md) to synchronize
-   provider identities, exact allowed plan sets and 100 recordings per voice.
+   provider identities, exact allowed plan sets and 150 recordings per voice
+   (100 waiting clips and 50 response openings).
    An entry's `allowedPlans` can narrow the rule but never widen it. Set
    `showWhenLocked: true` only when locked choices should be visible.
 3. Confirm the existing voice/audio/speech flags, account feature flag, and
