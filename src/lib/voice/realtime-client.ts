@@ -124,9 +124,20 @@ async function listenOnce(
     const microphone = stream.getAudioTracks()[0];
     if (!microphone) throw new Error("No microphone was found.");
     onMicrophone?.(stream);
+    // Capture straight at 16 kHz where the browser allows it. Firefox cannot
+    // connect a microphone to a context running at another rate, and some
+    // browsers ignore the requested rate: there the worklet resamples instead.
     context = new AudioContext({ sampleRate: 16000 });
+    let source: MediaStreamAudioSourceNode;
+    try {
+      source = context.createMediaStreamSource(stream);
+    } catch {
+      void context.close().catch(() => undefined);
+      context = new AudioContext();
+      source = context.createMediaStreamSource(stream);
+    }
     const audio = context;
-    if (audio.sampleRate !== 16000) throw new Error("This browser could not start live audio.");
+    if (audio.sampleRate < 16000) throw new Error("This browser could not start live audio.");
     const [, token] = await Promise.all([
       audio.audioWorklet.addModule("/worklets/voice-pcm.js"),
       getToken(),
@@ -140,9 +151,10 @@ async function listenOnce(
 
     const connection = new WebSocket(url);
     socket = connection;
-    const node = new AudioWorkletNode(audio, "kova-voice-pcm");
+    const node = new AudioWorkletNode(audio, "kova-voice-pcm", {
+      processorOptions: { inputRate: audio.sampleRate },
+    });
     capture = node;
-    const source = audio.createMediaStreamSource(stream);
 
     return await new Promise<string>((resolve, reject) => {
       const abort = () => {

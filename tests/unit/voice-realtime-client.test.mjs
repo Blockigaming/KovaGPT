@@ -8,8 +8,9 @@ const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function load() {
+function load({ deviceRate = null } = {}) {
   const sockets = [];
+  const contexts = [];
   let clock = 1000;
   class FakeSocket {
     static OPEN = 1;
@@ -57,7 +58,8 @@ function load() {
       },
     },
     AudioWorkletNode: class {
-      constructor() {
+      constructor(_audio, _name, options) {
+        this.options = options;
         this.port = { close() {}, onmessage: null };
         nodes.push(this);
       }
@@ -66,18 +68,25 @@ function load() {
       }
     },
     AudioContext: class {
-      constructor() {
-        this.sampleRate = 16000;
+      constructor(options) {
+        // deviceRate simulates Firefox: the microphone only connects to a
+        // context running at the device's own rate.
+        this.sampleRate = options?.sampleRate ?? deviceRate ?? 48000;
         this.destination = {};
+        this.closed = false;
         this.audioWorklet = { addModule: async () => undefined };
+        contexts.push(this);
       }
       resume() {
         return Promise.resolve();
       }
       close() {
+        this.closed = true;
         return Promise.resolve();
       }
       createMediaStreamSource() {
+        if (deviceRate && this.sampleRate !== deviceRate)
+          throw new Error("Connecting AudioNodes from AudioContexts with different sample-rate");
         return { connect: (next) => next };
       }
     },
@@ -87,6 +96,7 @@ function load() {
     listen: context.exports.listenForVoiceTurn,
     sockets,
     nodes,
+    contexts,
     tick: (ms) => (clock += ms),
   };
 }
@@ -153,4 +163,29 @@ test("a provider error after the session started ends the turn without retrying"
   r.sockets[0].emit({ message_type: "quota_exceeded", error: "quota" });
   await assert.rejects(turn, /Live Voice paused/);
   assert.equal(r.sockets.length, 1);
+});
+
+test("a microphone that only runs at its own rate is captured there and resampled", async () => {
+  const r = load({ deviceRate: 44100 });
+  const turn = r.listen(options());
+  await settle();
+  assert.equal(r.contexts.length, 2);
+  assert.equal(r.contexts[0].closed, true);
+  assert.equal(r.contexts[1].sampleRate, 44100);
+  assert.equal(r.nodes[0].options.processorOptions.inputRate, 44100);
+  assert.equal(r.sockets[0].url.searchParams.get("audio_format"), "pcm_16000");
+  r.sockets[0].emit({ message_type: "session_started" });
+  r.sockets[0].emit({ message_type: "committed_transcript", text: "hello" });
+  assert.equal(await turn, "hello");
+});
+
+test("a 16 kHz microphone context needs no resampling", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  assert.equal(r.contexts.length, 1);
+  assert.equal(r.nodes[0].options.processorOptions.inputRate, 16000);
+  r.sockets[0].emit({ message_type: "session_started" });
+  r.sockets[0].emit({ message_type: "committed_transcript", text: "hi" });
+  assert.equal(await turn, "hi");
 });
