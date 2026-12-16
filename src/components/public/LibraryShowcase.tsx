@@ -51,7 +51,7 @@ export function LibraryShowcase() {
   const [filter, setFilter] = useState<Filter>("All");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const visible =
-    filter === "All" ? samples.slice(0, 10) : samples.filter((item) => item.kind === filter);
+    filter === "All" ? samples.slice(0, 5) : samples.filter((item) => item.kind === filter);
   return (
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="public-about library-showcase">

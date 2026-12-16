@@ -1574,11 +1574,6 @@ for (const theme of ["light", "dark"] as const) {
             "Project brief.pdf",
             "Notes for the garden",
             "Study practice",
-            "City at dusk",
-            "Weekly budget.xlsx",
-            "Reading notes",
-            "Trip itinerary",
-            "Botanical sketch",
           ],
           ["Weekend plans", "Study practice", "Trip itinerary", "Writing feedback", "Meal ideas"],
           [
