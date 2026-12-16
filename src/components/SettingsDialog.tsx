@@ -147,6 +147,7 @@ import { useUser, clerkEnabled } from "@/components/auth/ClerkSafe";
 import { useClerkSafe as useClerk } from "@/components/auth/ClerkSafe";
 import { applyThemeMode, type ThemeMode } from "@/lib/theme";
 import { authFetch } from "@/lib/auth-fetch";
+import { useAccountProfile } from "@/lib/use-account-profile";
 import { CloudBrowserSettings } from "@/components/CloudBrowserSettings";
 
 import {
@@ -361,6 +362,14 @@ export function SettingsDialog({
 
   const { isLoaded, isSignedIn, user } = useUser();
   const userKey = user?.id ?? null;
+  // Match the sidebar account row: saved profile photo and name first.
+  const { profile: accountProfile } = useAccountProfile(open && isLoaded ? userKey : null);
+  const summaryName = accountProfile?.name || user?.fullName || "Your account";
+  const summaryPhoto = isLoaded
+    ? accountProfile?.photo === undefined
+      ? user?.imageUrl
+      : accountProfile.photo
+    : null;
   const localUsage = open ? getUsage(userKey ?? undefined) : { images: 0, uploads: 0, date: "" };
   const currentAuthUserKeyRef = useRef<string | null | undefined>(undefined);
   currentAuthUserKeyRef.current = isLoaded ? userKey : undefined;
@@ -1289,7 +1298,7 @@ export function SettingsDialog({
         data-ui-reference="chatgpt.settings"
         data-settings-open={open ? "true" : undefined}
         className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border border-border overflow-hidden flex flex-col gap-0 p-0`}
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={(event) => {
           // Capture once per opening, before the dialog moves focus. Navigating
           // Settings sections must not replace the original external invoker.
           returnFocusRef.current =
@@ -1299,6 +1308,19 @@ export function SettingsDialog({
             url: window.location.href,
             ownerId: currentAuthUserKeyRef.current,
           };
+          // On phones the first field is Search settings; focusing it would open
+          // the on-screen keyboard. Start on the visible heading instead.
+          if (
+            typeof window.matchMedia === "function" &&
+            window.matchMedia(
+              "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
+            ).matches
+          ) {
+            event.preventDefault();
+            const heading = mobileHome ? navigationHeadingRef.current : contentHeadingRef.current;
+            const fallback = event.target instanceof HTMLElement ? event.target : null;
+            (heading ?? fallback)?.focus({ preventScroll: true });
+          }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -1455,10 +1477,10 @@ export function SettingsDialog({
               </div>
               <div className="kova-settings-account-summary">
                 <span className="kova-settings-account-avatar" aria-hidden="true">
-                  <User2 />
+                  {summaryPhoto ? <img src={summaryPhoto} alt="" /> : <User2 />}
                 </span>
                 <div>
-                  <strong>{user?.fullName || "Your account"}</strong>
+                  <strong>{summaryName}</strong>
                   <span>
                     {tier === "pro" ? "Kova Pro" : tier === "plus" ? "Kova Plus" : "Kova Free"}
                   </span>

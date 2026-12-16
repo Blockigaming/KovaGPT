@@ -740,7 +740,11 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
   /* Library: toolbar reflows, tabs scroll, grid loses columns. Its controls,
      gutters, spacing and card treatment do not become a new design. */
-  .kova-phone-workspace[data-ui="modern"] .kova-app-content main.kova-library-page {
+  .kova-phone-workspace[data-ui="modern"] .kova-app-content main.kova-library-page,
+  .kova-phone-workspace[data-ui="modern"]
+    .kova-app-content
+    main.kova-project-directory.kova-core-page.kova-file-directory.spec400-projects {
+    /* Projects shares Library's phone gutter so the two directories line up. */
     padding-inline: max(20px, var(--safe-left)) max(20px, var(--safe-right));
   }
 

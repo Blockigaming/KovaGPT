@@ -1029,21 +1029,21 @@ function ProjectsPage() {
                 <div className="kova-file-view-toggle" role="group" aria-label="Projects view">
                   <button
                     type="button"
-                    className={`kova-icon-button min-h-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
+                    className={`kova-icon-button min-h-11 min-w-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
                     onClick={() => setView("grid")}
                     aria-label="Grid view"
                     aria-pressed={view === "grid"}
                   >
                     <Grid2X2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={`kova-icon-button min-h-11 min-w-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
+                    onClick={() => setView("list")}
+                    aria-label="List view"
+                    aria-pressed={view === "list"}
+                  >
+                    <List className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
