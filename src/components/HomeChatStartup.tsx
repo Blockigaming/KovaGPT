@@ -1,13 +1,4 @@
-import {
-  AudioLines,
-  Folder,
-  LibraryBig,
-  Mic,
-  Monitor,
-  PanelLeft,
-  Plug,
-  Plus,
-} from "lucide-react";
+import { AudioLines, Folder, LibraryBig, Mic, Monitor, PanelLeft, Plug, Plus } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
