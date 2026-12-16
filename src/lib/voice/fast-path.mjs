@@ -99,7 +99,15 @@ export function fixedReplySse(content) {
 // text. A spoken turn only pays for that when it plausibly needs an app.
 // Words that almost always mean the user's own apps:
 const CONNECTOR_INTENT =
-  /\b(?:calendar|meetings?|appointments?|e-?mail(?:s|ed)?|inbox|gmail|outlook|google (?:drive|docs?|sheets?|slides|calendar)|notion|slack|microsoft teams|github|jira|linear (?:issues?|tickets?)|asana|trello|hubspot|connectors?|connected apps?|my accounts?)\b/iu;
+  /\b(?:e-?mail(?:s|ed)?|inbox|gmail|google (?:drive|docs?|sheets?|slides|calendar)|notion|slack|microsoft teams|github|jira|linear (?:issues?|tickets?)|asana|trello|hubspot|connectors?|connected apps?|my accounts?)\b/iu;
+// Calendar words are also history and school words ("the first meeting of the
+// Continental Congress", "the Mayan calendar", "the economic outlook"). They
+// mean the user's calendar when the user is in the question, when it is a
+// request to act, when it names a near day ("Any meetings tomorrow?"), or with
+// someone ("the meeting with Alex"), or when Outlook is named as the app.
+const CALENDAR_WORD = /\b(?:calendar|meetings?|appointments?|outlook)\b/iu;
+const CALENDAR_CONTEXT =
+  /\b(?:i|me|we|us|any|today|tonight|tomorrow|upcoming|later|this (?:morning|afternoon|evening|week|weekend)|next (?:meeting|appointment|week|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|with)\b/iu;
 // Words that are often about school or the world ("What events led to the
 // Revolution?", "linear equations", "musical notes"): they mean an app only with
 // the user's own "my"/"our", or as a request to act ("Send a message to Sam").
@@ -123,6 +131,11 @@ export function voiceNeedsConnectorTools(text) {
   const value = String(text ?? "");
   return (
     CONNECTOR_INTENT.test(value) ||
+    (CALENDAR_WORD.test(value) &&
+      (OWN.test(value) ||
+        APP_ACTION.test(value.trim()) ||
+        CALENDAR_CONTEXT.test(value) ||
+        /\bOutlook\b/u.test(value))) ||
     (APP_WORD.test(value) && (OWN.test(value) || APP_ACTION.test(value.trim()))) ||
     /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:please\s+)?remind me\b/iu.test(
       value.trim(),

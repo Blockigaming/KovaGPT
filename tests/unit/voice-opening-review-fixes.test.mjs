@@ -710,3 +710,28 @@ test("pass 7: each listening sample uses an opening the planner really picks for
     assert.ok(fits.includes(match[1]), `${name}: "${match[1]}" is not chosen for "${question}"`);
   }
 });
+
+test("pass 8: calendar words in history and school questions don't wait on connected apps", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const text of [
+    "What happened at the first meeting of the Continental Congress?",
+    "Who attended the meeting at Philadelphia?",
+    "How does the Mayan calendar work?",
+    "Why was the Julian calendar replaced?",
+    "What is the economic outlook for next year?",
+  ]) {
+    assert.equal(voiceNeedsConnectorTools(text), false, text);
+    assert.notEqual(planVoiceOpening(text).kind, "wait", text);
+  }
+  for (const text of [
+    "Any meetings tomorrow?",
+    "When is my next meeting?",
+    "What meetings do I have?",
+    "Is there a meeting today?",
+    "When is the meeting with Alex?",
+    "Move my dentist appointment to Friday",
+    "Check Outlook",
+    "What's on my calendar?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(text), true, text);
+});
