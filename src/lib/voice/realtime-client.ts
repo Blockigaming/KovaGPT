@@ -257,7 +257,15 @@ async function listenOnce(
                 String(event.message_type ?? "error"),
               )
             )
-              fail("Live Voice paused. Tap Voice to reconnect.", true);
+              fail(
+                "Live Voice paused. Tap Voice to reconnect.",
+                // Only a rejected request (the provider refusing the newer model
+                // or its settings) means turn prediction is unavailable. A quota,
+                // sign-in or rate error is not, and must not slow later turns.
+                /invalid_request|unsupported|unaccepted|reject/u.test(
+                  String(event.message_type ?? ""),
+                ),
+              );
         }
       };
       node.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {

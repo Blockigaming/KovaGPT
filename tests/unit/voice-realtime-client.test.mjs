@@ -240,3 +240,24 @@ test("review fix: a fatal provider message of a new kind ends the turn instead o
   r.sockets[0].emit({ message_type: "session_terminated" });
   await assert.rejects(turn, /Live Voice paused/);
 });
+
+test("pass 3: a quota or sign-in error before the session starts keeps turn prediction for later turns", async () => {
+  for (const message of [
+    { message_type: "quota_exceeded", error: "quota" },
+    { message_type: "auth_error", error: "expired token" },
+  ]) {
+    const r = load();
+    const turn = r.listen(options());
+    await settle();
+    r.sockets[0].emit(message);
+    await assert.rejects(turn, /Live Voice paused/);
+    assert.equal(r.sockets.length, 1, message.message_type + ": no silence-endpointing retry");
+    const next = r.listen(options());
+    await settle();
+    assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "turn_prediction");
+    r.sockets[1].emit({ message_type: "session_started" });
+    await settle();
+    r.sockets[1].emit({ message_type: "committed_transcript", text: "Hi" });
+    assert.equal(await next, "Hi");
+  }
+});

@@ -152,6 +152,7 @@ import {
   VOICE_AUTO_RESEARCH_TIMEOUT_MS,
   voiceClockAnswer,
   voiceNeedsConnectorTools,
+  voiceShouldResearch,
 } from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
@@ -1469,7 +1470,11 @@ export const Route = createFileRoute("/api/chat")({
                   !clientTool &&
                   !currentAttachments.length &&
                   !workflowSkill &&
-                  shouldRunWebSearch(lastText, personalContext?.webSearch))
+                  // A spoken turn skips research on settled topics, by the
+                  // same rule the browser planned its opening with.
+                  (voiceFast
+                    ? voiceShouldResearch(lastText, personalContext?.webSearch)
+                    : shouldRunWebSearch(lastText, personalContext?.webSearch)))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);

@@ -342,3 +342,93 @@ test("pass 2: news, weather and TV questions about today don't wait on connected
   ])
     assert.equal(voiceNeedsConnectorTools(text), true, text);
 });
+
+test("pass 3: advice and safety questions never get an opening that hedges the answer", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "Is it safe to eat raw chicken?",
+    "Should I wear a seatbelt in the back seat?",
+    "Is it okay to leave a candle burning overnight?",
+    "Which is better for beginners, Python or Java?",
+  ]) {
+    const plan = planVoiceOpening(q);
+    assert.equal(plan.kind, "starter", q);
+    assert.ok(plan.starters.length >= 3, q);
+    for (const entry of plan.starters)
+      assert.doesNotMatch(entry.text, /depends|most part|most cases|generally|general rule/iu, q);
+  }
+});
+
+test("pass 3: a plain fact question never gets a hedge or a 'main idea' opening", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of ["What is the capital of France?", "What's the tallest animal in the world?"]) {
+    const plan = planVoiceOpening(q);
+    assert.equal(plan.kind, "starter", q);
+    assert.ok(plan.starters.length >= 3, q);
+    for (const entry of plan.starters)
+      assert.doesNotMatch(
+        entry.text,
+        /speaking|in general|main idea|at its core|basic idea|give you an idea/iu,
+        q,
+      );
+  }
+  // Asking for an explanation still gets the explanation openings.
+  const explain = planVoiceOpening("Explain photosynthesis to me");
+  assert.ok(explain.starters.some((entry) => entry.text === "Here's the basic idea:"));
+});
+
+test("pass 3: school and general questions that share a word with an app don't wait on connected apps", () => {
+  for (const text of [
+    "What events led to the American Revolution?",
+    "How do I solve linear equations?",
+    "How does mail get delivered?",
+    "What are the best apps for studying?",
+    "How many teams are in the NFL?",
+    "Explain how a file system works",
+    "Why do musicians read notes on a staff?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(text), false, text);
+  for (const text of [
+    "What's on my calendar tomorrow?",
+    "Check my email",
+    "Send a message to Sam saying I'm late",
+    "Remind me to call Mom at 5",
+    "Draft a reply to Priya",
+    "Any new messages in Slack?",
+    "What's in my Google Drive?",
+    "Add a meeting with Alex at 3",
+    "Read my latest notes",
+    "Schedule a study session for Friday",
+    "What did Sarah email me about?",
+    "Do I have any tasks due tomorrow?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(text), true, text);
+});
+
+test("pass 3: settled school questions are answered at once, not after up to 4 s of web research", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const text of [
+    "Tell me about the American Revolution",
+    "Tell me about US history",
+    "Who was George Washington?",
+    "When did the Battle of Saratoga happen?",
+    "Where is the Liberty Bell?",
+    "What happened at the Second Continental Congress?",
+  ])
+    assert.notEqual(planVoiceOpening(text).kind, "search", text);
+  // Anything current, local or about a product still researches.
+  for (const text of [
+    "Who won the Super Bowl?",
+    "Tell me about the iPhone 17",
+    "Who is the president right now?",
+    "Where is the nearest pharmacy?",
+    "What happened in the news today?",
+    "Tell me about the latest Claude model",
+    "Who was the last person to win the Masters?",
+    "What happened in 2026 with OpenAI?",
+  ])
+    assert.equal(planVoiceOpening(text).kind, "search", text);
+  // The server decides research for a voice turn with the same rule the browser plans by.
+  const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  assert.match(chat, /voiceFast\s*\?\s*voiceShouldResearch\(lastText/u);
+});

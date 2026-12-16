@@ -4,6 +4,13 @@
 // Anything else (another city's time, time until an event, arithmetic on
 // dates) is left to the model.
 
+import {
+  NEWS_TRIGGER,
+  SEARCH_TRIGGER,
+  isExplicitWebSearchRequest,
+  shouldAutoResearch,
+} from "../ai/search-policy.mjs";
+
 const LEAD = String.raw`(?:(?:hey|hi|ok(?:ay)?|so|um+|uh+)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could) you (?:please )?tell me |(?:do|would) you know |please tell me |tell me )?`;
 const TAIL = String.raw`(?:\s+(?:right now|now|today|currently|at the moment|please))*\s*[?.!]*`;
 
@@ -90,8 +97,17 @@ export function fixedReplySse(content) {
 
 // Connected-app tools add a non-streaming planning call before any answer
 // text. A spoken turn only pays for that when it plausibly needs an app.
+// Words that almost always mean the user's own apps:
 const CONNECTOR_INTENT =
-  /\b(?:calendar|schedule|meeting|meetings|event|events|appointment|e-?mails?|inbox|mail|gmail|outlook|drive|docs?|documents?|sheets?|spreadsheets?|slides|notion|slack|teams|github|jira|linear|asana|trello|hubspot|contacts?|tasks?|to-?dos?|reminders?|remind|files?|notes?|messages?|send|reply|draft|invite|my account|my accounts|connected|connector|app|apps)\b/iu;
+  /\b(?:calendar|meetings?|appointments?|e-?mail(?:s|ed)?|inbox|gmail|outlook|google (?:drive|docs?|sheets?|slides|calendar)|notion|slack|microsoft teams|github|jira|linear (?:issues?|tickets?)|asana|trello|hubspot|connectors?|connected apps?|my accounts?)\b/iu;
+// Words that are often about school or the world ("What events led to the
+// Revolution?", "linear equations", "musical notes"): they mean an app only with
+// the user's own "my"/"our", or as a request to act ("Send a message to Sam").
+const APP_WORD =
+  /\b(?:schedule|events?|mail|drive|docs?|documents?|sheets?|spreadsheets?|slides|teams|contacts?|tasks?|to-?dos?|reminders?|files?|notes?|messages?|texts?|repl(?:y|ies)|app|apps)\b/iu;
+const APP_ACTION =
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:please\s+|(?:can|could|would|will) you\s+(?:please\s+)?)?(?:check|send|reply|draft|invite|remind|schedule|add|create|find|open|read|search|book|cancel|move|text|message|forward|share)\b/iu;
+const OWN = /\b(?:my|our|mine)\b/iu;
 
 // Questions about the user's own time that name no app ("What do I have going
 // on tomorrow?", "Am I free Friday?") still need the calendar.
@@ -107,7 +123,37 @@ export function voiceNeedsConnectorTools(text) {
   const value = String(text ?? "");
   return (
     CONNECTOR_INTENT.test(value) ||
+    (APP_WORD.test(value) && (OWN.test(value) || APP_ACTION.test(value.trim()))) ||
+    /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:please\s+)?remind me\b/iu.test(
+      value.trim(),
+    ) ||
     (PERSONAL_SCHEDULE.test(value) && (!WORLD_TOPIC.test(value) || /\b(?:i|my|me)\b/iu.test(value)))
+  );
+}
+
+// A question about the past or a settled topic ("Tell me about the American
+// Revolution", "Who was George Washington?", "When did Saratoga happen?") is
+// answered from what the model already knows: a spoken turn does not wait on
+// web research for it. Anything current, local or about a product ("Who won the
+// Super Bowl?", "the nearest pharmacy", "the iPhone 17", this decade's events)
+// still researches, as does an explicit request to search.
+const SETTLED_TOPIC =
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:tell me about|what do (?:we|you) know about|who (?:was|were)|when (?:did|was|were)|where (?:is|are|was|were|did)|what happened (?:in|at|during|to|after|before|on))\b/iu;
+const CURRENT_TOPIC =
+  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
+
+/** Whether a spoken turn runs optional web research before it answers. */
+export function voiceShouldResearch(text, preference) {
+  const value = String(text ?? "").trim();
+  if (!shouldAutoResearch(value, preference)) return false;
+  if (!SETTLED_TOPIC.test(value)) return true;
+  // Judge the topic itself: the "happened" of "What happened at…" is not news.
+  const topic = value.replace(SETTLED_TOPIC, "");
+  return (
+    SEARCH_TRIGGER.test(topic) ||
+    NEWS_TRIGGER.test(topic) ||
+    CURRENT_TOPIC.test(topic) ||
+    isExplicitWebSearchRequest(value)
   );
 }
 

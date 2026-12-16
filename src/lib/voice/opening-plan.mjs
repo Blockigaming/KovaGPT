@@ -6,8 +6,11 @@
 //   wait    - longer work (drafting, apps): a waiting clip only on a real delay
 // The browser and the server use the same rules, so an opening the browser plays
 // is always the opening the model is told to continue.
-import { shouldAutoResearch } from "../ai/search-policy.mjs";
-import { classifyClockQuestion, voiceNeedsConnectorTools } from "./fast-path.mjs";
+import {
+  classifyClockQuestion,
+  voiceNeedsConnectorTools,
+  voiceShouldResearch,
+} from "./fast-path.mjs";
 import { RESPONSE_STARTERS } from "./response-starters.mjs";
 
 const BY_ID = new Map(RESPONSE_STARTERS.map((entry) => [entry.id, entry]));
@@ -19,11 +22,17 @@ const FITS = Object.freeze({
   why: ids(18, 37, 1, 3, 4),
   howWorks: ids(16, 15, 1, 2, 5, 4),
   howTo: ids(22, 21, 20, 43, 49),
-  explain: ids(1, 2, 4, 5, 7, 15, 23, 24, 25, 12),
+  // "Explain photosynthesis": openings that introduce an explanation.
+  explain: ids(1, 2, 4, 5, 7, 15, 12),
+  // "What is the capital of France?" may be a plain fact, so only openings that
+  // read naturally before one. Hedges ("Generally speaking,") never: they would
+  // make a definite fact sound uncertain.
+  what: ids(1, 3, 2, 4),
   compare: ids(38, 8, 6, 1),
-  advice: ids(40, 39, 6, 47, 26),
-  // Hedges ("For the most part,", "In most cases,") are not offered for a yes or
-  // no question: forced in front of a definite answer they would mislead.
+  // Hedges ("It depends on", "For the most part,", "As a general rule,") are
+  // never forced in front of advice, a safety question or a yes or no question:
+  // "Is it safe to eat raw chicken?" needs a plain answer, not "It depends on".
+  advice: ids(6, 9, 8, 45),
   yesNo: ids(6, 3),
   example: ids(41, 42, 13),
   // Anything else ("Tell me a joke", "I'm tired today") gets no forced opening:
@@ -57,12 +66,8 @@ function shape(q) {
   if (/^how (?:does|do|did|is|are|can)\b|\bhow (?:does|do) .* work\b/u.test(s)) return "howWorks";
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
     return "advice";
-  if (
-    /^(?:what|who|whats|what's|tell me about|explain|describe|define|what does|what do|meaning of)\b/u.test(
-      s,
-    )
-  )
-    return "explain";
+  if (/^(?:tell me about|explain|describe|define|meaning of)\b/u.test(s)) return "explain";
+  if (/^(?:what|who|whats|what's)\b/u.test(s)) return "what";
   if (/^(?:is|are|does|do|did|can|could|will|would|was|were|has|have)\b/u.test(s)) return "yesNo";
   return "general";
 }
@@ -78,7 +83,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;
   if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
-  if (shouldAutoResearch(q, webSearch)) return { kind: "search", starters: [] };
+  if (voiceShouldResearch(q, webSearch)) return { kind: "search", starters: [] };
   // Very short turns ("why?", "and then?") are answered directly and briefly.
   if (words < 3) return { kind: "direct", starters: [] };
   const fits = FITS[shape(q)];

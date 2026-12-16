@@ -143,18 +143,23 @@ Goal: under 500 ms from the end of the user's speech to the first audible words 
 
 Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
 
-| Kind      | Examples                                                                          | What plays first                                                               |
-| --------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `direct`  | greetings, "what time is it", arithmetic, very short asks                         | The answer itself. No waiting clip, even if it is slow.                        |
-| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                       | A recorded opening that fits the question, joined to the streamed answer.      |
-| `search`  | questions the auto-search policy would research                                   | The answer; a search clip only if a search really runs and the answer is late. |
-| `wait`    | connector work (mail, calendar, files), long writing tasks, turns no opening fits | A random, fitting waiting clip if the answer is late.                          |
+| Kind      | Examples                                                                         | What plays first                                                               |
+| --------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `direct`  | greetings, "what time is it", arithmetic, very short asks                        | The answer itself. No waiting clip, even if it is slow.                        |
+| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                      | A recorded opening that fits the question, joined to the streamed answer.      |
+| `search`  | current events, scores, prices, places nearby, products (not settled history)    | The answer; a search clip only if a search really runs and the answer is late. |
+| `wait`    | connector work (my mail, my calendar), long writing tasks, turns no opening fits | A random, fitting waiting clip if the answer is late.                          |
 
 Server side (`/api/chat`, voice turns only):
 
 - The user's own current time or date is answered from the server clock in the browser-reported time
   zone (`fast-path.mjs`), with no model call, search or reasoning.
 - Connector tool planning runs only when the request needs a connector (`voiceNeedsConnectorTools`).
+  Words that are often about school or the world ("events", "notes", "teams", "linear") count only
+  with the user's own "my" or "our", or as a request to act ("Send a message to Sam").
+- Settled topics ("Tell me about the American Revolution", "Who was George Washington?") are answered
+  without optional web research (`voiceShouldResearch`); anything current, local or about a product
+  still researches. The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
 - Lite effort of the selected model (see the table above).
@@ -162,7 +167,8 @@ Server side (`/api/chat`, voice turns only):
 ### Recorded openings joined to the live answer
 
 For a `starter` turn the browser picks one of the 50 recorded openings for the voice (only ones whose
-verified recording is in the manifest), never one heard in the last 15 turns, and sends its id as
+verified recording is in the manifest), avoiding the last 15 heard (when every fitting one was heard
+that recently, only the last three are avoided), and sends its id as
 `X-Kova-Voice-Opening`. The chat route honors it only for a reply that is relayed as signed voice
 segments: it emits the opening as the first answer text, tells the model the reply already began with
 those exact words, and tidies the model's first words (`continueOpening`) so nothing is repeated. The
@@ -183,7 +189,8 @@ join (`openingGap`); when two of the last four joins left more than 100 ms of si
 falls back to later commit points and finally to waiting clips until joins are smooth again. If the
 answer does not start with the planned opening and nothing has played yet, the opening is dropped and
 the answer plays as normal. If the recording itself fails to play, the whole first sentence is spoken
-instead, so no words are lost. Yes-or-no questions only get openings that don't hedge.
+instead, so no words are lost. Yes-or-no, advice, safety and plain-fact questions only get openings
+that don't hedge (never "It depends on" or "Generally speaking,").
 
 ### Waiting clips
 
