@@ -51,17 +51,18 @@ test("native close, hover and loading colors follow the application palette", ()
   assert.match(native, /\[data-description\][\s\S]*?color: #3f3f3f/);
 });
 
-test("mobile toasts move above the composer while desktop keeps its corner", () => {
+test("mobile toasts sit below the header while desktop keeps its corner", () => {
   mobile = true;
   try {
     const { props } = Toaster({});
     assert.equal(props.position, "top-center");
     assert.equal(
       props.mobileOffset.top,
-      "calc(max(16px, env(safe-area-inset-top)) + var(--kova-visible-top, 0px))",
+      "calc(var(--kova-header, 56px) + var(--safe-top, 0px) + 24px + var(--kova-visible-top, 0px))",
     );
-    assert.equal(props.mobileOffset.left, "max(16px, env(safe-area-inset-left))");
-    assert.equal(props.mobileOffset.right, "max(16px, env(safe-area-inset-right))");
+    assert.equal(props.offset.top, props.mobileOffset.top);
+    assert.equal(props.mobileOffset.left, "max(24px, env(safe-area-inset-left))");
+    assert.equal(props.mobileOffset.right, "max(24px, env(safe-area-inset-right))");
   } finally {
     mobile = false;
   }

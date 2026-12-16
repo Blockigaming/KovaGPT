@@ -233,25 +233,29 @@ function ProjectChatPage() {
   if (!isLoaded || (isSignedIn && !userKey))
     return (
       <AppShell>
-        <ChatLoadingIndicator transcript />
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <ChatLoadingIndicator transcript />
+        </main>
       </AppShell>
     );
   if (!isSignedIn) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-2xl p-8 text-center">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl p-8 text-center">
           <h1 className="mb-2 text-2xl font-semibold">Sign in required</h1>
           <SignInButton mode="modal">
             <Button>Sign in</Button>
           </SignInButton>
-        </div>
+        </main>
       </AppShell>
     );
   }
   if (loading || resolvedRequestKey !== requestKey) {
     return (
       <AppShell>
-        <ChatLoadingIndicator transcript />
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <ChatLoadingIndicator transcript />
+        </main>
       </AppShell>
     );
   }
@@ -259,20 +263,22 @@ function ProjectChatPage() {
   if (loadError || !project) {
     return (
       <AppShell>
-        <section className="mx-auto w-full max-w-2xl space-y-4 p-6" role="alert">
-          <h1 className="text-xl font-semibold">Project chat unavailable</h1>
-          <p>{loadError ?? "The project is unavailable."}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
-              Retry loading chat
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/projects/$projectId" params={{ projectId }}>
-                Back to project
-              </Link>
-            </Button>
-          </div>
-        </section>
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <section className="mx-auto w-full max-w-2xl space-y-4 p-6" role="alert">
+            <h1 className="text-xl font-semibold">Project chat unavailable</h1>
+            <p>{loadError ?? "The project is unavailable."}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
+                Retry loading chat
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/projects/$projectId" params={{ projectId }}>
+                  Back to project
+                </Link>
+              </Button>
+            </div>
+          </section>
+        </main>
       </AppShell>
     );
   }
@@ -486,7 +492,11 @@ function ProjectChatPage() {
       {browserNotice?.browserUrl && (
         <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
       )}
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+      >
         <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2 sm:gap-3 sm:px-4">
           <Link
             to="/projects/$projectId"
@@ -716,7 +726,7 @@ function ProjectChatPage() {
             }
           />
         </div>
-      </div>
+      </main>
 
       {browserNotice && (
         <LimitReachedNotice

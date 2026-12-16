@@ -1,3 +1,4 @@
+import { ScheduledTaskLoadingRows } from "@/components/DestinationLoading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -703,8 +704,8 @@ function ScheduledTasksPage() {
               {visibleAccess === "eligible" && tierStatus === "ready" && (
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {taskPlanLimit === null
-                    ? `${activeTaskCount} active tasks · Pro has no plan-based task count limit`
-                    : `${activeTaskCount} of ${taskPlanLimit} active tasks · ${tier === "plus" ? "Plus" : "Free"} plan`}
+                    ? `${activeTaskCount} scheduled or paused tasks · Pro has no plan-based task count limit`
+                    : `${activeTaskCount} of ${taskPlanLimit} task slots used, paused tasks included · ${tier === "plus" ? "Plus" : "Free"} plan`}
                 </p>
               )}
             </div>
@@ -753,9 +754,7 @@ function ScheduledTasksPage() {
               {taskLinkError}
             </p>
           )}
-          {visibleAccess === "loading" && (
-            <div className="text-sm text-muted-foreground">Loading…</div>
-          )}
+          {visibleAccess === "loading" && <ScheduledTaskLoadingRows />}
 
           {visibleAccess === "signed-out" && (
             <div className="kova-empty-state">
@@ -1126,15 +1125,7 @@ function ScheduledTasksPage() {
                   </section>
                 ))}
                 {loading && tasks.length === 0 ? (
-                  <ul className="flex flex-col gap-2" aria-hidden>
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <li key={i} className="rounded-xl border border-border p-4">
-                        <div className="h-4 w-1/3 rounded bg-muted animate-pulse mb-2" />
-                        <div className="h-3 w-2/3 rounded bg-muted animate-pulse mb-3" />
-                        <div className="h-3 w-full rounded bg-muted animate-pulse" />
-                      </li>
-                    ))}
-                  </ul>
+                  <ScheduledTaskLoadingRows />
                 ) : tasks.length === 0 && loadError ? null : tasks.length === 0 ? (
                   <div className="kova-empty-state">
                     <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
@@ -1149,10 +1140,23 @@ function ScheduledTasksPage() {
                   </div>
                 ) : visibleTasks.length === 0 ? (
                   <div className="kova-empty-state">
-                    <div className="font-medium">No matching tasks</div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Try another search or filter.
-                    </p>
+                    {query.trim() || filter === "all" ? (
+                      <>
+                        <div className="font-medium">No matching tasks</div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Try another search or filter.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-medium">
+                          {filter === "active" ? "No active tasks" : "No paused tasks"}
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Choose All to see your other tasks.
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <ul className="flex flex-col gap-2">

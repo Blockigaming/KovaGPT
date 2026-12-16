@@ -30,10 +30,8 @@ import {
   ImagePlus,
   Globe,
   FileText,
-  Camera,
   BookOpen,
   Boxes,
-  ChevronLeft,
   ChevronRight,
   MessageSquare,
   Search,
@@ -478,9 +476,10 @@ export function ChatInput({
     input.focus({ preventScroll: true });
   }, [focusOnHomeStartup]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
   const plusTriggerRef = useRef<HTMLButtonElement>(null);
+  // Touch and mouse opens keep focus on the composer so the phone keyboard stays steady; a keyboard
+  // open must move focus into the menu or its items cannot be reached.
+  const plusOpenedByKeyboardRef = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<PendingAttachment | null>(null);
   const [previewOffset, setPreviewOffset] = useState(0);
@@ -537,10 +536,7 @@ export function ChatInput({
     "keyboard",
   );
   const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
-  const [resourceSection, setResourceSection] = useState<"files" | "plugins" | null>(null);
-  const phoneResourceSection = isMobileLayout ? resourceSection : null;
   const addMenuRef = useRef<HTMLDivElement>(null);
-  const resourceBackRef = useRef<HTMLButtonElement>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryGrid, setLibraryGrid] = useState(false);
   const [librarySort, setLibrarySort] = useState<"recent" | "name">("recent");
@@ -779,6 +775,7 @@ export function ChatInput({
         el.style.overflowY = "hidden";
         return;
       }
+      const hasExplicitLineBreak = el.value.includes("\n");
       const metrics = window.getComputedStyle(el);
       const singleLine = Math.max(
         parseFloat(metrics.minHeight) || 0,
@@ -819,12 +816,12 @@ export function ChatInput({
         const previousWidth = el.style.width;
         el.style.width = `${compactWidth}px`;
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
         el.style.width = previousWidth;
       } else {
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
       }
       const contentHeight = el.scrollHeight;
@@ -1999,6 +1996,7 @@ export function ChatInput({
         </button>
         <button
           type="button"
+          aria-label="Drawing"
           className="kova-composer-action"
           disabled={!isLoaded || disabled || isStreaming}
           onClick={() => {
@@ -2009,72 +2007,8 @@ export function ChatInput({
         >
           <Pencil aria-hidden="true" />
           <span>Drawing</span>
+          <small>Explain with a more visual approach</small>
         </button>
-        {mobile ? (
-          <button
-            type="button"
-            className="kova-composer-action"
-            onClick={() => pickFile(cameraRef)}
-          >
-            <Camera aria-hidden="true" />
-            <span>Camera</span>
-          </button>
-        ) : null}
-        {mobile ? (
-          <button type="button" className="kova-composer-action" onClick={() => pickFile(photoRef)}>
-            <ImageIcon aria-hidden="true" />
-            <span>Photos</span>
-          </button>
-        ) : null}
-        {mobile && surface === "empty" && showResources ? (
-          <div className="kova-phone-resource-actions" role="group" aria-label="Chat resources">
-            {showChooseProject ? (
-              <button
-                type="button"
-                className="kova-composer-action"
-                aria-label="Choose project"
-                disabled={!isLoaded || disabled || isStreaming}
-                onClick={() => {
-                  closeActions();
-                  if (requireFileAccount(trigger)) openProjectPicker(false, trigger);
-                }}
-              >
-                <Folder aria-hidden="true" />
-                <span>Choose project</span>
-                <small>Use a project in this message</small>
-              </button>
-            ) : null}
-            {(["files", "plugins"] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className="kova-composer-action"
-                data-composer-resource={item}
-                onClick={() => {
-                  setResourceSection(item);
-                  window.requestAnimationFrame(() => resourceBackRef.current?.focus());
-                }}
-              >
-                {item === "files" ? <LibraryBig aria-hidden="true" /> : <Plug aria-hidden="true" />}
-                <span>{item === "files" ? "Files" : "Plugins"}</span>
-                <ChevronRight aria-hidden="true" className="ml-auto" />
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {user ? (
-          <ComposerPluginList
-            connections={pluginConnections}
-            userId={user.id}
-            authLoaded={isLoaded}
-            conversations={savedConversations}
-            navigationBlocked={Boolean(
-              value.length || attachments.length || isStreaming || disabled,
-            )}
-            onNavigate={closeActions}
-            inline
-          />
-        ) : null}
       </div>
     );
   };
@@ -2642,7 +2576,13 @@ export function ChatInput({
           {projectContext && (
             <div
               className="spec400-inline-project-context flex min-w-0 flex-wrap gap-2 px-3"
-              data-desktop-tray={showResources || undefined}
+              data-desktop-tray={
+                (showResources &&
+                  showChooseProject &&
+                  showAddMenu &&
+                  activeVoiceMode !== "dictate") ||
+                undefined
+              }
             >
               <button
                 type="button"
@@ -2686,33 +2626,12 @@ export function ChatInput({
               hidden
               onChange={onFileChange}
             />
-            <input
-              ref={photoRef}
-              aria-label="Choose photos"
-              disabled={disabled || isStreaming || !isLoaded || !user}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={onFileChange}
-            />
-            <input
-              ref={cameraRef}
-              aria-label="Take a photo"
-              disabled={disabled || isStreaming || !isLoaded || !user}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-              onChange={onFileChange}
-            />
             {showAddMenu && (
               <Popover
                 open={plusOpen}
                 onOpenChange={(next) => {
                   setPlusOpen(next);
                   if (next) {
-                    setResourceSection(null);
                     setSlashDismissed(true);
                   }
                 }}
@@ -2728,6 +2647,9 @@ export function ChatInput({
                     title="Add files and tools"
                     aria-haspopup="dialog"
                     aria-expanded={plusOpen}
+                    onClick={(event) => {
+                      plusOpenedByKeyboardRef.current = event.detail === 0;
+                    }}
                   >
                     <Plus aria-hidden="true" />
                     <span className="sr-only">Attach</span>
@@ -2736,13 +2658,7 @@ export function ChatInput({
                 <PopoverContent
                   ref={addMenuRef}
                   role="dialog"
-                  aria-label={
-                    phoneResourceSection === "files"
-                      ? "Choose files"
-                      : phoneResourceSection === "plugins"
-                        ? "Choose plugins"
-                        : "Attach files and tools"
-                  }
+                  aria-label="Attach files and tools"
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
                   side={longDraft ? "top" : "bottom"}
                   align={isMobileLayout ? "center" : "start"}
@@ -2750,7 +2666,7 @@ export function ChatInput({
                   collisionPadding={8}
                   onKeyDown={handleMenuKeyDown}
                   onOpenAutoFocus={(event) => {
-                    if (isMobileLayout) event.preventDefault();
+                    if (isMobileLayout && !plusOpenedByKeyboardRef.current) event.preventDefault();
                   }}
                   onCloseAutoFocus={(event) => {
                     if (
@@ -2763,31 +2679,7 @@ export function ChatInput({
                       event.preventDefault();
                   }}
                 >
-                  {phoneResourceSection ? (
-                    <>
-                      <button
-                        ref={resourceBackRef}
-                        type="button"
-                        className="kova-composer-action"
-                        onClick={() => {
-                          setResourceSection(null);
-                          window.requestAnimationFrame(() =>
-                            addMenuRef.current
-                              ?.querySelector<HTMLButtonElement>(
-                                `[data-composer-resource="${phoneResourceSection}"]`,
-                              )
-                              ?.focus(),
-                          );
-                        }}
-                      >
-                        <ChevronLeft aria-hidden="true" />
-                        Back to files and tools
-                      </button>
-                      {renderComposerActions(isMobileLayout, phoneResourceSection)}
-                    </>
-                  ) : (
-                    renderComposerActions(isMobileLayout)
-                  )}
+                  {renderComposerActions(isMobileLayout)}
                 </PopoverContent>
               </Popover>
             )}

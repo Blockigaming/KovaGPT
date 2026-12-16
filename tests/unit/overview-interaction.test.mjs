@@ -197,7 +197,7 @@ test("comparison keeps each tier's mode and allowance data in the correct column
     ["free-mode", "plus-mode", "pro-mode"],
     ["Very limited", "Expanded dynamic usage", "Highest dynamic usage"],
     ["Limited", "Expanded", "Highest allowance"],
-    ["Argon Medium, limited", "All seven models, limited", "All advanced models, limited"],
+    ["Argon Medium, limited", "All models, limited", "All advanced models, limited"],
     ["Limited", "Expanded", "Highest allowance"],
     ["Included", "Included", "Included"],
     [

@@ -31,7 +31,9 @@ test("reply bubbles, adjacent actions, and the compact composer fit the viewport
   await expect(bubble.or(homeWithHistory).first()).toBeVisible();
   if (!(await bubble.isVisible())) {
     const recommendations = await revealContinueWorking(page);
-    await recommendations.getByRole("button", { name: /Composer review chat/ }).click();
+    await recommendations
+      .getByRole("button", { name: /^(?:Open chat )?Composer review chat(?:$| Updated\b)/ })
+      .click();
   }
   await expect(bubble).toBeVisible();
   await expect(page.locator("[data-chat-transcript]")).toHaveCSS("scroll-behavior", "auto");

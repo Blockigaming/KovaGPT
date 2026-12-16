@@ -28,6 +28,7 @@ import {
 } from "@/lib/google-write-validation.server.mjs";
 import { hasGoogleCapability, googleToolCapability } from "@/lib/google-account-policy.mjs";
 import { safeConnectorError } from "@/lib/connectors.server";
+import { countLabel, searchSummary } from "@/lib/activity-summary.mjs";
 import { LockdownPolicyError, assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
 import { resolveEffectiveBillingTier } from "@/lib/billing-entitlement.server";
 
@@ -519,7 +520,7 @@ export async function runGoogleTool(
         userId,
         provider: "gmail",
         action: "search",
-        summary: `Searched Gmail: "${q}" (${messages.length} results)`,
+        summary: searchSummary("Gmail", q, messages.length, "result"),
       });
       return { _warning: UNTRUSTED_WARNING, messages };
     }
@@ -598,7 +599,7 @@ export async function runGoogleTool(
         userId,
         provider: "calendar",
         action: "list",
-        summary: `Listed ${events.length} calendar event(s)`,
+        summary: `Listed ${countLabel(events.length, "calendar event")}`,
       });
       return { _warning: UNTRUSTED_WARNING, events };
     }
@@ -640,7 +641,7 @@ export async function runGoogleTool(
         userId,
         provider: "drive",
         action: "search",
-        summary: `Searched Drive: "${q}" (${files.length} files)`,
+        summary: searchSummary("Drive", q, files.length, "file"),
       });
       return { _warning: UNTRUSTED_WARNING, files };
     }

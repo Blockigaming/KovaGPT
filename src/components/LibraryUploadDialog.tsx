@@ -107,6 +107,13 @@ export function LibraryUploadDialog({
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
         }}
+        onCloseAutoFocus={(event) => {
+          // The page re-renders while this is open, so give focus back to the live Upload button.
+          const opener = document.querySelector<HTMLElement>(".spec400-library-upload");
+          if (!opener) return;
+          event.preventDefault();
+          opener.focus();
+        }}
       >
         <DialogTitle>Upload to Library</DialogTitle>
         <DialogDescription>

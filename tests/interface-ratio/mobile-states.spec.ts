@@ -65,6 +65,28 @@ async function simulateKeyboard(page: Page, height: number, top: number) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
 }
 
+test("rich replies preserve nested bullets and name checklist items", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone-390");
+  await fixture(page, "light", true, true, "plus", {
+    savedMessages: [
+      {
+        id: "ratio-rich-list",
+        role: "assistant",
+        content: "1. Check the result\n   - Verify the preview\n\n- [x] Confirm the checklist",
+      },
+    ],
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+
+  const reply = page.locator(".kova-assistant-message .prose-chat");
+  const bullet = reply.locator("ol > li > ul > li").filter({ hasText: "Verify the preview" });
+  await expect(bullet).toHaveCSS("list-style-type", "disc");
+  const task = reply.getByRole("checkbox", { name: "Confirm the checklist", exact: true });
+  await expect(task).toBeChecked();
+  await expect(task).toBeDisabled();
+});
+
 test("a transient history storage failure recovers without reloading or losing the draft", async ({
   page,
 }, info) => {
@@ -433,11 +455,13 @@ for (const theme of ["light", "dark"] as const) {
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
+    await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Rotation notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("Synthetic notes."),
     });
+    await expect(input).toHaveValue(draft);
     const trigger = page.getByRole("button", { name: "Expand input", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Expand input", exact: true });

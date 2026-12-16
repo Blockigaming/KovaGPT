@@ -105,41 +105,56 @@ for (const theme of ["light", "dark"] as const) {
     await capture(page, info, `recovery-reopened-${theme}`);
   });
 
-  test(`${theme}: Memory content and actions fit the viewport`, async ({ page }, info) => {
+  test(`${theme}: Memory autosaves additions and deletions and fits the viewport`, async ({
+    page,
+  }, info) => {
     await coreFixture(page, theme);
-    const title = "Synthetic memory with a long title for phone layout review";
-    await mockRead(page, "listMemoryCenter", [
-      {
-        id: "55555555-5555-4555-8555-555555555555",
-        source: "conversation",
-        title,
-        category: "preferences",
-        content: `Synthetic saved context. ${"LongUnbrokenMemoryContent".repeat(12)}`,
-        updatedAt: "2026-10-16T10:00:00Z",
-      },
-    ]);
+    const original = `Synthetic saved context. ${"LongUnbrokenMemoryContent".repeat(12)}`;
+    let saved = original;
+    let revision = 0;
+    let writes = 0;
+    const snapshot = () => ({
+      text: saved,
+      version: String(revision),
+      sourceId: "55555555-5555-4555-8555-555555555555",
+    });
+    await page.route("**/api/memory?accountSummary=1", (route) =>
+      route.fulfill({ json: snapshot() }),
+    );
+    await page.route("**/api/memory", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON();
+      if (body.operation !== "save_account_summary") return route.fallback();
+      expect(body.expectedVersion).toBe(String(revision));
+      expect(typeof body.text).toBe("string");
+      saved = body.text;
+      revision += 1;
+      writes += 1;
+      return route.fulfill({ json: snapshot() });
+    });
     await page.goto("/memory");
     await waitForKovaHydration(page);
-    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    const editor = page.getByRole("textbox", { name: "Edit Kova's memory", exact: true });
+    await expect(editor).toHaveValue(original);
+    await expect(page.getByRole("heading", { name: "Kova's memory", exact: true })).toBeVisible();
+    await expect(page.getByText("Search memories", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("How memory is used", { exact: true })).toBeVisible();
     await capture(page, info, `memory-${theme}`);
-    const edit = page.getByRole("button", { name: `Edit ${title}`, exact: true });
-    await edit.click();
-    const content = page.getByRole("textbox", { name: `Memory content for ${title}`, exact: true });
-    await expect(content).toBeFocused();
-    await content.fill("Synthetic unsaved draft");
+    await editor.fill("I prefer concise answers. My project is a weather app.");
+    await expect.poll(() => writes).toBe(1);
+    await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+    await expect(page.getByText("Memory updated", { exact: true })).toBeVisible();
     await capture(page, info, `memory-edit-${theme}`);
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(content).toHaveCount(0);
-    await expect(page.getByText("Synthetic unsaved draft", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: `Delete ${title}`, exact: true }).click();
-    const confirmation = page.getByRole("alertdialog", {
-      name: "Delete this memory?",
-      exact: true,
-    });
-    await expect(confirmation).toBeVisible();
-    await capture(page, info, `memory-delete-cancel-${theme}`);
-    await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(confirmation).toBeHidden();
+    await page.reload();
+    await waitForKovaHydration(page);
+    await expect(editor).toHaveValue("I prefer concise answers. My project is a weather app.");
+    await editor.fill("");
+    await expect.poll(() => writes).toBe(2);
+    await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await waitForKovaHydration(page);
+    await expect(editor).toHaveValue("");
+    await capture(page, info, `memory-cleared-${theme}`);
   });
 
   test(`${theme}: legal reading gutters and checkout actions remain separate`, async ({

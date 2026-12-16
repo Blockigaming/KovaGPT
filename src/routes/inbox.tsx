@@ -35,7 +35,7 @@ function InboxRoute() {
   const owner = isLoaded && isSignedIn ? user?.id : undefined;
   return (
     <AppShell hideUtilities>
-      <main className="kova-inbox">
+      <main id="main-content" tabIndex={-1} className="kova-inbox">
         <h1 className="sr-only">Inbox</h1>
         {!isLoaded ? (
           <p role="status">Loading your account…</p>
@@ -70,9 +70,18 @@ function OwnerInbox({ owner }: { owner: string }) {
       window.removeEventListener("storage", refresh);
     };
   }, [owner]);
-  if (loading) return <p role="status">Checking mail connections…</p>;
+  if (loading)
+    return (
+      <p role="status" className="kova-inbox-empty">
+        Checking mail connections…
+      </p>
+    );
   if (error)
-    return <p role="alert">Mail connection status is unavailable. Reopen Inbox to retry.</p>;
+    return (
+      <p role="alert" className="kova-inbox-error">
+        Mail connection status is unavailable. Reopen Inbox to retry.
+      </p>
+    );
   if (!account)
     return (
       <section className="kova-inbox-empty">
@@ -506,7 +515,8 @@ function Mailbox({
             </Button>
             <span className="kova-mail-folder-label">{folder === "inbox" ? "Inbox" : "Trash"}</span>
             <span className="kova-mail-count" aria-live="polite">
-              {visible.length ? `1–${visible.length}${next ? "+" : ""}` : "0"} messages
+              {/* A plain count, so a single message no longer reads as a range. */}
+              {`${visible.length}${next ? "+" : ""} ${visible.length === 1 && !next ? "message" : "messages"}`}
             </span>
           </div>
           {loading ? (

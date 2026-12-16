@@ -245,7 +245,12 @@ for (const state of states) {
       expect(row(".spec400-composer").height).toBe(96);
       expect(row(".kova-topbar").height).toBe(56);
       expect(row(".spec400-primary-voice").height).toBeGreaterThanOrEqual(44);
-      await expect(page.locator(".kova-composer-tray")).toBeHidden();
+      const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+      await expect(resources).toBeVisible();
+      for (const name of ["Choose project", "Files", "Plugins"])
+        await expect(resources.getByRole("button", { name, exact: true })).toBeInViewport();
+      const tray = (await resources.boundingBox())!;
+      expect(tray.y + tray.height).toBeLessThanOrEqual(row(".spec400-composer").y);
       await expect(page.getByRole("navigation", { name: "Mobile workspace" })).toHaveCount(0);
     }
     if (state.name === "conversation") {

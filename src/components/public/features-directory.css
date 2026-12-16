@@ -247,6 +247,11 @@
 }
 [data-public-shell] .public-features .feature-story-tabs {
   flex: 0 1 auto;
+  /* The arrows and the selected chapter's auto-scroll move this row, so no scrollbar strip. */
+  scrollbar-width: none;
+}
+[data-public-shell] .public-features .feature-story-tabs::-webkit-scrollbar {
+  display: none;
 }
 [data-public-shell] .public-features .feature-category-rail {
   margin-block: 24px 0;

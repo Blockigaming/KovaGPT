@@ -26,7 +26,18 @@ import {
   readChatSummaryDescriptor,
 } from "@/lib/chat-summary.server";
 
-import { MEMORY_TIERS, conversationMemoryNotes } from "@/lib/memory-tier-policy.mjs";
+import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
+import {
+  ACCOUNT_MEMORY_CHAT_ID,
+  appendAccountMemory,
+  latestMemoryCandidate,
+  validAccountMemoryText,
+} from "@/lib/account-memory-summary.mjs";
+import {
+  AccountMemoryConflict,
+  readAccountMemorySummary,
+  replaceAccountMemorySummary,
+} from "@/lib/account-memory-summary.server";
 import { loose } from "@/lib/supabase-loose";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import {
@@ -147,6 +158,13 @@ async function saveReviewedMemory(
     if (caller.auth.revalidateSession && !(await caller.auth.revalidateSession()))
       return jsonError("Your session changed. Reopen the memory review.", 401);
     request.signal.throwIfAborted();
+    const currentSummary = await readAccountMemorySummary(caller.auth, request.signal);
+    const nextSummary = appendAccountMemory(currentSummary.text, [input.text]);
+    if (nextSummary === currentSummary.text && !currentSummary.text.includes(input.text))
+      return jsonError(
+        "The memory summary is full or the text contains credentials. Edit the summary directly.",
+        409,
+      );
     await persistMemorySafely({
       upsert: () =>
         persistChatMemory(caller.auth.supabaseAdmin, epoch, {
@@ -172,6 +190,15 @@ async function saveReviewedMemory(
             (overflow as Array<{ id: string }>).map((record) => record.id),
           ),
     });
+    if (nextSummary !== currentSummary.text) {
+      await replaceAccountMemorySummary(
+        caller.auth,
+        epoch,
+        currentSummary.version,
+        nextSummary,
+        request.signal,
+      );
+    }
     return Response.json(
       { ok: true, saved: true, chatId: input.chatId },
       { headers: { "Cache-Control": "no-store" } },
@@ -194,7 +221,15 @@ export const Route = createFileRoute("/api/memory")({
         if (authorized instanceof Response) return authorized;
 
         try {
-          const contextChatId = new URL(request.url).searchParams.get("contextChatId");
+          const params = new URL(request.url).searchParams;
+          if (params.get("accountSummary") === "1") {
+            if (request.headers.get("X-Kova-Owner") !== authorized.auth.userId)
+              return jsonError("Your account changed.", 409);
+            return Response.json(await readAccountMemorySummary(authorized.auth, request.signal), {
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
+          const contextChatId = params.get("contextChatId");
           if (contextChatId !== null) {
             if (
               !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(
@@ -270,6 +305,8 @@ export const Route = createFileRoute("/api/memory")({
           memoryEnabled?: unknown;
           temporary?: unknown;
           automaticMemory?: unknown;
+          text?: unknown;
+          expectedVersion?: unknown;
         };
         try {
           body = JSON.parse(raw);
@@ -278,6 +315,32 @@ export const Route = createFileRoute("/api/memory")({
         }
         if (!body || typeof body !== "object" || Array.isArray(body))
           return jsonError("Invalid payload.", 400);
+        if (body.operation === "save_account_summary") {
+          if (!caller.auth.emailVerified)
+            return jsonError("Verify your email before saving memory.", 403);
+          if (request.headers.get("X-Kova-Owner") !== caller.auth.userId)
+            return jsonError("Your account changed.", 409);
+          if (
+            !validAccountMemoryText(body.text) ||
+            (body.expectedVersion !== null &&
+              (typeof body.expectedVersion !== "string" || body.expectedVersion.length > 150))
+          )
+            return jsonError("Invalid memory summary.", 400);
+          try {
+            const summary = await replaceAccountMemorySummary(
+              caller.auth,
+              memoryEpoch,
+              body.expectedVersion,
+              body.text,
+              request.signal,
+            );
+            return Response.json(summary, { headers: { "Cache-Control": "no-store" } });
+          } catch (error) {
+            return error instanceof AccountMemoryConflict
+              ? jsonError(error.message, 409)
+              : jsonError("Memory could not be saved. Your draft is still available.", 503);
+          }
+        }
         if (body.operation === "save_reviewed_memory") {
           return saveReviewedMemory(body, authorized, memoryEpoch, request);
         }
@@ -319,15 +382,24 @@ export const Route = createFileRoute("/api/memory")({
             const source = automaticMemorySource(record.data.payload, caller.auth.userId);
             if (source.conversation.id !== body.chatId)
               return jsonError("Memory source changed.", 409);
-            const notes = conversationMemoryNotes(
+            if (body.chatId === ACCOUNT_MEMORY_CHAT_ID)
+              return jsonError("Invalid conversation memory source.", 400);
+            const additions = latestMemoryCandidate(
               source.conversation.messages.slice(source.conversation.memoryStartIndex ?? 0),
-              caller.tier,
             );
-            if (!notes)
+            if (!additions.length)
               return Response.json(
                 { ok: true, saved: false },
                 { headers: { "Cache-Control": "no-store" } },
               );
+            const current = await readAccountMemorySummary(caller.auth, request.signal);
+            const next = appendAccountMemory(current.text, additions);
+            if (next === current.text)
+              return Response.json(
+                { ok: true, saved: false },
+                { headers: { "Cache-Control": "no-store" } },
+              );
+            const notes = additions.join("\n").slice(0, MEMORY_TIERS[caller.tier].characters);
             if (caller.auth.revalidateSession && !(await caller.auth.revalidateSession()))
               return jsonError("Your account changed.", 401);
             const saved = await loose(caller.auth.supabaseAdmin)
@@ -343,6 +415,20 @@ export const Route = createFileRoute("/api/memory")({
               })
               .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]));
             if (saved.error) return jsonError("Memory could not be updated.", 503);
+            if (saved.data === true) {
+              try {
+                await replaceAccountMemorySummary(
+                  caller.auth,
+                  memoryEpoch,
+                  current.version,
+                  next,
+                  request.signal,
+                );
+              } catch (error) {
+                if (!(error instanceof AccountMemoryConflict)) throw error;
+                return jsonError("Memory changed. Reopen the summary before editing.", 409);
+              }
+            }
             return Response.json(
               { ok: true, saved: saved.data === true },
               { headers: { "Cache-Control": "no-store" } },

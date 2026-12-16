@@ -30,7 +30,7 @@ export function SearchablePickerList({
 }) {
   return (
     <Command
-      className="spec400-searchable-picker"
+      className="spec400-searchable-picker min-h-0 flex-auto"
       label={searchLabel}
       defaultValue={`option:${value}`}
       loop
@@ -43,7 +43,7 @@ export function SearchablePickerList({
       }
     >
       <CommandInput placeholder={searchLabel} aria-label={searchLabel} autoFocus />
-      <CommandList>
+      <CommandList className="min-h-0 flex-auto">
         <CommandEmpty>{emptyText}</CommandEmpty>
         {options.map((option) => (
           <CommandItem
@@ -187,7 +187,7 @@ export function SearchablePicker({
       <PopoverContent
         dir={dir}
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-56 p-0"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
           if (selectedOnClose.current && !restoreFocusOnSelect) event.preventDefault();
         }}

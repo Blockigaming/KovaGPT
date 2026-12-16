@@ -144,8 +144,10 @@ function GoalsPage() {
   };
 
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
+        id="main-content"
+        tabIndex={-1}
         className="kova-page kova-secondary-page kova-goals-page"
         data-ui-reference="chatgpt.tasks.goal-list"
       >
@@ -175,7 +177,7 @@ function GoalsPage() {
                   }}
                   maxLength={200}
                   placeholder="What do you want to accomplish?"
-                  className="min-w-0 flex-1 border bg-background"
+                  className="h-auto min-h-9 min-w-0 flex-1 self-stretch border bg-background"
                 />
                 <Button
                   variant="default"
