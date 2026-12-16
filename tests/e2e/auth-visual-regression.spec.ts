@@ -111,6 +111,7 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
     name: "Continue with Google",
   });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("border-top-width", "0px");
   await expect(email).toBeFocused();
   await expect(googleButton).toBeEnabled({ timeout: 15_000 });
   await expect(googleButton).toHaveAttribute("aria-busy", "false");
@@ -149,27 +150,12 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
 
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
-  try {
-    await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
-      animations: "disabled",
-      caret: "hide",
-      maxDiffPixelRatio: 0.005,
-      scale: "css",
-    });
-  } catch (error) {
-    const screenshot = await page.screenshot({
-      animations: "disabled",
-      caret: "hide",
-      scale: "css",
-    });
-    const encoded = screenshot.toString("base64");
-    for (let offset = 0; offset < encoded.length; offset += 2048) {
-      console.error(
-        `guest-auth-fixture-screenshot ${offset} ${encoded.slice(offset, offset + 2048)}`,
-      );
-    }
-    throw error;
-  }
+  await expect(page).toHaveScreenshot("guest-auth-dialog.png", {
+    animations: "disabled",
+    caret: "hide",
+    maxDiffPixelRatio: 0.005,
+    scale: "css",
+  });
   await captureCandidateVisual(page, testInfo, `guest-auth-dialog-${theme}`);
   expect(authNetwork.writes).toEqual([]);
   expect(authNetwork.unexpectedFixtureRequests).toEqual([]);
