@@ -130,8 +130,8 @@ function planFeatures(tier: Tier): readonly string[] {
     tier === "free"
       ? "Argon Lite and Medium (Thinking)"
       : tier === "plus"
-        ? "All seven models: Lite, Medium, High, Extra High, and Max"
-        : "All seven models: Lite, Medium, High, Extra High, Max, and Ultra",
+        ? "All models: Lite, Medium, High, Extra High, and Max"
+        : "All models: Lite, Medium, High, Extra High, Max, and Ultra",
     "Organize related chats in Projects",
     "Find saved files and images in Library",
     allowance.chat,
@@ -273,7 +273,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       lookupKey: BILLING_PLANS.plus_monthly.lookupKey,
       trialPeriodDays: BILLING_PLANS.plus_monthly.trialPeriodDays,
       description:
-        "Expanded dynamic usage, with all seven models through Max. Usage limits apply to all chat models.",
+        "Expanded dynamic usage, with all models through Max. Usage limits apply to all chat models.",
       features: planFeatures("plus"),
     },
     pro: {
@@ -283,7 +283,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       lookupKey: BILLING_PLANS.pro_monthly.lookupKey,
       trialPeriodDays: BILLING_PLANS.pro_monthly.trialPeriodDays,
       description:
-        "Our highest dynamic usage, with all seven models through Ultra. Usage limits apply to all chat models.",
+        "Our highest dynamic usage, with all models through Ultra. Usage limits apply to all chat models.",
       features: planFeatures("pro"),
     },
   },

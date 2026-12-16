@@ -304,6 +304,8 @@ test("settings navigation is centralized and routes every rendered category", ()
     assert.equal(panels.filter((value) => value === tab.value).length, 1, tab.label);
   }
   assert.equal(tabForSection("__proto__"), "general");
+  assert.equal(tabForSection("personalization"), "memory");
+  assert.equal(sectionForTab("memory"), "memory");
   assert.match(
     routeSource,
     /redirect\(\{ to: "\/", search: \{ settings: section \}, replace: true \}\)/,

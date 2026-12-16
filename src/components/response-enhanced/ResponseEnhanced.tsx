@@ -54,7 +54,7 @@ function loadMermaid() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Code block: syntax colours, line numbers, wrap, download            */
+/* Code block: syntax colours; the output box owns the Copy action.    */
 /* ------------------------------------------------------------------ */
 
 function downloadText(name: string, text: string, type = "text/plain;charset=utf-8") {

@@ -179,7 +179,7 @@ export function PublicDetailPageView({
           </div>
         </section>
 
-        <section aria-label="Page highlights" className="border-b border-border bg-muted/25">
+        <section aria-label="Page highlights" className="border-b border-border bg-background">
           <div className="public-highlights-grid mx-auto grid max-w-7xl gap-px bg-border sm:grid-cols-3">
             {item.highlights.map((highlight) => (
               <div

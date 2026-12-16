@@ -2,7 +2,6 @@ import {
   AudioLines,
   Folder,
   LibraryBig,
-  Mail,
   Mic,
   Monitor,
   PanelLeft,
@@ -45,7 +44,7 @@ function RecentWorkPlaceholder() {
 
 function HomeChatPlaceholder() {
   return (
-    <HomeChatFrame heading="Welcome back!" recentWork={<RecentWorkPlaceholder />}>
+    <HomeChatFrame heading="Loading KovaGPT…" recentWork={<RecentWorkPlaceholder />}>
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
@@ -103,9 +102,42 @@ const startupDestinations = [
   { label: "Projects", Icon: ProjectsGlyph },
   { label: "Scheduled tasks", Icon: TasksGlyph },
   { label: "Connections", Icon: PluginsGlyph },
-  { label: "Inbox", Icon: Mail },
   { label: "More", Icon: MoreGlyph },
 ];
+
+export function WorkspaceStartupSidebar() {
+  return (
+    <aside className="kova-startup-sidebar">
+      <header className="kova-sidebar-header">
+        <span className="kova-sidebar-brand flex items-center gap-2">
+          <NovaLogo decorative className="h-6 w-6" />
+          KovaGPT
+        </span>
+        <span className="flex items-center gap-3">
+          <SearchGlyph />
+          <PanelLeft className="size-5" />
+        </span>
+      </header>
+      <div className="kova-startup-destinations">
+        {startupDestinations.map(({ label, Icon }) => (
+          <div className="kova-startup-nav-row" key={label}>
+            <Icon className="size-5 shrink-0" />
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="kova-startup-history">
+        <h2>Workspace</h2>
+        {[86, 64, 92, 73].map((width) => (
+          <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
+        ))}
+      </div>
+      <div className="kova-startup-account">
+        <span className="kova-loading-bar" />
+      </div>
+    </aside>
+  );
+}
 
 // Paint one inert, responsive public shell while account authority resolves.
 export function HomeChatStartup() {
@@ -118,35 +150,7 @@ export function HomeChatStartup() {
       aria-hidden="true"
       inert
     >
-      <aside className="kova-startup-sidebar">
-        <header className="kova-sidebar-header">
-          <span className="kova-sidebar-brand flex items-center gap-2">
-            <NovaLogo decorative className="h-6 w-6" />
-            KovaGPT
-          </span>
-          <span className="flex items-center gap-3">
-            <SearchGlyph />
-            <PanelLeft className="size-5" />
-          </span>
-        </header>
-        <div className="kova-startup-destinations">
-          {startupDestinations.map(({ label, Icon }) => (
-            <div className="kova-startup-nav-row" key={label}>
-              <Icon className="size-5 shrink-0" />
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="kova-startup-history">
-          <h2>Recent chats</h2>
-          {[86, 64, 92, 73].map((width) => (
-            <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
-          ))}
-        </div>
-        <div className="kova-startup-account">
-          <span className="kova-loading-bar" />
-        </div>
-      </aside>
+      <WorkspaceStartupSidebar />
       <div className="kova-chat-main kova-startup-workspace flex min-w-0 flex-1 flex-col bg-background">
         <div className="kova-topbar kova-startup-mobile-header shrink-0 lg:hidden">
           <div className="kova-topbar-inner grid min-h-14 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">

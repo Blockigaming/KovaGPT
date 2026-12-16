@@ -359,11 +359,17 @@ test("mobile greeting and composer actions fit the viewport", async ({ page }) =
   await page.getByRole("button", { name: "Attach", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toBeVisible();
-  for (const label of ["Work in a project", "Create an image", "Drawing"])
-    await expect(sheet.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
+  const actions = [
+    "Add photos & files",
+    "Add from Library",
+    "Create an image",
+    "Web search",
+    "Work in a project",
+    "Drawing",
+  ];
+  await expect(sheet.getByRole("button")).toHaveCount(actions.length);
+  for (const name of actions)
+    await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(sheet.locator("summary")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
@@ -670,4 +676,140 @@ test("a streamed response composes interactive study, simulation, diagram, and c
   await expect(draft.getByText("Page 1 of 1", { exact: true })).toBeVisible({ timeout: 40_000 });
   await expect(draft.getByRole("img", { name: "Example document, page 1" })).toBeVisible();
   await expect(page.getByText("The examples use sample data.", { exact: true })).toBeVisible();
+});
+
+test("a missing chart closing fence renders the chart and preserves prose; code boxes have only Copy", async ({
+  page,
+}) => {
+  const fence = "\x60\x60\x60";
+  const chart = {
+    type: "diverging-bar",
+    title: "Sample comparison",
+    xKey: "topic",
+    keys: ["Alpha", "Beta"],
+    colors: ["#3b82f6", "#ef4444"],
+    data: [
+      { topic: "One", Alpha: -2, Beta: 3 },
+      { topic: "Two", Alpha: 1, Beta: -1 },
+    ],
+  };
+  const response = [
+    fence + "python",
+    'print("Example")',
+    fence,
+    "",
+    fence + "essay",
+    "A short essay keeps its words readable and gives the reader one Copy action.",
+    fence,
+    "",
+    fence + "kova-chart",
+    JSON.stringify(chart),
+    "**How to read it:** The values are illustrative.",
+  ].join("\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body:
+        "data: " +
+        JSON.stringify({ choices: [{ delta: { content: response } }] }) +
+        "\n\ndata: [DONE]\n\n",
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show a sample chart.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const figure = page.getByRole("figure", { name: "Interactive chart: Sample comparison" });
+  await expect(figure.getByRole("img", { name: "Diverging bar chart" })).toBeVisible();
+  await expect(figure.locator(".recharts-bar-rectangle").first()).toBeVisible();
+  await expect(figure.getByRole("button")).toHaveCount(0);
+  await expect(figure.getByRole("combobox")).toHaveCount(0);
+  await expect(figure).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(figure).toHaveCSS("border-top-width", "0px");
+  await expect(page.getByText("How to read it:", { exact: true })).toBeVisible();
+  await expect(page.locator("code.language-kova-chart")).toHaveCount(0);
+  const block = page.locator('.kova-response-output[data-output-kind="code"]').first();
+  await expect(block.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(block.getByRole("button")).toHaveCount(1);
+  const essay = page.locator('.kova-response-output[data-output-kind="text"]').filter({
+    hasText: "A short essay keeps its words readable",
+  });
+  await expect(essay.getByRole("button", { name: "Copy text", exact: true })).toBeVisible();
+  await expect(essay.getByRole("button")).toHaveCount(1);
+});
+
+test("extended charts use the full plot width without a side legend", async ({
+  page,
+}, testInfo) => {
+  const manyKeys = Array.from({ length: 9 }, (_, index) => `Series ${index + 1}`);
+  const charts = [
+    {
+      type: "dot",
+      title: "No legend",
+      keys: ["value"],
+      data: [
+        { name: "First", value: 1 },
+        { name: "Second", value: 3 },
+      ],
+    },
+    {
+      type: "grouped-bar",
+      title: "Many series",
+      keys: manyKeys,
+      data: [
+        { name: "First", ...Object.fromEntries(manyKeys.map((key, index) => [key, index + 1])) },
+      ],
+    },
+  ];
+  const response = charts
+    .map((chart) => ["```kova-chart", JSON.stringify(chart), "```"].join("\n"))
+    .join("\n\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart layout regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show chart layouts.");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  for (const title of ["No legend", "Many series"]) {
+    const figure = page.getByRole("figure", { name: `Interactive chart: ${title}` });
+    const plot = figure.getByRole("img", {
+      name: title === "No legend" ? "Dot chart" : "Grouped bar chart",
+      exact: true,
+    });
+    await expect(plot).toBeVisible();
+    // These charts have no side legend: an empty 120px track would squeeze the plot.
+    await expect
+      .poll(() =>
+        plot.evaluate((element) =>
+          Math.abs(
+            element.parentElement!.getBoundingClientRect().width -
+              element.getBoundingClientRect().width,
+          ),
+        ),
+      )
+      .toBeLessThan(1);
+    if (testInfo.project.name === "desktop-1440x900")
+      expect((await figure.boundingBox())!.width).toBeGreaterThanOrEqual(600);
+    const legend = figure.getByRole("list", { name: "Chart legend" });
+    if (title === "No legend") await expect(legend).toHaveCount(0);
+    else {
+      await expect(legend.getByRole("listitem")).toHaveCount(9);
+      const plotBounds = (await plot.boundingBox())!;
+      const legendBounds = (await legend.boundingBox())!;
+      expect(legendBounds.y).toBeGreaterThanOrEqual(plotBounds.y + plotBounds.height);
+    }
+  }
 });

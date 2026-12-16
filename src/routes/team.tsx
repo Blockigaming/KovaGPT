@@ -34,9 +34,12 @@ const money = (cents: number) =>
     currency: "USD",
     maximumFractionDigits: 2,
   }).format(cents / 100);
-const pill = "min-h-11 rounded-full px-5";
+const pill = "h-auto min-h-11 max-w-full whitespace-normal rounded-full px-5 py-2 text-center";
 const field = "mt-2 min-h-12 w-full rounded-2xl border border-border bg-background px-4";
-export const Route = createFileRoute("/team")({ component: TeamPage });
+export const Route = createFileRoute("/team")({
+  head: () => ({ meta: [{ title: "KovaGPT Business" }, { name: "robots", content: "noindex" }] }),
+  component: TeamPage,
+});
 export function TeamPage() {
   const { user, isLoaded, isSignedIn } = useUser();
   const owner = isLoaded && isSignedIn ? user?.id : null;
@@ -796,7 +799,8 @@ function StartTeam({
           </div>
         ))}
         <p className="text-xs text-muted-foreground">
-          {invitees.length} of {Math.max(0, standard + premium - 1)} additional seats selected
+          {invitees.length} of {Math.max(0, standard + premium - 1)} additional{" "}
+          {standard + premium - 1 === 1 ? "seat" : "seats"} selected
         </p>
       </section>
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-muted/30 p-5">

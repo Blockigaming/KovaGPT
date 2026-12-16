@@ -89,6 +89,9 @@ for (const [tier, choices] of [
 test("appearance controls change the application and persist after reload", async ({
   page,
 }, info) => {
+  // Five settings, a reload and a reset: this walk took 22-28 seconds on CI before it
+  // started hitting the default 30-second limit on busy runners.
+  test.setTimeout(60_000);
   await coreFixture(page, "dark", "free", { preserveStorageOnReload: true });
   await page.goto("/settings/appearance");
   await waitForKovaHydration(page);

@@ -82,6 +82,11 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   });
   await page.goto("/");
   await waitForKovaHydration(page);
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEditable();
+  const sidebar = await revealSidebar(page);
+  await sidebar
+    .getByRole("button", { name: "Open chat Composer review chat", exact: true })
+    .click();
   const header = page.locator(".kova-desktop-topbar");
   await expect(header).toHaveCSS("border-bottom-width", "0px");
   await expect
@@ -89,7 +94,6 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
     .toMatch(/^linear-gradient\(/);
   await expect(page.locator(".kova-response-emphasis")).toHaveCSS("color", "rgb(124, 196, 255)");
 
-  const sidebar = await revealSidebar(page);
   const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
   const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
   const title = header.locator(".spec400-chat-title");

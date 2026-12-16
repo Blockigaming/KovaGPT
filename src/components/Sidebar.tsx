@@ -20,7 +20,6 @@ import {
   Archive,
   Brain,
   Bell,
-  Mail,
   PanelLeft,
   ArrowLeft,
   MessageSquare,
@@ -51,7 +50,6 @@ import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useInboxAccounts } from "@/hooks/use-inbox-accounts";
 import { useAccountProfile } from "@/lib/use-account-profile";
 import { SignInButton, useClerkSafe, useUser } from "@/components/auth/ClerkSafe";
 import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
@@ -75,6 +73,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
 import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { toast } from "sonner";
@@ -110,7 +109,6 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   memory: Brain,
   settings: SettingsGlyph,
   notifications: Bell,
-  inbox: Mail,
 };
 const ChatProjectDialog = lazy(() =>
   import("@/components/ChatProjectDialog").then((module) => ({
@@ -367,6 +365,8 @@ export function Sidebar({
   } | null>(null);
   const [resizing, setResizing] = useState(false);
   const signedIn = isLoaded && isSignedIn;
+  // Saved chats arrive from the server after sign-in, so an empty list can mean they are still on the way.
+  const chatsSyncing = signedIn && chatHistoryView(user?.id ?? null)?.ready !== true;
   const railOwner = signedIn ? user?.id : undefined;
   const layout =
     railPreferences.owner === railOwner ? railPreferences.layout : { ...DEFAULT_SIDEBAR_LAYOUT };
@@ -375,11 +375,8 @@ export function Sidebar({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const inboxAccounts = useInboxAccounts(railOwner, pathname);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
-    (shortcut) =>
-      (shortcut.id !== "maps" || mapsReleaseApproved) &&
-      (shortcut.id !== "inbox" || inboxAccounts.accounts.length > 0),
+    (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,
   );
   const sidebarStyle = {
     ...sidebarColors(layout.color),
@@ -952,7 +949,9 @@ export function Sidebar({
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
           document
-            .querySelector<HTMLElement>('[aria-label="Open menu"], [aria-label="Open sidebar"]')
+            .querySelector<HTMLElement>(
+              '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
+            )
             ?.focus();
       });
     };
@@ -1185,7 +1184,7 @@ export function Sidebar({
           event.preventDefault();
           beginRename(conversation, event.currentTarget);
         }}
-        aria-label={`Open chat ${conversation.title}`}
+        aria-label={`${t("Open chat")} ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
           unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
@@ -1495,7 +1494,7 @@ export function Sidebar({
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
-          onOpenSettings("general");
+          onOpenSettings("memory");
         }}
       >
         <CustomizeGlyph aria-hidden="true" />
@@ -2185,7 +2184,7 @@ export function Sidebar({
               ) : null}
               {savedConversations.length === 0 ? (
                 <p className="kova-sidebar-empty">
-                  {!isLoaded
+                  {!isLoaded || chatsSyncing
                     ? "Loading chats…"
                     : signedIn
                       ? t("No saved chats yet.")
@@ -2450,7 +2449,7 @@ export function Sidebar({
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        aria-label={`Open chat ${conversation.title}`}
+                        aria-label={`${t("Open chat")} ${conversation.title}`}
                         onClick={() => {
                           searchReturnFocusRef.current = null;
                           closeChatSearch();

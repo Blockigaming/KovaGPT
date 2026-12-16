@@ -19,3 +19,6 @@ export function applyReadingPreferences(
   root: HTMLElement,
   settings: Partial<AppearancePreferences>,
 ): void;
+export function colorToHex(color: string): string;
+export function currentThemeColor(root: HTMLElement, token: string): string;
+export function readableAccentText(accent: string, background: string): string;

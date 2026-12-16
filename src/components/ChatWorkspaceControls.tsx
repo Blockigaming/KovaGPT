@@ -1,11 +1,7 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Conversation } from "@/lib/chat-store";
-const HistoryStatus = lazy(() =>
-  import("@/components/ChatHistorySync").then((module) => ({
-    default: module.ChatHistorySyncStatus,
-  })),
-);
+import { ChatHistoryStatus, WorkSyncLoadNotice } from "@/components/SyncRuntimeLoader";
 export function ChatWorkspaceControls({
   ownerId,
   active,
@@ -16,7 +12,10 @@ export function ChatWorkspaceControls({
   objective?: string;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-wrap gap-2 px-4">
+    <div
+      data-chat-notice-scroller=""
+      className="mx-auto flex max-h-[min(30dvh,16rem)] w-full max-w-3xl flex-wrap gap-2 overflow-y-auto overscroll-contain px-4"
+    >
       <Suspense fallback={null}>
         {active?.kova && (
           <Link
@@ -27,7 +26,8 @@ export function ChatWorkspaceControls({
             Custom Kova · {active.mode} · view configuration
           </Link>
         )}
-        {ownerId && <HistoryStatus key={`history:${ownerId}`} />}
+        {ownerId && <ChatHistoryStatus key={`history:${ownerId}`} />}
+        {ownerId && <WorkSyncLoadNotice key={`work:${ownerId}`} />}
       </Suspense>
     </div>
   );

@@ -3,14 +3,12 @@ import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
-const WorkSyncRuntime = lazy(() =>
-  import("@/components/WorkSyncStatus").then((module) => ({ default: module.WorkSyncRuntime })),
-);
-const PwaRuntime = lazy(() =>
-  import("@/components/PwaRuntime").then((module) => ({ default: module.PwaRuntime })),
-);
-const ChatHistoryRuntime = lazy(() =>
-  import("./ChatHistorySync").then((m) => ({ default: m.ChatHistorySyncRuntime })),
+import { optionalLazy } from "@/lib/optional-lazy.mjs";
+import { ChatHistoryRuntime, WorkSyncRuntime } from "@/components/SyncRuntimeLoader";
+// PWA user-action paths can initialize independently. Sync runtimes instead
+// share explicit recovery with their account-bound controls.
+const PwaRuntime = optionalLazy(() =>
+  import("@/components/PwaRuntime").then((module) => module.PwaRuntime),
 );
 
 const DeveloperConsole = import.meta.env.DEV

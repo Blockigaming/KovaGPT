@@ -625,11 +625,7 @@ function SmallMultiples({ spec, xKey, keys, colors, sparkline }: Props & { spark
         const last = values.at(-1);
         const first = values[0];
         return (
-          <div
-            key={key}
-            role="listitem"
-            className={sparkline ? "kova-sparkline-row" : "rounded-xl border border-border p-2"}
-          >
+          <div key={key} role="listitem" className={sparkline ? "kova-sparkline-row" : "min-w-0"}>
             <span className="text-xs font-medium">{key}</span>
             <div className={sparkline ? "h-8 w-32" : "h-28 w-full"} aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
@@ -857,7 +853,7 @@ function Alluvial({ spec, colors }: Props) {
 
 /* ---------------- Time ---------------- */
 
-function CalendarHeatmap({ spec, xKey, keys }: Props) {
+function CalendarHeatmap({ spec, xKey, keys, colors }: Props) {
   const cells = calendarCells(spec.data, xKey, keys[0]) ?? [];
   const values = cells.map((cell) => cell.value);
   const min = Math.min(...values);
@@ -892,7 +888,7 @@ function CalendarHeatmap({ spec, xKey, keys }: Props) {
             width={size - 2}
             height={size - 2}
             rx={2}
-            fill={`color-mix(in srgb, var(--primary) ${Math.round(15 + ((cell.value - min) / (max - min || 1)) * 85)}%, var(--card))`}
+            fill={`color-mix(in srgb, ${colors[0]} ${Math.round(15 + ((cell.value - min) / (max - min || 1)) * 85)}%, var(--card))`}
           >
             <title>{`${cell.date}: ${fmt(cell.value)}`}</title>
           </rect>

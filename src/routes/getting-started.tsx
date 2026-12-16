@@ -37,7 +37,7 @@ const STEPS = [
   ],
   [
     "Choose a mode",
-    "Free uses Argon Lite, or Argon Medium with Thinking enabled. Plus includes all seven models through Max; Pro includes all seven through Ultra.",
+    "Free uses Argon Lite, or Argon Medium with Thinking enabled. Plus includes all models through Max; Pro includes all models through Ultra.",
     "Explore modes",
     "/modes",
     "Pick the right level of reasoning.",

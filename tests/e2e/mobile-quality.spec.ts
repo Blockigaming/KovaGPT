@@ -132,7 +132,10 @@ test("the single phone composer and drawer retain every workspace destination an
   // Phones pin one composer to the bottom on web and in the app shell.
   void appShell;
   {
-    await expect(page.locator(".kova-composer-tray")).toBeHidden();
+    const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+    await expect(resources).toBeVisible();
+    for (const name of ["Choose project", "Files", "Plugins"])
+      await expect(resources.getByRole("button", { name, exact: true })).toBeInViewport();
     const box = (await page.locator(".spec400-composer:visible").boundingBox())!;
     expect(viewport.height - box.y - box.height).toBeLessThanOrEqual(24);
   }

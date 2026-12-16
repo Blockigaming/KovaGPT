@@ -199,10 +199,7 @@ for (const theme of ["light", "dark"] as const) {
       name: /^(Attach files and tools|Attach to your message|Attach)$/,
     });
     await expect(menu).toBeVisible();
-    if (page.viewportSize()!.width < 768) {
-      for (const name of ["Photos", "Camera", "Add photos & files"])
-        await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-    }
+    await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
     await page.screenshot({
       path: info.outputPath(`add-menu-${theme}.png`),
       fullPage: true,
@@ -668,13 +665,12 @@ test("requested polish: empty composer swaps voice and send and has compact atta
   expect(sendTarget!.height).toBe(touchLayout ? 44 : 36);
   await input.clear();
   await page.getByRole("button", { name: "Attach", exact: true }).click();
-  const mobileMenu = page.viewportSize()!.width < 1024;
   const menu = page
     .getByRole("dialog", { name: "Attach", exact: true })
     .or(page.getByRole("dialog", { name: "Attach files and tools", exact: true }))
     .filter({ visible: true });
   await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(mobileMenu ? 8 : 6);
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
   await expect(menu).toHaveCSS("border-top-width", "0px");
   await page.screenshot({
     path: info.outputPath("polish-attachment-menu.png"),
@@ -758,6 +754,172 @@ test("requested polish: temporary-chat notice remains compact and its privacy de
   });
 });
 
+test("critical sync chunk failures leave the signed-out page usable without account notices", async ({
+  page,
+}) => {
+  await fixture(page, "dark", false);
+  const failures = new Set<string>();
+  await page.route(/\/assets\/(ChatHistorySync|WorkSyncStatus)-[^/?]+\.js(?:\?|$)/, (route) => {
+    failures.add(new URL(route.request().url()).pathname);
+    return route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    });
+  });
+  await page.goto("/pricing");
+  await waitForKovaHydration(page);
+  await expect.poll(() => failures.size).toBe(2);
+  await expect(page.locator("[data-public-shell]")).toBeVisible();
+  await expect(page.getByRole("alert", { name: "Chat history recovery", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("alert", { name: "Work sync recovery", exact: true })).toHaveCount(0);
+});
+
+test("simultaneous sync failures preserve chat controls in a short viewport", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await fixture(page, "dark", true);
+  await page.route(/\/assets\/(ChatHistorySync|WorkSyncStatus)-[^/?]+\.js(?:\?|$)/, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    }),
+  );
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const history = page.getByRole("alert", { name: "Chat history recovery", exact: true });
+  const work = page.getByRole("alert", { name: "Work sync recovery", exact: true });
+  await expect(history).toHaveCount(1);
+  await expect(work).toHaveCount(1);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "Keep chat usable while both account modules recover.";
+  await input.fill(draft);
+  const originalInput = await input.elementHandle();
+  const notices = page.locator("[data-chat-notice-region]");
+  await expect.poll(async () => (await notices.boundingBox())!.height).toBeLessThanOrEqual(118);
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
+  for (const [notice, link] of [
+    [history, "Open chat in a new tab"],
+    [work, "Open Work in a new tab"],
+  ] as const) {
+    const retry = notice.getByRole("button", { name: "Try again", exact: true });
+    await retry.scrollIntoViewIfNeeded();
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await retry.click();
+    await expect(notice.getByRole("button", { name: "Trying again…", exact: true })).toBeDisabled();
+    await expect(retry).toBeEnabled();
+    const fresh = notice.getByRole("link", { name: link, exact: true });
+    await fresh.scrollIntoViewIfNeeded();
+    await expect(fresh).toBeInViewport({ ratio: 1 });
+    await fresh.click({ trial: true });
+    await expect(input).toHaveValue(draft);
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
+    expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("combined-chunk-recovery-landscape.png"),
+    animations: "disabled",
+  });
+});
+
+test("history chunk failure keeps temporary text and attachments through manual recovery", async ({
+  page,
+}, info) => {
+  await fixture(page, "dark", true, false, "free", { preserveStorageOnReload: true });
+  const historyChunk = /\/assets\/ChatHistorySync-[^/?]+\.js(?:\?|$)/;
+  let failedRequests = 0;
+  const freshModule = Promise.withResolvers<void>();
+  page.context().on("response", (response) => {
+    if (
+      historyChunk.test(response.url()) &&
+      response.status() === 200 &&
+      response.frame().page() !== page
+    )
+      freshModule.resolve();
+  });
+  await page.context().route(historyChunk, (route) => {
+    if (route.request().frame().page() !== page) return route.continue();
+    failedRequests += 1;
+    return route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    });
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const recovery = page.getByRole("alert", { name: "Chat history recovery", exact: true });
+  await expect(recovery).toHaveCount(1);
+  await expect(recovery).toBeVisible();
+  expect(failedRequests).toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: "Start temporary chat", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Start a temporary chat", exact: true });
+  await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "Keep this private temporary draft in its current tab.";
+  await input.fill(draft);
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: "Recovery notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Keep this unsent attachment in the mounted workspace."),
+  });
+  const attachment = page.getByRole("button", { name: "Remove Recovery notes.txt", exact: true });
+  await expect(attachment).toBeVisible();
+  const originalInput = await input.elementHandle();
+  expect(originalInput).not.toBeNull();
+  await recovery.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(recovery.getByRole("button", { name: "Trying again…", exact: true })).toBeDisabled();
+  await expect(recovery.getByRole("button", { name: "Try again", exact: true })).toBeEnabled();
+  await expect(recovery).toHaveCount(1);
+  await expect(input).toHaveValue(draft);
+  await expect(attachment).toBeVisible();
+  await expect(page.locator(".kova-temporary-banner")).toBeVisible();
+  expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  const newTab = recovery.getByRole("link", { name: "Open chat in a new tab", exact: true });
+  await expect(newTab).toHaveAttribute("href", "/");
+  await expect(newTab).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(recovery).toContainText(
+    "Temporary Chat drafts and all attachments stay in this tab.",
+  );
+  const opened = page.waitForEvent("popup");
+  await newTab.click();
+  const next = await opened;
+  await expect(next).toHaveURL(new URL("/", page.url()).href);
+  await freshModule.promise;
+  // The synthetic auth fixture is page-scoped. Give this fresh tab the same
+  // returning profile before verifying its authenticated chat surface.
+  await fixture(next, "dark", true, false, "free", { preserveStorageOnReload: true });
+  await next.reload();
+  await waitForKovaHydration(next);
+  await expect(next.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEditable();
+  await expect(next.getByRole("alert", { name: "Chat history recovery", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(input).toHaveValue(draft);
+  await expect(attachment).toBeVisible();
+  await expect(page.locator(".kova-temporary-banner")).toBeVisible();
+  expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  await next.close();
+  await page.screenshot({
+    path: info.outputPath("history-chunk-recovery.png"),
+    animations: "disabled",
+  });
+});
+
 test("a reply in another chat shows a top-right notification and an unread dot", async ({
   page,
 }) => {
@@ -803,6 +965,59 @@ test("a reply in another chat shows a top-right notification and an unread dot",
     .locator(`[data-sonner-toast][data-x-position="${horizontal}"][data-y-position="top"]`)
     .filter({ hasText: "New reply" });
   await expect(notification).toContainText("Composer review chat");
+  const closeNotice = notification.getByRole("button", { name: "Close toast", exact: true });
+  await closeNotice.click({ trial: true });
+  if (horizontal === "center") {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const closeTarget = await closeNotice.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const target = getComputedStyle(button, "::after");
+      const pixels = (value: string) => Number.parseFloat(value) || 0;
+      const coarse = matchMedia("(pointer: coarse)").matches;
+      const top = box.top + pixels(style.borderTopWidth) + pixels(target.top);
+      const left = box.left + pixels(style.borderLeftWidth) + pixels(target.left);
+      const width = pixels(target.width);
+      const height = pixels(target.height);
+      const hitPoints = [
+        { x: box.x + box.width / 2, y: top + 1 },
+        { x: box.x + box.width / 2, y: top + height - 1 },
+        { x: left + 1, y: box.y + box.height / 2 },
+        { x: left + width - 1, y: box.y + box.height / 2 },
+      ];
+      return {
+        coarse,
+        top: coarse ? top : box.top,
+        left,
+        right: left + width,
+        viewportWidth: innerWidth,
+        width,
+        height,
+        receivesHits: hitPoints.every(({ x, y }) =>
+          button.contains(document.elementFromPoint(x, y)),
+        ),
+      };
+    });
+    expect(closeTarget.top).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
+    if (closeTarget.coarse) {
+      expect(closeTarget.width).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.height).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.left).toBeGreaterThanOrEqual(0);
+      expect(closeTarget.right).toBeLessThanOrEqual(closeTarget.viewportWidth);
+      expect(closeTarget.receivesHits).toBe(true);
+      await closeNotice.click({ trial: true, position: { x: 10, y: 30 } });
+    }
+    await header.getByRole("button", { name: "Open menu", exact: true }).click({ trial: true });
+    await header
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .click({ trial: true });
+  }
+  await page.screenshot({
+    path: test.info().outputPath("background-reply-header.png"),
+    animations: "disabled",
+  });
   const sidebar = await revealSidebar(page);
   const dot = originChat.getByTestId("chat-unread-dot");
   await expect(dot).toHaveCSS("background-color", "rgb(124, 196, 255)");

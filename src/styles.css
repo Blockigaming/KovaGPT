@@ -164,14 +164,14 @@ input[type="radio"] {
 .prose-chat li {
   margin: 0.25em 0;
 }
-.prose-chat ul li {
+.prose-chat ul > li {
   list-style: disc;
 }
 
 .prose-chat :where(ul, ol) :where(ul, ol) {
   margin-block: 0.25rem;
 }
-.prose-chat ol li {
+.prose-chat ol > li {
   list-style: decimal;
 }
 .prose-chat a {
@@ -1346,6 +1346,14 @@ html:has(.kova-assistant[data-ui="modern"]) {
     overscroll-behavior-x: none;
   }
 
+  /* A modal popup locks scrolling with overflow: hidden on body. The clipped
+     root stops that from reaching the viewport, so the body itself became the
+     scroller and the page jumped to the top under every open select or menu.
+     While locked, let the body's lock apply to the viewport instead. */
+  html:has(> body[data-scroll-locked]) {
+    overflow-x: visible;
+  }
+
   aside[aria-label="Primary navigation"] {
     max-width: calc(100vw - 2.5rem);
   }
@@ -2082,7 +2090,8 @@ html:has(.kova-assistant[data-ui="modern"]) {
 /* Chat selection is one full row, including its options target. Pointer focus
    must not paint a second shorter capsule over the title button. */
 
-/* Programmatic menu focus after a pointer click is not keyboard focus. */
+/* Programmatic menu focus after a pointer click is not keyboard focus. That includes
+   headings and panels that take focus with tabindex="-1" when a view opens. */
 :root[data-kova-input-modality="pointer"]
   :is(
     button,
@@ -2095,7 +2104,8 @@ html:has(.kova-assistant[data-ui="modern"]) {
     [data-slot="select-item"],
     [data-slot="menu-item"],
     [role="option"],
-    [role="combobox"]
+    [role="combobox"],
+    [tabindex="-1"]
   ):focus {
   outline: none !important;
   box-shadow: none !important;

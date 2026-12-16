@@ -8,7 +8,7 @@ import { useUser } from "@/components/auth/ClerkSafe";
 import { useTier } from "@/hooks/useTier";
 import { useIOSApp } from "@/hooks/use-ios-app";
 import { toast } from "sonner";
-import { WorkSyncStatus } from "@/components/WorkSyncStatus";
+import { WorkSyncStatus } from "@/components/SyncRuntimeLoader";
 import { useWorkStoreRevision } from "@/hooks/use-work-store-revision";
 import { recordWorkRecent } from "@/lib/work-sync-client";
 import {

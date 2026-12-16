@@ -60,7 +60,7 @@ function AccountStorageDashboard({ ownerId }: { ownerId: string | null }) {
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <HardDrive className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             <h3 className="text-sm font-semibold">Storage usage</h3>

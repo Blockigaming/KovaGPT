@@ -1085,7 +1085,7 @@ function ImagesPage() {
               </div>
               <div
                 ref={presetsRef}
-                className="kova-image-presets-scroll -mx-4 sm:-mx-6 px-4 sm:px-6 overflow-x-auto scroll-smooth scrollbar-none"
+                className="kova-image-presets-scroll -mx-4 sm:-mx-6 px-4 sm:px-6 overflow-x-auto scroll-smooth"
               >
                 <div className="flex gap-3 pb-2 min-w-max">
                   {PRESETS.map((p) => (

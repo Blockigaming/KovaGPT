@@ -12,20 +12,20 @@ import {
   hasGoogleCapability,
 } from "../../src/lib/google-account-policy.mjs";
 
-test("Inbox defaults on, including existing customized sidebars, while explicit removal persists", () => {
+test("Inbox is absent by default and is removed from existing sidebar layouts", () => {
   const data = new Map();
   const storage = {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
   };
   const key = sidebarLayoutKey("owner");
-  assert.ok(DEFAULT_SIDEBAR_LAYOUT.shortcuts.includes("inbox"));
-  data.set(key, JSON.stringify({ shortcuts: ["library"] }));
+  assert.equal(DEFAULT_SIDEBAR_LAYOUT.shortcuts.includes("inbox"), false);
+  data.set(key, JSON.stringify({ shortcuts: ["library", "inbox", "memory"] }));
   const migrated = readSidebarLayout(storage, "owner");
-  assert.deepEqual(migrated.shortcuts, ["library", "inbox"]);
-  assert.equal(saveSidebarLayout(storage, "owner", { ...migrated, shortcuts: ["library"] }), true);
-  assert.deepEqual(readSidebarLayout(storage, "owner").shortcuts, ["library"]);
-  assert.ok(readSidebarLayout(storage, "other").shortcuts.includes("inbox"));
+  assert.deepEqual(migrated.shortcuts, ["library", "memory"]);
+  assert.equal(saveSidebarLayout(storage, "owner", migrated), true);
+  assert.deepEqual(readSidebarLayout(storage, "owner").shortcuts, ["library", "memory"]);
+  assert.equal(readSidebarLayout(storage, "other").shortcuts.includes("inbox"), false);
 });
 
 test("mailbox mutations require modify permission, not a read-only Google grant", () => {
@@ -35,12 +35,12 @@ test("mailbox mutations require modify permission, not a read-only Google grant"
   assert.equal(hasGoogleCapability(write, "gmail.modify"), true);
 });
 
-test("Inbox is gated by active mail connections and uses connector actions outside chat", () => {
+test("Inbox is not exposed in the sidebar; existing mail actions keep their permission fences", () => {
   const sidebar = readFileSync("src/components/Sidebar.tsx", "utf8");
   const rpc = readFileSync("src/lib/inbox.functions.ts", "utf8");
   const server = readFileSync("src/lib/inbox.server.ts", "utf8");
   const route = readFileSync("src/routes/inbox.tsx", "utf8");
-  assert.match(sidebar, /shortcut\.id !== "inbox" \|\| inboxAccounts\.accounts\.length > 0/);
+  assert.doesNotMatch(sidebar, /useInboxAccounts|inboxAccounts|inbox: Mail/);
   assert.match(server, /checkOwner\(data.owner, context.userId\)/);
   assert.match(server, /connectorWriteAllowed\(owner, provider, account\)/);
   assert.match(rpc, /confirmed: z.literal\(true\)/);

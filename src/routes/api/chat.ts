@@ -10,7 +10,6 @@ import type { Activity } from "@/lib/chat-store";
 import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
-import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
 import { enforceDailyMessageQuota } from "@/lib/message-quota.server";
 import { reserveUploads } from "@/lib/upload-quota.server.mjs";
 import { memorySourcesDelta, type MemorySourceRef } from "@/lib/memory-sources.mjs";
@@ -128,7 +127,8 @@ import { consumerModel } from "@/lib/consumer-model-selection.mjs";
 import { modeUpgradeRequired } from "@/lib/ai/model-router.mjs";
 import { buildKovaModelIdentityInstructions } from "@/lib/kova-model-identity.mjs";
 
-import { formatMemoryBlock, selectRelevantMemories, type KovaMemory } from "@/lib/ai/memory.server";
+import { formatAccountMemoryBlock } from "@/lib/account-memory-summary.mjs";
+import { readAccountMemorySummary } from "@/lib/account-memory-summary.server";
 import {
   CHAT_BODY_LIMIT_BYTES,
   ChatIngressError,
@@ -229,7 +229,7 @@ const FILE_OUTPUT_INSTRUCTION = `
 When the user asks you to make, create, build or write a file (a web page, game, script, stylesheet, config, component, data file or similar), put the complete file in one fenced code block whose opening line has the language and a quoted filename, for example: \`\`\`html filename="game.html". Use a short, descriptive filename based on this task, with the actual extension or conventional basename for any programming language or file format. Preserve any name the user specifies. Never use a generic filename or emit an empty placeholder for requested content. Use a fence longer than any matching backtick run in the source when the file contains Markdown or embedded code fences. A self-contained web page or game goes in a single .html file with its CSS and JavaScript inline and no external network requests. Keep the explanation around the file brief, and do not repeat the file's contents outside the block. For PDF requests, use a named pdf fence containing only the document's Markdown text (an empty fence for a blank page); the application generates the actual PDF bytes. Never invent PDF binary syntax or base64. Ordinary short code examples that are not files need no filename.`;
 const COMPACT_CHART_INSTRUCTION = `
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, line, pie, donut and scatter. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+For requested charts, graphs or plots, emit a complete kova-chart JSON fence shaped like: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Types: bar, line, pie, donut, scatter. Plot numeric series; scatter also needs numeric x values. Use hex colors. Fence only the JSON object; close with three backticks on their own line. Keep explanations outside. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. Combine charts, kova-ui widgets and kova-interactive controls when useful.`;
 const FINAL_CHART_INSTRUCTION = `
 
 Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text. Use a Mermaid fence for flowcharts, decision trees, swimlanes (subgraphs), process and organization charts, mind maps, UML class, sequence, state, entity-relationship and software architecture diagrams. Use short labels and few nodes per row. Use native kova-chart customer-journey, pert, and critical-path types for journey scores and project schedules when the necessary data is available. For a number line, coordinate plane or geometry with adjustable values, use a local interactive program where possible.
@@ -1549,48 +1549,22 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Cross-chat memory: for Plus+ signed-in users, inject short
-            // summaries of their recent past chats so KovaGPT can recall
-            // context across conversations. Consent is opt-in. A personalized
-            // Temporary Chat may read existing memory but never writes it.
+            // All personalized chats receive the same owner-editable account
+            // summary, without keyword retrieval or per-note truncation.
+            // Non-personalized temporary chats and disabled memory never read it.
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
               try {
-                const memoryResult = await preflight.run(
+                const summary = await preflight.run(
                   "memory_context",
-                  () =>
-                    (
-                      auth.supabaseAdmin as unknown as {
-                        from: (t: string) => ChainableQueryLike;
-                      }
-                    )
-                      .from("chat_memories")
-                      .select("id, title, summary, updated_at")
-                      .eq("user_id", auth.userId)
-                      .order("updated_at", { ascending: false })
-                      .limit(MEMORY_TIERS[callerTier].returned),
+                  (signal) => readAccountMemorySummary(auth, signal),
                   { required: false },
                 );
-                const memRows = memoryResult?.data;
-                if (Array.isArray(memRows) && memRows.length > 0) {
-                  const memories = (
-                    memRows as { id: string; title?: string | null; summary: string }[]
-                  ).map((r): KovaMemory => ({
-                    id: r.id,
-                    userId: auth.userId,
-                    content: `${r.title ? `${r.title}: ` : ""}${r.summary}`,
-                    category: "personal_context",
-                  }));
-                  const selectedMemories = selectRelevantMemories(memories, lastText, {
-                    enabled: personalContext.rememberAcross === true,
-                    temporary: !usesExistingContext,
-                    maxItems: MEMORY_TIERS[callerTier].returned,
-                  });
-                  memoryBlock = formatMemoryBlock(selectedMemories);
-                  memorySourceRefs.push(
-                    ...selectedMemories.map(({ id }) => ({ kind: "chat_memory" as const, id })),
-                  );
+                if (summary) {
+                  memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
+                  if (memoryBlock && summary.sourceId)
+                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
                 }
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;
