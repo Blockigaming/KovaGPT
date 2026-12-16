@@ -74,15 +74,26 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         },
       },
     });
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-      configurable: true,
-      value: async () => {
-        const { context, gain } = ensure();
-        const destination = context.createMediaStreamDestination();
-        gain.connect(destination);
-        return destination.stream;
-      },
-    });
+    // Patch the prototype too: WebKit keeps calling the real method when only
+    // the instance property is replaced.
+    const fakeGetUserMedia = async () => {
+      const { context, gain } = ensure();
+      // Firefox delivers no samples from a stream whose context is not running.
+      await Promise.race([
+        context.resume().catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 2_000)),
+      ]);
+      const destination = context.createMediaStreamDestination();
+      gain.connect(destination);
+      return destination.stream;
+    };
+    for (const target of [MediaDevices.prototype, navigator.mediaDevices]) {
+      Object.defineProperty(target, "getUserMedia", {
+        configurable: true,
+        writable: true,
+        value: fakeGetUserMedia,
+      });
+    }
   });
 
   await page.routeWebSocket(/^wss:\/\/api\.elevenlabs\.io\/v1\/speech-to-text\/realtime/, (ws) => {
@@ -319,7 +330,8 @@ test("this browser can capture the microphone for Live Voice", async ({ page }, 
           3_000,
         ),
       );
-      context.createMediaStreamSource(mic).connect(node);
+      // Same graph as the app: a worklet that reaches no output is not run.
+      context.createMediaStreamSource(mic).connect(node).connect(context.destination);
       result.chunk = String(
         await within(
           new Promise<string>((resolve) => {
