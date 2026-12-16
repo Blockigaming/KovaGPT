@@ -243,9 +243,13 @@ for (const { width, height, textSize } of typographyCases) {
           return position.beside === position.wide;
         })
         .toBe(true);
-      await expect(chart.getByRole("button")).toHaveCount(0);
-      await expect(chart.getByRole("combobox")).toHaveCount(0);
-      await expect(chart.getByRole("table")).toHaveCount(1);
+      await expect(chart.getByRole("combobox", { name: "Chart type" })).toBeVisible();
+      await expect(chart.getByRole("combobox", { name: "Chart colors" })).toBeVisible();
+      const showTable = chart.getByRole("button", { name: "Table", exact: true });
+      await showTable.click();
+      await expect(chart.getByRole("table")).toBeVisible();
+      await showTable.click();
+      await expect(chart.getByRole("table")).toHaveCount(0);
       await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(chart).toHaveCSS("border-top-width", "0px");
 

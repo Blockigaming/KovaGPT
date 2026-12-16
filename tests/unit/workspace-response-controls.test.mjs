@@ -128,7 +128,10 @@ test("imported interface preferences are bounded and cannot inject arbitrary CSS
     assert.equal(readableTextColor(canvas, accent), accent);
   }
   assert.notEqual(properties.get("--kova-reading-accent-light"), "#12abcd");
-  assert.equal(properties.get("--kova-reading-accent-dark"), "#12abcd");
+  assert.equal(
+    properties.get("--kova-primary-text-dark"),
+    properties.get("--kova-reading-accent-dark"),
+  );
   applyReadingPreferences(root, { interfaceAccent: "#123456" });
   assert.equal(properties.get("--kova-message-accent-text"), "#ffffff");
   applyReadingPreferences(root, { interfaceColors: { background: "#245eaf" } });
