@@ -8,7 +8,7 @@ const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function load({ deviceRate = null } = {}) {
+function load({ deviceRate = null, audioNeverStarts = false } = {}) {
   const sockets = [];
   const contexts = [];
   let clock = 1000;
@@ -45,7 +45,8 @@ function load({ deviceRate = null } = {}) {
     Math,
     String,
     btoa,
-    setTimeout,
+    // The audio-start deadline is shortened so the stuck case runs quickly.
+    setTimeout: (fn, ms) => setTimeout(fn, audioNeverStarts && ms === 5_000 ? 20 : ms),
     clearTimeout,
     WebSocket: FakeSocket,
     performance: { now: () => clock },
@@ -78,7 +79,7 @@ function load({ deviceRate = null } = {}) {
         contexts.push(this);
       }
       resume() {
-        return Promise.resolve();
+        return audioNeverStarts ? new Promise(() => undefined) : Promise.resolve();
       }
       close() {
         this.closed = true;
@@ -188,4 +189,14 @@ test("a 16 kHz microphone context needs no resampling", async () => {
   r.sockets[0].emit({ message_type: "session_started" });
   r.sockets[0].emit({ message_type: "committed_transcript", text: "hi" });
   assert.equal(await turn, "hi");
+});
+
+test("a browser whose audio never starts gets a clear error instead of hanging on Starting", async () => {
+  const r = load({ audioNeverStarts: true });
+  let listening = false;
+  const turn = r.listen(options({ onListening: () => (listening = true) }));
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await assert.rejects(turn, /could not start live audio/);
+  assert.equal(listening, false);
 });

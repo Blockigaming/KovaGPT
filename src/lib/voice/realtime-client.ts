@@ -4,6 +4,8 @@ const REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 // finished question commits without waiting out a fixed pause. A mid-sentence
 // pause still has the silence fallback. If the provider rejects the newer
 // model, the page falls back to the previous silence-only endpointing.
+const AUDIO_START_TIMEOUT_MS = 5_000;
+
 export const TURN_PREDICTION_PARAMS = Object.freeze({
   model_id: "scribe_v3_live",
   audio_format: "pcm_16000",
@@ -192,18 +194,35 @@ async function listenOnce(
           return;
         }
         switch (event.message_type) {
-          case "session_started":
+          case "session_started": {
             sessionStarted = true;
-            void audio
-              .resume()
+            // A context that never starts (no sound output device, or the
+            // browser holding audio back) would otherwise leave Voice on
+            // "Starting" until the connect deadline.
+            let startDeadline: ReturnType<typeof setTimeout> | undefined;
+            void Promise.race([
+              audio.resume(),
+              new Promise<never>((_, rejectStart) => {
+                startDeadline = setTimeout(
+                  () => rejectStart(new Error("audio start timeout")),
+                  AUDIO_START_TIMEOUT_MS,
+                );
+              }),
+            ])
+              .finally(() => clearTimeout(startDeadline))
               .then(() => {
                 if (signal.aborted || connection.readyState !== WebSocket.OPEN) return;
                 clearTimeout(connectDeadline);
                 source.connect(node).connect(audio.destination);
                 onListening();
               })
-              .catch(() => fail("This browser could not start live audio."));
+              .catch(() =>
+                fail(
+                  "This browser could not start live audio. Check that a sound output is available.",
+                ),
+              );
             break;
+          }
           case "committed_transcript":
             if (microphone.enabled && typeof event.text === "string" && event.text.trim()) {
               cleanup();
