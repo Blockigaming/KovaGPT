@@ -1580,13 +1580,7 @@ for (const theme of ["light", "dark"] as const) {
             "Trip itinerary",
             "Botanical sketch",
           ],
-          [
-            "Weekend plans",
-            "Study practice",
-            "Trip itinerary",
-            "Writing feedback",
-            "Meal ideas",
-          ],
+          ["Weekend plans", "Study practice", "Trip itinerary", "Writing feedback", "Meal ideas"],
           [
             "Garden inspiration",
             "City at dusk",
@@ -1640,9 +1634,11 @@ for (const theme of ["light", "dark"] as const) {
             await expect(options.locator('[aria-pressed="true"]')).toHaveCount(1);
             await expect(main.locator(".library-items h3")).toHaveText(names[index]);
             const columns = layout === "List" ? 1 : width > 1100 ? 5 : width > 767 ? 3 : 2;
-            const cardRows = await main.locator(".library-items article").evaluateAll((cards) =>
-              new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
-            );
+            const cardRows = await main
+              .locator(".library-items article")
+              .evaluateAll(
+                (cards) => new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+              );
             expect(cardRows).toBe(Math.ceil(names[index].length / columns));
             expect(
               await page.evaluate(() => document.documentElement.scrollWidth),
