@@ -691,3 +691,22 @@ test("pass 7: damaged opening memory on the device starts fresh instead of throw
     assert.equal(again.recent("v").at(-1), "starter-02", JSON.stringify(saved));
   }
 });
+
+test("pass 7: each listening sample uses an opening the planner really picks for its question", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const script = readFileSync(
+    new URL("../../scripts/voice/listen-and-measure.mjs", import.meta.url),
+    "utf8",
+  );
+  const questions = {
+    "3-opening-history": "What is the history of the United States?",
+    "4-opening-why": "Why is the sky blue?",
+    "5-opening-compare": "Is the iPad Pro better than the MacBook Air for school?",
+  };
+  for (const [name, question] of Object.entries(questions)) {
+    const match = new RegExp(`name: "${name}",\\s*opening: "([^"]+)"`, "u").exec(script);
+    assert.ok(match, name);
+    const fits = planVoiceOpening(question).starters.map((entry) => entry.text);
+    assert.ok(fits.includes(match[1]), `${name}: "${match[1]}" is not chosen for "${question}"`);
+  }
+});

@@ -42,7 +42,7 @@ const SAMPLES = [
   },
   {
     name: "4-opening-why",
-    opening: "Here's the thing:",
+    opening: "Here's why:",
     text: "the sky looks blue because air scatters blue sunlight more than red.",
   },
   {
