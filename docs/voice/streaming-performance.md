@@ -164,8 +164,10 @@ Server side (`/api/chat`, voice turns only):
   Revolutionary War start?" or "What is DNA?". A war, attack or crisis of the past ("the War of
   1812") is history, not news. Anything current, local, a present-tense fact ("Who is the CEO of
   Nvidia?"), a current season, playoff or game ("When is the next Patriots game?") or a numbered
-  product ("GTA 6") still researches. The browser plans its opening by the
-  same rule.
+  product ("GTA 6") still researches. "Open", "hours", "last" and product names that are also
+  everyday words or names ("Windows", "Claude") count only outside a question about the past, so
+  "Who was the last king of France?" and "Who was Claude Monet?" do not research. The browser plans
+  its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
 - Lite effort of the selected model (see the table above).

@@ -7,6 +7,7 @@
 // The browser and the server use the same rules, so an opening the browser plays
 // is always the opening the model is told to continue.
 import {
+  ABOUT_ASSISTANT,
   classifyClockQuestion,
   voiceNeedsConnectorTools,
   voiceShouldResearch,
@@ -20,7 +21,10 @@ const ids = (...numbers) => numbers.map((n) => "starter-" + String(n).padStart(2
 // Attribution openings ("According to") are never prerecorded: a source must be real.
 const FITS = Object.freeze({
   why: ids(18, 37, 1, 3, 4),
+  // "How does a refrigerator work?": a process.
   howWorks: ids(16, 15, 1, 2, 5, 4),
+  // "How did the war start?", "How is paper made?": an account, not a mechanism.
+  howExplain: ids(1, 3, 4, 2),
   howTo: ids(22, 21, 20, 43, 49),
   // "Explain photosynthesis": openings that introduce an explanation.
   explain: ids(1, 2, 4, 5, 7, 15, 12),
@@ -57,17 +61,31 @@ function normalize(text) {
 function shape(q) {
   const s = q
     .toLowerCase()
-    .replace(/^(?:(?:hey|so|okay|ok|um+|uh+)[, ]+)?(?:kova(?:gpt)?[, ]+)?/u, "");
+    .replace(/^(?:(?:hey|so|okay|ok|um+|uh+)[, ]+)?(?:kova(?:gpt)?[, ]+)?/u, "")
+    // A polite request is planned by what it asks for: "Can you explain
+    // photosynthesis?" is an explanation and "Can you tell me why..." a why
+    // question, not yes or no questions.
+    .replace(
+      /^(?:(?:can|could|would) you (?:please )?|please )(?=(?:explain|describe|define|tell me|help me understand)\b)/u,
+      "",
+    )
+    .replace(
+      /^(?:tell me|do you know|i want to know|i wonder) (?=(?:why|how|what|who|where|when)\b)/u,
+      "",
+    );
   if (/\b(?:example|examples|for instance)\b/u.test(s)) return "example";
   if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s)) return "why";
   if (/\b(?:difference between|differ|compared? (?:to|with)|vs\.?|versus|better than)\b/u.test(s))
     return "compare";
   if (/^how (?:do|can|should) (?:i|you|we)\b|^how to\b|\bsteps? to\b/u.test(s)) return "howTo";
-  if (/^how (?:does|do|did|is|are|can)\b|\bhow (?:does|do) .* work\b/u.test(s)) return "howWorks";
+  if (/^how (?:does|do)\b|\bhow (?:does|do|did) .* work\b/u.test(s)) return "howWorks";
+  if (/^how (?:did|is|are|was|were|can|could|has|have)\b/u.test(s)) return "howExplain";
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
     return "advice";
   if (/^(?:tell me about|explain|describe|define|meaning of)\b/u.test(s)) return "explain";
   if (/^(?:what|who|whats|what's)\b/u.test(s)) return "what";
+  // "Can you help me with...?" asks Kova to do something; no opening fits it.
+  if (/^(?:can|could|will|would) you\b/u.test(s)) return "general";
   if (/^(?:is|are|does|do|did|can|could|will|would|was|were|has|have)\b/u.test(s)) return "yesNo";
   return "general";
 }
@@ -79,7 +97,7 @@ function shape(q) {
 export function planVoiceOpening(text, { webSearch } = {}) {
   const q = normalize(text);
   if (!q) return { kind: "direct", starters: [] };
-  if (classifyClockQuestion(q) || GREETING.test(q) || ARITHMETIC.test(q))
+  if (classifyClockQuestion(q) || GREETING.test(q) || ARITHMETIC.test(q) || ABOUT_ASSISTANT.test(q))
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;
   if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };

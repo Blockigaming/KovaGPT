@@ -139,9 +139,16 @@ export function voiceNeedsConnectorTools(text) {
 // still researches, as does an explicit request to search. So does news ("the
 // war in Ukraine"), but not a war, attack or crisis of the past.
 const SETTLED_TOPIC =
-  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:tell me about|what do (?:we|you) know about|who (?:was|were)|when (?:did|was|were)|where (?:is|are|was|were|did)|what happened (?:in|at|during|to|after|before|on))\b/iu;
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:tell me about|what do (?:we|you) know about|who (?:was|were)|what (?:was|were)|when (?:did|was|were)|where (?:is|are|was|were|did)|what happened (?:in|at|during|to|after|before|on))\b/iu;
 const CURRENT_TOPIC =
-  /\b(?:20[2-9]\d|last|current(?:ly)?|newest|interest rates?|inflation|earnings|announce(?:d|ment|ments)?|(?:this|next) season|playoffs?|super bowl|world series|stanley cup|nba finals|quarterback|roster|lineup|nearest|closest|near me|open|hours|iphone|ipad|macbook|mac|airpods|apple watch|playstation|ps5|xbox|switch 2|android|pixel|galaxy|windows|openai|chatgpt|gpt|claude|anthropic|gemini|grok|xai|tesla|nintendo|samsung)\b/iu;
+  /\b(?:20[2-9]\d|current(?:ly)?|newest|interest rates?|inflation|earnings|announce(?:d|ment|ments)?|last (?:night|quarter|season|game|match|super bowl)|last\b[^?.!]*\b(?:win|wins|won|winners?|champions?|championship|title|time|election)\b|(?:this|next) season|playoffs?|super bowl|world series|stanley cup|nba finals|quarterback|roster|lineup|nearest|closest|near me|iphone|ipad|macbook|airpods|apple watch|playstation|ps5|xbox|switch 2|android|openai|chatgpt|gpt|anthropic|grok|xai|tesla|nintendo|samsung)\b/iu;
+// Words that are current only when the question is not about the past: "open"
+// and "hours" (a store today, not the Open Door Policy), "last" (the last game,
+// not the last king of France), and product names that are also everyday words
+// or names. Those count only when spoken as a name ("Windows", not "windows";
+// "Claude" as the assistant, not Claude Monet).
+const CURRENT_WORD = /\b(?:last|open|hours)\b/iu;
+const CURRENT_NAME = /\b(?:Claude|Gemini|Windows|Galaxy|Pixel|Mac)\b/u;
 
 // Words of the past and of school history. A war, attack or crisis with one of
 // these ("the Revolutionary War", "the War of 1812") is history, not news.
@@ -154,15 +161,22 @@ const PRESENT_FACT =
 // A product, game or version name with a number ("GTA 6", "iOS 26", "Pixel 10").
 const NUMBERED_NAME = /\b(?:[A-Z]|i[A-Z])[\p{L}]*\s+\d+\b/u;
 
+// Small talk with Kova itself ("How are you?", "Who are you?", "Can you hear
+// me?"). It needs no research, no tools and no opening: the answer is short.
+export const ABOUT_ASSISTANT =
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s| is| was) (?:your|it going|life|everything|things)|how have you been|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
+
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
   const value = String(text ?? "").trim();
-  if (!shouldAutoResearch(value, preference)) return false;
+  if (!shouldAutoResearch(value, preference) || ABOUT_ASSISTANT.test(value)) return false;
   if (isExplicitWebSearchRequest(value)) return true;
   // Judge the topic itself: the "happened" of "What happened at…" is not news.
   const settled = SETTLED_TOPIC.test(value);
   const topic = settled ? value.replace(SETTLED_TOPIC, "") : value;
   if (SEARCH_TRIGGER.test(topic) || CURRENT_TOPIC.test(topic)) return true;
+  if (!settled && !HISTORICAL.test(value) && (CURRENT_WORD.test(topic) || CURRENT_NAME.test(topic)))
+    return true;
   if (NEWS_TRIGGER.test(topic) && !HISTORICAL.test(topic)) return true;
   if (settled || HISTORICAL.test(value)) return false;
   // A present-tense fact may have changed since the model learned it. Other

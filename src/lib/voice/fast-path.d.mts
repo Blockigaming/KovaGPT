@@ -7,3 +7,4 @@ export function fixedReplySse(content: string): string;
 export function voiceNeedsConnectorTools(text: unknown): boolean;
 export function voiceShouldResearch(text: unknown, preference?: boolean): boolean;
 export const VOICE_AUTO_RESEARCH_TIMEOUT_MS: number;
+export const ABOUT_ASSISTANT: RegExp;

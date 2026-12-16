@@ -511,3 +511,76 @@ test("pass 5: current sports questions research; the Patriots of 1775 are still 
   ])
     assert.equal(voiceShouldResearch(text), false, text);
 });
+
+test("pass 6: everyday words that also name products or times do not send settled questions to research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const text of [
+    "Who was Claude Monet?",
+    "What was Project Gemini?",
+    "Why do windows fog up?",
+    "When did the Open Door Policy start?",
+    "Who was the last king of France?",
+    "When did the last ice age end?",
+    "Who was the last colonial governor of Massachusetts?",
+  ])
+    assert.equal(voiceShouldResearch(text), false, text);
+  for (const text of [
+    "Is the pharmacy open right now?",
+    "Is CVS open?",
+    "Is Windows 11 worth it?",
+    "Is Gemini better than ChatGPT?",
+    "What was the score last night?",
+    "When was the last Super Bowl?",
+    "Who won the last game?",
+  ])
+    assert.equal(voiceShouldResearch(text), true, text);
+});
+
+test("pass 6: small talk with Kova is answered directly, and a how question gets an opening that fits it", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const text of [
+    "How are you?",
+    "How are you doing?",
+    "What's your name?",
+    "What are you doing?",
+    "Are you there?",
+    "Can you hear me?",
+    "Who are you?",
+    "Do you like music?",
+  ])
+    assert.equal(planVoiceOpening(text).kind, "direct", text);
+  assert.equal(voiceShouldResearch("Who are you?"), false);
+  for (const text of [
+    "How did the Revolutionary War start?",
+    "How can bacteria be good?",
+    "How is paper made?",
+    "How are ionic bonds formed?",
+  ]) {
+    const plan = planVoiceOpening(text);
+    assert.equal(plan.kind, "starter", text);
+    for (const entry of plan.starters)
+      assert.doesNotMatch(entry.text, /^Here's (?:how it works|the basic idea):$/u, text);
+  }
+  assert.ok(
+    planVoiceOpening("How does a refrigerator work?").starters.some(
+      (entry) => entry.text === "Here's how it works:",
+    ),
+  );
+  // A polite request is planned by what it asks for, not as a yes or no question.
+  const explain = planVoiceOpening("Can you explain photosynthesis?");
+  assert.equal(explain.kind, "starter");
+  assert.ok(explain.starters.every((entry) => entry.text !== "The short answer is"));
+  assert.ok(
+    planVoiceOpening("Can you tell me why the sky is blue?").starters.some(
+      (entry) => entry.text === "Here's why:",
+    ),
+  );
+  // A request for help is not a yes or no question either.
+  assert.equal(planVoiceOpening("Can you help me with my essay?").starters.length, 0);
+  assert.ok(
+    planVoiceOpening("Can whales breathe underwater?").starters.some(
+      (entry) => entry.text === "The short answer is",
+    ),
+  );
+});
