@@ -5,14 +5,42 @@ import {
   readAccountPolicy,
   scheduleAccountPolicyDeletion,
   recoverAccountPolicy,
+  requestImmediateAccountPolicyDeletion,
 } from "./account-lifecycle-policy.mjs";
 
 function json(value, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/** A newly refreshed token is not a fresh authentication. Use signed AMR
+ * timestamps supplied by the same verified Supabase caller, not iat or a
+ * browser-supplied timestamp. Require fresh second-factor evidence for AAL2. */
+export function freshAccountDeletionAuthentication(claims, userId, now = Date.now()) {
+  if (
+    claims?.sub !== userId ||
+    !Array.isArray(claims.amr) ||
+    !["aal1", "aal2"].includes(claims.aal)
+  )
+    return null;
+  const methods =
+    claims.aal === "aal2"
+      ? new Set(["totp"])
+      : new Set(["password", "oauth", "otp", "magiclink", "sso/saml"]);
+  const times = claims.amr
+    .filter((entry) => entry && methods.has(entry.method) && Number.isSafeInteger(entry.timestamp))
+    .map((entry) => entry.timestamp * 1000)
+    .filter(
+      (stamp) => Number.isSafeInteger(stamp) && now - stamp <= 5 * 60_000 && stamp - now <= 30_000,
+    );
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+}
+
 /** Scheduling/recovery never receives a cleanup callback or Stripe client. */
-export function makeAccountLifecycleHandlers({ authenticate }) {
+export function makeAccountLifecycleHandlers({
+  authenticate,
+  immediateDeletionEnabled = () =>
+    process.env.KOVA_SELF_SERVICE_IMMEDIATE_DELETION_ENABLED === "true",
+}) {
   async function handler(request, action) {
     if (action !== "status" && isCrossSiteMutation(request))
       return json({ error: "Cross-site account changes are not allowed." }, 403);
@@ -39,6 +67,44 @@ export function makeAccountLifecycleHandlers({ authenticate }) {
           { error: "Invalid request body." },
           error instanceof BodyReadError ? error.status : 400,
         );
+      }
+      if (action === "immediate") {
+        if (!immediateDeletionEnabled())
+          return json({ error: "Immediate deletion is not available." }, 404);
+        if (
+          !body ||
+          typeof body !== "object" ||
+          Array.isArray(body) ||
+          Object.keys(body).length !== 1 ||
+          body.confirmation !== "DELETE NOW"
+        )
+          return json({ error: "Type DELETE NOW to confirm immediate deletion." }, 400);
+        const authenticatedAt = freshAccountDeletionAuthentication(auth.claims, auth.userId);
+        if (!authenticatedAt)
+          return json(
+            {
+              error: "Sign in again to this same account before requesting immediate deletion.",
+              code: "recent_authentication_required",
+            },
+            403,
+          );
+        try {
+          const state = await requestImmediateAccountPolicyDeletion(
+            auth.supabaseAdmin,
+            auth.userId,
+            authenticatedAt,
+          );
+          return json({ ...state, accountId: auth.userId, billingChanged: false }, 202);
+        } catch {
+          return json(
+            {
+              error: "Immediate deletion status could not be verified. Check account status.",
+              code: "account_policy_unavailable",
+              state: "unknown",
+            },
+            503,
+          );
+        }
       }
       if (
         !body ||
@@ -104,6 +170,7 @@ export function makeAccountLifecycleHandlers({ authenticate }) {
           billingChanged: false,
           accountId: auth.userId,
           ...(emailNotification ? { emailNotification } : {}),
+          ...(immediateDeletionEnabled() ? { immediateDeletionAvailable: true } : {}),
         },
         action === "schedule" ? 202 : 200,
       );
@@ -124,6 +191,7 @@ export function makeAccountLifecycleHandlers({ authenticate }) {
   return {
     GET: ({ request }) => handler(request, "status"),
     DELETE: ({ request }) => handler(request, "schedule"),
+    POST: ({ request }) => handler(request, "immediate"),
     PATCH: ({ request }) => handler(request, "recover"),
   };
 }
