@@ -760,9 +760,22 @@ test("Cloud Browser limit displays a top notification and keeps the sent Wikiped
   await expect(notice).toHaveAttribute("data-y-position", "top");
   const width = page.viewportSize()!.width;
   await expect(notice).toHaveAttribute("data-x-position", width >= 1024 ? "right" : "center");
-  // These viewports have no simulated display cutout. The top notification
-  // must retain the 16px edge offset on phones as well as larger screens.
-  await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  // Desktop retains its corner offset; phone/tablet notices clear the rendered
+  // header by 24px so their expanded close target cannot cover its controls.
+  // The offset uses the 56px header token, so a slimmer rendered header (52px
+  // on the narrowest phones) leaves a little more room, never less.
+  if (width < 1024) {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const headerBottom = headerBox!.y + headerBox!.height;
+    await expect
+      .poll(async () => (await notice.boundingBox())?.y ?? 0)
+      .toBeGreaterThanOrEqual(headerBottom + 24 - 0.5);
+    expect((await notice.boundingBox())!.y).toBeLessThanOrEqual(headerBottom + 28 + 0.5);
+  } else {
+    await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  }
   const noticeBox = await notice.boundingBox();
   expect(noticeBox).not.toBeNull();
   expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);

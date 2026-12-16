@@ -307,7 +307,7 @@ function ProjectCollaborationSession({
                 {!readOnly && (comment.author_id === userId || role === "owner") && (
                   <Button
                     data-ui-reference="chatgpt.team-settings.control"
-                    variant="destructive"
+                    variant="ghost"
                     size="icon"
                     aria-label="Delete comment"
                     onClick={() => setDeletingComment(comment)}

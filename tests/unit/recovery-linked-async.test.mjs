@@ -185,7 +185,7 @@ test("cancelled Prompt launch cannot navigate later or leave a pending handoff",
   const execute = handler(
     read("prompt-studio"),
     "  const launch = async (item: PromptTemplate) => {",
-    "  return (\n    <AppShell>",
+    "  return (\n    <AppShell",
     environment,
   );
   const task = execute();

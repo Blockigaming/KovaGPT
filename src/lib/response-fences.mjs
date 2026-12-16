@@ -1,5 +1,5 @@
 // Follow top-level Markdown fence boundaries, including longer closing fences.
-export function* responseFences(content) {
+export function* responseFences(content, includeUnclosed = false) {
   let open;
   let offset = 0;
   for (const line of content.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
@@ -27,5 +27,13 @@ export function* responseFences(content) {
       }
     }
     offset += line.length;
+  }
+  if (open && includeUnclosed) {
+    yield {
+      info: open.info,
+      start: open.start,
+      body: content.slice(open.bodyStart),
+      end: content.length,
+    };
   }
 }

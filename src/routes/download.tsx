@@ -9,7 +9,10 @@ import {
   subscribeInstallPrompt,
 } from "@/lib/pwa/install";
 
-export const Route = createFileRoute("/download")({ component: DownloadPage });
+export const Route = createFileRoute("/download")({
+  head: () => ({ meta: [{ title: "Download KovaGPT" }] }),
+  component: DownloadPage,
+});
 
 const platforms = [
   {

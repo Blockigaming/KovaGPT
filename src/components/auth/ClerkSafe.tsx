@@ -162,7 +162,7 @@ function AuthAuthorityGate({
           <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
         ) : (
           <>
-            <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 md:block">
+            <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 lg:block">
               <div className="mb-10 h-8 w-28 animate-pulse rounded-lg bg-muted" />
               {[0, 1, 2, 3].map((item) => (
                 <div key={item} className="mb-4 h-9 animate-pulse rounded-xl bg-muted" />

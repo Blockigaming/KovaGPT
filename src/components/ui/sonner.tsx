@@ -24,6 +24,10 @@ const toasterStyle = {
 const toastButtonClassName =
   "group-[.toast]:!h-8 group-[.toast]:!rounded-full group-[.toast]:!px-[15.96px] group-[.toast]:!text-sm group-[.toast]:!font-medium group-[.toast]:!leading-5 group-[.toast]:!transition-[background-color,color,border-color,box-shadow,opacity] group-[.toast]:!duration-150 group-[.toast]:!ease-[ease] group-[.toast]:focus-visible:!outline-none group-[.toast]:focus-visible:!ring-2 group-[.toast]:focus-visible:!ring-ring group-[.toast]:focus-visible:!ring-offset-2 group-[.toast]:focus-visible:!ring-offset-background [@media(pointer:coarse)]:!min-h-11";
 
+// Leave room below the mobile header for the close control's expanded touch target.
+const mobileTopOffset =
+  "calc(var(--kova-header, 56px) + var(--safe-top, 0px) + 24px + var(--kova-visible-top, 0px))";
+
 const Toaster = ({ style, ...props }: ToasterProps) => {
   const { isDesktop } = useLayout();
   return (
@@ -34,11 +38,11 @@ const Toaster = ({ style, ...props }: ToasterProps) => {
       duration={4_000}
       visibleToasts={4}
       gap={8}
-      offset={{ top: 16, right: 16 }}
+      offset={{ top: isDesktop ? 16 : mobileTopOffset, right: 16 }}
       mobileOffset={{
-        top: "calc(max(16px, env(safe-area-inset-top)) + var(--kova-visible-top, 0px))",
-        left: "max(16px, env(safe-area-inset-left))",
-        right: "max(16px, env(safe-area-inset-right))",
+        top: mobileTopOffset,
+        left: "max(24px, env(safe-area-inset-left))",
+        right: "max(24px, env(safe-area-inset-right))",
       }}
       style={{ ...toasterStyle, ...style }}
       toastOptions={{

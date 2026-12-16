@@ -17,7 +17,8 @@ test("unresolved account state renders a neutral shell on home and protected rou
   for (const path of ["/", "/library", "/projects"]) {
     pathname = path;
     const result = AppAccountGate({ children: "account-page" });
-    assert.equal(result.type.name, "SessionLoading");
+    assert.equal(result.type, path === "/" ? "div" : "RouteLoading");
+    if (path !== "/") assert.equal(result.props.pathname, path);
     status = { isLoaded: true, isSignedIn: true };
     assert.equal(AppAccountGate({ children: "account-page" }), "account-page");
     status = { isLoaded: false, isSignedIn: false };
@@ -29,7 +30,8 @@ test("unresolved account state renders a neutral shell on home and protected rou
   assert.equal(guest.props.fallback.type, "RouteLoading");
   pathname = "/library";
   const library = AppAccountGate({ children: "account-page" });
-  assert.equal(library.props.fallback.type.name, "SessionLoading");
+  assert.equal(library.props.fallback.type, "RouteLoading");
+  assert.equal(library.props.fallback.props.pathname, "/library");
   for (const path of ["/about", "/code-helper", "/research-assistant"]) {
     pathname = path;
     status = { isLoaded: false, isSignedIn: false };

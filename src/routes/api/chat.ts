@@ -8,7 +8,6 @@ import type { Activity } from "@/lib/chat-store";
 import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
-import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
 import { enforceDailyMessageQuota } from "@/lib/message-quota.server";
 import { reserveUploads } from "@/lib/upload-quota.server.mjs";
 import { memorySourcesDelta, type MemorySourceRef } from "@/lib/memory-sources.mjs";
@@ -113,7 +112,8 @@ import { consumerModel } from "@/lib/consumer-model-selection.mjs";
 import { modeUpgradeRequired } from "@/lib/ai/model-router.mjs";
 import { buildKovaModelIdentityInstructions } from "@/lib/kova-model-identity.mjs";
 
-import { formatMemoryBlock, selectRelevantMemories, type KovaMemory } from "@/lib/ai/memory.server";
+import { formatAccountMemoryBlock } from "@/lib/account-memory-summary.mjs";
+import { readAccountMemorySummary } from "@/lib/account-memory-summary.server";
 import {
   CHAT_BODY_LIMIT_BYTES,
   ChatIngressError,
@@ -213,12 +213,12 @@ const FILE_OUTPUT_INSTRUCTION = `
 When the user asks you to make, create, build or write a file (a web page, game, script, stylesheet, config, component, data file or similar), put the complete file in one fenced code block whose opening line has the language and a quoted filename, for example: \`\`\`html filename="game.html". Use a short, descriptive lowercase filename with the right extension. A self-contained web page or game goes in a single .html file with its CSS and JavaScript inline and no external network requests. Keep the explanation around the file brief, and do not repeat the file's contents outside the block. For PDF requests, use a named pdf fence containing only the document's Markdown text (an empty fence for a blank page); the application generates the actual PDF bytes. Never invent PDF binary syntax or base64. Ordinary short code examples that are not files need no filename.`;
 const COMPACT_CHART_INSTRUCTION = `
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, line, pie, donut and scatter. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+For requested charts, graphs or plots, emit a complete kova-chart JSON fence shaped like: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Types: bar, line, pie, donut, scatter. Plot numeric series; scatter also needs numeric x values. Use hex colors. Fence only the JSON object; close with three backticks on their own line. Keep explanations outside. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. Combine charts, kova-ui widgets and kova-interactive controls when useful.`;
 const FINAL_CHART_INSTRUCTION = `
 
 Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text.
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface and mesh need a full x/y/z grid; scatter-3d needs x/y/z; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface and mesh need a full x/y/z grid; scatter-3d needs x/y/z; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use hex color strings. Put only the JSON object inside the chart fence, close it with three backticks on their own line, and keep all explanations outside. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
 // The file-output protocol is only sent when the turn plausibly asks for a file, so
 // ordinary Free turns keep their token headroom.
 const FILE_OUTPUT_REQUEST =
@@ -1461,48 +1461,22 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Cross-chat memory: for Plus+ signed-in users, inject short
-            // summaries of their recent past chats so KovaGPT can recall
-            // context across conversations. Consent is opt-in. A personalized
-            // Temporary Chat may read existing memory but never writes it.
+            // All personalized chats receive the same owner-editable account
+            // summary, without keyword retrieval or per-note truncation.
+            // Non-personalized temporary chats and disabled memory never read it.
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
               try {
-                const memoryResult = await preflight.run(
+                const summary = await preflight.run(
                   "memory_context",
-                  () =>
-                    (
-                      auth.supabaseAdmin as unknown as {
-                        from: (t: string) => ChainableQueryLike;
-                      }
-                    )
-                      .from("chat_memories")
-                      .select("id, title, summary, updated_at")
-                      .eq("user_id", auth.userId)
-                      .order("updated_at", { ascending: false })
-                      .limit(MEMORY_TIERS[callerTier].returned),
+                  (signal) => readAccountMemorySummary(auth, signal),
                   { required: false },
                 );
-                const memRows = memoryResult?.data;
-                if (Array.isArray(memRows) && memRows.length > 0) {
-                  const memories = (
-                    memRows as { id: string; title?: string | null; summary: string }[]
-                  ).map((r): KovaMemory => ({
-                    id: r.id,
-                    userId: auth.userId,
-                    content: `${r.title ? `${r.title}: ` : ""}${r.summary}`,
-                    category: "personal_context",
-                  }));
-                  const selectedMemories = selectRelevantMemories(memories, lastText, {
-                    enabled: personalContext.rememberAcross === true,
-                    temporary: !usesExistingContext,
-                    maxItems: MEMORY_TIERS[callerTier].returned,
-                  });
-                  memoryBlock = formatMemoryBlock(selectedMemories);
-                  memorySourceRefs.push(
-                    ...selectedMemories.map(({ id }) => ({ kind: "chat_memory" as const, id })),
-                  );
+                if (summary) {
+                  memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
+                  if (memoryBlock && summary.sourceId)
+                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
                 }
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;

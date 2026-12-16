@@ -258,15 +258,6 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
       padding-block: 8px;
     }
 
-    .kova-assistant[data-compact-chat-home] .kova-empty-composer .kova-composer-tray {
-      display: none;
-    }
-
-    .kova-assistant[data-compact-chat-home]
-      .spec400-inline-project-context[data-desktop-tray="true"] {
-      display: flex;
-    }
-
     .kova-phone-resource-actions {
       display: grid;
       gap: 2px;
@@ -280,26 +271,21 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     }
   }
 
-  .kova-composer-full-menu
-    .kova-composer-quick-menu
-    > .kova-composer-action:not([aria-label="Work in a project"])
-    > small {
-    display: none;
-  }
-
-  .kova-composer-full-menu
-    .kova-composer-action:is([aria-label="Choose project"], [aria-label="Work in a project"]) {
+  .kova-composer-full-menu .kova-composer-quick-menu > .kova-composer-action {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     column-gap: 8px;
     row-gap: 1px;
 
-    & > svg {
+    & > :first-child {
       grid-row: span 2;
     }
 
     & > small {
+      display: block;
       grid-column: 2;
+      white-space: normal;
+      text-align: start;
     }
   }
 
@@ -352,6 +338,41 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   .kova-assistant .kova-empty-composer .spec400-composer-input {
     min-height: 32px !important;
     padding: 6px 0 0 !important;
+  }
+
+  /* Keep the existing resource pickers reachable without adding entries to
+     Attach or lifting the writing box away from the bottom of the phone. */
+  .kova-assistant .kova-empty-composer > .spec400-chat-input {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kova-assistant .kova-empty-composer .kova-composer-tray {
+    order: -1;
+    margin: 0 0 6px;
+    padding: 0;
+    gap: 4px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* Reserve the same resource row before and after account readiness. */
+  .kova-assistant .kova-home-composer-placeholder .kova-startup-resource-tray {
+    display: flex;
+  }
+
+  .kova-assistant .kova-empty-composer .kova-composer-tray-action {
+    min-height: 44px;
+    padding: 6px 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .kova-assistant .kova-composer-tray-remove {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin: 0;
   }
 
   /* A keyboard leaves a bounded writing surface. Keep the action row outside
@@ -435,8 +456,15 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   }
 
   .kova-assistant[data-keyboard-open="true"]
-    :is(.spec400-composer-disclaimer, [data-chat-history-migration], .kova-composer-tray) {
+    :is(.spec400-composer-disclaimer, [data-chat-history-migration]),
+  .kova-assistant[data-keyboard-open="true"] .spec400-chat-input .kova-composer-tray {
     display: none;
+  }
+
+  /* Keep one selected-project control when the keyboard hides its resource row. */
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-inline-project-context[data-desktop-tray="true"] {
+    display: flex;
   }
 
   .kova-assistant[data-keyboard-open="true"] .kova-conversation-scroll {
@@ -748,6 +776,10 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
    Let attachments and draft text scroll together while the buttons stay visible. */
 @media (width <= 360px) and (height <= 420px),
   (width < 1024px) and (height <= 420px) and (pointer: coarse) {
+  .kova-assistant [data-chat-notice-scroller] {
+    max-block-size: max(44px, 16dvh);
+  }
+
   .kova-assistant [data-chat-history-migration] {
     min-block-size: 44px;
     max-block-size: max(44px, 16dvh);
@@ -776,6 +808,43 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
   .kova-assistant .spec400-composer-dock .spec400-composer-disclaimer {
     display: none;
+  }
+}
+
+/* Landscape keyboards leave room for two control rows. Keep the project next
+   to the editor so its full target stays outside the content's clipped edge. */
+@media (640px <= width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-composer-content:has(> .spec400-inline-project-context) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(35%);
+    align-content: start;
+    align-items: start;
+    column-gap: 6px;
+  }
+
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-composer-content:has(> .spec400-inline-project-context)
+    > * {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    order: 1;
+  }
+
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-composer-content:has(> .spec400-inline-project-context)
+    > .spec400-input-region {
+    grid-column: 1;
+    order: 0;
+  }
+
+  .kova-assistant[data-keyboard-open="true"]
+    .spec400-composer-content
+    > .spec400-inline-project-context {
+    grid-column: 2;
+    order: 0;
+    max-inline-size: min(35vw, 16rem);
+    padding-inline: 0;
   }
 }
 

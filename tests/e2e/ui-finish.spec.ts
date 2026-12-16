@@ -559,6 +559,140 @@ test("the conversation checklist collects sources, outputs and real browser meta
   await expect(page.getByRole("button", { name: "Activity", exact: true })).toBeFocused();
 });
 
+test("text fields show visible focus indicators", async ({ page }) => {
+  await fixture(page, "dark", true);
+  const summary = {
+    text: "I prefer concise answers.",
+    version: "fixture-summary-v1",
+    sourceId: "11111111-1111-4111-8111-111111111111",
+  };
+  await page.route("**/api/memory?accountSummary=1", (route) => route.fulfill({ json: summary }));
+  const darkensOnFocus = async (
+    field: import("@playwright/test").Locator,
+    side: "top" | "bottom" = "top",
+  ) => {
+    await expect(field).toBeVisible();
+    const borderColor = `border-${side}-color`;
+    // Settings may focus its search on open, so measure the field unfocused first.
+    const idle = await field.evaluate((node, property) => {
+      (node as HTMLElement).blur();
+      return getComputedStyle(node).getPropertyValue(property);
+    }, borderColor);
+    await field.focus();
+    await expect(field).toBeFocused();
+    await expect
+      .poll(() =>
+        field.evaluate(
+          (node, property) => getComputedStyle(node).getPropertyValue(property),
+          borderColor,
+        ),
+      )
+      .not.toBe(idle);
+  };
+  await page.goto("/memory");
+  await waitForKovaHydration(page);
+  const editor = page.getByRole("textbox", { name: "Edit Kova's memory", exact: true });
+  await expect(editor).toHaveValue(summary.text);
+  await editor.focus();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveCSS("outline-style", "solid");
+  await expect(editor).toHaveCSS("outline-width", "2px");
+  await expect(editor).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+
+  // Help keeps shared Input coverage on phones, where Settings search is hidden.
+  await page.goto("/help");
+  await waitForKovaHydration(page);
+  const helpSearch = page.getByRole("searchbox", { name: "Search help", exact: true });
+  await darkensOnFocus(helpSearch, "bottom");
+  await expect(helpSearch).toHaveCSS("border-bottom-style", "solid");
+  expect(
+    await helpSearch.evaluate((node) =>
+      Number.parseFloat(getComputedStyle(node).borderBottomWidth),
+    ),
+  ).toBeGreaterThan(0);
+
+  await page.goto("/?settings=responses");
+  await waitForKovaHydration(page);
+  const settings = page.getByRole("dialog").first();
+  if (await settings.getByPlaceholder("Search settings", { exact: true }).isVisible())
+    await darkensOnFocus(settings.getByPlaceholder("Search settings", { exact: true }));
+  await darkensOnFocus(settings.locator("textarea").first());
+});
+
+for (const size of [
+  // 734 by 343 is an iPhone 15 in landscape with browser bars: the phone layout centres the list.
+  { width: 734, height: 343 },
+  // 844 by 390 is wider than the phone layout, so the list sits under its field and must shrink.
+  { width: 844, height: 390 },
+]) {
+  test(`searchable pickers fit a phone turned sideways at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await fixture(page, "dark", true);
+    await page.goto("/help");
+    await waitForKovaHydration(page);
+    await page.locator("#support-topic").click();
+    const list = page.getByRole("listbox", { name: "Suggestions" });
+    await expect(list).toBeVisible();
+    const box = await list.boundingBox();
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size.height);
+  });
+}
+
+test("the Features chapter row shows no scrollbar strip on narrow screens", async ({ page }) => {
+  // The chapter arrows move this row, so a scrollbar under the chips only added a stray strip.
+  await page.setViewportSize({ width: 500, height: 900 });
+  await fixture(page, "dark", true);
+  await page.goto("/features");
+  await waitForKovaHydration(page);
+  const row = page.getByRole("group", { name: "Choose a chapter" });
+  await row.scrollIntoViewIfNeeded();
+  const [scrollWidth, clientWidth, gap] = await row.evaluate((node) => [
+    node.scrollWidth,
+    node.clientWidth,
+    node.offsetHeight - node.clientHeight,
+  ]);
+  expect(scrollWidth).toBeGreaterThan(clientWidth);
+  expect(gap).toBe(0);
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  const last = row.getByRole("button", { name: "Keep going" });
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  const [rowBox, lastBox] = await Promise.all([row.boundingBox(), last.boundingBox()]);
+  expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+});
+
+test("the page highlights band keeps the page background on wide screens", async ({ page }) => {
+  // Past the 1280px content width the band used to show lighter side panels.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await fixture(page, "dark", true);
+  await page.goto("/policies/ad-policies");
+  await waitForKovaHydration(page);
+  const band = page.getByRole("region", { name: "Page highlights" });
+  await expect(band).toBeVisible();
+  const [bandColor, pageColor] = await band.evaluate((node) => {
+    const solid = (element: Element) => getComputedStyle(element).backgroundColor;
+    const body = solid(document.body);
+    return [solid(node), body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body];
+  });
+  expect(bandColor).toBe(pageColor);
+});
+
+test("Sites stops saying Loading when the list can't load", async ({ page }) => {
+  await fixture(page, "dark", true);
+  await page.route("**/api/sites**", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await page.goto("/sites");
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByText("Your Sites could not be loaded.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Loading Sites…", { exact: true })).toHaveCount(0);
+});
+
 test("Library search and guided help use rounded, usable fields", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.goto("/library");
@@ -570,6 +704,15 @@ test("Library search and guided help use rounded, usable fields", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/help");
   await waitForKovaHydration(page);
+  // The support form's Topic picker fills its row and matches the Email field's height.
+  const field = async (id: string) =>
+    (await page.locator(`#${id}`).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const topic = await field("support-topic");
+  const message = await field("support-message");
+  const email = await field("support-email");
+  expect(Math.abs(topic.x - message.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.width - message.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(topic.height - email.height)).toBeLessThanOrEqual(1);
   await page.getByText("Find a fix for your setup", { exact: true }).click();
   await page.getByLabel("Help browser", { exact: true }).selectOption("safari-iphone");
   await page.getByLabel("Help connection", { exact: true }).selectOption("offline");

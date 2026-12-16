@@ -5,18 +5,29 @@ import test from "node:test";
 
 const chart = readFileSync(join(process.cwd(), "src/components/ChatChart.tsx"), "utf8");
 
-test("chart controls report export failures and remain touch accessible", () => {
-  assert.match(chart, /await navigator\.clipboard\.writeText\(chartToCsv\(spec\)\)/);
-  assert.match(chart, /Could not copy the chart data/);
-  assert.match(chart, /Could not download the chart data/);
-  assert.match(chart, /document\.body\.appendChild\(anchor\)/);
-  assert.match(chart, /finally\s*\{\s*anchor\?\.remove\(\)/);
-  assert.match(chart, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(completedUrl\), 1_000\)/);
-  assert.match(chart, /const chartTypeId = useId\(\)/);
-  assert.match(chart, /htmlFor=\{chartTypeId\}/);
-  assert.match(chart, /id=\{chartTypeId\}/);
-  assert.ok((chart.match(/min-h-11/g) ?? []).length >= 4);
-  assert.ok((chart.match(/min-w-11/g) ?? []).length >= 3);
+test("inline charts retain plots and accessible values without card controls", () => {
+  const css = readFileSync(join(process.cwd(), "src/components/chat-chart.css"), "utf8");
+  assert.match(chart, /<figure/);
+  assert.match(chart, /<ChartLegend/);
+  assert.match(chart, /<table/);
+  assert.match(chart, /tableOnly \? "mt-3 overflow-x-auto" : "sr-only"/);
+  assert.doesNotMatch(chart, /<button\b|<Select\b|chartToCsv|navigator\.clipboard|data-pinned/);
+  assert.match(css, /\.kova-chart\s*\{[\s\S]*?border: 0;[\s\S]*?background: transparent;/);
+});
+
+test("fenced code blocks use the single Copy action owned by the output box", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/components/response-enhanced/ResponseEnhanced.tsx"),
+    "utf8",
+  );
+  const markdown = readFileSync(join(process.cwd(), "src/components/ResponseMarkdown.tsx"), "utf8");
+  const code = source.slice(
+    source.indexOf("function CodeView"),
+    source.indexOf("function TableView"),
+  );
+  assert.doesNotMatch(code, /<button\b|kova-code-tools|LineNumbersGlyph|WrapGlyph/);
+  assert.match(markdown, /className="kova-response-copy-button"/);
+  assert.match(markdown, /"essay"/);
 });
 
 test("all Recharts tooltips select tap on touch and hover on fine pointers", () => {
