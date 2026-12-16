@@ -32,6 +32,7 @@ version and require renewal whenever the provider consent scope changes.
 Use a disposable staging account, not real user data.
 
 Required deployed proofs:
+
 - First native iPhone and iPad launches register pending consent before the
   assistant workspace mounts. Consent, decline, and revocation are keyboard-
   and VoiceOver-accessible; account Data controls, export, deletion, support,

@@ -157,7 +157,11 @@ export async function processChatSummaryBatch({ rpc, summarize }) {
           job.input_previous_summary.length > CHAT_SUMMARY_LIMITS.outputChars)
       )
         throw new Error("invalid_summary_base");
-      const generated = await summarize(job.input_messages, job.input_previous_summary ?? null, job.id);
+      const generated = await summarize(
+        job.input_messages,
+        job.input_previous_summary ?? null,
+        job.id,
+      );
       if (typeof generated !== "string" || !generated.trim()) throw new Error("empty_summary");
       summary = boundedSummaryText(
         generated.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, " ").trim(),

@@ -43,17 +43,27 @@ export async function processWorkspaceSearchJobs({ rpc, embed, model, authorizeJ
   )
     throw new Error("invalid_workspace_claim");
   const allowed = [];
-  for (const [index,job] of jobs.entries()) {
-    try { if (!authorizeJob || await authorizeJob(job.id)) allowed.push(index); } catch { /* fail closed */ }
+  for (const [index, job] of jobs.entries()) {
+    try {
+      if (!authorizeJob || (await authorizeJob(job.id))) allowed.push(index);
+    } catch {
+      /* fail closed */
+    }
   }
   let vectors = null;
   if (allowed.length) {
     try {
       const batch = await embed(allowed.map((index) => jobs[index].input_text));
-      if (Array.isArray(batch) && batch.length === allowed.length && batch.every(validWorkspaceVector)) {
-        vectors = new Map(allowed.map((index,offset)=>[index,batch[offset]]));
+      if (
+        Array.isArray(batch) &&
+        batch.length === allowed.length &&
+        batch.every(validWorkspaceVector)
+      ) {
+        vectors = new Map(allowed.map((index, offset) => [index, batch[offset]]));
       }
-    } catch { vectors = null; }
+    } catch {
+      vectors = null;
+    }
   }
   const result = { claimed: jobs.length, completed: 0, retrying: 0, superseded: 0 };
   for (const [index, job] of jobs.entries()) {

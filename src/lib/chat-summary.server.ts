@@ -153,8 +153,12 @@ export async function runChatSummaryBatch() {
   const result = await processChatSummaryBatch({
     rpc: (name, args) => summaryRpc(admin, name, args),
     summarize: async (messages, previousSummary, jobId) => {
-      if (runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true" &&
-          !(await (await import("@/lib/native-ai-consent.server")).nativeAIBackgroundAllowed("chat_summary",jobId)))
+      if (
+        runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true" &&
+        !(await (
+          await import("@/lib/native-ai-consent.server")
+        ).nativeAIBackgroundAllowed("chat_summary", jobId))
+      )
         return null;
       const response = await chatCompletions(
         {
