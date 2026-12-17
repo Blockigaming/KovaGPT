@@ -51,6 +51,10 @@ const GREETING =
   /^(?:hi|hello|hey|yo|sup|thanks|thank you|thx|ok(?:ay)?|cool|nice|great|yes|yeah|yep|no|nope|good (?:morning|afternoon|evening|night)|bye|goodbye|see you|stop|wait|continue|go on|never ?mind|got it|sure|what|huh|sorry)(?:\s+(?:kova(?:gpt)?|there|so much|you))*[!?.,\s]*$/iu;
 const ARITHMETIC =
   /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
+// "What time is it in Tokyo?" is a short fact the model answers itself:
+// "So, basically," cannot open it.
+const CLOCK_ELSEWHERE =
+  /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?(?:what(?:'s| is)? the (?:current )?(?:time|date)|what (?:time|day|date) is it)\b/iu;
 const LONG_TASK =
   /^(?:(?:can|could|would) you\s+|please\s+)?(?:write|draft|rewrite|summari[sz]e|translate|edit|proofread|format|brainstorm|compose|roleplay|imagine|pretend|create|draw|generate|code|implement|debug|make|plan|list)\b/iu;
 
@@ -115,7 +119,13 @@ function shape(q) {
 export function planVoiceOpening(text, { webSearch } = {}) {
   const q = normalize(text);
   if (!q) return { kind: "direct", starters: [] };
-  if (classifyClockQuestion(q) || GREETING.test(q) || ARITHMETIC.test(q) || ABOUT_ASSISTANT.test(q))
+  if (
+    classifyClockQuestion(q) ||
+    CLOCK_ELSEWHERE.test(q) ||
+    GREETING.test(q) ||
+    ARITHMETIC.test(q) ||
+    ABOUT_ASSISTANT.test(q)
+  )
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;
   if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };

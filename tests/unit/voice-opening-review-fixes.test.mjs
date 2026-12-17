@@ -1123,3 +1123,9 @@ test("pass 15: a question about who did something opens only with openings that 
     assert.deepEqual(texts.sort(), ["In short,", "The short answer is"], q);
   }
 });
+
+test("pass 15: the time or date somewhere else is answered directly, with no opening", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of ["What time is it in Tokyo?", "What's the date in London right now?"])
+    assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
+});
