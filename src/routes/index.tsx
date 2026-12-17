@@ -3177,10 +3177,12 @@ function KovaGPT() {
       isStreaming={isStreaming}
       voiceMode={composerVoiceMode}
       voiceOpeningScope={
-        // The server never honors a recorded opening for a custom Kova or a
-        // skill; the rest of what it checks (its approved models) is learned
-        // per model from whether it honored the last one, in any chat.
-        active?.kova || selectedWorkflowSkill ? undefined : `model:${hostedModel ?? "default"}`
+        // The server never honors a recorded opening for a temporary chat, a
+        // custom Kova or a skill; the rest of what it checks (its approved
+        // models) is learned per model from whether it honored the last one.
+        tempChat || active?.temporary || active?.kova || selectedWorkflowSkill
+          ? undefined
+          : `model:${hostedModel ?? "default"}`
       }
       voiceSessionContext={
         composerVoiceSessionRef.current &&

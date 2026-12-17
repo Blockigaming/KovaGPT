@@ -181,7 +181,9 @@ Server side (`/api/chat`, voice turns only):
   it will snow tomorrow") is judged like any question. Traffic, a road, line or store that may be
   closed or busy now, who owns something, the team someone plays for, someone's wealth and the date
   of a yearly event ("When is the Boston Marathon?") still research. "Where did Lincoln live?" is
-  history, not a live stream.
+  history, not a live stream. A question about the user's own schedule or reminders ("Do I have any
+  meetings tomorrow?", "Remind me to study tomorrow") comes from their apps and is never sent to web
+  search, unless it also asks about the weather, prices or news.
   The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
@@ -204,7 +206,7 @@ The browser starts the recording at one of three points (`commitAt`):
 
 - `begin`: immediately at end of speech, when the speech server's voice and model match the recording,
   the server honored an opening for this chat model in the last day on this device (in any chat, and
-  remembered across reloads; a custom Kova or a skill never plans one, and a refusal forgets the model),
+  remembered across reloads; a temporary chat, a custom Kova or a skill never plans one, and a refusal forgets the model),
   and none of the last three turns would leave more than 500 ms of pause between the recording and
   the rest of the sentence. With no turns measured yet it starts at once, so the first explanation in a
   new chat or after a reload is not held back waiting for the server. A short pause after an opening

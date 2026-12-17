@@ -315,6 +315,11 @@ export function voiceShouldResearch(text, preference) {
   )
     return false;
   if (isExplicitWebSearchRequest(value)) return true;
+  // The user's own schedule or reminders ("Do I have any meetings tomorrow?")
+  // come from their apps. A web search cannot answer it and would send a
+  // private question to a search provider.
+  if (voiceNeedsConnectorTools(value) && !NOW_TOPIC.test(value) && !WORLD_ASK.test(value))
+    return false;
   if (evergreen(value)) return false;
   if (
     PERSONAL_STATEMENT.test(value) &&

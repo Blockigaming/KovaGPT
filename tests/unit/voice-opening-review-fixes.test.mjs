@@ -1616,3 +1616,13 @@ test("pass 19: the voice settings name the server's live voice, so a new device'
   );
   assert.equal(learner.commitAt(400, { voiceId: "other", clip }), "segment");
 });
+
+test("pass 22: a temporary chat plans no recorded opening, because the server never honors one there", () => {
+  // The server honors an opening only for a saved chat. In a temporary chat an
+  // opening could play ahead of an answer that does not continue it, and the
+  // unhonored turn would make the next saved chat's first opening wait.
+  const route = readFileSync("src/routes/index.tsx", "utf8");
+  const scope = /voiceOpeningScope=\{([\s\S]*?)\n\s{6}\}/u.exec(route)?.[1] ?? "";
+  assert.match(scope, /tempChat \|\| active\?\.temporary/u);
+  assert.match(scope, /\? undefined\s*:\s*`model:/u);
+});
