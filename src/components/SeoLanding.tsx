@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { PublicFaq } from "@/components/public/PublicFaq";
 import { PublicShell } from "@/components/public/PublicShell";
 
-export type SeoLandingCta = { label: string; to: string };
+export type SeoLandingCta = { label: string; to: string; composeImage?: true };
 export type SeoFaq = { q: string; a: string };
 
 export type SeoLandingProps = {
@@ -31,6 +31,7 @@ export function SeoLanding({ h1, intro, benefits, prompts, ctas, details, faq }:
             <Link
               key={c.to}
               to={c.to}
+              search={c.composeImage ? { compose: "image" } : undefined}
               className={
                 i === 0
                   ? "kova-button inline-flex min-h-11 min-w-0 max-w-full items-center justify-center rounded-full text-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background bg-foreground px-4 py-2 text-sm font-medium text-background transition hover:opacity-90"
