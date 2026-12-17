@@ -1832,6 +1832,9 @@ for (const theme of ["light", "dark"] as const) {
           await page.keyboard.press("Shift+Tab");
           await expect(summary).toBeFocused();
           await expect(summary).toHaveCSS("outline-width", "1px");
+          await expect(summary).toHaveCSS("outline-offset", "-1px");
+          const foreground = await summary.evaluate((element) => getComputedStyle(element).color);
+          await expect(summary).toHaveCSS("outline-color", foreground);
           await expect(summary).toHaveCSS("box-shadow", "none");
           await summary.press("Enter");
           await expect(summary.locator("..")).not.toHaveAttribute("open", "");
