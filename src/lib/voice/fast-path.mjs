@@ -130,7 +130,8 @@ const WORLD_TOPIC =
   /\b(?:news|headlines?|world|weather|forecast|temperature|scores?|games?|match|stocks?|markets?|prices?|tv|television|movies?|shows?|concerts?|in (?:the )?(?:city|town|area))\b/iu;
 
 export function voiceNeedsConnectorTools(text) {
-  const value = String(text ?? "");
+  // Read the way the browser plans it: straight apostrophes, single spaces.
+  const value = normalize(text);
   return (
     CONNECTOR_INTENT.test(value) ||
     /\bOutlook\b/u.test(value) ||
@@ -305,7 +306,8 @@ const WORLD_ASK =
 
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
-  const value = String(text ?? "").trim();
+  // Read the way the browser plans it, so "I’m" and "I'm" are judged alike.
+  const value = normalize(text);
   if (
     !shouldAutoResearch(value, preference) ||
     ABOUT_ASSISTANT.test(value) ||

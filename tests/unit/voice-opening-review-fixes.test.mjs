@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createStreamingVoicePlayback } from "../../src/lib/voice/streaming-playback.mjs";
 import { continueOpening, createOpeningLearner } from "../../src/lib/voice/opening-plan.mjs";
 import { matchResponseStarter } from "../../src/lib/voice/response-starters.mjs";
-import { voiceNeedsConnectorTools } from "../../src/lib/voice/fast-path.mjs";
+import { voiceNeedsConnectorTools, voiceShouldResearch } from "../../src/lib/voice/fast-path.mjs";
 
 const entry = { id: "starter-01", text: "So, basically," };
 const FP = "c".repeat(64);
@@ -1551,4 +1551,21 @@ test("pass 19: measured turns dated ahead of the device clock do not switch open
   // must not count as recent for the next day.
   clock -= 24 * 60 * 60_000;
   assert.equal(createOpeningLearner({ storage, now: () => clock }).enabled(), true);
+});
+
+test("pass 19: the server judges a question with curly apostrophes the way the browser plans it", () => {
+  // The browser plans from text with straight apostrophes; the server must
+  // decide research and app tools from the same reading, or an opening that
+  // already started would be followed by a search the plan never expected.
+  for (const q of [
+    "What’s the difference between a stock and a bond?",
+    "I’m sad today",
+    "What’s on my calendar today?",
+    "Who’s the CEO of Nvidia?",
+  ]) {
+    const straight = q.replace(/’/gu, "'");
+    assert.equal(voiceShouldResearch(q), voiceShouldResearch(straight), q);
+    assert.equal(voiceNeedsConnectorTools(q), voiceNeedsConnectorTools(straight), q);
+  }
+  assert.equal(voiceShouldResearch("I’m sad today"), false);
 });
