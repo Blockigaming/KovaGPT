@@ -512,6 +512,22 @@ export function chatRequestProfile(settings) {
 
 export { withResponsePresentation } from "./spec400-response-preferences.mjs";
 
+/**
+ * Starts loading the modules a chat request needs on its first send, so a turn
+ * that must answer quickly (live voice) does not wait on them one after another.
+ */
+export function preloadChatRequest({ voice = false } = {}) {
+  return Promise.all([
+    import("../components/PersonalitySliders.tsx"),
+    voice ? import("./voice/preference.ts") : null,
+    import("../integrations/supabase/client"),
+    import("./message-activity-list.mjs"),
+  ]).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, owner, tier, voice) {
   if (cleanTemporaryChat) return { user: webSearch === undefined ? undefined : { webSearch } };
   const { loadPersonality, personalityToInstruction } =

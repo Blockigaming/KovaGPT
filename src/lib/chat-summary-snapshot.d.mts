@@ -112,6 +112,8 @@ export function browserAddressReply(
   error: unknown,
 ): Pick<import("./chat-store.ts").Message, "content" | "activities"> | null;
 
+export function preloadChatRequest(options?: { voice?: boolean }): Promise<void>;
+
 export function chatRequestUser(
   settings: import("../components/SettingsDialog").Settings,
   cleanTemporaryChat: boolean,

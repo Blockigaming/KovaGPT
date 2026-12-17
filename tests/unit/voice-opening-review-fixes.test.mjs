@@ -1426,3 +1426,76 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
   assert.match(playback, /onPlaying: \(delayMs\) =>/u);
   assert.match(playback, /tracker\?\.audible\(\{ substantive, delayMs \}\)/u);
 });
+
+test("pass 17: an opening starts at the end of speech on the first explanation of a new chat or page once its model was honored", () => {
+  let clock = 0;
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const learner = createOpeningLearner({ storage, now: () => clock });
+  learner.server({ voiceId: "jessica", modelId: "eleven_flash_v2_5", fingerprint: FP });
+  const clip = { modelId: "eleven_flash_v2_5", voiceFingerprint: FP };
+  const at = (l, scope, durationMs = 900) =>
+    l.commitAt(durationMs, { voiceId: "jessica", scope, clip });
+  assert.equal(at(learner, "model-a"), "stream", "never honored for this model yet");
+  learner.answered("model-a", true);
+  // No turns measured yet: start right away rather than wait for the server.
+  assert.equal(at(learner, "model-a"), "begin");
+  // A reload (or a new chat with the same model) keeps what the server honored.
+  const reloaded = createOpeningLearner({ storage, now: () => clock });
+  assert.equal(at(reloaded, "model-a"), "begin");
+  assert.equal(at(reloaded, "model-b"), "stream", "another model must confirm again");
+  // A short natural pause after the opening is fine; a long one waits for the server.
+  for (const leadMs of [1300, 1250, 1400]) reloaded.record({ mode: "begin", leadMs });
+  assert.equal(at(reloaded, "model-a", 900), "begin", "at most 500 ms of pause");
+  assert.equal(at(reloaded, "model-a", 600), "stream", "an 800 ms pause is too long");
+  // Two long pauses in the last four joins stop early starts.
+  reloaded.record({ mode: "begin", gapMs: 900 });
+  reloaded.record({ mode: "begin", gapMs: 950 });
+  assert.equal(at(reloaded, "model-a", 2000), "stream");
+  // What the server honored is forgotten after a day, or at once on a refusal.
+  const fresh = createOpeningLearner({ storage, now: () => clock });
+  fresh.answered("model-c", true);
+  assert.equal(at(fresh, "model-c", 2000), "stream", "rough begins still count on this device");
+  clock += 31 * 60_000;
+  assert.equal(at(fresh, "model-c", 2000), "begin");
+  fresh.answered("model-c", false);
+  assert.equal(at(fresh, "model-c", 2000), "stream");
+  fresh.answered("model-a", true);
+  clock += 25 * 60 * 60_000;
+  assert.equal(at(fresh, "model-a", 2000), "stream");
+  // Damaged memory never throws and never trusts a scope.
+  memory.set(
+    "kova.voice.openings.v1",
+    JSON.stringify({
+      servers: { jessica: { modelId: "eleven_flash_v2_5", fingerprint: FP } },
+      honored: { "model-a": "soon" },
+    }),
+  );
+  assert.equal(at(createOpeningLearner({ storage, now: () => clock }), "model-a"), "stream");
+});
+
+test("pass 17: an opening's scope is the model, so a new chat does not wait for the server again", () => {
+  const index = readFileSync("src/routes/index.tsx", "utf8");
+  assert.match(
+    index,
+    /active\?\.kova \|\| selectedWorkflowSkill\s*\? undefined\s*: `model:\$\{hostedModel \?\? "default"\}`/u,
+  );
+});
+
+test("pass 17: opening Voice loads what the first spoken turn needs before it is spoken", async () => {
+  const index = readFileSync("src/routes/index.tsx", "utf8");
+  assert.match(
+    index,
+    /if \(composerVoiceMode !== "voice"\) return;[\s\S]{0,400}import\("@\/lib\/chat-summary-snapshot\.mjs"\)\s*\.then\(\(transport\) => transport\.preloadChatRequest\(\{ voice: true \}\)\)[\s\S]{0,200}import\("@\/lib\/composer-voice-turn"\)/u,
+  );
+  const { preloadChatRequest } = await import("../../src/lib/chat-summary-snapshot.mjs");
+  assert.equal(typeof preloadChatRequest, "function");
+  const snapshot = readFileSync("src/lib/chat-summary-snapshot.mjs", "utf8");
+  const body = /export function preloadChatRequest[\s\S]*?\n\}\n/u.exec(snapshot)?.[0] ?? "";
+  for (const module of [
+    "../components/PersonalitySliders.tsx",
+    "./voice/preference.ts",
+    "../integrations/supabase/client",
+  ])
+    assert.ok(body.includes(`import("${module}")`), module);
+});

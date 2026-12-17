@@ -202,9 +202,14 @@ answer rather than speaking the opening alone.
 
 The browser starts the recording at one of three points (`commitAt`):
 
-- `begin`: immediately at end of speech, only when the last three turns show the rest of the sentence
-  arrived before the recording finished, the speech server's voice and model match the recording, and
-  the server honored an opening in this chat and model last time (a custom Kova or a skill never plans one).
+- `begin`: immediately at end of speech, when the speech server's voice and model match the recording,
+  the server honored an opening for this chat model in the last day on this device (in any chat, and
+  remembered across reloads; a custom Kova or a skill never plans one, and a refusal forgets the model),
+  and none of the last three turns would leave more than 500 ms of pause between the recording and
+  the rest of the sentence. With no turns measured yet it starts at once, so the first explanation in a
+  new chat or after a reload is not held back waiting for the server. A short pause after an opening
+  such as "Here's why:" sounds like thinking; when two of the last four early starts paused longer than
+  500 ms, the device waits for the server instead.
 - `stream`: when the first answer text confirms the opening (the default once the speech server has
   reported that it uses the recording's voice and model).
 - `segment`: when the first sentence's speech request is answered (used before the speech server has
@@ -235,6 +240,12 @@ Clips are picked at random from the recordings that fit the reason, excluding th
 that voice (fewer when a voice has few recordings). If every fitting clip was heard recently, no clip
 plays rather than repeating one. A clip that is missing is skipped for the rest of the page; a
 download lost to the network is tried again on a later turn.
+
+### First turn
+
+Opening Voice starts loading the code the first spoken turn runs (the request builder, personality
+and voice reply settings, and the sign-in client) while the microphone starts, so the first turn
+does not wait on several downloads in a row after it is spoken.
 
 ### Prompt order
 

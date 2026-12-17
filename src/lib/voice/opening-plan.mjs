@@ -243,6 +243,11 @@ export function onlyOpening(content, openingText) {
 const plain = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const SAMPLE_TTL_MS = 30 * 60_000;
 const SEAMLESS_GAP_MS = 100;
+// A pause after an opening ("Here's why: ...") sounds like thinking; a longer
+// one sounds broken, so the opening then waits for the server instead.
+const NATURAL_PAUSE_MS = 500;
+// How long a model the server honored an opening for stays trusted.
+const HONORED_TTL_MS = 24 * 60 * 60_000;
 
 /**
  * Browser memory of how recorded openings went on this device: which ones were
@@ -256,15 +261,14 @@ export function createOpeningLearner({
   now = Date.now,
 } = {}) {
   let loaded = null;
-  // The chat settings (this chat, mode and model) under which the server last
-  // honored an opening. Only then may one start before the server confirms it,
-  // because a custom Kova, a skill or an unapproved model never honors one.
-  let honoredScope = null;
+  // The scopes (the chat model) under which the server honored an opening, with
+  // when. Only then may one start before the server confirms it, because a
+  // custom Kova, a skill or an unapproved model never honors one.
   const HASH = /^[a-f0-9]{64}$/u;
   // Read lazily: nothing touches storage until a voice turn needs it.
   const read = () => {
     if (loaded) return loaded;
-    loaded = { recent: {}, samples: [], servers: {} };
+    loaded = { recent: {}, samples: [], servers: {}, honored: {} };
     try {
       // Keep only the parts that have the expected shape, so damaged memory
       // (another version, an edit by hand) can never throw during a voice turn.
@@ -279,6 +283,11 @@ export function createOpeningLearner({
             : [],
           servers: plain(saved.servers)
             ? Object.fromEntries(Object.entries(saved.servers).filter(([, value]) => plain(value)))
+            : {},
+          honored: plain(saved.honored)
+            ? Object.fromEntries(
+                Object.entries(saved.honored).filter(([, at]) => Number.isFinite(at)),
+              )
             : {},
         };
     } catch {
@@ -295,11 +304,11 @@ export function createOpeningLearner({
     }
   };
   const live = () => read().samples.filter((sample) => now() - sample.at < SAMPLE_TTL_MS);
-  const rough = (mode) =>
+  const rough = (mode, limit = SEAMLESS_GAP_MS) =>
     live()
       .filter((sample) => sample.mode === mode && Number.isFinite(sample.gapMs))
       .slice(-4)
-      .filter((sample) => sample.gapMs > SEAMLESS_GAP_MS).length >= 2;
+      .filter((sample) => sample.gapMs > limit).length >= 2;
   return {
     recent(voiceId) {
       const list = read().recent[voiceId];
@@ -339,13 +348,18 @@ export function createOpeningLearner({
     },
     /** The answer started; it either began with the planned opening or not. */
     answered(scope, honored) {
-      if (honored && typeof scope === "string" && scope) honoredScope = scope;
-      else if (!honored) honoredScope = null;
+      if (typeof scope !== "string" || !scope) return;
+      const state = read();
+      const others = Object.entries(state.honored).filter(([key]) => key !== scope);
+      state.honored = Object.fromEntries(honored ? [...others, [scope, now()]].slice(-8) : others);
+      save();
     },
     /**
-     * The earliest start that recent turns show will join without a gap. An
-     * opening starts before the server answers only when its recording was made
-     * with the voice and model the server uses now; otherwise the server decides.
+     * The earliest start that recent turns show will join without a long pause.
+     * An opening starts before the server answers only when its recording was
+     * made with the voice and model the server uses now, and the server honored
+     * one for this model in the last day; otherwise the server decides. With no
+     * turns measured yet it starts at once, and the measured turns decide after.
      */
     commitAt(durationMs, { voiceId, scope, clip } = {}) {
       const known = typeof voiceId === "string" ? read().servers[voiceId] : null;
@@ -360,13 +374,16 @@ export function createOpeningLearner({
         .filter((sample) => Number.isFinite(sample.leadMs))
         .slice(-3)
         .map((sample) => sample.leadMs);
+      const honoredAt =
+        typeof scope === "string" && Object.hasOwn(read().honored, scope)
+          ? read().honored[scope]
+          : null;
       if (
-        leads.length === 3 &&
-        typeof scope === "string" &&
-        scope === honoredScope &&
+        Number.isFinite(honoredAt) &&
+        now() - honoredAt < HONORED_TTL_MS &&
         Number.isFinite(durationMs) &&
-        Math.max(...leads) + SEAMLESS_GAP_MS <= durationMs &&
-        !rough("begin")
+        leads.every((leadMs) => leadMs - durationMs <= NATURAL_PAUSE_MS) &&
+        !rough("begin", NATURAL_PAUSE_MS)
       )
         return "begin";
       if (!rough("stream")) return "stream";

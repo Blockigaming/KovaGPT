@@ -120,7 +120,7 @@ test("the relayed reply starts with the opening and is signed as one answer", as
   assert.ok(out.some((frame) => frame.includes('"finish_reason":"stop"')));
 });
 
-test("the learner starts openings earlier only when recent turns prove it is seamless", () => {
+test("the learner starts openings early only where the server honored one and recent turns leave at most a short pause", () => {
   let clock = 0;
   const memory = new Map();
   const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
@@ -132,9 +132,10 @@ test("the learner starts openings earlier only when recent turns prove it is sea
     clip: { modelId: "eleven_flash_v2_5", voiceFingerprint: fingerprint },
   };
   learner.server({ voiceId: "jessica", modelId: "eleven_flash_v2_5", fingerprint });
-  learner.answered("chat|model", true);
   assert.equal(learner.commitAt(900, context), "stream");
-  for (const leadMs of [500, 620, 580]) learner.record({ mode: "stream", leadMs });
+  learner.answered("chat|model", true);
+  assert.equal(learner.commitAt(900, context), "begin");
+  for (const leadMs of [1100, 1320, 1280]) learner.record({ mode: "stream", leadMs });
   assert.equal(learner.commitAt(900, context), "begin");
   assert.equal(learner.commitAt(600, context), "stream");
   learner.record({ mode: "stream", gapMs: 300 });
