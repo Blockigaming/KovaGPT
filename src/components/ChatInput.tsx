@@ -2,7 +2,11 @@ import { observeElementWidth } from "@/lib/observe-element-width";
 import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
 import { ChatOutputTemplates } from "./ChatOutputTemplates";
 import { t } from "@/lib/localization";
-import { chatOutputPrompt, type ChatOutputFormat } from "@/lib/chat-output-templates";
+import {
+  chatOutputPrompt,
+  chatOutputTypes,
+  type ChatOutputFormat,
+} from "@/lib/chat-output-templates";
 import { Grid2X2, List as ListIcon, Settings as SettingsIcon } from "lucide-react";
 import {
   AttachmentPreviewAsk,
@@ -30,6 +34,8 @@ import {
   ImagePlus,
   Globe,
   FileText,
+  PanelsTopLeft,
+  Table2,
   BookOpen,
   Boxes,
   ChevronRight,
@@ -495,6 +501,7 @@ export function ChatInput({
   selectedToolRef.current = selectedTool;
 
   const [plusOpen, setPlusOpen] = useState(false);
+  const [plusPluginsOpen, setPlusPluginsOpen] = useState(false);
   const [mobileIntelligenceOpen, setMobileIntelligenceOpen] = useState(false);
   const sendHold = useRef<{ timer: number; x: number; y: number } | null>(null);
   const sendHoldConsumed = useRef(false);
@@ -537,6 +544,29 @@ export function ChatInput({
   );
   const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!plusOpen || !plusPluginsOpen || !isMobileLayout) return;
+    const menu = addMenuRef.current;
+    if (!menu) return;
+    // The software keyboard reduces the menu's available height. Preserve
+    // access to the currently focused plugin field without moving the chat.
+    const keepSearchVisible = () => {
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLInputElement) || !menu.contains(focused)) return;
+      const bounds = menu.getBoundingClientRect();
+      const field = focused.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 8) menu.scrollTop += field.bottom - bounds.bottom + 8;
+      else if (field.top < bounds.top + 8) menu.scrollTop += field.top - bounds.top - 8;
+    };
+    const observer = new ResizeObserver(keepSearchVisible);
+    observer.observe(menu);
+    menu.addEventListener("focusin", keepSearchVisible);
+    keepSearchVisible();
+    return () => {
+      observer.disconnect();
+      menu.removeEventListener("focusin", keepSearchVisible);
+    };
+  }, [plusOpen, plusPluginsOpen, isMobileLayout]);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryGrid, setLibraryGrid] = useState(false);
   const [librarySort, setLibrarySort] = useState<"recent" | "name">("recent");
@@ -1857,9 +1887,10 @@ export function ChatInput({
     mobile: boolean,
     section: "all" | "files" | "plugins" = "all",
     trigger: HTMLElement | null = plusTriggerRef.current,
-  ) => {
+  ): React.ReactNode => {
     const closeActions = () => {
       setPlusOpen(false);
+      setPlusPluginsOpen(false);
       setUtilityMenu(null);
     };
     const pickFile = (input: React.RefObject<HTMLInputElement | null>) => {
@@ -1967,6 +1998,26 @@ export function ChatInput({
           <span>Create an image</span>
           <small>Visualize anything</small>
         </button>
+        {(["docx", "pptx", "xlsx"] as const).map((format) => {
+          const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
+          return (
+            <button
+              key={format}
+              type="button"
+              aria-label={`Create ${chatOutputTypes[format].label}`}
+              className="kova-composer-action"
+              disabled={disabled || isStreaming || Boolean(activeVoiceMode)}
+              onClick={() => {
+                closeActions();
+                setTemplateFormat(format);
+              }}
+            >
+              <Icon className="kova-output-menu-icon" data-format={format} aria-hidden="true" />
+              <span>Create {chatOutputTypes[format].label}</span>
+              <small>Choose a starter template</small>
+            </button>
+          );
+        })}
         <button
           type="button"
           aria-label="Web search"
@@ -1994,6 +2045,22 @@ export function ChatInput({
           <span>Work in a project</span>
           <small>Start a new chat in an existing project</small>
         </button>
+        {!showResources && (
+          <div className="kova-composer-menu-group">
+            <button
+              type="button"
+              className="kova-composer-action"
+              aria-label="Connect plugins"
+              aria-expanded={plusPluginsOpen}
+              onClick={() => setPlusPluginsOpen(!plusPluginsOpen)}
+            >
+              <Plug aria-hidden="true" />
+              <span>Connect plugins</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+            {plusPluginsOpen && renderComposerActions(mobile, "plugins", trigger)}
+          </div>
+        )}
         <button
           type="button"
           aria-label="Drawing"
@@ -2631,6 +2698,7 @@ export function ChatInput({
                 open={plusOpen}
                 onOpenChange={(next) => {
                   setPlusOpen(next);
+                  if (!next) setPlusPluginsOpen(false);
                   if (next) {
                     setSlashDismissed(true);
                   }
