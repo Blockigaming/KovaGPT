@@ -169,6 +169,12 @@ export function createAckCache({
   const served = new Map();
   const inventories = new Map();
   const requests = new Map();
+  // Recorded openings whose file was missing or did not match its manifest.
+  // They are not offered again on this page, since every pick would fall back
+  // to synthesizing the whole first sentence. A download lost to the network
+  // is not remembered, so the next turn tries it again.
+  const unusableStarters = new Set();
+  const starterUrl = (voiceId, entry) => "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
   let legacyRequest;
   const readInventory = async (url, maximum) => {
     try {
@@ -281,7 +287,8 @@ export function createAckCache({
         RESPONSE_STARTERS.some(
           (candidate) => candidate.id === entry?.id && candidate.text === entry.text,
         ) &&
-        starterMeta(voiceId, entry),
+        starterMeta(voiceId, entry) &&
+        !unusableStarters.has(starterUrl(voiceId, entry)),
       );
     },
     async getStarter(voiceId, entry) {
@@ -295,33 +302,47 @@ export function createAckCache({
       await discover(voiceId);
       const meta = starterMeta(voiceId, entry);
       if (!meta) return null;
-      const url = "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
+      const url = starterUrl(voiceId, entry);
+      if (unusableStarters.has(url)) return null;
       if (!clips.has(url)) {
-        clips.set(
-          url,
-          (async () => {
-            const response = await fetchImpl(url, { credentials: "same-origin" });
+        const unusable = () => {
+          unusableStarters.add(url);
+          return null;
+        };
+        const request = (async () => {
+          // Start after the request is in the cache, so a failure can clear it.
+          await null;
+          let response;
+          let bytes;
+          try {
+            response = await fetchImpl(url, { credentials: "same-origin" });
+            if (!response.ok && response.status >= 500) throw new Error("server unavailable");
             if (
               !response.ok ||
               response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg"
             )
-              return null;
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            if (bytes.byteLength !== meta.bytes) return null;
-            const digest = await crypto.subtle.digest("SHA-256", bytes);
-            const hash = [...new Uint8Array(digest)]
-              .map((byte) => byte.toString(16).padStart(2, "0"))
-              .join("");
-            if (hash !== meta.sha256) return null;
-            return {
-              bytes,
-              durationMs: meta.durationMs,
-              text: entry.text,
-              modelId: meta.modelId,
-              voiceFingerprint: meta.voiceFingerprint,
-            };
-          })().catch(() => null),
-        );
+              return unusable();
+            bytes = new Uint8Array(await response.arrayBuffer());
+          } catch {
+            // Lost connection or a passing server error: try again next turn.
+            if (clips.get(url) === request) clips.delete(url);
+            return null;
+          }
+          if (bytes.byteLength !== meta.bytes) return unusable();
+          const digest = await crypto.subtle.digest("SHA-256", bytes);
+          const hash = [...new Uint8Array(digest)]
+            .map((byte) => byte.toString(16).padStart(2, "0"))
+            .join("");
+          if (hash !== meta.sha256) return unusable();
+          return {
+            bytes,
+            durationMs: meta.durationMs,
+            text: entry.text,
+            modelId: meta.modelId,
+            voiceFingerprint: meta.voiceFingerprint,
+          };
+        })().catch(() => null);
+        clips.set(url, request);
       }
       return clips.get(url);
     },

@@ -735,3 +735,49 @@ test("pass 8: calendar words in history and school questions don't wait on conne
   ])
     assert.equal(voiceNeedsConnectorTools(text), true, text);
 });
+
+test("pass 8: an opening whose recording can't be used is not picked again, and a dropped download is retried", async () => {
+  const { createAckCache } = await import("../../src/lib/voice/acknowledgments.mjs");
+  const { RESPONSE_STARTERS } = await import("../../src/lib/voice/response-starters.mjs");
+  const { createHash } = await import("node:crypto");
+  const bytes = new Uint8Array(4000).fill(3);
+  const meta = (starter) => ({
+    provider: "elevenlabs",
+    text: starter.text,
+    modelId: "eleven_flash_v2_5",
+    bytes: bytes.byteLength,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    voiceFingerprint: "b".repeat(64),
+    durationMs: 800,
+  });
+  const [broken, flaky] = RESPONSE_STARTERS;
+  let flakyFails = true;
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      if (url.endsWith("/manifest.json"))
+        return Response.json({
+          voiceId: "jessica",
+          clips: { [broken.id]: meta(broken), [flaky.id]: meta(flaky) },
+        });
+      if (url.includes(broken.id)) return new Response("gone", { status: 404 });
+      if (url.includes(flaky.id) && flakyFails) {
+        flakyFails = false;
+        throw new TypeError("network dropped");
+      }
+      return new Response(bytes, { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("jessica");
+  await cache.prefetchStarters("jessica", [broken, flaky]);
+  assert.equal(await cache.getStarter("jessica", broken), null);
+  assert.equal(
+    cache.hasStarter("jessica", broken),
+    false,
+    "a recording that can't be used is not offered again",
+  );
+  assert.equal(cache.hasStarter("jessica", flaky), true);
+  const clip = await cache.getStarter("jessica", flaky);
+  assert.ok(clip, "a download lost to the network is tried again on the next turn");
+  assert.equal(clip.durationMs, 800);
+});
