@@ -219,7 +219,8 @@ The browser starts the recording at one of three points (`commitAt`):
 
 The first sentence's remainder is synthesized with the opening as `previous_text`, streamed as 24 kHz
 PCM, and scheduled on the same Web Audio timeline. The recording's trailing silence and the
-continuation's leading silence are trimmed to 20 ms each. The gap between them is measured on every
+continuation's leading silence are trimmed to 20 ms each. The recording is decoded and trimmed as soon
+as it is chosen, so starting it costs no decode on the way to the first word. The gap between them is measured on every
 join (`openingGap`); when two of the last four joins left more than 100 ms of silence, the device
 falls back to later commit points and finally to waiting clips until joins are smooth again. If the
 answer does not start with the planned opening and nothing has played yet, the opening is dropped and

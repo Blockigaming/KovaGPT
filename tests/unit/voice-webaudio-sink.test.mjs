@@ -412,3 +412,49 @@ test("pass 19: a short continuation that is only silence counts that silence in 
   // The listener hears those 200 ms between the opening and the next words.
   assert.ok(joins[0] >= 190, `gap ${joins[0]}`);
 });
+
+test("pass 24: an opening decoded ahead of time starts with no decode on the way", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { log, sources } = installAudio();
+  const rate = 24000;
+  const opening = new Float32Array(rate);
+  opening.fill(0.2, 0, rate * 0.6);
+  let finish = null;
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    log.decoded.push(bytes.byteLength);
+    finish = () =>
+      ok({
+        sampleRate: rate,
+        numberOfChannels: 1,
+        length: opening.length,
+        duration: 1,
+        getChannelData: () => opening,
+      });
+  };
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  const bytes = new Uint8Array([1, 2, 3]);
+  sink.prepareStarter(bytes);
+  sink.prepareStarter(bytes);
+  assert.equal(log.decoded.length, 1, "decoded once");
+  finish();
+  await settle();
+  finish = null;
+  await sink.writeStarter(bytes);
+  await settle();
+  assert.equal(log.decoded.length, 1, "starting it did not decode again");
+  assert.equal(e.playing, 1);
+  assert.equal(sources.length, 1);
+  assert.ok(Math.abs(sources[0].buffer.duration - 0.62) < 0.006);
+});
+
+test("pass 24: a prepared opening that cannot be decoded still fails when started", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  installAudio({ decodeFails: true });
+  const { options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  const bytes = new Uint8Array([1, 2, 3]);
+  sink.prepareStarter(bytes);
+  await settle();
+  await assert.rejects(sink.writeStarter(bytes));
+});

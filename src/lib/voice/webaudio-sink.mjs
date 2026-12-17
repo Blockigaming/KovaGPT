@@ -233,30 +233,48 @@ export function createWebAudioSegmentSink({
     return joined.slice(from - (from % 2));
   };
 
+  // Recorded openings decoded ahead of time, by their bytes.
+  const prepared = new WeakMap();
+  // Decode a recorded opening and cut its trailing silence to 20 ms.
+  const trimStarter = async (bytes) => {
+    const head = await decode(bytes);
+    if (head.numberOfChannels !== 1 && head.numberOfChannels !== undefined)
+      throw new Error("speech_playback_failed");
+    const a = head.getChannelData(0);
+    const rate = head.sampleRate;
+    const block = Math.max(1, Math.round(rate * 0.005));
+    let end = a.length;
+    const quiet = (from, to) => {
+      let sum = 0;
+      for (let i = from; i < to; i++) sum += a[i] * a[i];
+      return Math.sqrt(sum / Math.max(1, to - from)) < 0.003;
+    };
+    while (end >= block && quiet(end - block, end)) end -= block;
+    if (end < rate * 0.08) throw new Error("speech_playback_failed");
+    end = Math.min(a.length, end + Math.round(rate * 0.02));
+    const trimmed = context.createBuffer(1, end, rate);
+    trimmed.getChannelData(0).set(a.subarray(0, end));
+    return trimmed;
+  };
+
   return {
+    /**
+     * Decode and trim a recorded opening ahead of time, so starting it later
+     * costs no decode on the path to the first word.
+     */
+    prepareStarter(bytes) {
+      if (!(bytes instanceof Uint8Array) || prepared.has(bytes)) return;
+      const ready = trimStarter(bytes);
+      ready.catch(() => undefined);
+      prepared.set(bytes, ready);
+    },
     /**
      * Schedule a recorded opening now; the next PCM written continues it. Its
      * trailing silence is trimmed so the continuation follows without a gap.
      */
     async writeStarter(bytes) {
       signal.throwIfAborted();
-      const head = await decode(bytes);
-      if (head.numberOfChannels !== 1 && head.numberOfChannels !== undefined)
-        throw new Error("speech_playback_failed");
-      const a = head.getChannelData(0);
-      const rate = head.sampleRate;
-      const block = Math.max(1, Math.round(rate * 0.005));
-      let end = a.length;
-      const quiet = (from, to) => {
-        let sum = 0;
-        for (let i = from; i < to; i++) sum += a[i] * a[i];
-        return Math.sqrt(sum / Math.max(1, to - from)) < 0.003;
-      };
-      while (end >= block && quiet(end - block, end)) end -= block;
-      if (end < rate * 0.08) throw new Error("speech_playback_failed");
-      end = Math.min(a.length, end + Math.round(rate * 0.02));
-      const trimmed = context.createBuffer(1, end, rate);
-      trimmed.getChannelData(0).set(a.subarray(0, end));
+      const trimmed = await (prepared.get(bytes) ?? trimStarter(bytes));
       await decoding;
       signal.throwIfAborted();
       if (disposed || failed) throw new Error("speech_playback_failed");

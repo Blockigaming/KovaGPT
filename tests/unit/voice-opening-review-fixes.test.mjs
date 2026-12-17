@@ -24,7 +24,12 @@ const seg = (index, text) => ({
 
 // A PCM sink, a manual clock for waiting clips, and a server that honors the
 // starter header only for the exact recording (like /api/speech does).
-function harness({ commitAt = "stream", writeStarter, serverModel = "eleven_flash_v2_5" } = {}) {
+function harness({
+  commitAt = "stream",
+  writeStarter,
+  serverModel = "eleven_flash_v2_5",
+  prepareStarter,
+} = {}) {
   const calls = [];
   const requests = [];
   const timers = [];
@@ -54,6 +59,7 @@ function harness({ commitAt = "stream", writeStarter, serverModel = "eleven_flas
       getStarter: async () => clip,
     },
     createSink: (events) => ({
+      ...(prepareStarter ? { prepareStarter } : {}),
       async writeStarter(bytes) {
         calls.push(["starter", Array.from(bytes)]);
         if (writeStarter) return writeStarter();
@@ -1670,4 +1676,17 @@ test("pass 23: the user's own classes, homework, plans and new messages load the
     "Do I have to wear a coat?",
   ])
     assert.equal(voiceNeedsConnectorTools(q), false, q);
+});
+
+test("pass 24: the chosen opening is decoded before it is due, not when it starts", async () => {
+  const prepared = [];
+  const h = harness({ prepareStarter: (bytes) => prepared.push(Array.from(bytes)) });
+  await h.waitFor(() => prepared.length > 0);
+  assert.deepEqual(prepared, [[9, 9]], "decoded as soon as the clip is ready");
+  assert.equal(
+    h.calls.filter((c) => c[0] === "starter").length,
+    0,
+    "it is not playing yet: the answer has not started",
+  );
+  h.playback.stop?.();
 });

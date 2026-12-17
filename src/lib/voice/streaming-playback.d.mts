@@ -13,6 +13,7 @@ export function createStreamingVoicePlayback(options: {
   }) => {
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;
+    prepareStarter?(bytes: Uint8Array): void;
     writeStarter?(bytes: Uint8Array): Promise<void>;
     writeJoined?(prefix: Uint8Array, continuation: Uint8Array): Promise<void>;
     segmentEnd?(): Promise<void>;

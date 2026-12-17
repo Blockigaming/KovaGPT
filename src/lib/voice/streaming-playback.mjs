@@ -156,6 +156,16 @@ export function createStreamingVoicePlayback({
     // Otherwise onPlaying reports it, because no acknowledgment is ahead of it.
   };
 
+  // Decode a recorded opening as soon as it is chosen, so starting it costs no
+  // decode on the way to the first word.
+  const prepareOpening = (clip) => {
+    try {
+      sink?.prepareStarter?.(clip?.bytes);
+    } catch {
+      // Playing it later decodes it then.
+    }
+  };
+
   // Start the recorded opening. Nothing else has been written, so it is the
   // first thing heard and a waiting clip can no longer play this turn.
   const commitOpening = () => {
@@ -430,6 +440,7 @@ export function createStreamingVoicePlayback({
             const sameTurn = controller === epoch && Boolean(opening);
             if (sameTurn && live && clip && (opening.committed || !wroteAnything)) {
               opening.ready = clip;
+              prepareOpening(clip);
               item.starter = { entry: opening.entry, clip };
             } else if (sameTurn && !opening.committed) opening = null;
           } finally {
@@ -457,6 +468,7 @@ export function createStreamingVoicePlayback({
             ]);
             if (clip && live && controller === epoch && !wroteAnything) {
               item.starter = { entry: candidate.entry, clip };
+              if (streamsOpening) prepareOpening(clip);
               // An answer that happens to open with a recorded phrase streams the
               // same way; the opening starts when its continuation responds.
               if (streamsOpening)
@@ -685,6 +697,7 @@ export function createStreamingVoicePlayback({
         (clip) => {
           if (opening !== current || !clip) return;
           current.ready = clip;
+          prepareOpening(clip);
           if (current.commitAt === null) current.commitAt = chosen.commitAt(clip.durationMs, clip);
           if (current.commitAt === "begin" || (current.commitAt === "stream" && current.streamSeen))
             commitOpening();
