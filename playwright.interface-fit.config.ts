@@ -25,8 +25,11 @@ export default defineConfig({
   // retry scenarios. Allow slower CI engines to finish without relaxing any
   // individual test deadline or retrying failed assertions.
   globalTimeout: 1_500_000,
+  // Voice's timing assertions measure one real browser conversation, not three
+  // competing synthetic microphones and audio engines on the same runner.
+  // Keep every project and assertion, with zero retries and unchanged budgets.
   // Keep WebKit's long workspace run below its concurrent page-creation limit.
-  workers: engine === "webkit" && scope === "workspace" ? 2 : 3,
+  workers: scope === "voice" ? 1 : engine === "webkit" && scope === "workspace" ? 2 : 3,
   retries: 0,
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [

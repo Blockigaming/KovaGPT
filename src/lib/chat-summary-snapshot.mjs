@@ -529,13 +529,18 @@ export function preloadChatRequest({ voice = false } = {}) {
 }
 
 export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, owner, tier, voice) {
-  if (cleanTemporaryChat) return { user: webSearch === undefined ? undefined : { webSearch } };
-  const { loadPersonality, personalityToInstruction } =
-    await import("../components/PersonalitySliders.tsx");
-  if (voice) {
-    const { applyLiveVoiceReply } = await import("./voice/preference.ts");
-    settings = applyLiveVoiceReply(settings, owner);
-  }
+  if (cleanTemporaryChat)
+    return {
+      ...(voice ? { voice: true } : {}),
+      user: webSearch === undefined ? undefined : { webSearch },
+    };
+  // These modules are independent. On a cold first turn, start both imports
+  // together rather than adding a second chunk-load wait on the voice path.
+  const [{ loadPersonality, personalityToInstruction }, voicePreferences] = await Promise.all([
+    import("../components/PersonalitySliders.tsx"),
+    voice ? import("./voice/preference.ts") : null,
+  ]);
+  if (voicePreferences) settings = voicePreferences.applyLiveVoiceReply(settings, owner);
   return {
     voice: voice || undefined,
     user: withResponsePresentation(

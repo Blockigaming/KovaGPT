@@ -1690,3 +1690,20 @@ test("pass 24: the chosen opening is decoded before it is due, not when it start
   );
   h.playback.stop?.();
 });
+
+test("clean temporary Voice retains the voice flag without sending profile or personality", async () => {
+  const { chatRequestUser } = await import("../../src/lib/chat-summary-snapshot.mjs");
+  const settings = { displayName: "private name", email: "private@example.invalid" };
+  assert.deepEqual(await chatRequestUser(settings, true, undefined, "owner", "pro", true), {
+    voice: true,
+    user: undefined,
+  });
+  assert.deepEqual(await chatRequestUser(settings, true, false, "owner", "pro", true), {
+    voice: true,
+    user: { webSearch: false },
+  });
+  // Typed temporary chat remains unchanged, including an explicit search override.
+  assert.deepEqual(await chatRequestUser(settings, true, true, "owner", "pro", false), {
+    user: { webSearch: true },
+  });
+});

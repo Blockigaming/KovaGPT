@@ -304,6 +304,9 @@ jobs:
           export default defineConfig({
             ...quality,
             testDir: path.join(root, "tests/e2e"),
+            // The suite includes Voice's wall-clock audio measurements. Do not
+            // compete with other browser pages for the synthetic audio device.
+            workers: 1,
             testMatch: [
               "ui-quality.spec.ts", "chat-image-actions.spec.ts",
               "api-tools-access.spec.ts", "connectors-tasks-settings.spec.ts",
