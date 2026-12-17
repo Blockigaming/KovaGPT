@@ -1211,3 +1211,14 @@ test("pass 15: an opinion or a question about what Kova just said gets no forced
   // Asking for advice still opens like advice.
   assert.ok(planVoiceOpening("What do you think I should do?").starters.length);
 });
+
+test("pass 16: a question said as a statement still gets the research typed chat would do", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "I was wondering if it will snow tomorrow.",
+    "I'm wondering whether school is closed tomorrow.",
+    "I'm trying to find out when the game starts tonight.",
+    "I'm excited about the game tonight",
+  ])
+    assert.equal(voiceShouldResearch(q), true, q);
+});

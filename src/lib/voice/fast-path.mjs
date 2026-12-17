@@ -251,6 +251,10 @@ export const ABOUT_ASSISTANT =
 // cannot help with that, and waiting on one would delay a caring reply.
 const PERSONAL_STATEMENT =
   /^(?:(?:hey|hi|ok(?:ay)?|so|um+|uh+)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:i'?m|i am|i feel|i felt|i had|i was|i've been|i have been|today was|my day)\b/iu;
+// "I was wondering if it will snow tomorrow" or "the game tonight" is a question
+// said as a statement: it is judged like any other question.
+const ASKS_OR_PLANS =
+  /\b(?:what|who|when|where|which|why|how|if|whether|wonder(?:ing)?|curious|know|find|looking|search|need|want|tell|check|tonight|tomorrow|weekend|next)\b/iu;
 // "Today" alone does not make such a statement a question about the world.
 const WORLD_ASK =
   /\b(?:news|headlines?|breaking|who won|won|winning|scores?|weather|forecast|election|results|happened|happening|trending|latest)\b/iu;
@@ -264,6 +268,7 @@ export function voiceShouldResearch(text, preference) {
   if (
     PERSONAL_STATEMENT.test(value) &&
     !value.includes("?") &&
+    !ASKS_OR_PLANS.test(value) &&
     !NOW_TOPIC.test(value) &&
     !CURRENT_TOPIC.test(value) &&
     !WORLD_ASK.test(value)
