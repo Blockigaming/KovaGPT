@@ -427,7 +427,9 @@ function ImagesPage() {
                   <div className="mx-auto w-10 h-10 rounded-lg bg-foreground/5 flex items-center justify-center mb-3">
                     <ImageIcon className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                   </div>
-                  <p className="text-sm text-muted-foreground">No previous images in this browser.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No previous images in this browser.
+                  </p>
                 </div>
               ) : (
                 <div className="kova-image-history-grid" data-ui-reference="chatgpt.images.history">
