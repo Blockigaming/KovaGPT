@@ -1066,3 +1066,36 @@ test("pass 13: questions about how prices, markets or an election are going righ
   ])
     assert.equal(voiceShouldResearch(question), false, question);
 });
+
+test("pass 14: a request for a recommendation opens like advice, not like an explanation", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const advice = ["The short answer is", "The important thing is", "What matters here is"];
+  for (const q of [
+    "What should I eat for dinner?",
+    "What would you recommend for a 13 year old?",
+    "What's the best laptop for school?",
+    "What is the best way to study for a history quiz?",
+    "What's better, Python or JavaScript?",
+    "Who should I ask for help with math?",
+  ]) {
+    const plan = planVoiceOpening(q);
+    assert.equal(plan.kind, "starter", q);
+    const texts = plan.starters.map((entry) => entry.text);
+    for (const text of ["So, basically,", "In simple terms,", "To put it simply,"])
+      assert.ok(!texts.includes(text), `${q}: "${text}" does not fit a recommendation`);
+    assert.ok(
+      advice.some((text) => texts.includes(text)),
+      q,
+    );
+  }
+  // A plain fact still gets the plain openings.
+  for (const q of [
+    "What is the capital of France?",
+    "Which planet is the biggest?",
+    "What did Washington choose to do?",
+  ])
+    assert.ok(
+      planVoiceOpening(q).starters.some((entry) => entry.text === "In short,"),
+      q,
+    );
+});
