@@ -41,7 +41,7 @@ test("lightbox autofocus remains on the uniquely identified white primary action
   assert.ok(button);
   assert.match(button, /kova-image-lightbox-primary[^"\n]*bg-white[^"\n]*text-black/);
   assert.match(button, /Copy prompt/);
-  assert.match(button, /setPrompt\(lightbox.prompt\)/);
+  assert.match(button, /copyImagePrompt\(lightbox\.prompt\)/);
   assert.match(images, /data-image-lightbox/);
 });
 
