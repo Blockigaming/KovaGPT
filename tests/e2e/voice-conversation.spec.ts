@@ -10,6 +10,10 @@ import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 // chat stream, spoken segments and playback all run through the shipped
 // browser code. Only the network services are simulated.
 
+// Avoid continuous video frames and DOM snapshots while timing audio.
+// Keep the action trace, explicit screenshots and failure screenshot.
+test.use({ trace: { mode: "retain-on-failure", screenshots: false, snapshots: false } });
+
 const VOICE = "jessica";
 const TOKEN = "voice-e2e-token";
 const RECEIPT = `${"r".repeat(40)}.${"s".repeat(43)}`;
