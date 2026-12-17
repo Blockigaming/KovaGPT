@@ -156,7 +156,7 @@ Server side (`/api/chat`, voice turns only):
 
 - The user's own current time or date is answered from the server clock in the browser-reported time
   zone (`fast-path.mjs`), with no model call, search or reasoning.
-- Connector tool planning runs only when the request needs a connector (`voiceNeedsConnectorTools`). Calendar words ("calendar", "meeting", "appointment", "Outlook") count only when the question is about the user's own schedule ("my", "any", today, tomorrow, a weekday, "with" someone) or asks to act, so "the first meeting of the Continental Congress" answers at once.
+- Connector tool planning runs only when the request needs a connector (`voiceNeedsConnectorTools`). Calendar words ("calendar", "meeting", "appointment") count with the user's own "my", a request to act, or, outside a question about the past, "I", "any", a near day or "with" someone, so "the first meeting of the Continental Congress" and "Explain the Mayan calendar to me" answer at once. "Outlook" counts only as the app's name.
   Words that are often about school or the world ("events", "notes", "teams", "linear") count only
   with the user's own "my" or "our", or as a request to act ("Send a message to Sam").
 - Settled topics ("Tell me about the American Revolution", "Who was George Washington?") are answered

@@ -781,3 +781,25 @@ test("pass 8: an opening whose recording can't be used is not picked again, and 
   assert.ok(clip, "a download lost to the network is tried again on the next turn");
   assert.equal(clip.durationMs, 800);
 });
+
+test("pass 9: history meetings, 'explain it to me' and the economic outlook don't wait on connected apps", () => {
+  for (const question of [
+    "What happened at the meeting with the British in 1774?",
+    "Why did the colonists hold a meeting with the king's governor?",
+    "Explain the Mayan calendar to me",
+    "What is the outlook for the economy today?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(question), false, question);
+  for (const question of [
+    "Any meetings tomorrow?",
+    "Do I have a meeting with Alex?",
+    "When's the meeting with Alex?",
+    "When is my next meeting?",
+    "Is there a meeting today?",
+    "Move my dentist appointment to Friday",
+    "Check Outlook",
+    "What's on my Outlook calendar?",
+    "Did I miss anything in Outlook today?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(question), true, question);
+});
