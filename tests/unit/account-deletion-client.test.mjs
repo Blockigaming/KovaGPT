@@ -368,3 +368,15 @@ test("the browser clock cannot suppress recovery offered by the server's schedul
   assert.equal(choose({ ...scheduled, state: "finalizing" }, owner, fastClock), false);
   assert.equal(choose(scheduled, "another-owner", fastClock), false);
 });
+
+test("immediate deletion uses a separate exact confirmation and never sends a switched account's bearer", async () => {
+  const client = await loadClient();
+  await client.requestAccountDeletion(owner, "POST");
+  assert.equal(client.calls[0].options.method, "POST");
+  assert.equal(client.calls[0].options.headers.Authorization, "Bearer captured-token");
+  assert.equal(client.calls[0].options.headers["X-Kova-Expected-User"], owner);
+  assert.deepEqual(JSON.parse(client.calls[0].options.body), { confirmation: "DELETE NOW" });
+  const switched = await loadClient({ sessionOwner: "another-owner" });
+  await assert.rejects(switched.requestAccountDeletion(owner, "POST"), /identity_changed/);
+  assert.deepEqual(switched.calls, []);
+});

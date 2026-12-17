@@ -25,6 +25,7 @@ import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import { parseAccountDeletionStatus, requestAccountDeletion } from "@/lib/account-deletion-client";
 import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
+import { ImmediateAccountDeletion } from "@/components/ImmediateAccountDeletion";
 import { TRASH_RETENTION_OPTIONS } from "@/lib/chat-trash-policy.mjs";
 import { PwaSettings } from "@/components/PwaSettings";
 import { useIOSApp } from "@/hooks/use-ios-app";
@@ -454,6 +455,7 @@ export function SettingsDialog({
     state: "active" | "scheduled" | "finalizing" | "deleted" | "unknown";
     scheduledAt?: string | null;
     recoverUntil?: string | null;
+    immediateDeletionAvailable?: true;
   } | null>(null);
   const deletionPending = deletionStatus?.ownerId === userKey && deletionStatus.state !== "active";
   const deletionScheduled =
@@ -2665,6 +2667,23 @@ export function SettingsDialog({
                     setDeleteAccountOpen(true);
                   }}
                 />
+                {open &&
+                  tab === "data" &&
+                  isLoaded &&
+                  userKey &&
+                  deletionStatus?.ownerId === userKey &&
+                  deletionStatus.immediateDeletionAvailable === true &&
+                  (deletionStatus.state === "active" || deletionStatus.state === "scheduled") && (
+                    <ImmediateAccountDeletion
+                      key={userKey}
+                      ownerId={userKey}
+                      disabled={deleteAccountBusy || deleteAccountOpen}
+                      onStatus={(result) => {
+                        if (currentAuthUserKeyRef.current === userKey)
+                          setDeletionStatus({ ownerId: userKey, ...result });
+                      }}
+                    />
+                  )}
               </TabsContent>
 
               {/* STORAGE */}
