@@ -153,9 +153,10 @@ export interface ComposerVoiceDialogProps {
   /** Selected chat reasoning mode; only predicts which acknowledgment may play. */
   chatMode?: string;
   /**
-   * The chat settings a recorded opening depends on (this chat and its model;
-   * a spoken turn always uses the Lite effort). Undefined when the server can never honor one here, such as a
-   * custom Kova or a skill: then no opening is planned at all.
+   * The chat setting a recorded opening depends on: the chat model, the same in
+   * any chat (a spoken turn always uses the Lite effort). Undefined when the
+   * server can never honor one here, such as a custom Kova or a skill: then no
+   * opening is planned at all.
    */
   openingScope?: string;
   latestAssistantText?: string;

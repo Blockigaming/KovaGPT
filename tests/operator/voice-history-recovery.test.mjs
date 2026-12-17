@@ -307,3 +307,83 @@ test("pass 12: a line whose history audio won't play counts once, as missing", a
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("pass 18: a damaged recovered clip is downloaded again from history", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kova-history-repair-"));
+  try {
+    const tone = execFileSync(
+      "ffmpeg",
+      [
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=0.4",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
+        "-id3v2_version",
+        "0",
+        "-f",
+        "mp3",
+        "pipe:1",
+      ],
+      { timeout: 10000, maxBuffer: 256 * 1024 },
+    );
+    await writeFile(join(directory, "tone.mp3"), tone);
+    const wait = VOICE_RECORDING_PLAN.find((entry) => !entry.id.startsWith("starter-"));
+    const history = [
+      {
+        history_item_id: "h1",
+        voice_id: "fixture-voice",
+        model_id: "eleven_flash_v2_5",
+        text: wait.text,
+      },
+    ];
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      `import { readFileSync } from "node:fs";
+globalThis.fetch = async (url) => new URL(url).pathname === "/v1/history"
+  ? Response.json({ history: ${JSON.stringify(history)}, has_more: false })
+  : new Response(readFileSync(${JSON.stringify(join(directory, "tone.mp3"))}), {
+      headers: { "content-type": "audio/mpeg" },
+    });\n`,
+    );
+    const run = () =>
+      spawnSync(process.execPath, ["--import", mock, recover, "--write"], {
+        cwd: directory,
+        encoding: "utf8",
+        timeout: 60000,
+        env: {
+          ...process.env,
+          ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
+          KOVA_VOICE_CATALOG: JSON.stringify([
+            {
+              id: "jessica",
+              label: "Jessica",
+              providerVoiceId: "fixture-voice",
+              allowedPlans: ["free", "plus", "pro"],
+            },
+          ]),
+          KOVA_VOICE_DEFAULT_ID: "jessica",
+        },
+      });
+    const first = run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(JSON.parse(first.stdout).recovered, 1);
+    const clip = join(directory, "public/voice-acks/jessica", wait.id + ".mp3");
+    // The file on disk is damaged (cut short), so its hash no longer matches.
+    await writeFile(clip, tone.subarray(0, 100));
+    const second = run();
+    assert.equal(second.status, 0, second.stderr);
+    const report = JSON.parse(second.stdout);
+    assert.equal(report.recovered, 1, "the same take repairs the damaged clip");
+    assert.equal(report.unusable, 0);
+    assert.equal(hash(await readFile(clip)), hash(tone));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

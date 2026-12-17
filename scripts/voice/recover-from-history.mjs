@@ -225,7 +225,9 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
       const audio = await download(item);
       if (!audio) continue;
       const sha256 = hash(audio.bytes);
-      if (seen.has(sha256)) continue;
+      // The clip being replaced (a damaged or edited file) does not count as a
+      // duplicate of itself, so the same take can repair it.
+      if (seen.has(sha256) && sha256 !== meta?.sha256) continue;
       await mkdir(root + "/" + voice.id, { recursive: true });
       await writeFile(path, audio.bytes);
       manifest[voice.id][entry.id] = {
