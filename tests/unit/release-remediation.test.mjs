@@ -33,5 +33,6 @@ test("legacy history has no standalone generation and isolates account changes",
   assert.match(source, /generation !== generationRef\.current/);
   assert.match(source, /historyLoadGuard\.invalidate\(\)/);
   assert.match(source, /navigate\(\{ to: "\/", search: \{ compose: "image" \} \}\)/);
-  assert.doesNotMatch(source, /\/api\/generate-image|aria-label="Attach"|<Paperclip|Create variation/);
+  assert.doesNotMatch(source, /\/api\/generate-image|Create variation/);
+  assert.doesNotMatch(source, /aria-label="Attach"|<Paperclip/);
 });
