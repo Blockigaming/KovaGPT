@@ -140,8 +140,12 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   // Anything the server will research is never "direct", which would silence
   // the waiting clip that covers the search ("What time is it in Paris now?").
   const research = voiceShouldResearch(q, webSearch);
+  // A question that loads the user's apps waits on that planning call, so a
+  // waiting clip may cover it ("What time is my practice?").
+  const connectors = voiceNeedsConnectorTools(q);
   if (
     !research &&
+    !connectors &&
     (voiceNeedsTimeContext(q) ||
       GREETING.test(q) ||
       SMALL_TALK.test(q) ||
@@ -150,7 +154,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   )
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;
-  if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
+  if (connectors || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
   if (research) return { kind: "search", starters: [] };
   const kind = shape(q);
   // Very short turns ("why?", "and then?") are answered directly and briefly,

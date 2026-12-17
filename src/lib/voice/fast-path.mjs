@@ -120,9 +120,10 @@ const APP_ACTION =
 const OWN = /\b(?:my|our|mine)\b/iu;
 
 // Questions about the user's own time that name no app ("What do I have going
-// on tomorrow?", "Am I free Friday?") still need the calendar.
+// on tomorrow?", "Am I free Friday?", "What's my next class?", "Any new
+// messages?") still need their apps.
 const PERSONAL_SCHEDULE =
-  /\b(?:agenda|availability|upcoming|deadlines?|my (?:day|week|weekend|morning|afternoon|evening|plans?)|(?:do i have|have i got|is there anything|anything)\b[^?.!]*\b(?:going on|planned|on my plate|lined up|due|booked|today|tonight|tomorrow|this week|next week|this weekend)|(?:am i|are we) (?:free|busy|booked|available)|(?:what's|what is|whats) (?:on|going on|happening|planned)\b[^?.!]*\b(?:today|tonight|tomorrow|this week|next week|this weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu;
+  /\b(?:agenda|what(?:'s| is) due|(?:any|new|unread) (?:new |unread )?(?:messages?|texts?|notifications?)|(?:do i have|have i got) (?:any(?:thing)?|something|plans?|homework|practice|class(?:es)?|school|a (?:test|quiz|game|class))\b|(?:when(?:'s| is| are)|what time (?:is|are)|where(?:'s| is)) my (?:next |first )?(?:\w+ )?(?:class(?:es)?|practice|games?|tests?|quiz(?:zes)?|exams?|shifts?|flight|reservation|lesson)|my next (?:\w+ )?(?:class|practice|game|test|quiz|exam|shift|lesson)|my (?:homework|assignments?)|availability|upcoming|deadlines?|my (?:day|week|weekend|morning|afternoon|evening|plans?)|(?:do i have|have i got|is there anything|anything)\b[^?.!]*\b(?:going on|planned|on my plate|lined up|due|booked|after school|today|tonight|tomorrow|this week|next week|this weekend)|(?:am i|are we) (?:free|busy|booked|available)|(?:what's|what is|whats) (?:on|going on|happening|planned)\b[^?.!]*\b(?:today|tonight|tomorrow|this week|next week|this weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu;
 
 // "Anything in the news today?" is about the world, not the user's own day,
 // unless the user says it is theirs ("Do I have a game tomorrow?").

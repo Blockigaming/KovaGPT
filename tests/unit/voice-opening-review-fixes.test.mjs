@@ -6,6 +6,7 @@ import { createStreamingVoicePlayback } from "../../src/lib/voice/streaming-play
 import {
   continueOpening,
   createOpeningLearner,
+  planVoiceOpening,
   primeServerVoices,
 } from "../../src/lib/voice/opening-plan.mjs";
 import { matchResponseStarter } from "../../src/lib/voice/response-starters.mjs";
@@ -1641,5 +1642,32 @@ test("pass 23: a polite request to remind, invite or send to someone still loads
   // A personal reminder is not sent to web search.
   assert.equal(voiceShouldResearch("Can you remind me about the game tonight?"), false);
   for (const q of ["Send me a joke", "Why is the sky blue?", "Can you explain invitations?"])
+    assert.equal(voiceNeedsConnectorTools(q), false, q);
+});
+
+test("pass 23: the user's own classes, homework, plans and new messages load their apps and get no forced opening", () => {
+  for (const q of [
+    "Do I have anything after school?",
+    "Any new messages?",
+    "Any unread texts?",
+    "What's my next class?",
+    "When is my game?",
+    "What time is my practice?",
+    "What's due this week?",
+    "Do I have homework?",
+    "Have I got any plans?",
+    "When is my math test?",
+  ]) {
+    assert.equal(voiceNeedsConnectorTools(q), true, q);
+    assert.equal(planVoiceOpening(q).kind, "wait", q);
+  }
+  // School and world questions still answer at once.
+  for (const q of [
+    "Why is homework important?",
+    "What is a class in programming?",
+    "Explain how a test tube works",
+    "What did the Founding Fathers do after school was founded?",
+    "Do I have to wear a coat?",
+  ])
     assert.equal(voiceNeedsConnectorTools(q), false, q);
 });
