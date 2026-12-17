@@ -4,6 +4,7 @@ export const KOVA_NATIVE_BACK = "kova-native-back";
 
 type NativeMessage =
   | { action: "device-lock" | "notifications" | "haptic" }
+  | { action: "appearance"; mode: "light" | "dark" | "system" }
   | { action: "watch-back"; active: boolean }
   | { action: "share"; text: string }
   | { action: "carplay-voice-state"; state: "listening" | "working" | "speaking" | "ended" }

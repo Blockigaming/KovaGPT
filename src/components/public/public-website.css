@@ -1764,3 +1764,66 @@ html:not(.dark)
     margin-inline: auto;
   }
 }
+
+/* The native app must not flash the public site or web checkout CTAs while
+ * React hydrates its bridge-aware account entry. Safari remains unchanged. */
+html[data-kova-ios="true"] [data-kova-account-entry]:not([data-kova-native-account-entry]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.kova-ios-account-entry {
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+.kova-ios-account-entry main {
+  width: 100%;
+  max-width: 450px;
+  min-width: 0;
+}
+.kova-ios-account-heading {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.kova-ios-account-mark.kova-logo {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+}
+.kova-ios-account-heading h1 {
+  font-family: inherit;
+  font-size: clamp(27px, 7vw, 38px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin: 0 0 10px;
+}
+.kova-ios-account-heading p {
+  margin: 0;
+  color: var(--public-muted);
+}
+.kova-ios-account-entry .public-sign-in {
+  background: var(--public-card);
+  padding: clamp(16px, 4vw, 28px);
+  border-radius: 24px;
+}
+.kova-ios-account-entry .public-sign-in > button,
+.kova-ios-account-entry .public-sign-in form > button,
+.kova-ios-account-entry .public-sign-in input {
+  min-height: 48px;
+}
+.kova-ios-account-support {
+  text-align: center;
+  color: var(--public-muted);
+  margin-block: 20px 0;
+}
+.kova-ios-account-support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+}
