@@ -282,7 +282,9 @@ export function voiceShouldResearch(text, preference) {
   const topic = settled ? value.replace(SETTLED_TOPIC, "") : value;
   // "Who won the Battle of Saratoga?" is history: its "who won" is not news.
   const past = HISTORICAL.test(value) && !TIME_ANCHOR.test(value);
-  if (CURRENT_TOPIC.test(topic) || (SEARCH_TRIGGER.test(topic) && !past)) return true;
+  // "Where did Lincoln live?" asks where he lived, not for a live stream.
+  const asked = settled ? topic.replace(/\blive\b/giu, "") : topic;
+  if (CURRENT_TOPIC.test(topic) || (SEARCH_TRIGGER.test(asked) && !past)) return true;
   if (!settled && !HISTORICAL.test(value) && (CURRENT_WORD.test(topic) || CURRENT_NAME.test(topic)))
     return true;
   if (NEWS_TRIGGER.test(topic) && !HISTORICAL.test(topic)) return true;

@@ -1258,3 +1258,10 @@ test("pass 16: facts that change (a team, an owner, wealth, a line running, a ye
   ])
     assert.equal(voiceShouldResearch(q), false, q);
 });
+
+test("pass 16: where a historical person lived is history, not a live stream", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of ["Where did George Washington live?", "Where did Abraham Lincoln live?"])
+    assert.equal(voiceShouldResearch(q), false, q);
+  assert.equal(voiceShouldResearch("Where can I watch the Celtics game live?"), true);
+});
