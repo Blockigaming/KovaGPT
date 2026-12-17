@@ -208,7 +208,7 @@ const numberedProduct = (value) =>
 // or product, or asks for a search.
 const EVERGREEN = new RegExp(
   LEAD_IN +
-    String.raw`(?:why (?:do|does|did|is|are|was|were|can|can't|would|don't|doesn't)\b|how (?:do|does|did|can|is|are|would) (?!much\b|many\b)\w|what (?:causes|caused|makes|made)\b|what (?:is|are|was|were) (?:a|an)\b|what does\b[^?.!]*\bmean\b|(?:explain|define|describe)\b|what(?:'s| is| are) the differences? between\b|how long (?:do|does|can|did)\b|where do\b[^?.!]*\b(?:live|come from|grow)\b|how do (?:you|i|we) (?:calculate|find|solve|work out|figure out)\b)`,
+    String.raw`(?:why (?:do|does|did|is|are|was|were|can|can't|would|don't|doesn't)\b|how (?:do|does|did|can|would) (?!much\b|many\b)\w|how (?:is|are|was|were) \w[^?.!]*\b(?:\w+ed|made|built|born|grown|known|chosen|done|written|run|held|taught|found|kept|sold|different|similar)\b|what (?:causes|caused|makes|made)\b|what (?:is|are|was|were) (?:a|an)\b|what does\b[^?.!]*\bmean\b|(?:explain|define|describe)\b|what(?:'s| is| are) the differences? between\b|how long (?:do|does|can|did)\b|where do\b[^?.!]*\b(?:live|come from|grow)\b|how do (?:you|i|we) (?:calculate|find|solve|work out|figure out)\b)`,
   "iu",
 );
 const TIME_ANCHOR =
@@ -217,8 +217,21 @@ const TIME_ANCHOR =
 // stands now, not how the world works.
 const CURRENT_STATE =
   /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending)\b/iu;
+// Weather, prices, stocks and scores change by the hour: a question about them
+// is about how they stand now ("How is the weather?", "Why are gas prices so
+// high?", "Why did Apple stock drop?") unless it asks what they are or how they
+// work ("What causes weather?", "What is a stock?", "Why do prices go up?").
+const NOW_TOPIC =
+  /\b(?:weather|forecast|temperatures?|traffic|stocks?|shares?|prices?|gas|markets?|scores?|standings)\b/iu;
+const GENERIC = new RegExp(
+  String.raw`\b(?:what (?:causes|caused|makes)|what (?:is|are) (?:a|an)|differences? between|works?|mean|means|meaning)\b|` +
+    LEAD_IN +
+    String.raw`(?:why (?:do|does)|define|describe|explain (?:how|what|why)|how do (?:you|i|we) (?:calculate|find|solve|work out|figure out))\b`,
+  "iu",
+);
 const evergreen = (value) =>
   EVERGREEN.test(value) &&
+  (!NOW_TOPIC.test(value) || GENERIC.test(value)) &&
   !TIME_ANCHOR.test(value) &&
   !CURRENT_STATE.test(value) &&
   !CURRENT_TOPIC.test(value) &&

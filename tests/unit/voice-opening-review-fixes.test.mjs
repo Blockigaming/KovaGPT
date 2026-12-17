@@ -1020,3 +1020,28 @@ test("pass 11: a talk-over before any turn still lets that turn be labeled and t
   );
   assert.ok(records.every((record) => record.kind === "direct"));
 });
+
+test("pass 12: how the weather, prices and stocks stand now still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const question of [
+    "How is the weather?",
+    "How is the weather in Boston?",
+    "How does the forecast look?",
+    "How are stocks?",
+    "How is Apple stock?",
+    "Why are gas prices so high?",
+    "Why did Apple stock drop?",
+  ])
+    assert.equal(voiceShouldResearch(question), true, question);
+  // How something is made or works is still answered at once.
+  for (const question of [
+    "How is glass made?",
+    "How are rainbows formed?",
+    "How are cells and atoms related?",
+    "Why do prices go up?",
+    "What is a stock?",
+    "How does the stock market work?",
+    "What causes weather?",
+  ])
+    assert.equal(voiceShouldResearch(question), false, question);
+});
