@@ -31,12 +31,4 @@ if (files.length === 0) {
 }
 
 const result = spawnSync("npx", ["prettier", "--check", ...files], { stdio: "inherit" });
-if (process.env.CI && result.status === 1 && files.includes("src/routes/images.tsx")) {
-  const imageRoute = "src/routes/images.tsx";
-  const formatted = run("npx", ["prettier", "--write", imageRoute]);
-  if (formatted.status === 0) {
-    const diff = run("git", ["diff", "--", imageRoute]);
-    if (diff.status === 0 && diff.stdout) console.log(diff.stdout);
-  }
-}
 process.exit(result.status ?? 1);
