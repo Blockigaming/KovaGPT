@@ -1100,7 +1100,7 @@ test("pass 14: a request for a recommendation opens like advice, not like an exp
     );
 });
 
-test("pass 15: a request for good ideas, tips or suggestions opens like advice", async () => {
+test("pass 15: a request for good ideas, tips or suggestions never opens like an explanation", async () => {
   const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
   for (const q of [
     "What are some good books for teens?",
@@ -1110,7 +1110,6 @@ test("pass 15: a request for good ideas, tips or suggestions opens like advice",
     "What would you suggest for a birthday gift?",
   ]) {
     const texts = planVoiceOpening(q).starters.map((entry) => entry.text);
-    assert.ok(texts.length, q);
     for (const explanation of ["So, basically,", "In simple terms,", "To put it simply,"])
       assert.ok(!texts.includes(explanation), `${q} -> ${texts.join(" | ")}`);
   }
@@ -1264,4 +1263,18 @@ test("pass 16: where a historical person lived is history, not a live stream", a
   for (const q of ["Where did George Washington live?", "Where did Abraham Lincoln live?"])
     assert.equal(voiceShouldResearch(q), false, q);
   assert.equal(voiceShouldResearch("Where can I watch the Celtics game live?"), true);
+});
+
+test("pass 16: a request for names, ideas or a list gets no opening that expects one point", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "What's a good name for a dog?",
+    "What are some good books for teens?",
+    "What are some ideas for a science project?",
+    "What would you suggest for a birthday gift?",
+  ])
+    assert.deepEqual(planVoiceOpening(q).starters, [], q);
+  // Advice about a way to do something still opens like advice.
+  const texts = planVoiceOpening("What's a good way to make friends?").starters.map((e) => e.text);
+  assert.ok(texts.includes("The important thing is"), texts.join(" | "));
 });

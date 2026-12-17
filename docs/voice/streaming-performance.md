@@ -177,7 +177,11 @@ Server side (`/api/chat`, voice turns only):
   weather?", "Why is the stock market down?", "Why do stocks keep falling?", "Why does gas cost so
   much these days?"). A battle of the past is history too ("Who won the Battle of Saratoga?").
   Telling Kova how you feel ("I'm sad today", "I had a bad day") never waits on a search, even
-  though "today" would start one in a question.
+  though "today" would start one in a question; a question said as a statement ("I was wondering if
+  it will snow tomorrow") is judged like any question. Traffic, a road, line or store that may be
+  closed or busy now, who owns something, the team someone plays for, someone's wealth and the date
+  of a yearly event ("When is the Boston Marathon?") still research. "Where did Lincoln live?" is
+  history, not a live stream.
   The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
@@ -215,12 +219,15 @@ answer does not start with the planned opening and nothing has played yet, the o
 the answer plays as normal. If the recording itself fails to play, the whole first sentence is spoken
 instead, so no words are lost. Yes-or-no, advice, safety and plain-fact questions only get openings
 that don't hedge (never "It depends on" or "Generally speaking,"). A request for a recommendation
-("What should I eat for dinner?", "What's the best laptop for school?", "What are some good books?")
-counts as advice, so it never opens with an explanation such as "So, basically,". A who-question
+("What should I eat for dinner?", "What's the best laptop for school?") counts as advice, so it never
+opens with an explanation such as "So, basically,". A request for names, ideas or a list ("What are
+some good books?", "What's a good name for a dog?") gets no forced opening, and neither does an
+opinion ("What do you think about cats?") or "What did you say?". A who-question
 ("Who wrote the Declaration?") opens only with "In short," or "The short answer is", and a
 why-question about the user's own situation ("Why does my stomach hurt?") never opens with "Here's
 why:" or "The reason is", since Kova cannot know one definite cause. The time or date somewhere
-else, a percentage, and Kova's own favorite things are answered directly.
+else, a percentage, Kova's own favorite things, small talk ("What's going on?") and questions about
+Kova itself ("What can you do?", "Who made you?") are answered directly.
 
 ### Waiting clips
 

@@ -115,6 +115,9 @@ function shape(q) {
     /\b(?:better|best|worse|worst|good|great|should|recommend|suggest|suggestions?|ideas?|tips?|worth|prefer|choose|pick|buy)\b/u.test(
       s,
     ) && !/\b(?:did|was|were|had)\b/u.test(s);
+  // "What's a good name for a dog?" or "What are some good books?" asks for a
+  // list of picks: "The key point is" or "What matters here is" cannot open it.
+  if (recommends && /\b(?:some|ideas?|names?|suggest|suggestions?)\b/u.test(s)) return "general";
   if (/^which\b/u.test(s) && !recommends) return "what";
   if (/^(?:what|whats|what's|which|who)\b/u.test(s) && recommends) return "advice";
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
