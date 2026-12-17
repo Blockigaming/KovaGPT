@@ -8,9 +8,9 @@
 // is always the opening the model is told to continue.
 import {
   ABOUT_ASSISTANT,
-  CLOCK_ELSEWHERE,
   classifyClockQuestion,
   voiceNeedsConnectorTools,
+  voiceNeedsTimeContext,
   voiceShouldResearch,
 } from "./fast-path.mjs";
 import { RESPONSE_STARTERS } from "./response-starters.mjs";
@@ -142,7 +142,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   const research = voiceShouldResearch(q, webSearch);
   if (
     !research &&
-    (CLOCK_ELSEWHERE.test(q) ||
+    (voiceNeedsTimeContext(q) ||
       GREETING.test(q) ||
       SMALL_TALK.test(q) ||
       ARITHMETIC.test(q) ||

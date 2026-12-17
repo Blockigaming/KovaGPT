@@ -1345,3 +1345,27 @@ test("pass 17: per-turn voice instructions sit after the stable prompt, and the 
   }
   assert.ok(at("voiceTimeContext() :") < at("buildCurrentDateInstruction(timezone, locale) +"));
 });
+
+test("pass 17: every way of asking the time somewhere is answered directly from the clock, with no search", async () => {
+  const { voiceShouldResearch, voiceNeedsTimeContext } =
+    await import("../../src/lib/voice/fast-path.mjs");
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "What's the local time in Rome?",
+    "What time is it right now in Rome?",
+    "Tell me the time in Paris",
+    "Is it nighttime in Tokyo right now?",
+    "Is it morning in Sydney?",
+    "Do you know what time it is in London?",
+    "What time is it over in Japan?",
+    "What time zone is Denver in?",
+    "How long until midnight?",
+  ]) {
+    assert.equal(voiceShouldResearch(q), false, q);
+    assert.equal(voiceNeedsTimeContext(q), true, q);
+    assert.equal(planVoiceOpening(q).kind, "direct", q);
+  }
+  // A question that only starts with "what time" is not about the clock.
+  assert.equal(voiceNeedsTimeContext("What time period was the Renaissance?"), false);
+  assert.notEqual(planVoiceOpening("What time period was the Renaissance?").kind, "direct");
+});

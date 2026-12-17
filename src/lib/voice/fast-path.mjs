@@ -244,12 +244,25 @@ const evergreen = (value) =>
   !CURRENT_NAME.test(value) &&
   !numberedProduct(value);
 
-// The time or date in another place ("What time is it in Tokyo?"): the model is
-// given the exact current time (voiceTimeContext), so no search is needed.
-// "What's the date of the next game?" is not one.
+// The time or date in another place ("What time is it in Tokyo?", "Tell me the
+// local time in Rome", "Is it night in Sydney right now?"): the model is given
+// the exact current time (voiceTimeContext), so no search is needed. "What's the
+// date of the next game?" is not one.
+const CLOCK_PLACE = String.raw`(?:over )?in [\p{L}\p{N} .,'-]+?`;
+const CLOCK_NOW = String.raw`(?:\s+(?:right now|now|today|currently|there|over there))*`;
 export const CLOCK_ELSEWHERE = new RegExp(
   LEAD_IN +
-    String.raw`(?:what(?:'s| is)? the (?:current )?(?:time|date)|what (?:time|day|date) is it)(?: in [\p{L}\p{N} .,'-]+?)?(?:\s+(?:right now|now|today|currently|there))*\s*[?.!]*$`,
+    String.raw`(?:(?:what(?:'s| is)? the|the) (?:current |local )?(?:time|date)|what (?:time|day|date) (?:is it|it is))` +
+    CLOCK_NOW +
+    `(?: ${CLOCK_PLACE})?` +
+    CLOCK_NOW +
+    String.raw`\s*[?.!]*$|` +
+    LEAD_IN +
+    String.raw`is it (?:day(?:time)?|night(?:time)?|morning|afternoon|evening|dark|light|late|early)(?: yet)?` +
+    CLOCK_NOW +
+    ` ${CLOCK_PLACE}` +
+    CLOCK_NOW +
+    String.raw`\s*[?.!]*$`,
   "iu",
 );
 
@@ -258,7 +271,7 @@ export const CLOCK_ELSEWHERE = new RegExp(
 // in the prompt, because a line that changes every minute stops the provider
 // from reusing its cached copy of the rest of the prompt.
 const TIME_DEPENDENT =
-  /\b(?:what time|time zones?|local time|how (?:long|many (?:hours|minutes)) (?:until|till|before|is it until)|o'clock|midnight|noon)\b/iu;
+  /\b(?:what time(?! (?:period|periods|era|eras|of (?:the )?year))|time zones?|local time|how (?:long|many (?:hours|minutes)) (?:until|till|before|is it until)|o'clock|midnight|noon)\b/iu;
 
 /** True when a spoken question needs the exact current time to answer. */
 export function voiceNeedsTimeContext(text) {
