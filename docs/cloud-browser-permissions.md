@@ -39,6 +39,17 @@ namespaces. The browser has no direct network. The application retains the pinne
 HTTP relay, and local sessions use the existing admission queue with a capacity
 of one. An isolation startup failure ends the request.
 
+The existing web Dockerfile supports the optional build argument
+`KOVA_INSTALL_ISOLATED_CHAT_CHROMIUM=true`, which installs the lockfile-selected
+Playwright Chromium and OS dependencies. It does not enable the backend. On a
+qualified Linux host, set `KOVA_CHAT_BROWSER_ISOLATED_CHROMIUM_PATH` to
+`/usr/local/bin/kova-chat-chromium` and run
+`node scripts/release/chat-isolated-browser-readiness.mjs` as the actual unprivileged
+web identity, with the actual host security policy. The probe requires a distinct
+network namespace with no non-loopback interfaces and a successful Chromium launch.
+Do not enable this backend if the probe fails; a successful image build alone is
+not host readiness. The default Browserbase image does not install Chromium.
+
 The isolated workspace can hold one reviewed OIDC or SAML sign-in popup for owner
 approval. Popup requests receive a local waiting document until approval. The
 approved window stays in the same browser context and can send a callback to its
