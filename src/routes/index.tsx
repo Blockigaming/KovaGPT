@@ -2162,31 +2162,17 @@ function KovaGPT() {
         } = transport;
         const authFetch = (input: RequestInfo | URL, init: RequestInit) =>
           fetchForPrincipal(userKey, input, init);
-        // Preparing the profile and the history transport are independent.
-        // Overlap them so a cold preference import or optional summary lookup
-        // does not delay the other, without changing history or privacy rules.
-        const [historyPayload, requestUser] = await Promise.all([
-          createChatHistoryPayload(
-            chatRequestMessages(priorMessages, userMsg),
-            Math.min(existingConversation?.memoryStartIndex ?? 0, priorMessages.length),
-            {
-              principal: userKey,
-              chatId: nextConvId,
-              temporary: tempChat,
-              memoryEnabled: settings.rememberAcross,
-              signal: controller.signal,
-            },
-          ),
-          chatRequestUser(
-            settings,
-            tempChat && tempChatContext === "clean",
-            requestWebSearch,
-            isLoaded ? userKey : undefined,
-            tier,
-            Boolean(voiceRequest),
-          ),
-        ]);
-        controller.signal.throwIfAborted();
+        const historyPayload = await createChatHistoryPayload(
+          chatRequestMessages(priorMessages, userMsg),
+          Math.min(existingConversation?.memoryStartIndex ?? 0, priorMessages.length),
+          {
+            principal: userKey,
+            chatId: nextConvId,
+            temporary: tempChat,
+            memoryEnabled: settings.rememberAcross,
+            signal: controller.signal,
+          },
+        );
 
         const resp = await authFetch("/api/chat", {
           method: "POST",
@@ -2212,7 +2198,14 @@ function KovaGPT() {
             chatId: nextConvId,
             temporary: tempChat,
             temporaryContext: tempChat ? tempChatContext : undefined,
-            ...requestUser,
+            ...(await chatRequestUser(
+              settings,
+              tempChat && tempChatContext === "clean",
+              requestWebSearch,
+              isLoaded ? userKey : undefined,
+              tier,
+              Boolean(voiceRequest),
+            )),
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             locale: safeLocale(),
           }),

@@ -674,10 +674,10 @@ export function ChatInput({
       )
         return;
       // Unlock audio inside this tap so iOS lets the spoken reply play later.
+      if (next === "voice") primeVoiceAudio();
       // Start loading the turn transport before opening the dialog and rendering
       // the microphone UI. The effect also covers controlled voice-mode changes.
       if (next === "voice") {
-        primeVoiceAudio();
         void import("@/lib/composer-voice-turn")
           .then((turn) => turn.preloadVoiceTurn())
           .catch(() => undefined);

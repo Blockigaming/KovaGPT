@@ -78,6 +78,16 @@ jobs:
           node --test tests/unit/chat-reading-anchor.test.mjs
           tests/unit/response-draft-actions-runtime.test.mjs tests/unit/jump-latest-placement.test.mjs
           tests/unit/chat-history-presentation.test.mjs
+      - name: Ensure a strict MP3 decoder is available for the Voice operator tests
+        if: matrix.browser == 'chromium'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
       - name: Check Voice source and operator regressions on the draft
         if: matrix.browser == 'chromium'
         run: >-

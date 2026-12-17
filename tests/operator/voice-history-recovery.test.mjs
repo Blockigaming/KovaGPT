@@ -85,8 +85,15 @@ globalThis.fetch = async (url, options) => {
     return Response.json({ history: JSON.parse(readFileSync(dir + "/history.json", "utf8")), has_more: false });
   }
   const id = u.pathname.split("/")[3];
-  // Distinct bytes per take keep each clip unique within the bank.
-  return new Response(Buffer.concat([readFileSync(dir + "/tone.mp3"), Buffer.from(id)]), {
+  // A valid ID3v2.3 title frame distinguishes each take without appending
+  // corrupt trailing bytes rejected by strict ffmpeg decoders.
+  const title = Buffer.from("\0" + id, "ascii");
+  const frame = Buffer.alloc(10);
+  frame.write("TIT2");
+  frame.writeUInt32BE(title.length, 4);
+  const size = frame.length + title.length;
+  const tag = Buffer.from([73, 68, 51, 3, 0, 0, (size >>> 21) & 127, (size >>> 14) & 127, (size >>> 7) & 127, size & 127]);
+  return new Response(Buffer.concat([tag, frame, title, readFileSync(dir + "/tone.mp3")]), {
     headers: { "content-type": "audio/mpeg" },
   });
 };
