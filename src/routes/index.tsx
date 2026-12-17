@@ -28,7 +28,7 @@ import {
 import { sameReviewedMemoryConversation } from "@/lib/reviewed-memory-conversation.mjs";
 import { appendFollowupToDraft } from "@/lib/response-followups.mjs";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
-import { splitGenerativeContent } from "@/lib/generative-ui.mjs";
+import { firstWidgetCanvasResult, widgetCanvasResult } from "@/lib/generative-ui.mjs";
 import type { ComposerVoiceTurn, VoiceTurnEvents } from "@/lib/composer-voice-turn";
 import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
@@ -1320,21 +1320,8 @@ function KovaGPT() {
       return;
     }
     if (resultRef.current || resultDraftsRef.current.has(scope)) return;
-    const parts = splitGenerativeContent(latest.content);
-    const index = parts.findIndex((part) => part.kind === "widget");
-    const part = parts[index];
-    if (part?.kind !== "widget") return;
-    openResultRef.current({
-      title: part.widget.title,
-      initialContent: JSON.stringify(part.widget, null, 2),
-      kind: "writing",
-      initialMode: "edit",
-      widget: part.widget,
-      canvasSourceKey: `${latest.id}:${index}:${part.source}`,
-      chatId: null,
-      messageId: null,
-      projectId: null,
-    });
+    const widgetResult = firstWidgetCanvasResult(latest);
+    if (widgetResult) openResultRef.current(widgetResult);
   }, [active, activeId, isStreaming, principalReady, storagePrincipal]);
   const [reviewedMemoryTarget, setReviewedMemoryTarget] = useState<{
     ownerId: string;
@@ -2934,20 +2921,7 @@ function KovaGPT() {
         }
         onOpenResult={openResult}
         onOpenCanvas={(widget, trigger, sourceKey) =>
-          openResult(
-            {
-              title: widget.title,
-              initialContent: JSON.stringify(widget, null, 2),
-              kind: "writing",
-              initialMode: "edit",
-              widget,
-              canvasSourceKey: sourceKey,
-              chatId: null,
-              messageId: null,
-              projectId: null,
-            },
-            trigger,
-          )
+          openResult(widgetCanvasResult(widget, sourceKey), trigger)
         }
         temporary={Boolean(active.temporary)}
         onReplaceContent={
