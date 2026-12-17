@@ -212,7 +212,9 @@ falls back to later commit points and finally to waiting clips until joins are s
 answer does not start with the planned opening and nothing has played yet, the opening is dropped and
 the answer plays as normal. If the recording itself fails to play, the whole first sentence is spoken
 instead, so no words are lost. Yes-or-no, advice, safety and plain-fact questions only get openings
-that don't hedge (never "It depends on" or "Generally speaking,").
+that don't hedge (never "It depends on" or "Generally speaking,"). A request for a recommendation
+("What should I eat for dinner?", "What's the best laptop for school?") counts as advice, so it
+never opens with an explanation such as "So, basically,".
 
 ### Waiting clips
 
