@@ -962,7 +962,7 @@ function openingHarness({ commitAt = "stream", clipDelay = 0 } = {}) {
       },
       async end() {
         calls.push("end");
-        events.onJoin?.(12);
+        events.onJoin?.(12, 620);
       },
       dispose() {},
     }),
@@ -1030,6 +1030,7 @@ test("a recorded opening starts as soon as the answer text confirms it, then the
   const record = h.tracker.records().at(-1);
   assert.equal(record.kind, "starter");
   assert.equal(record.openingGap, 12);
+  assert.ok(h.tracker.summary().continuationScheduled.p50 >= 620);
   h.playback.stop();
 });
 

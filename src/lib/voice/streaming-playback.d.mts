@@ -9,7 +9,7 @@ export function createStreamingVoicePlayback(options: {
     onPlaying: (delayMs?: number) => void;
     onEnded: () => void;
     onError: () => void;
-    onJoin?: (gapMs: number) => void;
+    onJoin?: (gapMs: number, delayMs?: number) => void;
   }) => {
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;

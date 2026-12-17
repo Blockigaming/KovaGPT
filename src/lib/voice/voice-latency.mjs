@@ -1,6 +1,6 @@
 // Per-turn voice latency measurements. All times are monotonic milliseconds.
 //   firstFeedback    end of user speech -> first audible audio of any kind
-//   firstSubstantive end of user speech -> first audible audio of the real reply
+//   firstSubstantive end of user speech -> reply onset, including a prerecorded opening
 //   interrupt        user starts talking over Kova -> playback silenced
 // Stage breakdown (each from end of user speech):
 //   endpoint         last microphone speech -> committed transcript
@@ -23,6 +23,8 @@ export const LATENCY_METRICS = Object.freeze([
   "firstAudioBytes",
   "opening",
   "continuation",
+  // Estimated output time of the first buffer following a separate opening.
+  "continuationScheduled",
   "openingGap",
 ]);
 const METRICS = LATENCY_METRICS;
@@ -102,10 +104,10 @@ export function createVoiceLatencyTracker({
       record(name, ms);
     },
     /** A pipeline stage was reached for the current turn (recorded once). */
-    stage(name) {
+    stage(name, delayMs = 0) {
       if (!turn || turn.stages.has(name) || !METRICS.includes(name)) return;
       turn.stages.add(name);
-      record(name, now() - turn.start);
+      record(name, now() - turn.start + (Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0));
     },
     /**
      * Call whenever audio becomes audible; `substantive` marks the real reply.

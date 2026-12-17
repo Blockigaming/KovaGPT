@@ -7,6 +7,7 @@ type LatencyMetric =
   | "firstAudioBytes"
   | "opening"
   | "continuation"
+  | "continuationScheduled"
   | "openingGap";
 type LatencyStats = { count: number; p50: number | null; p95: number | null };
 type LatencyRecord = Partial<Record<LatencyMetric, number>> & { kind?: string };
@@ -20,7 +21,7 @@ export function createVoiceLatencyTracker(options?: TrackerOptions): {
   speechEnded(at?: number): void;
   label(kind: string): void;
   measure(name: LatencyMetric, ms: number): void;
-  stage(name: LatencyMetric): void;
+  stage(name: LatencyMetric, delayMs?: number): void;
   audible(options: { substantive: boolean; delayMs?: number }): void;
   interruptRequested(at?: number): void;
   interruptSilenced(): void;

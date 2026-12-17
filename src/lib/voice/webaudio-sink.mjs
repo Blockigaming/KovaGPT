@@ -165,11 +165,11 @@ export function createWebAudioSegmentSink({
     source.buffer = audio;
     source.connect(output);
     const startAt = Math.max(context.currentTime + 0.03, nextStart);
+    let gapMs;
     if (openingEnd !== null && !leadTrim) {
-      const gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000)) + leadSilenceMs;
+      gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000)) + leadSilenceMs;
       openingEnd = null;
       leadSilenceMs = 0;
-      onJoin?.(gapMs);
     }
     nextStart = startAt + audio.duration;
     pending++;
@@ -180,6 +180,7 @@ export function createWebAudioSegmentSink({
       finishIfDone();
     };
     source.start(startAt);
+    if (gapMs !== undefined) onJoin?.(gapMs, audibleDelayMs(startAt));
     if (!started) {
       started = true;
       firstStart = startAt;

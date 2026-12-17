@@ -725,6 +725,9 @@ for (const theme of ["light", "dark"] as const) {
         .filter((record) => "openingGap" in record)
         .map((record) => Number(record.openingGap));
       expect(gaps.length, "the opening joined a continuation").toBeGreaterThan(0);
+      expect(records.filter((record) => "continuationScheduled" in record)).toHaveLength(
+        gaps.length,
+      );
       for (const gap of gaps) expect(gap).toBeLessThan(100);
       // Once the device begins the opening by itself, nothing on the way to the
       // first sound waits on a service, so it is heard within half a second of

@@ -9,7 +9,7 @@ export function createWebAudioSegmentSink(options: {
   onLevel?: (level: number) => void;
   onProgress?: (elapsed: number, duration: number) => void;
   /** Silence in ms between a recorded opening and its streamed continuation. */
-  onJoin?: (gapMs: number) => void;
+  onJoin?: (gapMs: number, delayMs?: number) => void;
 }): {
   write(bytes: Uint8Array): Promise<void>;
   writePcm?(bytes: Uint8Array): Promise<void>;

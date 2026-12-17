@@ -659,8 +659,9 @@ export function createStreamingVoicePlayback({
           if (!acknowledgmentOnly) onEnded();
         },
         onError: () => fail("speech_playback_failed"),
-        onJoin: (gapMs) => {
+        onJoin: (gapMs, delayMs) => {
           if (!live || !opening?.committed) return;
+          if (Number.isFinite(delayMs)) tracker?.stage("continuationScheduled", delayMs);
           tracker?.measure("openingGap", gapMs);
           onOpening({ mode: opening.commitAt ?? "segment", gapMs });
         },
