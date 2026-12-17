@@ -64,7 +64,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(historyNotice).toHaveCount(0);
     const capture = async (name: string) => {
       await expect(historyNotice).toHaveCount(0);
-      return page.screenshot({ path: info.outputPath(`${theme}-${name}.png`), animations: "disabled" });
+      return page.screenshot({
+        path: info.outputPath(`${theme}-${name}.png`),
+        animations: "disabled",
+      });
     };
     // The review workflow runs pinned Chromium on both projects. On a phone,
     // dispatch genuine touch-down/up so the pressed screenshot isn't a fake hover.
