@@ -280,9 +280,23 @@ async function listenOnce(
         if (data.byteLength > 0) {
           const pcm = new Int16Array(data);
           let energy = 0;
-          for (const sample of pcm) energy += (sample / 32768) ** 2;
+          let block = 0;
+          let lastLoudEnd = -1;
+          for (let i = 0; i < pcm.length; i++) {
+            const power = (pcm[i] / 32768) ** 2;
+            energy += power;
+            block += power;
+            // 10 ms blocks at 16 kHz; the end of the last loud one is when speech stopped.
+            if ((i + 1) % 160 === 0 || i === pcm.length - 1) {
+              if (Math.sqrt(block / ((i % 160) + 1)) >= SPEECH_LEVEL) lastLoudEnd = i + 1;
+              block = 0;
+            }
+          }
           const level = Math.sqrt(energy / pcm.length);
-          if (level >= SPEECH_LEVEL) lastSpeechAt = performance.now();
+          // A chunk arrives when it ends, so count back from arrival to the
+          // last loud block; timing from arrival would flatter every answer.
+          if (lastLoudEnd >= 0)
+            lastSpeechAt = performance.now() - ((pcm.length - lastLoudEnd) / 16_000) * 1000;
           onLevel?.(level);
         }
         const bytes = new Uint8Array(data);

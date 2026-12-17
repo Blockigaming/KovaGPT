@@ -250,12 +250,6 @@ const NATURAL_PAUSE_MS = 500;
 const HONORED_TTL_MS = 24 * 60 * 60_000;
 
 /**
- * Browser memory of how recorded openings went on this device: which ones were
- * heard recently (so they are not repeated) and how long the streamed rest took.
- * It only ever chooses a safer moment to start an opening, or stops using them
- * when joins are not seamless, so the waiting clips take over instead.
- */
-/**
  * Records what the voice settings say live replies are spoken with, so a new
  * device knows its recorded openings match before its first reply. Anything
  * malformed is ignored.
@@ -282,15 +276,18 @@ export function primeServerVoices(learner, speech) {
   }
 }
 
+/**
+ * Browser memory of how recorded openings went on this device: which ones were
+ * heard recently (so they are not repeated) and how long the streamed rest took.
+ * It only ever chooses a safer moment to start an opening, or stops using them
+ * when joins are not seamless, so the waiting clips take over instead.
+ */
 export function createOpeningLearner({
   storage,
   key = "kova.voice.openings.v1",
   now = Date.now,
 } = {}) {
   let loaded = null;
-  // The scopes (the chat model) under which the server honored an opening, with
-  // when. Only then may one start before the server confirms it, because a
-  // custom Kova, a skill or an unapproved model never honors one.
   const HASH = /^[a-f0-9]{64}$/u;
   // Read lazily: nothing touches storage until a voice turn needs it.
   const read = () => {
@@ -378,7 +375,12 @@ export function createOpeningLearner({
       state.servers = { ...state.servers, [voiceId]: { modelId, fingerprint } };
       save();
     },
-    /** The answer started; it either began with the planned opening or not. */
+    /**
+     * The answer started; it either began with the planned opening or not.
+     * Remembers the scopes (the chat model) under which the server honored an
+     * opening, with when. Only then may one start before the server confirms
+     * it, because a custom Kova, a skill or an unapproved model never honors one.
+     */
     answered(scope, honored) {
       if (typeof scope !== "string" || !scope) return;
       const state = read();

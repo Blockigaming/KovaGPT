@@ -132,6 +132,26 @@ test("turns end by turn prediction and report when the user stopped talking", as
   assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 120);
 });
 
+test("pass 20: end of speech is when the last loud part of a chunk ended, not when the chunk arrived", async () => {
+  // A 100 ms chunk reaches the page when it ends. If the user stopped talking
+  // 20 ms into it, they stopped 80 ms before it arrived; timing from arrival
+  // would make every answer look up to 100 ms faster than it was.
+  const r = load();
+  const timings = [];
+  const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+  await settle();
+  const socket = r.sockets[0];
+  socket.emit({ message_type: "session_started" });
+  await settle();
+  const chunk = new Int16Array(1600);
+  chunk.fill(8000, 0, 320);
+  r.nodes[0].port.onmessage({ data: chunk.buffer });
+  r.tick(120);
+  socket.emit({ message_type: "committed_transcript", text: "Why is the sky blue?" });
+  assert.equal(await turn, "Why is the sky blue?");
+  assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 200);
+});
+
 test("if turn prediction is refused before the session starts, silence endpointing takes over", async () => {
   const r = load();
   const turn = r.listen(options());
