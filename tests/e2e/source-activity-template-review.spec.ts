@@ -1,14 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["light", "dark"] as const) {
-  test(`source, activity and creation review · ${theme}`, async ({ page }, info) => {
+  test(`source, activity and creation review · ${theme}`, async ({ page, browserName }, info) => {
     test.skip(
       !["desktop-1440x900", "phone-390x844"].includes(info.project.name),
       "Owner review captures use the representative desktop and phone projects.",
     );
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const desktop = page.viewportSize()!.width >= 1024;
     await fixture(page, theme, true, true, "free", {
       savedMessages: [
@@ -47,16 +47,41 @@ for (const theme of ["light", "dark"] as const) {
     await expect(source).toBeVisible();
     const capture = (name: string) =>
       page.screenshot({ path: info.outputPath(`${theme}-${name}.png`), animations: "disabled" });
+    // The review workflow runs pinned Chromium on both projects. On a phone,
+    // dispatch genuine touch-down/up so the pressed screenshot isn't a fake hover.
+    const touch =
+      !desktop && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+    const press = async (target: Locator, name: string) => {
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeEnabled();
+      if (desktop) {
+        await target.hover();
+        await capture(`${name}-hover`);
+        await page.mouse.down();
+        try {
+          await capture(`${name}-pressed`);
+        } finally {
+          await page.mouse.up();
+        }
+      } else if (touch) {
+        const box = (await target.boundingBox())!;
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+        });
+        try {
+          await capture(`${name}-touch-pressed`);
+        } finally {
+          await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        }
+      } else {
+        await target.tap();
+      }
+    };
     const before = await main.boundingBox();
     const sidebar = await main.getAttribute("data-sidebar");
     await capture("01-source-closed");
-    if (desktop) {
-      await source.hover();
-      await capture("02-source-hover");
-      await page.mouse.down();
-      await capture("02-source-pressed");
-      await page.mouse.up();
-    } else await source.click();
+    await press(source, "02-source");
     const panel = page.getByRole("dialog", { name: "Pages", exact: true });
     await expect(panel).toBeVisible();
     await expect(source).toHaveAttribute("aria-expanded", "true");
@@ -87,9 +112,10 @@ for (const theme of ["light", "dark"] as const) {
         .toBeGreaterThan(page.viewportSize()!.height - 4);
     }
     await capture("03-source-open");
-    await panel
-      .getByRole("button", { name: "Options for Example source: interface review" })
-      .click();
+    await press(
+      panel.getByRole("button", { name: "Options for Example source: interface review" }),
+      "03-source-options-trigger",
+    );
     await expect(page.getByRole("menuitem", { name: "Report issue" })).toBeVisible();
     await capture("03-source-options");
     await page.keyboard.press("Escape");
@@ -100,7 +126,7 @@ for (const theme of ["light", "dark"] as const) {
     await warning.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(warning).toBeHidden();
     await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "Close", exact: true }).click();
+    await press(panel.getByRole("button", { name: "Close", exact: true }), "04-source-close");
     await expect(panel).toBeHidden();
     await expect(source).toHaveAttribute("aria-expanded", "false");
     await capture("04-source-reclosed");
@@ -108,7 +134,7 @@ for (const theme of ["light", "dark"] as const) {
     const activity = page
       .getByRole("button", { name: "Activity", exact: true })
       .filter({ visible: true });
-    await activity.click();
+    await press(activity, "05-activity-trigger");
     const inventory = page.locator(".kova-conversation-outputs:visible");
     await expect(inventory).toBeVisible();
     await expect(inventory.getByRole("button", { name: "Create an output" })).toHaveCount(0);
@@ -133,17 +159,13 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(Math.max(...alignment)).toBeLessThan(2);
     await capture("05-activity-collapsed");
-    if (desktop) {
-      await web.hover();
-      await capture("05-activity-web-hover");
-      await page.mouse.down();
-      await capture("05-activity-web-pressed");
-      await page.mouse.up();
-    } else await web.click();
+    await press(web, "05-activity-web");
     await expect(inventory.locator(".kova-source-branch")).toHaveCount(2);
     await expect(inventory.locator(".kova-source-branch").first()).toBeVisible();
     await capture("06-activity-expanded");
-    await web.click();
+    await press(web, "06-activity-collapse");
+    await expect(inventory.locator(".kova-source-branch").first()).toBeHidden();
+    await capture("06-activity-recollapsed");
     await page.keyboard.press("Escape");
     await expect(inventory).toBeHidden();
 
@@ -155,29 +177,29 @@ for (const theme of ["light", "dark"] as const) {
       ["presentation", "pptx"],
       ["spreadsheet", "xlsx"],
     ] as const) {
-      await attach.click();
+      await press(attach, `08-attach-${kind}`);
       const menu = page.getByRole("dialog", { name: "Attach files and tools" });
       await expect(menu).toBeVisible();
       const option = menu.getByRole("button", { name: `Create ${kind}`, exact: true });
       await option.scrollIntoViewIfNeeded();
       await expect(option.locator(`[data-format="${format}"]`)).toBeVisible();
       await capture(`08-menu-${kind}`);
-      if (desktop) {
-        await option.hover();
-        await capture(`09-hover-${kind}`);
-        await page.mouse.down();
-        await capture(`09-pressed-${kind}`);
-        await page.mouse.up();
-      } else await option.click();
+      await press(option, `09-create-${kind}`);
       const templates = page.getByRole("region", { name: `${kind} templates` });
       await expect(templates).toBeVisible();
       await expect(
         templates.locator(`.kova-template-preview[data-format="${format}"]`),
       ).toHaveCount(100);
       await capture(`10-preview-${kind}`);
-      await templates.getByRole("button", { name: "Next templates" }).click();
+      await press(templates.getByRole("button", { name: "Next templates" }), `11-next-${kind}`);
+      await expect(templates.getByRole("button", { name: "Previous templates" })).toBeEnabled();
       await capture(`11-next-${kind}`);
-      await templates.getByRole("button", { name: "Create template" }).click();
+      await press(
+        templates.getByRole("button", { name: "Previous templates" }),
+        `11-previous-${kind}`,
+      );
+      await expect(templates.getByRole("button", { name: "Previous templates" })).toBeDisabled();
+      await press(templates.getByRole("button", { name: "Create template" }), `12-create-${kind}`);
       await expect(templates.getByRole("button", { name: "Save and use template" })).toBeDisabled();
       await capture(`12-custom-${kind}`);
       await templates.getByRole("textbox", { name: "Template name" }).fill("Review template");
@@ -186,12 +208,29 @@ for (const theme of ["light", "dark"] as const) {
         .fill("Use a clear review layout.");
       await expect(templates.getByRole("button", { name: "Save and use template" })).toBeEnabled();
       await capture(`12-custom-enabled-${kind}`);
-      await templates.getByRole("button", { name: "Create template" }).click();
-      await templates.locator(".kova-template-card").first().click();
+      await press(
+        templates.getByRole("button", { name: "Save and use template" }),
+        `12-custom-save-${kind}`,
+      );
+      await expect(templates).toBeHidden();
+      await expect(input).toHaveValue(/Template instructions: Use a clear review layout\./);
+      await capture(`12-custom-selected-${kind}`);
+      await input.clear();
+      await attach.click();
+      await page
+        .getByRole("dialog", { name: "Attach files and tools" })
+        .getByRole("button", { name: `Create ${kind}`, exact: true })
+        .click();
+      await expect(
+        templates.getByRole("button", { name: "Review template", exact: true }),
+      ).toBeVisible();
+      await capture(`12-custom-saved-${kind}`);
+      await press(templates.locator(".kova-template-card").first(), `13-select-${kind}`);
       await expect(templates).toBeHidden();
       await expect(input).toHaveValue(new RegExp(`Create a ${kind}`, "i"));
       await capture(`13-selected-${kind}`);
       await input.clear();
     }
+    await touch?.detach();
   });
 }
