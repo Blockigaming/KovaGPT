@@ -32,6 +32,9 @@ const FITS = Object.freeze({
   // read naturally before one. Hedges ("Generally speaking,") never: they would
   // make a definite fact sound uncertain.
   what: ids(1, 3, 2, 4),
+  // "Who wrote the Declaration?" is answered with a name: "In simple terms,"
+  // cannot open it.
+  who: ids(3, 6),
   compare: ids(38, 8, 6, 1),
   // Hedges ("It depends on", "For the most part,", "As a general rule,") are
   // never forced in front of advice, a safety question or a yes or no question:
@@ -97,6 +100,7 @@ function shape(q) {
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))
     return "advice";
   if (/^(?:tell me about|explain|describe|define|meaning of)\b/u.test(s)) return "explain";
+  if (/^who\b/u.test(s)) return "who";
   if (/^(?:what|who|whats|what's)\b/u.test(s)) return "what";
   // "Can you help me with...?" asks Kova to do something; no opening fits it.
   if (/^(?:can|could|will|would) you\b/u.test(s)) return "general";

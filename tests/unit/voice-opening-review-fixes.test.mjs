@@ -1115,3 +1115,11 @@ test("pass 15: a request for good ideas, tips or suggestions opens like advice",
       assert.ok(!texts.includes(explanation), `${q} -> ${texts.join(" | ")}`);
   }
 });
+
+test("pass 15: a question about who did something opens only with openings that fit a name", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of ["Who wrote the Declaration of Independence?", "Who is Zeus?"]) {
+    const texts = planVoiceOpening(q).starters.map((entry) => entry.text);
+    assert.deepEqual(texts.sort(), ["In short,", "The short answer is"], q);
+  }
+});
