@@ -8,6 +8,7 @@ for (const theme of ["light", "dark"] as const) {
       !["desktop-1440x900", "phone-390x844"].includes(info.project.name),
       "Owner review captures use the representative desktop and phone projects.",
     );
+    test.setTimeout(120_000);
     const desktop = page.viewportSize()!.width >= 1024;
     await fixture(page, theme, true, true, "free", {
       savedMessages: [
@@ -52,8 +53,10 @@ for (const theme of ["light", "dark"] as const) {
     if (desktop) {
       await source.hover();
       await capture("02-source-hover");
-    }
-    await source.click();
+      await page.mouse.down();
+      await capture("02-source-pressed");
+      await page.mouse.up();
+    } else await source.click();
     const panel = page.getByRole("dialog", { name: "Pages", exact: true });
     await expect(panel).toBeVisible();
     await expect(source).toHaveAttribute("aria-expanded", "true");
@@ -84,6 +87,19 @@ for (const theme of ["light", "dark"] as const) {
         .toBeGreaterThan(page.viewportSize()!.height - 4);
     }
     await capture("03-source-open");
+    await panel
+      .getByRole("button", { name: "Options for Example source: interface review" })
+      .click();
+    await expect(page.getByRole("menuitem", { name: "Report issue" })).toBeVisible();
+    await capture("03-source-options");
+    await page.keyboard.press("Escape");
+    await panel.locator(".kova-pages-article").first().click();
+    const warning = page.getByRole("dialog", { name: "You're leaving KovaGPT" });
+    await expect(warning).toBeVisible();
+    await capture("03-external-warning");
+    await warning.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(warning).toBeHidden();
+    await expect(panel).toBeVisible();
     await panel.getByRole("button", { name: "Close", exact: true }).click();
     await expect(panel).toBeHidden();
     await expect(source).toHaveAttribute("aria-expanded", "false");
@@ -117,7 +133,13 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(Math.max(...alignment)).toBeLessThan(2);
     await capture("05-activity-collapsed");
-    await web.click();
+    if (desktop) {
+      await web.hover();
+      await capture("05-activity-web-hover");
+      await page.mouse.down();
+      await capture("05-activity-web-pressed");
+      await page.mouse.up();
+    } else await web.click();
     await expect(inventory.locator(".kova-source-branch")).toHaveCount(2);
     await expect(inventory.locator(".kova-source-branch").first()).toBeVisible();
     await capture("06-activity-expanded");
@@ -143,8 +165,10 @@ for (const theme of ["light", "dark"] as const) {
       if (desktop) {
         await option.hover();
         await capture(`09-hover-${kind}`);
-      }
-      await option.click();
+        await page.mouse.down();
+        await capture(`09-pressed-${kind}`);
+        await page.mouse.up();
+      } else await option.click();
       const templates = page.getByRole("region", { name: `${kind} templates` });
       await expect(templates).toBeVisible();
       await expect(
@@ -156,6 +180,12 @@ for (const theme of ["light", "dark"] as const) {
       await templates.getByRole("button", { name: "Create template" }).click();
       await expect(templates.getByRole("button", { name: "Save and use template" })).toBeDisabled();
       await capture(`12-custom-${kind}`);
+      await templates.getByRole("textbox", { name: "Template name" }).fill("Review template");
+      await templates
+        .getByRole("textbox", { name: "Instructions" })
+        .fill("Use a clear review layout.");
+      await expect(templates.getByRole("button", { name: "Save and use template" })).toBeEnabled();
+      await capture(`12-custom-enabled-${kind}`);
       await templates.getByRole("button", { name: "Create template" }).click();
       await templates.locator(".kova-template-card").first().click();
       await expect(templates).toBeHidden();
