@@ -303,7 +303,12 @@ export function createOpeningLearner({
       // Private browsing or a full quota: keep working from memory.
     }
   };
-  const live = () => read().samples.filter((sample) => now() - sample.at < SAMPLE_TTL_MS);
+  // A sample dated ahead of the clock (the clock was set back) is not recent.
+  const live = () =>
+    read().samples.filter((sample) => {
+      const age = now() - sample.at;
+      return age >= 0 && age < SAMPLE_TTL_MS;
+    });
   const rough = (mode, limit = SEAMLESS_GAP_MS) =>
     live()
       .filter((sample) => sample.mode === mode && Number.isFinite(sample.gapMs))

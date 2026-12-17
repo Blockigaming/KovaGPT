@@ -1535,3 +1535,20 @@ test("pass 17: an honored time ahead of the device clock is not trusted", () => 
     "stream",
   );
 });
+
+test("pass 19: measured turns dated ahead of the device clock do not switch openings off", () => {
+  let clock = 1_000_000_000;
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const learner = createOpeningLearner({ storage, now: () => clock });
+  // Two rough joins even at the safest start switch recorded openings off.
+  learner.record({ mode: "segment", gapMs: 400 });
+  learner.record({ mode: "segment", gapMs: 400 });
+  assert.equal(learner.enabled(), false);
+  clock += 31 * 60_000;
+  assert.equal(learner.enabled(), true, "old samples expire");
+  // The clock is set back a day: the saved samples are now in the future and
+  // must not count as recent for the next day.
+  clock -= 24 * 60 * 60_000;
+  assert.equal(createOpeningLearner({ storage, now: () => clock }).enabled(), true);
+});
