@@ -31,6 +31,18 @@ if timeout --signal=TERM --kill-after=10s 360s \
 fi
 echo "::warning::Runner's signed Ubuntu mirror could not install browser dependencies" >&2
 
+# A timed-out Playwright subprocess can leave apt finishing a transaction.
+# Never remove lock files or interrupt dpkg. Wait before changing its sources.
+deadline=$((SECONDS + 120))
+while sudo fuser -s /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock \
+    /var/lib/apt/lists/lock /var/cache/apt/archives/lock; do
+  if (( SECONDS >= deadline )); then
+    echo "::error::Package manager still busy after 120 seconds" >&2
+    exit 1
+  fi
+  sleep 3
+done
+
 if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
   fallback="https://archive.ubuntu.com/ubuntu/"
 else
