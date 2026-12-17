@@ -2008,7 +2008,9 @@ for (const theme of ["light", "dark"] as const) {
     [820, 1180],
     [390, 844],
   ] as const) {
-    test(`Page 033 Personalization actual browser evidence ${theme} ${width}`, async ({ browser }) => {
+    test(`Page 033 Personalization actual browser evidence ${theme} ${width}`, async ({
+      browser,
+    }) => {
       test.setTimeout(600_000);
       const folder = `${root}/page-033/${theme}-${width}`;
       await mkdir(folder, { recursive: true });
@@ -2020,9 +2022,7 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/features/personalization");
         await settle(page);
         const main = page.locator("main.personalization-showcase");
-        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-          "Make KovaGPT yours.",
-        );
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("Make KovaGPT yours.");
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,
