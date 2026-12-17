@@ -7,6 +7,7 @@ import {
   billingReturnOriginConfigured,
   billingReturnUrls,
 } from "../../src/lib/checkout-return-url.mjs";
+import { readStagingCheckoutConfiguration } from "../../src/lib/staging-checkout.mjs";
 const source = readFileSync("src/utils/payments.functions.ts", "utf8");
 const code = ts.transpileModule(
   (
@@ -105,6 +106,7 @@ function fixture({
     "createStripeClient",
     "parseAllowedBillingPortalUrl",
     "appleStoreSubscriptionSummary",
+    "readStagingCheckoutConfiguration",
     `${code};return {getSubscriptionSummary,createPortalSession}`,
   )(
     builder,
@@ -142,6 +144,7 @@ function fixture({
       // These existing Stripe scenarios have no Apple subscription.
       return null;
     },
+    readStagingCheckoutConfiguration,
   );
   return {
     calls,
