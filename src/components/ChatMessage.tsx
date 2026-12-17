@@ -382,9 +382,23 @@ function ChatMessageInner({
       sourcesReturnFocusRef.current = null;
     };
   }, [closeSources, sourcesContextKey]);
+  useEffect(() => {
+    if (!sourcesOpen) return;
+    const onOtherSource = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== sourcesContextKey) {
+        sourcesReturnFocusRef.current = null;
+        closeSources();
+      }
+    };
+    window.addEventListener("kova:open-source-inspector", onOtherSource);
+    return () => window.removeEventListener("kova:open-source-inspector", onOtherSource);
+  }, [sourcesOpen, sourcesContextKey, closeSources]);
   const openSources = useCallback(
     (trigger: HTMLElement | null, id: string | null = null) => {
       if (!principalResolved || !message.sources?.length) return;
+      window.dispatchEvent(
+        new CustomEvent("kova:open-source-inspector", { detail: sourcesContextKey }),
+      );
       const session = { key: sourcesContextKey, trigger, openedUrl: window.location.href };
       sourcesReturnFocusRef.current = session;
       setSourcesSession(session);
@@ -1330,12 +1344,14 @@ function ChatMessageInner({
       )}
       {sourcesOpen && sourcesSession && message.sources?.length ? (
         <Dialog
+          sourcePreview
           open={sourcesOpen}
           onOpenChange={(open) => {
             if (!open) closeSources();
           }}
         >
           <DialogContent
+            sourcePreview
             id={`message-sources-${message.id}`}
             className="kova-sources-inspector"
             aria-describedby="response-sources-description"

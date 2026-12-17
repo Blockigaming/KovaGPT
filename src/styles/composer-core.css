@@ -422,3 +422,18 @@
   padding-top: 4px;
   border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
 }
+
+.kova-composer-action .kova-output-menu-icon[data-format="docx"] {
+  color: #4285f4;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="pptx"] {
+  color: #d97706;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="xlsx"] {
+  color: #2c9b65;
+}
+.kova-composer-full-menu {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

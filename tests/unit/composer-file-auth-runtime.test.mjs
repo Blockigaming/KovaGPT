@@ -117,7 +117,13 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": {
+      chatOutputTypes: {
+        docx: { label: "document" },
+        pptx: { label: "presentation" },
+        xlsx: { label: "spreadsheet" },
+      },
+    },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -781,6 +787,9 @@ test("plus menus contain exactly the requested actions on each layout", () => {
       "Add photos & files",
       "Add from Library",
       "Create an image",
+      "Create document",
+      "Create presentation",
+      "Create spreadsheet",
       "Web search",
       "Work in a project",
       "Drawing",

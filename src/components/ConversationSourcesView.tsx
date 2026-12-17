@@ -6,6 +6,7 @@ import {
   BookOpen,
   Plug,
   ChevronRight,
+  CornerDownRight,
   File,
   Globe,
   Image,
@@ -227,6 +228,7 @@ export function ConversationSourcesView({
           <ol>
             {inventory.web.map(({ id, source }) => (
               <li key={id}>
+                <CornerDownRight className="kova-source-branch" aria-hidden="true" />
                 <a href={source.url} target="_blank" rel="noopener noreferrer">
                   <span className="flex min-w-0 items-center gap-2">
                     <ResponseSourceIcon

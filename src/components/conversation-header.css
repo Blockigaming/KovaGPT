@@ -879,3 +879,38 @@
 .kova-browser-source-status[data-active="true"] {
   color: var(--kova-default-reading-accent);
 }
+
+/* Provider and search rows share one icon/text baseline. */
+.kova-conversation-outputs .kova-source-provider,
+.kova-conversation-outputs .kova-source-group > summary {
+  min-height: var(--kova-activity-row-height);
+  padding: 4px 6px;
+  gap: 12px;
+  font-size: 14px;
+}
+.kova-conversation-outputs .kova-source-provider > :is(img, svg) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.kova-conversation-outputs .kova-source-provider > span {
+  flex: 1;
+  min-width: 0;
+}
+.kova-source-group ol {
+  margin-inline-start: 14px;
+}
+.kova-source-group ol > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+}
+.kova-source-branch {
+  width: 16px;
+  height: 20px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+.kova-source-group[open] summary {
+  background: var(--accent);
+}
