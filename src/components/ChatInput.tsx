@@ -544,6 +544,29 @@ export function ChatInput({
   );
   const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!plusOpen || !plusPluginsOpen || !isMobileLayout) return;
+    const menu = addMenuRef.current;
+    if (!menu) return;
+    // The software keyboard reduces the menu's available height. Preserve
+    // access to the currently focused plugin field without moving the chat.
+    const keepSearchVisible = () => {
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLInputElement) || !menu.contains(focused)) return;
+      const bounds = menu.getBoundingClientRect();
+      const field = focused.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 8) menu.scrollTop += field.bottom - bounds.bottom + 8;
+      else if (field.top < bounds.top + 8) menu.scrollTop += field.top - bounds.top - 8;
+    };
+    const observer = new ResizeObserver(keepSearchVisible);
+    observer.observe(menu);
+    menu.addEventListener("focusin", keepSearchVisible);
+    keepSearchVisible();
+    return () => {
+      observer.disconnect();
+      menu.removeEventListener("focusin", keepSearchVisible);
+    };
+  }, [plusOpen, plusPluginsOpen, isMobileLayout]);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryGrid, setLibraryGrid] = useState(false);
   const [librarySort, setLibrarySort] = useState<"recent" | "name">("recent");

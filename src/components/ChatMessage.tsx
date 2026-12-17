@@ -1420,7 +1420,7 @@ function ChatMessageInner({
                           <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="border-0">
+                      <DropdownMenuContent align="end" className="kova-pages-options border-0">
                         <DropdownMenuItem asChild>
                           <a href="/contact-support">Report issue</a>
                         </DropdownMenuItem>

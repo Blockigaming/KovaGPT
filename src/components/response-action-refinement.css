@@ -191,7 +191,11 @@
     min-width: 36px;
     min-height: 44px;
     flex-basis: 36px;
-    padding: 10px;
+    padding: 8px;
+  }
+  .kova-response-action-bar button.kova-message-icon-action > svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -463,7 +467,7 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
     height: var(--kova-visible-height, 100dvh);
     max-height: var(--kova-visible-height, 100dvh);
     border: 0;
-    border-radius: 28px 28px 0 0;
+    border-radius: 32px 32px 0 0;
     padding: max(6px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
       max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     gap: 12px;
@@ -479,7 +483,16 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
     margin: 0 auto;
   }
   .kova-pages-heading {
-    padding: 10px 44px 16px;
+    padding: 8px 44px 8px;
+  }
+  .kova-pages-row {
+    padding-block: 12px;
+  }
+  .kova-pages-article {
+    gap: 5px;
+  }
+  .kova-pages-domain {
+    gap: 6px;
   }
   .kova-pages-metadata,
   .kova-pages-close {
@@ -524,5 +537,30 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
     transform: none;
     translate: none;
     z-index: auto;
+  }
+}
+
+/* One source action should size to its label, not inherit the general menu
+   minimum. Keep a 44px touch target without the vacant outer padding. */
+body .kova-pages-options[role="menu"] {
+  min-width: 0;
+  width: max-content;
+  padding: 3px;
+  border-radius: 14px;
+}
+body .kova-pages-options [role="menuitem"] {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 11px;
+  white-space: nowrap;
+}
+@media (width < 1024px), (pointer: coarse) {
+  body .kova-pages-options[role="menu"] {
+    border-radius: 999px;
+  }
+  body .kova-pages-options [role="menuitem"] {
+    min-height: 44px;
+    border-radius: 999px;
+    padding-inline: 12px;
   }
 }

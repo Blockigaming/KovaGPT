@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { fixture } from "./actual-app-fixture";
+import { fixture, owner } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["light", "dark"] as const) {
@@ -21,6 +21,10 @@ for (const theme of ["light", "dark"] as const) {
             { tool: "github_read", label: "GitHub read failed", status: "failed" },
             { tool: "web_search", label: "Searched 2 sources", status: "done" },
           ],
+          memorySources: {
+            ownerId: owner,
+            sources: [{ kind: "chat_memory", id: "33333333-3333-4333-8333-333333333333" }],
+          },
           sources: [
             {
               id: "review-source-a",
@@ -51,7 +55,7 @@ for (const theme of ["light", "dark"] as const) {
     // dispatch genuine touch-down/up so the pressed screenshot isn't a fake hover.
     const touch =
       !desktop && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
-    const press = async (target: Locator, name: string) => {
+    const press = async (target: Locator, name: string, activate = true) => {
       await target.scrollIntoViewIfNeeded();
       await expect(target).toBeEnabled();
       if (desktop) {
@@ -61,6 +65,7 @@ for (const theme of ["light", "dark"] as const) {
         try {
           await capture(`${name}-pressed`);
         } finally {
+          if (!activate) await page.mouse.move(5, 5);
           await page.mouse.up();
         }
       } else if (touch) {
@@ -72,14 +77,31 @@ for (const theme of ["light", "dark"] as const) {
         try {
           await capture(`${name}-touch-pressed`);
         } finally {
-          await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await touch.send("Input.dispatchTouchEvent", {
+            type: activate ? "touchEnd" : "touchCancel",
+            touchPoints: [],
+          });
         }
-      } else {
+      } else if (activate) {
         await target.tap();
       }
     };
     const before = await main.boundingBox();
     const sidebar = await main.getAttribute("data-sidebar");
+    if (!desktop) {
+      const icons = page.locator(".kova-mobile-conversation-tools button:visible");
+      const chrome = await icons.evaluateAll((buttons) =>
+        buttons.map((button) => ({
+          button: button.getBoundingClientRect().width,
+          icon: button.querySelector("svg")?.getBoundingClientRect().width,
+        })),
+      );
+      expect(chrome.length).toBeGreaterThanOrEqual(2);
+      expect(chrome.every((item) => item.button >= 44 && (item.icon ?? 0) >= 20)).toBe(true);
+      const action = page.locator(".kova-response-action-bar .kova-message-icon-action").first();
+      await expect(action).toHaveCSS("min-height", "44px");
+      await expect(action.locator("svg")).toHaveCSS("width", "20px");
+    }
     await capture("01-source-closed");
     await press(source, "02-source");
     const panel = page.getByRole("dialog", { name: "Pages", exact: true });
@@ -117,8 +139,8 @@ for (const theme of ["light", "dark"] as const) {
         .toBeLessThan(before!.width - 250);
       await expect(main).toHaveAttribute("data-sidebar", sidebar!);
     } else {
-      await expect(panel).toHaveCSS("border-top-left-radius", "28px");
-      await expect(panel).toHaveCSS("border-top-right-radius", "28px");
+      await expect(panel).toHaveCSS("border-top-left-radius", "32px");
+      await expect(panel).toHaveCSS("border-top-right-radius", "32px");
       await expect
         .poll(async () => (await panel.boundingBox())!.width)
         .toBe(page.viewportSize()!.width);
@@ -127,13 +149,28 @@ for (const theme of ["light", "dark"] as const) {
         .toBeGreaterThan(page.viewportSize()!.height - 4);
     }
     await capture("03-source-open");
-    await press(
-      panel.getByRole("button", { name: "Options for Example source: interface review" }),
-      "03-source-options-trigger",
-    );
-    await expect(page.getByRole("menuitem", { name: "Report issue" })).toBeVisible();
+    const optionsTrigger = panel.getByRole("button", {
+      name: "Options for Example source: interface review",
+    });
+    const optionsTriggerBox = (await optionsTrigger.boundingBox())!;
+    await press(optionsTrigger, "03-source-options-trigger");
+    const report = page.getByRole("menuitem", { name: "Report issue" });
+    const options = page.locator(".kova-pages-options");
+    await expect(report).toBeVisible();
+    await expect(report).toHaveAttribute("href", "/contact-support");
+    const menuBounds = (await options.boundingBox())!;
+    const reportBounds = (await report.boundingBox())!;
+    expect(menuBounds.width).toBeLessThan(120);
+    expect(menuBounds.height - reportBounds.height).toBeLessThanOrEqual(8);
+    expect(Math.abs(menuBounds.y - optionsTriggerBox.y)).toBeLessThan(100);
+    if (!desktop) {
+      await expect(options).toHaveCSS("border-top-left-radius", "999px");
+      expect(reportBounds.height).toBeGreaterThanOrEqual(44);
+    }
     await capture("03-source-options");
+    await press(report, "03-report-issue", false);
     await page.keyboard.press("Escape");
+    await expect(options).toBeHidden();
     await panel.locator(".kova-pages-article").first().click();
     const warning = page.getByRole("dialog", { name: "You're leaving KovaGPT" });
     await expect(warning).toBeVisible();
@@ -177,9 +214,36 @@ for (const theme of ["light", "dark"] as const) {
     await press(web, "05-activity-web");
     await expect(inventory.locator(".kova-source-branch")).toHaveCount(2);
     await expect(inventory.locator(".kova-source-branch").first()).toBeVisible();
+    // The expansion state is an arrow, not a second selected/filled row.
+    await page.mouse.move(5, 5);
+    const result = inventory.locator(".kova-source-group a").first();
+    const transparent = "rgba(0, 0, 0, 0)";
+    await expect(web).toHaveCSS("background-color", transparent);
+    await expect(result).toHaveCSS("background-color", transparent);
     await capture("06-activity-expanded");
+    if (desktop) {
+      await result.hover();
+      await expect(web).toHaveCSS("background-color", transparent);
+      await expect(result).not.toHaveCSS("background-color", transparent);
+    }
+    await press(result, "06-activity-result", false);
+    await expect(web).toHaveCSS("background-color", transparent);
+    if (!desktop) await expect(result).toHaveCSS("background-color", transparent);
+    const memory = inventory.locator(".kova-source-group > summary").filter({ hasText: "Memory" });
+    await expect(memory).toBeVisible();
+    await press(memory, "06-activity-memory");
+    await expect(inventory.locator(".kova-source-group[open]")).toHaveCount(1);
+    await expect(inventory.locator(".kova-source-branch").first()).toBeHidden();
+    await expect(memory.locator("..")).toHaveAttribute("open", "");
+    await page.mouse.move(5, 5);
+    await capture("06-activity-memory-expanded");
+    await press(web, "06-activity-web-from-memory");
+    await expect(inventory.locator(".kova-source-group[open]")).toHaveCount(1);
+    await expect(memory.locator("..")).not.toHaveAttribute("open", "");
+    await expect(inventory.locator(".kova-source-branch").first()).toBeVisible();
     await press(web, "06-activity-collapse");
     await expect(inventory.locator(".kova-source-branch").first()).toBeHidden();
+    await page.mouse.move(5, 5);
     await capture("06-activity-recollapsed");
     await page.keyboard.press("Escape");
     await expect(inventory).toBeHidden();
