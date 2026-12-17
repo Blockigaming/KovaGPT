@@ -59,12 +59,12 @@ function PublicNavigationLink({
         mobile
           ? `flex min-h-11 min-w-0 max-w-full items-center rounded-xl px-3 py-2.5 text-[0.9375rem] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
               currentSection
-                ? "text-foreground hover:bg-muted"
+                ? "bg-muted text-foreground hover:bg-muted"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`
           : `inline-flex min-h-11 min-w-0 max-w-full items-center rounded-xl px-3 py-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
               currentSection
-                ? "text-foreground hover:bg-muted"
+                ? "bg-muted text-foreground hover:bg-muted"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`
       }

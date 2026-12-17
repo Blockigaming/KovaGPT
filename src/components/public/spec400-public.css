@@ -808,7 +808,7 @@
   [data-public-shell]
     .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
-    > a:hover::before {
+    > a:is(:hover, [data-current-section="true"])::before {
     background: var(--muted);
   }
 }
