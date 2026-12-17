@@ -196,3 +196,24 @@ test("only verified final account deletion removes IndexedDB image history from 
     await storagePage.close();
   }
 });
+
+test("legacy Images keeps only the signed-in profile's history and returns preview focus", async ({
+  page,
+}) => {
+  await coreFixture(page);
+  await page.goto("/images");
+  await expect(page.getByRole("heading", { name: "Previous images" })).toBeVisible();
+  await seedImageHistory(page);
+  await page.reload();
+  const image = page.getByRole("button", { name: "Open image: private prompt", exact: true });
+  await expect(image).toHaveCount(1);
+  await image.click();
+  const preview = page.getByRole("dialog", { name: "Image preview" });
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveCSS("border-width", "0px");
+  await expect(preview.getByRole("button", { name: "Copy prompt", exact: true })).toBeFocused();
+  await expect(preview.getByRole("button", { name: "Generate again" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(image).toBeFocused();
+});
