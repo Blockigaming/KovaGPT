@@ -581,6 +581,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 028  | Create images (`/features/images`)  | Approved | Partial    | Pending    |
 | 029  | Work with files (`/features/files`) | Approved | Partial    | Pending    |
 | 030  | Projects (`/features/projects`)     | Approved | Partial    | Pending    |
+| 031  | Library (`/features/library`)      | Approved | Partial    | Pending    |
+| 032  | Memory (`/features/memory`)        | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -655,3 +657,7 @@ The owner explicitly approved the revised Page 029 visual design after reviewing
 ### December 16 — Page 030 owner approval; Page 031 active
 
 The owner approved the blue-folder Projects design after reviewing the six actual browser layouts and selector states for commit `3d3333757c0bad0175a024931c06f4e22da54b7e` (run 49698701749, artifact 16956670920). Batch 2 design approvals: 5/25. The illustrated workspace does not establish live project operations or approve separate destinations. The blue is a chosen value pending confirmation against the existing accent token. Continue with the existing Library feature route `/features/library` as Page 031, subject to independent design and functional review. No merge or deployment.
+
+### December 17 — Page 031 approved; Page 032 active
+
+Owner explicitly approved the five-item Library PDF from `593b71859cd56668913e2ffcaf6865f75b104c7f`, run 49897411219, artifact 17053154187. Batch 2: 6/25 design approvals. Restore the approved Library CSS after an intervening commit hid items on smaller screens. The next canonical feature is Memory. Its interactive demonstration uses local illustrative state only; it does not access or change account memory. Linked destinations remain separate pending reviews. One combined PDF per page; no merge or deployment.

@@ -170,7 +170,7 @@ No production image generation is implied by marketing artwork or clipboard test
 
 ### Page 031 — Library
 
-- [ ] `/features/library` — source design approval pending; separate destination review remains open.
+- [ ] `/features/library` — source design approved at `593b718`; separate destination review remains open.
 - [ ] `/library` — both Open Library controls; independently review authenticated Library and its supported states.
 - [ ] `/features/files` — both Explore files controls; independently verify destination and handoffs.
 - [ ] `/features/projects` — Explore Projects control; independently verify destination and handoffs.
@@ -178,3 +178,12 @@ No production image generation is implied by marketing artwork or clipboard test
 ## Owner clarification — December 16, 2026
 
 Destination pages are separate future review items, not a requirement to finish each destination during the originating page's design review. For every past and future source page, inventory every navigational link and button, including shared navigation, conditional states and redirects. Map each to a canonical master-sitemap entry or add a new pending entry here. Preserve source page, control, state and target; deduplicate destinations without losing incoming handoffs. Reconcile all previously reviewed pages and every subsequent page against this queue. Never treat a successful click, guest redirect or source-page approval as destination approval. Keep unresolved discovery open until exhaustive reconciliation; no destination may be silently omitted. Complete independent destination verification at its scheduled review and before applicable release gates. Provide one combined preview PDF per source page covering all six device/theme combinations and interaction states.
+
+### Page 032 — Memory
+
+- [ ] `/features/memory` — independent marketing design approval pending.
+- [ ] `/memory` — three Manage/Review Memory actions; verify actual signed-in controls, authorization, retention and deletion independently.
+- [ ] `/help` — Get help; separately verify new handoff.
+- [ ] `/privacy` — Read the Privacy Policy; separately verify new handoff.
+
+The sample modes do not change real memory or establish production privacy behavior.
