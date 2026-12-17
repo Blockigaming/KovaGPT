@@ -61,8 +61,81 @@ async function settle(page: Page) {
   await expect(page.locator("body")).toBeVisible();
 }
 
+async function typographyReview(page: Page) {
+  return page.evaluate(() => {
+    const measure = (element: Element) => {
+      const style = getComputedStyle(element);
+      const fontSize = Number.parseFloat(style.fontSize);
+      const tracking = Number.parseFloat(style.letterSpacing) || 0;
+      return {
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        letterSpacing: style.letterSpacing,
+        letterSpacingEm: fontSize > 0 ? tracking / fontSize : 0,
+        wordSpacing: style.wordSpacing,
+        lineHeight: style.lineHeight,
+        fontKerning: style.fontKerning,
+        fontStretch: style.fontStretch,
+      };
+    };
+    const visible = (element: Element) =>
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility === "visible" &&
+      !element.closest('[aria-hidden="true"], .sr-only, svg');
+    const headings = Array.from(
+      document.querySelectorAll<HTMLElement>("main :is(h1,h2,h3,h4,h5,h6)"),
+    )
+      .filter(visible)
+      .map((element) => ({
+        text: element.textContent?.trim().replace(/\s+/g, " ") ?? "",
+        tag: element.tagName.toLowerCase(),
+        sharedEditorial: element.matches(".public-about :is(h1, h2, h3)"),
+        ...measure(element),
+        horizontalOverflow: element.scrollWidth > element.clientWidth + 1,
+      }));
+    const styles = new Map<
+      string,
+      { sample: string; count: number; metrics: ReturnType<typeof measure> }
+    >();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const element = node.parentElement;
+      const sample = node.textContent?.trim().replace(/\s+/g, " ");
+      if (!sample || !element || !visible(element)) continue;
+      if (element.closest("script, style, noscript, svg")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (!range.getClientRects().length) continue;
+      const metrics = measure(element);
+      const key = JSON.stringify(metrics);
+      const existing = styles.get(key);
+      if (existing) existing.count++;
+      else styles.set(key, { sample: sample.slice(0, 160), count: 1, metrics });
+    }
+    return {
+      fontStatus: document.fonts.status,
+      fontFaces: Array.from(document.fonts, (face) => ({
+        family: face.family,
+        status: face.status,
+      })),
+      headings,
+      textStyles: Array.from(styles.values()),
+      // These are inspection candidates, not automatic claims that text is defective.
+      reviewCandidates: headings.filter(
+        (heading) =>
+          heading.letterSpacingEm < -0.035 ||
+          heading.fontKerning === "none" ||
+          heading.horizontalOverflow,
+      ),
+    };
+  });
+}
+
 async function inventory(page: Page, state: string) {
-  return page.evaluate(
+  const typography = await typographyReview(page);
+  const result = await page.evaluate(
     ({ state, controls }) => ({
       state,
       renderedRoute: location.pathname + location.search + location.hash,
@@ -104,6 +177,7 @@ async function inventory(page: Page, state: string) {
     }),
     { state, controls },
   );
+  return { ...result, typography };
 }
 
 async function capture(page: Page, folder: string, state: string, fullPage = false) {
@@ -1914,5 +1988,65 @@ for (const theme of ["light", "dark"] as const) {
         await context.close();
       }
     });
+  }
+}
+
+const typographyRoutes = [
+  ...batchOne,
+  "/gpts",
+  "/features/reasoning",
+  "/features/images",
+  "/features/files",
+  "/features/projects",
+  "/features/library",
+  "/features/memory",
+];
+
+for (const route of typographyRoutes) {
+  for (const theme of ["light", "dark"] as const) {
+    for (const [width, height] of [
+      [1440, 900],
+      [820, 1180],
+      [390, 844],
+    ] as const) {
+      test(`Typography review ${route} ${theme} ${width}`, async ({ browser }) => {
+        const slug = route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
+        const folder = `${root}/typography/${slug}/${theme}-${width}`;
+        await mkdir(folder, { recursive: true });
+        const { context, page } = await openPage(browser, theme, width, height);
+        try {
+          await page.goto(route);
+          await settle(page);
+          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          const report = await typographyReview(page);
+          await capture(page, folder, "full-page", true);
+          await writeFile(
+            `${folder}/typography.json`,
+            JSON.stringify(
+              {
+                sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
+                route,
+                renderedRoute: new URL(page.url()).pathname,
+                theme,
+                viewport: { width, height },
+                report,
+                visualReview: "pending",
+              },
+              null,
+              2,
+            ) + "\n",
+          );
+          expect(report.fontStatus).toBe("loaded");
+          expect(report.textStyles.length).toBeGreaterThan(0);
+          for (const heading of report.headings.filter((item) => item.sharedEditorial)) {
+            expect(heading.letterSpacingEm, heading.text).toBeGreaterThanOrEqual(-0.02);
+            expect(heading.fontKerning, heading.text).toBe("normal");
+            expect(heading.horizontalOverflow, heading.text).toBe(false);
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    }
   }
 }

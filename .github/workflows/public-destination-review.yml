@@ -51,6 +51,8 @@ jobs:
             grep: "Batch 1 discover destination controls"
           - scope: image-quality
             grep: "Image quality Batch 1"
+          - scope: typography
+            grep: "Typography review"
     env:
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}

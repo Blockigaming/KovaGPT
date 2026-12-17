@@ -16,7 +16,9 @@
 }
 [data-public-shell] .public-about :is(h1, h2, h3) {
   font-weight: 400;
-  letter-spacing: -0.035em;
+  /* Keep display letters distinct at every responsive heading size. */
+  letter-spacing: -0.015em;
+  font-kerning: normal;
   text-wrap: balance;
   margin: 0;
 }
