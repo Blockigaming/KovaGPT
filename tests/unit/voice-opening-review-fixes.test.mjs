@@ -1626,3 +1626,20 @@ test("pass 22: a temporary chat plans no recorded opening, because the server ne
   assert.match(scope, /tempChat \|\| active\?\.temporary/u);
   assert.match(scope, /\? undefined\s*:\s*`model:/u);
 });
+
+test("pass 23: a polite request to remind, invite or send to someone still loads the user's apps", () => {
+  for (const q of [
+    "Can you remind me about the game tonight?",
+    "Could you please remind me to study at 7",
+    "Please remind me to call Mom",
+    "Set a reminder for 5 PM",
+    "Could you invite Alex to lunch on Friday?",
+    "Send Sam the score of the game",
+    "Can you send Mom a text?",
+  ])
+    assert.equal(voiceNeedsConnectorTools(q), true, q);
+  // A personal reminder is not sent to web search.
+  assert.equal(voiceShouldResearch("Can you remind me about the game tonight?"), false);
+  for (const q of ["Send me a joke", "Why is the sky blue?", "Can you explain invitations?"])
+    assert.equal(voiceNeedsConnectorTools(q), false, q);
+});

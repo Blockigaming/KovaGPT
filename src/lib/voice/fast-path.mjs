@@ -129,6 +129,21 @@ const PERSONAL_SCHEDULE =
 const WORLD_TOPIC =
   /\b(?:news|headlines?|world|weather|forecast|temperature|scores?|games?|match|stocks?|markets?|prices?|tv|television|movies?|shows?|concerts?|in (?:the )?(?:city|town|area))\b/iu;
 
+// A request to remind, invite or send to someone needs the user's apps however
+// politely it is asked ("Can you remind me about the game tonight?", "Could you
+// invite Alex to lunch?", "Send Sam the score").
+const REQUEST_LEAD = String.raw`^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:please\s+|(?:can|could|would|will) you\s+(?:please\s+)?)?`;
+const ASKS_TO_REMIND_OR_INVITE = new RegExp(
+  REQUEST_LEAD + String.raw`(?:remind me|set (?:a |an )?reminder|invite)\b`,
+  "iu",
+);
+const SEND_TO = new RegExp(REQUEST_LEAD + String.raw`send (\S+)`, "iu");
+// "Send Sam the score" names a person; "Send me a joke" does not.
+const sendsToSomeone = (value) => {
+  const name = SEND_TO.exec(value)?.[1] ?? "";
+  return /^\p{Lu}/u.test(name) && name !== "I";
+};
+
 export function voiceNeedsConnectorTools(text) {
   // Read the way the browser plans it: straight apostrophes, single spaces.
   const value = normalize(text);
@@ -140,9 +155,8 @@ export function voiceNeedsConnectorTools(text) {
         APP_ACTION.test(value.trim()) ||
         (CALENDAR_CONTEXT.test(value) && !HISTORICAL.test(value)))) ||
     (APP_WORD.test(value) && (OWN.test(value) || APP_ACTION.test(value.trim()))) ||
-    /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:please\s+)?remind me\b/iu.test(
-      value.trim(),
-    ) ||
+    ASKS_TO_REMIND_OR_INVITE.test(value) ||
+    sendsToSomeone(value) ||
     (PERSONAL_SCHEDULE.test(value) && (!WORLD_TOPIC.test(value) || /\b(?:i|my|me)\b/iu.test(value)))
   );
 }
