@@ -605,29 +605,19 @@ function KovaGPT() {
   }, []);
   const [settingsPrincipal, setSettingsPrincipal] = useState<string | null>(null);
   const settingsReady = isLoaded && settingsPrincipal === storagePrincipal;
-  const linkedSettingsSection = Route.useSearch({ select: (search) => search.settings });
-  const imageCompose = Route.useSearch({ select: (search) => search.compose === "image" });
+  const { compose, settings: linkedSettingsSection } = Route.useSearch();
   useEffect(() => {
-    if (!settingsReady || !imageCompose) return;
-    setSelectedTool("image");
-    void navigate({
-      to: "/",
-      replace: true,
-      resetScroll: false,
-      search: (search) => ({ ...search, compose: undefined }),
-    });
-  }, [imageCompose, navigate, setSelectedTool, settingsReady]);
-  useEffect(() => {
-    if (!settingsReady || !linkedSettingsSection) return;
+    if (!settingsReady || (!compose && !linkedSettingsSection)) return;
     void navigate({
       to: "/",
       replace: true,
       hash: true,
       resetScroll: false,
-      search: (search) => ({ ...search, settings: undefined }),
+      search: (search) => ({ ...search, compose: undefined, settings: undefined }),
     });
-    openSettings(settingsTabForSection(linkedSettingsSection));
-  }, [linkedSettingsSection, navigate, openSettings, settingsReady]);
+    if (compose === "image") setSelectedTool("image");
+    if (linkedSettingsSection) openSettings(settingsTabForSection(linkedSettingsSection));
+  }, [compose, linkedSettingsSection, navigate, openSettings, setSelectedTool, settingsReady]);
   const [signupPromptOpen, setSignupPromptOpen] = useState(false);
   const [signupPromptShown, setSignupPromptShown] = useState(false);
   const [limitDialog, setLimitDialog] = useState<{
