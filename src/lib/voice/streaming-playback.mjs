@@ -413,6 +413,8 @@ export function createStreamingVoicePlayback({
           if (!opening.committed) opening = null;
         }
         if (match && opening?.entry.id === match.entry.id && streamsOpening) {
+          // This sentence has had its one short wait for the recording.
+          item.starterTried = true;
           let timerId;
           try {
             const clip =
@@ -436,6 +438,7 @@ export function createStreamingVoicePlayback({
         }
         const candidate =
           !item.starter &&
+          !item.starterTried &&
           !opening &&
           !starterFailed &&
           item.index === 0 &&

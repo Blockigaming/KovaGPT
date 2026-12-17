@@ -1153,3 +1153,62 @@ test("pass 13: a late opening check from an interrupted turn cannot cancel the n
   );
   playback.stop();
 });
+
+test("pass 22: a planned opening that is still loading delays the first sentence's audio request once, not twice", async () => {
+  const timers = [];
+  const requests = [];
+  let starterLookups = 0;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: () => {
+        starterLookups++;
+        return new Promise(() => {});
+      },
+    },
+    // The 180 ms waits for a recording run at once; other timers never fire.
+    setTimer: (fn, ms) => {
+      timers.push(ms);
+      if (ms === 180) setTimeout(fn, 0);
+      return timers.length;
+    },
+    clearTimer: () => {},
+    createSink: () => ({
+      async writeStarter() {},
+      async writePcm() {},
+      async write() {},
+      async segmentEnd() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new ReadableStream({ start() {} }), {
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      });
+    },
+  });
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-01", text: "So, basically," },
+      // The recording is still downloading.
+      clip: new Promise(() => {}),
+      commitAt: "segment",
+    },
+  });
+  playback.segment(seg(0, "So, basically, it is a long story."));
+  for (let i = 0; i < 100 && !requests.length; i++) await new Promise((r) => setTimeout(r, 2));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers["X-Kova-Voice-Starter"], undefined);
+  assert.equal(
+    timers.filter((ms) => ms === 180).length,
+    1,
+    "the first sentence waits at most once for its opening",
+  );
+  assert.equal(starterLookups, 0, "the same recording is not looked up a second time");
+  playback.stop();
+});

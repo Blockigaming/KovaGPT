@@ -104,10 +104,10 @@ function shape(q) {
     )
   )
     return "general";
-  // "Which planet is the biggest?" asks a fact; "Which phone is better?",
-  // "What should I eat?" or "What are some good books?" asks for a recommendation, which "So, basically," or
-  // "In simple terms," cannot open.
-  // A question about the past ("What did Washington choose?") asks a fact.
+  // "Which planet is the biggest?" asks a fact; "Which phone is better?" or
+  // "What should I eat?" asks for a recommendation, which "So, basically," or
+  // "In simple terms," cannot open. A question about the past ("What did
+  // Washington choose?") asks a fact.
   const recommends =
     /\b(?:better|best|worse|worst|good|great|should|recommend|suggest|suggestions?|ideas?|tips?|worth|prefer|choose|pick|buy)\b/u.test(
       s,
