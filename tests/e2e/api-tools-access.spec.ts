@@ -36,3 +36,27 @@ test("attachment menu stays focused on attachments and image creation without in
   await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeFocused();
   await expect(input).toHaveValue("Keep this unsent draft.");
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`legacy Images keeps history and moves creation into chat in ${theme} mode`, async ({
+    page,
+  }) => {
+    await fixture(page, theme, true);
+    const generationRequests: string[] = [];
+    await page.route("**/api/generate-image", (route) => {
+      generationRequests.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+
+    await page.goto("/images");
+    await waitForKovaHydration(page);
+    await expect(page.getByRole("heading", { name: "Previous images" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Describe the image to generate" })).toHaveCount(
+      0,
+    );
+    await page.getByRole("button", { name: "Create an image in chat" }).click();
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove Create Image" })).toBeVisible();
+    expect(generationRequests).toEqual([]);
+  });
+}
