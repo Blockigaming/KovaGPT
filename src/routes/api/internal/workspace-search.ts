@@ -41,6 +41,11 @@ export const Route = createFileRoute("/api/internal/workspace-search")({
           return respond(
             await processWorkspaceSearchJobs({
               rpc: workspaceRpc(supabaseAdmin, request.signal),
+              authorizeJob: async (jobId) =>
+                runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") !== "true" ||
+                (await (
+                  await import("@/lib/native-ai-consent.server")
+                ).nativeAIBackgroundAllowed("workspace_index", jobId)),
               embed: (input) => embedWorkspaceText(input, request.signal),
               model: workspaceEmbeddingModel(),
             }),
