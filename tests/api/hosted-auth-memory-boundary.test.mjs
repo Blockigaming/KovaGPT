@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import * as memoryTiers from "../../src/lib/memory-tier-policy.mjs";
+import * as accountMemory from "../../src/lib/account-memory-summary.mjs";
 import { authHttp } from "../helpers/kova-auth-http.mjs";
 
 // Real memory GET handler, API admission and installed Supabase SDK. Only the
@@ -68,6 +69,7 @@ function fixture({ status = 200, claimsThrow = false } = {}) {
       "@/lib/chat-summary-policy.server.mjs": {},
       "@/lib/chat-summary.server": {},
       "@/lib/memory-tier-policy.mjs": memoryTiers,
+      "@/lib/account-memory-summary.mjs": accountMemory,
       "@/lib/supabase-loose": { loose: (x) => x },
       "@/lib/distributed-rate-limit.server": {},
       "@supabase/supabase-js": {
@@ -115,6 +117,7 @@ function fixture({ status = 200, claimsThrow = false } = {}) {
     },
   });
   h.loadModule("@/lib/api-auth.server", "src/lib/api-auth.server.ts");
+  h.loadModule("@/lib/account-memory-summary.server", "src/lib/account-memory-summary.server.ts");
   const handler = h.loadModule("memory", "src/routes/api/memory.ts").Route.server.handlers.GET;
   const request = ({ id = owner, token = bearer(id), headers = {} } = {}) =>
     new Request("https://kova.test/api/memory", {

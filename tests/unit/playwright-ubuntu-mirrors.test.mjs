@@ -1,9 +1,61 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import test from "node:test";
 
 const helperPath = "scripts/ci/install-playwright-with-mirror-fallback.sh";
+const installerPath = resolve("scripts/ci/install-playwright-browsers.sh");
+
+function exerciseInstaller({ container = false, status = 0, engines = ["webkit"] } = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "kova-playwright-installer-"));
+  const log = join(directory, "commands.txt");
+  try {
+    for (const command of ["bash", "npx"]) {
+      writeFileSync(
+        join(directory, command),
+        `#!/bin/sh\nprintf '%s\\n' '${command}' "$@" > "$KOVA_INSTALL_TEST_LOG"\nexit "$KOVA_INSTALL_TEST_STATUS"\n`,
+        { mode: 0o755 },
+      );
+    }
+    const result = spawnSync("/bin/bash", [installerPath, ...engines], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${directory}:${process.env.PATH}`,
+        PLAYWRIGHT_BROWSERS_PATH: container ? "/ms-playwright" : "",
+        KOVA_INSTALL_TEST_LOG: log,
+        KOVA_INSTALL_TEST_STATUS: String(status),
+      },
+    });
+    assert.ifError(result.error);
+    return {
+      ...result,
+      commands: existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [],
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("native browser installation preserves the signed-mirror installer and its failure status", () => {
+  execFileSync("bash", ["-n", installerPath]);
+  for (const status of [0, 17]) {
+    const result = exerciseInstaller({ status, engines: ["webkit", "firefox"] });
+    assert.equal(result.status, status);
+    assert.deepEqual(result.commands, ["bash", resolve(helperPath), "webkit", "firefox"]);
+  }
+});
+
+test("the pinned container browser path stays unchanged and empty engine lists fail closed", () => {
+  const container = exerciseInstaller({ container: true });
+  assert.equal(container.status, 0);
+  assert.deepEqual(container.commands, ["npx", "--no-install", "playwright", "install", "webkit"]);
+  const missing = exerciseInstaller({ engines: [] });
+  assert.equal(missing.status, 64);
+  assert.deepEqual(missing.commands, []);
+});
 
 test("Playwright dependencies retain signed Ubuntu mirrors and bounded fallback", () => {
   execFileSync("bash", ["-n", helperPath]);
@@ -22,7 +74,7 @@ test("browser release workflows retain version-matched containers or verified na
   const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
   const workflows = [
     [".github/workflows/assistant-ui-browser.yml", 3, 4],
-    [".github/workflows/ci.yml", 4, 4],
+    [".github/workflows/ci.yml", 5, 5],
     [".github/workflows/interface-fit-audit.yml", 1, 1],
   ];
   for (const [path, expectedImages, expectedInstalls] of workflows) {

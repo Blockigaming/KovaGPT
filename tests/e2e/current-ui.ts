@@ -44,9 +44,8 @@ export async function composerResourceTrigger(
 ) {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
   const trayAction = page.locator(".kova-composer-tray").getByRole("button", { name, exact: true });
-  if (await trayAction.isVisible()) return trayAction;
-  const menu = await openComposerAddMenu(page);
-  return menu.getByRole("button", { name, exact: true });
+  await expect(trayAction).toBeVisible();
+  return trayAction;
 }
 
 export async function revealSidebar(page: Page) {

@@ -117,7 +117,13 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": {
+      chatOutputTypes: {
+        docx: { label: "document" },
+        pptx: { label: "presentation" },
+        xlsx: { label: "spreadsheet" },
+      },
+    },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -434,8 +440,8 @@ test("guest attachment or image-tool submission is stopped before sending", asyn
   assert.deepEqual(f.toolChanges, []);
 });
 
-test("guest phone Photos and Camera require sign-in before the native chooser", async () => {
-  for (const action of ["Photos", "Camera", "Add photos & files"]) {
+test("guest phone attachment action requires sign-in before the native chooser", async () => {
+  for (const action of ["Add photos & files"]) {
     const f = fixture(
       {},
       { isLoaded: true, user: null },
@@ -777,28 +783,19 @@ test("plus menus contain exactly the requested actions on each layout", () => {
     const labels = nodes(menu)
       .filter((node) => node.type === "button")
       .map((node) => node.props["aria-label"] ?? text(node.props.children));
-    assert.deepEqual(
-      labels,
-      mobile
-        ? [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-            "Camera",
-            "Photos",
-          ]
-        : [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-          ],
-    );
+    assert.deepEqual(labels, [
+      "Add photos & files",
+      "Add from Library",
+      "Create an image",
+      "Create document",
+      "Create presentation",
+      "Create spreadsheet",
+      "Web search",
+      "Work in a project",
+      "Drawing",
+    ]);
+    assert.equal(nodes(menu).filter((node) => node.type === "ComposerPluginList").length, 0);
+    assert.match(text(menu.props.children), /Explain with a more visual approach/);
     assert.deepEqual([f.submissions, f.saves, f.reads], [[], [], []]);
   }
 });

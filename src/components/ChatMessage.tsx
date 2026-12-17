@@ -4,6 +4,7 @@ import { segmentReply } from "@/lib/activity-groups.mjs";
 import { LiveThinking } from "./LiveThinking";
 import "./response-action-refinement.css";
 import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
+import { libraryTitleFromResponse } from "@/lib/library-title";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
 import "./prompt-activity.css";
 import { PromptMessage } from "./PromptMessage";
@@ -381,9 +382,23 @@ function ChatMessageInner({
       sourcesReturnFocusRef.current = null;
     };
   }, [closeSources, sourcesContextKey]);
+  useEffect(() => {
+    if (!sourcesOpen) return;
+    const onOtherSource = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== sourcesContextKey) {
+        sourcesReturnFocusRef.current = null;
+        closeSources();
+      }
+    };
+    window.addEventListener("kova:open-source-inspector", onOtherSource);
+    return () => window.removeEventListener("kova:open-source-inspector", onOtherSource);
+  }, [sourcesOpen, sourcesContextKey, closeSources]);
   const openSources = useCallback(
     (trigger: HTMLElement | null, id: string | null = null) => {
       if (!principalResolved || !message.sources?.length) return;
+      window.dispatchEvent(
+        new CustomEvent("kova:open-source-inspector", { detail: sourcesContextKey }),
+      );
       const session = { key: sourcesContextKey, trigger, openedUrl: window.location.href };
       sourcesReturnFocusRef.current = session;
       setSourcesSession(session);
@@ -629,17 +644,24 @@ function ChatMessageInner({
     );
   };
   const renderResponseSection = (content: string, section: number) => {
-    const parts = streaming ? [] : extractCharts(content);
-    if (!parts.some((part) => part.kind === "chart")) {
+    const parts = extractCharts(content);
+    if (!parts.some((part) => part.kind !== "text")) {
       return renderResponseText(content, section === 0 ? undefined : section);
     }
     return (
       <div key={section} className="space-y-2">
         {parts.map((part, index) =>
           part.kind === "chart" ? (
-            <Suspense key={index} fallback={null}>
+            <Suspense
+              key={index}
+              fallback={<p className="text-sm text-muted-foreground">Preparing chart…</p>}
+            >
               <ChatChart spec={part.spec} />
             </Suspense>
+          ) : part.kind === "chart-unavailable" ? (
+            <p key={index} role="status" className="text-sm text-muted-foreground">
+              {streaming ? "Preparing chart…" : "The chart data could not be rendered."}
+            </p>
           ) : part.value.trim() ? (
             renderResponseText(part.value, section === 0 ? index : `${section}:${index}`)
           ) : null,
@@ -863,14 +885,7 @@ function ChatMessageInner({
           "This response is too large for Library. Open the result and export the complete text instead.",
         );
       const codeRatio = (content.match(/```/g)?.length ?? 0) >= 2;
-      let title: string;
-      if (codeRatio) title = "Saved code response";
-      else if (content.length > 1200) title = "Saved writing draft";
-      else {
-        const firstSentence = content.split(/(?<=[.!?])\s+/)[0] ?? content;
-        const words = firstSentence.replace(/\s+/g, " ").split(" ").slice(0, 10).join(" ");
-        title = words ? words.slice(0, 120) : "Saved chat response";
-      }
+      const title = libraryTitleFromResponse(content);
       const payload = {
         title,
         item_type: (codeRatio ? "code" : "chat_artifact") as "code" | "chat_artifact",
@@ -1329,12 +1344,14 @@ function ChatMessageInner({
       )}
       {sourcesOpen && sourcesSession && message.sources?.length ? (
         <Dialog
+          sourcePreview
           open={sourcesOpen}
           onOpenChange={(open) => {
             if (!open) closeSources();
           }}
         >
           <DialogContent
+            sourcePreview
             id={`message-sources-${message.id}`}
             className="kova-sources-inspector"
             aria-describedby="response-sources-description"
@@ -1403,7 +1420,7 @@ function ChatMessageInner({
                           <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="border-0">
+                      <DropdownMenuContent align="end" className="kova-pages-options border-0">
                         <DropdownMenuItem asChild>
                           <a href="/contact-support">Report issue</a>
                         </DropdownMenuItem>

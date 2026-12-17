@@ -61,6 +61,17 @@ async function settle(page: Page) {
   await expect(page.locator("body")).toBeVisible();
 }
 
+async function settlePublicRoute(page: Page, route: string) {
+  await waitForKovaHydration(page);
+  if (route === "/") {
+    // Hydration readiness can precede the lazy guest landing module.
+    // Do not inspect the homepage startup surface as completed page evidence.
+    await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
+  }
+  await settle(page);
+}
+
 async function typographyReview(page: Page) {
   return page.evaluate(() => {
     const measure = (element: Element) => {
@@ -461,7 +472,7 @@ for (const theme of ["light", "dark"] as const) {
         const states: Awaited<ReturnType<typeof inventory>>[] = [];
         try {
           await page.goto(route);
-          await settle(page);
+          await settlePublicRoute(page, route);
           states.push(await inventory(page, "default"));
           const menu = page.getByRole("button", { name: "Open navigation" });
           if (await menu.isVisible()) {
@@ -621,7 +632,7 @@ for (const theme of ["light", "dark"] as const) {
         const states: Awaited<ReturnType<typeof imageQuality>>[] = [];
         try {
           await page.goto(route);
-          await settle(page);
+          await settlePublicRoute(page, route);
           // Lazy image decoding is forced only for evidence collection, not in production.
           await page.locator("img").evaluateAll((nodes) => {
             for (const node of nodes) (node as HTMLImageElement).loading = "eager";
@@ -2016,7 +2027,7 @@ for (const route of typographyRoutes) {
         const { context, page } = await openPage(browser, theme, width, height);
         try {
           await page.goto(route);
-          await settle(page);
+          await settlePublicRoute(page, route);
           await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
           const report = await typographyReview(page);
           await capture(page, folder, "full-page", true);

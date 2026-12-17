@@ -1,5 +1,11 @@
 .kova-chart {
   container-type: inline-size;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .kova-chart-layout {
@@ -34,41 +40,25 @@
   width: 0.75em;
   height: 0.75em;
   margin-top: 0.3em;
-  border: 1px solid var(--border);
   border-radius: 2px;
 }
 
 @container (min-width: 600px) {
-  .kova-chart-layout:not([data-compact-legend]) {
+  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
     align-items: center;
   }
 
-  .kova-chart-layout:not([data-compact-legend]) .kova-chart-legend {
+  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) .kova-chart-legend {
     display: grid;
     max-height: 16rem;
   }
 }
 
-/* Picture-in-picture: a pinned chart floats above the conversation until returned. */
-.kova-chart[data-pinned] {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(120px + env(safe-area-inset-bottom));
-  z-index: 40;
-  width: min(420px, calc(100vw - 32px));
-  max-height: min(60dvh, 520px);
-  margin: 0;
-  overflow: auto;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
-}
-/* A pinned chart is a smaller window: plots shrink instead of overflowing the footer. */
-.kova-chart[data-pinned] .kova-chart-layout > [role="img"],
-.kova-chart[data-pinned] .kova-chart-extra {
-  height: 200px;
-  max-height: 200px;
-  overflow: hidden;
-}
-.kova-chart[data-pinned] .kova-chart-extra svg {
-  max-height: 200px;
+.kova-chart .recharts-default-tooltip {
+  color: var(--popover-foreground) !important;
+  background: var(--popover) !important;
+  border: 0 !important;
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating);
 }

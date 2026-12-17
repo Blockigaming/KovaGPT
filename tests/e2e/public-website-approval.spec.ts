@@ -155,7 +155,9 @@ test("every information route and footer destination resolves with meaningful co
     ...extras,
   ]);
   for (const path of paths) {
-    const response = await request.get(path);
+    // The shared preview can reset an idle socket under concurrent browser load.
+    // Retry only the read-only transport reset; keep all HTTP/content checks strict.
+    const response = await request.get(path, { maxRetries: 1 });
     const body = await response.text();
     results.push({ path, status: response.status() });
     expect(response.ok(), path).toBe(true);
@@ -173,6 +175,33 @@ test("every information route and footer destination resolves with meaningful co
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await page.screenshot({ path: `${evidence}/${name}-page.png`, fullPage: true });
   }
+});
+
+test("article outline keeps the destination below the sticky header", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/help/files");
+  const section = page.locator("#section-1");
+  const header = page.locator(".kova-public-header");
+  let link = page
+    .getByRole("complementary", { name: "On this page" })
+    .locator('a[href="#section-1"]');
+
+  // Phones hide the side outline and show the folding "On this page" list instead.
+  // Wait until the article has rendered one of the two before choosing.
+  const phoneOutline = page.locator(".public-phone-outline > summary");
+  await expect(link.or(phoneOutline).filter({ visible: true })).toHaveCount(1);
+  if (await phoneOutline.isVisible()) {
+    await phoneOutline.click();
+    link = page.getByRole("navigation", { name: "Page sections" }).locator('a[href="#section-1"]');
+  }
+  await link.press("Enter");
+  await expect(page).toHaveURL(/#section-1$/u);
+  await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(async () => {
+    const destination = await section.boundingBox();
+    const stickyHeader = await header.boundingBox();
+    expect(destination!.y).toBeGreaterThanOrEqual(stickyHeader!.y + stickyHeader!.height);
+  }).toPass({ timeout: 5_000 });
 });
 
 test("email entry uses the existing auth route and does not submit a real account", async ({

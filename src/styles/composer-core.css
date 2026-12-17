@@ -422,3 +422,37 @@
   padding-top: 4px;
   border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
 }
+
+.kova-composer-action .kova-output-menu-icon[data-format="docx"] {
+  color: #4285f4;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="pptx"] {
+  color: #d97706;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="xlsx"] {
+  color: #2c9b65;
+}
+.kova-composer-full-menu {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Plugin search now lives in the composer menu. While typing, position that
+   same menu inside the real keyboard-reduced viewport on phones and tablets. */
+@media (width < 1024px) {
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    position: fixed !important;
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    margin: 0 !important;
+    width: max-content !important;
+    height: max-content !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
+  }
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
+  }
+}

@@ -357,7 +357,8 @@ function HelpPage() {
                   {query.trim() ? "Search results" : (activeCategory ?? "All answers")}
                 </h2>
                 <span className="shrink-0 text-sm text-muted-foreground">
-                  {results.length} {results.length === 1 ? "answer" : "answers"}
+                  {results.length.toLocaleString("en-US")}{" "}
+                  {results.length === 1 ? "answer" : "answers"}
                 </span>
               </div>
               {results.length ? (

@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { recoveryCrudFixture, createdProjectId } from "./recovery-crud-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { coreFixture } from "./core-app-fixture";
+import { owner } from "./actual-app-fixture";
+import {
+  applyWorkSyncPage,
+  createWorkSyncState,
+  workSyncStorageKey,
+} from "../../src/lib/work-sync-state";
 
 async function openProjects(page: Page) {
   await page.goto("/projects");
@@ -142,4 +149,111 @@ test("review-only Library preview, delete cancellation and failed-delete retry",
     "deleteLibraryItem",
     "deleteLibraryItem",
   ]);
+});
+
+test("a missing Work sync chunk keeps rejected Library deletion recoverable", async ({
+  page,
+}, info) => {
+  await coreFixture(page, "dark", "plus", { preserveStorageOnReload: true });
+  const id = "55555555-5555-4555-8555-555555555555";
+  const task = {
+    id,
+    objective: "Recovery Work item",
+    context: "An acknowledged account item must survive a rejected deletion.",
+    steps: [],
+    deliverables: [],
+    status: "planning",
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const state = applyWorkSyncPage(createWorkSyncState(owner, {}), {
+    savedRecords: [
+      {
+        id,
+        kind: "task",
+        title: task.objective,
+        payload: task,
+        revision: 1,
+        syncVersion: 1,
+        deletedAt: null,
+      },
+    ],
+    recentItems: [],
+    nextCursor: 1,
+    currentVersion: 1,
+    hasMore: false,
+  });
+  const key = workSyncStorageKey(owner);
+  await page.addInitScript(
+    ({ key, state }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state));
+    },
+    { key, state },
+  );
+  let writes = 0;
+  let blocked = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/work/") && request.method() !== "GET") {
+      writes += 1;
+    }
+  });
+  await page.route(/\/assets\/WorkSyncStatus-[^/?]+\.js(?:\?|$)/, (route) => {
+    blocked += 1;
+    return route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    });
+  });
+  await page.goto("/library");
+  await waitForKovaHydration(page);
+  const recovery = page.getByRole("alert", { name: "Work sync recovery", exact: true });
+  await expect(recovery).toHaveCount(1);
+  await expect(recovery).toBeVisible();
+  expect(blocked).toBeGreaterThan(0);
+  const item = page.getByRole("button", { name: /^Recovery Work item(?:\s|$)/ });
+  await expect(item).toBeVisible();
+  const before = await page.evaluate((key) => localStorage.getItem(key), key);
+  await page.getByRole("button", { name: "Actions for Recovery Work item", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Delete “Recovery Work item” permanently?", exact: true })
+    .getByRole("button", { name: "Delete permanently", exact: true })
+    .click();
+  await expect(
+    page.getByText("Work item could not be deleted. Retry Work sync and try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(item).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(before);
+  expect(writes).toBe(0);
+  await recovery.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(recovery.getByRole("button", { name: "Trying again…", exact: true })).toBeDisabled();
+  await expect(recovery.getByRole("button", { name: "Try again", exact: true })).toBeEnabled();
+  await expect(recovery).toHaveCount(1);
+  await expect(item).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(before);
+  expect(writes).toBe(0);
+  const newTab = recovery.getByRole("link", { name: "Open Work in a new tab", exact: true });
+  await expect(newTab).toHaveAttribute("href", "/work");
+  await expect(newTab).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(recovery).toContainText("keep this draft tab open when opening a new one");
+  for (const close of await page.getByRole("button", { name: "Close toast", exact: true }).all()) {
+    if (await close.isVisible()) await close.click();
+  }
+  await page.screenshot({
+    path: info.outputPath("work-chunk-recovery.png"),
+    animations: "disabled",
+  });
+  await page.goto("/work");
+  await waitForKovaHydration(page);
+  await expect(
+    page.getByRole("main").getByRole("heading", { name: "Work", exact: true }),
+  ).toBeVisible();
+  await expect(recovery).toHaveCount(1);
+  await expect(recovery).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(before);
+  expect(writes).toBe(0);
 });

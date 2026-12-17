@@ -1,4 +1,4 @@
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -89,6 +89,8 @@ function UnsubscribePage() {
 
   return (
     <main
+      id="main-content"
+      tabIndex={-1}
       className="min-h-[80vh] flex items-center justify-center px-6 py-16"
       data-ui-reference="chatgpt.auth.status"
     >
@@ -150,6 +152,11 @@ function UnsubscribePage() {
             <h1 className="text-xl font-semibold mb-2">Something went wrong</h1>
             <p className="text-sm text-muted-foreground">{status.message}</p>
           </>
+        )}
+        {status.kind !== "ready" && status.kind !== "submitting" && status.kind !== "loading" && (
+          <Link to="/" className="mt-6 inline-block text-sm underline">
+            Back to KovaGPT
+          </Link>
         )}
       </Card>
     </main>

@@ -90,7 +90,11 @@
   max-width: none;
   height: 100dvh;
   max-height: 100dvh;
-  border-radius: var(--kova-radius-panel);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: none;
+  border: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -187,7 +191,11 @@
     min-width: 36px;
     min-height: 44px;
     flex-basis: 36px;
-    padding: 10px;
+    padding: 8px;
+  }
+  .kova-response-action-bar button.kova-message-icon-action > svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -452,17 +460,16 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-@media (max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 1023px) {
   body .kova-sources-inspector[data-kova-dialog-surface] {
-    --kova-pages-top-gap: max(24px, env(safe-area-inset-top));
-    inset: calc(var(--kova-visible-top, 0px) + var(--kova-pages-top-gap)) 0 auto;
+    inset: var(--kova-visible-top, 0px) 0 auto;
     width: 100vw;
-    height: calc(var(--kova-visible-height, 100dvh) - var(--kova-pages-top-gap));
-    max-height: calc(var(--kova-visible-height, 100dvh) - var(--kova-pages-top-gap));
+    height: var(--kova-visible-height, 100dvh);
+    max-height: var(--kova-visible-height, 100dvh);
     border: 0;
-    border-radius: 28px 28px 0 0;
-    padding: 6px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
-      max(16px, env(safe-area-inset-left));
+    border-radius: 32px 32px 0 0;
+    padding: max(6px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     gap: 12px;
   }
   .kova-pages-handle {
@@ -476,7 +483,16 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
     margin: 0 auto;
   }
   .kova-pages-heading {
-    padding: 10px 44px 16px;
+    padding: 8px 44px 8px;
+  }
+  .kova-pages-row {
+    padding-block: 12px;
+  }
+  .kova-pages-article {
+    gap: 5px;
+  }
+  .kova-pages-domain {
+    gap: 6px;
   }
   .kova-pages-metadata,
   .kova-pages-close {
@@ -492,5 +508,59 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
   }
   .kova-pages-row {
     padding-block: 12px;
+  }
+}
+
+/* A desktop inspector is a real flex sibling of the conversation, not an overlay. */
+.kova-sources-preview-dock {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .kova-sources-preview-dock:has(> [data-state="open"]) {
+    display: flex;
+    flex: 0 0 min(420px, 34vw);
+    min-width: 0;
+    height: 100%;
+    background: var(--background);
+    /* A dock boundary belongs to the layout, not the floating dialog surface.
+       Shared overlay styles intentionally remove dialog borders. */
+    border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  body .kova-sources-preview-dock > .kova-sources-inspector[data-source-preview="docked"] {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    translate: none;
+    z-index: auto;
+  }
+}
+
+/* One source action should size to its label, not inherit the general menu
+   minimum. Keep a 44px touch target without the vacant outer padding. */
+body .kova-pages-options[role="menu"] {
+  min-width: 0;
+  width: max-content;
+  padding: 3px;
+  border-radius: 14px;
+}
+body .kova-pages-options [role="menuitem"] {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 11px;
+  white-space: nowrap;
+}
+@media (width < 1024px), (pointer: coarse) {
+  body .kova-pages-options[role="menu"] {
+    border-radius: 999px;
+  }
+  body .kova-pages-options [role="menuitem"] {
+    min-height: 44px;
+    border-radius: 999px;
+    padding-inline: 12px;
   }
 }

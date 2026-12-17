@@ -238,28 +238,22 @@ test("conversation composer keeps drafts and mobile Enter inserts a newline", as
   await page.getByRole("button", { name: "Activity", exact: true }).click();
   const panel = page.locator(".kova-conversation-outputs");
   await expect(panel.getByText("Chat instructions and context", { exact: true })).toHaveCount(0);
-  const panelHeight = await panel.evaluate((node) => node.offsetHeight);
-  const addSource = panel.getByRole("button", { name: "Add source", exact: true });
-  await addSource.click();
-  const sourceMenu = page.locator('[aria-label="Add source options"]');
-  await sourceMenu.getByRole("button", { name: "Connect plugins", exact: true }).click();
-  const plugins = page.locator(".kova-activity-submenu[aria-label='Connect plugins']");
-  await expect(plugins.getByRole("searchbox", { name: "Search plugins" })).toBeVisible();
-  if (compactDesktop) {
-    await expect(sourceMenu).toHaveClass(/kova-activity-floating/);
-    await expect(plugins).toHaveClass(/kova-activity-floating/);
-    expect(await panel.evaluate((node) => node.offsetHeight)).toBe(panelHeight);
-    await page.keyboard.press("Escape");
-    await expect(plugins).toBeHidden();
-    await expect(sourceMenu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sourceMenu).toBeHidden();
-    await expect(panel).toBeVisible();
-  } else {
-    await addSource.click();
-  }
-  await addSource.click();
-  await sourceMenu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Add source", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Create an output", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const attach = dock.getByRole("button", { name: "Attach", exact: true });
+  await attach.click();
+  const menu = page.getByRole("dialog", { name: "Attach files and tools" });
+  await menu.getByRole("button", { name: "Connect plugins", exact: true }).click();
+  const plugins = menu.getByRole("searchbox", { name: "Search plugins" });
+  await expect(plugins).toBeVisible();
+  await plugins.fill("GitHub");
+  await expect(plugins).toHaveValue("GitHub");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await attach.click();
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Add from Library", exact: true });
   await expect(library.getByPlaceholder("Search Library", { exact: true })).toBeVisible();
   await library.getByRole("button", { name: "Library options", exact: true }).click();
@@ -270,12 +264,9 @@ test("conversation composer keeps drafts and mobile Enter inserts a newline", as
   await expect(nameSort).toBeHidden();
   await library.getByRole("button", { name: "Close", exact: true }).click();
   await expect(library).toBeHidden();
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
-  await panel.getByRole("button", { name: "Create an output", exact: true }).first().click();
-  const outputMenu = page.locator('[aria-label="Output types"]');
-  if (compactDesktop) await expect(outputMenu).toHaveClass(/kova-activity-floating/);
-  await expect(outputMenu.getByRole("button", { name: "Create site" })).toHaveCount(0);
-  await outputMenu.getByRole("button", { name: "Create document", exact: true }).click();
+  await attach.click();
+  await expect(menu.getByRole("button", { name: "Create site" })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Create document", exact: true }).click();
   const templates = page.getByRole("region", { name: "document templates" });
   await expect(templates).toBeVisible();
   await expect(templates.locator(".kova-template-card")).toHaveCount(100);
@@ -760,9 +751,22 @@ test("Cloud Browser limit displays a top notification and keeps the sent Wikiped
   await expect(notice).toHaveAttribute("data-y-position", "top");
   const width = page.viewportSize()!.width;
   await expect(notice).toHaveAttribute("data-x-position", width >= 1024 ? "right" : "center");
-  // These viewports have no simulated display cutout. The top notification
-  // must retain the 16px edge offset on phones as well as larger screens.
-  await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  // Desktop retains its corner offset; phone/tablet notices clear the rendered
+  // header by 24px so their expanded close target cannot cover its controls.
+  // The offset uses the 56px header token, so a slimmer rendered header (52px
+  // on the narrowest phones) leaves a little more room, never less.
+  if (width < 1024) {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const headerBottom = headerBox!.y + headerBox!.height;
+    await expect
+      .poll(async () => (await notice.boundingBox())?.y ?? 0)
+      .toBeGreaterThanOrEqual(headerBottom + 24 - 0.5);
+    expect((await notice.boundingBox())!.y).toBeLessThanOrEqual(headerBottom + 28 + 0.5);
+  } else {
+    await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  }
   const noticeBox = await notice.boundingBox();
   expect(noticeBox).not.toBeNull();
   expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);

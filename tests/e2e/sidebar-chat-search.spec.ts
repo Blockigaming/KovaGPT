@@ -82,6 +82,11 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   });
   await page.goto("/");
   await waitForKovaHydration(page);
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEditable();
+  const sidebar = await revealSidebar(page);
+  await sidebar
+    .getByRole("button", { name: "Open chat Composer review chat", exact: true })
+    .click();
   const header = page.locator(".kova-desktop-topbar");
   await expect(header).toHaveCSS("border-bottom-width", "0px");
   await expect
@@ -89,7 +94,6 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
     .toMatch(/^linear-gradient\(/);
   await expect(page.locator(".kova-response-emphasis")).toHaveCSS("color", "rgb(124, 196, 255)");
 
-  const sidebar = await revealSidebar(page);
   const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
   const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
   const title = header.locator(".spec400-chat-title");
@@ -121,13 +125,24 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   await input.fill("How to");
   await expect(suggestions.getByRole("button").first()).toBeVisible();
   await expect(recent).toBeHidden();
-  await input.fill("A deliberately unmatched continuation that is still being typed");
-  await expect(suggestions).toBeVisible();
+  const novel = "Compare these completely unfamiliar approaches";
+  await input.fill(novel);
+  await expect(suggestions.getByRole("button").first()).toBeVisible();
+  await expect(recent).toBeHidden();
+  await expect(input).toHaveValue(novel);
+  await expect(page.getByText("No matching continuation yet.", { exact: true })).toHaveCount(0);
+  await suggestions.getByRole("button").first().click();
+  await expect(input).toHaveValue(new RegExp("^" + novel + " .+"));
   await expect(recent).toBeHidden();
   await input.fill("An unfinished sentence ".repeat(12));
-  await expect(suggestions).toBeVisible();
+  await expect(suggestions).toBeHidden();
   await expect(recent).toBeHidden();
-  await input.fill("");
+  await input.fill("Explain this password");
+  await expect(suggestions).toBeHidden();
+  await expect(recent).toBeHidden();
+  await input.press("ControlOrMeta+a");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("");
   await expect(suggestions).toBeHidden();
   await expect(recent).toBeVisible();
 });

@@ -1,3 +1,5 @@
+import { responseFences } from "./response-fences.mjs";
+
 /**
  * Places a reply's steps between the paragraphs they happened around, like
  *   text · "Used GitHub and Supabase, ran 7 commands, and searched the web" · text
@@ -41,10 +43,11 @@ export function snapToParagraph(text, offset) {
   let cut = text.lastIndexOf("\n\n", offset);
   cut = cut < 0 ? 0 : cut + 2;
   // Keep fenced blocks whole: if the cut falls inside a fence, move before it.
-  const fences = [...text.slice(0, cut).matchAll(/^(```|~~~)/gmu)].length;
-  if (fences % 2 === 1) {
-    const open = text.lastIndexOf("\n```", cut);
-    cut = open < 0 ? 0 : open + 1;
+  for (const fence of responseFences(text, true)) {
+    if (fence.start < cut && cut < fence.end) {
+      cut = fence.start;
+      break;
+    }
   }
   return cut;
 }

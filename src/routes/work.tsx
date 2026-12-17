@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { WorkSessionPanel } from "@/components/WorkSessionPanel";
-import { WorkSyncStatus } from "@/components/WorkSyncStatus";
+import { WorkSyncStatus } from "@/components/SyncRuntimeLoader";
 import { Button } from "@/components/ui/button";
 import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 

@@ -21,13 +21,17 @@ test("attachment menu stays focused on attachments and image creation without in
     "Add photos & files",
     "Add from Library",
     "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
     "Web search",
     "Work in a project",
     "Drawing",
   ];
-  if (page.viewportSize()!.width < 1024) expected.push("Camera", "Photos");
   const rows = menu.locator(".kova-composer-quick-menu > button");
   await expect(rows).toHaveCount(expected.length);
+  await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
+  await expect(rows.last()).toContainText("Explain with a more visual approach");
   for (const [index, label] of expected.entries())
     await expect(rows.nth(index)).toHaveAccessibleName(label);
   expect(writes).toEqual([]);

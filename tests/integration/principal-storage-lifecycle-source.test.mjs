@@ -178,7 +178,7 @@ test("Settings uses the same current-principal registry and truthful copy", () =
   );
   assert.match(
     settingsSource,
-    /Ownerless\s+private\s+data,[\s\S]*?transitional values from older versions,[\s\S]*?Other profiles' scoped data,[\s\S]*?cloud data are preserved/,
+    /Older saved data that isn't tied to any\s+account is removed too,[\s\S]*?Other\s+accounts' data on this browser,[\s\S]*?cloud data stay as they are/,
   );
   assert.match(settingsSource, /Reset this profile's local data/);
   assert.match(settingsSource, /currentAuthUserKeyRef\.current === resetUserKey/);

@@ -31,6 +31,12 @@ test("Settings opens over the current transcript and preserves the draft", async
   await waitForKovaHydration(page);
   const transcript = page.locator("[data-chat-transcript]");
   await expect(transcript).toBeVisible();
+  // Wide screens name the open chat for screen readers; phones use the top bar title.
+  const pageHeading = page.locator("main").getByRole("heading", { level: 1 });
+  await expect(pageHeading).toHaveCount(1);
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await expect(pageHeading).toHaveText("Conversation");
+  else await expect(pageHeading).toHaveAttribute("data-kova-navigation-heading", "");
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.fill("Keep this local draft");
   const url = page.url();
@@ -211,9 +217,7 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
     await expect(activity.getByRole("region", { name, exact: true })).toHaveCount(0);
   }
   for (const name of ["Create an output", "Add source"]) {
-    const action = activity.getByRole("button", { name, exact: true });
-    await expect(action).toBeVisible();
-    await expect(action).toBeEnabled();
+    await expect(activity.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
   await expect(inputs).toContainText("Actual-input.txt");
   const row = inputs.getByRole("button", { name: /Actual-input\.txt/ });

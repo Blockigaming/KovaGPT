@@ -196,10 +196,13 @@ test("actual route and UI bind attribution to prompt assembly, current generatio
   const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
   const route = read("src/routes/api/chat.ts"),
     page = read("src/routes/index.tsx");
-  assert.match(route, /\.select\("id, title, summary, updated_at"\)/);
-  assert.match(route, /id: r\.id/);
+  const summary = read("src/lib/account-memory-summary.server.ts");
+  assert.match(summary, /\.eq\("user_id", auth\.userId\)/);
+  assert.match(summary, /\.eq\("chat_id", ACCOUNT_MEMORY_CHAT_ID\)/);
+  assert.match(summary, /sourceId: row\.id/);
   assert.doesNotMatch(route, /chat-memory-\$/);
-  assert.match(route, /formatMemoryBlock\(selectedMemories\)/);
+  assert.match(route, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
+  assert.match(route, /kind: "chat_memory", id: summary\.sourceId/);
   assert.match(
     route,
     /if \(conversationSummary\) \{\s*memorySourceRefs\.push\(\{\s*kind: "conversation_summary",\s*id: conversationSummary\.source\.id/,
