@@ -245,7 +245,15 @@ const evergreen = (value) =>
 // me?"). It needs no research, no tools and no opening: the answer is short.
 // "How is everything going?" is small talk; "How was everything made?" is not.
 export const ABOUT_ASSISTANT =
-  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s|s| is| was| are) (?:your|it going|(?:life|everything|things)(?: going)?(?: (?:with you|today|lately))?[?!.\s]*$)|how have you been|how do you (?:feel|know)(?! (?:if|when|whether|what|which|how|where|who)\b)|tell me about yourself|can i ask you|who are you|what(?:'s| is) your name|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
+  /^(?:(?:hey|hi|ok(?:ay)?|so)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:how (?:are|were) (?:you|ya)|how(?:'s|s| is| was| are) (?:your|it going|(?:life|everything|things)(?: going)?(?: (?:with you|today|lately))?[?!.\s]*$)|how have you been|how do you (?:feel|know)(?! (?:if|when|whether|what|which|how|where|who)\b)|tell me about yourself|can i ask you|who are you|what(?:'s| is) your name|what(?:'s| is| are) your favou?rites?\b|do you have a favou?rite\b|what are you(?: doing| up to)?[?!.\s]*$|what do you (?:like|do for fun)|are you (?:there|ok(?:ay)?|real|listening|awake|alive|human|a robot|an ai)|can you hear me|do you (?:like|love|hate|remember)|where are you)(?:\b|$)/iu;
+
+// "I'm sad today" or "I had a bad day" tells Kova how the user is. A search
+// cannot help with that, and waiting on one would delay a caring reply.
+const PERSONAL_STATEMENT =
+  /^(?:(?:hey|hi|ok(?:ay)?|so|um+|uh+)[,\s]+)?(?:kova(?:gpt)?[,\s]+)?(?:i'?m|i am|i feel|i felt|i had|i was|i've been|i have been|today was|my day)\b/iu;
+// "Today" alone does not make such a statement a question about the world.
+const WORLD_ASK =
+  /\b(?:news|headlines?|breaking|who won|won|winning|scores?|weather|forecast|election|results|happened|happening|trending|latest)\b/iu;
 
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
@@ -253,6 +261,14 @@ export function voiceShouldResearch(text, preference) {
   if (!shouldAutoResearch(value, preference) || ABOUT_ASSISTANT.test(value)) return false;
   if (isExplicitWebSearchRequest(value)) return true;
   if (evergreen(value)) return false;
+  if (
+    PERSONAL_STATEMENT.test(value) &&
+    !value.includes("?") &&
+    !NOW_TOPIC.test(value) &&
+    !CURRENT_TOPIC.test(value) &&
+    !WORLD_ASK.test(value)
+  )
+    return false;
   // Judge the topic itself: the "happened" of "What happened at…" is not news.
   const settled = SETTLED_TOPIC.test(value);
   const topic = settled ? value.replace(SETTLED_TOPIC, "") : value;

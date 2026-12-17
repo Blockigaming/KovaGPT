@@ -49,8 +49,9 @@ const FITS = Object.freeze({
 
 const GREETING =
   /^(?:hi|hello|hey|yo|sup|thanks|thank you|thx|ok(?:ay)?|cool|nice|great|yes|yeah|yep|no|nope|good (?:morning|afternoon|evening|night)|bye|goodbye|see you|stop|wait|continue|go on|never ?mind|got it|sure|what|huh|sorry)(?:\s+(?:kova(?:gpt)?|there|so much|you))*[!?.,\s]*$/iu;
+// "What's 25 times 4?" or "What's 15 percent of 80?": a number, said at once.
 const ARITHMETIC =
-  /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
+  /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over|(?:%|percent) of)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
 // "What time is it in Tokyo?" is a short fact the model answers itself:
 // "So, basically," cannot open it.
 const CLOCK_ELSEWHERE =

@@ -1129,3 +1129,31 @@ test("pass 15: the time or date somewhere else is answered directly, with no ope
   for (const q of ["What time is it in Tokyo?", "What's the date in London right now?"])
     assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
 });
+
+test("pass 15: telling Kova how you feel today does not wait on a web search", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "I'm sad today",
+    "I'm tired today",
+    "I had a bad day today",
+    "I'm so happy right now",
+  ])
+    assert.equal(voiceShouldResearch(q), false, q);
+  for (const q of [
+    "I'm going to Boston tomorrow, what's the weather?",
+    "I'm wondering who won the game last night",
+    "I'm curious about the latest news today",
+  ])
+    assert.equal(voiceShouldResearch(q), true, q);
+});
+
+test("pass 15: a percentage or Kova's own favorite is answered directly, with no opening", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "What's 15 percent of 80?",
+    "What is 20% of 50?",
+    "What's your favorite color?",
+    "Do you have a favorite movie?",
+  ])
+    assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
+});
