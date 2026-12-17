@@ -61,7 +61,7 @@ export function createVoiceLatencyTracker({
     if (turn?.kind) entry.kind = turn.kind;
     // A turn's question type can be learned after its first measurement
     // (the endpoint); label() fills it in on every record of the turn.
-    turn?.entries?.push(entry);
+    turn?.entries.push(entry);
     records.push(entry);
     if (records.length > maxRecords) records.shift();
   };
@@ -103,7 +103,7 @@ export function createVoiceLatencyTracker({
     },
     /** A pipeline stage was reached for the current turn (recorded once). */
     stage(name) {
-      if (!turn || !turn.stages || turn.stages.has(name) || !METRICS.includes(name)) return;
+      if (!turn || turn.stages.has(name) || !METRICS.includes(name)) return;
       turn.stages.add(name);
       record(name, now() - turn.start);
     },
@@ -122,7 +122,15 @@ export function createVoiceLatencyTracker({
     },
     interruptRequested(at = now()) {
       if (turn) turn.interruptAt = at;
-      else turn = { start: at, feedback: true, substantive: true, interruptAt: at };
+      else
+        turn = {
+          start: at,
+          feedback: true,
+          substantive: true,
+          interruptAt: at,
+          stages: new Set(),
+          entries: [],
+        };
     },
     interruptSilenced() {
       if (!turn || turn.interruptAt === null) return;

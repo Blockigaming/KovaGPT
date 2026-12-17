@@ -1003,3 +1003,20 @@ test("pass 11: a two-word request for an explanation opens with a recorded start
   for (const question of ["why?", "and then?", "Thanks Kova"])
     assert.equal(planVoiceOpening(question).kind, "direct", question);
 });
+
+test("pass 11: a talk-over before any turn still lets that turn be labeled and timed", async () => {
+  const { createVoiceLatencyTracker } = await import("../../src/lib/voice/voice-latency.mjs");
+  let clock = 0;
+  const tracker = createVoiceLatencyTracker({ now: () => clock });
+  tracker.interruptRequested();
+  assert.doesNotThrow(() => tracker.label("direct"));
+  clock = 5;
+  tracker.stage("firstSegment");
+  tracker.interruptSilenced();
+  const records = tracker.records();
+  assert.deepEqual(
+    records.map((record) => Object.keys(record).find((key) => key !== "kind")),
+    ["firstSegment", "interrupt"],
+  );
+  assert.ok(records.every((record) => record.kind === "direct"));
+});

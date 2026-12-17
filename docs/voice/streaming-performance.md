@@ -11,7 +11,8 @@ the existing `live-reply` path are unchanged and remain the fallback.
    the text so the TTS model can pause and intone; markdown and code are not spoken) and emits a
    `voice_segment` SSE event for each, signed with an HMAC receipt.
 3. The browser (`streaming-playback.mjs`) POSTs each segment to `/api/speech` (`mode: "live-segment"`),
-   up to three in parallel, and appends the returned MP3 bytes, in order, to one gapless audio sink.
+   up to three in parallel, and appends the returned audio, in order, to one gapless Web Audio
+   timeline (24 kHz PCM for live segments; the MP3 `MediaSource` sink only where Web Audio is missing).
 4. When the reply is saved, the existing whole-reply receipt flow completes unchanged. If nothing was
    spoken (no speakable text, or streaming failed before audio), the old `live-reply` path plays instead.
 
@@ -60,11 +61,11 @@ Source attribution such as “According to [source]” is generated within the s
 the evidence available to the model, not spliced into it. When a prerecorded clip actually begins
 playing, its exact text is recorded in the Voice session transcript and the corresponding saved
 assistant message's display metadata. The original answer remains unchanged for receipt verification,
-read-aloud authorization and future model context. Missing or unplayed clips are not transcribed. Clips rotate within
+read-aloud authorization and future model context. Missing or unplayed clips are not transcribed. Clips are chosen within
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
-loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. If the inventory download is lost to the network or the server briefly fails, it is asked for again on a later turn; a voice with no inventory of its own falls back once to the shared one. The full bank requires 750 recordings for Free, 2250 for Plus, and 150 per Pro voice (100 delay clips and 50 exact response openings). See the [recording-bank operator sequence](recording-bank.md).
+tries at most two fresh alternatives and then the original same-voice clip, preventing a burst of
+requests when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. If the inventory download is lost to the network or the server briefly fails, it is asked for again on a later turn; a voice with no inventory of its own falls back once to the shared one. The full bank requires 750 recordings for Free, 2250 for Plus, and 150 per Pro voice (100 delay clips and 50 exact response openings). See the [recording-bank operator sequence](recording-bank.md).
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.
@@ -127,8 +128,9 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
 
 ## Known limits
 
-- iOS Safari has no MP3 `MediaSource`, so it uses a Web Audio segment sink (`webaudio-sink.mjs`): the
-  AudioContext is unlocked inside the mic/voice tap. Signed live segments negotiate raw 24 kHz PCM and
+- Live Voice plays through a Web Audio segment sink (`webaudio-sink.mjs`) in every browser that has
+  Web Audio, which also covers iOS Safari (no MP3 `MediaSource`): the AudioContext is unlocked inside
+  the mic/voice tap. Signed live segments negotiate raw 24 kHz PCM and
   schedule an initial 40 ms block followed by 80 ms blocks without waiting for compressed segment completion. Cached acknowledgments
   and older MP3 responses remain supported in the same ordered queue. The per-instance speech handler
   is reused so signed segments share reply admission instead of recharging quota. No production
