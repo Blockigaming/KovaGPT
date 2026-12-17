@@ -1533,16 +1533,6 @@ function KovaGPT() {
     !active?.temporary &&
     !hasPendingChatAttachments(attachments),
   );
-  useEffect(() => {
-    if (composerVoiceMode !== "voice") return;
-    // Load the code the first spoken turn runs while the microphone starts, so
-    // that turn does not wait on several downloads in a row after it is spoken.
-    void import("@/lib/chat-summary-snapshot.mjs")
-      .then((transport) => transport.preloadChatRequest({ voice: true }))
-      .catch(() => undefined);
-    void import("@/lib/composer-voice-turn").catch(() => undefined);
-  }, [composerVoiceMode]);
-
   const changeComposerVoiceMode = (next: "dictate" | "voice" | null) => {
     if (next === null) {
       const closing = composerVoiceSessionRef.current;

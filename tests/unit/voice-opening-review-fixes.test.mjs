@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createStreamingVoicePlayback } from "../../src/lib/voice/streaming-playback.mjs";
-import { continueOpening, createOpeningLearner } from "../../src/lib/voice/opening-plan.mjs";
+import {
+  continueOpening,
+  createOpeningLearner,
+  primeServerVoices,
+} from "../../src/lib/voice/opening-plan.mjs";
 import { matchResponseStarter } from "../../src/lib/voice/response-starters.mjs";
 import { voiceNeedsConnectorTools, voiceShouldResearch } from "../../src/lib/voice/fast-path.mjs";
 
@@ -1483,10 +1487,17 @@ test("pass 17: an opening's scope is the model, so a new chat does not wait for 
 });
 
 test("pass 17: opening Voice loads what the first spoken turn needs before it is spoken", async () => {
-  const index = readFileSync("src/routes/index.tsx", "utf8");
+  // Pass 19: the preload lives in the composer, outside the first page's size limit.
+  const composer = readFileSync("src/components/ChatInput.tsx", "utf8");
   assert.match(
-    index,
-    /if \(composerVoiceMode !== "voice"\) return;[\s\S]{0,400}import\("@\/lib\/chat-summary-snapshot\.mjs"\)\s*\.then\(\(transport\) => transport\.preloadChatRequest\(\{ voice: true \}\)\)[\s\S]{0,200}import\("@\/lib\/composer-voice-turn"\)/u,
+    composer,
+    /if \(voiceMode !== "voice"\) return;[\s\S]{0,400}import\("@\/lib\/composer-voice-turn"\)\s*\.then\(\(turn\) => turn\.preloadVoiceTurn\(\)\)/u,
+  );
+  // The turn module loads the chat request's own pieces.
+  const turn = readFileSync("src/lib/composer-voice-turn.ts", "utf8");
+  assert.match(
+    turn,
+    /export function preloadVoiceTurn\(\) \{\s*return import\("\.\/chat-summary-snapshot\.mjs"\)\.then\(\s*\(transport\) => transport\.preloadChatRequest\(\{ voice: true \}\),/u,
   );
   const { preloadChatRequest } = await import("../../src/lib/chat-summary-snapshot.mjs");
   assert.equal(typeof preloadChatRequest, "function");
@@ -1568,4 +1579,40 @@ test("pass 19: the server judges a question with curly apostrophes the way the b
     assert.equal(voiceNeedsConnectorTools(q), voiceNeedsConnectorTools(straight), q);
   }
   assert.equal(voiceShouldResearch("I’m sad today"), false);
+});
+
+test("pass 19: the voice settings name the server's live voice, so a new device's first explanation does not wait for the audio reply", () => {
+  const storage = new Map();
+  const learner = createOpeningLearner({
+    storage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+    now: () => 1_000_000,
+  });
+  const clip = { modelId: "eleven_flash_v2_5", voiceFingerprint: FP };
+  assert.equal(learner.commitAt(400, { voiceId: "default", clip }), "segment");
+  // Anything malformed is ignored and changes nothing.
+  for (const bad of [
+    undefined,
+    null,
+    "x",
+    { modelId: 1, voices: [{ id: "default", fingerprint: FP }] },
+    { modelId: "eleven_flash_v2_5", voices: "default" },
+    { modelId: "eleven_flash_v2_5", voices: [{ id: "default", fingerprint: "nope" }] },
+    { modelId: "eleven_flash_v2_5", voices: [{ id: "../x", fingerprint: FP }] },
+  ])
+    primeServerVoices(learner, bad);
+  assert.equal(learner.commitAt(400, { voiceId: "default", clip }), "segment");
+  primeServerVoices(learner, {
+    modelId: "eleven_flash_v2_5",
+    voices: [
+      { id: "other", fingerprint: "d".repeat(64) },
+      { id: "default", fingerprint: FP },
+    ],
+  });
+  assert.equal(learner.commitAt(400, { voiceId: "default", clip }), "stream");
+  // A recording made with another model or voice still waits for the server.
+  assert.equal(
+    learner.commitAt(400, { voiceId: "default", clip: { ...clip, modelId: "eleven_v4_turbo" } }),
+    "segment",
+  );
+  assert.equal(learner.commitAt(400, { voiceId: "other", clip }), "segment");
 });

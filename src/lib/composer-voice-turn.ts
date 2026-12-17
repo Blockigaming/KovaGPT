@@ -49,6 +49,14 @@ type SavedVoiceTurnOptions = {
   timeoutMs?: number;
 };
 
+/** Loads what the first spoken turn runs, while the microphone starts. */
+export function preloadVoiceTurn() {
+  return import("./chat-summary-snapshot.mjs").then(
+    (transport) => transport.preloadChatRequest({ voice: true }),
+    () => undefined,
+  );
+}
+
 export async function finishComposerVoiceTurn(
   realtime: boolean | undefined,
   historyEvent: string,

@@ -434,6 +434,15 @@ export function ChatInput({
   };
   const uploadBatchRef = useRef(false);
   useEffect(() => {
+    if (voiceMode !== "voice") return;
+    // Load the code the first spoken turn runs while the microphone starts, so
+    // that turn does not wait on several downloads in a row after it is spoken.
+    // This lives here, not on the home page, to keep the first page small.
+    void import("@/lib/composer-voice-turn")
+      .then((turn) => turn.preloadVoiceTurn())
+      .catch(() => undefined);
+  }, [voiceMode]);
+  useEffect(() => {
     setPasteOffer(null);
     setCollapsedLinks([]);
   }, [attachmentAutoSave.scope, attachmentContext]);
