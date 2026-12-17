@@ -21,6 +21,9 @@ const ids = (...numbers) => numbers.map((n) => "starter-" + String(n).padStart(2
 // Attribution openings ("According to") are never prerecorded: a source must be real.
 const FITS = Object.freeze({
   why: ids(18, 37, 1, 3, 4),
+  // "Why does my stomach hurt?" may have many causes Kova cannot know, so no
+  // opening that promises one definite reason ("The reason is").
+  whyPersonal: ids(1, 3, 4),
   // "How does a refrigerator work?": a process.
   howWorks: ids(16, 15, 1, 2, 5, 4),
   // "How did the war start?", "How is paper made?": an account, not a mechanism.
@@ -82,7 +85,8 @@ function shape(q) {
       "",
     );
   if (/\b(?:example|examples|for instance)\b/u.test(s)) return "example";
-  if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s)) return "why";
+  if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s))
+    return /\b(?:my|mine|i|i'm|me)\b/u.test(s) ? "whyPersonal" : "why";
   if (/\b(?:difference between|differ|compared? (?:to|with)|vs\.?|versus|better than)\b/u.test(s))
     return "compare";
   // "How do you say hello in Spanish?" or "How do you think it began?" is not

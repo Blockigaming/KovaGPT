@@ -1157,3 +1157,22 @@ test("pass 15: a percentage or Kova's own favorite is answered directly, with no
   ])
     assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
 });
+
+test("pass 15: a why-question about the user's own situation never promises one definite reason", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "Why does my stomach hurt?",
+    "Why is my phone so slow?",
+    "Why do I feel tired?",
+  ]) {
+    const texts = planVoiceOpening(q).starters.map((entry) => entry.text);
+    assert.ok(texts.length, q);
+    for (const definite of ["Here's why:", "The reason is"])
+      assert.ok(!texts.includes(definite), `${q} -> ${texts.join(" | ")}`);
+  }
+  assert.ok(
+    planVoiceOpening("Why is the sky blue?")
+      .starters.map((entry) => entry.text)
+      .includes("Here's why:"),
+  );
+});
