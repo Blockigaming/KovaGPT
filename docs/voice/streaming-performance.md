@@ -176,7 +176,8 @@ Server side (`/api/chat`, voice turns only):
 ### Recorded openings joined to the live answer
 
 For a `starter` turn the browser picks one of the 50 recorded openings for the voice (only ones whose
-verified recording is in the manifest), avoiding the last 15 heard (when every fitting one was heard
+verified recording is in the manifest and whose file has not failed to load or match on this page; a
+download lost to the network is tried again next turn), avoiding the last 15 heard (when every fitting one was heard
 that recently, only the last three are avoided), and sends its id as
 `X-Kova-Voice-Opening`. The chat route honors it only for a reply that is relayed as signed voice
 segments: it emits the opening as the first answer text, tells the model the reply already began with
