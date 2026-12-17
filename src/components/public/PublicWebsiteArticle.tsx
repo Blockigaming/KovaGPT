@@ -5,6 +5,7 @@ import { CreateImagesShowcase } from "./CreateImagesShowcase";
 import { FilesShowcase } from "./FilesShowcase";
 import { ProjectsShowcase } from "./ProjectsShowcase";
 import { LibraryShowcase } from "./LibraryShowcase";
+import { PersonalizationShowcase } from "./PersonalizationShowcase";
 import { MemoryShowcase } from "./MemoryShowcase";
 import { PublicTryKova } from "./PublicTryKova";
 import { Link } from "@tanstack/react-router";
@@ -25,6 +26,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
   if (item.path === "/features/files") return <FilesShowcase />;
   if (item.path === "/features/projects") return <ProjectsShowcase />;
   if (item.path === "/features/library") return <LibraryShowcase />;
+  if (item.path === "/features/personalization") return <PersonalizationShowcase />;
   if (item.path === "/features/memory") return <MemoryShowcase />;
   if (item.path === "/legal") return <LegalDirectory item={item} />;
   if (item.path === "/features") return <FeaturesDirectory item={item} />;

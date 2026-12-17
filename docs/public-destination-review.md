@@ -181,9 +181,15 @@ Destination pages are separate future review items, not a requirement to finish 
 
 ### Page 032 — Memory
 
-- [ ] `/features/memory` — independent marketing design approval pending.
+- [ ] `/features/memory` — source design accepted; refreshed typography and destination review remain pending.
 - [ ] `/memory` — three Manage/Review Memory actions; verify actual signed-in controls, authorization, retention and deletion independently.
 - [ ] `/help` — Get help; separately verify new handoff.
 - [ ] `/privacy` — Read the Privacy Policy; separately verify new handoff.
 
 The sample modes do not change real memory or establish production privacy behavior.
+
+### Page 033 — Personalization
+
+- [ ] `/features/personalization` — source design and all illustrative response states pending approval.
+- [ ] `/settings/general` — both Settings handoffs; independently verify signed-in preferences.
+- [ ] `/help`, `/features/memory`, `/features/projects` — independently verify new handoffs.
