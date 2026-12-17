@@ -415,8 +415,8 @@ function ImagesPage() {
                 <div className="rounded-xl border border-dashed border-border p-8 text-center sm:p-10">
                   <ImageIcon className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
                   <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
-                    Sign in to view your image history in this browser. Save images to Library
-                    to use them on other devices.
+                    Sign in to view your image history in this browser. Save images to Library to
+                    use them on other devices.
                   </p>
                   <SignInButton mode="modal">
                     <Button className="mt-5">Sign in</Button>
@@ -427,9 +427,7 @@ function ImagesPage() {
                   <div className="mx-auto w-10 h-10 rounded-lg bg-foreground/5 flex items-center justify-center mb-3">
                     <ImageIcon className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    No previous images in this browser.
-                  </p>
+                  <p className="text-sm text-muted-foreground">No previous images in this browser.</p>
                 </div>
               ) : (
                 <div className="kova-image-history-grid" data-ui-reference="chatgpt.images.history">
