@@ -1074,3 +1074,80 @@ test("a direct answer never gets a waiting clip, even when it is slow", async ()
   assert.deepEqual(writes, []);
   playback.stop();
 });
+
+test("pass 13: a late opening check from an interrupted turn cannot cancel the next turn's opening", async () => {
+  const timers = [];
+  const requests = [];
+  const clip = {
+    bytes: new Uint8Array([9, 9]),
+    modelId: "eleven_flash_v2_5",
+    voiceFingerprint: "c".repeat(64),
+    durationMs: 700,
+  };
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    // No recorded opening can be found again by the answer's words alone.
+    ackCache: { get: async () => null },
+    setTimer: (fn, ms) => {
+      timers.push({ fn, ms });
+      return timers.length;
+    },
+    clearTimer: () => {},
+    createSink: (events) => ({
+      async writeStarter() {
+        events.onPlaying();
+      },
+      async writePcm() {},
+      async write() {},
+      async segmentEnd() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new ReadableStream({ start() {} }), {
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      });
+    },
+  });
+  const waitFor = async (check) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 2));
+  };
+  // Turn one: its opening recording is still loading when the first sentence arrives.
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-01", text: "So, basically," },
+      clip: new Promise(() => {}),
+      commitAt: "segment",
+    },
+  });
+  playback.segment(seg(0, "So, basically, it is a long story."));
+  await waitFor(() => timers.some((t) => t.ms === 180));
+  const lateCheck = timers.find((t) => t.ms === 180);
+  // The user talks over Kova and asks something new.
+  playback.interrupt();
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-03", text: "In short," },
+      clip: Promise.resolve(clip),
+      commitAt: "segment",
+    },
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  // Turn one's wait for its recording ends only now.
+  lateCheck.fn();
+  await new Promise((r) => setTimeout(r, 5));
+  playback.segment(seg(0, "In short, it was the start of the war."));
+  await waitFor(() => requests.length > 0);
+  assert.equal(
+    requests.at(-1).headers["X-Kova-Voice-Starter"],
+    "starter-03:eleven_flash_v2_5:" + "c".repeat(64),
+    "the new turn still uses its own opening",
+  );
+  playback.stop();
+});

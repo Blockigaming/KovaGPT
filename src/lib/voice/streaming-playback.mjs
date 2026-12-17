@@ -420,10 +420,13 @@ export function createStreamingVoicePlayback({
                   timerId = setTimer(() => resolve(null), 180);
                 }),
               ]));
-            if (clip && live && controller === epoch && (opening.committed || !wroteAnything)) {
+            // A later turn may have started while the recording loaded: only
+            // this turn's own opening may be used or forgotten here.
+            const sameTurn = controller === epoch && Boolean(opening);
+            if (sameTurn && live && clip && (opening.committed || !wroteAnything)) {
               opening.ready = clip;
               item.starter = { entry: opening.entry, clip };
-            } else if (!opening.committed) opening = null;
+            } else if (sameTurn && !opening.committed) opening = null;
           } finally {
             clearTimer(timerId);
           }
