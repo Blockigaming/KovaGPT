@@ -19,3 +19,8 @@ export function createWebAudioSegmentSink(options: {
   end(): Promise<void>;
   dispose(): void;
 };
+export function joinVoiceOpening(
+  context: BaseAudioContext,
+  head: AudioBuffer,
+  tail: AudioBuffer,
+): AudioBuffer;

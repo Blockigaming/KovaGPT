@@ -111,14 +111,13 @@ jobs:
             --load="module-always-sink"
           echo "PULSE_SERVER=unix:/tmp/kova-pulse.sock" >> "$GITHUB_ENV"
           PULSE_SERVER=unix:/tmp/kova-pulse.sock pactl info | grep -i "default sink"
-      - name: Run Live Voice end to end on phones, tablet and desktop in both themes
+      - name: Run Live Voice end to end at every audited size in both themes
+        # Every size this engine has: small, regular and short phones, landscape,
+        # tablets, laptop, wide and short desktop.
         env:
           KOVA_INTERFACE_AUDIT_SCOPE: voice
         run: >-
           npx --no-install playwright test --config=playwright.interface-fit.config.ts
-          --project="${{ matrix.browser }}-320" --project="${{ matrix.browser }}-390"
-          --project="${{ matrix.browser }}-landscape" --project="${{ matrix.browser }}-768"
-          --project="${{ matrix.browser }}-1440"
           --output="test-results/interface-fit/voice-${{ matrix.browser }}"
       - name: Verify the exact mobile specification viewport matrix
         if: matrix.browser == 'chromium'
