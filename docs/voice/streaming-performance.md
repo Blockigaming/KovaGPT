@@ -174,7 +174,8 @@ Server side (`/api/chat`, voice turns only):
   does an election work?") answer at once even though "live", "weather", "stock" or "election"
   would research in a question about today; they still research when they name a time ("today",
   "this week", "now"), a current topic or product, or ask how something stands now ("How is the
-  weather?", "Why is the stock market down?"). A battle of the past is history too ("Who won the Battle of Saratoga?").
+  weather?", "Why is the stock market down?", "Why do stocks keep falling?", "Why does gas cost so
+  much these days?"). A battle of the past is history too ("Who won the Battle of Saratoga?").
   The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
