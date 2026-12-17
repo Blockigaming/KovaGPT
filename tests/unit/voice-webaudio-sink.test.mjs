@@ -375,3 +375,34 @@ test("pass 7: a continuation silent past the hold window reports that silence as
   // The listener hears at least the 300 ms of silence that could not be held back.
   assert.ok(joins[0] >= 300, `gap ${joins[0]}`);
 });
+
+test("pass 19: a short continuation that is only silence counts that silence in the join gap", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { sources } = installAudio();
+  const rate = 24000;
+  const opening = new Float32Array(rate);
+  opening.fill(0.2, 0, rate * 0.6);
+  globalThis.AudioContext.prototype.decodeAudioData = function (bytes, ok) {
+    ok({
+      sampleRate: rate,
+      numberOfChannels: 1,
+      length: opening.length,
+      duration: 1,
+      getChannelData: () => opening,
+    });
+  };
+  const joins = [];
+  const { options } = events();
+  const sink = createWebAudioSegmentSink({ ...options, onJoin: (gap) => joins.push(gap) });
+  await sink.writeStarter(new Uint8Array([1, 2, 3]));
+  await settle();
+  // The rest of the sentence is 200 ms of silence and nothing else (a lone
+  // full stop), so the hold window never sees speech before the sentence ends.
+  await sink.writePcm(new Uint8Array(9600));
+  await sink.segmentEnd();
+  await settle();
+  assert.ok(sources.length > 1, "the silence still plays in order");
+  assert.equal(joins.length, 1);
+  // The listener hears those 200 ms between the opening and the next words.
+  assert.ok(joins[0] >= 190, `gap ${joins[0]}`);
+});

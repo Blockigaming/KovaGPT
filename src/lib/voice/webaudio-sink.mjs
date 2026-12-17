@@ -303,9 +303,12 @@ export function createWebAudioSegmentSink({
     async segmentEnd() {
       signal.throwIfAborted();
       if (leadTrim && leadBuffered.byteLength) {
+        // Held bytes never reached speech (takeLead releases at the first
+        // word), so all of it is silence heard as part of the join.
         const rest = leadBuffered;
         leadTrim = false;
         leadBuffered = new Uint8Array(0);
+        leadSilenceMs = Math.round(rest.byteLength / 48);
         await this.writePcm(rest);
       }
       if (pcmTail.byteLength) {
