@@ -1,4 +1,5 @@
 import { useId } from "react";
+import "./public-faq.css";
 
 export type PublicFaqItem = Readonly<{ q: string; a: string }>;
 
@@ -24,7 +25,7 @@ export function PublicFaq({
       <div className="divide-y divide-border border-y border-border">
         {items.map((item) => (
           <details key={item.q} className="group min-w-0 py-3">
-            <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-2 font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-2 font-medium text-foreground public-faq-summary outline-none">
               <span className="min-w-0">{item.q}</span>
               <span
                 aria-hidden="true"

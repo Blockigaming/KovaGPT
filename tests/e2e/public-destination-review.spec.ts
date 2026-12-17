@@ -1824,9 +1824,15 @@ for (const theme of ["light", "dark"] as const) {
         for (let index = 0; index < (await summaries.count()); index++) {
           const summary = summaries.nth(index);
           await summary.click();
+          await expect(summary).toHaveCSS("box-shadow", "none");
           await expect(summary.locator("..")).toHaveAttribute("open", "");
           await capture(page, folder, `faq-${index + 1}-open`, true);
           states.push(await inventory(page, `faq-${index + 1}-open`));
+          await summary.press("Tab");
+          await page.keyboard.press("Shift+Tab");
+          await expect(summary).toBeFocused();
+          await expect(summary).toHaveCSS("outline-width", "1px");
+          await expect(summary).toHaveCSS("box-shadow", "none");
           await summary.press("Enter");
           await expect(summary.locator("..")).not.toHaveAttribute("open", "");
           await capture(page, folder, `faq-${index + 1}-closed`, true);
