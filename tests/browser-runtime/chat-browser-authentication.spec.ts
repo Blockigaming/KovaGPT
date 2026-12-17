@@ -1028,7 +1028,7 @@ test("an approved embedded identity frame authenticates without granting its ori
   }
 });
 
-test("a Turnstile-style challenge waits for approval and preserves the owner's manual interaction", async ({
+test("a Turnstile-style challenge waits for owner approval and allows a safe handback after completion", async ({
   browser,
   browserName,
 }) => {
@@ -1051,11 +1051,17 @@ test("a Turnstile-style challenge waits for approval and preserves the owner's m
         return response(
           `<button onclick='parent.postMessage("fixture-token", "${origin}")'>Verify</button>`,
         );
+      if (request.url === origin + "/account")
+        return response(`<main><h1>Account overview</h1><p>Verified account content</p>
+          <input type="hidden" value="fixture-token"><p hidden>private fixture state</p></main>`);
       return response(`<p id="status">Waiting</p><button>Open verification</button>
+      <a href="/account" hidden>Continue to account</a>
       <script>
         window.addEventListener("message", event => {
-          if (event.origin === "${challengeOrigin}" && event.data === "fixture-token")
+          if (event.origin === "${challengeOrigin}" && event.data === "fixture-token") {
             document.getElementById("status").textContent = "Verified";
+            document.querySelector("a").hidden = false;
+          }
         });
       </script><script src="${loader}"></script>`);
     },
@@ -1081,6 +1087,35 @@ test("a Turnstile-style challenge waits for approval and preserves the owner's m
     await expect(current.page.locator("#status")).toHaveText("Waiting");
     await frame.getByRole("button", { name: "Verify" }).click();
     await expect(current.page.locator("#status")).toHaveText("Verified");
+    // A challenge document is never shared, even after the owner completes it.
+    expect(current.page.frames()).toHaveLength(2);
+    await current.page.getByRole("link", { name: "Continue to account" }).click();
+    await expect(current.page).toHaveURL(origin + "/account");
+    expect(current.page.frames()).toHaveLength(1);
+    expect(current.state.identity.pending).toBeUndefined();
+    const chatId = randomUUID();
+    current.state.busy = false;
+    expect(
+      canResumeBrowserPage({
+        actualChatId: chatId,
+        chatId,
+        origin,
+        pageUrl: current.page.url(),
+        takeover: current.state.takeover,
+        busy: current.state.busy,
+        sleeping: false,
+        privateInputPending: Boolean(current.state.privateInputPending),
+      }),
+    ).toBe(true);
+    expect(await current.page.locator(privateBrowserInput).filter({ visible: true }).count()).toBe(
+      0,
+    );
+    current.abort();
+    await setChatBrowserScripts(current.page, false);
+    current.state.takeover = false;
+    const evidence = await current.page.locator("body").evaluate(visibleBrowserPageText);
+    expect(evidence).toContain("Verified account content");
+    expect(evidence).not.toMatch(/fixture-token|private fixture state/);
   } finally {
     await current.context.close();
   }
