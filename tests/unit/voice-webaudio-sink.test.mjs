@@ -74,13 +74,19 @@ const events = () => {
 };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
-test("iPhone-style browsers (no MP3 MediaSource) use the Web Audio path", async () => {
-  const { supportsStreamingMp3 } = await load();
+test("Web Audio is used wherever the browser has it, including iPhones with no MP3 MediaSource", async () => {
+  const { supportsStreamingMp3, supportsWebAudio } = await load();
   delete globalThis.MediaSource;
+  installAudio();
+  assert.equal(supportsWebAudio(), true);
   assert.equal(supportsStreamingMp3(), false);
   globalThis.MediaSource = { isTypeSupported: (t) => t === "audio/mpeg" };
   assert.equal(supportsStreamingMp3(), true);
   delete globalThis.MediaSource;
+  const saved = globalThis.AudioContext;
+  delete globalThis.AudioContext;
+  assert.equal(supportsWebAudio(), false, "a browser with no Web Audio uses the fallback");
+  globalThis.AudioContext = saved;
 });
 
 test("segments are decoded as they complete, scheduled gaplessly in order, and playback starts at the first", async () => {
@@ -111,7 +117,7 @@ test("segments are decoded as they complete, scheduled gaplessly in order, and p
 });
 
 test("ended fires only after the last scheduled segment finishes", async () => {
-  const { createWebAudioSegmentSink, primeVoiceAudio } = await load();
+  const { createWebAudioSegmentSink } = await load();
   const { sources } = installAudio();
   const { e, options } = events();
   const sink = createWebAudioSegmentSink(options);
@@ -128,7 +134,7 @@ test("ended fires only after the last scheduled segment finishes", async () => {
 });
 
 test("dispose stops every scheduled source immediately and never reports ended", async () => {
-  const { createWebAudioSegmentSink, primeVoiceAudio } = await load();
+  const { createWebAudioSegmentSink } = await load();
   const { log, sources } = installAudio();
   const { e, options } = events();
   const sink = createWebAudioSegmentSink(options);
@@ -144,7 +150,7 @@ test("dispose stops every scheduled source immediately and never reports ended",
 });
 
 test("a decode failure is reported once as a playback error", async () => {
-  const { createWebAudioSegmentSink, primeVoiceAudio } = await load();
+  const { createWebAudioSegmentSink } = await load();
   installAudio({ decodeFails: true });
   const { e, options } = events();
   const sink = createWebAudioSegmentSink(options);

@@ -231,26 +231,39 @@ test("inventory CLI reports exclusions without publishing personal identities", 
 
 test("missing, ambiguous or unverified named account voices block catalog sync", async () => {
   const duplicate = { voice_id: "other-roger", name: "Rodger", category: "premade" };
-  for (const inventory of [
-    [extra],
-    voices.filter((voice) => voice.voice_id !== "fixture-alice"),
-    [...voices, duplicate],
-    voices.map((voice) =>
-      voice.voice_id === "fixture-charlie" ? { ...voice, category: "cloned" } : voice,
-    ),
+  for (const [inventory, reason] of [
+    [[extra], /Reviewed voice missing from account: jessica/u],
+    [
+      voices.filter((voice) => voice.voice_id !== "fixture-alice"),
+      /Missing or ambiguous named account voice: alice/u,
+    ],
+    [[...voices, duplicate], /Missing or ambiguous named account voice: roger/u],
+    [
+      voices.map((voice) =>
+        voice.voice_id === "fixture-charlie" ? { ...voice, category: "cloned" } : voice,
+      ),
+      /Missing or ambiguous named account voice: charlie/u,
+    ],
   ]) {
     await assert.rejects(
       syncAccountVoiceCatalog(env, async () =>
         Response.json({ voices: inventory, has_more: false }),
       ),
+      reason,
     );
   }
 });
 
 test("repeated pagination tokens and provider failures block catalog sync", async () => {
-  for (const response of [
-    () => Response.json({ voices, has_more: true, next_page_token: "same" }),
-    () => new Response(null, { status: 403 }),
+  for (const [response, reason] of [
+    [
+      () => Response.json({ voices, has_more: true, next_page_token: "same" }),
+      /Incomplete or repeated voice inventory pagination/u,
+    ],
+    [() => new Response(null, { status: 403 }), /ElevenLabs voice inventory HTTP 403/u],
   ])
-    await assert.rejects(syncAccountVoiceCatalog(env, async () => response()));
+    await assert.rejects(
+      syncAccountVoiceCatalog(env, async () => response()),
+      reason,
+    );
 });

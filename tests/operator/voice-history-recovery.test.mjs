@@ -161,7 +161,8 @@ test("the free preview runs without ffmpeg, and downloading still requires it", 
       `globalThis.fetch = async () => Response.json({ history: [], has_more: false });\n`,
     );
     const env = {
-      // An empty PATH hides ffmpeg; node itself is started by absolute path.
+      // A PATH holding only the empty fixture folder hides ffmpeg; node itself is
+      // started by absolute path.
       PATH: directory,
       ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
       KOVA_VOICE_CATALOG: JSON.stringify([

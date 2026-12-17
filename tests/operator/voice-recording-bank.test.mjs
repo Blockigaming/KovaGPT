@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { VOICE_RECORDING_PLAN as ACK_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
+import { VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
 import { VOICE_IDS_BY_PLAN } from "../../src/lib/voice/catalog.server.mjs";
 import { verifyRecordingBank } from "../../scripts/voice/verify-recording-bank.mjs";
 
@@ -102,7 +102,7 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
     for (const voice of catalog) {
       const bank = {};
       await mkdir(join(root, voice.id), { recursive: true });
-      for (const entry of ACK_RECORDING_PLAN) {
+      for (const entry of VOICE_RECORDING_PLAN) {
         const bytes = Buffer.concat([titleTag(voice.id + "/" + entry.id), tone]);
         assert.ok(bytes.byteLength < 4000);
         bank[entry.id] = {
@@ -146,7 +146,7 @@ test("complete short MP3 banks generate, reuse and verify each reviewed voice mo
           KOVA_ACK_TTS_MODEL: "eleven_flash_v2_5",
           KOVA_STARTER_TTS_MODEL: "eleven_flash_v2_5",
           KOVA_ACK_MODEL_OVERRIDES: modelOverrides,
-          KOVA_ACK_GENERATION_MAX_CHARACTERS: String(ACK_RECORDING_PLAN[0].text.length),
+          KOVA_ACK_GENERATION_MAX_CHARACTERS: String(VOICE_RECORDING_PLAN[0].text.length),
           KOVA_ACK_TEST_AUDIO: fixtureAudio,
           KOVA_ACK_TEST_REQUEST: fixtureRequest,
         },

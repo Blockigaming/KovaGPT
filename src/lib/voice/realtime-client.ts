@@ -1,11 +1,11 @@
 const REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 
+const AUDIO_START_TIMEOUT_MS = 5_000;
+
 // Turn prediction ends a turn from what was said, not only from silence, so a
 // finished question commits without waiting out a fixed pause. A mid-sentence
 // pause still has the silence fallback. If the provider rejects the newer
 // model, the page falls back to the previous silence-only endpointing.
-const AUDIO_START_TIMEOUT_MS = 5_000;
-
 export const TURN_PREDICTION_PARAMS = Object.freeze({
   model_id: "scribe_v3_live",
   audio_format: "pcm_16000",

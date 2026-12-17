@@ -646,8 +646,10 @@ test("every planned recording can play, within its selected voice and reason cat
     ]),
   );
   const urls = [];
+  let seed = 11;
   const cache = createAckCache({
     useManifest: true,
+    random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     fetchImpl: async (url) => {
       urls.push(url);
       if (url.endsWith("/manifest.json")) return Response.json({ voiceId: "roger", clips });
@@ -662,11 +664,11 @@ test("every planned recording can play, within its selected voice and reason cat
     );
     for (let i = 0; i < 400; i++) {
       const text = (await cache.get("roger", kind)).text;
-      assert.ok(expected.has(text) || text === ACK_VARIANTS[kind][0].text);
+      assert.ok(expected.has(text), kind + ": " + text);
       heard.add(text);
     }
   }
-  assert.ok(heard.size >= 99);
+  assert.deepEqual([...heard].sort(), ACK_RECORDING_PLAN.map((entry) => entry.text).sort());
   assert.ok(urls.every((url) => url.startsWith("/voice-acks/roger/")));
 });
 

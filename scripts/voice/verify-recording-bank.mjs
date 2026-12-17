@@ -5,13 +5,13 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { VOICE_RECORDING_PLAN } from "../../src/lib/voice/acknowledgments.mjs";
 import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
-const STARTER_IDS = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 import {
   STREAM_TTS_MODEL_IDS,
   TTS_MODEL_IDS,
   VOICE_IDS_BY_PLAN,
 } from "../../src/lib/voice/catalog.server.mjs";
 
+const STARTER_IDS = new Set(RESPONSE_STARTERS.map((entry) => entry.id));
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/u;
 const SHA = /^[a-f0-9]{64}$/u;
 const MODELS = new Set([...TTS_MODEL_IDS, ...STREAM_TTS_MODEL_IDS]);

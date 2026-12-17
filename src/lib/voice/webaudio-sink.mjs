@@ -1,8 +1,8 @@
-// Gapless streaming playback for browsers without MP3 MediaSource (notably
-// iPhone Safari, which only offers ManagedMediaSource and blocks play() that is
-// not started from a tap). Each spoken segment is decoded as soon as it has
-// fully arrived and scheduled back-to-back on one AudioContext, so speech still
-// starts at the first segment instead of waiting for the whole reply.
+// Gapless streaming playback on one AudioContext. Live Voice uses it in every
+// browser that has Web Audio, which also covers iPhone Safari (no MP3
+// MediaSource, and play() blocked unless started from a tap). Each spoken
+// segment is decoded as soon as it has fully arrived and scheduled back-to-back,
+// so speech still starts at the first segment instead of waiting for the whole reply.
 // Signed live segments can also use 24 kHz mono PCM to play without waiting
 // for complete compressed audio. Prerecorded MP3s use the same output queue.
 let sharedContext = null;

@@ -257,7 +257,9 @@ until a time, because a line that changes every minute would stop that reuse.
 
 ### Measuring
 
-Audible times count from when the sound leaves the speaker: Web Audio playback adds its scheduling lead and the device's output latency (base latency where the browser does not report output latency). `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
+Every time counts from when the user stopped talking: the end of the last loud 10 ms of microphone
+audio, not the moment that audio chunk reached the page (up to 100 ms later). Audible times count
+to when the sound leaves the speaker: Web Audio playback adds its scheduling lead and the device's output latency (base latency where the browser does not report output latency). `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
 "wait")` reports one question type. Additional per-turn stages: `endpoint` (last speech to commit),
 `firstSegment`, `firstAudioBytes`, `opening`, `continuation` and `openingGap`. The chat route logs
 `[chat] preflight stage` durations, which show where server time goes before the model starts.
