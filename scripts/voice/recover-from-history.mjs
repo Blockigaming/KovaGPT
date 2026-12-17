@@ -143,7 +143,14 @@ async function download(item) {
 
 const previous = await readOptional(manifestPath);
 const manifest = previous ? JSON.parse(previous.toString("utf8")) : {};
-const totals = { voices: 0, alreadyPresent: 0, foundInHistory: 0, recovered: 0, missing: 0 };
+const totals = {
+  voices: 0,
+  alreadyPresent: 0,
+  foundInHistory: 0,
+  recovered: 0,
+  unusable: 0,
+  missing: 0,
+};
 const perVoice = [];
 for (const voice of catalog.entries.filter((entry) => entry.available)) {
   totals.voices += 1;
@@ -181,6 +188,9 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
     found: 0,
     recovered: 0,
     missing: 0,
+    // Found in history but no take downloaded as playable, distinct audio; these
+    // count as missing (the generator makes them), not as found.
+    unusable: 0,
     waitModel: preferred.wait,
     starterModel: preferred.starter,
     otherModelTakes: 0,
@@ -233,7 +243,11 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
       break;
     }
     if (saved) counts.recovered += 1;
-    else counts.missing += 1;
+    else {
+      counts.found -= 1;
+      counts.unusable += 1;
+      counts.missing += 1;
+    }
   }
   if (write) {
     // Checkpoint per voice; a rerun skips everything already recovered. A voice
@@ -248,6 +262,7 @@ for (const voice of catalog.entries.filter((entry) => entry.available)) {
   totals.alreadyPresent += counts.present;
   totals.foundInHistory += counts.found;
   totals.recovered += counts.recovered;
+  totals.unusable += counts.unusable;
   totals.missing += counts.missing;
   perVoice.push(counts);
 }

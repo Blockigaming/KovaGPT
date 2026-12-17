@@ -256,3 +256,54 @@ test("review fix: recovery keeps one model per voice so the bank still verifies"
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("pass 12: a line whose history audio won't play counts once, as missing", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kova-history-unusable-"));
+  try {
+    const waits = VOICE_RECORDING_PLAN.filter((entry) => !entry.id.startsWith("starter-"));
+    const history = [
+      {
+        history_item_id: "bad",
+        voice_id: "fixture-voice",
+        model_id: "eleven_flash_v2_5",
+        text: waits[0].text,
+      },
+    ];
+    const mock = join(directory, "mock.mjs");
+    await writeFile(
+      mock,
+      `globalThis.fetch = async (url) => new URL(url).pathname === "/v1/history"
+  ? Response.json({ history: ${JSON.stringify(history)}, has_more: false })
+  : new Response("not audio");\n`,
+    );
+    const result = spawnSync(process.execPath, ["--import", mock, recover, "--write"], {
+      cwd: directory,
+      encoding: "utf8",
+      timeout: 60000,
+      env: {
+        ...process.env,
+        ELEVENLABS_API_KEY: "fixture-no-real-provider-key",
+        KOVA_VOICE_CATALOG: JSON.stringify([
+          {
+            id: "jessica",
+            label: "Jessica",
+            providerVoiceId: "fixture-voice",
+            allowedPlans: ["free", "plus", "pro"],
+          },
+        ]),
+        KOVA_VOICE_DEFAULT_ID: "jessica",
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    const [voice] = report.perVoice;
+    assert.equal(voice.recovered, 0);
+    assert.equal(voice.found, 0, "an unplayable take is not a found clip");
+    assert.equal(voice.unusable, 1);
+    assert.equal(voice.missing, VOICE_RECORDING_PLAN.length);
+    assert.equal(voice.present + voice.found + voice.missing, VOICE_RECORDING_PLAN.length);
+    assert.equal(report.unusable, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
