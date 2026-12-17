@@ -180,6 +180,31 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     }
   });
 
+  // When each chat and speech request was sent and answered, on the page's own
+  // clock. The simulated services answer at once, but how fast the browser's
+  // request routing delivers them varies with the test machine's load, so the
+  // time they spend in flight is measured and kept apart from the browser's own
+  // work. "turn" marks the moment the test commits a spoken turn.
+  await page.addInitScript(() => {
+    const log: { path: string; start: number; end: number }[] = [];
+    const native = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const path = new URL(url, location.href).pathname;
+      const start = performance.now();
+      const response = await native(input, init);
+      if (path === "/api/chat" || path === "/api/speech")
+        log.push({ path, start, end: performance.now() });
+      return response;
+    };
+    Object.assign(window, {
+      __kovaTestFetches: {
+        log,
+        turn: () => log.push({ path: "turn", start: performance.now(), end: performance.now() }),
+      },
+    });
+  });
+
   await page.routeWebSocket(/^wss:\/\/api\.elevenlabs\.io\/v1\/speech-to-text\/realtime/, (ws) => {
     const entry = { ws, url: new URL(ws.url()), chunks: 0 };
     sockets.push(entry);
@@ -356,8 +381,33 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         ).__kovaTestMic.speak(0),
       );
       await page.waitForTimeout(120);
+      await page.evaluate(() =>
+        (window as unknown as { __kovaTestFetches: { turn(): void } }).__kovaTestFetches.turn(),
+      );
       socket.ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
       return Date.now();
+    },
+    /** Each spoken turn's first-sound time, split into browser and simulated-service time. */
+    async shares(kind: string) {
+      const { records, log, modes } = await page.evaluate(() => ({
+        records: (
+          window as unknown as {
+            __kovaVoiceLatency: { records(): Record<string, number | string>[] };
+          }
+        ).__kovaVoiceLatency.records(),
+        log: (
+          window as unknown as {
+            __kovaTestFetches: { log: { path: string; start: number; end: number }[] };
+          }
+        ).__kovaTestFetches.log,
+        modes:
+          (
+            JSON.parse(localStorage.getItem("kova.voice.openings.v1") ?? "{}") as {
+              samples?: { mode: string }[];
+            }
+          ).samples?.map((sample) => sample.mode) ?? [],
+      }));
+      return turnShares(records, log, modes, kind);
     },
     latency: () =>
       page.evaluate(() =>
@@ -368,6 +418,79 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         ).__kovaVoiceLatency.records(),
       ),
   };
+}
+
+type TurnShare = {
+  total: number;
+  endpoint: number;
+  services: number;
+  browser: number;
+  mode?: string;
+};
+
+/**
+ * Splits each turn's time to its first real sound (from the end of speech) into
+ * the simulated speech-to-text endpoint, the time the simulated chat and speech
+ * services were in flight on the path to that sound, and the browser's own work.
+ * A direct answer waits on the chat reply and then its speech; a recorded opening
+ * waits only on the chat reply, and only when the device has not yet learned to
+ * begin the opening by itself ("begin"). Waiting is counted from the turn's mark,
+ * a little before the page received the turn, so the browser's share is never
+ * understated.
+ */
+function turnShares(
+  records: Record<string, number | string>[],
+  log: { path: string; start: number; end: number }[],
+  modes: string[],
+  kind: string,
+): TurnShare[] {
+  const turns: Record<string, number | string>[][] = [];
+  for (const record of records) {
+    if ("endpoint" in record) turns.push([]);
+    turns.at(-1)?.push(record);
+  }
+  const marks = log.flatMap((entry, index) => (entry.path === "turn" ? [index] : []));
+  expect(marks.length, "one mark for each spoken turn").toBe(turns.length);
+  const shares: TurnShare[] = [];
+  let starterTurns = 0;
+  turns.forEach((turn, index) => {
+    const value = (metric: string) =>
+      Number(turn.find((record) => metric in record)?.[metric] ?? NaN);
+    const isKind = turn.some((record) => record.kind === kind);
+    const mode = turn.some((record) => record.kind === "starter")
+      ? modes[starterTurns++]
+      : undefined;
+    const total = value("firstSubstantive");
+    if (!isKind || !Number.isFinite(total)) return;
+    const endpoint = value("endpoint");
+    const from = log[marks[index]].start;
+    const until = from + (total - endpoint);
+    const within = log
+      .slice(marks[index] + 1, marks[index + 1] ?? log.length)
+      .filter((entry) =>
+        kind === "direct"
+          ? entry.path === "/api/chat" || entry.path === "/api/speech"
+          : entry.path === "/api/chat" && mode !== "begin",
+      )
+      .map((entry) => [Math.max(entry.start, from), Math.min(entry.end, until)] as const)
+      .filter(([start, end]) => end > start)
+      .sort((a, b) => a[0] - b[0]);
+    let services = 0;
+    let reached = -Infinity;
+    for (const [start, end] of within) {
+      const begin = Math.max(start, reached);
+      if (end > begin) services += end - begin;
+      reached = Math.max(reached, end);
+    }
+    shares.push({
+      total,
+      endpoint,
+      services: Math.round(services * 10) / 10,
+      browser: Math.round((total - endpoint - services) * 10) / 10,
+      ...(mode ? { mode } : {}),
+    });
+  });
+  return shares;
 }
 
 async function noHorizontalOverflow(page: Page) {
@@ -532,9 +655,18 @@ for (const theme of ["light", "dark"] as const) {
       const firstSound = direct.find((record) => "firstSubstantive" in record);
       console.log(`[voice-latency] direct ${info.project.name} ${JSON.stringify(direct)}`);
       expect(firstSound, "the direct answer was heard").toBeTruthy();
-      // Browser-side work between the end of speech and the first sound of the
-      // answer, with instant simulated services, stays under half a second.
-      expect(Number(firstSound!.firstSubstantive)).toBeLessThan(500);
+      // A direct answer waits on the simulated chat reply and its speech. How
+      // fast the test machine delivers those varies with its load, so the check
+      // is on the browser's own work between the end of speech and the first
+      // sound, kept well inside the half second. Real services are measured with
+      // the provider keys.
+      const directShares = await voice.shares("direct");
+      console.log(`[voice-share] direct ${info.project.name} ${JSON.stringify(directShares)}`);
+      expect(directShares.length).toBeGreaterThan(0);
+      for (const share of directShares) {
+        expect(share.services, "the simulated services were measured").toBeGreaterThan(0);
+        expect(share.browser).toBeLessThan(200);
+      }
 
       // A short question with a slow reply still gets no waiting clip.
       const before = voice.clipRequests.length;
@@ -594,12 +726,17 @@ for (const theme of ["light", "dark"] as const) {
         .map((record) => Number(record.openingGap));
       expect(gaps.length, "the opening joined a continuation").toBeGreaterThan(0);
       for (const gap of gaps) expect(gap).toBeLessThan(100);
-      // The opening is heard within half a second of the end of speech.
-      const heard = records
-        .filter((record) => record.kind === "starter" && "firstSubstantive" in record)
-        .map((record) => Number(record.firstSubstantive));
-      expect(heard.length, "the opening was heard").toBeGreaterThan(0);
-      for (const ms of heard) expect(ms).toBeLessThan(500);
+      // Once the device begins the opening by itself, nothing on the way to the
+      // first sound waits on a service, so it is heard within half a second of
+      // the end of speech. A turn that waits on the chat reply's opening keeps
+      // the browser's own share of the time well inside the half second.
+      const starterShares = await voice.shares("starter");
+      console.log(`[voice-share] starter ${info.project.name} ${JSON.stringify(starterShares)}`);
+      expect(starterShares.length, "the opening was heard").toBe(2);
+      for (const share of starterShares) {
+        if (share.mode === "begin") expect(share.total).toBeLessThan(500);
+        expect(share.browser).toBeLessThan(200);
+      }
       // The voice settings named the server's voice, so even the first turn on
       // this new device started the opening with the answer text.
       const modes = await page.evaluate(
