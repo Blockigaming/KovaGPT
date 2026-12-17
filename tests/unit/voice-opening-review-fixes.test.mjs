@@ -1176,3 +1176,38 @@ test("pass 15: a why-question about the user's own situation never promises one 
       .includes("Here's why:"),
   );
 });
+
+test("pass 15: small talk and questions about Kova itself are answered directly", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "What can you do?",
+    "What else can you help me with?",
+    "Who made you?",
+    "Who created you?",
+    "Who is your creator?",
+    "What's new with you?",
+    "What's going on?",
+    "What's up with you?",
+  ]) {
+    assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
+    assert.equal(voiceShouldResearch(q), false, q);
+  }
+  // A question about the world still gets its normal plan.
+  assert.notEqual(planVoiceOpening("What can you do with leftover rice?").kind, "direct");
+  assert.notEqual(planVoiceOpening("Who made the first airplane?").kind, "direct");
+});
+
+test("pass 15: an opinion or a question about what Kova just said gets no forced opening", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "What do you think about cats?",
+    "What do you think of this plan?",
+    "What did you say?",
+    "What did you just say?",
+    "What were you saying?",
+  ])
+    assert.deepEqual(planVoiceOpening(q).starters, [], q);
+  // Asking for advice still opens like advice.
+  assert.ok(planVoiceOpening("What do you think I should do?").starters.length);
+});

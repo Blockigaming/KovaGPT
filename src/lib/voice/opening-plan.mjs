@@ -59,6 +59,9 @@ const ARITHMETIC =
 // "So, basically," cannot open it.
 const CLOCK_ELSEWHERE =
   /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?(?:what(?:'s| is)? the (?:current )?(?:time|date)|what (?:time|day|date) is it)\b/iu;
+// "What's going on?" on its own is small talk, answered at once.
+const SMALL_TALK =
+  /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?what(?:'s| is|s)? (?:going on|good|up|new)[?!.\s]*$/iu;
 const LONG_TASK =
   /^(?:(?:can|could|would) you\s+|please\s+)?(?:write|draft|rewrite|summari[sz]e|translate|edit|proofread|format|brainstorm|compose|roleplay|imagine|pretend|create|draw|generate|code|implement|debug|make|plan|list)\b/iu;
 
@@ -96,6 +99,14 @@ function shape(q) {
   if (/^how (?:do|can|should) (?:i|you|we)\b|^how to\b|\bsteps? to\b/u.test(s)) return "howTo";
   if (/^how (?:does|do)\b|\bhow (?:does|do|did) .* work\b/u.test(s)) return "howWorks";
   if (/^how (?:did|is|are|was|were|can|could|has|have)\b/u.test(s)) return "howExplain";
+  // "What do you think about cats?" asks an opinion and "What did you say?"
+  // asks Kova to repeat itself: no recorded opening fits either.
+  if (
+    /^what (?:do|did) you think (?:about|of)\b|^what (?:did|do) you (?:just )?say\b|^what were you saying\b/u.test(
+      s,
+    )
+  )
+    return "general";
   // "Which planet is the biggest?" asks a fact; "Which phone is better?",
   // "What should I eat?" or "What are some good books?" asks for a recommendation, which "So, basically," or
   // "In simple terms," cannot open.
@@ -128,6 +139,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
     classifyClockQuestion(q) ||
     CLOCK_ELSEWHERE.test(q) ||
     GREETING.test(q) ||
+    SMALL_TALK.test(q) ||
     ARITHMETIC.test(q) ||
     ABOUT_ASSISTANT.test(q)
   )
