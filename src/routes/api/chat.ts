@@ -154,6 +154,7 @@ import {
   voiceNeedsConnectorTools,
   voiceShouldResearch,
   voiceTimeContext,
+  voiceNeedsTimeContext,
 } from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
@@ -1825,8 +1826,6 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\n--- Conversation goal set by the user ---\n${goal}\n--- End goal ---\nWork toward this goal in each reply. When it looks complete, say so plainly and suggest what is left, if anything.`
                       : "") +
                     voiceStyle +
-                    (voiceOpening ? openingInstruction(voiceOpening) : "") +
-                    (voiceFast ? voiceTimeContext() : "") +
                     memoryBlock +
                     (conversationSummary?.block ?? "") +
                     projectBlock +
@@ -1839,6 +1838,10 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
+                    // Per-turn voice lines come after every stable block, so the
+                    // provider can reuse its cached copy of the prompt before them.
+                    (voiceOpening ? openingInstruction(voiceOpening) : "") +
+                    (voiceFast && voiceNeedsTimeContext(lastText) ? voiceTimeContext() : "") +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +

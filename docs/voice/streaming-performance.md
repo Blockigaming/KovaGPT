@@ -236,6 +236,14 @@ that voice (fewer when a voice has few recordings). If every fitting clip was he
 plays rather than repeating one. A clip that is missing is skipped for the rest of the page; a
 download lost to the network is tried again on a later turn.
 
+### Prompt order
+
+The lines that change on every spoken turn (the chosen opening and, only when the question needs
+it, the current UTC time) are added after the memory, project, workspace and tool blocks. The
+provider can then reuse its cached copy of everything before them, which keeps the first token fast
+on long chats. The current time is added only for questions about the time somewhere or how long
+until a time, because a line that changes every minute would stop that reuse.
+
 ### Measuring
 
 `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |

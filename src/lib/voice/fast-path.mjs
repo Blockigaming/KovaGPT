@@ -253,6 +253,19 @@ export const CLOCK_ELSEWHERE = new RegExp(
   "iu",
 );
 
+// Other questions whose answer depends on the exact time ("How long until
+// midnight?", "What time does the sun set in Paris?"). Only these get the clock
+// in the prompt, because a line that changes every minute stops the provider
+// from reusing its cached copy of the rest of the prompt.
+const TIME_DEPENDENT =
+  /\b(?:what time|time zones?|local time|how (?:long|many (?:hours|minutes)) (?:until|till|before|is it until)|o'clock|midnight|noon)\b/iu;
+
+/** True when a spoken question needs the exact current time to answer. */
+export function voiceNeedsTimeContext(text) {
+  const value = normalize(text);
+  return CLOCK_ELSEWHERE.test(value) || TIME_DEPENDENT.test(value);
+}
+
 /** The exact current time for a spoken turn, so the model can convert it. */
 export function voiceTimeContext(now = new Date()) {
   const stamp = now.toISOString().slice(0, 16).replace("T", " ");

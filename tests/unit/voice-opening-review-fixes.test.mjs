@@ -1311,5 +1311,37 @@ test("pass 16: the time or date in another place is answered from the real clock
   const context = voiceTimeContext(new Date("2026-12-17T05:42:31Z"));
   assert.match(context, /2026-12-17 05:42 UTC/u);
   const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
-  assert.match(chat, /\(voiceFast \? voiceTimeContext\(\) : ""\)/u);
+  assert.match(
+    chat,
+    /\(voiceFast && voiceNeedsTimeContext\(lastText\) \? voiceTimeContext\(\) : ""\)/u,
+  );
+});
+
+test("pass 17: per-turn voice instructions sit after the stable prompt, and the clock is added only when asked", async () => {
+  const { voiceNeedsTimeContext } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "What time is it in Tokyo?",
+    "What's the date in London right now?",
+    "What time does the sun set in Paris?",
+    "How long until midnight?",
+    "What time zone is Chicago in?",
+  ])
+    assert.equal(voiceNeedsTimeContext(q), true, q);
+  // An ordinary question keeps the prompt identical from turn to turn, so the
+  // provider can reuse its cached prefix (faster first words, cheaper input).
+  for (const q of ["Why is the sky blue?", "Hi", "Tell me a joke", "What is ionic bonding?"])
+    assert.equal(voiceNeedsTimeContext(q), false, q);
+  const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  assert.match(
+    chat,
+    /\(voiceFast && voiceNeedsTimeContext\(lastText\) \? voiceTimeContext\(\) : ""\)/u,
+  );
+  const at = (text) => chat.indexOf(text);
+  // The opening and the clock change per turn: they come after every stable
+  // block (memory, summary, project, tools) and just before the date line.
+  for (const stable of ["memoryBlock +", "projectBlock +", "toolInstruction +"]) {
+    assert.ok(at("openingInstruction(voiceOpening)") > at(stable), stable);
+    assert.ok(at("voiceTimeContext() :") > at(stable), stable);
+  }
+  assert.ok(at("voiceTimeContext() :") < at("buildCurrentDateInstruction(timezone, locale) +"));
 });
