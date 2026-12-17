@@ -7,6 +7,12 @@ export const TTS_MODEL_IDS = Object.freeze([
 // Models the live streaming path may use. Separate from catalog models so enabling
 // one never changes what a configured catalog voice can select.
 export const STREAM_TTS_MODEL_IDS = Object.freeze(["eleven_flash_v2_5", "eleven_v4_turbo"]);
+// The model live voice replies use. Flash v2.5 unless the owner sets a known
+// streaming model; /api/speech and the voice settings both read it here.
+export function liveSpeechModel(env) {
+  const configured = env("KOVA_VOICE_STREAM_TTS_MODEL");
+  return configured && STREAM_TTS_MODEL_IDS.includes(configured) ? configured : "eleven_flash_v2_5";
+}
 const PLANS = new Set(["free", "plus", "pro"]);
 // Product rule for which catalog voices each plan may use, keyed by catalog ID.
 // Free: the five named voices. Plus: those five and ten more. Pro: every voice.

@@ -21,6 +21,10 @@ export function continueOpening(
 ): string | null;
 export function onlyOpening(content: unknown, openingText?: string | null): boolean;
 export type OpeningCommitAt = "begin" | "stream" | "segment";
+export function primeServerVoices(
+  learner: { server(voice: { voiceId?: string; modelId: string; fingerprint: string }): void },
+  speech: unknown,
+): void;
 export function createOpeningLearner(options?: {
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
   key?: string;

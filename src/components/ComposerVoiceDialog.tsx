@@ -48,6 +48,7 @@ import {
   onlyOpening,
   pickFresh,
   planVoiceOpening,
+  primeServerVoices,
 } from "@/lib/voice/opening-plan.mjs";
 import { RESPONSE_STARTERS } from "@/lib/voice/response-starters.mjs";
 import {
@@ -531,6 +532,9 @@ export function ComposerVoiceDialog({
             throw new Error(await voiceError(response, "Voice is unavailable right now."));
           const result = (await response.json()) as Partial<VoiceCapabilities>;
           if (!isCurrent(scope)) return;
+          // Learn what live replies are spoken with before the first one, so a
+          // matching recorded opening can start with the answer text.
+          primeServerVoices(openingLearner, (result as { speech?: unknown }).speech);
           const voices = readVoiceChoices(result.voices);
           const defaultId =
             typeof result.defaultVoiceId === "string" ? result.defaultVoiceId : null;

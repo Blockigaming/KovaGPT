@@ -208,6 +208,8 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
             realtime: true,
             voices: [{ id: VOICE, label: "Jessica", available: true }],
             defaultVoiceId: VOICE,
+            // Like /api/voice: the live model and each usable voice's hash.
+            speech: { modelId: STARTER_MODEL, voices: [{ id: VOICE, fingerprint: FINGERPRINT }] },
           },
         })
       : route.fulfill({ json: { token: TOKEN } }),
@@ -598,6 +600,17 @@ for (const theme of ["light", "dark"] as const) {
         .map((record) => Number(record.firstSubstantive));
       expect(heard.length, "the opening was heard").toBeGreaterThan(0);
       for (const ms of heard) expect(ms).toBeLessThan(500);
+      // The voice settings named the server's voice, so even the first turn on
+      // this new device started the opening with the answer text.
+      const modes = await page.evaluate(
+        () =>
+          (
+            JSON.parse(localStorage.getItem("kova.voice.openings.v1") ?? "{}") as {
+              samples?: { mode: string }[];
+            }
+          ).samples?.map((sample) => sample.mode) ?? [],
+      );
+      expect(modes[0]).toBe("stream");
       await noHorizontalOverflow(page);
       await page.screenshot({ path: info.outputPath(`voice-starter-${theme}.png`) });
     });

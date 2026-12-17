@@ -255,6 +255,33 @@ const HONORED_TTL_MS = 24 * 60 * 60_000;
  * It only ever chooses a safer moment to start an opening, or stops using them
  * when joins are not seamless, so the waiting clips take over instead.
  */
+/**
+ * Records what the voice settings say live replies are spoken with, so a new
+ * device knows its recorded openings match before its first reply. Anything
+ * malformed is ignored.
+ */
+export function primeServerVoices(learner, speech) {
+  if (
+    !speech ||
+    typeof speech !== "object" ||
+    typeof speech.modelId !== "string" ||
+    !/^[a-z0-9_]{1,64}$/u.test(speech.modelId) ||
+    !Array.isArray(speech.voices) ||
+    speech.voices.length > 256
+  )
+    return;
+  for (const voice of speech.voices) {
+    if (
+      !voice ||
+      typeof voice.id !== "string" ||
+      !/^[A-Za-z0-9_-]{1,64}$/u.test(voice.id) ||
+      typeof voice.fingerprint !== "string"
+    )
+      continue;
+    learner.server({ voiceId: voice.id, modelId: speech.modelId, fingerprint: voice.fingerprint });
+  }
+}
+
 export function createOpeningLearner({
   storage,
   key = "kova.voice.openings.v1",

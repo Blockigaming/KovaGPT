@@ -3,6 +3,7 @@ import { encodeVoicePcm } from "../../src/lib/voice-pcm.mjs";
 import assert from "node:assert/strict";
 import { createVoiceHandler } from "../../src/lib/voice/handler.server.mjs";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import {
   voiceConfiguration,
   publicVoiceConfiguration,
@@ -44,7 +45,15 @@ test("configuration fails closed and public status never includes credential or 
     conversation: true,
     voices: [{ id: "default", label: "Default voice", available: true }],
     defaultVoiceId: "default",
+    // A one-way hash of the voice, the same one each live audio reply carries.
+    speech: {
+      modelId: "eleven_flash_v2_5",
+      voices: [
+        { id: "default", fingerprint: createHash("sha256").update("fixtureVoice").digest("hex") },
+      ],
+    },
   });
+  assert.equal(JSON.stringify(publicVoiceConfiguration(config)).includes("fixtureVoice"), false);
   for (const key of ["KOVA_VOICE_ENABLED", "ELEVENLABS_API_KEY", "KOVA_VOICE_DAILY_REQUEST_LIMIT"])
     assert.equal(voiceConfiguration((k) => (k === key ? undefined : env[k])).configured, false);
   for (const limit of ["0", "-1", "NaN", "1.5", "Infinity"])
@@ -538,4 +547,47 @@ test("realtime Scribe is available with the single configured voice on every pla
     assert.equal(config.realtime, true);
     assert.equal(config.voices.filter((voice) => voice.available).length, 1);
   }
+});
+
+test("pass 19: voice settings report the live speech model and only usable voices", async () => {
+  const read = (extra = {}, tier = "free") =>
+    publicVoiceConfiguration(voiceConfiguration((key) => ({ ...env, ...extra })[key], tier));
+  const hash = (id) => createHash("sha256").update(id).digest("hex");
+  assert.equal(
+    read({ KOVA_VOICE_STREAM_TTS_MODEL: "eleven_v4_turbo" }).speech.modelId,
+    "eleven_v4_turbo",
+  );
+  assert.equal(
+    read({ KOVA_VOICE_STREAM_TTS_MODEL: "unknown_model" }).speech.modelId,
+    "eleven_flash_v2_5",
+  );
+  // No live speech, nothing to report.
+  assert.equal("speech" in read({ KOVA_SPEECH_ENABLED: "false" }), false);
+  const catalog = {
+    KOVA_VOICE_CATALOG: JSON.stringify([
+      {
+        id: "jessica",
+        label: "Fixture Open",
+        providerVoiceId: "fixtureOpenVoice",
+        allowedPlans: ["free", "plus", "pro"],
+      },
+      {
+        id: "lauren",
+        label: "Fixture Locked",
+        providerVoiceId: "fixtureLockedVoice",
+        allowedPlans: ["plus", "pro"],
+        showWhenLocked: true,
+      },
+    ]),
+  };
+  assert.deepEqual(read(catalog).speech.voices, [
+    { id: "jessica", fingerprint: hash("fixtureOpenVoice") },
+  ]);
+  assert.deepEqual(read(catalog, "plus").speech.voices, [
+    { id: "jessica", fingerprint: hash("fixtureOpenVoice") },
+    { id: "lauren", fingerprint: hash("fixtureLockedVoice") },
+  ]);
+  // The speech route uses the same model choice for live audio.
+  const route = await readFile(new URL("../../src/routes/api/speech.ts", import.meta.url), "utf8");
+  assert.match(route, /streamModelId: liveSpeechModel\(runtimeEnv\)/);
 });
