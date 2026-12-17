@@ -84,13 +84,14 @@ function shape(q) {
   if (/^how (?:do|can|should) (?:i|you|we)\b|^how to\b|\bsteps? to\b/u.test(s)) return "howTo";
   if (/^how (?:does|do)\b|\bhow (?:does|do|did) .* work\b/u.test(s)) return "howWorks";
   if (/^how (?:did|is|are|was|were|can|could|has|have)\b/u.test(s)) return "howExplain";
-  // "Which planet is the biggest?" asks a fact; "Which phone is better?" or
-  // "What should I eat?" asks for a recommendation, which "So, basically," or
+  // "Which planet is the biggest?" asks a fact; "Which phone is better?",
+  // "What should I eat?" or "What are some good books?" asks for a recommendation, which "So, basically," or
   // "In simple terms," cannot open.
   // A question about the past ("What did Washington choose?") asks a fact.
   const recommends =
-    /\b(?:better|best|worse|worst|should|recommend|worth|prefer|choose|pick|buy)\b/u.test(s) &&
-    !/\b(?:did|was|were|had)\b/u.test(s);
+    /\b(?:better|best|worse|worst|good|great|should|recommend|suggest|suggestions?|ideas?|tips?|worth|prefer|choose|pick|buy)\b/u.test(
+      s,
+    ) && !/\b(?:did|was|were|had)\b/u.test(s);
   if (/^which\b/u.test(s) && !recommends) return "what";
   if (/^(?:what|whats|what's|which|who)\b/u.test(s) && recommends) return "advice";
   if (/^(?:should|which|would you recommend|is it (?:better|worth|ok|okay|safe|bad))\b/u.test(s))

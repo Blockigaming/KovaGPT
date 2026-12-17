@@ -1099,3 +1099,19 @@ test("pass 14: a request for a recommendation opens like advice, not like an exp
       q,
     );
 });
+
+test("pass 15: a request for good ideas, tips or suggestions opens like advice", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const q of [
+    "What are some good books for teens?",
+    "What's a good way to make friends?",
+    "What are some tips for a history quiz?",
+    "What are some ideas for a science project?",
+    "What would you suggest for a birthday gift?",
+  ]) {
+    const texts = planVoiceOpening(q).starters.map((entry) => entry.text);
+    assert.ok(texts.length, q);
+    for (const explanation of ["So, basically,", "In simple terms,", "To put it simply,"])
+      assert.ok(!texts.includes(explanation), `${q} -> ${texts.join(" | ")}`);
+  }
+});
