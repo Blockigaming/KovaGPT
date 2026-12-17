@@ -112,9 +112,11 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   const words = q.split(" ").length;
   if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
   if (voiceShouldResearch(q, webSearch)) return { kind: "search", starters: [] };
-  // Very short turns ("why?", "and then?") are answered directly and briefly.
-  if (words < 3) return { kind: "direct", starters: [] };
-  const fits = FITS[shape(q)];
+  const kind = shape(q);
+  // Very short turns ("why?", "and then?") are answered directly and briefly,
+  // but "Explain photosynthesis" asks for a whole explanation.
+  if (words < 3 && kind !== "explain") return { kind: "direct", starters: [] };
+  const fits = FITS[kind];
   if (!fits.length) return { kind: "wait", starters: [] };
   return { kind: "starter", starters: fits.map((id) => BY_ID.get(id)).filter(Boolean) };
 }

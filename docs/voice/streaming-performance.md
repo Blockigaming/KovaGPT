@@ -167,8 +167,13 @@ Server side (`/api/chat`, voice turns only):
   season, playoff or game ("When is the next Patriots game?") or a numbered product ("GTA 6", but
   not "Article 1") still researches. "Open", "hours", "last" and product names that are also
   everyday words or names ("Windows", "Claude") count only outside a question about the past, so
-  "Who was the last king of France?" and "Who was Claude Monet?" do not research. The browser plans
-  its opening by the same rule.
+  "Who was the last king of France?" and "Who was Claude Monet?" do not research. Questions about
+  how the world works ("Where do penguins live?", "What causes weather?", "What is a stock?", "How
+  does an election work?") answer at once even though "live", "weather", "stock" or "election"
+  would research in a question about today; they still research when they name a time ("today",
+  "this week", "now"), a current topic or product, or ask how something stands now ("Why is the
+  stock market down?"). A battle of the past is history too ("Who won the Battle of Saratoga?").
+  The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
 - Lite effort of the selected model (see the table above).

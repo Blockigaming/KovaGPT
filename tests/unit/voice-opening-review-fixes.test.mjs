@@ -948,3 +948,58 @@ test("pass 10: a voice with no recording list of its own is not asked again ever
   assert.equal(urls.filter((url) => url === "/voice-acks/jessica/manifest.json").length, 1);
   assert.equal(urls.filter((url) => url === "/voice-acks/manifest.json").length, 1);
 });
+
+test("pass 11: questions about how the world works answer at once, without web research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const question of [
+    "Where do penguins live?",
+    "How do animals live in the desert?",
+    "What causes weather?",
+    "What is the difference between weather and climate?",
+    "How long do cats live?",
+    "What is a stock?",
+    "How does the stock market work?",
+    "What does release mean in chemistry?",
+    "Why do prices go up?",
+    "Explain the election process in the US",
+    "How does an election work?",
+    "How do you calculate a test score average?",
+    "Who won the Battle of Saratoga?",
+    "Who won the War of 1812?",
+  ])
+    assert.equal(voiceShouldResearch(question), false, question);
+});
+
+test("pass 11: questions about today, the news or how something stands now still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const question of [
+    "Whats the weather today",
+    "What is the weather this weekend?",
+    "What happened today",
+    "Latest news on Apple",
+    "How is the stock market doing today?",
+    "Why is the stock market down?",
+    "What is a good stock to buy now?",
+    "Who won the Super Bowl?",
+    "Who won the game last night?",
+    "Who won the 2024 election?",
+    "Explain the latest iPhone",
+    "How does ChatGPT work?",
+    "How much does a PS5 cost?",
+    "Is it going to rain tomorrow?",
+    "Search the web for how vaccines work",
+  ])
+    assert.equal(voiceShouldResearch(question), true, question);
+});
+
+test("pass 11: a two-word request for an explanation opens with a recorded starter", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  for (const question of ["Explain photosynthesis", "Define democracy"]) {
+    const plan = planVoiceOpening(question);
+    assert.equal(plan.kind, "starter", question);
+    assert.ok(plan.starters.length > 0, question);
+  }
+  // Short follow-ups are still answered directly.
+  for (const question of ["why?", "and then?", "Thanks Kova"])
+    assert.equal(planVoiceOpening(question).kind, "direct", question);
+});

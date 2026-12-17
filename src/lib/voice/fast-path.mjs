@@ -169,7 +169,7 @@ const CURRENT_NAME = /\b(?:Claude|Gemini|Windows|Galaxy|Pixel|Mac)\b/u;
 // these ("the Revolutionary War", "the War of 1812") is history, not news.
 // "Patriots" is left out: it is also a team whose games are current.
 const HISTORICAL =
-  /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|colonists?|colonial|colonies|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
+  /\b(?:1[0-9]\d\d|1[0-9]\d\ds|\d{1,3}(?:st|nd|rd|th) century|\d+\s*(?:bc|bce|ad|ce)|revolution(?:ary)?|civil war|world war|cold war|war of|battles? of|colonists?|colonial|colonies|loyalists|founding fathers|continental|confederation|declaration of independence|ancient|medieval|centur(?:y|ies)|empire|dynasty)\b/iu;
 // Present-tense questions research only when what they ask about changes:
 // "Who is the CEO of Nvidia?" (not "Who is Zeus?"), "When is the next game?"
 // (not "When is Christmas?"), "Where can I buy…" (not where the Liberty Bell
@@ -200,6 +200,31 @@ const NUMBERED_PART =
 const numberedProduct = (value) =>
   NUMBERED_NAME.test(value.replace(new RegExp(NUMBERED_PART.source, "giu"), ""));
 
+// A question about how the world works ("Where do penguins live?", "What causes
+// weather?", "What is a stock?", "How does an election work?") is answered from
+// what the model knows, even though one of its words ("live", "weather",
+// "stock", "election") would start research in a question about today. It still
+// researches when it names a time ("today", "this week", "now"), a current topic
+// or product, or asks for a search.
+const EVERGREEN = new RegExp(
+  LEAD_IN +
+    String.raw`(?:why (?:do|does|did|is|are|was|were|can|can't|would|don't|doesn't)\b|how (?:do|does|did|can|is|are|would) (?!much\b|many\b)\w|what (?:causes|caused|makes|made)\b|what (?:is|are|was|were) (?:a|an)\b|what does\b[^?.!]*\bmean\b|(?:explain|define|describe)\b|what(?:'s| is| are) the differences? between\b|how long (?:do|does|can|did)\b|where do\b[^?.!]*\b(?:live|come from|grow)\b|how do (?:you|i|we) (?:calculate|find|solve|work out|figure out)\b)`,
+  "iu",
+);
+const TIME_ANCHOR =
+  /\b(?:today|tonight|yesterday|tomorrow|this (?:week|month|year|season|weekend)|last (?:night|week|month|year)|latest|recent|recently|currently|right now|now|breaking|trending|upcoming|next)\b/iu;
+// "Why is Bitcoin down?" or "How are the Patriots doing?" asks how something
+// stands now, not how the world works.
+const CURRENT_STATE =
+  /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending)\b/iu;
+const evergreen = (value) =>
+  EVERGREEN.test(value) &&
+  !TIME_ANCHOR.test(value) &&
+  !CURRENT_STATE.test(value) &&
+  !CURRENT_TOPIC.test(value) &&
+  !CURRENT_NAME.test(value) &&
+  !numberedProduct(value);
+
 // Small talk with Kova itself ("How are you?", "Who are you?", "Can you hear
 // me?"). It needs no research, no tools and no opening: the answer is short.
 // "How is everything going?" is small talk; "How was everything made?" is not.
@@ -211,10 +236,13 @@ export function voiceShouldResearch(text, preference) {
   const value = String(text ?? "").trim();
   if (!shouldAutoResearch(value, preference) || ABOUT_ASSISTANT.test(value)) return false;
   if (isExplicitWebSearchRequest(value)) return true;
+  if (evergreen(value)) return false;
   // Judge the topic itself: the "happened" of "What happened at…" is not news.
   const settled = SETTLED_TOPIC.test(value);
   const topic = settled ? value.replace(SETTLED_TOPIC, "") : value;
-  if (SEARCH_TRIGGER.test(topic) || CURRENT_TOPIC.test(topic)) return true;
+  // "Who won the Battle of Saratoga?" is history: its "who won" is not news.
+  const past = HISTORICAL.test(value) && !TIME_ANCHOR.test(value);
+  if (CURRENT_TOPIC.test(topic) || (SEARCH_TRIGGER.test(topic) && !past)) return true;
   if (!settled && !HISTORICAL.test(value) && (CURRENT_WORD.test(topic) || CURRENT_NAME.test(topic)))
     return true;
   if (NEWS_TRIGGER.test(topic) && !HISTORICAL.test(topic)) return true;
