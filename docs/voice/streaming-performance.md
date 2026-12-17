@@ -208,7 +208,8 @@ that don't hedge (never "It depends on" or "Generally speaking,").
 
 Clips are picked at random from the recordings that fit the reason, excluding the last eight heard for
 that voice (fewer when a voice has few recordings). If every fitting clip was heard recently, no clip
-plays rather than repeating one.
+plays rather than repeating one. A clip that is missing is skipped for the rest of the page; a
+download lost to the network is tried again on a later turn.
 
 ### Measuring
 

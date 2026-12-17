@@ -803,3 +803,24 @@ test("pass 9: history meetings, 'explain it to me' and the economic outlook don'
   ])
     assert.equal(voiceNeedsConnectorTools(question), true, question);
 });
+
+test("pass 9: a waiting clip lost to the network is tried again, not dropped for the whole page", async () => {
+  const { createAckCache } = await import("../../src/lib/voice/acknowledgments.mjs");
+  const bytes = new Uint8Array(16000).fill(5);
+  let drops = 2;
+  const cache = createAckCache({
+    fetchImpl: async () => {
+      if (drops > 0) {
+        drops--;
+        throw new TypeError("network dropped");
+      }
+      return new Response(bytes, { headers: { "Content-Type": "audio/mpeg" } });
+    },
+    // Always the original clip, so the second turn asks for the same file.
+    random: () => 0,
+  });
+  assert.equal(await cache.get("jessica", "generic"), null);
+  const clip = await cache.get("jessica", "generic");
+  assert.ok(clip, "the next turn downloads the clip again");
+  assert.equal(clip.text, "Give me a moment.");
+});

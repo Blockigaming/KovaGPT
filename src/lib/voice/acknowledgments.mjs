@@ -157,7 +157,10 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
   };
 }
 
-/** In-memory cache of the static clips; a missing clip is remembered and skipped. */
+/**
+ * In-memory cache of the static clips. A missing clip is remembered and
+ * skipped; a download lost to the network is tried again on a later turn.
+ */
 export function createAckCache({
   fetchImpl = fetch,
   useManifest = false,
@@ -235,32 +238,41 @@ export function createAckCache({
   const load = (voiceId, kind, variant = 0) => {
     const url = ackClipUrl(voiceId, kind, variant);
     if (!url) return Promise.resolve(null);
-    if (!clips.has(url))
-      clips.set(
-        url,
-        fetchImpl(url, { credentials: "same-origin" })
-          .then(async (response) => {
-            if (
-              !response.ok ||
-              response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg"
-            )
-              return null;
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            if (!bytes.byteLength || bytes.byteLength > 256 * 1024) return null;
-            const entry = ACK_VARIANTS[kind][variant];
-            const meta = inventories.get(voiceId)?.[entry.id];
-            if (meta?.provider === "elevenlabs" && meta.bytes !== bytes.byteLength) return null;
-            // Verified recordings carry decoded duration; legacy files use 128 kbps.
-            const durationMs =
-              Number.isSafeInteger(meta?.durationMs) &&
-              meta.durationMs >= 200 &&
-              meta.durationMs <= 5000
-                ? meta.durationMs
-                : Math.round((bytes.byteLength / 16000) * 1000);
-            return { bytes, durationMs, text: entry.text };
-          })
-          .catch(() => null),
-      );
+    if (!clips.has(url)) {
+      const request = (async () => {
+        // Start after the request is in the cache, so a failure can clear it.
+        await null;
+        let response;
+        let bytes;
+        try {
+          response = await fetchImpl(url, { credentials: "same-origin" });
+          if (!response.ok && response.status >= 500) throw new Error("server unavailable");
+          if (
+            !response.ok ||
+            response.headers.get("content-type")?.split(";", 1)[0] !== "audio/mpeg"
+          )
+            return null;
+          bytes = new Uint8Array(await response.arrayBuffer());
+        } catch {
+          // Lost connection or a passing server error: try again next turn.
+          if (clips.get(url) === request) clips.delete(url);
+          return null;
+        }
+        if (!bytes.byteLength || bytes.byteLength > 256 * 1024) return null;
+        const entry = ACK_VARIANTS[kind][variant];
+        const meta = inventories.get(voiceId)?.[entry.id];
+        if (meta?.provider === "elevenlabs" && meta.bytes !== bytes.byteLength) return null;
+        // Verified recordings carry decoded duration; legacy files use 128 kbps.
+        const durationMs =
+          Number.isSafeInteger(meta?.durationMs) &&
+          meta.durationMs >= 200 &&
+          meta.durationMs <= 5000
+            ? meta.durationMs
+            : Math.round((bytes.byteLength / 16000) * 1000);
+        return { bytes, durationMs, text: entry.text };
+      })().catch(() => null);
+      clips.set(url, request);
+    }
     return clips.get(url);
   };
   const starterMeta = (voiceId, entry) => {
