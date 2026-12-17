@@ -380,6 +380,8 @@ export function createOpeningLearner({
           : null;
       if (
         Number.isFinite(honoredAt) &&
+        // A time ahead of the clock (the clock was set back) is not trusted.
+        honoredAt <= now() &&
         now() - honoredAt < HONORED_TTL_MS &&
         Number.isFinite(durationMs) &&
         leads.every((leadMs) => leadMs - durationMs <= NATURAL_PAUSE_MS) &&

@@ -246,7 +246,7 @@ test("bug 5: an opening starts before the server confirms it only where the serv
   assert.equal(at("chat-a|model"), "stream", "never honored here yet");
   learner.answered("chat-a|model", true);
   assert.equal(at("chat-a|model"), "begin");
-  assert.equal(at("chat-b|model"), "stream", "another chat or model must confirm again");
+  assert.equal(at("chat-b|model"), "stream", "another scope must confirm again");
   assert.equal(at(undefined), "stream");
   learner.answered("chat-a|model", false);
   assert.equal(at("chat-a|model"), "stream", "a refused opening stops early starts");
@@ -263,7 +263,7 @@ test("bug 5: the answer reports whether it began with the planned opening", asyn
   no.playback.stop();
 });
 
-test("bug 5: no opening is planned where the server can never honor one, and its scope follows the chat and model", () => {
+test("bug 5: no opening is planned where the server can never honor one, and its scope follows the model", () => {
   const dialog = readFileSync("src/components/ComposerVoiceDialog.tsx", "utf8");
   assert.match(dialog, /plan\.kind === "starter" &&\s*scope\.voiceId &&\s*openingScopeForTurn &&/u);
   assert.match(dialog, /openingLearner\.answered\(openingScopeForTurn, honored\)/u);
@@ -1516,4 +1516,22 @@ test("pass 17: the listening script says an opening covers the wait only when it
   );
   // The table is speech time only; the chat model's time comes first in the app.
   assert.match(script, /speech only, not the chat model's time/u);
+});
+
+test("pass 17: an honored time ahead of the device clock is not trusted", () => {
+  let clock = 1_000_000;
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const learner = createOpeningLearner({ storage, now: () => clock });
+  learner.server({ voiceId: "jessica", modelId: "eleven_flash_v2_5", fingerprint: FP });
+  const clip = { modelId: "eleven_flash_v2_5", voiceFingerprint: FP };
+  learner.answered("model-a", true);
+  const context = { voiceId: "jessica", scope: "model-a", clip };
+  assert.equal(learner.commitAt(900, context), "begin");
+  // The clock is set back a day: the saved time is now in the future.
+  clock -= 24 * 60 * 60_000;
+  assert.equal(
+    createOpeningLearner({ storage, now: () => clock }).commitAt(900, context),
+    "stream",
+  );
 });
