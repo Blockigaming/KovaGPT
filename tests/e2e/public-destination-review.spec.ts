@@ -897,19 +897,35 @@ for (const theme of ["light", "dark"] as const) {
               nodes.map((node) => getComputedStyle(node, "::before").backgroundColor),
             );
           const transparent = "rgba(0, 0, 0, 0)";
-          const resting = (await links.all()).map(() => transparent);
-          await page.mouse.move(0, 0);
-          await expect.poll(pills).toEqual(resting);
           const features = links.filter({ hasText: /^Features$/ });
+          const about = links.filter({ hasText: /^About$/ });
           await expect(features).toHaveAttribute("data-current-section", "true");
-          await features.hover();
-          await expect
-            .poll(async () => (await pills()).filter((color) => color !== transparent).length)
-            .toBe(1);
-          await header.screenshot({ path: `${folder}/header-features-hover.png` });
+          await expect(
+            header.locator(".kova-public-desktop-links > a[data-current-section]"),
+          ).toHaveCount(1);
           await page.mouse.move(0, 0);
+          const activeColor = () =>
+            features.evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+          await expect.poll(activeColor).not.toBe(transparent);
+          const selectedColor = await activeColor();
+          const hrefs = await links.evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("href")),
+          );
+          expect(hrefs).toContain("/features");
+          expect(hrefs).toContain("/about");
+          const resting = hrefs.map((href) => (href === "/features" ? selectedColor : transparent));
           await expect.poll(pills).toEqual(resting);
           await header.screenshot({ path: `${folder}/header-resting.png` });
+          await features.hover();
+          await expect.poll(pills).toEqual(resting);
+          await header.screenshot({ path: `${folder}/header-features-hover.png` });
+          await about.hover();
+          const hovering = hrefs.map((href, index) =>
+            href === "/about" ? selectedColor : resting[index],
+          );
+          await expect.poll(pills).toEqual(hovering);
+          await page.mouse.move(0, 0);
+          await expect.poll(pills).toEqual(resting);
         }
         const gallery = main.getByRole("group", { name: "Image style examples" });
         const options = gallery.getByRole("button");
@@ -1067,6 +1083,12 @@ for (const theme of ["light", "dark"] as const) {
           await expect(
             page.getByRole("navigation", { name: "Mobile public navigation" }),
           ).toBeVisible();
+          const mobileLinks = header.locator("#public-mobile-navigation a[data-current-section]");
+          await expect(mobileLinks).toHaveCount(1);
+          await expect(mobileLinks).toHaveText("Features");
+          await expect
+            .poll(() => mobileLinks.evaluate((node) => getComputedStyle(node).backgroundColor))
+            .not.toBe("rgba(0, 0, 0, 0)");
           await capture(page, folder, "mobile-navigation-open", true);
           states.push(await inventory(page, "mobile-navigation-open"));
           interactions.push(
