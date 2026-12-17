@@ -176,6 +176,8 @@ Server side (`/api/chat`, voice turns only):
   "this week", "now"), a current topic or product, or ask how something stands now ("How is the
   weather?", "Why is the stock market down?", "Why do stocks keep falling?", "Why does gas cost so
   much these days?"). A battle of the past is history too ("Who won the Battle of Saratoga?").
+  Telling Kova how you feel ("I'm sad today", "I had a bad day") never waits on a search, even
+  though "today" would start one in a question.
   The browser plans its opening by the same rule.
 - Optional auto research is capped at 4 s (`VOICE_AUTO_RESEARCH_TIMEOUT_MS`); an explicit search keeps
   its normal limit.
@@ -213,8 +215,12 @@ answer does not start with the planned opening and nothing has played yet, the o
 the answer plays as normal. If the recording itself fails to play, the whole first sentence is spoken
 instead, so no words are lost. Yes-or-no, advice, safety and plain-fact questions only get openings
 that don't hedge (never "It depends on" or "Generally speaking,"). A request for a recommendation
-("What should I eat for dinner?", "What's the best laptop for school?") counts as advice, so it
-never opens with an explanation such as "So, basically,".
+("What should I eat for dinner?", "What's the best laptop for school?", "What are some good books?")
+counts as advice, so it never opens with an explanation such as "So, basically,". A who-question
+("Who wrote the Declaration?") opens only with "In short," or "The short answer is", and a
+why-question about the user's own situation ("Why does my stomach hurt?") never opens with "Here's
+why:" or "The reason is", since Kova cannot know one definite cause. The time or date somewhere
+else, a percentage, and Kova's own favorite things are answered directly.
 
 ### Waiting clips
 
