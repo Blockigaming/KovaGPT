@@ -43,7 +43,12 @@ import {
   predictedDelay,
 } from "@/lib/voice/streaming-playback.mjs";
 import { createVoiceLatencyTracker } from "@/lib/voice/voice-latency.mjs";
-import { createOpeningLearner, pickFresh, planVoiceOpening } from "@/lib/voice/opening-plan.mjs";
+import {
+  createOpeningLearner,
+  onlyOpening,
+  pickFresh,
+  planVoiceOpening,
+} from "@/lib/voice/opening-plan.mjs";
 import { RESPONSE_STARTERS } from "@/lib/voice/response-starters.mjs";
 import {
   createWebAudioSegmentSink,
@@ -967,6 +972,7 @@ export function ComposerVoiceDialog({
       playback,
       events: {
         openingId,
+        openingText: opening?.entry.text,
         onAcknowledgmentTarget: (record: (text: string) => void) => {
           recordAcknowledgment = record;
         },
@@ -1032,6 +1038,8 @@ export function ComposerVoiceDialog({
         !reply.messageId ||
         typeof reply.content !== "string" ||
         !reply.content.trim() ||
+        // A reply that only repeats its recorded opening is not an answer.
+        onlyOpening(reply.content, streaming?.events.openingText) ||
         typeof reply.contentSha256 !== "string" ||
         !/^[a-f0-9]{64}$/.test(reply.contentSha256)
       ) {

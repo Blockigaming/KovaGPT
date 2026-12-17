@@ -872,3 +872,79 @@ test("pass 9: an answer that is only the recorded opening is not signed as a fin
     assert.deepEqual(segments, [], "no segment speaks the opening again");
   }
 });
+
+test("pass 10: the browser treats a reply that only repeats its opening as no answer", async () => {
+  const { onlyOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const opening = "So, basically,";
+  assert.equal(onlyOpening("So, basically,", opening), true);
+  assert.equal(onlyOpening("So, basically, ", opening), true);
+  assert.equal(onlyOpening("So, basically, ...", opening), true);
+  assert.equal(onlyOpening("So, basically, yes.", opening), false);
+  assert.equal(onlyOpening("It's 9 PM.", opening), false, "an answer without the opening");
+  assert.equal(onlyOpening("  ", undefined), true);
+  assert.equal(onlyOpening("Hello.", undefined), false);
+  // The spoken turn refuses such a reply instead of storing and speaking the opening alone.
+  const dialog = readFileSync("src/components/ComposerVoiceDialog.tsx", "utf8");
+  assert.match(dialog, /onlyOpening\(reply\.content, streaming\?\.events\.openingText\)/u);
+  assert.match(dialog, /openingText: opening\?\.entry\.text/u);
+});
+
+test("pass 10: a voice's recording list lost to the network is fetched again, so openings still work", async () => {
+  const { createAckCache } = await import("../../src/lib/voice/acknowledgments.mjs");
+  const { RESPONSE_STARTERS } = await import("../../src/lib/voice/response-starters.mjs");
+  const { createHash } = await import("node:crypto");
+  const bytes = new Uint8Array(4000).fill(3);
+  const [starter] = RESPONSE_STARTERS;
+  const clips = {
+    [starter.id]: {
+      provider: "elevenlabs",
+      text: starter.text,
+      modelId: "eleven_flash_v2_5",
+      bytes: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      voiceFingerprint: "b".repeat(64),
+      durationMs: 800,
+    },
+  };
+  for (const failure of ["network", "server"]) {
+    let manifestFails = 1;
+    const cache = createAckCache({
+      useManifest: true,
+      fetchImpl: async (url) => {
+        if (url === "/voice-acks/jessica/manifest.json") {
+          if (manifestFails > 0) {
+            manifestFails--;
+            if (failure === "network") throw new TypeError("network dropped");
+            return new Response("busy", { status: 503 });
+          }
+          return Response.json({ voiceId: "jessica", clips });
+        }
+        if (url === "/voice-acks/manifest.json") return new Response(null, { status: 404 });
+        return new Response(bytes, { headers: { "Content-Type": "audio/mpeg" } });
+      },
+    });
+    await cache.warm("jessica");
+    assert.equal(cache.hasStarter("jessica", starter), false, failure);
+    // The next turn asks again and finds the recordings.
+    await cache.warm("jessica");
+    assert.equal(cache.hasStarter("jessica", starter), true, failure);
+    assert.ok(await cache.getStarter("jessica", starter), failure);
+  }
+});
+
+test("pass 10: a voice with no recording list of its own is not asked again every turn", async () => {
+  const { createAckCache } = await import("../../src/lib/voice/acknowledgments.mjs");
+  const urls = [];
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.endsWith("manifest.json")) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("jessica");
+  await cache.warm("jessica");
+  assert.equal(urls.filter((url) => url === "/voice-acks/jessica/manifest.json").length, 1);
+  assert.equal(urls.filter((url) => url === "/voice-acks/manifest.json").length, 1);
+});

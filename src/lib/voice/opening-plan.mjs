@@ -187,6 +187,17 @@ export function continueOpening(entry, head, final = false) {
   return rest;
 }
 
+/**
+ * True when a reply says nothing after its recorded opening: it is empty, or it
+ * is only the opening ("So, basically,"). Such a reply is not an answer.
+ */
+export function onlyOpening(content, openingText) {
+  if (typeof content !== "string") return true;
+  if (typeof openingText !== "string" || !openingText || !content.startsWith(openingText))
+    return !content.trim();
+  return !/[\p{L}\p{N}]/u.test(content.slice(openingText.length));
+}
+
 const plain = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const SAMPLE_TTL_MS = 30 * 60_000;
 const SEAMLESS_GAP_MS = 100;

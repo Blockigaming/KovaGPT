@@ -19,6 +19,7 @@ export function continueOpening(
   head: string,
   final?: boolean,
 ): string | null;
+export function onlyOpening(content: unknown, openingText?: string | null): boolean;
 export type OpeningCommitAt = "begin" | "stream" | "segment";
 export function createOpeningLearner(options?: {
   storage?: Pick<Storage, "getItem" | "setItem"> | null;

@@ -179,12 +179,20 @@ export function createAckCache({
   const unusableStarters = new Set();
   const starterUrl = (voiceId, entry) => "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
   let legacyRequest;
+  // A recording list lost to the network or a passing server error is asked for
+  // again on a later turn; a missing or unreadable list is final for the page.
+  const RETRY = Symbol("retry");
   const readInventory = async (url, maximum) => {
+    let body;
     try {
       const response = await fetchImpl(url, { credentials: "same-origin" });
-      if (!response.ok) return null;
-      const body = await response.text();
-      if (body.length > maximum) return null;
+      if (!response.ok) return response.status >= 500 ? RETRY : null;
+      body = await response.text();
+    } catch {
+      return RETRY;
+    }
+    if (body.length > maximum) return null;
+    try {
       const value = JSON.parse(body);
       return value && typeof value === "object" && !Array.isArray(value) ? value : null;
     } catch {
@@ -194,24 +202,32 @@ export function createAckCache({
   const discover = (voiceId) => {
     if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return Promise.resolve();
     if (!requests.has(voiceId)) {
-      requests.set(
-        voiceId,
-        (async () => {
-          // Fetch just the chosen voice's recordings, not the entire account.
-          const value = await readInventory(
-            "/voice-acks/" + voiceId + "/manifest.json",
-            128 * 1024,
-          );
-          if (value?.voiceId === voiceId && value.clips && typeof value.clips === "object") {
-            inventories.set(voiceId, value.clips);
-            return;
-          }
-          // Older releases have only a shared manifest for the original voices.
-          legacyRequest ??= readInventory("/voice-acks/manifest.json", 2 * 1024 * 1024);
-          const legacy = await legacyRequest;
-          if (legacy && Object.hasOwn(legacy, voiceId)) inventories.set(voiceId, legacy[voiceId]);
-        })(),
-      );
+      const request = (async () => {
+        // Start after the request is in the cache, so a failure can clear it.
+        await null;
+        const retryLater = () => {
+          if (requests.get(voiceId) === request) requests.delete(voiceId);
+        };
+        // Fetch just the chosen voice's recordings, not the entire account.
+        const value = await readInventory("/voice-acks/" + voiceId + "/manifest.json", 128 * 1024);
+        if (value === RETRY) return retryLater();
+        if (value?.voiceId === voiceId && value.clips && typeof value.clips === "object") {
+          inventories.set(voiceId, value.clips);
+          return;
+        }
+        // Older releases have only a shared manifest for the original voices.
+        const shared = (legacyRequest ??= readInventory(
+          "/voice-acks/manifest.json",
+          2 * 1024 * 1024,
+        ));
+        const legacy = await shared;
+        if (legacy === RETRY) {
+          if (legacyRequest === shared) legacyRequest = undefined;
+          return retryLater();
+        }
+        if (legacy && Object.hasOwn(legacy, voiceId)) inventories.set(voiceId, legacy[voiceId]);
+      })().catch(() => undefined);
+      requests.set(voiceId, request);
     }
     return requests.get(voiceId);
   };

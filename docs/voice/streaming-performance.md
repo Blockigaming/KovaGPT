@@ -64,7 +64,7 @@ read-aloud authorization and future model context. Missing or unplayed clips are
 the selected voice, never across voices. The original nine files are retained until the owner
 generates the expanded catalog. Only the three original clips are preloaded per voice; each turn
 loads at most one alternative and its original same-voice fallback, preventing a burst of requests
-when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. The full bank requires 750 recordings for Free, 2250 for Plus, and 150 per Pro voice (100 delay clips and 50 exact response openings). See the [recording-bank operator sequence](recording-bank.md).
+when new assets are missing. The client discovers the static asset manifest and rotates only recorded alternatives with ElevenLabs provenance; while that inventory loads, the original same-voice clip is used. If the inventory download is lost to the network or the server briefly fails, it is asked for again on a later turn; a voice with no inventory of its own falls back once to the shared one. The full bank requires 750 recordings for Free, 2250 for Plus, and 150 per Pro voice (100 delay clips and 50 exact response openings). See the [recording-bank operator sequence](recording-bank.md).
 
 Run the generator in an authorized environment with the existing catalog configured. Preview first;
 it makes no provider calls. The printed character count covers all missing or unverified clips.
@@ -182,7 +182,9 @@ that recently, only the last three are avoided), and sends its id as
 `X-Kova-Voice-Opening`. The chat route honors it only for a reply that is relayed as signed voice
 segments: it emits the opening as the first answer text, tells the model the reply already began with
 those exact words, and tidies the model's first words (`continueOpening`) so nothing is repeated. The
-stored, displayed and spoken reply is one continuous answer that starts with the opening.
+stored, displayed and spoken reply is one continuous answer that starts with the opening. A reply that says
+nothing after the opening gets no signed voice segments or receipt, and the browser treats it as no
+answer rather than speaking the opening alone.
 
 The browser starts the recording at one of three points (`commitAt`):
 
