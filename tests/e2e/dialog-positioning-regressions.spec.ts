@@ -152,9 +152,8 @@ for (const theme of ["light", "dark"] as const) {
     await close.click();
     await expect(modal).toBeHidden();
     await expect(page).toHaveURL(/\/images$/);
-    await expect(
-      page.getByRole("textbox", { name: "Describe the image to generate" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Image history", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an image", exact: true })).toBeVisible();
   });
 
   test(`${theme}: Settings preserves a private image draft in its contained dialog`, async ({
@@ -163,9 +162,12 @@ for (const theme of ["light", "dark"] as const) {
     await coreFixture(page, theme);
     await page.goto("/images");
     await waitForKovaHydration(page);
-    const prompt = page.getByRole("textbox", {
-      name: "Describe the image to generate",
-    });
+    const homeUrl = new URL("/", page.url()).href;
+    await page.getByRole("button", { name: "Create an image", exact: true }).click();
+    await expect(page).toHaveURL(homeUrl);
+    const imageMode = page.getByRole("button", { name: "Remove Create Image", exact: true });
+    await expect(imageMode).toBeVisible();
+    const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     await prompt.fill("Keep this unsaved image idea");
     await openCurrentSettings(page);
     const modal = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -178,7 +180,8 @@ for (const theme of ["light", "dark"] as const) {
     await focusStaysInside(page, modal);
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(/\/images(?:[?#]|$)/);
+    await expect(page).toHaveURL(homeUrl);
+    await expect(imageMode).toBeVisible();
     await expect(prompt).toHaveValue("Keep this unsaved image idea");
   });
 
@@ -282,17 +285,18 @@ for (const theme of ["light", "dark"] as const) {
     await contained(page, drawer);
     const box = (await drawer.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width, 1);
-    const sheet = await page.evaluate(() => {
-      const narrow = matchMedia("(max-width: 767px)").matches;
-      const landscape = matchMedia("(max-width: 1023px) and (max-height: 500px)").matches;
-      return narrow || (landscape && matchMedia("(pointer: coarse)").matches);
-    });
+    const sheet = page.viewportSize()!.width < 1024;
+    expect(box.y).toBeCloseTo(0, 1);
+    expect(box.height).toBeCloseTo(page.viewportSize()!.height, 1);
+    await expect(page.locator('[data-slot="dialog-overlay"]:visible')).toHaveCount(0);
     if (sheet) {
-      expect(box.y).toBeGreaterThan(0);
       expect(box.width).toBeCloseTo(page.viewportSize()!.width, 1);
+      await expect(drawer).toHaveCSS("border-top-left-radius", "32px");
+      await expect(drawer).toHaveCSS("border-top-right-radius", "32px");
     } else {
-      expect(box.y).toBeCloseTo(0, 1);
       expect(box.width).toBeLessThanOrEqual(420);
+      await expect(drawer).toHaveCSS("border-radius", "0px");
+      await expect(drawer).toHaveCSS("position", "relative");
     }
     await expect(drawer.getByRole("heading", { name: "Pages", exact: true })).toBeInViewport({
       ratio: 1,

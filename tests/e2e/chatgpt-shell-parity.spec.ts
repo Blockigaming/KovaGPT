@@ -187,7 +187,13 @@ test.describe("ChatGPT-like Kova conversation shell", () => {
       0,
     );
     await page.getByRole("button", { name: "Activity", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Create an output", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an output", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { name: "Add source", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Attach", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Create document", exact: true })).toBeVisible();
   });
 
   test("guest desktop entry does not expose chat actions or execute a request", async ({
