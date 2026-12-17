@@ -246,7 +246,7 @@ until a time, because a line that changes every minute would stop that reuse.
 
 ### Measuring
 
-`window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
+Audible times count from when the sound leaves the speaker: Web Audio playback adds its scheduling lead and the device's output latency (base latency where the browser does not report output latency). `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
 "wait")` reports one question type. Additional per-turn stages: `endpoint` (last speech to commit),
 `firstSegment`, `firstAudioBytes`, `opening`, `continuation` and `openingGap`. The chat route logs
 `[chat] preflight stage` durations, which show where server time goes before the model starts.

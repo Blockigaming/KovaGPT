@@ -102,6 +102,8 @@ export function createStreamingVoicePlayback({
   let realAudioReady = false;
   let substantiveMarked = false;
   let sinkPlaying = false;
+  // Milliseconds from the sink starting playback until it is actually heard.
+  let audibleDelayMs = 0;
   let writeChain = Promise.resolve();
   let startedAt = 0;
   let drainAck = null;
@@ -147,9 +149,10 @@ export function createStreamingVoicePlayback({
       const wait = Math.max(0, ackAudibleAt + ackDurationMs - now());
       const epoch = controller;
       setTimer(() => {
-        if (live && controller === epoch) tracker?.audible({ substantive: true });
+        if (live && controller === epoch)
+          tracker?.audible({ substantive: true, delayMs: audibleDelayMs });
       }, wait);
-    } else if (sinkPlaying) tracker?.audible({ substantive: true });
+    } else if (sinkPlaying) tracker?.audible({ substantive: true, delayMs: audibleDelayMs });
     // Otherwise onPlaying reports it, because no acknowledgment is ahead of it.
   };
 
@@ -611,15 +614,17 @@ export function createStreamingVoicePlayback({
       realAudioReady = false;
       substantiveMarked = false;
       sinkPlaying = false;
+      audibleDelayMs = 0;
       writeChain = Promise.resolve();
       tracker?.speechEnded(now());
       onState("loading");
       sink = createSink({
         signal: controller.signal,
         onLevel,
-        onPlaying: () => {
+        onPlaying: (delayMs) => {
           if (!live) return;
           sinkPlaying = true;
+          audibleDelayMs = Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0;
           if (acknowledgmentText && !acknowledgmentReported) {
             acknowledgmentReported = true;
             onAcknowledgment(acknowledgmentText);
@@ -627,7 +632,7 @@ export function createStreamingVoicePlayback({
           // A recorded opening is the start of the answer itself.
           const substantive =
             ackAudibleAt === null && (realDispatched || Boolean(opening?.committed));
-          tracker?.audible({ substantive });
+          tracker?.audible({ substantive, delayMs });
           if (substantive) substantiveMarked = true;
           onState("playing");
         },

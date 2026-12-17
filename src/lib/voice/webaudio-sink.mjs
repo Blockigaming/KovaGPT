@@ -102,6 +102,15 @@ export function createWebAudioSegmentSink({
     frame = requestAnimationFrame(sample);
   };
 
+  // How long until audio started at `startAt` is heard: the scheduling lead
+  // plus the device's output latency (baseLatency where outputLatency is missing).
+  const audibleDelayMs = (startAt) => {
+    const latency = [context.outputLatency, context.baseLatency].find(
+      (value) => Number.isFinite(value) && value > 0,
+    );
+    return Math.max(0, (startAt - context.currentTime) * 1000) + (latency ?? 0) * 1000;
+  };
+
   const fail = () => {
     if (disposed || failed || completed || signal.aborted) return;
     failed = true;
@@ -174,7 +183,7 @@ export function createWebAudioSegmentSink({
     if (!started) {
       started = true;
       firstStart = startAt;
-      onPlaying();
+      onPlaying(audibleDelayMs(startAt));
       if (onLevel || onProgress) frame = requestAnimationFrame(sample);
     }
   };

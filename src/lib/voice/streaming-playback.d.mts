@@ -6,7 +6,7 @@ export function createStreamingVoicePlayback(options: {
   createSink: (events: {
     signal: AbortSignal;
     onLevel?: (level: number) => void;
-    onPlaying: () => void;
+    onPlaying: (delayMs?: number) => void;
     onEnded: () => void;
     onError: () => void;
     onJoin?: (gapMs: number) => void;

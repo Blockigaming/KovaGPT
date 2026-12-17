@@ -107,10 +107,14 @@ export function createVoiceLatencyTracker({
       turn.stages.add(name);
       record(name, now() - turn.start);
     },
-    /** Call whenever audio becomes audible; `substantive` marks the real reply. */
-    audible({ substantive }) {
+    /**
+     * Call whenever audio becomes audible; `substantive` marks the real reply.
+     * `delayMs` is how long until the sound actually leaves the speaker (the
+     * scheduling lead plus the device's output latency), when the sink knows it.
+     */
+    audible({ substantive, delayMs = 0 }) {
       if (!turn) return;
-      const at = now();
+      const at = now() + (Number.isFinite(delayMs) && delayMs > 0 ? Math.min(delayMs, 2000) : 0);
       if (!turn.feedback) {
         turn.feedback = true;
         record("firstFeedback", at - turn.start);

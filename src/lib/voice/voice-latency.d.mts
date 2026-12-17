@@ -21,7 +21,7 @@ export function createVoiceLatencyTracker(options?: TrackerOptions): {
   label(kind: string): void;
   measure(name: LatencyMetric, ms: number): void;
   stage(name: LatencyMetric): void;
-  audible(options: { substantive: boolean }): void;
+  audible(options: { substantive: boolean; delayMs?: number }): void;
   interruptRequested(at?: number): void;
   interruptSilenced(): void;
   records(): LatencyRecord[];

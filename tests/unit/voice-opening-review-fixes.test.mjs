@@ -1369,3 +1369,60 @@ test("pass 17: every way of asking the time somewhere is answered directly from 
   assert.equal(voiceNeedsTimeContext("What time period was the Renaissance?"), false);
   assert.notEqual(planVoiceOpening("What time period was the Renaissance?").kind, "direct");
 });
+
+test("pass 17: latency counts the moment sound leaves the speaker, not when it was scheduled", async () => {
+  // The tracker adds the scheduling lead and the device's output latency.
+  const { createVoiceLatencyTracker } = await import("../../src/lib/voice/voice-latency.mjs");
+  let clock = 1000;
+  const tracker = createVoiceLatencyTracker({ now: () => clock });
+  tracker.speechEnded(1000);
+  clock = 1300;
+  tracker.audible({ substantive: true, delayMs: 75 });
+  const [feedback, substantive] = tracker.records();
+  assert.equal(feedback.firstFeedback, 375);
+  assert.equal(substantive.firstSubstantive, 375);
+
+  // The Web Audio sink reports that delay: 30 ms of scheduling lead plus output latency.
+  const sinkModule = await import("../../src/lib/voice/webaudio-sink.mjs?pass17=1");
+  class Ctx {
+    state = "running";
+    currentTime = 5;
+    outputLatency = 0.045;
+    destination = {};
+    resume() {
+      return Promise.resolve();
+    }
+    createBuffer(_c, length, rate) {
+      const s = new Float32Array(length);
+      return { duration: length / rate, sampleRate: rate, getChannelData: () => s };
+    }
+    createAnalyser() {
+      return { connect() {}, disconnect() {}, getFloatTimeDomainData() {} };
+    }
+    createBufferSource() {
+      return { connect() {}, start() {}, stop() {} };
+    }
+  }
+  globalThis.AudioContext = Ctx;
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  const delays = [];
+  const sink = sinkModule.createWebAudioSegmentSink({
+    signal: new AbortController().signal,
+    onPlaying: (delayMs) => delays.push(delayMs),
+    onEnded() {},
+    onError() {},
+  });
+  await sink.writePcm(new Uint8Array(1920));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(delays.length, 1);
+  assert.ok(Math.abs(delays[0] - 75) < 0.5, String(delays[0]));
+
+  // The playback engine passes the sink's delay to the tracker.
+  const playback = readFileSync(
+    new URL("../../src/lib/voice/streaming-playback.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(playback, /onPlaying: \(delayMs\) =>/u);
+  assert.match(playback, /tracker\?\.audible\(\{ substantive, delayMs \}\)/u);
+});

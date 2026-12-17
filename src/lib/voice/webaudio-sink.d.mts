@@ -3,7 +3,7 @@ export function supportsWebAudio(): boolean;
 export function primeVoiceAudio(): void;
 export function createWebAudioSegmentSink(options: {
   signal: AbortSignal;
-  onPlaying: () => void;
+  onPlaying: (delayMs?: number) => void;
   onEnded: () => void;
   onError: () => void;
   onLevel?: (level: number) => void;
