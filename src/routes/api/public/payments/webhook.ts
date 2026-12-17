@@ -10,6 +10,7 @@ import {
   durableStripeBillingEnabled,
   monthlyIntroBillingEnabled,
 } from "@/lib/stripe.server";
+import { readStagingCheckoutConfiguration } from "@/lib/staging-checkout.mjs";
 import { resolveBillingPlan } from "@/lib/billing-plans";
 import { logOperationalEvent } from "@/lib/structured-log.server";
 import { correlationHeaders, correlationId as resolveCorrelationId } from "@/lib/correlation";
@@ -73,7 +74,8 @@ export async function handleWebhook(
   const event = await verifyWebhook(req, env);
   if (await projectEnterpriseStripeEvent(event, env)) return { duplicate: false, orphaned: false };
   if (await projectTeamStripeEvent(event)) return { duplicate: false, orphaned: false };
-  if (monthlyIntroBillingEnabled()) {
+  const staging = env === "sandbox" ? readStagingCheckoutConfiguration(process.env) : null;
+  if (staging || monthlyIntroBillingEnabled()) {
     const stripe = createStripeClient(env);
     const object = event.data.object as { id?: string; metadata?: Record<string, string> };
     if (
@@ -97,7 +99,7 @@ export async function handleWebhook(
     }
     // Existing trials, renewal/cancellation events and entitlement projection
     // continue through the versioned legacy schema. Coupon redemption is separate.
-    return projectLegacyStripeEvent(event, env, correlationId);
+    return projectLegacyStripeEvent(event, env, correlationId, staging?.priceId);
   }
   if (!durableStripeBillingEnabled())
     throw new WebhookProcessingError("billing_rollout_pending", 503);
