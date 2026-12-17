@@ -387,7 +387,7 @@ function ImagesPage() {
               onClick={() => navigate({ to: "/", search: { compose: "image" } })}
             >
               <ImageIcon aria-hidden="true" className="mr-2 h-4 w-4" />
-              Create an image in chat
+              Create an image
             </Button>
 
             {/* My images */}

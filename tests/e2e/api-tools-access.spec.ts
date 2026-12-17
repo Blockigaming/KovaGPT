@@ -54,7 +54,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("textbox", { name: "Describe the image to generate" })).toHaveCount(
       0,
     );
-    await page.getByRole("button", { name: "Create an image in chat" }).click();
+    await page.getByRole("button", { name: "Create an image", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove Create Image" })).toBeVisible();
     expect(generationRequests).toEqual([]);

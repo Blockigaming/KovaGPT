@@ -1762,7 +1762,7 @@ export function SettingsDialog({
                         onChange({ ...settings, imageAspectRatio: normalizeImageRatio(value) })
                       }
                     >
-                      <SelectTrigger id="settings-image-aspect-ratio">
+                      <SelectTrigger id="settings-image-aspect-ratio" className="min-h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
