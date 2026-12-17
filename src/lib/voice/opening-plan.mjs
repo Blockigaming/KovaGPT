@@ -138,18 +138,23 @@ function shape(q) {
 export function planVoiceOpening(text, { webSearch } = {}) {
   const q = normalize(text);
   if (!q) return { kind: "direct", starters: [] };
+  // The user's own clock is answered by the server with no search at all.
+  if (classifyClockQuestion(q)) return { kind: "direct", starters: [] };
+  // Anything the server will research is never "direct", which would silence
+  // the waiting clip that covers the search ("What time is it in Paris now?").
+  const research = voiceShouldResearch(q, webSearch);
   if (
-    classifyClockQuestion(q) ||
-    CLOCK_ELSEWHERE.test(q) ||
-    GREETING.test(q) ||
-    SMALL_TALK.test(q) ||
-    ARITHMETIC.test(q) ||
-    ABOUT_ASSISTANT.test(q)
+    !research &&
+    (CLOCK_ELSEWHERE.test(q) ||
+      GREETING.test(q) ||
+      SMALL_TALK.test(q) ||
+      ARITHMETIC.test(q) ||
+      ABOUT_ASSISTANT.test(q))
   )
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;
   if (voiceNeedsConnectorTools(q) || LONG_TASK.test(q)) return { kind: "wait", starters: [] };
-  if (voiceShouldResearch(q, webSearch)) return { kind: "search", starters: [] };
+  if (research) return { kind: "search", starters: [] };
   const kind = shape(q);
   // Very short turns ("why?", "and then?") are answered directly and briefly,
   // but "Explain photosynthesis" asks for a whole explanation.

@@ -1278,3 +1278,17 @@ test("pass 16: a request for names, ideas or a list gets no opening that expects
   const texts = planVoiceOpening("What's a good way to make friends?").starters.map((e) => e.text);
   assert.ok(texts.includes("The important thing is"), texts.join(" | "));
 });
+
+test("pass 16: a turn the server researches is never planned as direct, so a waiting clip can cover the search", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "What's the date in London right now?",
+    "What time is it in Paris now?",
+    "What day is it in Australia today?",
+  ]) {
+    assert.equal(voiceShouldResearch(q), true, q);
+    assert.equal(planVoiceOpening(q).kind, "search", q);
+  }
+  assert.equal(planVoiceOpening("What time is it in Tokyo?").kind, "direct");
+});
