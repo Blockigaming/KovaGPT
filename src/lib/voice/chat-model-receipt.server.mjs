@@ -98,7 +98,12 @@ export async function relayEligibleVoiceChat(stream, { signal, emit, policy, ide
     },
   });
   releaseHead(true);
-  if (!tooLong && !nonStopFinish && !signal?.aborted) emitSegments(segmenter.flush());
-  if (tooLong || nonStopFinish || !content.trim() || signal?.aborted) return null;
+  // With an opening, the reply must say something after it: an empty answer, or
+  // one that only repeated the opening, is not a finished reply.
+  const answered = opening
+    ? /[\p{L}\p{N}]/u.test(content.slice(opening.text.length + 1))
+    : Boolean(content.trim());
+  if (!tooLong && !nonStopFinish && answered && !signal?.aborted) emitSegments(segmenter.flush());
+  if (tooLong || nonStopFinish || !answered || signal?.aborted) return null;
   return issueVoiceModelReceipt(policy, { ...identity, content });
 }

@@ -824,3 +824,51 @@ test("pass 9: a waiting clip lost to the network is tried again, not dropped for
   assert.ok(clip, "the next turn downloads the clip again");
   assert.equal(clip.text, "Give me a moment.");
 });
+
+test("pass 9: an answer that is only the recorded opening is not signed as a finished reply", async () => {
+  const { relayEligibleVoiceChat } =
+    await import("../../src/lib/voice/chat-model-receipt.server.mjs");
+  const { voiceModelPolicy } =
+    await import("../../src/lib/voice/openai-model-eligibility.server.mjs");
+  const policy = voiceModelPolicy(
+    (key) =>
+      ({
+        KOVA_VOICE_OPENAI_MODELS_JSON: '["fixture-model"]',
+        KOVA_VOICE_MODEL_PROOF_SECRET: "fixture-only-signing-key-with-enough-bytes",
+      })[key],
+  );
+  const identity = {
+    ownerId: "o",
+    chatId: "c",
+    messageId: "m",
+    provider: "openai",
+    modelId: "fixture-model",
+  };
+  const sse = (frames) =>
+    new ReadableStream({
+      start(controller) {
+        for (const frame of frames) controller.enqueue(new TextEncoder().encode(frame));
+        controller.close();
+      },
+    });
+  const frame = (choice) => `data: ${JSON.stringify({ choices: [choice] })}\n\n`;
+  for (const frames of [
+    // The model sent nothing at all.
+    [frame({ delta: {}, finish_reason: "stop" }), "data: [DONE]\n\n"],
+    // The model only repeated the opening.
+    [frame({ delta: { content: "So, basically," }, finish_reason: "stop" }), "data: [DONE]\n\n"],
+  ]) {
+    const emitted = [];
+    const receipt = await relayEligibleVoiceChat(sse(frames), {
+      policy,
+      identity,
+      emit: (value) => emitted.push(value),
+      opening: { id: "starter-01", text: "So, basically," },
+    });
+    assert.equal(receipt, null);
+    const segments = emitted
+      .map((value) => JSON.parse(value.slice("data: ".length)).choices[0].delta)
+      .filter((d) => d.kind === "voice_segment");
+    assert.deepEqual(segments, [], "no segment speaks the opening again");
+  }
+});
