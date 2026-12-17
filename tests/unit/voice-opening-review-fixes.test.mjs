@@ -1222,3 +1222,39 @@ test("pass 16: a question said as a statement still gets the research typed chat
   ])
     assert.equal(voiceShouldResearch(q), true, q);
 });
+
+test("pass 16: traffic or a road or store that may be closed now still researches", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "How's traffic on the Mass Pike?",
+    "Is the Mass Pike closed?",
+    "Is Route 128 closed?",
+    "Is Trader Joe's closed?",
+  ])
+    assert.equal(voiceShouldResearch(q), true, q);
+});
+
+test("pass 16: facts that change (a team, an owner, wealth, a line running, a yearly date) still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "Is Tom Brady retired?",
+    "Where does Jayson Tatum play?",
+    "What team is Jayson Tatum on?",
+    "Is Logan Airport busy?",
+    "Who owns the Boston Celtics?",
+    "What does Elon Musk own?",
+    "What is Elon Musk's net worth?",
+    "How rich is Jeff Bezos?",
+    "Is the Red Line running?",
+    "When is the Boston Marathon?",
+    "When is spring break for Massachusetts schools?",
+  ])
+    assert.equal(voiceShouldResearch(q), true, q);
+  // Settled facts still answer at once.
+  for (const q of [
+    "What is the MBTA?",
+    "Where is Weston Massachusetts?",
+    "Who owned the colonies?",
+  ])
+    assert.equal(voiceShouldResearch(q), false, q);
+});

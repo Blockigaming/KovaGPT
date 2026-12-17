@@ -180,7 +180,10 @@ const CHANGING_ROLE =
   /\b(?:ceo|president|prime minister|chancellor|premier|coach|quarterback|pitcher|goalie|leader|head of|owner|chair(?:man|woman|person)?|governor|mayor|senators?|congress(?:man|woman)|representative|speaker of|secretary of|king|queen|pope|champions?|winners?|richest|best|top|number one|in charge|running for|leading|starting|captain|manager|host of|dating|married|engaged|playing for|signed|traded|ranked|favou?red|record holder)\b/iu;
 const PRESENT_WHEN = new RegExp(LEAD_IN + String.raw`when (?:is|will|does|do|are)\b`, "iu");
 const EVENT_WORD =
-  /\b(?:next|games?|match|race|show|concert|tour|release|released|come out|coming out|launch|election|season|draft|premiere|sale|opens?|closes?|deadline|tickets?)\b/iu;
+  /\b(?:next|games?|match|race|marathon|show|concert|tour|parade|festival|tournament|break|vacation|release|released|come out|coming out|launch|election|season|draft|premiere|sale|opens?|closes?|deadline|tickets?)\b/iu;
+// Who owns what, who plays where and how much someone has change over time.
+const CHANGING_FACT =
+  /\b(?:net worth|how rich|salary|owns?|owned by|what team|which team|plays? for|traded)\b|\bwhere does\b[^?.!]*\bplay\b/iu;
 const PRESENT_WHERE = new RegExp(
   LEAD_IN +
     String.raw`where can (?:i|we|you)\s+(?:buy|watch|stream|get|order|eat|rent|download|park|stay)\b`,
@@ -216,7 +219,7 @@ const TIME_ANCHOR =
 // "Why is Bitcoin down?" or "How are the Patriots doing?" asks how something
 // stands now, not how the world works.
 const CURRENT_STATE =
-  /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending)\b|\b(?:is|are)\b[^?.!]*(?<!human )\bbeing \w+ed\b/iu;
+  /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending|busy|crowded|running|retired|sold out|shut down)\b|\b(?:is|are)\b[^?.!]*(?<!human )\bbeing \w+ed\b/iu;
 // Weather, prices, stocks and scores change by the hour: a question about them
 // is about how they stand now ("How is the weather?", "Why are gas prices so
 // high?", "Why did Apple stock drop?") unless it asks what they are or how they
@@ -287,8 +290,12 @@ export function voiceShouldResearch(text, preference) {
   // A present-tense fact that changes may differ from what the model learned.
   // Other questions ("How did the Revolutionary War start?", "What is DNA?",
   // "Who is Zeus?") are answered from what the model knows, unless they name a
-  // numbered product.
+  // numbered product. Traffic, prices or a place that may be closed right now
+  // ("How's traffic on the Mass Pike?", "Is Trader Joe's closed?") change too.
   return (
+    NOW_TOPIC.test(value) ||
+    CURRENT_STATE.test(value) ||
+    CHANGING_FACT.test(value) ||
     (PRESENT_WHO.test(value) && CHANGING_ROLE.test(value)) ||
     (PRESENT_WHEN.test(value) && EVENT_WORD.test(value)) ||
     PRESENT_WHERE.test(value) ||
