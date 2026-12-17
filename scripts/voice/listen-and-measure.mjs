@@ -161,9 +161,18 @@ for (const sample of SAMPLES) {
   joined.set(tail, head.length);
   await writeFile(`kova-voice-samples/${sample.name}.wav`, wav(joined));
   const leadMs = Math.round((head.length / RATE) * 1000);
-  rows.push([sample.name, Math.round(rest.firstByteMs), `${leadMs} ms of opening covers it`]);
+  const pauseMs = Math.round(rest.firstByteMs) - leadMs;
+  rows.push([
+    sample.name,
+    Math.round(rest.firstByteMs),
+    pauseMs <= 0
+      ? `${leadMs} ms of opening covers it`
+      : `${leadMs} ms of opening, then a ${pauseMs} ms pause`,
+  ]);
 }
-console.log("\nTime from request to first audio bytes (from this shell):");
+console.log(
+  "\nTime from request to first audio bytes (from this shell; speech only, not the chat model's time):",
+);
 for (const [name, ms, note] of rows)
   console.log(`  ${name.padEnd(20)} ${String(ms).padStart(5)} ms  ${note}`);
 console.log(

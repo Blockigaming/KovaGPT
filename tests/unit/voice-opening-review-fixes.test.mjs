@@ -1499,3 +1499,21 @@ test("pass 17: opening Voice loads what the first spoken turn needs before it is
   ])
     assert.ok(body.includes(`import("${module}")`), module);
 });
+
+test("pass 17: the listening script says an opening covers the wait only when it does", () => {
+  const script = readFileSync(
+    new URL("../../scripts/voice/listen-and-measure.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    script,
+    /rows\.push\(\[sample\.name, Math\.round\(rest\.firstByteMs\), `\$\{leadMs\} ms of opening covers it`\]\)/u,
+  );
+  assert.match(script, /const pauseMs = Math\.round\(rest\.firstByteMs\) - leadMs;/u);
+  assert.match(
+    script,
+    /pauseMs <= 0\s*\?\s*`\$\{leadMs\} ms of opening covers it`\s*:\s*`\$\{leadMs\} ms of opening, then a \$\{pauseMs\} ms pause`/u,
+  );
+  // The table is speech time only; the chat model's time comes first in the app.
+  assert.match(script, /speech only, not the chat model's time/u);
+});
