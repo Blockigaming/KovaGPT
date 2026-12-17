@@ -244,6 +244,21 @@ const evergreen = (value) =>
   !CURRENT_NAME.test(value) &&
   !numberedProduct(value);
 
+// The time or date in another place ("What time is it in Tokyo?"): the model is
+// given the exact current time (voiceTimeContext), so no search is needed.
+// "What's the date of the next game?" is not one.
+export const CLOCK_ELSEWHERE = new RegExp(
+  LEAD_IN +
+    String.raw`(?:what(?:'s| is)? the (?:current )?(?:time|date)|what (?:time|day|date) is it)(?: in [\p{L}\p{N} .,'-]+?)?(?:\s+(?:right now|now|today|currently|there))*\s*[?.!]*$`,
+  "iu",
+);
+
+/** The exact current time for a spoken turn, so the model can convert it. */
+export function voiceTimeContext(now = new Date()) {
+  const stamp = now.toISOString().slice(0, 16).replace("T", " ");
+  return `\n\nThe current time is ${stamp} UTC. When asked the time or date in a place, convert this time to that place's time zone.`;
+}
+
 // Small talk with Kova itself ("How are you?", "Who are you?", "Can you hear
 // me?"). It needs no research, no tools and no opening: the answer is short.
 // "How is everything going?" is small talk; "How was everything made?" is not.
@@ -265,7 +280,12 @@ const WORLD_ASK =
 /** Whether a spoken turn runs optional web research before it answers. */
 export function voiceShouldResearch(text, preference) {
   const value = String(text ?? "").trim();
-  if (!shouldAutoResearch(value, preference) || ABOUT_ASSISTANT.test(value)) return false;
+  if (
+    !shouldAutoResearch(value, preference) ||
+    ABOUT_ASSISTANT.test(value) ||
+    CLOCK_ELSEWHERE.test(value)
+  )
+    return false;
   if (isExplicitWebSearchRequest(value)) return true;
   if (evergreen(value)) return false;
   if (

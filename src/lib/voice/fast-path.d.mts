@@ -8,3 +8,5 @@ export function voiceNeedsConnectorTools(text: unknown): boolean;
 export function voiceShouldResearch(text: unknown, preference?: boolean): boolean;
 export const VOICE_AUTO_RESEARCH_TIMEOUT_MS: number;
 export const ABOUT_ASSISTANT: RegExp;
+export const CLOCK_ELSEWHERE: RegExp;
+export function voiceTimeContext(now?: Date): string;

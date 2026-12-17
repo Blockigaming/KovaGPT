@@ -8,6 +8,7 @@
 // is always the opening the model is told to continue.
 import {
   ABOUT_ASSISTANT,
+  CLOCK_ELSEWHERE,
   classifyClockQuestion,
   voiceNeedsConnectorTools,
   voiceShouldResearch,
@@ -55,10 +56,6 @@ const GREETING =
 // "What's 25 times 4?" or "What's 15 percent of 80?": a number, said at once.
 const ARITHMETIC =
   /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over|(?:%|percent) of)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
-// "What time is it in Tokyo?" is a short fact the model answers itself:
-// "So, basically," cannot open it.
-const CLOCK_ELSEWHERE =
-  /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?(?:what(?:'s| is)? the (?:current )?(?:time|date)|what (?:time|day|date) is it)\b/iu;
 // "What's going on?" on its own is small talk, answered at once.
 const SMALL_TALK =
   /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?what(?:'s| is|s)? (?:going on|good|up|new)[?!.\s]*$/iu;

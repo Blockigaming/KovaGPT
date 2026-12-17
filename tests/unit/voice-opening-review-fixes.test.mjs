@@ -1125,7 +1125,7 @@ test("pass 15: a question about who did something opens only with openings that 
 
 test("pass 15: the time or date somewhere else is answered directly, with no opening", async () => {
   const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
-  for (const q of ["What time is it in Tokyo?", "What's the date in London right now?"])
+  for (const q of ["What time is it in Tokyo?", "What's the date in London?"])
     assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
 });
 
@@ -1283,12 +1283,33 @@ test("pass 16: a turn the server researches is never planned as direct, so a wai
   const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
   const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
   for (const q of [
+    "What's the date of the next Celtics game?",
+    "What's the time of the Patriots game?",
+    "What's the date of the Super Bowl?",
+    "Weather?",
+    "What's up with the Celtics?",
+  ])
+    if (voiceShouldResearch(q)) assert.equal(planVoiceOpening(q).kind, "search", q);
+    else assert.notEqual(planVoiceOpening(q).kind, "direct", q);
+});
+
+test("pass 16: the time or date in another place is answered from the real clock, with no search", async () => {
+  const { planVoiceOpening } = await import("../../src/lib/voice/opening-plan.mjs");
+  const { voiceShouldResearch, voiceTimeContext } =
+    await import("../../src/lib/voice/fast-path.mjs");
+  for (const q of [
+    "What time is it in Tokyo?",
     "What's the date in London right now?",
     "What time is it in Paris now?",
     "What day is it in Australia today?",
+    "Hey Kova, what time is it in New York City?",
   ]) {
-    assert.equal(voiceShouldResearch(q), true, q);
-    assert.equal(planVoiceOpening(q).kind, "search", q);
+    assert.equal(voiceShouldResearch(q), false, q);
+    assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
   }
-  assert.equal(planVoiceOpening("What time is it in Tokyo?").kind, "direct");
+  // The model is told the exact current time, so it can convert it.
+  const context = voiceTimeContext(new Date("2026-12-17T05:42:31Z"));
+  assert.match(context, /2026-12-17 05:42 UTC/u);
+  const chat = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
+  assert.match(chat, /\(voiceFast \? voiceTimeContext\(\) : ""\)/u);
 });

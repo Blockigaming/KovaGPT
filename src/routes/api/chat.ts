@@ -153,6 +153,7 @@ import {
   voiceClockAnswer,
   voiceNeedsConnectorTools,
   voiceShouldResearch,
+  voiceTimeContext,
 } from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
@@ -1825,6 +1826,7 @@ export const Route = createFileRoute("/api/chat")({
                       : "") +
                     voiceStyle +
                     (voiceOpening ? openingInstruction(voiceOpening) : "") +
+                    (voiceFast ? voiceTimeContext() : "") +
                     memoryBlock +
                     (conversationSummary?.block ?? "") +
                     projectBlock +
