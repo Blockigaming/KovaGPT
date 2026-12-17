@@ -282,17 +282,18 @@ for (const theme of ["light", "dark"] as const) {
     await contained(page, drawer);
     const box = (await drawer.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width, 1);
-    const sheet = await page.evaluate(() => {
-      const narrow = matchMedia("(max-width: 767px)").matches;
-      const landscape = matchMedia("(max-width: 1023px) and (max-height: 500px)").matches;
-      return narrow || (landscape && matchMedia("(pointer: coarse)").matches);
-    });
+    const sheet = page.viewportSize()!.width < 1024;
+    expect(box.y).toBeCloseTo(0, 1);
+    expect(box.height).toBeCloseTo(page.viewportSize()!.height, 1);
+    await expect(page.locator('[data-slot="dialog-overlay"]:visible')).toHaveCount(0);
     if (sheet) {
-      expect(box.y).toBeGreaterThan(0);
       expect(box.width).toBeCloseTo(page.viewportSize()!.width, 1);
+      await expect(drawer).toHaveCSS("border-top-left-radius", "32px");
+      await expect(drawer).toHaveCSS("border-top-right-radius", "32px");
     } else {
-      expect(box.y).toBeCloseTo(0, 1);
       expect(box.width).toBeLessThanOrEqual(420);
+      await expect(drawer).toHaveCSS("border-radius", "0px");
+      await expect(drawer).toHaveCSS("position", "relative");
     }
     await expect(drawer.getByRole("heading", { name: "Pages", exact: true })).toBeInViewport({
       ratio: 1,

@@ -217,9 +217,7 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
     await expect(activity.getByRole("region", { name, exact: true })).toHaveCount(0);
   }
   for (const name of ["Create an output", "Add source"]) {
-    const action = activity.getByRole("button", { name, exact: true });
-    await expect(action).toBeVisible();
-    await expect(action).toBeEnabled();
+    await expect(activity.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
   await expect(inputs).toContainText("Actual-input.txt");
   const row = inputs.getByRole("button", { name: /Actual-input\.txt/ });

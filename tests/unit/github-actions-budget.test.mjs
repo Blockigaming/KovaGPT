@@ -12,7 +12,7 @@ test("primary CI avoids duplicate branch runs and gates expensive work", async (
   const exactHeadCheckoutCount =
     workflow.match(/ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/gu)
       ?.length ?? 0;
-  assert.equal(checkoutCount, 6);
+  assert.equal(checkoutCount, 7);
   assert.equal(
     exactHeadCheckoutCount,
     checkoutCount,

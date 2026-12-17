@@ -85,6 +85,9 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
     "Add photos & files",
     "Add from Library",
     "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
     "Web search",
     "Work in a project",
     "Drawing",
@@ -131,7 +134,7 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
           )
           .map((node) => node === element),
       ),
-    ).toEqual([]);
+    ).not.toContain(false);
     for (const name of attachmentActions) {
       const action = menu.getByRole("button", { name: new RegExp(`^${name}`) });
       await action.evaluate((element) =>
@@ -199,7 +202,7 @@ for (const theme of ["light", "dark"] as const) {
       name: /^(Attach files and tools|Attach to your message|Attach)$/,
     });
     await expect(menu).toBeVisible();
-    await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
+    await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(9);
     await page.screenshot({
       path: info.outputPath(`add-menu-${theme}.png`),
       fullPage: true,
@@ -670,7 +673,7 @@ test("requested polish: empty composer swaps voice and send and has compact atta
     .or(page.getByRole("dialog", { name: "Attach files and tools", exact: true }))
     .filter({ visible: true });
   await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
-  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(6);
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(9);
   await expect(menu).toHaveCSS("border-top-width", "0px");
   await page.screenshot({
     path: info.outputPath("polish-attachment-menu.png"),

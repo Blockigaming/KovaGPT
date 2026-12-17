@@ -155,7 +155,9 @@ test("every information route and footer destination resolves with meaningful co
     ...extras,
   ]);
   for (const path of paths) {
-    const response = await request.get(path);
+    // The shared preview can reset an idle socket under concurrent browser load.
+    // Retry only the read-only transport reset; keep all HTTP/content checks strict.
+    const response = await request.get(path, { maxRetries: 1 });
     const body = await response.text();
     results.push({ path, status: response.status() });
     expect(response.ok(), path).toBe(true);

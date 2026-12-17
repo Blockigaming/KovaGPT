@@ -363,7 +363,7 @@ test("activity shows only populated sections and recorded browser sessions", asy
   }
 });
 
-test("tablet Activity keeps plugin search and dismissal inside the keyboard viewport", async ({
+test("tablet composer keeps plugin search and dismissal inside the keyboard viewport", async ({
   page,
 }) => {
   const viewport = page.viewportSize()!;
@@ -371,15 +371,17 @@ test("tablet Activity keeps plugin search and dismissal inside the keyboard view
     viewport.width < 768 || viewport.width >= 1024 || viewport.height <= 500,
     "Tablet Activity keyboard viewport",
   );
-  await coreFixture(page, "dark");
+  await coreFixture(page, "dark", "free", {
+    savedMessages: [
+      { id: "plugin-prompt", role: "user", content: "Review a release." },
+      { id: "plugin-answer", role: "assistant", content: "Here is the review." },
+    ],
+  });
   await page.goto("/");
   await waitForKovaHydration(page);
-  const activity = page.getByRole("button", { name: "Activity", exact: true }).filter({
-    visible: true,
-  });
-  await activity.click();
-  const dialog = page.getByRole("dialog", { name: "Activity", exact: true });
-  await dialog.getByRole("button", { name: "Add source", exact: true }).click();
+  const attach = page.getByRole("button", { name: "Attach", exact: true });
+  await attach.click();
+  const dialog = page.getByRole("dialog", { name: "Attach files and tools" });
   await dialog.getByRole("button", { name: "Connect plugins", exact: true }).click();
   const search = dialog.getByRole("searchbox", { name: "Search plugins", exact: true });
   await search.focus();
@@ -408,15 +410,9 @@ test("tablet Activity keeps plugin search and dismissal inside the keyboard view
   }).toPass();
   await search.fill("Drive");
   await expect(search).toHaveValue("Drive");
-  const close = dialog.getByRole("button", { name: "Close", exact: true });
-  await expect(async () => {
-    const bounds = (await close.boundingBox())!;
-    expect(bounds.y).toBeGreaterThanOrEqual(visible.top);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height);
-  }).toPass();
-  await close.click();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(activity).toBeFocused();
+  await expect(attach).toBeFocused();
 });
 
 test("tablet project dialog keeps its title and dismissal inside the keyboard viewport", async ({

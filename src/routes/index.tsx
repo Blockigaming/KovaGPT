@@ -3676,6 +3676,7 @@ function KovaGPT() {
           <div id="chat-attachment-preview-dock" className="kova-attachment-preview-dock" />
         </div>
       </main>
+      <div id="chat-sources-preview-dock" className="kova-sources-preview-dock" />
       <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
 
       <Suspense fallback={null}>
