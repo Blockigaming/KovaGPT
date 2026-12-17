@@ -11,6 +11,7 @@ for (const theme of ["light", "dark"] as const) {
     test.setTimeout(150_000);
     const desktop = page.viewportSize()!.width >= 1024;
     await fixture(page, theme, true, true, "free", {
+      accountHistory: true,
       savedMessages: [
         { id: "prompt-review", role: "user", content: "Research a release checklist." },
         {
@@ -44,13 +45,27 @@ for (const theme of ["light", "dark"] as const) {
         },
       ],
     });
+    const accountHistoryLoaded = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/chat/history" &&
+        url.searchParams.get("cursor") === "1" &&
+        response.request().method() === "GET" &&
+        response.ok()
+      );
+    });
     await page.goto("/");
     await waitForKovaHydration(page);
+    await accountHistoryLoaded;
     const source = page.locator(".kova-response-sources-pill");
     const main = page.locator("#main-content");
     await expect(source).toBeVisible();
-    const capture = (name: string) =>
-      page.screenshot({ path: info.outputPath(`${theme}-${name}.png`), animations: "disabled" });
+    const historyNotice = page.getByLabel("Chat history synchronization", { exact: true });
+    await expect(historyNotice).toHaveCount(0);
+    const capture = async (name: string) => {
+      await expect(historyNotice).toHaveCount(0);
+      return page.screenshot({ path: info.outputPath(`${theme}-${name}.png`), animations: "disabled" });
+    };
     // The review workflow runs pinned Chromium on both projects. On a phone,
     // dispatch genuine touch-down/up so the pressed screenshot isn't a fake hover.
     const touch =
