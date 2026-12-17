@@ -1,5 +1,5 @@
 import { useId } from "react";
-import "./public-faq.css";
+import "./public-faq-disclosure.css";
 
 export type PublicFaqItem = Readonly<{ q: string; a: string }>;
 
