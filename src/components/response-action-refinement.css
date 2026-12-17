@@ -95,7 +95,6 @@
   color: var(--foreground);
   box-shadow: none;
   border: 0;
-  border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -510,6 +509,9 @@ body .kova-external-source-warning[data-kova-dialog-surface] {
     min-width: 0;
     height: 100%;
     background: var(--background);
+    /* A dock boundary belongs to the layout, not the floating dialog surface.
+       Shared overlay styles intentionally remove dialog borders. */
+    border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
   }
   body .kova-sources-preview-dock > .kova-sources-inspector[data-source-preview="docked"] {
     position: relative;

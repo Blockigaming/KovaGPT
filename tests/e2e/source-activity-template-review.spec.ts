@@ -93,7 +93,22 @@ for (const theme of ["light", "dark"] as const) {
     if (desktop) {
       await expect(panel).toHaveCSS("border-radius", "0px");
       await expect(panel).toHaveCSS("position", "relative");
-      await expect(panel).toHaveCSS("border-left-width", "1px");
+      const dock = page.locator("#chat-sources-preview-dock");
+      await expect(dock).toHaveCSS("border-left-width", "1px");
+      await expect(dock).toHaveCSS("border-left-style", "solid");
+      // The generic floating-dialog override previously made the 1px rule
+      // transparent. Check the actual computed opacity, not only its width.
+      expect(
+        await dock.evaluate((node) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1;
+          canvas.height = 1;
+          const context = canvas.getContext("2d")!;
+          context.fillStyle = getComputedStyle(node).borderLeftColor;
+          context.fillRect(0, 0, 1, 1);
+          return context.getImageData(0, 0, 1, 1).data[3];
+        }),
+      ).toBeGreaterThan(0);
       await expect
         .poll(async () => Math.abs((await main.boundingBox())!.x - before!.x))
         .toBeLessThan(2);
@@ -199,6 +214,13 @@ for (const theme of ["light", "dark"] as const) {
         `11-previous-${kind}`,
       );
       await expect(templates.getByRole("button", { name: "Previous templates" })).toBeDisabled();
+      const gallery = templates.locator(".kova-template-scroll");
+      // Scroll the real gallery to its end, then verify the opposite boundary.
+      await gallery.evaluate((node) => node.scrollTo({ left: node.scrollWidth, behavior: "auto" }));
+      await expect(templates.getByRole("button", { name: "Next templates" })).toBeDisabled();
+      await capture(`11-last-${kind}`);
+      await gallery.evaluate((node) => node.scrollTo({ left: 0, behavior: "auto" }));
+      await expect(templates.getByRole("button", { name: "Previous templates" })).toBeDisabled();
       await press(templates.getByRole("button", { name: "Create template" }), `12-create-${kind}`);
       await expect(templates.getByRole("button", { name: "Save and use template" })).toBeDisabled();
       await capture(`12-custom-${kind}`);
@@ -225,6 +247,21 @@ for (const theme of ["light", "dark"] as const) {
         templates.getByRole("button", { name: "Review template", exact: true }),
       ).toBeVisible();
       await capture(`12-custom-saved-${kind}`);
+      await press(templates.getByRole("button", { name: "Close templates" }), `12-close-${kind}`);
+      await expect(templates).toBeHidden();
+      await attach.click();
+      await page
+        .getByRole("dialog", { name: "Attach files and tools" })
+        .getByRole("button", { name: `Create ${kind}`, exact: true })
+        .click();
+      await press(
+        templates.getByRole("button", { name: "Remove template Review template" }),
+        `12-remove-custom-${kind}`,
+      );
+      await expect(
+        templates.getByRole("button", { name: "Review template", exact: true }),
+      ).toHaveCount(0);
+      await capture(`12-custom-removed-${kind}`);
       await press(templates.locator(".kova-template-card").first(), `13-select-${kind}`);
       await expect(templates).toBeHidden();
       await expect(input).toHaveValue(new RegExp(`Create a ${kind}`, "i"));
