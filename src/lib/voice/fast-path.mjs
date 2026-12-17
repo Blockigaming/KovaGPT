@@ -212,11 +212,11 @@ const EVERGREEN = new RegExp(
   "iu",
 );
 const TIME_ANCHOR =
-  /\b(?:today|tonight|yesterday|tomorrow|this (?:week|month|year|season|weekend)|last (?:night|week|month|year)|latest|recent|recently|currently|right now|now|breaking|trending|upcoming|next)\b/iu;
+  /\b(?:today|tonight|yesterday|tomorrow|this (?:week|month|year|season|weekend)|last (?:night|week|month|year)|latest|recent|recently|currently|right now|now|these days|lately|nowadays|breaking|trending|upcoming|next)\b/iu;
 // "Why is Bitcoin down?" or "How are the Patriots doing?" asks how something
 // stands now, not how the world works.
 const CURRENT_STATE =
-  /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending)\b/iu;
+  /\b(?:is|are|was)\b[^?.!]*\b(?:down|up|doing|going|performing|trading|dropping|falling|rising|crashing|delayed|closed|cancell?ed|winning|losing|trending)\b|\b(?:is|are)\b[^?.!]*(?<!human )\bbeing \w+ed\b/iu;
 // Weather, prices, stocks and scores change by the hour: a question about them
 // is about how they stand now ("How is the weather?", "Why are gas prices so
 // high?", "Why did Apple stock drop?") unless it asks what they are or how they
@@ -229,9 +229,12 @@ const GENERIC = new RegExp(
     String.raw`(?:why (?:do|does)|define|describe|explain (?:how|what|why)|how do (?:you|i|we) (?:calculate|find|solve|work out|figure out))\b`,
   "iu",
 );
+// "Why do stocks keep falling?" or "Why does gas cost so much?" asks about
+// how they are going now, even though it starts like a general question.
+const ONGOING = /\b(?:keeps?|kept|still|so (?:much|high|low|expensive|cheap))\b/iu;
 const evergreen = (value) =>
   EVERGREEN.test(value) &&
-  (!NOW_TOPIC.test(value) || GENERIC.test(value)) &&
+  (!NOW_TOPIC.test(value) || (GENERIC.test(value) && !ONGOING.test(value))) &&
   !TIME_ANCHOR.test(value) &&
   !CURRENT_STATE.test(value) &&
   !CURRENT_TOPIC.test(value) &&

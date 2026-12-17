@@ -1045,3 +1045,24 @@ test("pass 12: how the weather, prices and stocks stand now still research", asy
   ])
     assert.equal(voiceShouldResearch(question), false, question);
 });
+
+test("pass 13: questions about how prices, markets or an election are going right now still research", async () => {
+  const { voiceShouldResearch } = await import("../../src/lib/voice/fast-path.mjs");
+  for (const question of [
+    "Why does gas cost so much these days?",
+    "Why do stocks keep falling?",
+    "Why do gas prices keep rising?",
+    "Why are prices still going up?",
+    "How is the election being decided?",
+  ])
+    assert.equal(voiceShouldResearch(question), true, question);
+  // A question about how something works or is made is still answered at once.
+  for (const question of [
+    "Why do prices go up?",
+    "Why do stocks exist?",
+    "How is a human being formed?",
+    "How is the president elected?",
+    "Why is the sky blue?",
+  ])
+    assert.equal(voiceShouldResearch(question), false, question);
+});
