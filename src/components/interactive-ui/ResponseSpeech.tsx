@@ -61,10 +61,7 @@ export function ResponseSpeech({ block, ownerId }: { block: SpeechBlock; ownerId
   }
 
   return (
-    <section
-      aria-labelledby={id}
-      className="my-2 min-w-0 rounded-2xl border-0 bg-card p-4 sm:p-5"
-    >
+    <section aria-labelledby={id} className="my-2 min-w-0 rounded-2xl border-0 bg-card p-4 sm:p-5">
       <h3 id={id} className="font-semibold">
         {block.title}
       </h3>
