@@ -566,6 +566,7 @@ export function SettingsDialog({
     localResetConfirmationRef.current = null;
   }
   const [clearMemoryConfirmOpen, setClearMemoryConfirmOpen] = useState(false);
+  const clearMemoryReturnRef = useRef<typeof deleteAccountReturnRef.current>(null);
   const [clearMemoryBusy, setClearMemoryBusy] = useState(false);
 
   useEffect(() => {
@@ -1966,7 +1967,14 @@ export function SettingsDialog({
                     <Button
                       variant="destructive"
                       size="sm"
-                      onClick={() => setClearMemoryConfirmOpen(true)}
+                      onClick={(event) => {
+                        clearMemoryReturnRef.current = {
+                          target: event.currentTarget,
+                          url: window.location.href,
+                          ownerId: userKey,
+                        };
+                        setClearMemoryConfirmOpen(true);
+                      }}
                       disabled={clearMemoryBusy || !isSignedIn}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -2852,7 +2860,21 @@ export function SettingsDialog({
           if (!clearMemoryBusy) setClearMemoryConfirmOpen(next);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const previous = clearMemoryReturnRef.current;
+            clearMemoryReturnRef.current = null;
+            restoreDialogFocus(
+              previous?.target,
+              previous?.url,
+              !open ||
+                tab !== "personalization" ||
+                !previous ||
+                previous.ownerId !== currentAuthUserKeyRef.current,
+            );
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
             <AlertDialogDescription>

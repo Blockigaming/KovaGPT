@@ -156,6 +156,29 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Create an image", exact: true })).toBeVisible();
   });
 
+  test(`${theme}: cancelling the memory warning restores keyboard focus`, async ({ page }) => {
+    await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    await openCurrentSettings(page);
+    await chooseSettingsSection(page, "Personalization");
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    const invoker = settings.getByRole("button", { name: "Delete saved memory", exact: true });
+    const warning = page.getByRole("alertdialog", { name: "Delete saved cross-chat memory?" });
+    const cancel = warning.getByRole("button", { name: "Cancel", exact: true });
+
+    for (const escape of [true, false]) {
+      await invoker.click();
+      await contained(page, warning);
+      await expect(warning).toHaveCSS("border-top-width", "0px");
+      await expect(cancel).toBeFocused();
+      if (escape) await page.keyboard.press("Escape");
+      else await cancel.click();
+      await expect(warning).toBeHidden();
+      await expect(invoker).toBeFocused();
+    }
+  });
+
   test(`${theme}: Settings preserves a private image draft in its contained dialog`, async ({
     page,
   }) => {
