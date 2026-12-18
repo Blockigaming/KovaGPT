@@ -1,0 +1,223 @@
+name: Main Pages Every Combination
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - .github/workflows/main-pages-audit.yml
+      - playwright.main-pages.config.ts
+      - tests/main-pages/**
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "fixture (local build, signed in and out) or live (deployed site, signed out)"
+        type: choice
+        options: [fixture, live, both]
+        default: both
+      grep:
+        description: "Optional test title filter (Playwright --grep)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: ${{ github.workspace }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build the application once
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name == 'pull_request' || inputs.target != 'live')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AI_GENERATION_ENABLED: "false"
+      KOVA_GENERATION_DISABLED: "true"
+    steps:
+      - name: Checkout exact candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check formatting of the audit files
+        run: npx --no-install prettier --check playwright.main-pages.config.ts tests/main-pages .github/workflows/main-pages-audit.yml
+      - name: Build the actual Node application
+        run: npm run build:azure
+      - name: Keep the build for every shard
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: main-pages-build-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            dist/
+            .nitro/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  fixture:
+    name: Main pages (${{ matrix.browser }} ${{ matrix.shard }}/20)
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    env:
+      HOME: /root
+      CI: "true"
+      KOVA_MAIN_PAGES_TARGET: fixture
+      KOVA_MAIN_PAGES_ENGINE: ${{ matrix.browser }}
+      KOVA_MAIN_PAGES_SHARD: ${{ matrix.shard }}
+      AI_GENERATION_ENABLED: "false"
+      KOVA_GENERATION_DISABLED: "true"
+    steps:
+      - name: Checkout exact candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Restore the build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: main-pages-build-${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install browser and native libraries
+        run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}"
+      - name: Check every main page in every combination
+        env:
+          GREP: ${{ inputs.grep }}
+        run: |
+          set -euo pipefail
+          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/20")
+          # A pull request run can narrow itself with tests/main-pages/focus.txt
+          # while fixes are in progress. Final verification keeps it empty.
+          focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
+          GREP="${GREP:-$focus}"
+          echo "Focus: ${GREP:-every test}"
+          if [[ -n "${GREP:-}" ]]; then args+=(--grep="$GREP"); fi
+          npx --no-install playwright test "${args[@]}"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: main-pages-fixture-${{ matrix.browser }}-${{ matrix.shard }}
+          path: test-results/main-pages/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  live:
+    name: Live signed out (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name == 'pull_request' || inputs.target != 'fixture')
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: [1, 2]
+    env:
+      HOME: /root
+      CI: "true"
+      KOVA_MAIN_PAGES_TARGET: live
+      KOVA_MAIN_PAGES_ENGINE: ${{ matrix.browser }}
+      KOVA_MAIN_PAGES_SHARD: ${{ matrix.shard }}
+    steps:
+      - name: Checkout exact candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install browser and native libraries
+        run: bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}"
+      - name: Read every signed-out main page on the deployed site
+        env:
+          GREP: ${{ inputs.grep }}
+        run: |
+          set -euo pipefail
+          # Read-only page loads, one worker, so the live site sees ordinary traffic.
+          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/2" --workers=1)
+          # A pull request run can narrow itself with tests/main-pages/focus.txt
+          # while fixes are in progress. Final verification keeps it empty.
+          focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
+          GREP="${GREP:-$focus}"
+          echo "Focus: ${GREP:-every test}"
+          if [[ -n "${GREP:-}" ]]; then args+=(--grep="$GREP"); fi
+          npx --no-install playwright test "${args[@]}"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: main-pages-live-${{ matrix.browser }}-${{ matrix.shard }}
+          path: test-results/main-pages/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  summary:
+    name: Every finding, grouped
+    needs: [fixture, live]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Collect local build results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        continue-on-error: true
+        with:
+          pattern: main-pages-fixture-*
+          path: results
+          merge-multiple: true
+      - name: Collect live results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        continue-on-error: true
+        with:
+          pattern: main-pages-live-*
+          path: results
+          merge-multiple: true
+      - name: Group findings by page and check
+        run: node scripts/ci/main-pages-summary.mjs results

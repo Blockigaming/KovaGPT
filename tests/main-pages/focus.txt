@@ -1,0 +1,3 @@
+# One Playwright --grep pattern on the next line narrows pull request runs while
+# fixes are in progress. Leave it empty for a full every-combination run.
+(?:^| )(library|new chat) \| (signed-in|signed-out) \| dark \| (standard|forced)$
