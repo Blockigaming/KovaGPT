@@ -226,12 +226,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(input).toHaveValue(/Plan a thoughtful product launch/);
   });
 
-  test(`${theme}: desktop image selection opens a preview above a stable composer`, async ({
-    page,
-  }) => {
-    const desktop = await page.evaluate(() =>
-      matchMedia("(width >= 1024px) and (pointer: fine)").matches,
-    );
+  test(`${theme}: desktop image preview keeps composer stable`, async ({ page }) => {
+    const desktop = await page.evaluate(() => {
+      return innerWidth >= 1024 && !matchMedia("(pointer: coarse)").matches;
+    });
     test.skip(!desktop, "Desktop pointer composer only.");
     await fixture(page, theme, true, true);
     await page.goto("/");
@@ -246,13 +244,12 @@ for (const theme of ["light", "dark"] as const) {
     const menu = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
     const chooser = page.waitForEvent("filechooser");
     await menu.getByRole("button", { name: "Add photos & files", exact: true }).click();
+    const photo =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=";
     await (await chooser).setFiles({
       name: "Desktop image.png",
       mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=",
-        "base64",
-      ),
+      buffer: Buffer.from(photo, "base64"),
     });
     const preview = page.getByRole("dialog", { name: "Desktop image.png", exact: true });
     await expect(preview).toBeVisible();

@@ -67,9 +67,9 @@ test("a short split window keeps Send visible with a full attachment tray", asyn
     .setInputFiles(["public/kova-logo.png", "public/images/classroom-hero-restored-768.webp"]);
   await expect(chat.locator('li[data-status="complete"]')).toHaveCount(2);
   const preview = page.getByRole("dialog", { name: "kova-logo.png", exact: true });
-  const desktop = await page.evaluate(() =>
-    matchMedia("(width >= 1024px) and (pointer: fine)").matches,
-  );
+  const desktop = await page.evaluate(() => {
+    return innerWidth >= 1024 && !matchMedia("(pointer: coarse)").matches;
+  });
   if (desktop) {
     await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
