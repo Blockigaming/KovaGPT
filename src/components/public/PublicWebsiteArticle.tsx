@@ -1,3 +1,4 @@
+import { NotionShowcase } from "./NotionShowcase";
 import { CalendarShowcase } from "./CalendarShowcase";
 import { GmailShowcase } from "./GmailShowcase";
 import { DriveShowcase } from "./DriveShowcase";
@@ -26,6 +27,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/notion") return <NotionShowcase />;
   if (item.path === "/connections/google-calendar") return <CalendarShowcase />;
   if (item.path === "/connections/gmail") return <GmailShowcase />;
   if (item.path === "/connections/google-drive") return <DriveShowcase />;
