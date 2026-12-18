@@ -5,6 +5,7 @@ import { waitForKovaHydration } from "./hydration";
 import {
   chooseSettingsSection,
   composerResourceTrigger,
+  dismissMobileSidebar,
   openComposerAddMenu,
   openCurrentSettings,
   usesSidebarDrawer,
@@ -220,6 +221,9 @@ test("five image ratios are available in Settings and the selection reaches chat
   await page.getByRole("option", { name: "Widescreen (16:9)", exact: true }).click();
   await expect(shape).toHaveText("Widescreen (16:9)");
   await settings.getByRole("button", { name: "Close settings", exact: true }).click();
+  await expect(settings).toBeHidden();
+  const drawer = page.getByRole("dialog", { name: "Primary navigation", exact: true });
+  if (await drawer.isVisible()) await dismissMobileSidebar(page);
 
   const menu = await openComposerAddMenu(page);
   await menu.getByRole("button", { name: "Create an image", exact: true }).click();
