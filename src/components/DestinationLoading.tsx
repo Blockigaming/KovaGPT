@@ -379,7 +379,8 @@ function ImagesLoading() {
       </section>
     </main>
   );
-}export function NotificationLoadingRows() {
+}
+export function NotificationLoadingRows() {
   return (
     <ul
       role="status"
