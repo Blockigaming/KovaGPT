@@ -654,13 +654,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 28px;
+  padding: 14px 28px;
   border-bottom: 1px solid var(--border);
 }
 .kova-public-share header a {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 36px;
   font-size: 14px;
 }
 .kova-public-share header svg {
@@ -671,6 +672,20 @@
   max-width: 800px;
   margin: 40px auto;
   padding: 24px;
+}
+/* "Try again" reads as a button and is easy to hit, not bare text. */
+.kova-public-share [role="alert"] button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 16px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  font-size: 14px;
+}
+.kova-public-share [role="alert"] button:hover {
+  background: var(--accent);
 }
 .kova-public-share h1 {
   font-size: 30px;

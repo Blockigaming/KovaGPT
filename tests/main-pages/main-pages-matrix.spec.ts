@@ -51,23 +51,24 @@ const SETTINGS_SECTIONS = [
 
 export const SURFACES: Surface[] = [
   { name: "chat with history", path: "/", states: ["signed-in"] },
+  // Chat needs an account: a signed-out visitor to any app page gets the
+  // welcome page (AppAccountGate), which "library" and the rest cover.
   {
     name: "new chat",
     path: "/",
-    states: ["signed-in", "signed-out"],
+    states: ["signed-in"],
     open: async (page) => {
       const newChat = page.getByRole("button", { name: "New chat", exact: true });
-      // Phones keep New chat inside the navigation drawer. A signed-out visitor
-      // with no navigation is already on a new chat.
+      // Phones keep New chat inside the navigation drawer.
       if (!(await newChat.first().isVisible())) await openNavigation(page);
-      if (await newChat.first().isVisible()) await newChat.first().click();
+      await newChat.first().click();
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     },
   },
   {
     name: "temporary chat",
     path: "/",
-    states: ["signed-in", "signed-out"],
+    states: ["signed-in"],
     open: async (page) => {
       await page.getByRole("button", { name: "Start temporary chat", exact: true }).click();
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
@@ -333,8 +334,8 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
       };
       for (const node of interactive) {
         if (node.matches("input[type=checkbox], input[type=radio], input[type=range]")) continue;
-        // A drag handle with a keyboard and a same-size control elsewhere (the
-        // sidebar's width slider) is exempt under 2.5.8's "equivalent" rule.
+        // A drag handle is exempt under 2.5.8's "equivalent" rule when arrow
+        // keys and a full-size control elsewhere (the sidebar's width slider) do its job.
         if (node.matches("[role=separator]")) continue;
         if (clippedAway(node)) continue;
         // Links inside running text are exempt.
