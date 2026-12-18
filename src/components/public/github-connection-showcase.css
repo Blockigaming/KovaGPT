@@ -87,3 +87,152 @@
     font-size: 14px;
   }
 }
+[data-public-shell] .github-connection-preview {
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+}
+[data-public-shell] .github-connection-panel {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+[data-public-shell] .github-connection-showcase .github-connection-panel h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.1;
+}
+[data-public-shell] .github-connection-panel .github-connection-state {
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .github-connection-answer {
+  color: var(--muted-foreground);
+}
+.gh-scene {
+  min-width: 0;
+  border-radius: 26px;
+  padding: clamp(20px, 3.4vw, 54px);
+  background:
+    radial-gradient(ellipse at 90% 8%, #a8f9ef, transparent 60%),
+    linear-gradient(135deg, #4699ff, #2243bb);
+  overflow: hidden;
+}
+.gh-scene[data-scene="1"] {
+  background:
+    radial-gradient(ellipse at 90% 8%, #ffdf91, transparent 65%),
+    linear-gradient(140deg, #ff9876, #d74760);
+}
+.gh-scene[data-scene="2"] {
+  background:
+    radial-gradient(ellipse at 90% 8%, #bdffb6, transparent 60%),
+    linear-gradient(130deg, #2ed7bc, #087683);
+}
+.gh-window {
+  background: #101824;
+  color: #e1e9f6;
+  box-shadow: 0 14px 32px #04163140;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.gh-row,
+.gh-row span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gh-row {
+  padding: 14px 18px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  border-bottom: 1px solid #ffffff18;
+}
+.gh-row span {
+  margin-left: auto;
+  color: #b7c6da;
+  font-size: 12px;
+}
+.gh-file {
+  background: #182332;
+  color: #a1ceff;
+}
+.gh-source {
+  padding: 20px 0;
+}
+.gh-source > div {
+  display: flex;
+}
+.gh-source > div > span {
+  width: 10%;
+  text-align: center;
+  color: #90a3ba;
+}
+[data-public-shell] .gh-source code,
+.gh-source > div > span {
+  font: clamp(13px, 1.15vw, 17px)/1.85 monospace;
+  white-space: pre-wrap;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.gh-source > div > span:first-child {
+  color: #8ea2ba;
+}
+.gh-string {
+  color: #a1edb3;
+}
+.gh-key {
+  color: #ff90b6;
+}
+.gh-call {
+  color: #8fd8ff;
+}
+.gh-value {
+  color: #ffc681;
+}
+.gh-comment {
+  color: #9ab1cb;
+}
+.gh-add {
+  background: #154235;
+}
+.gh-del {
+  background: #512634;
+}
+.gh-status {
+  border-top: 1px solid #ffffff18;
+  color: #7af2be;
+}
+.gh-scene[data-scene="1"] .gh-status {
+  color: #ff9c96;
+}
+@media (max-width: 960px) {
+  [data-public-shell] .github-connection-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gh-window {
+    max-width: 540px;
+    margin: auto;
+  }
+}
+@media (max-width: 520px) {
+  .gh-scene {
+    padding: 15px;
+    border-radius: 20px;
+  }
+  .gh-row {
+    padding: 12px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .gh-row span {
+    font-size: 11px;
+  }
+  .gh-source {
+    padding: 14px 0;
+  }
+  [data-public-shell] .gh-source code,
+  .gh-source > div > span {
+    font-size: clamp(11px, 3.4vw, 14px);
+  }
+}

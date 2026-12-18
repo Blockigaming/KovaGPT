@@ -1,3 +1,12 @@
+import {
+  Github,
+  GitBranch,
+  FileCode2,
+  GitPullRequest,
+  CircleDot,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
@@ -7,19 +16,120 @@ import "./github-connection-showcase.css";
 
 const styles = ["Repository", "Issues", "Pull requests"] as const;
 const examples = [
-  [
-    "Where do I change the event dates in the garden club website?",
-    "The calendar reads its dates from events.json. Edit the spring fair entry there, then check the calendar preview.",
-  ],
-  [
-    "Which issue is blocking registration for the spring fair?",
-    "Issue #18 reports that the registration form rejects valid email addresses. The team is waiting for a fix before opening registration.",
-  ],
-  [
-    "Does pull request #24 fix the registration problem?",
-    "It updates email validation and adds a test for addresses with a plus sign. The mobile form still needs a manual check.",
-  ],
+  {
+    file: "events.ts",
+    title: "Where does the calendar get its dates?",
+    answer:
+      "The calendar reads the events list in events.ts. Change the spring fair date there, then check the calendar preview.",
+    lines: [
+      "export const events = [",
+      "  {",
+      "    id: 18,",
+      "    title: 'Spring fair',",
+      "    date: '2027-05-08',",
+      "    seats: 48,",
+      "  },",
+      "] as const;",
+    ],
+  },
+  {
+    file: "signup.test.ts",
+    title: "Why can’t I register for the fair?",
+    answer:
+      "Issue #18 traces the rejection to the capacity check. With one seat left, the form still treats the event as full.",
+    lines: [
+      "test('last seat', () => {",
+      "  const remaining = 1;",
+      "",
+      "  expect(",
+      "    canJoin(remaining)",
+      "  ).toBe(true);",
+      "});",
+      "// Received false",
+    ],
+  },
+  {
+    file: "signup.ts",
+    title: "Does pull request #24 fix issue #18?",
+    answer:
+      "The new check lets someone book the last seat. The test passes with one seat left. Add a test for zero seats before merging.",
+    lines: [
+      "export function canJoin(",
+      "  remaining: number",
+      ") {",
+      "- return remaining > 1;",
+      "+ return remaining > 0;",
+      "}",
+      "",
+      "// Last seat test passed",
+    ],
+  },
 ] as const;
+function CodeScene({ index }: { index: number }) {
+  const item = examples[index];
+  const Icon = [FileCode2, CircleDot, GitPullRequest][index];
+  const Status = index === 1 ? XCircle : CheckCircle2;
+  return (
+    <div className="gh-scene" data-scene={index}>
+      <div className="gh-window">
+        <div className="gh-row">
+          <Github size={20} />
+          garden-club / web{" "}
+          <span>
+            <GitBranch size={14} />
+            {index === 2 ? "fix/seats" : "main"}
+          </span>
+        </div>
+        <div className="gh-row gh-file">
+          <Icon size={17} />
+          {item.file}
+          <span>{["TypeScript", "Issue #18", "PR #24"][index]}</span>
+        </div>
+        <div className="gh-source">
+          {item.lines.map((line, i) => (
+            <div
+              key={i}
+              className={line.startsWith("+") ? "gh-add" : line.startsWith("-") ? "gh-del" : ""}
+            >
+              <span aria-hidden="true">{i + 1}</span>
+              <code>
+                {line
+                  .split(
+                    /(\/\/.*|'[^']*'|\b(?:export|const|function|return|as|number|true|test|expect|toBe|canJoin|[0-9]+)\b)/g,
+                  )
+                  .map((part, k) => (
+                    <span
+                      key={k}
+                      className={
+                        part.startsWith("//")
+                          ? "gh-comment"
+                          : part.startsWith("'")
+                            ? "gh-string"
+                            : /^(test|expect|toBe|canJoin)$/.test(part)
+                              ? "gh-call"
+                              : /^(true|[0-9]+)$/.test(part)
+                                ? "gh-value"
+                                : k % 2
+                                  ? "gh-key"
+                                  : ""
+                      }
+                    >
+                      {part}
+                    </span>
+                  ))}
+              </code>
+            </div>
+          ))}
+        </div>
+        <div className="gh-row gh-status">
+          <Status size={16} />
+          {["Calendar data", "1 test failed", "1 test passed"][index]}
+          <span>{["events.ts", "Expected true", "+1   −1"][index]}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 const questions = [
   {
     q: "Does signing in with GitHub connect my repositories?",
@@ -44,10 +154,12 @@ export function GitHubShowcase() {
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="public-about github-connection-showcase">
         <section className="about-intro" aria-labelledby="github-connection-title">
-          <p className="about-kicker">KovaGPT / GitHub</p>
+          <p className="about-kicker">
+            <Github size={36} aria-label="GitHub" />
+          </p>
           <h1 id="github-connection-title">GitHub connection</h1>
           <p className="about-lead">
-            Ask about code, follow an issue or review a pull request in a repository you choose.
+            Trace a bug from the first report to the line of code that fixes it.
           </p>
           <div className="about-actions">
             <PublicAction to="/apps">Open Connections</PublicAction>
@@ -69,16 +181,11 @@ export function GitHubShowcase() {
               ))}
             </div>
             <div className="github-connection-preview" aria-live="polite">
+              <CodeScene index={styles.indexOf(style)} />
               <section className="github-connection-panel">
-                <h2>Your question</h2>
-
                 <p className="github-connection-state">{style}</p>
-                <p>{examples[styles.indexOf(style)][0]}</p>
-              </section>
-              <section className="github-connection-panel">
-                <h2>Example answer</h2>
-
-                <p className="github-connection-answer">{examples[styles.indexOf(style)][1]}</p>
+                <h2>{examples[styles.indexOf(style)].title}</h2>
+                <p className="github-connection-answer">{examples[styles.indexOf(style)].answer}</p>
               </section>
             </div>
             <p className="github-connection-caption">
