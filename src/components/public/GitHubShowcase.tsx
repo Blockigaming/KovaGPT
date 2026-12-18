@@ -1,12 +1,5 @@
-import {
-  Github,
-  GitBranch,
-  FileCode2,
-  GitPullRequest,
-  CircleDot,
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
+import githubLogo from "@/assets/plugins/github.svg";
+import { GitBranch, Code2, GitCompare, CircleAlert, CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { PublicShell } from "./PublicShell";
 import { PublicAction } from "./PublicSections";
@@ -67,13 +60,13 @@ const examples = [
 ] as const;
 function CodeScene({ index }: { index: number }) {
   const item = examples[index];
-  const Icon = [FileCode2, CircleDot, GitPullRequest][index];
+  const Icon = [Code2, CircleAlert, GitCompare][index];
   const Status = index === 1 ? XCircle : CheckCircle2;
   return (
     <div className="gh-scene" data-scene={index}>
       <div className="gh-window">
         <div className="gh-row">
-          <Github size={20} />
+          <img src={githubLogo} alt="" width={20} height={20} className="invert" />
           garden-club / web{" "}
           <span>
             <GitBranch size={14} />
@@ -155,7 +148,7 @@ export function GitHubShowcase() {
       <main id="main-content" tabIndex={-1} className="public-about github-connection-showcase">
         <section className="about-intro" aria-labelledby="github-connection-title">
           <p className="about-kicker">
-            <Github size={36} aria-label="GitHub" />
+            <img src={githubLogo} alt="GitHub" width={36} height={36} className="dark:invert" />
           </p>
           <h1 id="github-connection-title">GitHub connection</h1>
           <p className="about-lead">
