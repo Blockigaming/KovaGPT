@@ -2808,19 +2808,14 @@ export function SettingsDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
           <AlertDialogDescription>
-            Memory will first be turned off in this browser and any summary already in progress
-            will finish before deletion runs. This permanently deletes every conversation summary
-            stored for your account. Browser-saved chats are not deleted. This action cannot be
-            undone.
+            Memory will first be turned off in this browser and any summary already in progress will
+            finish before deletion runs. This permanently deletes every conversation summary stored
+            for your account. Browser-saved chats are not deleted. This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={clearMemoryBusy}>Cancel</AlertDialogCancel>
-          <Button
-            variant="destructive"
-            onClick={handleClearSavedMemory}
-            disabled={clearMemoryBusy}
-          >
+          <Button variant="destructive" onClick={handleClearSavedMemory} disabled={clearMemoryBusy}>
             {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
           </Button>
         </AlertDialogFooter>
