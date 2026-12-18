@@ -1,0 +1,27 @@
+name: Review desktop browser test formatting
+on:
+  pull_request:
+    types: [synchronize]
+    paths:
+      - ".github/workflows/review-desktop-test-format.yml"
+permissions:
+  contents: read
+jobs:
+  format:
+    if: github.event.pull_request.number == 830 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/six-action-composer-route-loading'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 45626ce4780dd34100b6ae75dbe7ae8c3332d5ed
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Print the formatter-only patch for the reported test file
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install prettier --write tests/e2e/composer-actual-app.spec.ts
+          git diff --no-ext-diff -- tests/e2e/composer-actual-app.spec.ts
