@@ -179,6 +179,7 @@ test("mobile public header exposes the app and opens its menu without moving the
   const navigation = page.getByRole("navigation", { name: "Public navigation", exact: true });
   await expect(navigation.getByRole("link", { name: "Open app" })).toBeInViewport();
   const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
   const initialY = (await main.boundingBox())!.y;
   await navigation.getByRole("button", { name: "Open navigation" }).tap();
   const menu = page.getByRole("navigation", { name: "Mobile public navigation" });

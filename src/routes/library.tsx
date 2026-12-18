@@ -1410,13 +1410,8 @@ function LibraryPage() {
       anchor.download = item.file_name || `${item.title}.txt`;
       anchor.rel = "noopener noreferrer";
       anchor.click();
-    } catch (error) {
-      if (current())
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "The file could not be downloaded. Open it and try again.",
-        );
+    } catch {
+      if (current()) toast.error("The file could not be downloaded. Open it and try again.");
     } finally {
       pageRequests.current.delete(controller);
       if (objectUrl) {
