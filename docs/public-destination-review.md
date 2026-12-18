@@ -232,7 +232,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 038 — Gmail connection
 
-- [ ] `/connections/gmail` — review all three examples under Search, Threads and Drafts.
+- [x] `/connections/gmail` — owner approved Search, Threads and Drafts at 4072be9b.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 039 — Google Calendar connection
+
+- [ ] `/connections/google-calendar` — review all three examples under Agenda, Free time and Conflicts.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

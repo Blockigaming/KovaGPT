@@ -574,21 +574,22 @@ The owner explicitly approved the final centered Web search design and requested
 
 Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5ce5c06f76ee52bf78`. Preserve all prior approvals. Parallel application/interface PRs remain separately owned; the owner directed this workstream to proceed independently. Production navigation flashing remains an open dependency, not a passed check.
 
-| Page | Scope                                                 | Design   | Functional | Production |
-| ---- | ----------------------------------------------------- | -------- | ---------- | ---------- |
-| 026  | Kovas — specialized chats (`/gpts`)                   | Approved | Partial    | Pending    |
-| 027  | Thinking (`/features/reasoning`)                      | Approved | Partial    | Pending    |
-| 028  | Create images (`/features/images`)                    | Approved | Partial    | Pending    |
-| 029  | Work with files (`/features/files`)                   | Approved | Partial    | Pending    |
-| 030  | Projects (`/features/projects`)                       | Approved | Partial    | Pending    |
-| 031  | Library (`/features/library`)                         | Approved | Partial    | Pending    |
-| 032  | Memory (`/features/memory`)                           | Approved | Partial    | Pending    |
-| 033  | Personalization (`/features/personalization`)         | Approved | Partial    | Pending    |
-| 034  | Security controls (`/features/security`)              | Approved | Partial    | Pending    |
-| 035  | KovaGPT on mobile (`/features/mobile`)                | Approved | Partial    | Pending    |
-| 036  | GitHub connection (`/connections/github`)             | Approved | Partial    | Pending    |
-| 037  | Google Drive connection (`/connections/google-drive`) | Approved | Partial    | Pending    |
-| 038  | Gmail connection (`/connections/gmail`)               | Pending  | Pending    | Pending    |
+| Page | Scope                                                       | Design   | Functional | Production |
+| ---- | ----------------------------------------------------------- | -------- | ---------- | ---------- |
+| 026  | Kovas — specialized chats (`/gpts`)                         | Approved | Partial    | Pending    |
+| 027  | Thinking (`/features/reasoning`)                            | Approved | Partial    | Pending    |
+| 028  | Create images (`/features/images`)                          | Approved | Partial    | Pending    |
+| 029  | Work with files (`/features/files`)                         | Approved | Partial    | Pending    |
+| 030  | Projects (`/features/projects`)                             | Approved | Partial    | Pending    |
+| 031  | Library (`/features/library`)                               | Approved | Partial    | Pending    |
+| 032  | Memory (`/features/memory`)                                 | Approved | Partial    | Pending    |
+| 033  | Personalization (`/features/personalization`)               | Approved | Partial    | Pending    |
+| 034  | Security controls (`/features/security`)                    | Approved | Partial    | Pending    |
+| 035  | KovaGPT on mobile (`/features/mobile`)                      | Approved | Partial    | Pending    |
+| 036  | GitHub connection (`/connections/github`)                   | Approved | Partial    | Pending    |
+| 037  | Google Drive connection (`/connections/google-drive`)       | Approved | Partial    | Pending    |
+| 038  | Gmail connection (`/connections/gmail`)                     | Approved | Partial    | Pending    |
+| 039  | Google Calendar connection (`/connections/google-calendar`) | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -691,3 +692,7 @@ The owner approved the GitHub connection walkthrough at 0813b94e. Batch 2 has 11
 ### December 18 — Page 037 design approved
 
 The owner approved the Google Drive walkthrough at 00a878e3. Batch 2 has 12/25 design approvals. Gmail is next in the Connections footer. The examples on Page 038 use fictional messages. Destination approval and signed-in mailbox verification remain separate. No merge or deployment.
+
+### December 18 — Page 038 and wider phone selectors approved
+
+The owner approved Gmail and the wider phone selectors for Pages 036–038 at 4072be9b. Batch 2 has 13/25 design approvals. Page 039 follows Gmail in the Connections footer. Calendar previews use fictional events. Signed-in calendar access and independent destination reviews remain pending. No merge or deployment.
