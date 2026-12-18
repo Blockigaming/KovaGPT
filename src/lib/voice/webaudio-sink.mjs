@@ -170,6 +170,14 @@ export function createWebAudioSegmentSink({
     if (disposed || failed || signal.aborted) return;
     await resumeContext();
     if (disposed || failed || signal.aborted) return;
+    // The start of a buffer can be silent. Count the first audible sample,
+    // including device latency, even if it lands in a later PCM block.
+    let onset = 0;
+    if ((!started || afterWait?.start === null) && audio.sampleRate > 0) {
+      const samples = audio.getChannelData(0);
+      const index = samples.findIndex((value) => Math.abs(value) > 100 / 32768);
+      onset = index < 0 ? null : index / audio.sampleRate;
+    }
     const source = context.createBufferSource();
     source.buffer = audio;
     source.connect(output);
@@ -190,15 +198,15 @@ export function createWebAudioSegmentSink({
       finishIfDone();
     };
     source.start(startAt);
-    if (afterWait && afterWait.start === null) {
-      afterWait.start = startAt;
+    if (afterWait && afterWait.start === null && onset !== null) {
+      afterWait.start = startAt + onset;
       reportReply();
     }
     if (gapMs !== undefined) onJoin?.(gapMs, audibleDelayMs(startAt));
-    if (!started) {
+    if (!started && onset !== null) {
       started = true;
-      firstStart = startAt;
-      onPlaying(audibleDelayMs(startAt));
+      firstStart = startAt + onset;
+      onPlaying(audibleDelayMs(firstStart));
       if (onLevel || onProgress) frame = requestAnimationFrame(sample);
     }
   };
@@ -251,7 +259,7 @@ export function createWebAudioSegmentSink({
 
   // Recorded openings decoded ahead of time, by their bytes.
   const prepared = new WeakMap();
-  // Decode a recorded opening and cut its trailing silence to 20 ms.
+  // Remove leading encoder padding with a 10 ms margin for soft consonants.
   const trimStarter = async (bytes) => {
     const head = await decode(bytes);
     if (head.numberOfChannels !== 1 && head.numberOfChannels !== undefined)
@@ -266,10 +274,12 @@ export function createWebAudioSegmentSink({
       return Math.sqrt(sum / Math.max(1, to - from)) < 0.003;
     };
     while (end >= block && quiet(end - block, end)) end -= block;
-    if (end < rate * 0.08) throw new Error("speech_playback_failed");
+    const onset = a.findIndex((value) => Math.abs(value) > 100 / 32768);
+    if (onset < 0 || end - onset < rate * 0.08) throw new Error("speech_playback_failed");
+    const from = Math.max(0, onset - Math.round(rate * 0.01));
     end = Math.min(a.length, end + Math.round(rate * 0.02));
-    const trimmed = context.createBuffer(1, end, rate);
-    trimmed.getChannelData(0).set(a.subarray(0, end));
+    const trimmed = context.createBuffer(1, end - from, rate);
+    trimmed.getChannelData(0).set(a.subarray(from, end));
     return trimmed;
   };
 

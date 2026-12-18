@@ -163,10 +163,35 @@ test("strict formats and sensitive disclosures skip stock openings on both sides
     "Why is my chest hurting?",
     "What should I do if I smell gas?",
     "Why am I so sad?",
+    "Why can’t I breathe?",
+    "Why did my dog pass away?",
+    "What do I do if someone isn't breathing?",
+    "Why did my friend kill herself?",
+    "What should I do if I’m choking?",
+    "What is the chemical symbol for gold? Only the symbol.",
+    "What is the capital of Canada? Just reply with the name.",
+    "What is water? In one sentence.",
+    "What is two plus two? No lead-in.",
   ]) {
     assert.deepEqual(planVoiceOpening(question), { kind: "direct", starters: [] }, question);
     assert.equal(openingFromId("starter-01", question), null);
   }
   assert.equal(openingFromId("starter-18", "Why is the sky blue?"), byId("starter-18"));
   assert.equal(openingFromId("starter-18", "Who wrote Hamlet?"), null);
+});
+
+test("example openings require a request for examples, not a mention of the word", () => {
+  for (const q of [
+    "Explain gravity without examples.",
+    "How do you pronounce example?",
+    "What does the phrase for example mean?",
+    "Does your answer include any examples?",
+    "How do I ask for an example?",
+  ]) {
+    assert.deepEqual(planVoiceOpening(q).starters, [], q);
+    assert.equal(openingFromId("starter-13", q), null, q);
+  }
+  for (const q of ["What's an example of alliteration?", "Give me an example of irony."]) {
+    assert.equal(openingFromId("starter-13", q), byId("starter-13"), q);
+  }
 });

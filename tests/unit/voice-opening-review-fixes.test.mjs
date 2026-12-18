@@ -1436,7 +1436,7 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
     onEnded() {},
     onError() {},
   });
-  await sink.writePcm(new Uint8Array(1920));
+  await sink.writePcm(new Uint8Array(1920).fill(16));
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(delays.length, 1);
   assert.ok(Math.abs(delays[0] - 75) < 0.5, String(delays[0]));
@@ -1461,7 +1461,7 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
     onEnded() {},
     onError() {},
   });
-  await buffered.writePcm(new Uint8Array(9600));
+  await buffered.writePcm(new Uint8Array(9600).fill(16));
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual(starts.slice(2), [5, 5.12]);
   assert.equal(delays[2], 45);

@@ -136,7 +136,10 @@ model and TTS latencies (labelled synthetic; use it for regressions, not as prod
   is reused so signed segments share reply admission instead of recharging quota. No production
   latency or provider-format compatibility has been measured on a physical iOS device yet.
 - Barge-in thresholds are conservative and untested on physical speakers/headsets here.
-- `firstSubstantive` after an acknowledgment is estimated from the clip length.
+- Web Audio estimates onset from the first sample above the speech threshold and the device's
+  reported output latency. After a waiting clip, the reply must also reach the playback boundary.
+  Older sinks use a clip-duration estimate. A physical microphone test is still needed to confirm
+  what listeners hear.
 
 A verified response starter is an exact prefix of the signed first segment, not a waiting phrase. Normally the rest of the first sentence streams as PCM right after the recording on the same Web Audio timeline (see below); where only MP3 is available, both pieces are fully buffered and decoded before they play as one. The cached starter must match the voice fingerprint and live streaming model the speech server reports; otherwise the original segment is synthesized intact. The text, authorization, admission and saved reply remain unchanged. Real audio listening is a separate release requirement.
 
@@ -144,6 +147,13 @@ A verified response starter is an exact prefix of the signed first segment, not 
 
 Goal: under 500 ms from the end of the user's speech to the first audible words of the answer
 (`firstSubstantive`), with no filler on simple questions and no repeated clips.
+
+The voice browser tests run separately from simultaneous rendering tests on the same CI runner.
+They use the checked-in opening recordings and simulated microphone, chat and speech services.
+Each measured direct or starter turn must take less than 500 ms in total and less than 200 ms
+of browser time. Deliberately delayed replies exercise waiting behavior separately. Report the
+live provider measurements separately, including any missed turns and the maximum. A waiting
+clip never counts. For openings, also report when the generated continuation starts.
 
 Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
 
@@ -219,7 +229,7 @@ The browser starts the recording at one of three points (`commitAt`):
 
 The first sentence's remainder is synthesized with the opening as `previous_text`, streamed as 24 kHz
 PCM, and scheduled on the same Web Audio timeline. The recording's trailing silence and the
-continuation's leading silence are trimmed to 20 ms each. The recording is decoded and trimmed as soon
+continuation's leading silence are trimmed to 20 ms each. The opening keeps up to 10 ms of leading padding before its first audible sample. The recording is decoded and trimmed as soon
 as it is chosen, so starting it costs no decode on the way to the first word. The gap between them is measured on every
 join (`openingGap`); when two of the last four joins left more than 100 ms of silence, the device
 falls back to later commit points and finally to waiting clips until joins are smooth again. If the

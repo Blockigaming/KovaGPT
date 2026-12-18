@@ -65,9 +65,9 @@ const LONG_TASK =
 // An introduction would break the requested format. Sensitive disclosures
 // also need an answer written for the situation, without a stock transition.
 const PLAIN_ANSWER =
-  /\b(?:(?:no |without (?:an? )?|skip (?:the )?)(?:intro(?:duction)?|preamble|filler|explanation)|just (?:give me |say )?(?:the )?(?:answer|number|name|yes or no)|(?:answer|number|yes or no) only|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[ -]words?|verbatim)\b/iu;
+  /\b(?:(?:no |without (?:an? )?|skip (?:the )?)(?:intro(?:duction)?|preamble|filler|explanation)|just (?:give me |say )?(?:the )?(?:answer|number|name|yes or no)|(?:answer|number|yes or no) only|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[ -]words?|verbatim|no lead[ -]?in|(?:one|1)[ -]sentence|(?:only|just)(?: (?:reply|respond|answer) with)? (?:the |their |its )?(?:name|answer|number|symbol|word|result|letter|code|date|time|yes or no))\b/iu;
 const SENSITIVE =
-  /\b(?:suicid(?:e|al)|self[ -]?harm|kill myself|hurt myself|can't breathe|cannot breathe|chest pain|chest (?:is )?hurt(?:s|ing)?|bleeding|overdos(?:e|ed|ing)|smell gas|passed away|died|dying|grieving|(?:my|our) (?:\w+ ){1,3}die|(?:i'm|i am|am i|i feel|do i feel) (?:so |very )?(?:sad|depressed|scared|terrified))\b/iu;
+  /\b(?:suicid(?:e|al)|self[ -]?harm|(?:kill|hurt)(?:ing|ed)? (?:myself|yourself|himself|herself|themselves)|(?:can't|cannot|can not|struggling to|unable to)(?: \w+)? breathe|(?:isn't|not|stopped) breathing|choking|feel unsafe|pass(?:ed)? away|los(?:e|ing) (?:a|my|our) (?:parent|friend|child|partner|pet)|chest pain|chest (?:is )?hurt(?:s|ing)?|bleeding|overdos(?:e|ed|ing)|smell gas|died|dying|grieving|(?:my|our) (?:\w+ ){1,3}die|(?:i'm|i am|am i|i feel|do i feel) (?:so |very )?(?:sad|depressed|scared|terrified))\b/iu;
 
 function normalize(text) {
   return String(text ?? "")
@@ -91,7 +91,17 @@ function shape(q) {
       /^(?:tell me|do you know|i want to know|i wonder) (?=(?:why|how|what|who|where|when)\b)/u,
       "",
     );
-  if (/\b(?:example|examples|for instance)\b/u.test(s)) return "example";
+  // Only an explicit request for an example can safely start with one.
+  // "What does for example mean?" and "without examples" cannot.
+  if (/\b(?:examples?|for instance)\b/u.test(s)) {
+    if (
+      /^(?:(?:can|could|would) you )?(?:give|show|tell)(?: me| us)? (?:an?|one|some|a few) examples? (?:of|for)\b|^what(?:'s| is| are) (?:an?|one|some|a few) examples? of\b/u.test(
+        s,
+      )
+    )
+      return "example";
+    return "general";
+  }
   if (/^why\b|\bwhy (?:is|are|do|does|did|would|can't|don't)\b/u.test(s))
     return /\b(?:my|mine|i|i'm|me)\b/u.test(s) ? "whyPersonal" : "why";
   if (/\b(?:difference between|differ|compared? (?:to|with)|vs\.?|versus|better than)\b/u.test(s))

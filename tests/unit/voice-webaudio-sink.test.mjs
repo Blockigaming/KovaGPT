@@ -22,7 +22,7 @@ function installAudio({ decodeFails = false, resumeFails = false } = {}) {
     }
     createBuffer(_channels, length, rate) {
       const samples = new Float32Array(length);
-      return { duration: length / rate, getChannelData: () => samples };
+      return { duration: length / rate, sampleRate: rate, getChannelData: () => samples };
     }
     createAnalyser() {
       return {
@@ -181,7 +181,7 @@ test("PCM starts before the segment ends and preserves incomplete samples betwee
   const { log, sources } = installAudio();
   const { e, options } = events();
   const sink = createWebAudioSegmentSink(options);
-  await sink.writePcm(new Uint8Array(1919));
+  await sink.writePcm(new Uint8Array(1919).fill(16));
   await settle();
   assert.equal(e.playing, 0);
   await sink.writePcm(new Uint8Array([0, 0, 128]));
@@ -472,7 +472,7 @@ for (const order of ["wait ends first", "answer queued first", "interrupted"]) {
     await settle();
     if (order === "wait ends first") sources[0].onended();
     assert.deepEqual(heard, []);
-    await sink.writePcm(new Uint8Array(9600));
+    await sink.writePcm(new Uint8Array(9600).fill(16));
     await sink.end();
     if (order !== "wait ends first") {
       assert.deepEqual(heard, []);
@@ -486,3 +486,55 @@ for (const order of ["wait ends first", "answer queued first", "interrupted"]) {
     sink.dispose();
   });
 }
+
+test("silent PCM cannot report an answer, including after a waiting clip", async () => {
+  for (const wait of [true, false]) {
+    const { createWebAudioSegmentSink } = await load();
+    const { sources } = installAudio();
+    const { options } = events();
+    const delays = [];
+    const heard = (ms) => delays.push(ms);
+    const sink = createWebAudioSegmentSink({
+      ...options,
+      onPlaying: wait ? options.onPlaying : heard,
+    });
+    if (wait) {
+      await sink.write(new Uint8Array(100));
+      await sink.segmentEnd();
+      sink.afterAcknowledgment(heard);
+      await settle();
+      sources[0].onended();
+    }
+    await sink.writePcm(new Uint8Array(5760));
+    await settle();
+    assert.deepEqual(delays, []);
+    const pcm = new Uint8Array(3840);
+    pcm.fill(16, 480);
+    await sink.writePcm(pcm);
+    await sink.end();
+    assert.equal(delays.length, 1);
+    assert.ok(Math.abs(delays[0] - (wait ? 1660 : 130)) < 0.1, String(delays[0]));
+    sink.dispose();
+  }
+});
+
+test("recorded opening removes leading silence but counts the retained margin", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { sources } = installAudio();
+  globalThis.AudioContext.prototype.decodeAudioData = function (_bytes, ok) {
+    const audio = this.createBuffer(1, 24000, 24000);
+    audio.getChannelData(0).fill(0.25, 2400, 14400);
+    ok(audio);
+  };
+  const { options } = events();
+  const delays = [];
+  const sink = createWebAudioSegmentSink({ ...options, onPlaying: (ms) => delays.push(ms) });
+  await sink.writeStarter(new Uint8Array([1]));
+  assert.equal(
+    sources[0].buffer.getChannelData(0).findIndex((v) => v > 0),
+    240,
+  );
+  assert.ok(Math.abs(sources[0].buffer.duration - 0.53) < 0.001);
+  assert.ok(Math.abs(delays[0] - 10) < 0.01);
+  sink.dispose();
+});

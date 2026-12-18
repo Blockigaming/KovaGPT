@@ -24,16 +24,18 @@ test.use({
 const VOICE = "jessica";
 // Non-starter scenarios use only the real waiting recordings. A simulated
 // missing manifest would fall back to the 2 MB account-wide inventory.
-const waitManifest = JSON.parse(
+const bank = JSON.parse(
   readFileSync(new URL(`../../public/voice-acks/${VOICE}/manifest.json`, import.meta.url), "utf8"),
-) as { voiceId: string; clips: Record<string, unknown> };
+) as { voiceId: string; clips: Record<string, { voiceFingerprint: string; modelId: string }> };
+const waitManifest = { ...bank, clips: { ...bank.clips } };
 for (const entry of RESPONSE_STARTERS) delete waitManifest.clips[entry.id];
 const TOKEN = "voice-e2e-token";
 const RECEIPT = `${"r".repeat(40)}.${"s".repeat(43)}`;
-const FINGERPRINT = createHash("sha256").update("voice-e2e-provider-voice").digest("hex");
+const FINGERPRINT = bank.clips["starter-01"].voiceFingerprint;
 const STARTER_MODEL = "eleven_flash_v2_5";
-const STARTER_MP3 = readFileSync(new URL("../fixtures/voice/starter-tone.mp3", import.meta.url));
-const STARTER_SHA = createHash("sha256").update(STARTER_MP3).digest("hex");
+const MOCK_CONTINUATION = readFileSync(
+  new URL("../fixtures/voice/starter-tone.mp3", import.meta.url),
+);
 const PCM_RATE = 24_000;
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -322,43 +324,19 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     return route.fulfill({
       status: 200,
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store", ...extra },
-      body: STARTER_MP3,
+      body: MOCK_CONTINUATION,
     });
   });
 
   await page.route(`**/voice-acks/${VOICE}/manifest.json`, (route) =>
-    options.starters
-      ? route.fulfill({
-          json: {
-            voiceId: VOICE,
-            clips: Object.fromEntries(
-              RESPONSE_STARTERS.map((entry) => [
-                entry.id,
-                {
-                  provider: "elevenlabs",
-                  text: entry.text,
-                  modelId: STARTER_MODEL,
-                  voiceFingerprint: FINGERPRINT,
-                  sha256: STARTER_SHA,
-                  bytes: STARTER_MP3.byteLength,
-                  durationMs: 864,
-                },
-              ]),
-            ),
-          },
-        })
-      : route.fulfill({ json: waitManifest }),
+    route.fulfill({ json: options.starters ? bank : waitManifest }),
   );
   await page.route(`**/voice-acks/${VOICE}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
     clipRequests.push({ url: name, at: Date.now() });
     if (name.startsWith("starter-")) {
       starterLoads.push(name.replace(/\.mp3$/u, ""));
-      return route.fulfill({
-        status: options.starters ? 200 : 404,
-        headers: { "Content-Type": "audio/mpeg" },
-        body: options.starters ? STARTER_MP3 : "",
-      });
+      if (!options.starters) return route.fulfill({ status: 404, body: "" });
     }
     // The three-engine audit exercises the built server’s asset handler. In the
     // shared preview use the same checked-in MP3s directly from the bank.
@@ -679,16 +657,14 @@ for (const theme of ["light", "dark"] as const) {
       const firstSound = direct.find((record) => "firstSubstantive" in record);
       console.log(`[voice-latency] direct ${info.project.name} ${JSON.stringify(direct)}`);
       expect(firstSound, "the direct answer was heard").toBeTruthy();
-      // A direct answer waits on the simulated chat reply and its speech. How
-      // fast the test machine delivers those varies with its load, so the check
-      // is on the browser's own work between the end of speech and the first
-      // sound, kept well inside the half second. Real services are measured with
-      // the provider keys.
+      // Keep both budgets. The full simulated turn includes endpointing and
+      // service time. The browser also has its own, smaller budget.
       const directShares = await voice.shares("direct");
       console.log(`[voice-share] direct ${info.project.name} ${JSON.stringify(directShares)}`);
       expect(directShares.length).toBeGreaterThan(0);
       for (const share of directShares) {
         expect(share.services, "the simulated services were measured").toBeGreaterThan(0);
+        expect(share.total).toBeLessThan(500);
         expect(share.browser).toBeLessThan(200);
       }
 
@@ -754,15 +730,13 @@ for (const theme of ["light", "dark"] as const) {
         gaps.length,
       );
       for (const gap of gaps) expect(gap).toBeLessThan(100);
-      // Once the device begins the opening by itself, nothing on the way to the
-      // first sound waits on a service, so it is heard within half a second of
-      // the end of speech. A turn that waits on the chat reply's opening keeps
-      // the browser's own share of the time well inside the half second.
+      // Both a cold opening and one already learned on this device must pass
+      // the full simulated turn budget, including all service time.
       const starterShares = await voice.shares("starter");
       console.log(`[voice-share] starter ${info.project.name} ${JSON.stringify(starterShares)}`);
       expect(starterShares.length, "the opening was heard").toBe(2);
       for (const share of starterShares) {
-        if (share.mode === "begin") expect(share.total).toBeLessThan(500);
+        expect(share.total).toBeLessThan(500);
         expect(share.browser).toBeLessThan(200);
       }
       // The voice settings named the server's voice, so even the first turn on

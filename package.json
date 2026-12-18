@@ -19,7 +19,7 @@
     "test:browser": "playwright test --config=playwright.browser.config.ts",
     "test:api": "node --test tests/api/*.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/ci/browser-tests.mjs",
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "test:e2e:install": "playwright install --with-deps chromium",
     "test:a11y": "npm run test:a11y:source && npm run test:a11y:browser",
