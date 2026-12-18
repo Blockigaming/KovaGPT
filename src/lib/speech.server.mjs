@@ -245,19 +245,19 @@ export function createSpeechHandler({
       if (text.length > SPEECH_LIMITS.textChars) throw fail("speech_text_too_long", 413);
       if (direct && createHash("sha256").update(text).digest("hex") !== input.contentSha256)
         throw fail("speech_invalid_request", 400);
+      let cue = "";
       if (liveSegment) {
         const verifiedPolicy = modelPolicy?.();
         if (!verifiedPolicy?.valid) throw fail("speech_model_not_configured", 503);
-        if (
-          !verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
-            ownerId: auth.userId,
-            chatId: input.chatId,
-            messageId: input.messageId,
-            index: input.segmentIndex,
-            text,
-          })
-        )
-          throw fail("speech_model_not_eligible", 403);
+        const verifiedSegment = verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
+          ownerId: auth.userId,
+          chatId: input.chatId,
+          messageId: input.messageId,
+          index: input.segmentIndex,
+          text,
+        });
+        if (!verifiedSegment) throw fail("speech_model_not_eligible", 403);
+        if (modelId === "eleven_v4_turbo") cue = verifiedSegment.cue ?? "";
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);
@@ -415,7 +415,7 @@ export function createSpeechHandler({
               Accept: outputType,
             },
             body: JSON.stringify({
-              text: providerText,
+              text: cue && !selectedStarter ? cue + " " + providerText : providerText,
               model_id: modelId,
               ...(selectedStarter
                 ? { previous_text: selectedStarter.entry.text }

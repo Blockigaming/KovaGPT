@@ -393,3 +393,45 @@ test("review fix: a short rest after the browser's exact recording is synthesize
   assert.equal(JSON.parse(plain.calls.provider[0][1].body).text, "So, basically, yes.");
   await whole.arrayBuffer();
 });
+
+test("live Turbo renders signed cues only once and keeps the signed answer clean", async () => {
+  const { audioCue } = await import("../../src/lib/voice/audio-tags.server.mjs");
+  const text = "The sun is rising.";
+  for (const tag of "laughs|crying|sighs|gasps|clears throat|gulps|excited|sad|angry|nervous|sarcastic|worried|whispers|shouts|rushed|stammers|pause|French accent|pirate voice|clapping|gunshot|warm and curious".split(
+    "|",
+  )) {
+    const cue = audioCue("Use audio tag " + tag + ", tell me a story.", text);
+    assert.equal(cue, "[" + tag + "]");
+    const f = fixture({ streamModelId: "eleven_v4_turbo" });
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, { ...identity, index: 0, text, cue });
+    const response = await f.handler(post(segmentBody(0, text, { segmentReceipt })));
+    await response.arrayBuffer();
+    assert.equal(JSON.parse(f.calls.provider[0][1].body).text, cue + " " + text);
+    assert.equal(
+      verifyVoiceSegmentReceipt(policy, segmentReceipt, {
+        ...identity,
+        index: 0,
+        text: text + "!",
+      }),
+      null,
+    );
+  }
+  assert.equal(audioCue("[slowly] [softly] Tell me a story.", text), "[slowly] [softly]");
+  assert.equal(audioCue("Speak in a pirate voice, tell me a story.", text), "[pirate voice]");
+  assert.equal(audioCue("Explain [laughs] in a script.", text), "");
+  assert.equal(audioCue("I won the match!", "Congratulations!"), "[excited]");
+  for (const [streamModelId, index] of [
+    ["eleven_flash_v2_5", 0],
+    ["eleven_v4_turbo", 1],
+  ]) {
+    const f = fixture({ streamModelId });
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, {
+      ...identity,
+      index,
+      text,
+      cue: "[laughs]",
+    });
+    await (await f.handler(post(segmentBody(index, text, { segmentReceipt })))).arrayBuffer();
+    assert.equal(JSON.parse(f.calls.provider[0][1].body).text, text);
+  }
+});

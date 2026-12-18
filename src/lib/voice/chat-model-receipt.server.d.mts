@@ -2,6 +2,7 @@ import type { VoiceModelPolicy } from "./openai-model-eligibility.server.mjs";
 export function relayEligibleVoiceChat(
   stream: ReadableStream<Uint8Array>,
   options: {
+    performancePrompt?: string;
     signal?: AbortSignal;
     emit(frame: string): void;
     policy: VoiceModelPolicy;

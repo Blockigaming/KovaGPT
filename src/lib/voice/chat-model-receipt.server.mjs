@@ -1,3 +1,4 @@
+import { audioCue } from "./audio-tags.server.mjs";
 import { consumeChatSse } from "../chat-sse-client.mjs";
 import {
   issueVoiceModelReceipt,
@@ -12,7 +13,10 @@ import { createSpeechSegmenter } from "./speech-segmenter.mjs";
 // With an `opening`, the browser may already be playing that prerecorded opening.
 // It is sent first as answer text, and the model's own first words are tidied so
 // the stored, displayed and spoken reply is one continuous answer.
-export async function relayEligibleVoiceChat(stream, { signal, emit, policy, identity, opening }) {
+export async function relayEligibleVoiceChat(
+  stream,
+  { signal, emit, policy, identity, opening, performancePrompt },
+) {
   let content = "";
   let tooLong = false;
   const segmenter = createSpeechSegmenter();
@@ -23,6 +27,7 @@ export async function relayEligibleVoiceChat(stream, { signal, emit, policy, ide
     for (const text of segments) {
       const receipt = issueVoiceSegmentReceipt(policy, {
         ...identity,
+        cue: segmentIndex === 0 && !opening ? audioCue(performancePrompt, text) : "",
         index: segmentIndex,
         text,
       });
