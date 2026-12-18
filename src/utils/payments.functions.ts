@@ -176,6 +176,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
   });
 
 export type SubscriptionSummary = {
+  sandboxMonthly?: boolean;
   managedByApple?: boolean;
   tier: "free" | "plus" | "pro";
   effectiveTier: "free" | "plus" | "pro";
@@ -215,6 +216,7 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
       const row = active.length === 1 ? active[0] : undefined;
       const tier = row ? "plus" : "free";
       return {
+        sandboxMonthly: true,
         managedByApple: false,
         tier,
         effectiveTier: tier,

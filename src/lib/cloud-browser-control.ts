@@ -11,6 +11,26 @@ export type CloudBrowserFrame = CloudBrowserSize & {
   identityRedirect?: { id: string; origin: string };
 };
 
+export function sameShareableBrowserFrame(
+  before: CloudBrowserFrame,
+  after: CloudBrowserFrame | null,
+): boolean {
+  return (
+    !!after &&
+    !!before.id &&
+    before.id === after.id &&
+    !!before.siteOrigin &&
+    before.siteOrigin === after.siteOrigin &&
+    before.activeTabId === after.activeTabId &&
+    before.jpeg === after.jpeg &&
+    !!before.jpeg &&
+    !after.sleeping &&
+    !after.identityRedirect &&
+    !after.deviceReviewId &&
+    (!after.deviceLogin || after.deviceLogin === "local")
+  );
+}
+
 export type CloudBrowserTabAction =
   { kind: "new-tab" } | { kind: "switch-tab" | "close-tab"; tabId: string };
 

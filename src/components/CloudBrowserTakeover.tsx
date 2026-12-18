@@ -13,6 +13,7 @@ import {
 } from "@/lib/browser-activity-contract.mjs";
 import {
   cloudBrowserTabLimit,
+  sameShareableBrowserFrame,
   resolveCloudBrowserAddress,
   type CloudBrowserControl,
   type CloudBrowserFrame,
@@ -51,6 +52,9 @@ export function CloudBrowserTakeover({
   const leaving = useRef(false);
   const acquired = useRef(Boolean(initialFrame));
   const pending = useRef(0);
+  const refreshRequest = useRef<Promise<boolean> | null>(null);
+  const refreshedFrame = useRef<CloudBrowserFrame | null>(null);
+  const sharing = useRef(false);
   const [approvedProvider, setApprovedProvider] = useState<CloudBrowserFrame["identityRedirect"]>();
   const path = browser.previewPath;
 
@@ -107,7 +111,8 @@ export function CloudBrowserTakeover({
             return false;
           }
           setMessage("");
-          setFrame(body.frame as CloudBrowserFrame);
+          refreshedFrame.current = body.frame as CloudBrowserFrame;
+          setFrame(refreshedFrame.current);
           return true;
         } catch {
           if (!signal.aborted && !leaving.current)
@@ -117,6 +122,7 @@ export function CloudBrowserTakeover({
       })
       .finally(() => pending.current--);
     queue.current = next;
+    if (action.kind === "frame") refreshRequest.current = next;
     return next;
   }
 
@@ -124,7 +130,8 @@ export function CloudBrowserTakeover({
     if (!frame || !holding || frame.sleeping || navigating) return;
     const needsResize = size && (size.width !== frame.width || size.height !== frame.height);
     const refreshFrame = () => {
-      if (document.visibilityState === "visible") void send({ kind: "frame", ...size });
+      if (document.visibilityState === "visible" && !sharing.current && !pending.current)
+        void send({ kind: "frame", ...size });
     };
     const refresh = window.setTimeout(refreshFrame, needsResize ? 100 : 2500);
     document.addEventListener("visibilitychange", refreshFrame);
@@ -196,10 +203,29 @@ export function CloudBrowserTakeover({
     onClose();
   }
 
-  function resume(followLinks = false) {
-    if (!onResume || !holding || navigating || identityRedirect || pending.current > 0) {
+  async function resume(followLinks = false) {
+    if (sharing.current || leaving.current) return;
+    if (!onResume || !holding || navigating || !canSharePage || !frame || frame.sleeping) {
       setMessage("Finish the current browser action before continuing.");
       return;
+    }
+    // A passive screenshot can be in flight when the owner clicks Share.
+    // Only carry consent across an unchanged frame, never across user input.
+    if (pending.current > 0) {
+      const refresh = refreshRequest.current;
+      if (!refresh || pending.current !== 1 || queue.current !== refresh) {
+        setMessage("Finish the current browser action before continuing.");
+        return;
+      }
+      const signal = controller.current?.signal;
+      sharing.current = true;
+      const ok = await refresh;
+      sharing.current = false;
+      if (!signal || signal.aborted || leaving.current || !ok) return;
+      if (queue.current !== refresh || !sameShareableBrowserFrame(frame, refreshedFrame.current)) {
+        setMessage("The page changed. Review it before sharing again.");
+        return;
+      }
     }
     if (onResume(followLinks)) close(false);
     else setMessage("Finish the current chat request before sharing this page.");
@@ -417,7 +443,7 @@ export function CloudBrowserTakeover({
                 <Button
                   type="button"
                   disabled={navigating || Boolean(identityRedirect)}
-                  onClick={() => resume(false)}
+                  onClick={() => void resume(false)}
                 >
                   Share page and continue
                 </Button>
@@ -425,7 +451,7 @@ export function CloudBrowserTakeover({
                   type="button"
                   variant="outline"
                   disabled={navigating || Boolean(identityRedirect)}
-                  onClick={() => resume(true)}
+                  onClick={() => void resume(true)}
                 >
                   Share page and allow up to 3 reading steps
                 </Button>
