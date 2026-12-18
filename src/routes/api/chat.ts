@@ -78,6 +78,7 @@ import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.s
 import {
   chatBrowserDestination,
   chatBrowserEvidence,
+  fitBrowserTurn,
   chatBrowserReadLinkTool,
   chatBrowserReadControlTool,
   CLOUD_BROWSER_RESUME_LINK_PROMPT,
@@ -1901,7 +1902,7 @@ export const Route = createFileRoute("/api/chat")({
                 ...transformed,
               ],
             };
-            const browserEvidenceEnd =
+            let browserEvidenceEnd =
               String((body.messages as ChatMsg[])[0].content).length - followupInstruction.length;
             const browserEvidenceStart = browserEvidenceEnd - browserEvidenceReservation.length;
             // Cost control: cap output length per mode from the router config.
@@ -1953,7 +1954,8 @@ export const Route = createFileRoute("/api/chat")({
                 : selectedHostedTool === "file_analysis"
                   ? 0.01
                   : 0;
-            const googleContext =
+            // Never offer private tools for explicit opt-outs or public page lookups.
+            const allowConnectorDiscovery =
               !scheduleRequest &&
               !explicitBrowser &&
               !selectedHostedTool &&
@@ -1962,29 +1964,30 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
-                ? ((await preflight.run(
-                    "connector_tools",
-                    () => getGoogleToolContext(auth.userId),
-                    { required: false },
-                  )) ?? null)
-                : null;
-            const connectedContext =
-              !scheduleRequest &&
-              !explicitBrowser &&
-              !selectedHostedTool &&
-              auth &&
-              usesExistingContext &&
-              (!customKova || customKova.config.apps.length > 0) &&
-              !hasAttachments &&
-              lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
-                ? ((await preflight.run(
-                    "other_connector_tools",
-                    () => getConnectedToolContext(auth.userId),
-                    { required: false },
-                  )) ?? null)
-                : null;
+              !/\b(?:do not|don't|never) use (?:any )?(?:tools|connected accounts|connectors|email)\b/i.test(
+                lastText,
+              ) &&
+              (connectorId ||
+                (!selfContainedTurn &&
+                  !(
+                    /\b(?:official|public)\b/i.test(lastText) &&
+                    /\b(?:website|webpage|page|link|url)\b/i.test(lastText) &&
+                    !/\b(?:my|our|inbox|email|mail|calendar|outlook|drive|slack|connected)\b/i.test(
+                      lastText,
+                    )
+                  )));
+            const googleContext = allowConnectorDiscovery
+              ? ((await preflight.run("connector_tools", () => getGoogleToolContext(auth.userId), {
+                  required: false,
+                })) ?? null)
+              : null;
+            const connectedContext = allowConnectorDiscovery
+              ? ((await preflight.run(
+                  "other_connector_tools",
+                  () => getConnectedToolContext(auth.userId),
+                  { required: false },
+                )) ?? null)
+              : null;
             const connectionTools = [
               ...(googleContext?.tools ?? []),
               ...(connectedContext?.tools ?? []),
@@ -2240,14 +2243,70 @@ export const Route = createFileRoute("/api/chat")({
               inputEstimate = estimateProviderInput(
                 prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
               );
-              outputCeiling = Math.min(
-                outputCeiling,
-                freeHeadroom.tokenLimit - inputEstimate.tokens,
-              );
+              if (explicitBrowser && !followBrowserLinks && maximumProviderCalls === 1) {
+                // The placeholder consists of one ASCII byte per reserved byte.
+                // Reprice inputs at their actual catalog rate on cost-managed plans.
+                // Legacy token ledgers continue to enforce the full token count.
+                const headroom = freeHeadroom;
+                const messages = body.messages as ChatMsg[];
+                const systemText = String(messages[0].content);
+                let measuredBytes = browserEvidenceReservation.length;
+                let input = inputEstimate.tokens;
+                const fit = fitBrowserTurn(outputCeiling, (bytes, output) => {
+                  if (measuredBytes !== bytes) {
+                    const content =
+                      systemText.slice(0, browserEvidenceStart + bytes) +
+                      systemText.slice(browserEvidenceEnd);
+                    input = estimateProviderInput(
+                      prepareChatResponsesRequest(
+                        {
+                          ...body,
+                          messages: [{ ...messages[0], content }, ...messages.slice(1)],
+                          stream: true,
+                        },
+                        freeChat,
+                      ),
+                    ).tokens;
+                    measuredBytes = bytes;
+                  }
+                  const budget = isKovaHostedModelId(model)
+                    ? hostedEffortBudget(model, m.id, input, output)
+                    : { inputTokens: input, outputTokens: output };
+                  if (headroom.availableUsd === undefined)
+                    return budget.inputTokens + budget.outputTokens <= headroom.tokenLimit;
+                  return (
+                    estimateMaximumCostUsd(catalogModel, budget.inputTokens, budget.outputTokens) <=
+                    headroom.availableUsd
+                  );
+                });
+                if (fit.bytes < browserEvidenceReservation.length) {
+                  const end = browserEvidenceStart + fit.bytes;
+                  for (const system of new Set([
+                    (body.messages as ChatMsg[])[0],
+                    finalMessages[0],
+                  ])) {
+                    if (typeof system.content === "string")
+                      system.content =
+                        system.content.slice(0, end) + system.content.slice(browserEvidenceEnd);
+                  }
+                  browserEvidenceEnd = end;
+                  inputEstimate = estimateProviderInput(
+                    prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
+                  );
+                }
+                outputCeiling = fit.output;
+              } else {
+                outputCeiling = Math.min(
+                  outputCeiling,
+                  freeHeadroom.tokenLimit - inputEstimate.tokens,
+                );
+              }
               if (outputCeiling < 1) {
                 return Response.json(
                   {
-                    error: "Your generation allowance has been reached. Try again when it resets.",
+                    error: explicitBrowser
+                      ? "This browser request needs more generation capacity than is available. Try a shorter request in a new chat or wait for your allowance to reset."
+                      : "Your generation allowance has been reached. Try again when it resets.",
                     code: freeHeadroom.limitingQuota,
                     category: "quota_exceeded",
                     retryable: false,
@@ -2408,6 +2467,7 @@ export const Route = createFileRoute("/api/chat")({
                   Boolean(resumeBrowserSessionId),
                   "links" in page ? page.links : undefined,
                   "controls" in page ? page.controls : undefined,
+                  browserEvidenceEnd - browserEvidenceStart,
                 );
                 const initialSystem = (body.messages as ChatMsg[])[0];
                 for (const system of new Set([initialSystem, finalMessages[0]])) {

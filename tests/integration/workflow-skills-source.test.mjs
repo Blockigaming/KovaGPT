@@ -155,7 +155,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   );
   assert.match(chat, /workflowSkill\.toolPlanningBlock/u);
   const connectorGate = chat.slice(
-    chat.indexOf("const googleContext ="),
+    chat.indexOf("const allowConnectorDiscovery ="),
     chat.indexOf("const availableTools ="),
   );
   assert.match(connectorGate, /!hasAttachments/u);

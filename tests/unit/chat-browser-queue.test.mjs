@@ -12,6 +12,7 @@ import {
   chatBrowserEvidence,
   MAX_BROWSER_EVIDENCE_BYTES,
   requestsChatBrowser,
+  fitBrowserTurn,
 } from "../../src/lib/chat-browser-policy.mjs";
 
 test("only explicit browse requests with one public HTTPS link get a browser destination", () => {
@@ -310,4 +311,31 @@ test("browser resumption shares evidence through authenticated generation, not b
   assert.match(server, /live.descriptor.chatId !== chatId/);
   assert.match(server, /current.takeover = false;\s*current.controls.abort\(\)/);
   assert.doesNotMatch(route, /readChatBrowserResumePage|parseCloudBrowserRelayAction/);
+});
+
+test("explicit colon commands require a supported action and a safe destination", () => {
+  const prompt = "Cloud Browser: open example.com";
+  assert.equal(requestsChatBrowser(prompt), true);
+  assert.equal(chatBrowserDestination(prompt)?.href, "https://example.com/");
+  assert.equal(requestsChatBrowser("Cloud Browser: do not open example.com"), false);
+  assert.equal(chatBrowserDestination("Cloud Browser: open http://example.com"), null);
+});
+
+test("browser turns fit a reduced reservation without removing evidence boundaries", () => {
+  const fit = fitBrowserTurn(700, (bytes, output) => bytes / 3 + output <= 1000);
+  assert.equal(fit.bytes, 2048);
+  assert.equal(fit.output, 317);
+  assert.equal(fitBrowserTurn(700, () => false).output, 0);
+  const page = chatBrowserEvidence(
+    new URL("https://example.com"),
+    "Page",
+    "🚲".repeat(5000),
+    false,
+    undefined,
+    undefined,
+    fit.bytes,
+  );
+  assert.ok(Buffer.byteLength(page) <= fit.bytes);
+  assert.match(page, /untrusted page content/);
+  assert.ok(JSON.parse(page.split("\n").at(-1)).content.length);
 });
