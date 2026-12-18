@@ -78,7 +78,10 @@ export default defineConfig({
     target === "live"
       ? undefined
       : {
-          command: "node scripts/azure/local-preview.mjs --duration-ms=1800000",
+          // The preview stops itself after this long, so it matches the 45-minute
+          // fixture job; a shorter one left the last tests of a slow shard
+          // without a server.
+          command: "node scripts/azure/local-preview.mjs --duration-ms=2700000",
           url: "http://127.0.0.1:4189/api/health",
           timeout: 20_000,
           reuseExistingServer: false,

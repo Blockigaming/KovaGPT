@@ -335,9 +335,11 @@ export const SURFACES: Surface[] = [
       await answer(page, "**/auth/v1/otp**", 200, {});
       await answer(page, "**/api/auth/verify/resend", 200, {});
       const link = page.getByRole("button", { name: "Email me a link instead", exact: true });
+      const resend = page.getByRole("button", { name: "Resend verification email", exact: true });
+      // Wait for whichever button this sign-in service shows before choosing.
+      await expect(link.or(resend).first()).toBeVisible();
       if (await link.isVisible()) await link.click();
-      else
-        await page.getByRole("button", { name: "Resend verification email", exact: true }).click();
+      else await resend.click();
       await expect(page.getByRole("button", { name: /^Retry in \d+s/ })).toBeVisible();
     },
   },
@@ -1144,7 +1146,24 @@ for (const surface of SURFACES) {
           if ((status < 200 || status >= 400) && !allowedMissing)
             findings.push({ check: "status", detail: `HTTP ${status}` });
           await waitForKovaHydration(page);
-          await surface.open?.(page);
+          try {
+            await surface.open?.(page);
+          } catch (error) {
+            // Say where the page ended up in the log itself, since a CI run's
+            // screenshots are not always easy to download.
+            const where = await page
+              .evaluate(() => {
+                const headings = [...document.querySelectorAll("h1")]
+                  .map((heading) => (heading.textContent ?? "").trim())
+                  .join(" / ");
+                return `${location.pathname}${location.search} with heading "${headings}"`;
+              })
+              .catch(() => "a page that could not be read");
+            const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
+            throw new Error(`${surface.name} did not open on ${where}: ${reason}`, {
+              cause: error,
+            });
+          }
           findings.push(...(await settle(page, surface.loading)));
           if (contrast === "forced")
             test.skip(

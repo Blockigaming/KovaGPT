@@ -47,7 +47,8 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
     email: typeof search.email === "string" ? search.email.trim() : undefined,
     mode: search.mode === "sign-up" ? "sign-up" : "sign-in",
-    googleMfa: search.google_mfa === "1",
+    // The router reads values as JSON, so "?google_mfa=1" arrives as the number 1.
+    googleMfa: search.google_mfa === 1 || search.google_mfa === "1",
     returnTo: typeof search.return_to === "string" ? search.return_to : undefined,
   }),
   beforeLoad: ({ search }) => {
