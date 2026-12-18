@@ -197,6 +197,9 @@ function systemScheme(theme: Theme) {
 
 async function prepare(page: Page, state: State, theme: Theme, contrast: Contrast) {
   const mode = theme.startsWith("system") ? "system" : theme;
+  // Firefox drops media settings made before a page's first navigation (a
+  // test run on Dec 18 showed it), so open a small file from the site first.
+  await page.goto("/robots.txt");
   await page.emulateMedia({
     colorScheme: systemScheme(theme),
     reducedMotion: "reduce",
@@ -656,60 +659,55 @@ for (const surface of SURFACES) {
   for (const state of surface.states) {
     if (live && state === "signed-in") continue;
     for (const theme of live ? LIVE_THEMES : THEMES) {
-      // Firefox showed every system-dark page light when only the page emulated
-      // the scheme, so the system theme is also set on the browser context.
-      test.describe(() => {
-        test.use({ colorScheme: systemScheme(theme) });
-        for (const contrast of CONTRASTS) {
-          // Signed-out settings offer only the theme, so a visitor can't turn on
-          // the app's own high contrast. Their browser's contrast modes still run.
-          if (state === "signed-out" && contrast === "app-high") continue;
-          test(`${surface.name} | ${state} | ${theme} | ${contrast}`, async ({ page }, info) => {
-            const problems = watchProblems(page);
-            await prepare(page, state, theme, contrast);
-            const response = await page.goto(surface.path, { waitUntil: "domcontentloaded" });
-            const status = response?.status() ?? 0;
-            const findings: Finding[] = [];
-            const allowedMissing = surface.name === "missing shared chat" && status === 404;
-            if ((status < 200 || status >= 400) && !allowedMissing)
-              findings.push({ check: "status", detail: `HTTP ${status}` });
-            await waitForKovaHydration(page);
-            await surface.open?.(page);
-            findings.push(...(await settle(page)));
-            if (contrast === "forced")
-              test.skip(
-                !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),
-                "This engine did not apply forced colors.",
-              );
-            if (contrast === "app-high")
-              await expect(
-                page.locator("html"),
-                "the app's own high contrast is on",
-              ).toHaveAttribute("data-kova-contrast", "high");
-            const schemeApplied = await page.evaluate(
-              (scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
-              systemScheme(theme),
+      for (const contrast of CONTRASTS) {
+        // Signed-out settings offer only the theme, so a visitor can't turn on
+        // the app's own high contrast. Their browser's contrast modes still run.
+        if (state === "signed-out" && contrast === "app-high") continue;
+        test(`${surface.name} | ${state} | ${theme} | ${contrast}`, async ({ page }, info) => {
+          const problems = watchProblems(page);
+          await prepare(page, state, theme, contrast);
+          const response = await page.goto(surface.path, { waitUntil: "domcontentloaded" });
+          const status = response?.status() ?? 0;
+          const findings: Finding[] = [];
+          const allowedMissing = surface.name === "missing shared chat" && status === 404;
+          if ((status < 200 || status >= 400) && !allowedMissing)
+            findings.push({ check: "status", detail: `HTTP ${status}` });
+          await waitForKovaHydration(page);
+          await surface.open?.(page);
+          findings.push(...(await settle(page)));
+          if (contrast === "forced")
+            test.skip(
+              !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),
+              "This engine did not apply forced colors.",
             );
-            // Tells a browser that ignored the emulated setting apart from a page bug.
-            if (!schemeApplied)
-              findings.push({
-                check: "setup",
-                detail: `the browser did not apply a ${systemScheme(theme)} system color scheme`,
-              });
-            await page.evaluate(() => document.fonts.ready);
-            const expectDark = theme === "dark" || theme === "system-dark";
-            const touch = Boolean((info.project.metadata as { touch?: boolean }).touch);
-            findings.push(...(await inspect(page, expectDark, contrast, touch)));
-            if (contrast === "standard") findings.push(...(await tabThrough(page)));
-            findings.push(...problems.map((detail) => ({ check: "errors", detail })));
-            await info.attach("screen", {
-              body: await page.screenshot({ fullPage: false }),
-              contentType: "image/png",
+          if (contrast === "app-high")
+            await expect(page.locator("html"), "the app's own high contrast is on").toHaveAttribute(
+              "data-kova-contrast",
+              "high",
+            );
+          const schemeApplied = await page.evaluate(
+            (scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
+            systemScheme(theme),
+          );
+          // Tells a browser that ignored the emulated setting apart from a page bug.
+          if (!schemeApplied)
+            findings.push({
+              check: "setup",
+              detail: `the browser did not apply a ${systemScheme(theme)} system color scheme`,
             });
-            report(info, findings);
+          await page.evaluate(() => document.fonts.ready);
+          const expectDark = theme === "dark" || theme === "system-dark";
+          const touch = Boolean((info.project.metadata as { touch?: boolean }).touch);
+          findings.push(...(await inspect(page, expectDark, contrast, touch)));
+          if (contrast === "standard") findings.push(...(await tabThrough(page)));
+          findings.push(...problems.map((detail) => ({ check: "errors", detail })));
+          await info.attach("screen", {
+            body: await page.screenshot({ fullPage: false }),
+            contentType: "image/png",
           });
-        }
-      });
+          report(info, findings);
+        });
+      }
     }
   }
 }
