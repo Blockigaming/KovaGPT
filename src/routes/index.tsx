@@ -190,6 +190,8 @@ import {
   loadArchivedConversations,
   loadPendingActive,
   markAssistantStopped,
+  recordVoiceAcknowledgment,
+  applyMessageEdit,
   newId,
   normalizeResponseSources,
   isConversationWorkflowSkill,
@@ -1415,26 +1417,7 @@ function KovaGPT() {
    */
   const replaceMessageContent = useCallback(
     (conversationId: string, messageId: string, nextContent: string) => {
-      setConversations((prev) =>
-        prev.map((conversation) =>
-          conversation.id !== conversationId
-            ? conversation
-            : {
-                ...conversation,
-                updatedAt: Date.now(),
-                messages: conversation.messages.map((message) =>
-                  message.id === messageId
-                    ? {
-                        ...message,
-                        content: nextContent,
-                        voiceModelReceipt: undefined,
-                        voiceAcknowledgment: undefined,
-                      }
-                    : message,
-                ),
-              },
-        ),
-      );
+      setConversations((prev) => applyMessageEdit(prev, conversationId, messageId, nextContent));
     },
     [setConversations],
   );
@@ -2680,6 +2663,7 @@ function KovaGPT() {
     realtime?: boolean,
     events?: VoiceTurnEvents,
   ): Promise<ComposerVoiceTurn> => {
+    const cancelled = () => new DOMException("Voice turn cancelled", "AbortError");
     const session = composerVoiceSessionRef.current;
     let requestEpoch: number | null = null;
     const isCurrent = () =>
@@ -2703,11 +2687,10 @@ function KovaGPT() {
     if (!userKey) throw new Error("voice_turn_cancelled");
     if (!canSendChatHistory(userKey)) {
       const ready = await waitForChatHistoryWriter(userKey);
-      if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!isCurrent()) throw cancelled();
       if (!ready) throw new Error("voice_history_unavailable");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      if (!isCurrent() || inFlightRef.current || nextPromptRef.current)
-        throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!isCurrent() || inFlightRef.current || nextPromptRef.current) throw cancelled();
       if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
       submitTurn = currentComposerSendRef.current;
     }
@@ -2720,30 +2703,17 @@ function KovaGPT() {
         events?.onAcknowledgmentTarget?.((spoken) => {
           if (!isCurrent() || !realtime) return;
           setConversations((previous) =>
-            previous.map((conversation) =>
-              conversation.id === chatId
-                ? {
-                    ...conversation,
-                    messages: conversation.messages.map((message) =>
-                      message.id === messageId &&
-                      message.role === "assistant" &&
-                      !message.voiceAcknowledgment
-                        ? { ...message, voiceAcknowledgment: spoken }
-                        : message,
-                    ),
-                  }
-                : conversation,
-            ),
+            recordVoiceAcknowledgment(previous, chatId, messageId, spoken),
           );
         });
       },
     });
     requestEpoch = retryGenerationRef.current;
     const turn = await pending;
-    if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+    if (!isCurrent()) throw cancelled();
     if (!turn) throw new Error("voice_chat_failed");
     const { finishComposerVoiceTurn } = await import("@/lib/composer-voice-turn");
-    if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+    if (!isCurrent()) throw cancelled();
     return finishComposerVoiceTurn(realtime, CHAT_HISTORY_CHANGED_EVENT, {
       turn,
       signal,
