@@ -587,7 +587,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 034  | Security controls (`/features/security`)              | Approved | Partial    | Pending    |
 | 035  | KovaGPT on mobile (`/features/mobile`)                | Approved | Partial    | Pending    |
 | 036  | GitHub connection (`/connections/github`)             | Approved | Partial    | Pending    |
-| 037  | Google Drive connection (`/connections/google-drive`) | Pending  | Pending    | Pending    |
+| 037  | Google Drive connection (`/connections/google-drive`) | Approved | Partial    | Pending    |
+| 038  | Gmail connection (`/connections/gmail`)               | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -686,3 +687,7 @@ The owner approved the local Chromium review of KovaGPT on mobile from 748539b5.
 ### December 18 — Page 036 design approved
 
 The owner approved the GitHub connection walkthrough at 0813b94e. Batch 2 has 11/25 design approvals. Page 037 follows GitHub in the Connections footer. The Google Drive examples use fictional files. Independent destination reviews and signed-in tests remain pending. No merge or deployment.
+
+### December 18 — Page 037 design approved
+
+The owner approved the Google Drive walkthrough at 00a878e3. Batch 2 has 12/25 design approvals. Gmail is next in the Connections footer. The examples on Page 038 use fictional messages. Destination approval and signed-in mailbox verification remain separate. No merge or deployment.

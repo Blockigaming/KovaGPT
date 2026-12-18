@@ -223,7 +223,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 037 — Google Drive connection
 
-- [ ] `/connections/google-drive` — review all three examples under Docs, Sheets and Slides.
+- [x] `/connections/google-drive` — owner approved Docs, Sheets and Slides examples at 00a878e3.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 038 — Gmail connection
+
+- [ ] `/connections/gmail` — review all three examples under Search, Threads and Drafts.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

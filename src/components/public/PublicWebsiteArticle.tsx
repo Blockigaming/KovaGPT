@@ -1,3 +1,4 @@
+import { GmailShowcase } from "./GmailShowcase";
 import { DriveShowcase } from "./DriveShowcase";
 import { GitHubShowcase } from "./GitHubShowcase";
 import { MobileShowcase } from "./MobileShowcase";
@@ -24,6 +25,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/gmail") return <GmailShowcase />;
   if (item.path === "/connections/google-drive") return <DriveShowcase />;
   if (item.path === "/connections/github") return <GitHubShowcase />;
   if (item.path === "/features/mobile") return <MobileShowcase />;
