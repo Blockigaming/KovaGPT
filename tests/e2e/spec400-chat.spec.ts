@@ -66,6 +66,15 @@ test("a short split window keeps Send visible with a full attachment tray", asyn
     .locator('input[aria-label="Choose files"]')
     .setInputFiles(["public/kova-logo.png", "public/images/classroom-hero-restored-768.webp"]);
   await expect(chat.locator('li[data-status="complete"]')).toHaveCount(2);
+  const preview = page.getByRole("dialog", { name: "kova-logo.png", exact: true });
+  const desktop = await page.evaluate(() =>
+    matchMedia("(width >= 1024px) and (pointer: fine)").matches,
+  );
+  if (desktop) {
+    await expect(preview).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await expect(preview).toBeHidden();
   await page.setViewportSize({ width: 240, height: 320 });
   await expect(chat.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
   await expect(chat.getByTestId("model-selector-trigger")).toBeInViewport({ ratio: 1 });

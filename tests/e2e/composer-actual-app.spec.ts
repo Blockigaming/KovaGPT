@@ -229,7 +229,10 @@ for (const theme of ["light", "dark"] as const) {
   test(`${theme}: desktop image selection opens a preview above a stable composer`, async ({
     page,
   }) => {
-    test.skip(page.viewportSize()!.width < 1024, "Desktop composer only.");
+    const desktop = await page.evaluate(() =>
+      matchMedia("(width >= 1024px) and (pointer: fine)").matches,
+    );
+    test.skip(!desktop, "Desktop pointer composer only.");
     await fixture(page, theme, true, true);
     await page.goto("/");
     await waitForKovaHydration(page);
