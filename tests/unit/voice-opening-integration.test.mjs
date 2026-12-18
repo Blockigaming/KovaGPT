@@ -130,3 +130,35 @@ test("changing tier or provider prevents stale starter downloads, prompts and re
   assert.equal(await cache.getStarter(voiceId, entry), null);
   assert.equal(requests, 1);
 });
+
+test("shared voices read independent v4 and Turbo banks after a change of plan", async () => {
+  const entry = RESPONSE_STARTERS[0],
+    voiceId = "jessica",
+    fingerprint = "b".repeat(64),
+    downloads = [];
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      const modelId = url.split("/")[2];
+      if (url.endsWith("manifest.json"))
+        return Response.json({
+          voiceId,
+          clips: { [entry.id]: { ...starterMeta(entry), modelId } },
+        });
+      if (url.includes("/starter-")) downloads.push(url);
+      return new Response(clipBytes, { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  for (const modelId of ["eleven_v4", "eleven_v4_turbo", "eleven_v4"]) {
+    cache.server({ voiceId, modelId, fingerprint });
+    await cache.warm(voiceId);
+    assert.equal(cache.hasStarter(voiceId, entry), true);
+    assert.equal((await cache.getStarter(voiceId, entry)).modelId, modelId);
+  }
+  assert.deepEqual(
+    downloads,
+    ["eleven_v4", "eleven_v4_turbo"].map(
+      (m) => "/voice-openings/" + m + "/" + voiceId + "/" + entry.id + ".mp3",
+    ),
+  );
+});

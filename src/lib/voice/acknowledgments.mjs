@@ -178,7 +178,15 @@ export function createAckCache({
   // to synthesizing the whole first sentence. A download lost to the network
   // is not remembered, so the next turn tries it again.
   const unusableStarters = new Set();
-  const starterUrl = (voiceId, entry) => "/voice-acks/" + voiceId + "/" + entry.id + ".mp3";
+  const openingBanks = new Map();
+  const openingRoot = (voiceId) => {
+    const model = synthesis.get(voiceId)?.modelId;
+    return model === "eleven_v4" || model === "eleven_v4_turbo"
+      ? "/voice-openings/" + model + "/" + voiceId
+      : null;
+  };
+  const starterUrl = (voiceId, entry) =>
+    (openingRoot(voiceId) ?? "/voice-acks/" + voiceId) + "/" + entry.id + ".mp3";
   let legacyRequest;
   // A recording list lost to the network or a passing server error is asked for
   // again on a later turn; a missing or unreadable list is final for the page.
@@ -199,6 +207,19 @@ export function createAckCache({
     } catch {
       return null;
     }
+  };
+  const discoverOpenings = async (voiceId) => {
+    const root = openingRoot(voiceId);
+    if (!useManifest || !root || !SAFE_ID.test(voiceId)) return;
+    if (!openingBanks.has(root)) {
+      const state = {};
+      openingBanks.set(root, state);
+      state.ready = readInventory(root + "/manifest.json", 128 * 1024).then((value) => {
+        if (value === RETRY) openingBanks.delete(root);
+        else if (value?.voiceId === voiceId) state.clips = value.clips;
+      });
+    }
+    await openingBanks.get(root).ready;
   };
   const discover = (voiceId) => {
     if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return Promise.resolve();
@@ -293,7 +314,8 @@ export function createAckCache({
     return clips.get(url);
   };
   const starterMeta = (voiceId, entry) => {
-    const meta = inventories.get(voiceId)?.[entry?.id];
+    const root = openingRoot(voiceId);
+    const meta = (root ? openingBanks.get(root)?.clips : inventories.get(voiceId))?.[entry?.id];
     const current = synthesis.get(voiceId);
     if (
       current &&
@@ -338,7 +360,7 @@ export function createAckCache({
         )
       )
         return null;
-      await discover(voiceId);
+      await Promise.all([discover(voiceId), discoverOpenings(voiceId)]);
       const meta = starterMeta(voiceId, entry);
       if (!meta) return null;
       const url = starterUrl(voiceId, entry);
@@ -422,6 +444,7 @@ export function createAckCache({
     warm: (voiceId) =>
       Promise.all([
         discover(voiceId),
+        discoverOpenings(voiceId),
         ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind)),
       ]),
   };
