@@ -20,6 +20,17 @@ test("image sizes use an explicit prompt ratio, then the saved default, then squ
   assert.equal(resolveChatImageSize("Widescreen format", "1:1", "gpt-image-1"), null);
 });
 
+test("each supported chat ratio resolves to its exact provider dimensions", () => {
+  for (const [ratio, size] of [
+    ["1:1", "1024x1024"],
+    ["3:2", "1536x1024"],
+    ["2:3", "1024x1536"],
+    ["16:9", "1536x864"],
+    ["9:16", "864x1536"],
+  ])
+    assert.equal(resolveChatImageSize("A blue bird", ratio, capableModel), size);
+});
+
 test("chat ingress rejects unsupported size preferences before generation", () => {
   const messages = [{ role: "user", content: "Create an image of a blue bird." }];
   assert.equal(normalizeChatPayload({ messages, imageAspectRatio: "3:2" }).imageAspectRatio, "3:2");

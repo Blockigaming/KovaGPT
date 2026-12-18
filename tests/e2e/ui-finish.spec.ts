@@ -2,7 +2,13 @@ import { test, expect } from "@playwright/test";
 import { fixture, owner, chatA, planUsageFixture } from "./actual-app-fixture";
 import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { composerResourceTrigger, usesSidebarDrawer } from "./current-ui";
+import {
+  chooseSettingsSection,
+  composerResourceTrigger,
+  openComposerAddMenu,
+  openCurrentSettings,
+  usesSidebarDrawer,
+} from "./current-ui";
 import { CHAT_USAGE_WINDOWS } from "../../src/lib/plan-usage-policy.mjs";
 
 test("a signed-out visitor must choose login or signup", async ({ page }) => {
@@ -183,35 +189,45 @@ for (const tier of ["free", "plus", "pro"] as const)
       fullPage: true,
     });
   });
-test("five image shapes and Custom keep exact validated dimensions", async ({ page }) => {
+test("five image ratios are available in Settings and the selection reaches chat", async ({
+  page,
+}) => {
   await fixture(page, "dark", true);
-  await page.route("**/api/generate-image*", (route) =>
-    route.fulfill({
-      json: {
-        editingEnabled: true,
-        images: [],
-        aspectRatios: ["1:1", "3:2", "2:3", "16:9", "9:16"],
-        customSizesSupported: true,
-      },
-    }),
-  );
-  await page.goto("/images");
+  let requestBody: { clientTool?: unknown; imageAspectRatio?: unknown } | undefined;
+  await page.route("**/api/chat", (route) => {
+    requestBody = route.request().postDataJSON();
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Synthetic image response"}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto("/");
   await waitForKovaHydration(page);
-  const shape = page.getByRole("combobox", { name: "Output image shape" });
+  await openCurrentSettings(page);
+  const settings = await chooseSettingsSection(page, "General");
+  const shape = settings.getByRole("combobox", { name: "Default image ratio", exact: true });
+  await expect(shape).toHaveText("Square (1:1)");
   await shape.click();
   for (const name of [
-    /Square/,
-    /Landscape/,
-    /Portrait/,
-    /Widescreen/,
-    /Story/,
-    /Custom dimensions/,
+    "Square (1:1)",
+    "Landscape (3:2)",
+    "Portrait (2:3)",
+    "Widescreen (16:9)",
+    "Story (9:16)",
   ])
-    await expect(page.getByRole("option", { name })).toBeVisible();
-  await page.getByRole("option", { name: "Custom dimensions" }).click();
-  await expect(page.getByRole("spinbutton", { name: "Image width" })).toHaveValue("1536");
-  await expect(page.getByRole("spinbutton", { name: "Image height" })).toHaveValue("864");
-  await expect(page.getByRole("button", { name: "Edit an image from Library" })).toBeVisible();
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Custom dimensions" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Widescreen (16:9)", exact: true }).click();
+  await expect(shape).toHaveText("Widescreen (16:9)");
+  await settings.getByRole("button", { name: "Close settings", exact: true }).click();
+
+  const menu = await openComposerAddMenu(page);
+  await menu.getByRole("button", { name: "Create an image", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Draw a blue circle.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(page.getByText("Synthetic image response", { exact: true })).toBeVisible();
+  expect(requestBody).toMatchObject({ clientTool: "image", imageAspectRatio: "16:9" });
 });
 test("Share copies a real link and reports clipboard errors without false success", async ({
   page,
