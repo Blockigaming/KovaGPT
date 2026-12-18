@@ -22,8 +22,17 @@ type Surface = {
   name: string;
   path: string;
   states: State[];
+  // Stands in for the server answers a state needs, before the page loads.
+  serve?: (page: Page) => Promise<void>;
   // Opens a state that has no address of its own.
   open?: (page: Page) => Promise<void>;
+  // The state rests on stand-in server answers, so only the local build runs it.
+  // Live runs never fill in or send a form on the deployed site.
+  mocked?: boolean;
+  // The state is the page's own loading view, so the check doesn't wait it out.
+  loading?: boolean;
+  // A console error the page logs on purpose in this state, like a refused sign-in.
+  expectedError?: RegExp;
 };
 
 const SETTINGS_SECTIONS = [
@@ -48,6 +57,66 @@ const SETTINGS_SECTIONS = [
   "location",
   "family",
 ];
+
+// Signed-out states that need a typed address or an answer from the server use
+// these stand-ins. example.com is reserved for examples, so nothing reaches a
+// real person.
+const reviewerEmail = "reviewer@example.com";
+const accountPage = `/auth?email=${encodeURIComponent(reviewerEmail)}`;
+const sharedChatPath = `/share/${"1234abcd".repeat(8)}`;
+// A recovery link carries a session in its address. This one belongs to the
+// synthetic review account and expires in 2100, so the page accepts it.
+const recoveryToken = [
+  { alg: "HS256", typ: "JWT" },
+  {
+    sub: owner,
+    aud: "authenticated",
+    role: "authenticated",
+    email: reviewerEmail,
+    exp: 4102444800,
+  },
+]
+  .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+  .concat("review-signature")
+  .join(".");
+const recoveryLink = `/reset-password#access_token=${recoveryToken}&refresh_token=review-refresh&type=recovery`;
+
+// The sign-in service checks the link's session by looking up its account.
+function serveRecoveryAccount(page: Page) {
+  return answer(page, "**/auth/v1/user", 200, {
+    id: owner,
+    aud: "authenticated",
+    role: "authenticated",
+    email: reviewerEmail,
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    created_at: "2026-01-01T00:00:00.000Z",
+  });
+}
+
+async function answer(page: Page, url: string, status: number, json: unknown) {
+  await page.route(url, (route) => route.fulfill({ status, json }));
+}
+
+async function openEnterpriseContact(page: Page) {
+  await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+  await page.getByRole("button", { name: "Contact KovaGPT", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" }),
+  ).toBeVisible();
+}
+
+async function sendEnterpriseContact(page: Page, status: number, json: unknown) {
+  await answer(page, "**/api/public/help-submit", status, json);
+  await openEnterpriseContact(page);
+  const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
+  await dialog.getByLabel("Your name").fill("Review Person");
+  await dialog.getByLabel("Work email").fill(reviewerEmail);
+  await dialog.getByLabel("Company").fill("Example Company");
+  await dialog.getByLabel("Team size").fill("250");
+  await dialog.getByLabel("What are you looking for?").fill("One shared workspace for our team.");
+  await dialog.getByRole("button", { name: "Contact sales", exact: true }).click();
+}
 
 export const SURFACES: Surface[] = [
   { name: "chat with history", path: "/", states: ["signed-in"] },
@@ -99,6 +168,258 @@ export const SURFACES: Surface[] = [
     path: "/share/00000000-0000-4000-8000-000000000000",
     states: ["signed-out"],
   },
+  // Every state of the signed-out welcome page that "library" and the rest show.
+  { name: "home", path: "/", states: ["signed-out"] },
+  {
+    name: "home email error",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      const email = page.locator("#public-sign-in-email");
+      await email.fill("reviewer@");
+      await email.blur();
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Enter a valid email" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "home business plans",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Contact KovaGPT", exact: true }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "home questions open",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      for (const question of await page.locator(".public-website-faq summary").all())
+        await question.click();
+      await expect(page.locator(".public-website-faq details:not([open])")).toHaveCount(0);
+    },
+  },
+  {
+    name: "home footer open",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      // Phones fold the footer's link groups; wider screens always show them.
+      const group = page.locator(".kova-footer-group-toggle").filter({ visible: true }).first();
+      if (!(await group.count())) return;
+      await group.click();
+      await expect(group).toHaveAttribute("aria-expanded", "true");
+    },
+  },
+  { name: "enterprise contact", path: "/", states: ["signed-out"], open: openEnterpriseContact },
+  {
+    name: "enterprise contact sent",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 200, { success: true });
+      await expect(
+        page.getByRole("status").filter({ hasText: "accepted for delivery" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "enterprise contact refused",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 400, { success: false });
+      await expect(page.getByRole("alert").filter({ hasText: "not accepted" })).toBeVisible();
+    },
+  },
+  {
+    name: "enterprise contact unconfirmed",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 503, { success: false });
+      await expect(page.getByRole("alert").filter({ hasText: "confirm acceptance" })).toBeVisible();
+    },
+  },
+  // The account page a visitor reaches after typing an email on the welcome page.
+  { name: "account log in", path: accountPage, states: ["signed-out"] },
+  { name: "account sign up", path: `${accountPage}&mode=sign-up`, states: ["signed-out"] },
+  {
+    name: "account password shown",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await page.getByRole("button", { name: "Show password", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Hide password", exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account password too short",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      const password = page.getByLabel("Password", { exact: true });
+      await password.fill("short");
+      await password.blur();
+      await expect(password).toHaveAttribute("aria-invalid", "true");
+    },
+  },
+  {
+    name: "account edit email",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "Email address" })).toBeEditable();
+    },
+  },
+  {
+    name: "account forgot password",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Forgot password?", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Reset your password" })).toBeVisible();
+    },
+  },
+  {
+    name: "account reset link sent",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await answer(page, "**/auth/v1/recover**", 200, {});
+      await page.getByRole("button", { name: "Forgot password?", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Reset your password" });
+      await dialog.getByRole("button", { name: "Send reset link", exact: true }).click();
+      await expect(dialog.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account log in refused",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      // The site signs in through one of two services; both refuse here.
+      await answer(page, "**/auth/v1/token**", 400, {
+        error: "invalid_grant",
+        error_description: "Invalid login credentials",
+      });
+      await answer(page, "**/api/auth/login", 401, {
+        error: "That email and password could not be verified.",
+      });
+      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page.getByText("could not be verified")).toBeVisible();
+    },
+    expectedError: /\[KovaAuth\] Password authentication was rejected/,
+  },
+  {
+    name: "account email sent",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      // Depending on the sign-in service, the page emails a sign-in link or a
+      // new verification email. Both then wait before another can be sent.
+      await answer(page, "**/auth/v1/otp**", 200, {});
+      await answer(page, "**/api/auth/verify/resend", 200, {});
+      const link = page.getByRole("button", { name: "Email me a link instead", exact: true });
+      if (await link.isVisible()) await link.click();
+      else
+        await page.getByRole("button", { name: "Resend verification email", exact: true }).click();
+      await expect(page.getByRole("button", { name: /^Retry in \d+s/ })).toBeVisible();
+    },
+  },
+  {
+    name: "account two-step code",
+    path: `${accountPage}&google_mfa=1`,
+    states: ["signed-out"],
+    open: async (page) => {
+      await expect(page.getByRole("textbox", { name: "Authenticator code" })).toBeVisible();
+    },
+  },
+  {
+    name: "account recovery code",
+    path: `${accountPage}&google_mfa=1`,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Use a recovery code", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "Recovery code" })).toBeVisible();
+    },
+  },
+  {
+    name: "reset password form",
+    path: recoveryLink,
+    states: ["signed-out"],
+    mocked: true,
+    serve: serveRecoveryAccount,
+    open: async (page) => {
+      await expect(page.getByLabel("New password")).toBeVisible();
+    },
+  },
+  {
+    name: "reset password mismatch",
+    path: recoveryLink,
+    states: ["signed-out"],
+    mocked: true,
+    serve: serveRecoveryAccount,
+    open: async (page) => {
+      await page.getByLabel("New password").fill("review password 1");
+      await page.getByLabel("Confirm password").fill("review password 2");
+      await page.getByRole("button", { name: "Update password", exact: true }).click();
+      await expect(page.getByText("Passwords don't match.")).toBeVisible();
+    },
+  },
+  {
+    name: "shared chat",
+    path: sharedChatPath,
+    states: ["signed-out"],
+    mocked: true,
+    serve: (page) =>
+      answer(page, "**/api/chat-share/**", 200, {
+        title: "Planning a science fair project",
+        snapshot: {
+          messages: [
+            { role: "user", content: "Help me plan a science fair project about plant growth." },
+            {
+              role: "assistant",
+              content:
+                "Grow three groups of bean plants under different light: full sun, shade, and a desk lamp. Measure each plant every two days and record the heights in a table. Source: https://example.com/a-very-long-reference-address-that-must-wrap-on-small-screens-without-panning",
+            },
+          ],
+        },
+      }),
+    open: async (page) => {
+      await expect(
+        page.getByRole("heading", { name: "Planning a science fair project" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "shared chat loading",
+    path: sharedChatPath,
+    states: ["signed-out"],
+    mocked: true,
+    loading: true,
+    // The answer never comes, so the page stays on its loading view.
+    serve: (page) => page.route("**/api/chat-share/**", () => {}),
+    open: async (page) => {
+      await expect(
+        page.getByRole("status").filter({ hasText: "Loading shared conversation" }),
+      ).toBeVisible();
+    },
+  },
 ];
 
 const THEMES: Theme[] = ["dark", "light", "system-dark", "system-light"];
@@ -122,7 +443,12 @@ async function openNavigation(page: Page) {
 
 // Pages show a short loading state after hydration. Wait for it to end, the
 // way a person waits, and report a page that never finishes loading.
-async function settle(page: Page): Promise<Finding[]> {
+async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> {
+  // A loading view under test stays put; only its entrance needs to finish.
+  if (loadingOnPurpose) {
+    await page.waitForTimeout(400);
+    return [];
+  }
   const ready = () =>
     page.evaluate(() => {
       const shown = (node: Element) => {
@@ -140,7 +466,14 @@ async function settle(page: Page): Promise<Finding[]> {
         .map((node) => (node.textContent ?? "").trim().replace(/\s+/g, " "))
         .find((text) => /^(loading|checking)\b/i.test(text));
       const mains = [...document.querySelectorAll("main")].filter(shown).length;
-      return { done: mains === 1 && !loading, loading: loading?.slice(0, 60) ?? "" };
+      // An open dialog hides the page behind it, main included.
+      const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
+        shown,
+      ).length;
+      return {
+        done: (mains === 1 || dialogs > 0) && !loading,
+        loading: loading?.slice(0, 60) ?? "",
+      };
     });
   const deadline = Date.now() + 15000;
   let state = await ready();
@@ -228,13 +561,19 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
 type Finding = { check: string; detail: string };
 
 // Runs in the page. Everything a person sees or can reach on one screen.
-async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touch: boolean) {
+// With a scope, the text contrast check reads only that part of the page.
+async function inspect(
+  page: Page,
+  expectDark: boolean,
+  contrast: Contrast,
+  touch: boolean,
+  scope?: string,
+) {
   return page.evaluate(
-    ({ expectDark, contrast, touch }) => {
+    ({ expectDark, contrast, touch, scope }) => {
       const findings: { check: string; detail: string }[] = [];
       const add = (check: string, detail: string) => findings.push({ check, detail });
       const viewportWidth = document.documentElement.clientWidth;
-      const viewportHeight = document.documentElement.clientHeight;
       const describe = (node: Element) => {
         const label =
           node.getAttribute("aria-label") ||
@@ -263,9 +602,20 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
           `expected ${expectDark ? "dark" : "light"}, page is ${isDark ? "dark" : "light"}`,
         );
 
-      // Landmarks and headings.
+      // Landmarks and headings. An open dialog takes the page's place, and
+      // needs a name the way the page needs a heading.
       const mains = [...document.querySelectorAll("main")].filter(shown);
-      if (mains.length !== 1) {
+      const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
+        shown,
+      );
+      for (const dialog of dialogs) {
+        const titled = (dialog.getAttribute("aria-labelledby") ?? "")
+          .split(/\s+/)
+          .some((id) => (document.getElementById(id)?.textContent ?? "").trim());
+        if (!titled && !dialog.getAttribute("aria-label")?.trim())
+          add("name", `${describe(dialog).slice(0, 80)} has no accessible name`);
+      }
+      if (!dialogs.length && mains.length !== 1) {
         const why = [...document.querySelectorAll("main")].map((main) => {
           const box = main.getBoundingClientRect();
           const hider = main.closest("[aria-hidden='true'], [inert], [hidden]");
@@ -276,7 +626,7 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
         add("landmark", `${mains.length} visible main landmarks (${why.join("; ") || "none"})`);
       }
       const headings = [...document.querySelectorAll("h1")].filter(shown);
-      if (headings.length === 0) add("heading", "no visible page heading (h1)");
+      if (!dialogs.length && headings.length === 0) add("heading", "no visible page heading (h1)");
       if (headings.length > 1)
         add("heading", `${headings.length} visible h1: ${headings.map(describe).join(", ")}`);
 
@@ -425,7 +775,8 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
           return (hi + 0.05) / (lo + 0.05);
         };
         const seen = new Set<Element>();
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const root = scope ? document.querySelector(scope) : document.body;
+        const walker = document.createTreeWalker(root ?? document.body, NodeFilter.SHOW_TEXT);
         for (let text = walker.nextNode(); text; text = walker.nextNode()) {
           const owner = text.parentElement;
           if (!owner || seen.has(owner) || !(text.textContent ?? "").trim()) continue;
@@ -435,14 +786,10 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
             owner.closest("[disabled], [aria-disabled='true'], svg, canvas, video")
           )
             continue;
+          // Text above or below the screen is read too, since a person scrolls
+          // to it. Text parked off to the side, like a closed drawer, is not.
           const box = owner.getBoundingClientRect();
-          if (
-            box.bottom < 0 ||
-            box.top > viewportHeight ||
-            box.right < 0 ||
-            box.left > viewportWidth
-          )
-            continue;
+          if (box.right < 0 || box.left > viewportWidth) continue;
           // Text drawn on a picture or gradient can't be judged by color alone.
           let imaged = false;
           for (let up: Element | null = owner; up; up = up.parentElement)
@@ -473,17 +820,19 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
       }
       return findings;
     },
-    { expectDark, contrast, touch },
+    { expectDark, contrast, touch, scope },
   ) as Promise<Finding[]>;
 }
 
 // Keyboard only: Tab reaches every control in order, each one is on screen with
-// a visible focus ring, and focus never gets stuck.
+// a visible focus ring, and focus never gets stuck. In an open dialog, Tab goes
+// round the dialog's own controls and never leaves it.
 async function tabThrough(page: Page) {
   const findings: Finding[] = [];
-  // Start from the top of the page, as a person arriving by keyboard does. The
-  // probe is not in the tab order, so the pass never comes back to it.
-  const pageHasFocus = await page.evaluate(() => {
+  // Start from the top of the page, as a person arriving by keyboard does, or
+  // from the top of an open dialog. The probe is not in the tab order, so the
+  // pass never comes back to it.
+  const start = await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo(0, 0);
     // Measure finished focus styles, not a transition part way through. The
@@ -499,92 +848,104 @@ async function tabThrough(page: Page) {
     const probe = document.createElement("span");
     probe.id = "kova-main-pages-tab-start";
     probe.tabIndex = -1;
-    document.body.prepend(probe);
+    const dialog = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].find(
+      (node) => node.getBoundingClientRect().width > 0 && !node.closest("[aria-hidden='true']"),
+    );
+    (dialog ?? document.body).prepend(probe);
     probe.focus({ preventScroll: true });
-    return document.hasFocus();
+    return { hasFocus: document.hasFocus(), inDialog: Boolean(dialog) };
   });
   const visited: string[] = [];
   let firstKey = "";
-  for (let step = 0; step < 80; step += 1) {
+  // Enough stops for the longest page; a pass that runs out is reported.
+  const stops = 250;
+  let step = 0;
+  for (; step < stops; step += 1) {
     await page.keyboard.press("Tab");
-    const focus = await page.evaluate(async (watchFocus) => {
-      const node = document.activeElement as HTMLElement | null;
-      // Firefox keeps the last control as activeElement after Tab moves focus
-      // out to the browser, but the document no longer has focus.
-      if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
-      const shown = () => {
-        const box = node.getBoundingClientRect();
-        return (
-          box.width > 0 &&
-          box.height > 0 &&
-          box.bottom > 0 &&
-          box.right > 0 &&
-          box.top < window.innerHeight &&
-          box.left < window.innerWidth
-        );
-      };
-      // WebKit can scroll a newly focused control into view a frame or two
-      // after the Tab. Judge where the page settles, as a person sees it.
-      for (let frame = 0; frame < 10 && !shown(); frame += 1)
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      // Focus is visible when focusing the control changes how it, one of its
-      // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
-      // border or fill. Compare the focused look with the resting look.
-      const look = () => {
-        const parts: string[] = [];
-        let up: Element | null = node;
-        for (let depth = 0; up && up !== document.body && depth < 6; depth += 1) {
-          for (const pseudo of [null, "::before", "::after"]) {
-            const s = getComputedStyle(up, pseudo);
-            // A pseudo-element without content draws nothing.
-            if (pseudo && (s.content === "none" || s.content === "normal")) continue;
-            // Only parts that are actually drawn count: an outline or border
-            // with no width shows no color.
-            const outline =
-              s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0
-                ? "none"
-                : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
-            const borders = ["top", "right", "bottom", "left"].map((side) =>
-              parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0
-                ? s.getPropertyValue(`border-${side}-color`)
-                : "none",
-            );
-            parts.push(
-              [outline, s.boxShadow, ...borders, s.backgroundColor, s.textDecorationLine].join("|"),
-            );
+    const focus = await page.evaluate(
+      async ({ watchFocus, inDialog }) => {
+        const node = document.activeElement as HTMLElement | null;
+        // Firefox keeps the last control as activeElement after Tab moves focus
+        // out to the browser, but the document no longer has focus.
+        if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
+        const shown = () => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.bottom > 0 &&
+            box.right > 0 &&
+            box.top < window.innerHeight &&
+            box.left < window.innerWidth
+          );
+        };
+        // WebKit can scroll a newly focused control into view a frame or two
+        // after the Tab. Judge where the page settles, as a person sees it.
+        for (let frame = 0; frame < 10 && !shown(); frame += 1)
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        // Focus is visible when focusing the control changes how it, one of its
+        // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
+        // border or fill. Compare the focused look with the resting look.
+        const look = () => {
+          const parts: string[] = [];
+          let up: Element | null = node;
+          for (let depth = 0; up && up !== document.body && depth < 6; depth += 1) {
+            for (const pseudo of [null, "::before", "::after"]) {
+              const s = getComputedStyle(up, pseudo);
+              // A pseudo-element without content draws nothing.
+              if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+              // Only parts that are actually drawn count: an outline or border
+              // with no width shows no color.
+              const outline =
+                s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0
+                  ? "none"
+                  : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
+              const borders = ["top", "right", "bottom", "left"].map((side) =>
+                parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0
+                  ? s.getPropertyValue(`border-${side}-color`)
+                  : "none",
+              );
+              parts.push(
+                [outline, s.boxShadow, ...borders, s.backgroundColor, s.textDecorationLine].join(
+                  "|",
+                ),
+              );
+            }
+            up = up.parentElement;
           }
-          up = up.parentElement;
-        }
-        return parts.join(";");
-      };
-      const focused = look();
-      document.getElementById("kova-main-pages-tab-start")?.focus({ preventScroll: true });
-      const resting = look();
-      node.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
-      const ring = focused !== resting;
-      const label =
-        node.getAttribute("aria-label") ||
-        (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50) ||
-        node.tagName.toLowerCase();
-      const path: string[] = [];
-      for (let up: Element | null = node; up && up !== document.body; up = up.parentElement)
-        path.unshift(`${up.tagName}:${[...(up.parentElement?.children ?? [])].indexOf(up)}`);
-      return {
-        key: path.join("/"),
-        label,
-        tag: node.tagName.toLowerCase(),
-        ring,
-        inView: shown(),
-        hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
-      };
-    }, pageHasFocus);
+          return parts.join(";");
+        };
+        const focused = look();
+        document.getElementById("kova-main-pages-tab-start")?.focus({ preventScroll: true });
+        const resting = look();
+        node.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+        const ring = focused !== resting;
+        const label =
+          node.getAttribute("aria-label") ||
+          (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50) ||
+          node.tagName.toLowerCase();
+        const path: string[] = [];
+        for (let up: Element | null = node; up && up !== document.body; up = up.parentElement)
+          path.unshift(`${up.tagName}:${[...(up.parentElement?.children ?? [])].indexOf(up)}`);
+        return {
+          key: path.join("/"),
+          label,
+          tag: node.tagName.toLowerCase(),
+          ring,
+          inView: shown(),
+          hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
+          outsideDialog: inDialog && !node.closest("[role=dialog], [role=alertdialog]"),
+        };
+      },
+      { watchFocus: start.hasFocus, inDialog: start.inDialog },
+    );
     if (!focus) {
       if (step > 0) break; // Focus left the page: one full pass is done.
       continue;
     }
     if (!firstKey) {
       firstKey = focus.key;
-      if (!/skip to content/i.test(focus.label))
+      if (!start.inDialog && !/skip to content/i.test(focus.label))
         findings.push({
           check: "keyboard",
           detail: `first Tab lands on "${focus.label}", not Skip to content`,
@@ -624,13 +985,73 @@ async function tabThrough(page: Page) {
         check: "keyboard",
         detail: `"${focus.label}" takes focus inside hidden content`,
       });
+    if (focus.outsideDialog)
+      findings.push({
+        check: "keyboard",
+        detail: `Tab leaves the open dialog for "${focus.label}"`,
+      });
   }
+  if (step === stops)
+    findings.push({
+      check: "keyboard",
+      detail: `Tab did not get round the page in ${stops} stops`,
+    });
   // Every page has at least Skip to content, so a pass that reached nothing
   // means the check itself did not run.
   if (!visited.length) findings.push({ check: "keyboard", detail: "Tab reached no control" });
   await page.evaluate(() => {
     document.getElementById("kova-main-pages-tab-start")?.remove();
     document.getElementById("kova-main-pages-still")?.remove();
+  });
+  return findings;
+}
+
+// Pointer only: text on every control stays readable while the pointer rests
+// on it, measured the way the text contrast check above measures it.
+async function hoverEach(page: Page, expectDark: boolean, contrast: Contrast) {
+  const count = await page.evaluate(() => {
+    // Judge the finished hover look, not a color change part way through.
+    const still = document.createElement("style");
+    still.id = "kova-main-pages-hover-still";
+    still.textContent =
+      "*, *::before, *::after { transition: none !important; animation: none !important; }";
+    document.head.append(still);
+    const controls = [
+      ...document.querySelectorAll(
+        "a[href], button, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option]",
+      ),
+    ].filter((node) => {
+      const box = node.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.height > 0 &&
+        !node.matches(":disabled") &&
+        !node.closest("[aria-hidden='true'], [inert], [hidden]") &&
+        (node.textContent ?? "").trim()
+      );
+    });
+    controls.forEach((node, index) => node.setAttribute("data-kova-main-pages-hover", `${index}`));
+    return controls.length;
+  });
+  const findings: Finding[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const target = `[data-kova-main-pages-hover="${index}"]`;
+    // A control under another layer, or one the page has since removed, can't
+    // be hovered, so there is no hover look to judge.
+    const hovered = await page
+      .locator(target)
+      .hover({ timeout: 1000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!hovered) continue;
+    for (const finding of await inspect(page, expectDark, contrast, false, target))
+      if (finding.check === "contrast") findings.push({ check: "hover", detail: finding.detail });
+  }
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll("[data-kova-main-pages-hover]"))
+      node.removeAttribute("data-kova-main-pages-hover");
+    document.getElementById("kova-main-pages-hover-still")?.remove();
   });
   return findings;
 }
@@ -654,7 +1075,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const surface of SURFACES) {
   for (const state of surface.states) {
-    if (live && state === "signed-in") continue;
+    if (live && (state === "signed-in" || surface.mocked)) continue;
     for (const theme of live ? LIVE_THEMES : THEMES) {
       for (const contrast of CONTRASTS) {
         // Signed-out settings offer only the theme, so a visitor can't turn on
@@ -663,6 +1084,7 @@ for (const surface of SURFACES) {
         test(`${surface.name} | ${state} | ${theme} | ${contrast}`, async ({ page }, info) => {
           const problems = watchProblems(page);
           await prepare(page, state, theme, contrast);
+          await surface.serve?.(page);
           const response = await page.goto(surface.path, { waitUntil: "domcontentloaded" });
           const status = response?.status() ?? 0;
           const findings: Finding[] = [];
@@ -671,7 +1093,7 @@ for (const surface of SURFACES) {
             findings.push({ check: "status", detail: `HTTP ${status}` });
           await waitForKovaHydration(page);
           await surface.open?.(page);
-          findings.push(...(await settle(page)));
+          findings.push(...(await settle(page, surface.loading)));
           if (contrast === "forced")
             test.skip(
               !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),
@@ -697,7 +1119,11 @@ for (const surface of SURFACES) {
           const touch = Boolean((info.project.metadata as { touch?: boolean }).touch);
           findings.push(...(await inspect(page, expectDark, contrast, touch)));
           if (contrast === "standard") findings.push(...(await tabThrough(page)));
-          findings.push(...problems.map((detail) => ({ check: "errors", detail })));
+          // Hover needs a mouse; forced colors use the system's own palette.
+          if (!touch && contrast !== "forced")
+            findings.push(...(await hoverEach(page, expectDark, contrast)));
+          for (const detail of problems)
+            if (!surface.expectedError?.test(detail)) findings.push({ check: "errors", detail });
           await info.attach("screen", {
             body: await page.screenshot({ fullPage: false }),
             contentType: "image/png",

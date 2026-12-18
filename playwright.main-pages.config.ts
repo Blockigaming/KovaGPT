@@ -48,7 +48,7 @@ const engines = (["chromium", "firefox", "webkit"] as const).filter(
 
 export default defineConfig({
   testDir: "./tests/main-pages",
-  timeout: 90_000,
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
   workers: process.env.CI ? 3 : undefined,
@@ -96,7 +96,9 @@ export default defineConfig({
             use: {
               browserName,
               viewport: { width: screen.width, height: screen.height },
-              screen: { width: screen.width, height: screen.height },
+              // Playwright's own options have no screen size, so it goes to the
+              // browser context directly; window.screen then matches the device.
+              contextOptions: { screen: { width: screen.width, height: screen.height } },
               deviceScaleFactor: screen.zoom ?? 1,
               hasTouch: screen.touch,
               // Firefox has no mobile emulation; it still gets touch and the size.

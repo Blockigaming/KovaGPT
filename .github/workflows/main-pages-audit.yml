@@ -68,10 +68,10 @@ jobs:
           GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
-          # A narrowed run is a few hundred checks a browser, so a few machines
-          # do it; every combination (no focus) spreads over twenty.
+          # A narrowed run is still thousands of checks a browser, so twelve
+          # machines share it; every combination (no focus) spreads over twenty.
           focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
-          if [[ -n "${GREP:-$focus}" ]]; then total=3; else total=20; fi
+          if [[ -n "${GREP:-$focus}" ]]; then total=12; else total=20; fi
           echo "total=$total" >> "$GITHUB_OUTPUT"
           echo "list=$(seq -s, 1 "$total" | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
           echo "Shards per browser: $total"
