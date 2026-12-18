@@ -1,3 +1,4 @@
+import { DirectoryViewToggle } from "@/components/DirectoryViewToggle";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AttachmentPreviewAsk } from "@/components/AttachmentPreviewMobile";
@@ -1982,27 +1983,12 @@ function LibraryPage() {
                     <SelectItem value="size">Size</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="kova-file-view-toggle" role="group" aria-label="Library view">
-                  <button
-                    data-ui-reference="chatgpt.library.view-switch"
-                    type="button"
-                    className={`kova-icon-button min-h-11 min-w-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("grid")}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
-                  >
-                    <Grid2X2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 min-w-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <DirectoryViewToggle
+                  view={view}
+                  onChange={setView}
+                  label="Library view"
+                  gridFirst
+                />
               </div>
             </section>
 

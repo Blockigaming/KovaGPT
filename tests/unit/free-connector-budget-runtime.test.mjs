@@ -322,6 +322,7 @@ function fixture(options = {}) {
           : { tools: options.connectedTools ?? (options.linear ? allConnectedTools : [tool]) },
       runConnectedTool: async (...args) => {
         reads.push(args);
+        if (options.readGate) await options.readGate;
         if (options.abortAfterRead) abort.abort();
         return (
           options.toolResult ?? { path: "README.md", content: "A real offline repository fixture." }
@@ -437,33 +438,53 @@ function fixture(options = {}) {
     messageReservations,
     reads,
     logs,
-    async post() {
-      const response = await context.module.exports.Route.server.handlers.POST({
-        request: new Request("https://kova.test/api/chat", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "idempotency-key": "offline-generation-001",
-          },
-          body: JSON.stringify({
-            mode: options.mode ?? "instant",
-            hostedModel: options.hostedModel,
-            messages: options.messages ?? [
-              {
-                role: "user",
-                content: options.prompt ?? "Read README.md in my connected GitHub repository.",
-              },
-            ],
-            user: { customInstructions: "FINAL_CONTEXT_FIXTURE" },
-          }),
-          signal: abort.signal,
+    async post({ streamOnly = false, compatibleRequest = false } = {}) {
+      const native = new Request("https://kova.test/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "idempotency-key": "offline-generation-001",
+        },
+        body: JSON.stringify({
+          mode: options.mode ?? "instant",
+          hostedModel: options.hostedModel,
+          messages: options.messages ?? [
+            {
+              role: "user",
+              content: options.prompt ?? "Read README.md in my connected GitHub repository.",
+            },
+          ],
+          user: { customInstructions: "FINAL_CONTEXT_FIXTURE" },
         }),
+        signal: abort.signal,
       });
+      const response = await context.module.exports.Route.server.handlers.POST({
+        request: compatibleRequest
+          ? {
+              url: native.url,
+              method: native.method,
+              headers: native.headers,
+              body: native.body,
+              signal: native.signal,
+            }
+          : native,
+      });
+      if (streamOnly) return response;
       const text = await response.text();
       return { response, text };
     },
   };
 }
+
+test("live activity wraps Request-compatible runtime objects using public request fields", async () => {
+  const f = fixture();
+  const { response, text } = await f.post({ compatibleRequest: true });
+  assert.equal(response.status, 200, text);
+  assert.match(text, /Read the repository fixture/);
+  assert.equal(f.acquisitions.length, 1);
+  assert.equal(f.reads.length, 1);
+  assert.equal(f.settlements.length, 1);
+});
 
 for (const mode of ["instant", "thinking"]) {
   test(`Free ${mode} reads a connector with two bounded provider calls inside the unchanged daily allowance`, async () => {
@@ -556,7 +577,7 @@ test("five minimal connector results fit after prior usage without losing any to
   const f = fixture({ googleTools: "all", linear: true, usedToday: 1_953, planningCalls });
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
-  assert.equal(f.providers.length, 2);
+  assert.equal(f.providers.length, 2, text);
   assert.equal(f.reads.length, 5);
   assert.ok(f.acquisitions[0].reservedTokens <= 8_047);
   assert.deepEqual(
@@ -868,14 +889,59 @@ for (const prompt of [
 
 test("cancellation after a connector read settles planning usage without a final request", async () => {
   const f = fixture({ abortAfterRead: true });
-  const { response } = await f.post();
-  assert.equal(response.status, 499);
+  const { response, text } = await f.post();
+  // The live operation has already opened SSE; cancellation terminates that
+  // stream and still settles the exact planning usage without a final call.
+  assert.equal(response.status, 200);
+  assert.match(text, /"status":"running"/);
+  assert.doesNotMatch(text, /"status":"done"|\[DONE\]/);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(f.providers.length, 1);
   assert.equal(f.reads.length, 1);
   assert.equal(f.settlements.length, 1);
   assert.equal(f.settlements[0].inputTokens, 100);
   assert.equal(f.settlements[0].outputTokens, 120);
 });
+
+test(
+  "actual chat route streams a provider read before it finishes and reuses its operation identity",
+  { timeout: 5000 },
+  async () => {
+    let finishRead;
+    const readGate = new Promise((resolve) => {
+      finishRead = resolve;
+    });
+    const f = fixture({ readGate });
+    const response = await f.post({ streamOnly: true });
+    const reader = response.body.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    assert.match(first, /"tool":"github_read"/);
+    assert.match(first, /"status":"running"/);
+    assert.equal(f.providers.length, 1);
+    assert.equal(f.reads.length, 1);
+    finishRead();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += new TextDecoder().decode(value);
+    }
+    const operationId = JSON.parse(first.slice(6)).choices[0].delta.activity_id;
+    const events = rest
+      .split("\n")
+      .filter((line) => line.startsWith("data: {"))
+      .map((line) => JSON.parse(line.slice(6)));
+    assert.ok(
+      events.some(
+        (event) =>
+          event.choices?.[0]?.delta?.activity_id === operationId &&
+          event.choices[0].delta.status === "done",
+      ),
+    );
+    assert.equal(f.providers.length, 2);
+    assert.equal(f.settlements.length, 1);
+  },
+);
 
 test("a missing planning usage receipt retains its bounded fallback instead of reporting zero spend", async () => {
   const f = fixture({ planningUsage: {} });

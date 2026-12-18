@@ -101,7 +101,10 @@ export function AppShell({
   const [conversationState, setConversationState] = useState<{
     principal: string | null;
     items: Conversation[];
-  }>({ principal: null, items: [] });
+  }>(() => ({
+    principal: isLoaded ? storagePrincipal : null,
+    items: isLoaded ? loadConversations(userKey) : [],
+  }));
   const principalReady = isLoaded && conversationState.principal === storagePrincipal;
   const deleteReady = principalReady && canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : [];

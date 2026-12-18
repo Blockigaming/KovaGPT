@@ -11,6 +11,7 @@ import {
 } from "@/components/SidebarIcons";
 import { HomeChatFrame } from "@/components/HomeChatFrame";
 import { TemporaryChatIcon } from "./TemporaryChatIcon";
+import { useSidebarPreference } from "@/hooks/use-sidebar-preference";
 
 function RecentWorkPlaceholder() {
   return (
@@ -97,8 +98,13 @@ const startupDestinations = [
 ];
 
 export function WorkspaceStartupSidebar() {
+  const [open, , ready, drawer] = useSidebarPreference();
   return (
-    <aside className="kova-startup-sidebar">
+    <aside
+      className="kova-startup-sidebar"
+      data-preference-ready={ready ? "true" : undefined}
+      style={ready && (!open || drawer) ? { display: "none" } : undefined}
+    >
       <header className="kova-sidebar-header">
         <span className="kova-sidebar-brand flex items-center gap-2">
           <NovaLogo decorative className="h-6 w-6" />

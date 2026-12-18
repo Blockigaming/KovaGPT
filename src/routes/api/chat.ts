@@ -70,6 +70,8 @@ import {
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
+import { createLiveActivityResponse } from "@/lib/live-activity-response.server.mjs";
+import { visualizationInstructionsForRequest } from "@/lib/visualization-catalog.mjs";
 import {
   chatBrowserDestination,
   chatBrowserEvidence,
@@ -566,6 +568,17 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         const requestId = newRequestId();
+        const activityStream = createLiveActivityResponse(request.signal, requestId);
+        // Nitro may provide a Request-compatible proxy rather than an Undici
+        // instance. Copy public fields instead of probing native private state.
+        request = new Request(request.url, {
+          method: request.method,
+          headers: request.headers,
+          signal: activityStream.signal,
+          ...(!["GET", "HEAD"].includes(request.method)
+            ? { body: request.body, duplex: "half" as const }
+            : {}),
+        });
         const startedAt = Date.now();
         const logContext: SafeLogContext = { requestId, startedAt };
         const withRequestId = async (res: Response): Promise<Response> => {
@@ -1404,6 +1417,16 @@ export const Route = createFileRoute("/api/chat")({
             const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];
+            let webActivity:
+              | {
+                  activity_id: string;
+                  tool: string;
+                  label: string;
+                  status: "done" | "failed";
+                  count?: number;
+                  durationMs?: number;
+                }
+              | undefined;
             if (
               !scheduleRequest &&
               !explicitHostedTool &&
@@ -1425,13 +1448,51 @@ export const Route = createFileRoute("/api/chat")({
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
-                  return searchWeb(lastText, {
-                    wantsNews: NEWS_TRIGGER.test(lastText),
-                    signal,
-                    requestId,
-                    researchMode: m.id,
-                    timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
+                  const activity = createToolActivityEvent(
+                    "search_web",
+                    "Searching the web",
+                    "running",
+                  );
+                  const searchStartedAt = Date.now();
+                  activityStream.emit({
+                    activity_id: activity.id,
+                    tool: activity.type,
+                    label: activity.label,
+                    status: "running",
                   });
+                  try {
+                    const result = await searchWeb(lastText, {
+                      wantsNews: NEWS_TRIGGER.test(lastText),
+                      signal,
+                      requestId,
+                      researchMode: m.id,
+                      timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
+                    });
+                    const count = result.kovaSources.length;
+                    webActivity = {
+                      activity_id: activity.id,
+                      tool: "search_web",
+                      label:
+                        result.status === "ok"
+                          ? `Searched ${count} ${count === 1 ? "source" : "sources"}`
+                          : "Web search unavailable",
+                      status: result.status === "ok" ? "done" : "failed",
+                      count,
+                      durationMs: Date.now() - searchStartedAt,
+                    };
+                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    return result;
+                  } catch (error) {
+                    webActivity = {
+                      activity_id: activity.id,
+                      tool: "search_web",
+                      label: "Web search unavailable",
+                      status: "failed",
+                      durationMs: Date.now() - searchStartedAt,
+                    };
+                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    throw error;
+                  }
                 };
                 const result = explicitWebSearch
                   ? await preflight.run("web_search", search, {
@@ -1756,7 +1817,11 @@ export const Route = createFileRoute("/api/chat")({
                     "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
-                    (useRichResponseCatalog ? FINAL_CHART_INSTRUCTION : COMPACT_CHART_INSTRUCTION) +
+                    "\n\n" +
+                    (visualizationInstructionsForRequest(lastText) ||
+                      (useRichResponseCatalog
+                        ? FINAL_CHART_INSTRUCTION
+                        : COMPACT_CHART_INSTRUCTION)) +
                     GENERATIVE_UI_INSTRUCTIONS +
                     "\n\n" +
                     (useRichInteractiveCatalog
@@ -2246,6 +2311,18 @@ export const Route = createFileRoute("/api/chat")({
             let browserActivity: ReturnType<typeof createToolActivityEvent> | undefined;
             if (browserUrl && auth) {
               const url = browserUrl;
+              browserActivity = createToolActivityEvent(
+                "browser_interact",
+                `Opening ${url.hostname}`,
+                "running",
+              );
+              const browserStartedAt = Date.now();
+              activityStream.emit({
+                activity_id: browserActivity.id,
+                tool: browserActivity.type,
+                label: browserActivity.label,
+                status: "running",
+              });
               try {
                 const { readChatBrowserPage } = await import("@/lib/chat-browser.server");
                 const page = await preflight.run(
@@ -2276,13 +2353,27 @@ export const Route = createFileRoute("/api/chat")({
                     ? prepareChatResponsesRequest({ ...body, stream: true }, freeChat)
                     : { messages: body.messages, tools: availableTools },
                 );
-                browserActivity = createToolActivityEvent(
-                  "browser_interact",
-                  `Opened ${url.hostname}`,
-                  "running",
-                  { browser: page.browser },
-                );
+                browserActivity = {
+                  ...browserActivity,
+                  label: `Opened ${url.hostname}`,
+                  status: "complete",
+                  browser: page.browser,
+                };
+                activityStream.emit({
+                  activity_id: browserActivity.id,
+                  tool: browserActivity.type,
+                  label: browserActivity.label,
+                  status: "done",
+                  duration_ms: Date.now() - browserStartedAt,
+                });
               } catch (error) {
+                activityStream.emit({
+                  activity_id: browserActivity.id,
+                  tool: browserActivity.type,
+                  label: `Could not open ${url.hostname}`,
+                  status: "failed",
+                  duration_ms: Date.now() - browserStartedAt,
+                });
                 await finalizeGeneration({
                   eventId: usageEventId,
                   status: request.signal.aborted ? "client_disconnected" : "aborted",
@@ -2315,23 +2406,13 @@ export const Route = createFileRoute("/api/chat")({
             };
             const activityEvents: Array<
               Pick<Activity, "tool" | "label" | "taskReceipt" | "taskFailure"> & {
-                status?: "done" | "failed";
+                activity_id?: string;
+                status?: "done" | "failed" | "paused";
                 count?: number;
                 durationMs?: number;
               }
             > = [];
-            if (webSources.length) {
-              const activity = createToolActivityEvent(
-                "search_web",
-                `Searched ${webSources.length} ${webSources.length === 1 ? "source" : "sources"}`,
-                "complete",
-              );
-              activityEvents.push({
-                tool: activity.type,
-                label: activity.label,
-                count: webSources.length,
-              });
-            }
+            if (webActivity) activityEvents.push(webActivity);
 
             const settleDisconnectedConnector = async () => {
               if (!freeConnectorBudget) return;
@@ -2621,7 +2702,7 @@ export const Route = createFileRoute("/api/chat")({
                   tool_calls: msg.tool_calls,
                 });
                 const results = await Promise.all(
-                  msg.tool_calls.map(async (tc): Promise<ToolResultMsg> => {
+                  msg.tool_calls.map(async (tc, toolIndex): Promise<ToolResultMsg> => {
                     if (!availableTools.some((tool) => tool.function.name === tc.function.name))
                       return {
                         role: "tool",
@@ -2688,7 +2769,18 @@ export const Route = createFileRoute("/api/chat")({
                         content: cached,
                       };
                     }
+                    const connectedLabel =
+                      Object.values(CONNECTION_FLOWS).find((flow) => flow.tool === tc.function.name)
+                        ?.label ?? (tc.function.name.startsWith("github_") ? "GitHub" : undefined);
+                    const publicToolName = connectedLabel ?? tc.function.name.replaceAll("_", " ");
+                    const activityId = `tool-${hop}-${toolIndex}`;
                     if (WRITE_TOOL_NAMES.has(tc.function.name)) {
+                      activityStream.emit({
+                        activity_id: activityId,
+                        tool: tc.function.name,
+                        label: "Preparing an action for your review",
+                        status: "running",
+                      });
                       try {
                         const staged = await stagePendingAction(
                           auth!.userId,
@@ -2702,6 +2794,14 @@ export const Route = createFileRoute("/api/chat")({
                           summary: staged.summary,
                           args_preview: staged.args_preview,
                         });
+                        const activity = {
+                          activity_id: activityId,
+                          tool: tc.function.name,
+                          label: "Waiting for your confirmation",
+                          status: "paused" as const,
+                        };
+                        activityEvents.push(activity);
+                        activityStream.emit(activity);
                         const content = JSON.stringify({
                           status: "awaiting_user_confirmation",
                           summary: staged.summary,
@@ -2711,6 +2811,14 @@ export const Route = createFileRoute("/api/chat")({
                         dedupCache.set(key, content);
                         return { role: "tool", tool_call_id: tc.id, content };
                       } catch {
+                        const activity = {
+                          activity_id: activityId,
+                          tool: tc.function.name,
+                          label: "Could not prepare the action",
+                          status: "failed" as const,
+                        };
+                        activityEvents.push(activity);
+                        activityStream.emit(activity);
                         return {
                           role: "tool",
                           tool_call_id: tc.id,
@@ -2722,6 +2830,13 @@ export const Route = createFileRoute("/api/chat")({
                       }
                     }
                     const toolStartedAt = Date.now();
+                    activityStream.emit({
+                      activity_id: activityId,
+                      tool: tc.function.name,
+                      label:
+                        TOOL_ACTIVITY[tc.function.name]?.running ?? `Checking ${publicToolName}`,
+                      status: "running",
+                    });
                     try {
                       const out = connectedContext?.tools.some(
                         (tool) => tool.function.name === tc.function.name,
@@ -2738,23 +2853,33 @@ export const Route = createFileRoute("/api/chat")({
                             parsedArgs,
                             googleBinding,
                           );
-                      activityEvents.push({
+                      const failed = Boolean(out && typeof out === "object" && "error" in out);
+                      const activity = {
+                        activity_id: activityId,
                         tool: tc.function.name,
-                        label: activityLabel,
-                        status:
-                          out && typeof out === "object" && "error" in out ? "failed" : "done",
+                        label: failed
+                          ? `${publicToolName} request failed`
+                          : connectedLabel
+                            ? `Checked ${connectedLabel}`
+                            : activityLabel,
+                        status: failed ? ("failed" as const) : ("done" as const),
                         durationMs: Date.now() - toolStartedAt,
-                      });
+                      };
+                      activityEvents.push(activity);
+                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
                       const content = JSON.stringify(out).slice(0, 24000);
                       dedupCache.set(key, content);
                       return { role: "tool", tool_call_id: tc.id, content };
                     } catch {
-                      activityEvents.push({
+                      const activity = {
+                        activity_id: activityId,
                         tool: tc.function.name,
-                        label: activityLabel,
-                        status: "failed",
+                        label: `${publicToolName} request failed`,
+                        status: "failed" as const,
                         durationMs: Date.now() - toolStartedAt,
-                      });
+                      };
+                      activityEvents.push(activity);
+                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
                       return {
                         role: "tool",
                         tool_call_id: tc.id,
@@ -3406,7 +3531,7 @@ export const Route = createFileRoute("/api/chat")({
             preflight.close();
           }
         };
-        return await withRequestId(await run());
+        return await withRequestId(await activityStream.run(run));
       },
     },
   },

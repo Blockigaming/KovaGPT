@@ -119,14 +119,21 @@ function isActiveBan(bannedUntil: string | undefined) {
   return !Number.isFinite(timestamp) || timestamp > Date.now();
 }
 
-type AuthProviderProps = { children: ReactNode; phonePendingSurface?: ReactNode };
+type AuthProviderProps = {
+  children: ReactNode;
+  phonePendingSurface?: ReactNode;
+  pendingSurface?: ReactNode;
+  blockWhileCheckingAccount?: boolean;
+};
 
 function AuthAuthorityGate({
   pending,
   phonePendingSurface,
+  pendingSurface,
 }: {
   pending: boolean;
   phonePendingSurface?: ReactNode;
+  pendingSurface?: ReactNode;
 }) {
   const showPhonePending = pending && Boolean(phonePendingSurface);
   const dialog = useRef<HTMLDialogElement | null>(null);
@@ -158,21 +165,14 @@ function AuthAuthorityGate({
         aria-busy="true"
         aria-hidden="true"
       >
-        {showPhonePending ? (
+        {!pending ? null : showPhonePending ? (
           <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
+        ) : pendingSurface ? (
+          <div className="w-full" data-kova-account-destination-loading>
+            {pendingSurface}
+          </div>
         ) : (
-          <>
-            <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 lg:block">
-              <div className="mb-10 h-8 w-28 animate-pulse rounded-lg bg-muted" />
-              {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="mb-4 h-9 animate-pulse rounded-xl bg-muted" />
-              ))}
-            </aside>
-            <section className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-              <span className="kova-loading-bar w-40" />
-              <span className="kova-loading-bar w-64 max-w-full" />
-            </section>
-          </>
+          <section className="min-h-dvh w-full bg-background" />
         )}
       </div>
     </dialog>
@@ -183,6 +183,8 @@ function KovaClerkProvider({
   children,
   allowLegacyFallback,
   phonePendingSurface,
+  pendingSurface,
+  blockWhileCheckingAccount = true,
 }: AuthProviderProps & { allowLegacyFallback: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -440,6 +442,8 @@ function KovaClerkProvider({
     return (
       <SupabaseClerkProvider
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
+        blockWhileCheckingAccount={blockWhileCheckingAccount}
         authorityPending={authorityPending}
         authorityRevision={authorityRevision}
         legacyValidationRequired={legacyValidationRequired}
@@ -458,14 +462,18 @@ function KovaClerkProvider({
       value={value}
     >
       <div
-        style={{ display: !isLoaded || authorityPending ? "none" : "contents" }}
-        inert={!isLoaded || authorityPending || undefined}
+        style={{
+          display:
+            blockWhileCheckingAccount && (!isLoaded || authorityPending) ? "none" : "contents",
+        }}
+        inert={(blockWhileCheckingAccount && (!isLoaded || authorityPending)) || undefined}
       >
         {children}
       </div>
       <AuthAuthorityGate
-        pending={!isLoaded || authorityPending}
+        pending={blockWhileCheckingAccount && (!isLoaded || authorityPending)}
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
       />
       {authIssue ? (
         <div
@@ -497,6 +505,8 @@ function KovaClerkProvider({
 function SupabaseClerkProvider({
   children,
   phonePendingSurface,
+  pendingSurface,
+  blockWhileCheckingAccount = true,
   authorityPending = false,
   authorityRevision = 0,
   legacyValidationRequired = false,
@@ -982,14 +992,18 @@ function SupabaseClerkProvider({
       value={value}
     >
       <div
-        style={{ display: !isLoaded || authorityUnresolved ? "none" : "contents" }}
-        inert={!isLoaded || authorityUnresolved || undefined}
+        style={{
+          display:
+            blockWhileCheckingAccount && (!isLoaded || authorityUnresolved) ? "none" : "contents",
+        }}
+        inert={(blockWhileCheckingAccount && (!isLoaded || authorityUnresolved)) || undefined}
       >
         {children}
       </div>
       <AuthAuthorityGate
-        pending={!isLoaded || authorityUnresolved}
+        pending={blockWhileCheckingAccount && (!isLoaded || authorityUnresolved)}
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
       />
       {authIssue ? (
         <div

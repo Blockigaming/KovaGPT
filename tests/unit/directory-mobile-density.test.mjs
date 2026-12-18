@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-import { nodes, text } from "../helpers/kova-react-fixture.mjs";
+import { nodes, text, reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 // Render the real route's header action expression without fetching account data.
 function headerActions(route, state) {
@@ -186,8 +186,37 @@ test("density changes stay mobile-scoped and preserve touch targets and the acti
   for (const route of ["library", "projects"]) {
     const source = readFileSync(`src/routes/${route}.tsx`, "utf8");
     assert.match(source, /aria-label="(?:Sort Library|Sort projects)"/);
-    assert.match(source, /aria-label="Grid view"/);
-    assert.match(source, /aria-label="List view"/);
-    assert.match(source, /aria-pressed=/);
+    assert.match(source, /<DirectoryViewToggle\b/);
+  }
+  for (const gridFirst of [true, false]) {
+    let selected = "list";
+    const toggle = reactFixture(
+      "src/components/DirectoryViewToggle.tsx",
+      (exports) => () =>
+        exports.DirectoryViewToggle({
+          view: selected,
+          label: "Directory view",
+          gridFirst,
+          onChange: (value) => (selected = value),
+        }),
+    );
+    toggle.render();
+    const buttons = toggle.nodes().filter((node) => node.type === "button");
+    assert.deepEqual(
+      buttons.map((node) => node.props["aria-label"]),
+      gridFirst ? ["Grid view", "List view"] : ["List view", "Grid view"],
+    );
+    const grid = toggle.find("button", (node) => node.props["aria-label"] === "Grid view");
+    assert.equal(grid.props["aria-pressed"], false);
+    assert.match(grid.props.className, /min-h-11 min-w-11/);
+    grid.props.onClick();
+    toggle.render();
+    assert.equal(selected, "grid");
+    assert.equal(
+      toggle.find("button", (node) => node.props["aria-label"] === "Grid view").props[
+        "aria-pressed"
+      ],
+      true,
+    );
   }
 });

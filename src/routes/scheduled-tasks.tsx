@@ -1,4 +1,7 @@
-import { ScheduledTaskLoadingRows } from "@/components/DestinationLoading";
+import {
+  ScheduledTaskLoadingRows,
+  ScheduledTaskLoadingContent,
+} from "@/components/DestinationLoading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -701,6 +704,11 @@ function ScheduledTasksPage() {
                 Scheduled tasks
               </h1>
               <p>Run a prompt automatically on a schedule</p>
+              {visibleAccess === "loading" && (
+                <p aria-hidden="true" className="text-xs leading-4 text-muted-foreground">
+                  <span className="kova-loading-bar h-4 w-72 max-w-full" />
+                </p>
+              )}
               {visibleAccess === "eligible" && tierStatus === "ready" && (
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {taskPlanLimit === null
@@ -709,13 +717,13 @@ function ScheduledTasksPage() {
                 </p>
               )}
             </div>
-            {visibleAccess === "eligible" && (
+            {(visibleAccess === "eligible" || visibleAccess === "loading") && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   type="button"
                   className="spec400-primary"
-                  disabled={!executionAvailable}
+                  disabled={visibleAccess === "loading" || !executionAvailable}
                   onClick={(event) => openTaskEditor("new", "settings", event.currentTarget)}
                 >
                   <Plus aria-hidden="true" /> New scheduled task
@@ -724,6 +732,7 @@ function ScheduledTasksPage() {
                   variant="outline"
                   type="button"
                   ref={refreshButtonRef}
+                  disabled={visibleAccess === "loading"}
                   onClick={() => {
                     if (!loading) void loadTasks(true);
                   }}
@@ -754,7 +763,7 @@ function ScheduledTasksPage() {
               {taskLinkError}
             </p>
           )}
-          {visibleAccess === "loading" && <ScheduledTaskLoadingRows />}
+          {visibleAccess === "loading" && <ScheduledTaskLoadingContent />}
 
           {visibleAccess === "signed-out" && (
             <div className="kova-empty-state">

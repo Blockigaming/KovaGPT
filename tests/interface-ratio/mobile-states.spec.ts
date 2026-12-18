@@ -573,6 +573,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(failed).toContainText("Generation interrupted. Retry the response.");
     await expect(failed.getByRole("button")).toBeDisabled();
     const group = page.locator(".kova-step-group").first();
+    await expect(group).not.toHaveAttribute("open", "");
+    await group.locator("summary").click();
     await expect(group).toHaveAttribute("open", "");
     await expect(group.getByText("Located document")).toBeVisible();
     const emphasis = page.locator(".kova-response-emphasis").first();
@@ -661,6 +663,8 @@ test("a late history notice cannot move an activity disclosure during its press"
   const region = page.locator("[data-chat-notice-region]");
   const group = page.locator(".kova-step-group").first();
   const summary = group.locator("summary");
+  await expect(group).not.toHaveAttribute("open", "");
+  await summary.click();
   await expect(group).toHaveAttribute("open", "");
   await summary.scrollIntoViewIfNeeded();
   const before = (await summary.boundingBox())!;

@@ -2073,6 +2073,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   border-radius: 0;
   background: var(--sidebar, var(--background));
 }
+:root[data-kova-startup-sidebar="closed"]
+  .kova-startup-sidebar:not([data-preference-ready="true"]) {
+  display: none;
+}
 .kova-startup-sidebar .kova-sidebar-header {
   padding-inline: 16px 12px;
 }

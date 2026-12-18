@@ -1,3 +1,4 @@
+import { DirectoryViewToggle } from "@/components/DirectoryViewToggle";
 import { ProjectAppearanceEditor, ProjectIcon } from "@/components/ProjectAppearanceEditor";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
@@ -89,7 +90,7 @@ import { usePrincipalSessionPreferences } from "@/hooks/use-principal-session-pr
 import {
   MAX_MANAGEMENT_QUERY_LENGTH,
   migrateProjectListPreferences,
-  parseProjectListPreferences,
+  parseProjectDirectoryPreferences,
   parseProjectOpenedHistory,
   PROJECT_LIST_STORAGE_BASE,
   type ProjectListPreferences,
@@ -112,13 +113,6 @@ export const Route = createFileRoute("/projects")({
     ],
   }),
 });
-
-// New directories open in list view. A stored preference, including a migrated
-// grid selection, remains authoritative for its principal.
-function parseProjectDirectoryPreferences(raw: string | null): ProjectListPreferences {
-  const preferences = parseProjectListPreferences(raw);
-  return raw === null ? { ...preferences, view: "list" } : preferences;
-}
 
 function ProjectsRoute() {
   const projectMatch = useMatch({
@@ -903,11 +897,12 @@ function ProjectsPage() {
           titleId="projects-title"
           description="Keep related chats, files, and instructions together."
           actions={
-            isSignedIn && !isLoading ? (
+            isSignedIn ? (
               <div className="kova-project-header-actions flex flex-wrap gap-2">
                 <Button
                   onClick={(event) => openCreate(event.currentTarget)}
                   className="kova-project-create"
+                  disabled={isLoading}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   New project
@@ -1026,26 +1021,7 @@ function ProjectsPage() {
                     <SelectItem value="updated">Last modified</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="kova-file-view-toggle" role="group" aria-label="Projects view">
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("grid")}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
-                  >
-                    <Grid2X2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <DirectoryViewToggle view={view} onChange={setView} label="Projects view" />
               </div>
             </div>
           </div>

@@ -3,9 +3,11 @@ import { lazy, Suspense } from "react";
 import { PanelLeft } from "lucide-react";
 import { HomeChatStartup, WorkspaceStartupSidebar } from "@/components/HomeChatStartup";
 import { ContactSupportLoading } from "@/components/public/ContactSupportLoading";
+import { PublicShell } from "@/components/public/PublicShell";
 import { DestinationLoadingBody } from "@/components/DestinationLoading";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
+import { isPublicIndexableRoute, PUBLIC_REVIEW_PATHS } from "@/lib/seo-policy.mjs";
 
 const AppShell = lazy(() =>
   import("@/components/AppShell").then((module) => ({ default: module.AppShell })),
@@ -23,9 +25,17 @@ const destinationTitles: Record<string, string> = {
   settings: "Settings",
 };
 
-export function RouteLoading({ pathname: requestedPath }: { pathname?: string }) {
+export function RouteLoading({
+  pathname: requestedPath,
+  search: requestedSearch,
+}: {
+  pathname?: string;
+  search?: string;
+}) {
   const routerPath = useRouterState({ select: (state) => state.location.pathname });
+  const routerSearch = useRouterState({ select: (state) => state.location.searchStr });
   const pathname = requestedPath ?? routerPath;
+  const search = requestedSearch ?? (pathname === routerPath ? routerSearch : "");
   const { isLoaded, isSignedIn } = useUser();
   if (pathname === "/") {
     return (
@@ -51,11 +61,27 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
         Loading {title}…
       </p>
       <div inert aria-hidden="true">
-        <DestinationLoadingBody pathname={pathname} />
+        <DestinationLoadingBody pathname={pathname} search={search} />
       </div>
     </div>
   );
-  if (!privateDestination) return body;
+  if (!privateDestination) {
+    if (isPublicIndexableRoute(pathname) || PUBLIC_REVIEW_PATHS.includes(pathname)) {
+      return (
+        <div data-kova-loading-destination={pathname} aria-busy="true">
+          <p role="status" className="sr-only">
+            Loading page…
+          </p>
+          <div inert aria-hidden="true">
+            <PublicShell decorativeMotion={false}>
+              <main id="main-content" className="min-h-[calc(100dvh-4rem)] flex-1" />
+            </PublicShell>
+          </div>
+        </div>
+      );
+    }
+    return body;
+  }
   const pendingShell = (
     <div
       className="kova-app-shell kova-phone-workspace kova-startup-shell relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
