@@ -196,9 +196,18 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 034 — Security controls
 
-- [ ] `/features/security` — pending owner review of Sign-in, Sessions and Apps examples.
+- [ ] `/features/security` — design approved by owner on December 18.
 - [ ] Explore security → `/security`
 - [ ] Get help → `/help`
 - [ ] Sign-in help → `/help/login`
 - [ ] Connection help → `/help/connections`
+- [ ] Contact support → `/contact-support`
+
+### Page 035 — KovaGPT on mobile
+
+- [ ] `/features/mobile` — review Chat, Files and Voice examples.
+- [ ] View downloads → `/download`
+- [ ] Get help → `/help`
+- [ ] Sign-in help → `/help/login`
+- [ ] File help → `/help/files`
 - [ ] Contact support → `/contact-support`

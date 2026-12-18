@@ -584,6 +584,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 031  | Library (`/features/library`)                 | Approved | Partial    | Pending    |
 | 032  | Memory (`/features/memory`)                   | Approved | Partial    | Pending    |
 | 033  | Personalization (`/features/personalization`) | Approved | Partial    | Pending    |
+| 034  | Security controls (`/features/security`)      | Approved | Partial    | Pending    |
+| 035  | KovaGPT on mobile (`/features/mobile`)        | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -670,3 +672,7 @@ Owner confirmed continuation to Page 033 after the seven-page approval recap. Re
 ### December 17 — Page 033 design approved
 
 The owner approved the Personalization design shown in the browser captures from a83656ac (artifact 17175398359). Batch 2 has 8/25 design approvals. The Settings redirect test was corrected in fd23057f. Guest verification, signed-in preferences and independent destination approvals remain separate. No merge or deployment authorized.
+
+### December 18 — Security controls approved, mobile review pending
+
+The owner approved Page 034 from dec15cfb, run 50209911960, artifact 17190643895. All six browser cases passed. Batch 2 has 9/25 design approvals. Page 035 uses illustrative mobile browser examples. Linked destinations require independent review. No merge or deployment.
