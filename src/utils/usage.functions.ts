@@ -132,7 +132,7 @@ export const getMyPlanUsage = createServerFn({ method: "GET" })
         capacity >= 0
         ? consumed >= capacity
           ? 100
-          : Math.max(0, Math.floor((100 * consumed) / capacity))
+          : Math.max(0, Math.floor((1000 * consumed) / capacity) / 10)
         : null;
     };
     return {

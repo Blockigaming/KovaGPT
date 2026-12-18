@@ -36,6 +36,7 @@ export const chatBrowserReadControlTool: {
 export function fitBrowserTurn(
   maxOutput: number,
   fits: (bytes: number, output: number) => boolean,
+  resumed?: boolean,
 ): { bytes: number; output: number };
 export function chatBrowserEvidence(
   url: URL,

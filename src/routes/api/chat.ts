@@ -1846,26 +1846,35 @@ export const Route = createFileRoute("/api/chat")({
                     TONE_INSTRUCTION +
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
-                    ACCURACY_INSTRUCTION +
+                    (explicitBrowser && callerTier === "free"
+                      ? "\nAnswer directly. Ask before consequential actions."
+                      : ACCURACY_INSTRUCTION) +
                     (callerTier !== "free"
                       ? DELIVERABLE_OUTPUT_INSTRUCTION
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
                         ? COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION
                         : "") +
-                    "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
+                    (explicitBrowser && callerTier === "free"
+                      ? ""
+                      : "\nUse Markdown bold sparingly for important terms and key results in written answers.\n") +
                     (FILE_OUTPUT_REQUEST.test(lastText) &&
                     (!FILE_READ_REQUEST.test(lastText) || FILE_CREATION_REQUEST.test(lastText))
                       ? FILE_OUTPUT_INSTRUCTION
                       : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
-                    (useRichResponseCatalog
-                      ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
-                      : COMPACT_CHART_INSTRUCTION) +
-                    GENERATIVE_UI_INSTRUCTIONS +
-                    "\n\n" +
-                    (useRichInteractiveCatalog
-                      ? INTERACTIVE_UI_INSTRUCTIONS
-                      : COMPACT_INTERACTIVE_UI_INSTRUCTIONS) +
+                    (explicitBrowser &&
+                    callerTier === "free" &&
+                    !useRichResponseCatalog &&
+                    !useRichInteractiveCatalog
+                      ? "\nRespond in plain Markdown for this browser read.\n"
+                      : (useRichResponseCatalog
+                          ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
+                          : COMPACT_CHART_INSTRUCTION) +
+                        GENERATIVE_UI_INSTRUCTIONS +
+                        "\n\n" +
+                        (useRichInteractiveCatalog
+                          ? INTERACTIVE_UI_INSTRUCTIONS
+                          : COMPACT_INTERACTIVE_UI_INSTRUCTIONS)) +
                     (inlineCustomAppRequest
                       ? `\n${INLINE_CUSTOM_APP_INSTRUCTION}\n`
                       : inlineAppRequest
@@ -1893,7 +1902,9 @@ export const Route = createFileRoute("/api/chat")({
                     (callerTier === "plus" || callerTier === "pro"
                       ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
-                    `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
+                    (explicitBrowser && callerTier === "free"
+                      ? "\nUse hyphens instead of en or em dashes."
+                      : `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.`) +
                     buildCurrentDateInstruction(timezone, locale, lastText) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +
@@ -2226,7 +2237,8 @@ export const Route = createFileRoute("/api/chat")({
               );
               if (
                 followupInstruction &&
-                freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128)
+                (explicitBrowser ||
+                  freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128))
               ) {
                 const initialSystem = (body.messages as ChatMsg[])[0];
                 for (const system of new Set([initialSystem, finalMessages[0]])) {
@@ -2252,33 +2264,56 @@ export const Route = createFileRoute("/api/chat")({
                 const systemText = String(messages[0].content);
                 let measuredBytes = browserEvidenceReservation.length;
                 let input = inputEstimate.tokens;
-                const fit = fitBrowserTurn(outputCeiling, (bytes, output) => {
-                  if (measuredBytes !== bytes) {
-                    const content =
-                      systemText.slice(0, browserEvidenceStart + bytes) +
-                      systemText.slice(browserEvidenceEnd);
-                    input = estimateProviderInput(
-                      prepareChatResponsesRequest(
-                        {
-                          ...body,
-                          messages: [{ ...messages[0], content }, ...messages.slice(1)],
-                          stream: true,
-                        },
-                        freeChat,
-                      ),
-                    ).tokens;
-                    measuredBytes = bytes;
-                  }
-                  const budget = isKovaHostedModelId(model)
-                    ? hostedEffortBudget(model, m.id, input, output)
-                    : { inputTokens: input, outputTokens: output };
-                  if (headroom.availableUsd === undefined)
-                    return budget.inputTokens + budget.outputTokens <= headroom.tokenLimit;
-                  return (
-                    estimateMaximumCostUsd(catalogModel, budget.inputTokens, budget.outputTokens) <=
-                    headroom.availableUsd
+                // Older deployments enforce both cost windows and a token ledger.
+                // Use the latter only as a sizing hint. Cost-only installations
+                // must still reach atomic admission when the old ledger is full.
+                const legacy =
+                  auth && headroom.availableUsd !== undefined
+                    ? await preflight.run(
+                        "usage_headroom",
+                        (signal) =>
+                          getGenerationTokenHeadroom({ userId: auth.userId, plan: "free", signal }),
+                        { required: false },
+                      )
+                    : null;
+                const sizeTurn = (limit: number) =>
+                  fitBrowserTurn(
+                    outputCeiling,
+                    (bytes, output) => {
+                      if (measuredBytes !== bytes) {
+                        const content =
+                          systemText.slice(0, browserEvidenceStart + bytes) +
+                          systemText.slice(browserEvidenceEnd);
+                        input = estimateProviderInput(
+                          prepareChatResponsesRequest(
+                            {
+                              ...body,
+                              messages: [{ ...messages[0], content }, ...messages.slice(1)],
+                              stream: true,
+                            },
+                            freeChat,
+                          ),
+                        ).tokens;
+                        measuredBytes = bytes;
+                      }
+                      const budget = isKovaHostedModelId(model)
+                        ? hostedEffortBudget(model, m.id, input, output)
+                        : { inputTokens: input, outputTokens: output };
+                      if (budget.inputTokens + budget.outputTokens > limit) return false;
+                      if (headroom.availableUsd === undefined)
+                        return budget.inputTokens + budget.outputTokens <= headroom.tokenLimit;
+                      return (
+                        estimateMaximumCostUsd(
+                          catalogModel,
+                          budget.inputTokens,
+                          budget.outputTokens,
+                        ) <= headroom.availableUsd
+                      );
+                    },
+                    Boolean(resumeBrowserSessionId),
                   );
-                });
+                const bounded = legacy && sizeTurn(legacy.tokenLimit);
+                const fit = bounded?.output ? bounded : sizeTurn(Infinity);
                 if (fit.bytes < browserEvidenceReservation.length) {
                   const end = browserEvidenceStart + fit.bytes;
                   for (const system of new Set([
@@ -2399,9 +2434,13 @@ export const Route = createFileRoute("/api/chat")({
                   {
                     error: duplicate
                       ? "This generation was already submitted. Check the conversation before retrying; the previous attempt may have completed."
-                      : quota
-                        ? "Your generation allowance has been reached. Try again when it resets."
-                        : "Too many generation requests are running. Please try again shortly.",
+                      : acquisition.rejection === "daily_tokens"
+                        ? "This request exceeds the remaining daily token allowance. It resets at midnight UTC, separately from the five-hour and weekly usage meters."
+                        : acquisition.rejection === "monthly_tokens"
+                          ? "This request exceeds the remaining monthly token allowance. It resets on the first day of the month at midnight UTC."
+                          : quota
+                            ? "Your generation allowance has been reached. Try again when it resets."
+                            : "Too many generation requests are running. Please try again shortly.",
                     code: acquisition.rejection,
                     category: quota ? "quota_exceeded" : duplicate ? "bad_request" : "rate_limit",
                     retryable: !quota && !duplicate,

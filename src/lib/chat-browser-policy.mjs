@@ -74,11 +74,13 @@ export const chatBrowserReadControlTool = {
 
 // Reserve the largest page excerpt that still leaves space for a useful reply.
 // The caller prices the complete provider request, including mandatory instructions.
-export function fitBrowserTurn(maxOutput, fits) {
-  const minimum = 2048;
+export function fitBrowserTurn(maxOutput, fits, resumed = false) {
+  const minimum = resumed ? 2048 : 1024;
   const preferred = Math.min(128, maxOutput);
   let bytes = MAX_BROWSER_EVIDENCE_BYTES;
-  while (bytes > minimum && !fits(bytes, preferred)) bytes /= 2;
+  while (bytes > minimum && !fits(bytes, preferred)) {
+    bytes /= 2;
+  }
   let low = 0;
   let high = maxOutput;
   while (low < high) {

@@ -330,7 +330,7 @@ function fixture(options = {}) {
       },
     },
     "@/lib/ai/accounting.server": {
-      getGenerationTokenHeadroom: async ({ userId, plan }) => {
+      getGenerationTokenHeadroom: async ({ userId, plan, model }) => {
         assert.equal(userId, owner);
         assert.equal(plan, "free");
         if (options.headroomError) throw new Error("offline-headroom-unavailable");
@@ -340,7 +340,7 @@ function fixture(options = {}) {
         const monthRemaining = Math.max(0, monthly - (options.usedMonth ?? 0));
         return {
           tokenLimit: Math.min(dayRemaining, monthRemaining),
-          availableUsd: options.availableUsd,
+          availableUsd: model ? options.availableUsd : undefined,
           limitingQuota: dayRemaining <= monthRemaining ? "daily_tokens" : "monthly_tokens",
         };
       },
@@ -1081,5 +1081,30 @@ test("a public source request cannot trigger private connector planning", async 
   assert.equal(response.status, 200, text);
   assert.equal(f.providers.length, 1);
   assert.equal(f.providers[0].stream, true);
+  assert.equal(f.reads.length, 0);
+});
+
+test("staging Free token cap and positive cost progress both apply to browser reads", async () => {
+  const f = fixture({
+    env: hostedRouting,
+    prompt: "Use Cloud Browser to open https://example.com",
+    usedToday: 7656,
+    availableUsd: 0.099,
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, JSON.stringify(f.acquisitions) + text);
+  assert.ok(f.acquisitions[0].reservedTokens <= 2344);
+  assert.deepEqual(f.reads, ["browser"]);
+});
+test("a daily ledger denial reports the actual window without starting the browser", async () => {
+  const f = fixture({
+    env: hostedRouting,
+    prompt: "Use Cloud Browser to open https://example.com",
+    availableUsd: 0.099,
+    rejection: "daily_tokens",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 429);
+  assert.match(text, /daily token allowance/);
   assert.equal(f.reads.length, 0);
 });
