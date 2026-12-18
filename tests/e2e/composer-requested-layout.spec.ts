@@ -461,7 +461,7 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
     buffer: scene,
   });
   await expect(
-    page.getByRole("button", { name: `Inspect ${sceneFile}.extracted.txt`, exact: true }),
+    page.getByRole("button", { name: `Inspect ${sceneFile}`, exact: true }),
   ).toBeVisible();
 });
 

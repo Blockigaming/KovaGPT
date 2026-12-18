@@ -69,7 +69,9 @@ for (const theme of ["dark", "light"] as const) {
       checkOpeningLayout(await frame(pending), page.viewportSize()!, await appShell(page));
     } else {
       await expect(pending).toBeHidden();
-      await expect(page.locator("dialog[data-kova-entry-pending]")).toBeHidden();
+      await expect(
+        page.locator("dialog[data-kova-entry-pending][data-kova-auth-pending]"),
+      ).toBeVisible();
     }
   });
 

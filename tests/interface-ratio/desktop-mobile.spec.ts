@@ -35,7 +35,10 @@ for (const state of states) {
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
       if (state.saved) await expect(page.getByText("A practical release checklist:")).toBeVisible();
       else await expect(page.locator(".kova-greeting h1")).toBeVisible();
-    } else await expect(page.locator("main#main-content")).toBeVisible();
+    } else {
+      await expect(page.locator("dialog[data-kova-auth-pending]")).toHaveCount(0);
+      await expect(page.locator("main#main-content")).toBeVisible();
+    }
     await page.evaluate(() => document.fonts.ready);
     if (info.project.name === "desktop-1440" && state.name !== "settings") {
       // Route entry can briefly scale the whole shell. Measure the settled
@@ -247,7 +250,8 @@ for (const state of states) {
       expect(row(".spec400-primary-voice").height).toBeGreaterThanOrEqual(44);
       const resources = page.getByRole("group", { name: "Chat resources", exact: true });
       await expect(resources).toBeVisible();
-      for (const name of ["Choose project", "Files", "Plugins"])
+      await expect(resources.getByRole("button", { name: "Plugins" })).toHaveCount(0);
+      for (const name of ["Choose project", "Files"])
         await expect(resources.getByRole("button", { name, exact: true })).toBeInViewport();
       const tray = (await resources.boundingBox())!;
       expect(tray.y + tray.height).toBeLessThanOrEqual(row(".spec400-composer").y);

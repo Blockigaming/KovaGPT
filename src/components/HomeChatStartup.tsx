@@ -136,6 +136,7 @@ export function WorkspaceStartupSidebar({
       )}
       <aside
         className="kova-startup-sidebar"
+        data-kova-signed-in={privateWorkspace ? "" : undefined}
         data-preference-ready={ready ? "true" : undefined}
         style={ready && (!open || drawer) ? { display: "none" } : undefined}
       >

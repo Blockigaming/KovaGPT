@@ -222,7 +222,7 @@ test("Library defaults to List and filters one existing collection", () => {
   assert.match(library, /not select the entire Library/);
   assert.match(library, /References unavailable/);
   assert.doesNotMatch(library, /<ChatTrashPanel|<LibraryFolderOrganizer/);
-  assert.match(library, /Rename saved title/);
+  assert.match(library, /<LibraryRenameDialog/);
   assert.doesNotMatch(library, /Chat Trash/);
   assert.match(library, /permanentlyDeleteChat/);
 });
