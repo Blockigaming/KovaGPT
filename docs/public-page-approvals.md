@@ -583,7 +583,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 030  | Projects (`/features/projects`)               | Approved | Partial    | Pending    |
 | 031  | Library (`/features/library`)                 | Approved | Partial    | Pending    |
 | 032  | Memory (`/features/memory`)                   | Approved | Partial    | Pending    |
-| 033  | Personalization (`/features/personalization`) | Pending  | Pending    | Pending    |
+| 033  | Personalization (`/features/personalization`) | Approved | Partial    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -666,3 +666,7 @@ Owner explicitly approved the five-item Library PDF from `593b71859cd56668913e2f
 ### December 17 — Page 032 accepted; Page 033 active
 
 Owner confirmed continuation to Page 033 after the seven-page approval recap. Record Page 032 Memory design acceptance; refreshed typography visual evidence and independent destinations remain outstanding. Batch 2: 7/25. Page 033 Personalization uses illustrative response preferences and existing Settings handoffs; no account settings are changed. Await explicit design approval. No merge or deployment.
+
+### December 17 — Page 033 design approved
+
+The owner approved the Personalization design shown in the browser captures from a83656ac (artifact 17175398359). Batch 2 has 8/25 design approvals. The Settings redirect test was corrected in fd23057f. Guest verification, signed-in preferences and independent destination approvals remain separate. No merge or deployment authorized.
