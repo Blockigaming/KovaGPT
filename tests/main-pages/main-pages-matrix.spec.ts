@@ -504,12 +504,26 @@ async function tabThrough(page: Page) {
   let firstKey = "";
   for (let step = 0; step < 80; step += 1) {
     await page.keyboard.press("Tab");
-    const focus = await page.evaluate((watchFocus) => {
+    const focus = await page.evaluate(async (watchFocus) => {
       const node = document.activeElement as HTMLElement | null;
       // Firefox keeps the last control as activeElement after Tab moves focus
       // out to the browser, but the document no longer has focus.
       if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
-      const box = node.getBoundingClientRect();
+      const shown = () => {
+        const box = node.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.bottom > 0 &&
+          box.right > 0 &&
+          box.top < window.innerHeight &&
+          box.left < window.innerWidth
+        );
+      };
+      // WebKit can scroll a newly focused control into view a frame or two
+      // after the Tab. Judge where the page settles, as a person sees it.
+      for (let frame = 0; frame < 10 && !shown(); frame += 1)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
       // Focus is visible when focusing the control changes how it, one of its
       // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
       // border or fill. Compare the focused look with the resting look.
@@ -557,13 +571,7 @@ async function tabThrough(page: Page) {
         label,
         tag: node.tagName.toLowerCase(),
         ring,
-        inView:
-          box.width > 0 &&
-          box.height > 0 &&
-          box.bottom > 0 &&
-          box.right > 0 &&
-          box.top < window.innerHeight &&
-          box.left < window.innerWidth,
+        inView: shown(),
         hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
       };
     }, pageHasFocus);
