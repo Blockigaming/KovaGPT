@@ -535,6 +535,7 @@ export function ComposerVoiceDialog({
           // Learn what live replies are spoken with before the first one, so a
           // matching recorded opening can start with the answer text.
           primeServerVoices(openingLearner, (result as { speech?: unknown }).speech);
+          primeServerVoices(ackCache, (result as { speech?: unknown }).speech);
           const voices = readVoiceChoices(result.voices);
           const defaultId =
             typeof result.defaultVoiceId === "string" ? result.defaultVoiceId : null;

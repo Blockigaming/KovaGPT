@@ -101,3 +101,32 @@ test("the chat request names a planned opening only when it is a real opening id
     undefined,
   );
 });
+
+test("changing tier or provider prevents stale starter downloads, prompts and reuse", async () => {
+  const entry = RESPONSE_STARTERS[0],
+    voiceId = "jessica",
+    fingerprint = "b".repeat(64);
+  let requests = 0;
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      if (url.endsWith("manifest.json"))
+        return Response.json({ voiceId, clips: { [entry.id]: starterMeta(entry) } });
+      if (url.includes("/starter-")) requests++;
+      return new Response(clipBytes, { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm(voiceId);
+  for (const modelId of ["eleven_v4", "eleven_v4_turbo"]) {
+    cache.server({ voiceId, modelId, fingerprint });
+    await cache.prefetchStarters(voiceId, [entry]);
+    assert.equal(cache.hasStarter(voiceId, entry), false);
+    assert.equal(await cache.getStarter(voiceId, entry), null);
+    assert.equal(requests, 0);
+  }
+  cache.server({ voiceId, modelId: "eleven_flash_v2_5", fingerprint });
+  assert.ok(await cache.getStarter(voiceId, entry));
+  cache.server({ voiceId, modelId: "eleven_flash_v2_5", fingerprint: "a".repeat(64) });
+  assert.equal(await cache.getStarter(voiceId, entry), null);
+  assert.equal(requests, 1);
+});

@@ -171,6 +171,7 @@ export function createAckCache({
   // others have played; with too few recordings the clip is skipped, not repeated.
   const served = new Map();
   const inventories = new Map();
+  const synthesis = new Map();
   const requests = new Map();
   // Recorded openings whose file was missing or did not match its manifest.
   // They are not offered again on this page, since every pick would fall back
@@ -293,6 +294,12 @@ export function createAckCache({
   };
   const starterMeta = (voiceId, entry) => {
     const meta = inventories.get(voiceId)?.[entry?.id];
+    const current = synthesis.get(voiceId);
+    if (
+      current &&
+      (current.modelId !== meta?.modelId || current.fingerprint !== meta?.voiceFingerprint)
+    )
+      return null;
     return meta?.provider === "elevenlabs" &&
       meta.text === entry.text &&
       ["eleven_flash_v2_5", "eleven_v4", "eleven_v4_turbo"].includes(meta.modelId) &&
@@ -308,6 +315,10 @@ export function createAckCache({
       : null;
   };
   return {
+    // Filter before prefetch and before choosing a phrase for the chat prompt.
+    server({ voiceId, modelId, fingerprint }) {
+      if (SAFE_ID.test(voiceId ?? "")) synthesis.set(voiceId, { modelId, fingerprint });
+    },
     /** True when this voice's verified recording of the opening is known to exist. */
     hasStarter(voiceId, entry) {
       return Boolean(
