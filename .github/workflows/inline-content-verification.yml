@@ -18,9 +18,12 @@ on:
       - tests/e2e/inline-study-presentation.spec.ts
       - tests/e2e/chart-workbench.spec.ts
       - tests/e2e/connections-loading-continuity.spec.ts
+      - tests/e2e/browser-file-preview-handoff.spec.ts
+      - tests/e2e/workspace-item-actions.spec.ts
       - tests/e2e/actual-app-fixture.ts
       - tests/e2e/authenticated-fixture.ts
       - tests/browser-runtime/visualization-gallery.spec.ts
+      - tests/browser-runtime/file-preview.spec.ts
       - tests/fixtures/visualization-catalog-fixtures.mjs
       - tests/fixtures/azure-local-network-guard.mjs
       - scripts/azure/local-preview.mjs
@@ -63,10 +66,10 @@ jobs:
         run: npm run build:azure
       - name: Install pinned Chromium
         run: bash scripts/ci/install-playwright-browsers.sh chromium
-      - name: Review selected chart families with real application styles
+      - name: Review charts and file previews with real application styles
         run: >-
           npx --no-install playwright test --config=playwright.browser.config.ts
-          tests/browser-runtime/visualization-gallery.spec.ts --project=chromium
+          tests/browser-runtime/visualization-gallery.spec.ts tests/browser-runtime/file-preview.spec.ts --project=chromium
           --output=test-results/gallery-runtime
       - name: Verify both themes on desktop, tablet and phone
         run: npx --no-install playwright test --config=playwright.inline-content.config.ts
@@ -87,5 +90,6 @@ jobs:
           path: |
             test-results/inline-content/
             test-results/visualization-gallery/
+            test-results/file-preview/
           if-no-files-found: error
           retention-days: 7

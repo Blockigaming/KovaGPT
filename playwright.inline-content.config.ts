@@ -10,6 +10,8 @@ export default defineConfig({
     "inline-study-presentation.spec.ts",
     "chart-workbench.spec.ts",
     "connections-loading-continuity.spec.ts",
+    "browser-file-preview-handoff.spec.ts",
+    "workspace-item-actions.spec.ts",
   ],
   timeout: 45000,
   expect: { timeout: 10000 },

@@ -1,13 +1,4 @@
-import {
-  AudioLines,
-  Folder,
-  LibraryBig,
-  MessageSquare,
-  Mic,
-  PanelLeft,
-  Plug,
-  Plus,
-} from "lucide-react";
+import { AudioLines, Folder, LibraryBig, MessageSquare, Mic, PanelLeft, Plus } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -86,10 +77,6 @@ function HomeChatPlaceholder() {
           <span className="kova-composer-tray-action">
             <LibraryBig />
             <span>Files</span>
-          </span>
-          <span className="kova-composer-tray-action">
-            <Plug />
-            <span>Plugins</span>
           </span>
         </div>
       </div>

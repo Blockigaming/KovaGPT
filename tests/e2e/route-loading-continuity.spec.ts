@@ -52,7 +52,9 @@ function captureRuntimeErrors(page: Page) {
   page.on("console", (message) => {
     if (
       message.type() === "error" &&
-      /hydration|server rendered html|did not match|uncaught|#418/iu.test(message.text())
+      /hydration|server rendered html|did not match|uncaught|TypeError|ReferenceError|SyntaxError|#418/iu.test(
+        message.text(),
+      )
     )
       errors.push(message.text());
   });
@@ -557,8 +559,10 @@ for (const theme of ["light", "dark"] as const) {
   }, info) => {
     await fixture(page, theme, true, false, "plus");
     const chunk = await holdDestinationChunk(page, "/scheduled-tasks");
+    const runtimeErrors = captureRuntimeErrors(page);
     const eligibility = barrier();
     let eligibilityRequests = 0;
+    let offerRequests = 0;
     await page.route("**/_serverFn/**", async (route) => {
       const name =
         resolveFixtureFunctionName(new URL(route.request().url()).pathname.split("/").at(-1)!) ??
@@ -569,6 +573,12 @@ for (const theme of ["light", "dark"] as const) {
         return route.fulfill({
           json: { result: { eligible: true, executionAvailable: true }, context: {} },
         });
+      }
+      if (name.startsWith("listScheduledTaskOffers_")) {
+        offerRequests += 1;
+        // Unlike listScheduledTasks, this RPC returns an object containing
+        // the two offer lists. The generic [] fixture crashes the ready page.
+        return route.fulfill({ json: { result: { sent: [], received: [] }, context: {} } });
       }
       return route.fallback();
     });
@@ -611,6 +621,7 @@ for (const theme of ["light", "dark"] as const) {
       eligibility.release();
       await expect(main.locator("[data-kova-task-loading-content]")).toHaveCount(0);
       await expect(createButton).toBeEnabled();
+      await expect.poll(() => offerRequests).toBeGreaterThan(0);
       await expect(main.getByText(/0 of 5 task slots used/)).toBeVisible();
       sameBox(header, await box(main.locator("header")), "Tasks ready header");
       sameBox(create, await box(createButton), "Tasks ready create action");
@@ -625,6 +636,7 @@ for (const theme of ["light", "dark"] as const) {
         "Tasks ready filters",
       );
       await page.screenshot({ path: info.outputPath("scheduled-tasks-ready.png") });
+      expect(runtimeErrors).toEqual([]);
     } finally {
       eligibility.release();
       await chunk.cleanup();

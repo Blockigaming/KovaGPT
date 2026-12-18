@@ -122,6 +122,13 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },

@@ -161,11 +161,15 @@ for (const theme of ["light", "dark"] as const) {
     const startup = page.locator(".kova-startup-sidebar").first();
     await expect(startup).toBeAttached();
     await expect(startup).toHaveCSS("display", "none");
-    const rail = page.locator(".kova-startup-sidebar-rail");
+    // React streaming can retain a second shell in a hidden replacement
+    // container while scripts are blocked. Only the destination on screen
+    // may reserve a rail; hidden server payloads do not add another column.
+    const rail = page.locator(".kova-startup-sidebar-rail").filter({ visible: true });
     if ((page.viewportSize()?.width ?? 1440) >= 1024) {
+      await expect(rail).toHaveCount(1);
       await expect(rail).toBeVisible();
       expect((await box(rail)).width).toBe(60);
-    } else await expect(rail).toBeHidden();
+    } else await expect(rail).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("kova-sidebar-open"))).toBe("0");
   });
 

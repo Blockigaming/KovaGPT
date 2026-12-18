@@ -1,0 +1,310 @@
+import { test, expect, type Page } from "@playwright/test";
+import { build } from "esbuild";
+import { compile } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { png } from "../helpers/image-fixture.mjs";
+
+const root = process.cwd();
+const csv =
+  "Name,Amount,Notes\n" +
+  Array.from(
+    { length: 120 },
+    (_, index) =>
+      `Person ${index + 1},${(index + 1) * 25},${index === 0 ? '"quoted, value"' : "Saved value"}`,
+  ).join("\n");
+const log =
+  "<script>window.__previewExecuted = true</script>\n" +
+  Array.from(
+    { length: 220 },
+    (_, index) =>
+      `2026-12-18 INFO event-${index + 1}: A line of diagnostic text that stays inside the preview, including <img src=x onerror=alert(1)> as inert text.`,
+  ).join("\n");
+const drawing = JSON.stringify({
+  type: "excalidraw",
+  version: 2,
+  elements: [
+    {
+      type: "rectangle",
+      x: 10,
+      y: 10,
+      width: 200,
+      height: 100,
+      strokeColor: "#1d4ed8",
+      backgroundColor: "#dbeafe",
+      strokeWidth: 2,
+    },
+    {
+      type: "text",
+      x: 35,
+      y: 45,
+      width: 140,
+      height: 30,
+      text: "Draft",
+      fontSize: 24,
+      strokeColor: "#172554",
+    },
+    {
+      type: "arrow",
+      x: 220,
+      y: 60,
+      width: 90,
+      height: 0,
+      points: [
+        [0, 0],
+        [90, 0],
+      ],
+      strokeColor: "#475569",
+      strokeWidth: 2,
+    },
+    {
+      type: "ellipse",
+      x: 330,
+      y: 10,
+      width: 140,
+      height: 100,
+      strokeColor: "#047857",
+      backgroundColor: "#d1fae5",
+    },
+    {
+      type: "text",
+      x: 345,
+      y: 45,
+      width: 110,
+      height: 30,
+      text: "Review",
+      fontSize: 24,
+      strokeColor: "#064e3b",
+    },
+    { type: "embeddable", x: 0, y: 0, link: "https://external-content.invalid/never-load" },
+  ],
+});
+const imageUrl = `data:image/png;base64,${png(400, 200, false).toString("base64")}`;
+const bundled = await build({
+  stdin: {
+    contents: `
+    import React, {useEffect,useState} from "react";
+    import {createRoot} from "react-dom/client";
+    import {ChatTextAttachment} from "./src/components/ChatTextAttachment";
+    import {TypedFilePreview,FileAttachmentThumbnail} from "./src/components/TypedFilePreview";
+    import {prepareExcalidrawAttachment} from "./src/lib/excalidraw-scene.mjs";
+    import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "./src/components/ui/dialog";
+    const sources={image:{name:"wide-image.png",mimeType:"image/png",imageUrl:${JSON.stringify(imageUrl)}},drawing:{name:"workflow.excalidraw",text:prepareExcalidrawAttachment(${JSON.stringify(drawing)}).text},owner:{name:"account.log",text:"Owner A private preview"},unsupported:{name:"archive.zip"}};
+    function App(){
+      const [selected,setSelected]=useState(null),[full,setFull]=useState(false),[owner,setOwner]=useState("A");
+      useEffect(()=>{window.__switchPreviewOwner=()=>setOwner("B")},[]);
+      const source=selected==="owner"?{...sources.owner,text:"Owner "+owner+" private preview"}:sources[selected];
+      return <main className="spec400-chat-workspace fixture-workspace"><section id="conversation-pane" className="spec400-conversation-pane fixture-chat"><h1>Files in this chat</h1><div className="fixture-attachments">
+        <ChatTextAttachment attachment={{kind:"text_file",name:"revenue.csv",fileType:"text/csv",content:${JSON.stringify(csv)}}} onAsk={()=>true}/>
+        <ChatTextAttachment attachment={{kind:"text_file",name:"server.log",fileType:"text/plain",content:${JSON.stringify(log)}}} onAsk={()=>true}/>
+        {Object.entries(sources).map(([key,entry])=><button type="button" className="fixture-card" key={key} onClick={()=>{setFull(false);setSelected(key)}}><FileAttachmentThumbnail source={entry}/><span>{entry.name}</span></button>)}
+      </div><p>Choose a file to preview its contents.</p></section><div className="kova-attachment-preview-divider"/><div id="chat-attachment-preview-dock" className="kova-attachment-preview-dock"/>
+      <Dialog attachmentPreview={full?"fullscreen":true} open={!!selected} onOpenChange={value=>{if(!value)setSelected(null)}}><DialogContent attachmentPreview={full?"fullscreen":true} className="spec400-attachment-preview kova-typed-attachment-preview"><DialogHeader className="sr-only"><DialogTitle>{source?.name||"File preview"}</DialogTitle><DialogDescription>File contents</DialogDescription></DialogHeader>{source&&<TypedFilePreview source={source} scope={owner+":"+selected} onClose={()=>setSelected(null)} fullscreen={full} onToggleFullscreen={()=>setFull(value=>!value)}/>}</DialogContent></Dialog>
+      </main>;
+    }
+    createRoot(document.getElementById("root")).render(<App/>);
+  `,
+    resolveDir: root,
+    loader: "tsx",
+  },
+  bundle: true,
+  write: false,
+  platform: "browser",
+  format: "iife",
+  jsx: "automatic",
+  outfile: "file-preview.js",
+  alias: { "lucide-react": path.resolve(root, "src/components/ui/product-icons.tsx") },
+  define: { "process.env.NODE_ENV": '"production"' },
+  logLevel: "silent",
+});
+const script = bundled.outputFiles.find((file) => file.path.endsWith(".js"))!.text;
+const componentCss = bundled.outputFiles.find((file) => file.path.endsWith(".css"))?.text ?? "";
+const compiler = await compile(await readFile(path.join(root, "src/styles.css"), "utf8"), {
+  base: path.join(root, "src"),
+  from: path.join(root, "src/styles.css"),
+  onDependency() {},
+  shouldRewriteUrls: false,
+});
+const css = compiler.build(new Scanner({ sources: compiler.sources }).scan()) + componentCss;
+
+async function boot(page: Page, theme: "light" | "dark") {
+  const errors: string[] = [],
+    external: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "https://file-preview.test") {
+      external.push(url.href);
+      return route.abort();
+    }
+    if (/^\/fonts\/[a-zA-Z0-9_.-]+\.woff2$/.test(url.pathname)) {
+      try {
+        return route.fulfill({
+          contentType: "font/woff2",
+          body: await readFile(path.join(root, "public", url.pathname)),
+        });
+      } catch {
+        return route.abort();
+      }
+    }
+    return route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><html lang="en" class="${theme === "dark" ? "dark" : ""}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div></body></html>`,
+    });
+  });
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.goto("https://file-preview.test/", { waitUntil: "domcontentloaded" });
+  await page.addStyleTag({
+    content:
+      css +
+      ".fixture-workspace{height:100dvh;overflow:hidden}.fixture-chat{padding:24px;gap:20px;overflow:auto}.fixture-chat h1{font-size:22px;font-weight:600}.fixture-attachments{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}.fixture-card{display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--muted);border-radius:12px;font-size:12px}.fixture-card>span{max-width:120px;overflow:hidden;text-overflow:ellipsis}.fixture-chat>p{font-size:14px;color:var(--muted-foreground)}",
+  });
+  await page.addScriptTag({ content: script });
+  await expect(page.getByRole("button", { name: "revenue.csv", exact: true })).toBeVisible();
+  return { errors, external };
+}
+
+for (const theme of ["light", "dark"] as const)
+  for (const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "tablet", width: 768, height: 1024 },
+    { name: "phone", width: 390, height: 844 },
+  ]) {
+    test(`${theme} ${viewport.name}: typed file previews retain real data, controls and dock geometry`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize(viewport);
+      const { errors, external } = await boot(page, theme);
+      const screenshots = path.resolve(root, "test-results/file-preview", testInfo.project.name);
+      await mkdir(screenshots, { recursive: true });
+      const wide = viewport.width >= 1024;
+      const screenshot = (name: string) =>
+        page.screenshot({
+          path: path.join(screenshots, `${theme}-${viewport.name}-${name}.png`),
+          fullPage: true,
+        });
+      await expect(page.locator('[data-thumbnail-kind="table"]').first()).toBeVisible();
+      await page.getByRole("button", { name: "revenue.csv", exact: true }).click();
+      const table = page.getByRole("dialog", { name: "revenue.csv", exact: true });
+      await expect(table).toHaveAttribute("data-attachment-preview", wide ? "docked" : "full");
+      const box = (await table.boundingBox())!;
+      if (wide) {
+        const chat = (await page.locator("#conversation-pane").boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(chat.x + chat.width);
+        expect(box.width).toBeGreaterThan(500);
+      } else
+        expect([
+          Math.round(box.x),
+          Math.round(box.y),
+          Math.round(box.width),
+          Math.round(box.height),
+        ]).toEqual([0, 0, viewport.width, viewport.height]);
+      await expect(table.getByRole("columnheader")).toHaveText(["Row", "Name", "Amount", "Notes"]);
+      await expect(table.getByRole("columnheader", { name: "Row", exact: true })).toHaveCSS(
+        "white-space",
+        "nowrap",
+      );
+      expect(
+        (await table.getByRole("columnheader", { name: "Row", exact: true }).boundingBox())!.width,
+      ).toBeGreaterThanOrEqual(56);
+      await expect(table.getByRole("cell", { name: "quoted, value", exact: true })).toBeVisible();
+      await expect(table.locator("tbody tr")).toHaveCount(50);
+      await screenshot("csv");
+      await table.getByRole("button", { name: "Next rows", exact: true }).click();
+      await expect(table.getByRole("cell", { name: "Person 51", exact: true })).toBeVisible();
+      await table.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await expect(table.getByRole("button", { name: "Reset zoom" })).toHaveText("125%");
+      if (!wide) await table.getByLabel("More options", { exact: true }).click();
+      const download = page.waitForEvent("download");
+      await table.getByRole("button", { name: "Download file", exact: true }).click();
+      const downloaded = await download;
+      expect(downloaded.suggestedFilename()).toBe("revenue.csv");
+      expect(await readFile((await downloaded.path())!, "utf8")).toBe(csv);
+      if (wide) {
+        await table.getByRole("button", { name: "Expand preview", exact: true }).click();
+        await expect(
+          page.getByRole("dialog", { name: "revenue.csv", exact: true }),
+        ).toHaveAttribute("data-attachment-preview", "full");
+        await page.getByRole("button", { name: "Exit fullscreen preview", exact: true }).click();
+      }
+      await page
+        .getByRole("dialog", { name: "revenue.csv", exact: true })
+        .getByRole("button", { name: "Close preview", exact: true })
+        .click();
+      await page.getByRole("button", { name: "server.log", exact: true }).click();
+      const text = page.getByRole("dialog", { name: "server.log", exact: true });
+      await expect(text.locator(".typed-file-lines li")).toHaveCount(100);
+      await expect(text.locator(".typed-file-lines")).toContainText(
+        "<script>window.__previewExecuted = true</script>",
+      );
+      await expect(text.locator(".typed-file-stage script, .typed-file-stage img")).toHaveCount(0);
+      await text.getByRole("checkbox", { name: "Wrap lines" }).check();
+      await expect(text.locator(".typed-file-lines")).toHaveAttribute("data-wrap", "true");
+      await screenshot("log");
+      await text.getByRole("button", { name: "Next text" }).click();
+      await expect(text.getByText("Lines 101–200 of 221", { exact: true })).toBeVisible();
+      await text.getByRole("button", { name: "Close preview", exact: true }).click();
+      await page.getByRole("button", { name: "wide-image.png", exact: true }).click();
+      const image = page.getByRole("dialog", { name: "wide-image.png", exact: true });
+      await expect(image.getByRole("img", { name: "wide-image.png", exact: true })).toBeVisible();
+      const ratio = await image
+        .locator(".typed-file-image")
+        .evaluate((element: HTMLImageElement) => ({
+          natural: element.naturalWidth / element.naturalHeight,
+          drawn: element.getBoundingClientRect().width / element.getBoundingClientRect().height,
+          fit: getComputedStyle(element).objectFit,
+        }));
+      expect(ratio.natural).toBe(2);
+      expect(ratio.drawn).toBeCloseTo(2, 2);
+      expect(ratio.fit).toBe("contain");
+      await screenshot("image");
+      await image.getByRole("button", { name: "Close preview", exact: true }).click();
+      await page.getByRole("button", { name: "workflow.excalidraw", exact: true }).click();
+      const scene = page.getByRole("dialog", { name: "workflow.excalidraw", exact: true });
+      await expect(scene.getByRole("img", { name: "workflow.excalidraw" })).toBeVisible();
+      await expect(scene.getByText("Sanitized drawing", { exact: true })).toBeVisible();
+      await expect(
+        scene.getByText(
+          "1 embedded or unsupported drawing element is not included in this preview.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await screenshot("drawing");
+      await scene.getByRole("button", { name: "Close preview", exact: true }).click();
+      await page.getByRole("button", { name: "account.log", exact: true }).click();
+      await expect(
+        page.getByRole("dialog").getByText("Owner A private preview", { exact: true }),
+      ).toBeVisible();
+      await page.evaluate(() =>
+        (window as unknown as { __switchPreviewOwner: () => void }).__switchPreviewOwner(),
+      );
+      await expect(
+        page.getByRole("dialog").getByText("Owner B private preview", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("dialog").getByText("Owner A private preview", { exact: true }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Close preview", exact: true })
+        .click();
+      await page.getByRole("button", { name: "archive.zip", exact: true }).click();
+      await expect(
+        page
+          .getByRole("dialog")
+          .getByText("A preview is not available for this file.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("dialog").getByRole("button", { name: "Zoom in", exact: true }),
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __previewExecuted?: boolean }).__previewExecuted,
+        ),
+      ).toBeUndefined();
+      expect(errors).toEqual([]);
+      expect(external).toEqual([]);
+    });
+  }

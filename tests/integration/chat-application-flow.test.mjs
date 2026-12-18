@@ -113,6 +113,9 @@ function fixture({
   connectedMode = "instant",
   hostedFreeMode = null,
   hostedToolScenario = null,
+  automaticHostedTool = false,
+  hostedServiceEnabled = true,
+  attachments = null,
   finalizeGate = null,
   connectedToolGate = null,
   connectedCancellation = null,
@@ -124,6 +127,7 @@ function fixture({
     acquisitions = [],
     finalizations = [],
     hostedToolCalls = [],
+    hostedAnalysisInputs = [],
     logs = [];
   let controller,
     activeReviews = 0,
@@ -141,7 +145,7 @@ function fixture({
     KOVA_GENERATION_DISABLED: String(disabled),
     KOVA_GENERATION_ACCEPTANCE_ENABLED: acceptance ? "true" : undefined,
     KOVA_HOSTED_INFERENCE_ENABLED: connectedModel || hostedFreeMode ? "true" : undefined,
-    KOVA_OPENAI_SERVICES_ENABLED: hostedToolScenario ? "true" : undefined,
+    KOVA_OPENAI_SERVICES_ENABLED: hostedToolScenario && hostedServiceEnabled ? "true" : undefined,
     OPENROUTER_API_KEY: connectedModel ? "synthetic-hosted-test-key-only" : undefined,
     ...(connectedModel
       ? {
@@ -207,7 +211,7 @@ function fixture({
                 {
                   type: "function",
                   function: {
-                    name: "get_test_value",
+                    name: "calendar_list_events",
                     description: "Read a fixture value",
                     parameters: { type: "object", properties: {} },
                   },
@@ -255,8 +259,24 @@ function fixture({
     },
     "@/lib/ai/openai-service-runtime.server": {
       openAiServices: () => ({
-        searchFiles: async () => {
+        searchFiles: async (...args) => {
           hostedToolCalls.push("provider");
+          hostedAnalysisInputs.push({ tool: "file_analysis", args });
+          if (hostedToolScenario === "success")
+            return {
+              text: "Verified analysis result.",
+              usage: { input_tokens: 130, output_tokens: 20 },
+            };
+          throw new Error("fixture provider unavailable after dispatch");
+        },
+        analyze: async (...args) => {
+          hostedToolCalls.push("provider");
+          hostedAnalysisInputs.push({ tool: "data_analysis", args });
+          if (hostedToolScenario === "success")
+            return {
+              text: "Verified analysis result.",
+              usage: { input_tokens: 130, output_tokens: 20 },
+            };
           throw new Error("fixture provider unavailable after dispatch");
         },
       }),
@@ -349,7 +369,7 @@ function fixture({
                 {
                   type: "function_call",
                   call_id: "call_fixture",
-                  name: "get_test_value",
+                  name: "calendar_list_events",
                   arguments: "{}",
                 },
               ]);
@@ -439,25 +459,27 @@ function fixture({
     body: JSON.stringify({
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
-      ...(hostedToolScenario ? { clientTool: "file_analysis" } : {}),
+      ...(hostedToolScenario && !automaticHostedTool ? { clientTool: "file_analysis" } : {}),
       chatId,
       messages: [
         {
           role: "user",
           content: prompt,
-          ...(hostedToolScenario
-            ? {
-                attachments: [
-                  {
-                    kind: "text_file",
-                    name: "fixture.txt",
-                    content: "The fixture total is 6.",
-                    fileType: "text/plain",
-                    pasted: true,
-                  },
-                ],
-              }
-            : {}),
+          ...(attachments !== null
+            ? { attachments }
+            : hostedToolScenario
+              ? {
+                  attachments: [
+                    {
+                      kind: "text_file",
+                      name: "fixture.txt",
+                      content: "The fixture total is 6.",
+                      fileType: "text/plain",
+                      pasted: true,
+                    },
+                  ],
+                }
+              : {}),
         },
       ],
     }),
@@ -486,6 +508,7 @@ function fixture({
     acquisitions,
     finalizations,
     hostedToolCalls,
+    hostedAnalysisInputs,
     logs,
     requestAbort,
     get cancelled() {
@@ -524,7 +547,7 @@ test("paid connected Stop settles the acquired generation exactly once after a p
   const f = fixture({
     connectedModel: "kova-argon-4.6",
     connectedToolGate,
-    prompt: "Read the requested value using the connected tool.",
+    prompt: "Check my Google Calendar for the requested event.",
   });
   const response = await f.post();
   const reader = response.body.getReader();
@@ -552,7 +575,7 @@ for (const connectedCancellation of ["planning-request", "planning-response"]) {
     const f = fixture({
       connectedModel: "kova-argon-4.6",
       connectedCancellation,
-      prompt: "Read the requested value using the connected tool.",
+      prompt: "Check my Google Calendar for the requested event.",
     });
     const response = await f.post();
     assert.equal(response.status, 499);
@@ -579,7 +602,7 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
       const f = fixture({
         connectedModel: model,
         connectedMode: mode,
-        prompt: "Read the requested value using the connected tool.",
+        prompt: "Check my Google Calendar for the requested event.",
       });
       const response = await f.post();
       assert.equal(
@@ -652,6 +675,103 @@ for (const scenario of ["invalid-question", "admission-denied", "provider-failed
     if (scenario === "admission-denied") assert.deepEqual(f.hostedToolCalls, ["admission"]);
   });
 }
+
+for (const [prompt, attachments, expectedTool, expectedFee] of [
+  ["Use Python to calculate 3 * 7.", [], "data_analysis", 0.03],
+  [
+    "Analyze my attached CSV and calculate the median.",
+    [
+      {
+        kind: "text_file",
+        name: "values.csv",
+        content: "value\n1\n2\n3",
+        fileType: "text/csv",
+        pasted: true,
+      },
+    ],
+    "data_analysis",
+    0.03,
+  ],
+  [
+    "Search my attached file for the total.",
+    [
+      {
+        kind: "text_file",
+        name: "report.txt",
+        content: "The verified total is 6.",
+        fileType: "text/plain",
+        pasted: true,
+      },
+    ],
+    "file_analysis",
+    0.01,
+  ],
+]) {
+  test(`ordinary text automatically executes ${expectedTool}: ${prompt}`, async () => {
+    const f = fixture({
+      prompt,
+      attachments,
+      hostedToolScenario: "success",
+      automaticHostedTool: true,
+      tokenLimit: 100_000,
+    });
+    const response = await f.post();
+    assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+    const text = await response.text();
+    assert.match(text, /Verified analysis result/);
+    assert.equal(JSON.parse(f.applicationBody).clientTool, undefined);
+    assert.deepEqual(
+      f.hostedAnalysisInputs.map(({ tool }) => tool),
+      [expectedTool],
+    );
+    assert.equal(f.hostedToolCalls.filter((call) => call === "admission").length, 2);
+    assert.equal(f.finalizations.length, 1);
+    assert.equal(f.finalizations[0].estimatedToolCostUsd, expectedFee);
+    assert.equal(f.finalizations[0].inputTokens, 130);
+    assert.equal(f.finalizations[0].outputTokens, 20);
+  });
+}
+
+test("automatic analysis preserves service availability and admission failures before dispatch", async () => {
+  for (const options of [
+    {
+      hostedServiceEnabled: false,
+      hostedToolScenario: "success",
+      status: 503,
+      code: "hosted_tools_unavailable",
+    },
+    { hostedToolScenario: "admission-denied", status: 502, code: "PROVIDER_UNAVAILABLE" },
+  ]) {
+    const f = fixture({
+      prompt: "Run Python to calculate 3 * 7.",
+      attachments: [],
+      automaticHostedTool: true,
+      tokenLimit: 100_000,
+      ...options,
+    });
+    const response = await f.post();
+    const text = await response.text();
+    assert.equal(response.status, options.status, text);
+    if (options.code) assert.match(text, new RegExp(options.code));
+    assert.equal(f.hostedAnalysisInputs.length, 0);
+    assert.equal(f.hostedToolCalls.includes("provider"), false);
+  }
+});
+
+test("casual analysis language stays on ordinary chat with no hosted execution", async () => {
+  const f = fixture({
+    prompt: "Explain data analysis.",
+    attachments: [],
+    hostedToolScenario: "success",
+    automaticHostedTool: true,
+  });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  await response.text();
+  assert.deepEqual(f.hostedToolCalls, []);
+  assert.equal(f.finalizations.length, 1);
+  assert.equal(f.finalizations[0].estimatedToolCostUsd ?? 0, 0);
+});
 
 test("application route → actual repaired adapter → incremental client completion", async () => {
   const f = fixture();

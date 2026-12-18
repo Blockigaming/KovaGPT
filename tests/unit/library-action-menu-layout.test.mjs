@@ -20,7 +20,13 @@ function visit(node) {
 }
 visit(parsed);
 
-function fixture({ favorite = false, folderBusy = false } = {}) {
+function fixture({
+  favorite = false,
+  folderBusy = false,
+  signedIn = true,
+  link = true,
+  id = "release-notes",
+} = {}) {
   const calls = [];
   const dependencies = {
     React: {
@@ -41,6 +47,7 @@ function fixture({ favorite = false, folderBusy = false } = {}) {
         "MessageSquarePlus",
         "Download",
         "Pencil",
+        "Share2",
         "Star",
         "Trash2",
         "WorkOutputDownloadAction",
@@ -53,6 +60,8 @@ function fixture({ favorite = false, folderBusy = false } = {}) {
       [
         "openItemPreview",
         "copyItemLink",
+        "openItemShare",
+        "setRenameTarget",
         "reuseInChat",
         "openInWork",
         "continueInChat",
@@ -64,16 +73,17 @@ function fixture({ favorite = false, folderBusy = false } = {}) {
       ].map((name) => [name, (...args) => calls.push([name, ...args])]),
     ),
     userKey: "user:a",
-    isSignedIn: true,
-    libraryItemDetailPath: () => "/library?item=fixture",
+    isSignedIn: signedIn,
+    libraryItemDetailPath: () => (link ? "/library?item=fixture" : null),
     principal: "user:a",
     principalReady: true,
     libraryCleared: false,
     lifecycleGenerationRef: { current: 1 },
     deleteActionButtonsRef: { current: new Map() },
-    versionMenuHandoffRef: { current: new Set() },
+    shareMenuHandoffRef: { current: new Set() },
+    deleteMenuHandoffRef: { current: new Set() },
+    renameOriginRef: { current: null },
     renameMenuHandoffRef: { current: new Set() },
-    versionReturnFocusRef: { current: null },
     window: { location: { href: "https://kova.test/library" } },
     visibleFavorites: new Set(favorite ? ["release-notes"] : []),
     folderBusy,
@@ -87,7 +97,7 @@ function fixture({ favorite = false, folderBusy = false } = {}) {
   const render = new Function(...Object.keys(dependencies), javascript)(
     ...Object.values(dependencies),
   );
-  const item = { id: "release-notes", title: "Release notes", content_generation: 1 };
+  const item = { id, title: "Release notes", content_generation: "generation" };
   const menu = render(item);
   const elements = [];
   function walk(node) {
@@ -106,7 +116,7 @@ function fixture({ favorite = false, folderBusy = false } = {}) {
           .join("")
           .trim() === label,
     );
-  return { calls, content, row, item };
+  return { calls, content, row, rows, item, dependencies };
 }
 
 test("Library actions inherit the shared SDK menu gutter and 32px/44px pointer geometry", () => {
@@ -144,35 +154,64 @@ test("Library action labels get a wider menu while retaining the phone viewport 
   );
 });
 
-test("aligned Library actions retain their callbacks and favorite/delete states", () => {
-  const { row, calls, item } = fixture({ favorite: true, folderBusy: true });
-  for (const label of [
-    "Preview",
-    "Copy link",
-    "Reuse in chat",
-    "Continue in chat",
-    "Ask Kova",
-    "Add to Context Pack",
-    "Versions and replacement",
-    "Unfavorite",
+const labels = ["Preview", "Rename", "Use in chat", "Copy link", "Share", "Delete"];
+const label = (node) =>
+  node.children
+    .filter((child) => typeof child === "string")
+    .join("")
+    .trim();
+
+test("Library exposes exactly the six requested actions in order", () => {
+  for (const options of [
+    {},
+    { signedIn: false, link: false },
+    { id: "workspace:reference", link: false },
   ]) {
-    assert.ok(row(label), `Missing action: ${label}`);
-    row(label).props.onClick({ currentTarget: {} });
+    const f = fixture(options);
+    assert.deepEqual(f.rows.map(label), labels);
   }
+});
+
+test("Library actions retain the current item and existing delete confirmation entry point", () => {
+  const { row, calls, item } = fixture();
+  for (const name of ["Preview", "Use in chat", "Copy link", "Delete"]) row(name).props.onClick();
+  row("Share").props.onSelect();
   assert.deepEqual(calls, [
     ["openItemPreview", item],
-    ["copyItemLink", item],
     ["reuseInChat", item],
-    ["openInWork", { id: item.id }, "user:a"],
-    ["continueInChat", { id: item.id }, "user:a"],
-    ["addToContextPack", { id: item.id }, "user:a"],
-    ["setVersionItem", item],
-    ["toggleFavorite", item.id],
+    ["copyItemLink", item],
+    ["remove", item.id],
+    ["openItemShare", item],
   ]);
-  assert.equal(row("Delete").props.disabled, true);
-  const ready = fixture();
-  assert.ok(ready.row("Favorite"));
-  assert.equal(ready.row("Delete").props.disabled, false);
-  ready.row("Delete").props.onClick();
-  assert.deepEqual(ready.calls, [["remove", item.id]]);
+  assert.equal(fixture({ folderBusy: true }).row("Delete").props.disabled, true);
+  assert.equal(fixture({ id: "workspace:reference" }).row("Delete").props.disabled, true);
+});
+
+test("private link and rename actions remain disabled without an authenticated durable identity", () => {
+  for (const options of [{ signedIn: false }, { link: false }]) {
+    const f = fixture(options);
+    for (const name of ["Rename", "Copy link", "Share"])
+      assert.equal(f.row(name).props.disabled, true);
+    f.row("Rename").props.onSelect();
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test("Rename preserves its owner/generation binding and takes menu focus once", () => {
+  const f = fixture();
+  f.row("Rename").props.onSelect();
+  const origin = f.calls[0][1];
+  assert.equal(f.calls[0][0], "setRenameTarget");
+  assert.equal(origin.item, f.item);
+  assert.equal(origin.owner, "user:a");
+  assert.equal(origin.generation, 1);
+  let prevented = 0;
+  const event = {
+    preventDefault() {
+      prevented++;
+    },
+  };
+  f.content.props.onCloseAutoFocus(event);
+  f.content.props.onCloseAutoFocus(event);
+  assert.equal(prevented, 1);
 });

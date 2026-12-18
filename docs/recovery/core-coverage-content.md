@@ -14,18 +14,18 @@ Date: 2026-10-17. Method: read-only source and existing evidence inspection; thi
 - Reusable evidence: `tests/unit/library-folders-policy.test.mjs`, `library-folders-migration.test.mjs`.
 - Gap in independent review coverage: `core-app-fixture.ts` returns an empty folders list and `recovery-crud-fixture.ts` covers item deletion rather than folder mutations. A stateful nested-folder/move/rename/cancel/error fixture remains useful. Existing APIs must not be treated as verified live persistence.
 
-## 8. File detail, metadata, download and versions
+## 8. File detail, typed preview, download and retained history
 
-- Source: Library item rows/cards expose title, type, dates and file-size metadata. The preview dialog shows image or complete saved text. `LibraryVersionsDialog.tsx` supports version listings, reading/downloading versions, text revision saves and replacement original documents. Original document replacement accepts PDF/DOCX/XLSX/PPTX with stated size limits; download delivery uses owner-bound client contracts.
-- Reusable evidence: `tests/e2e/library-version-history.spec.ts`; `tests/unit/library-original-runtime.test.mjs`, `library-original-export.test.mjs`, `library-versions-runtime.test.mjs`, `recovery-project-async.test.mjs`.
-- Scope distinction: this is a metadata/preview dialog, not a general document-rendering or generic file-rename editor. Raw original PDF/Office page rendering is not present in the Library preview. Record as a product gap only if that richer rendering was part of the required file-detail contract.
-- Acceptance remaining: populated versions, long metadata and replacement/download success/error states require fresh rendered review when allowed.
+- Current source correction, December 18, 2026: Library item rows/cards expose title, type, dates and file-size metadata. The exact item menu is Preview, Rename, Use in chat, Copy link, Share and Delete. `TypedFilePreview.tsx` renders CSV/TSV/addressed spreadsheet data, text/code, raster images and drawings; PDF files retain the bounded original-document viewer. Download belongs to the preview. The menu-only versions/replacement screen and its obsolete browser target were removed at the owner's request.
+- Reusable source evidence: `tests/unit/workspace-item-actions.test.mjs`, `tests/unit/fresh-chat-attachment.test.mjs`, `tests/unit/library-detail-navigation.test.mjs`, `tests/unit/library-original-runtime.test.mjs`, `library-original-export.test.mjs`, `library-versions-runtime.test.mjs` and `tests/e2e/workspace-item-actions.spec.ts`. The browser file is a verification target, not a pass claim.
+- Retained contract: immutable stored history, version reads/replacement APIs, generation checks, export, quota and deletion remain covered independently of the retired UI. Sharing a Library link does not grant a recipient access.
+- Acceptance remaining: exact-head hosted checks and rendered file/metadata/download/Share flows across supported layouts; current production is not certified by this source record.
 
 ## 9. Saved content, images and attachments
 
-- Source: Library aggregates durable saved items and supported local chat/work/workspace records. Private images load through `LibraryImageMedia` and signing helpers. Chat reuse, Work handoff and Context Pack actions exist. `use-library-attachment-auto-save.ts` and `library-attachment-auto-save.mjs` cover attachment saving; Images has explicit save-to-Library.
+- Source: Library aggregates durable saved items and supported local chat/work/workspace records. Private images load through `LibraryImageMedia` and signing helpers. Use in chat starts a fresh draft with the selected item. Bulk Context Pack support remains. `use-library-attachment-auto-save.ts` and `library-attachment-auto-save.mjs` cover attachment saving; Images has explicit save-to-Library.
 - Reusable evidence: `tests/unit/library-attachment-auto-save.test.mjs`, `image-library-pipeline.test.mjs`, `library-image-loading.test.mjs`, `image-principal-client.test.mjs`.
-- Review gap: the new recovery CRUD fixture does not simulate image generation/history save or attachment publication. It demonstrates Library preview/deletion, not every saved-content origin. There is no generic create/rename Library-item form; folder create/rename and version replacement must not be mislabeled as item CRUD.
+- Review gap: the new recovery CRUD fixture does not simulate image generation/history save or attachment publication. It demonstrates Library preview/deletion, not every saved-content origin. Durable item Rename is owner/generation guarded; folder operations and retained version APIs are separate contracts.
 
 ## 10. Images home and generation options
 

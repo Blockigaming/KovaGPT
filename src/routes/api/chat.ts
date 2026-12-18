@@ -6,7 +6,12 @@ import {
 } from "@/lib/chat-scheduled-task.server";
 import type { Activity } from "@/lib/chat-store";
 import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
-import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
+import {
+  GOOGLE_CHAT_CONNECTORS,
+  chatConnectionIntent,
+  scopeChatConnectionTools,
+} from "@/lib/chat-connection-routing.mjs";
+import { inferHostedAnalysisTool } from "@/lib/chat-hosted-tool-intent.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
 import { enforceDailyMessageQuota } from "@/lib/message-quota.server";
 import { reserveUploads } from "@/lib/upload-quota.server.mjs";
@@ -815,13 +820,27 @@ export const Route = createFileRoute("/api/chat")({
 
             const lastUser = [...messages].reverse().find((m) => m.role === "user");
             const currentAttachments = lastUser?.attachments ?? [];
+            const lastText = lastUser?.content?.trim() ?? "";
+            const connectionIntent = chatConnectionIntent({
+              text: lastText,
+              messages,
+              connectorIds: selectedConnectorIds,
+            });
             // Pasted cards are message text within the typed-message limit (validated at
             // ingress), so they never need sign-in, an upload slot or the daily allowance.
             const uploadedAttachments = currentAttachments.filter(
               (attachment) => !(attachment.kind === "text_file" && attachment.pasted),
             );
-            const explicitHostedTool =
-              clientTool === "data_analysis" || clientTool === "file_analysis";
+            const selectedHostedTool =
+              clientTool === "data_analysis" || clientTool === "file_analysis"
+                ? clientTool
+                : !clientTool &&
+                    !capture &&
+                    !connectionIntent.explicitIds.length &&
+                    (currentAttachments.length > 0 || !connectionIntent.connectorIds.length)
+                  ? inferHostedAnalysisTool(lastText, currentAttachments)
+                  : null;
+            const explicitHostedTool = selectedHostedTool !== null;
             if (explicitHostedTool) {
               if (!auth) {
                 return Response.json(
@@ -846,10 +865,11 @@ export const Route = createFileRoute("/api/chat")({
                 );
               }
               if (
-                clientTool === "file_analysis" &&
+                selectedHostedTool === "file_analysis" &&
                 !currentAttachments.some(
                   (attachment) =>
-                    attachment.kind === "text_file" && Boolean(attachment.content?.trim()),
+                    (attachment.kind === "text_file" && Boolean(attachment.content?.trim())) ||
+                    attachment.kind === "library_file",
                 )
               ) {
                 return Response.json(
@@ -863,12 +883,12 @@ export const Route = createFileRoute("/api/chat")({
             }
 
             // Detect image-generation intent on the latest user message
-            const lastText = lastUser?.content?.trim() ?? "";
             const scheduleRequest =
               auth?.emailVerified &&
               !capture &&
               !temporary &&
               !clientTool &&
+              !explicitHostedTool &&
               !ingress.kova &&
               !ingress.skill &&
               !connectorId &&
@@ -877,7 +897,10 @@ export const Route = createFileRoute("/api/chat")({
                 ? scheduledTaskRequestText(messages, lastText)
                 : null;
             const explicitBrowser =
-              !scheduleRequest && !clientTool && requestsChatBrowser(lastText);
+              !scheduleRequest &&
+              !clientTool &&
+              !explicitHostedTool &&
+              requestsChatBrowser(lastText);
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -1041,6 +1064,11 @@ export const Route = createFileRoute("/api/chat")({
               if (clientTool === "image" && !customKova.allows("images"))
                 return Response.json(
                   { error: "Image generation is disabled for this Kova." },
+                  { status: 403 },
+                );
+              if (selectedHostedTool && !customKova.allows("files"))
+                return Response.json(
+                  { error: "Data and file analysis are disabled for this Kova." },
                   { status: 403 },
                 );
               if (!customKova.attachmentsAllowed(messages))
@@ -1226,6 +1254,10 @@ export const Route = createFileRoute("/api/chat")({
             const trimmedMessages =
               messages.length > HISTORY_TURNS ? messages.slice(-HISTORY_TURNS) : messages;
 
+            let analysisFileAvailable = currentAttachments.some(
+              (attachment) =>
+                attachment.kind === "text_file" && Boolean(attachment.content?.trim()),
+            );
             const transformed = await Promise.all(
               trimmedMessages.map(async (msg) => {
                 // SECURITY: client-supplied "system" messages would otherwise sit
@@ -1260,16 +1292,24 @@ export const Route = createFileRoute("/api/chat")({
                           () =>
                             auth.supabaseAdmin
                               .from("user_library_items")
-                              .select("content_text")
+                              .select("content_text,content_generation")
                               .eq("id", att.libraryItemId)
                               .eq("user_id", auth.userId)
                               .maybeSingle(),
                           { required: false },
                         );
                         const data = libraryResult?.data;
-                        const row = data as { content_text?: unknown } | null;
-                        if (typeof row?.content_text === "string") {
+                        const row = data as {
+                          content_text?: unknown;
+                          content_generation?: unknown;
+                        } | null;
+                        if (
+                          typeof row?.content_text === "string" &&
+                          (!att.libraryContentGeneration ||
+                            row.content_generation === att.libraryContentGeneration)
+                        ) {
                           libraryContent = row.content_text.slice(0, MAX_TEXT_ATTACHMENT_CHARS);
+                          if (libraryContent.trim()) analysisFileAvailable = true;
                         }
                       }
                       parts.push({
@@ -1285,6 +1325,19 @@ export const Route = createFileRoute("/api/chat")({
                 return { role: safeRole, content: msg.content };
               }),
             );
+            if (
+              (selectedHostedTool === "file_analysis" ||
+                (selectedHostedTool && !clientTool && currentAttachments.length > 0)) &&
+              !analysisFileAvailable
+            )
+              return Response.json(
+                {
+                  error:
+                    "The attached file's extracted text is unavailable. Attach a readable text file to run analysis.",
+                  code: "analysis_file_required",
+                },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
 
             // Centralized server-side routing validates a named consumer alias
             // against its exact trusted role and plan. Legacy callers without
@@ -1407,7 +1460,7 @@ export const Route = createFileRoute("/api/chat")({
             // chip alone. The server-authorized effort bounds the research.
             const searchOptOut = webSearchOptOut(lastText);
             const inferredWebSearch =
-              !connectorId &&
+              !connectionIntent.connectorIds.length &&
               !clientTool &&
               !currentAttachments.length &&
               !workflowSkill &&
@@ -1440,7 +1493,7 @@ export const Route = createFileRoute("/api/chat")({
               if (
                 explicitWebSearch ||
                 (auth &&
-                  !connectorId &&
+                  !connectionIntent.connectorIds.length &&
                   !clientTool &&
                   !currentAttachments.length &&
                   !workflowSkill &&
@@ -1746,15 +1799,14 @@ export const Route = createFileRoute("/api/chat")({
                 ? "\n\nWEB SEARCH MODE: Use live web evidence above when present, check freshness and conflicting claims, cite source titles/domains naturally, and never fabricate links or citations."
                 : clientTool === "study"
                   ? "\n\nSTUDY MODE: Teach step by step, check understanding, and end with a short quiz."
-                  : clientTool === "data_analysis" || clientTool === "file_analysis"
+                  : selectedHostedTool
                     ? "\n\nANALYSIS MODE: Inspect provided text, images, or tabular data carefully. Summarize findings, caveats, and next steps. Use charts only when useful and supported by data."
                     : "";
 
             // Include the expanded schemas only for turns that request rich output.
             const useRichResponseCatalog =
               clientTool === "study" ||
-              clientTool === "data_analysis" ||
-              clientTool === "file_analysis" ||
+              selectedHostedTool !== null ||
               RICH_RESPONSE_REQUEST.test(lastText);
             const useRichInteractiveCatalog =
               clientTool === "study" || RICH_INTERACTIVE_REQUEST.test(lastText);
@@ -1900,13 +1952,25 @@ export const Route = createFileRoute("/api/chat")({
             //
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
-            const selectedHostedTool = explicitHostedTool ? clientTool : null;
             const hostedToolReserveUsd =
               selectedHostedTool === "data_analysis"
                 ? 0.03
                 : selectedHostedTool === "file_analysis"
                   ? 0.01
                   : 0;
+            const googleConnectorIds = connectionIntent.connectorIds.filter(
+              (id) =>
+                GOOGLE_CHAT_CONNECTORS.includes(id) &&
+                (!customKova || customKova.config.apps.includes(id.replace(/^google-/u, ""))),
+            );
+            const otherConnectorIds = connectionIntent.connectorIds.filter(
+              (id) =>
+                !GOOGLE_CHAT_CONNECTORS.includes(id) &&
+                (!customKova ||
+                  customKova.filterTools([
+                    { function: { name: CONNECTION_FLOWS[id]?.tool ?? "github_read" } },
+                  ]).length > 0),
+            );
             const googleContext =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -1916,14 +1980,18 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              googleConnectorIds.length > 0
                 ? ((await preflight.run(
                     "connector_tools",
-                    () => getGoogleToolContext(auth.userId),
+                    () =>
+                      getGoogleToolContext(auth.userId, {
+                        connectorIds: googleConnectorIds,
+                        selectionText: connectionIntent.selectionText,
+                      }),
                     { required: false },
                   )) ?? null)
                 : null;
-            const connectedContext =
+            let connectedContext =
               !scheduleRequest &&
               !explicitBrowser &&
               !selectedHostedTool &&
@@ -1932,41 +2000,55 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              otherConnectorIds.length > 0
                 ? ((await preflight.run(
                     "other_connector_tools",
-                    () => getConnectedToolContext(auth.userId),
+                    () => getConnectedToolContext(auth.userId, { connectorIds: otherConnectorIds }),
                     { required: false },
                   )) ?? null)
                 : null;
-            const connectionTools = [
-              ...(googleContext?.tools ?? []),
-              ...(connectedContext?.tools ?? []),
-            ];
-            const permittedTools = customKova
-              ? customKova.filterTools(connectionTools)
-              : connectionTools;
+            const scopedConnections = scopeChatConnectionTools(
+              connectionIntent,
+              googleContext && {
+                ...googleContext,
+                tools: customKova
+                  ? customKova.filterTools(googleContext.tools)
+                  : googleContext.tools,
+              },
+              connectedContext && {
+                ...connectedContext,
+                tools: customKova
+                  ? customKova.filterTools(connectedContext.tools)
+                  : connectedContext.tools,
+              },
+            );
+            if (scopedConnections.clarification) {
+              // A model cannot choose among the user's private accounts or
+              // repositories. Resolve ambiguity before any provider read or
+              // generation reservation, using only authorized account metadata.
+              return new Response(sseChunk(scopedConnections.clarification) + sseDone(), {
+                headers: {
+                  "Content-Type": "text/event-stream",
+                  "Cache-Control": "no-store",
+                  "X-Request-Id": requestId,
+                },
+              });
+            }
+            connectedContext = scopedConnections.connectedContext;
             const availableTools = scheduleRequest
               ? [chatScheduledTaskTool]
-              : connectorId
-                ? permittedTools.filter(({ function: { name } }) =>
-                    selectedConnectorIds.some(
-                      (id) =>
-                        READ_ONLY_PLUGIN_TOOLS[name] === id ||
-                        CONNECTION_FLOWS[id]?.tool === name ||
-                        (id === "hubspot" && CONNECTION_FLOWS["hubspot-contacts"].tool === name) ||
-                        (id === "notion" && CONNECTION_FLOWS["notion-private"].tool === name) ||
-                        (id === "ms-teams" && CONNECTION_FLOWS["ms-teams-messages"].tool === name),
-                    ),
-                  )
-                : permittedTools;
+              : scopedConnections.tools;
             const googleBinding = googleContext?.binding ?? undefined;
             let enableTools = availableTools.length > 0;
 
             const freeConnectorRequest = enableTools && callerTier === "free";
             let finalMessages = body.messages as unknown as ChatMsg[];
-            if (connectorId && !enableTools)
+            if (connectionIntent.connectorIds.length > 0 && !enableTools) {
               finalMessages = connectedToolsUnavailableMessages(finalMessages);
+              // This truthful availability notice is part of the real input,
+              // including when a paid effort reserves additional review calls.
+              body.messages = finalMessages;
+            }
             // A selected workflow resource may have influenced any earlier
             // assistant response (and therefore a durable conversation summary).
             // Tool planning gets a fresh, provenance-isolated transcript: only
@@ -2009,7 +2091,7 @@ export const Route = createFileRoute("/api/chat")({
                         buildCurrentDateInstruction(timezone, locale) +
                         modelIdentityInstructions,
                     },
-                    { role: "user", content: lastText },
+                    { role: "user", content: connectionIntent.selectionText },
                   ]
                 : freeConnectorRequest
                   ? [
@@ -2942,7 +3024,7 @@ export const Route = createFileRoute("/api/chat")({
                 workflowSkill ||
                 freeConnectorBudget ||
                 scheduleRequest ||
-                (connectorId && !enableTools)
+                (connectionIntent.connectorIds.length > 0 && !enableTools)
                   ? [...finalMessages, ...finalToolMessages]
                   : workingMessages,
               stream: true,

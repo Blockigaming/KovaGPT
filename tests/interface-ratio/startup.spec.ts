@@ -271,7 +271,6 @@ test("dark: recommendations and tools open from a clear phone chat", async ({ pa
   for (const [name, label] of [
     ["Choose project", "Choose project"],
     ["Files", "Choose files"],
-    ["Plugins", "Choose plugins"],
   ]) {
     const trigger = resources.getByRole("button", { name, exact: true });
     await trigger.click();
