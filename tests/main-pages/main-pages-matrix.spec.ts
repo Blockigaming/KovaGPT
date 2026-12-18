@@ -576,7 +576,27 @@ async function tabThrough(page: Page) {
         });
     } else if (focus.key === firstKey) break;
     if (visited.length > 3 && visited.slice(-3).every((key) => key === focus.key)) {
-      findings.push({ check: "keyboard", detail: `focus is stuck on "${focus.label}"` });
+      // Firefox can keep focus on the page's last control when Tab has
+      // nowhere left to go. That is the end of the page, not a trap.
+      const lastControl = await page.evaluate(() => {
+        const controls = [
+          ...document.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, textarea, summary, [tabindex]",
+          ),
+        ].filter((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            node.tabIndex >= 0 &&
+            !node.matches(":disabled") &&
+            box.width > 0 &&
+            box.height > 0 &&
+            !node.closest("[inert], [hidden]")
+          );
+        });
+        return controls.at(-1) === document.activeElement;
+      });
+      if (!lastControl)
+        findings.push({ check: "keyboard", detail: `focus is stuck on "${focus.label}"` });
       break;
     }
     visited.push(focus.key);
