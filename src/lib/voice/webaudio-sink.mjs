@@ -166,14 +166,14 @@ export function createWebAudioSegmentSink({
       context.decodeAudioData(copy, resolve, reject);
     });
 
-  const scheduleAudio = async (audio) => {
+  const scheduleAudio = async (audio, leadSeconds = 0.03) => {
     if (disposed || failed || signal.aborted) return;
     await resumeContext();
     if (disposed || failed || signal.aborted) return;
     const source = context.createBufferSource();
     source.buffer = audio;
     source.connect(output);
-    const startAt = Math.max(context.currentTime + 0.03, nextStart);
+    const startAt = Math.max(context.currentTime + leadSeconds, nextStart);
     let gapMs;
     if (openingEnd !== null && !leadTrim) {
       gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000)) + leadSilenceMs;
@@ -293,7 +293,9 @@ export function createWebAudioSegmentSink({
       await decoding;
       signal.throwIfAborted();
       if (disposed || failed) throw new Error("speech_playback_failed");
-      await scheduleAudio(trimmed);
+      // A complete, decoded opening needs no streaming runway. Start on the
+      // next render quantum and keep the continuation on the same timeline.
+      await scheduleAudio(trimmed, 0);
       openingEnd = nextStart;
       leadTrim = true;
       leadBuffered = new Uint8Array(0);

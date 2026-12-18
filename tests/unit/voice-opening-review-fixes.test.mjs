@@ -1393,7 +1393,8 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
   assert.equal(feedback.firstFeedback, 375);
   assert.equal(substantive.firstSubstantive, 375);
 
-  // The Web Audio sink reports that delay: 30 ms of scheduling lead plus output latency.
+  const starts = [];
+  // A streamed PCM block still gets 30 ms of scheduling lead plus output latency.
   const sinkModule = await import("../../src/lib/voice/webaudio-sink.mjs?pass17=1");
   class Ctx {
     state = "running";
@@ -1411,7 +1412,18 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
       return { connect() {}, disconnect() {}, getFloatTimeDomainData() {} };
     }
     createBufferSource() {
-      return { connect() {}, start() {}, stop() {} };
+      return {
+        connect() {},
+        start(at) {
+          starts.push(at);
+        },
+        stop() {},
+      };
+    }
+    decodeAudioData(_bytes, done) {
+      const clip = this.createBuffer(1, 24000, 24000);
+      clip.getChannelData(0).fill(0.5);
+      done(clip);
     }
   }
   globalThis.AudioContext = Ctx;
@@ -1428,6 +1440,21 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(delays.length, 1);
   assert.ok(Math.abs(delays[0] - 75) < 0.5, String(delays[0]));
+
+  // A complete opening starts immediately, still counting the output device.
+  const opening = sinkModule.createWebAudioSegmentSink({
+    signal: new AbortController().signal,
+    onPlaying: (delayMs) => delays.push(delayMs),
+    onEnded() {},
+    onError() {},
+  });
+  const bytes = new Uint8Array(32);
+  opening.prepareStarter(bytes);
+  await opening.writeStarter(bytes);
+  assert.deepEqual(starts, [5.03, 5]);
+  assert.equal(delays[1], 45);
+  opening.dispose();
+  sink.dispose();
 
   // The playback engine passes the sink's delay to the tracker.
   const playback = readFileSync(
