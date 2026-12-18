@@ -209,16 +209,16 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     else await app.fixture(page, base, false);
   }
   await page.addInitScript(
-    ({ mode, contrast, owner, state }) => {
+    ({ mode, contrast, owner }) => {
       localStorage.setItem("kova-theme-mode", mode);
+      // Only signed-in tests use the app's own high contrast (see the matrix below).
       if (contrast === "app-high") {
-        const key =
-          state === "signed-in" ? `nova-gpt-settings-v1:${owner}` : "nova-gpt-settings-v1:guest";
+        const key = `nova-gpt-settings-v1:${owner}`;
         const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
         localStorage.setItem(key, JSON.stringify({ ...saved, contrast: "high", mode }));
       }
     },
-    { mode, contrast, owner, state },
+    { mode, contrast, owner },
   );
 }
 
@@ -654,6 +654,9 @@ for (const surface of SURFACES) {
     if (live && state === "signed-in") continue;
     for (const theme of live ? LIVE_THEMES : THEMES) {
       for (const contrast of CONTRASTS) {
+        // Signed-out settings offer only the theme, so a visitor can't turn on
+        // the app's own high contrast. Their browser's contrast modes still run.
+        if (state === "signed-out" && contrast === "app-high") continue;
         test(`${surface.name} | ${state} | ${theme} | ${contrast}`, async ({ page }, info) => {
           const problems = watchProblems(page);
           await prepare(page, state, theme, contrast);
