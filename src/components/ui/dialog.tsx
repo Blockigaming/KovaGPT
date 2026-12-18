@@ -111,6 +111,9 @@ const DialogContent = React.forwardRef<
           {...props}
           onInteractOutside={(event) => {
             props.onInteractOutside?.(event);
+            // Closing a notice shown over the dialog keeps the dialog open.
+            if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
+              event.preventDefault();
             if (
               panel &&
               (sourcePreview ||

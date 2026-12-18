@@ -143,6 +143,116 @@ export const SURFACES: Surface[] = [
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     },
   },
+  {
+    name: "account menu",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Account menu")).click();
+      await expect(page.getByRole("menu").filter({ visible: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account help menu",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Account menu")).click();
+      await page.getByRole("menuitem", { name: "Help", exact: true }).click();
+      await expect(page.getByRole("menu").filter({ visible: true })).toHaveCount(2);
+    },
+  },
+  {
+    name: "sidebar more",
+    path: "/",
+    states: ["signed-in"],
+    open: openSidebarMore,
+  },
+  {
+    name: "chat search",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Search chats")).click();
+      await expect(page.getByRole("button", { name: "Close chat search" })).toBeVisible();
+    },
+  },
+  {
+    name: "chat options",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Options for Composer review chat")).click();
+      await expect(page.getByRole("menu").filter({ visible: true })).toBeVisible();
+    },
+  },
+  {
+    name: "rename chat",
+    path: "/",
+    states: ["signed-in"],
+    mocked: true,
+    open: async (page) => {
+      await (await sidebarControl(page, "Options for Composer review chat")).click();
+      await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Close rename chat" })).toBeVisible();
+    },
+  },
+  {
+    name: "share chat",
+    path: "/",
+    states: ["signed-in"],
+    mocked: true,
+    open: async (page) => {
+      await (await sidebarControl(page, "Options for Composer review chat")).click();
+      await page.getByRole("menuitem", { name: "Share", exact: true }).click();
+      await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
+    },
+  },
+  {
+    name: "response effort",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await page
+        .getByRole("button", { name: /^Choose response effort:/ })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
+    },
+  },
+  {
+    name: "customize sidebar",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      // The collapsed rail has its own button; the open sidebar keeps it under More.
+      const rail = page.getByRole("button", { name: "Customize sidebar", exact: true });
+      if (await rail.first().isVisible()) await rail.first().click();
+      else {
+        await openSidebarMore(page);
+        await page.locator(".kova-sidebar-more-disclosure").getByText("Customize sidebar").click();
+      }
+      await expect(page.getByRole("heading", { name: "Customize sidebar" })).toBeVisible();
+    },
+  },
+  {
+    name: "composer tools",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Attach", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Attach files and tools" })).toBeVisible();
+    },
+  },
+  {
+    name: "new project",
+    path: "/projects?new=1",
+    states: ["signed-in"],
+    open: async (page) => {
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
   { name: "library", path: "/library", states: ["signed-in", "signed-out"] },
   { name: "projects", path: "/projects", states: ["signed-in", "signed-out"] },
   { name: "project", path: `/projects/${reviewProjectId}`, states: ["signed-in"] },
@@ -431,6 +541,23 @@ const CONTRASTS: Contrast[] = live
   ? ["standard", "forced"]
   : ["standard", "app-high", "more", "forced"];
 const LIVE_THEMES: Theme[] = ["dark", "light"];
+
+// Phones keep the sidebar in a drawer, so open it when a sidebar control is
+// out of view, then hand back the visible control.
+async function sidebarControl(page: Page, name: string) {
+  const control = () =>
+    page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
+  if (!(await control().count())) await openNavigation(page);
+  await expect(control()).toBeVisible();
+  return control();
+}
+
+async function openSidebarMore(page: Page) {
+  const more = page.locator(".kova-sidebar-more-disclosure summary");
+  if (!(await more.isVisible())) await openNavigation(page);
+  await more.click();
+  await expect(page.locator(".kova-sidebar-more-disclosure")).toHaveAttribute("open", "");
+}
 
 async function openNavigation(page: Page) {
   for (const name of ["Open navigation", "Open menu", "Expand sidebar"]) {
@@ -734,6 +861,13 @@ async function inspect(
             (node.textContent ?? "").trim().length + 20
         )
           continue;
+        // A notice can show over an open dialog, which turns off pointer events
+        // on everything behind it; its own controls must still take a press.
+        if (
+          node.closest('[data-sonner-toast]:not([data-visible="false"])') &&
+          getComputedStyle(node).pointerEvents === "none"
+        )
+          add("target", `${describe(node)} cannot be pressed`);
         const box = hitArea(node);
         if (box.width + 0.5 < minimum && box.height + 0.5 < minimum)
           add(
@@ -969,6 +1103,9 @@ async function tabThrough(page: Page) {
           return parts.join(";");
         };
         const focused = look();
+        // Kept for the report: a missing ring is either a style that never
+        // draws or a browser that did not treat this focus as keyboard focus.
+        const focusVisible = node.matches(":focus-visible");
         document.getElementById("kova-main-pages-tab-start")?.focus({ preventScroll: true });
         const resting = look();
         node.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
@@ -985,6 +1122,7 @@ async function tabThrough(page: Page) {
           label,
           tag: node.tagName.toLowerCase(),
           ring,
+          focusVisible,
           inView: shown(),
           hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
           outsideDialog: inDialog && !node.closest("[role=dialog], [role=alertdialog]"),
@@ -1032,7 +1170,10 @@ async function tabThrough(page: Page) {
     if (!focus.inView)
       findings.push({ check: "keyboard", detail: `"${focus.label}" takes focus off screen` });
     if (!focus.ring)
-      findings.push({ check: "keyboard", detail: `"${focus.label}" has no visible focus ring` });
+      findings.push({
+        check: "keyboard",
+        detail: `"${focus.label}" has no visible focus ring${focus.focusVisible ? "" : " (not :focus-visible)"}`,
+      });
     if (focus.hiddenAncestor)
       findings.push({
         check: "keyboard",

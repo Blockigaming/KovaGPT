@@ -66,6 +66,12 @@ const SheetContent = React.forwardRef<
       ref={ref}
       className={cn(sheetVariants({ side }), className)}
       {...props}
+      onInteractOutside={(event) => {
+        props.onInteractOutside?.(event);
+        // Closing a notice shown over the sheet keeps the sheet open.
+        if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
+          event.preventDefault();
+      }}
     >
       <SheetPrimitive.Close className="absolute right-3 top-[max(.75rem,var(--safe-top))] flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ring-offset-background cursor-pointer transition hover:bg-accent hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-5 w-5" />

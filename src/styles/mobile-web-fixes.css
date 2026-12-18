@@ -428,6 +428,13 @@
   }
 }
 
+/* An open dialog turns off taps and clicks on the page behind it, and a notice
+   shown over the dialog took that on too, so its close button could not be
+   pressed. Keep each notice's own controls usable. */
+[data-sonner-toast]:not([data-visible="false"]) :is(a, button, [role="button"]) {
+  pointer-events: auto;
+}
+
 /* Sonner's close button is a 20px circle, under the 24px a pointer needs. Make it
    24px everywhere, and give touch screens a 44px hit area around it. Centered
    notices sit below the mobile header so this target does not cover its controls. */
