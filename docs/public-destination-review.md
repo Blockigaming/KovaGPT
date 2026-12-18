@@ -205,9 +205,18 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 035 — KovaGPT on mobile
 
-- [ ] `/features/mobile` — review Chat, Files and Voice examples.
+- [ ] `/features/mobile` — design approved by owner.
 - [ ] View downloads → `/download`
 - [ ] Get help → `/help`
 - [ ] Sign-in help → `/help/login`
 - [ ] File help → `/help/files`
+- [ ] Contact support → `/contact-support`
+
+### Page 036 — GitHub connection
+
+- [ ] `/connections/github` — review Repository, Issues and Pull requests examples.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
 - [ ] Contact support → `/contact-support`

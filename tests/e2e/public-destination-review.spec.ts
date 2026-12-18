@@ -2447,6 +2447,153 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ] as const) {
+    test(`Page 036 GitHub actual browser evidence ${theme} ${width}`, async ({ browser }) => {
+      test.setTimeout(600_000);
+      const folder = `${root}/page-036/${theme}-${width}`;
+      await mkdir(folder, { recursive: true });
+      const { context, page } = await openPage(browser, theme, width, height);
+      const states: Awaited<ReturnType<typeof inventory>>[] = [];
+      const interactions: Awaited<ReturnType<typeof reviewControls>> = [];
+      let status = "incomplete";
+      try {
+        await page.goto("/connections/github");
+        await settle(page);
+        const main = page.locator("main.github-connection-showcase");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText("GitHub connection");
+        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width + 1,
+        );
+        const options = main.getByRole("group", { name: "GitHub activity" });
+        await expect(options.getByRole("button")).toHaveCount(3);
+        await capture(page, folder, "default-full", true);
+        states.push(await inventory(page, "default"));
+        interactions.push(...(await reviewControls(page, folder, "default", width)));
+        for (const label of ["Repository", "Issues", "Pull requests"]) {
+          const option = options.getByRole("button", { name: label, exact: true });
+          if (width < 1024) await option.tap();
+          else await option.click();
+          await expect(option).toHaveAttribute("aria-pressed", "true");
+          await expect(options.locator('[aria-pressed="true"]')).toHaveCount(1);
+          await expect(main.locator(".github-connection-state")).toHaveText(label);
+          await expect(main.locator(".github-connection-answer")).not.toBeEmpty();
+          const state = `example-${label.toLowerCase().replaceAll(" ", "-")}`;
+          await capture(page, folder, state, true);
+          await main
+            .locator(".github-connection-example")
+            .screenshot({ path: `${folder}/${state}-detail.png` });
+          states.push(await inventory(page, state));
+        }
+        const summaries = main.locator(".github-connection-faq details > summary");
+        await expect(summaries).toHaveCount(4);
+        for (let index = 0; index < (await summaries.count()); index++) {
+          const summary = summaries.nth(index);
+          await summary.click();
+          await expect(summary).toHaveCSS("box-shadow", "none");
+          await expect(summary.locator("..")).toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-open`, true);
+          states.push(await inventory(page, `faq-${index + 1}-open`));
+          await summary.press("Tab");
+          await page.keyboard.press("Shift+Tab");
+          await expect(summary).toBeFocused();
+          await expect(summary).toHaveCSS("outline-width", "1px");
+          await expect(summary).toHaveCSS("outline-offset", "-1px");
+          const foreground = await summary.evaluate((element) => getComputedStyle(element).color);
+          await expect(summary).toHaveCSS("outline-color", foreground);
+          await expect(summary).toHaveCSS("box-shadow", "none");
+          await summary.press("Enter");
+          await expect(summary.locator("..")).not.toHaveAttribute("open", "");
+          await capture(page, folder, `faq-${index + 1}-closed`, true);
+        }
+        const menu = page.getByRole("button", { name: "Open navigation" });
+        if (await menu.isVisible()) {
+          await menu.click();
+          await expect(
+            page.getByRole("navigation", { name: "Mobile public navigation" }),
+          ).toBeVisible();
+          await capture(page, folder, "mobile-navigation-open", true);
+          states.push(await inventory(page, "mobile-navigation-open"));
+          interactions.push(
+            ...(await reviewControls(page, folder, "mobile-navigation-open", width)),
+          );
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeVisible();
+          await capture(page, folder, "mobile-navigation-closed", true);
+        }
+        const toggles = page.locator(".kova-footer-group-toggle");
+        for (let index = 0; index < (await toggles.count()); index++) {
+          const toggle = toggles.nth(index);
+          if (!(await toggle.isVisible())) continue;
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          const state = `footer-group-${index + 1}-open`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+          interactions.push(...(await reviewControls(page, folder, state, width)));
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await capture(page, folder, `footer-group-${index + 1}-closed`, true);
+        }
+        const mainLinks = main.locator("a[href]");
+        const destinations = await mainLinks.evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href") ?? ""),
+        );
+        expect(destinations).toEqual([
+          "/apps",
+          "/help/connections",
+          "/help/login",
+          "/features/security",
+          "/contact-support",
+        ]);
+        for (const [index, requested] of destinations.entries()) {
+          await page.goto("/connections/github");
+          await settle(page);
+          await mainLinks.nth(index).click();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
+          await settle(page);
+          if (requested === "/apps") {
+            await expect(page.locator("[data-kova-account-entry]")).toBeVisible();
+          } else {
+            await expect(page.locator("main h1").first()).toBeVisible();
+          }
+          const state = `handoff-${index + 1}-not-approved`;
+          await capture(page, folder, state, true);
+          states.push(await inventory(page, state));
+        }
+        status = "passed";
+      } finally {
+        await writeFile(
+          `${folder}/manifest.json`,
+          JSON.stringify(
+            {
+              sourceCommit: process.env.KOVA_BUILD_SHA ?? null,
+              sourceRoute: "/connections/github",
+              viewport: { width, height },
+              theme,
+              evidence: "built-browser",
+              designApproval: "pending",
+              githubOperation: "illustrative state only; no account settings changed",
+              destinationApprovals: "independent-and-pending",
+              status,
+              states,
+              interactions,
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+        await context.close();
+      }
+    });
+  }
+}
+
 const typographyRoutes = [
   ...batchOne,
   "/gpts",
@@ -2459,6 +2606,7 @@ const typographyRoutes = [
   "/features/personalization",
   "/features/security",
   "/features/mobile",
+  "/connections/github",
 ];
 
 for (const route of typographyRoutes) {

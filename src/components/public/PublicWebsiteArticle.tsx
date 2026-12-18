@@ -1,3 +1,4 @@
+import { GitHubShowcase } from "./GitHubShowcase";
 import { MobileShowcase } from "./MobileShowcase";
 import { SecurityShowcase } from "./SecurityShowcase";
 import "./public-website.css";
@@ -22,6 +23,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/github") return <GitHubShowcase />;
   if (item.path === "/features/mobile") return <MobileShowcase />;
   if (item.path === "/features/security") return <SecurityShowcase />;
   if (item.path === "/features/chat") return <ChatShowcase item={item} />;
