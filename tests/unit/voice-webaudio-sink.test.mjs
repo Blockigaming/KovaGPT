@@ -458,3 +458,31 @@ test("pass 24: a prepared opening that cannot be decoded still fails when starte
   await settle();
   await assert.rejects(sink.writeStarter(bytes));
 });
+
+for (const order of ["wait ends first", "answer queued first", "interrupted"]) {
+  test("waiting clip reports the first scheduled reply exactly once: " + order, async () => {
+    const { createWebAudioSegmentSink } = await load();
+    const { sources } = installAudio();
+    const { options } = events();
+    const sink = createWebAudioSegmentSink(options);
+    const heard = [];
+    await sink.write(new Uint8Array(100));
+    await sink.segmentEnd();
+    sink.afterAcknowledgment((ms) => heard.push(ms));
+    await settle();
+    if (order === "wait ends first") sources[0].onended();
+    assert.deepEqual(heard, []);
+    await sink.writePcm(new Uint8Array(9600));
+    await sink.end();
+    if (order !== "wait ends first") {
+      assert.deepEqual(heard, []);
+      const finishWait = sources[0].onended;
+      if (order === "interrupted") sink.dispose();
+      finishWait();
+    }
+    for (const source of sources.slice(1)) source.onended?.();
+    assert.equal(heard.length, order === "interrupted" ? 0 : 1);
+    if (heard.length) assert.ok(Number.isFinite(heard[0]));
+    sink.dispose();
+  });
+}

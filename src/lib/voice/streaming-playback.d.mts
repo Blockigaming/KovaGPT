@@ -11,6 +11,7 @@ export function createStreamingVoicePlayback(options: {
     onError: () => void;
     onJoin?: (gapMs: number, delayMs?: number) => void;
   }) => {
+    afterAcknowledgment?(notify: (delayMs: number) => void): void;
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;
     prepareStarter?(bytes: Uint8Array): void;

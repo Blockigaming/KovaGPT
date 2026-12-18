@@ -69,6 +69,15 @@ export function createWebAudioSegmentSink({
   let decoding = Promise.resolve();
   let nextStart = 0;
   let firstStart = null;
+  // The wait clip and reply share a clock. The reply must be scheduled AND
+  // the waiting source must have finished, in either order, before reporting it.
+  let afterWait = null;
+  const reportReply = () => {
+    if (!afterWait || afterWait.start === null || sources.has(afterWait.wait)) return;
+    const { start, notify } = afterWait;
+    afterWait = null;
+    if (!disposed && !failed && !signal.aborted) notify(audibleDelayMs(start));
+  };
   let pending = 0;
   let endRequested = false;
   let disposed = false;
@@ -177,9 +186,14 @@ export function createWebAudioSegmentSink({
     source.onended = () => {
       sources.delete(source);
       pending--;
+      reportReply();
       finishIfDone();
     };
     source.start(startAt);
+    if (afterWait && afterWait.start === null) {
+      afterWait.start = startAt;
+      reportReply();
+    }
     if (gapMs !== undefined) onJoin?.(gapMs, audibleDelayMs(startAt));
     if (!started) {
       started = true;
@@ -295,6 +309,13 @@ export function createWebAudioSegmentSink({
       signal.throwIfAborted();
       if (disposed || failed) throw new Error("speech_playback_failed");
       await scheduleAudio(joined);
+    },
+    afterAcknowledgment(notify) {
+      // Insert the boundary behind the MP3 decode, ahead of all answer blocks.
+      decoding = decoding.then(() => {
+        if (!disposed && !failed && !signal.aborted)
+          afterWait = { wait: [...sources].at(-1), start: null, notify };
+      });
     },
     async write(bytes) {
       signal.throwIfAborted();

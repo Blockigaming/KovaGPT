@@ -19,7 +19,7 @@ import {
   summarizeLatency,
 } from "../../src/lib/voice/voice-latency.mjs";
 
-function harness({ clips = true, fetchImpl } = {}) {
+function harness({ clips = true, fetchImpl, afterAcknowledgment } = {}) {
   let clock = 0;
   const timers = [];
   const writes = [];
@@ -52,6 +52,7 @@ function harness({ clips = true, fetchImpl } = {}) {
     createSink: (events) => {
       Object.assign(sinkEvents, events);
       return {
+        afterAcknowledgment,
         async write(bytes) {
           writes.push(bytes.byteLength);
         },
@@ -1212,4 +1213,31 @@ test("pass 22: a planned opening that is still loading delays the first sentence
   );
   assert.equal(starterLookups, 0, "the same recording is not looked up a second time");
   playback.stop();
+});
+
+test("the scheduled answer after a wait survives natural completion before the duration estimate", async () => {
+  let notify;
+  const h = harness({
+    afterAcknowledgment: (callback) => {
+      notify = callback;
+    },
+  });
+  h.playback.begin();
+  h.playback.delay("search");
+  await h.advance(1200);
+  h.sinkEvents.onPlaying();
+  h.playback.segment(seg(0));
+  await h.flush();
+  await h.advance(400);
+  assert.ok(!h.tracker.records().some((r) => "firstSubstantive" in r));
+  notify(30);
+  h.sinkEvents.onEnded();
+  await h.advance(2000);
+  assert.deepEqual(
+    h.tracker
+      .records()
+      .filter((r) => "firstSubstantive" in r)
+      .map((r) => r.firstSubstantive),
+    [1630],
+  );
 });

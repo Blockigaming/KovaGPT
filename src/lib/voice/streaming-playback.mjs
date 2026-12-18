@@ -146,6 +146,9 @@ export function createStreamingVoicePlayback({
     if (substantiveMarked) return;
     substantiveMarked = true;
     if (ackAudibleAt !== null) {
+      // Web Audio reports the actual source boundary. Only older sinks need
+      // the file-duration estimate, which can outlive a completed turn.
+      if (sink?.afterAcknowledgment) return;
       const wait = Math.max(0, ackAudibleAt + ackDurationMs - now());
       const epoch = controller;
       setTimer(() => {
@@ -573,7 +576,12 @@ export function createStreamingVoicePlayback({
     writeChain = writeChain.then(async () => {
       if (!live || controller !== epoch) return;
       await target.write(clip.bytes);
-      if (live && controller === epoch) await target.segmentEnd?.();
+      if (!live || controller !== epoch) return;
+      await target.segmentEnd?.();
+      if (!live || controller !== epoch) return;
+      target.afterAcknowledgment?.((delayMs) => {
+        if (live && controller === epoch) tracker?.audible({ substantive: true, delayMs });
+      });
     });
     await writeChain.catch(() => undefined);
   };
