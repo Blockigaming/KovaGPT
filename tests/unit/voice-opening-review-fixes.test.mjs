@@ -1453,6 +1453,19 @@ test("pass 17: latency counts the moment sound leaves the speaker, not when it w
   await opening.writeStarter(bytes);
   assert.deepEqual(starts, [5.03, 5]);
   assert.equal(delays[1], 45);
+
+  // A 120 ms first delivery can play now. The next 80 ms must join exactly.
+  const buffered = sinkModule.createWebAudioSegmentSink({
+    signal: new AbortController().signal,
+    onPlaying: (delayMs) => delays.push(delayMs),
+    onEnded() {},
+    onError() {},
+  });
+  await buffered.writePcm(new Uint8Array(9600));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(starts.slice(2), [5, 5.12]);
+  assert.equal(delays[2], 45);
+  buffered.dispose();
   opening.dispose();
   sink.dispose();
 

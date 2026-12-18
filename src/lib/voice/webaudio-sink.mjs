@@ -203,21 +203,22 @@ export function createWebAudioSegmentSink({
     }
   };
 
-  const enqueue = (makeAudio) => {
+  const enqueue = (makeAudio, leadSeconds) => {
     decoding = decoding
       .then(async () => {
-        if (!disposed && !failed && !signal.aborted) await scheduleAudio(await makeAudio());
+        if (!disposed && !failed && !signal.aborted)
+          await scheduleAudio(await makeAudio(), leadSeconds);
       })
       .catch(fail);
   };
-  const enqueuePcm = (bytes) => {
+  const enqueuePcm = (bytes, leadSeconds) => {
     enqueue(() => {
       const audio = context.createBuffer(1, bytes.byteLength / 2, PCM_RATE);
       const samples = audio.getChannelData(0);
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
       return audio;
-    });
+    }, leadSeconds);
   };
 
   const pcmLoud = (bytes, offset) =>
@@ -333,6 +334,14 @@ export function createWebAudioSegmentSink({
       joined.set(pcmTail);
       joined.set(bytes, pcmTail.byteLength);
       let offset = 0;
+      // If the first delivery already includes the next full block, queue
+      // both together immediately. Never wait for more bytes to qualify.
+      const bufferedStart = PCM_FIRST_BLOCK_BYTES + PCM_BLOCK_BYTES;
+      if (!queuedPcm && !started && joined.byteLength >= bufferedStart) {
+        enqueuePcm(joined.slice(0, bufferedStart), 0);
+        queuedPcm = true;
+        offset = bufferedStart;
+      }
       while (joined.byteLength - offset >= (queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES)) {
         const size = queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES;
         enqueuePcm(joined.slice(offset, offset + size));
