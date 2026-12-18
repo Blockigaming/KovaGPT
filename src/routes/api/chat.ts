@@ -69,7 +69,10 @@ import {
   imageSheetKind,
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
-import { chatImageRevisionPrompt, resolveChatImageSize } from "@/lib/multimodal/image-size-policy.mjs";
+import {
+  chatImageRevisionPrompt,
+  resolveChatImageSize,
+} from "@/lib/multimodal/image-size-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
 import {
   chatBrowserDestination,
