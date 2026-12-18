@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  chatImageRevisionPrompt,
   compactGeneratedImageForChatHistory,
   requestedChatImageRatio,
   resolveChatImageSize,
@@ -40,4 +41,23 @@ test("image follow-up history keeps the generated-image marker without replaying
       ],
     }),
   );
+});
+
+test("repeated ratio changes retain the original scene and earlier revisions", () => {
+  const image = { role: "assistant", content: "![generated image](generated-image)" };
+  const messages = [
+    { role: "user", content: "Create an owl over a snowy forest." },
+    image,
+    { role: "user", content: "Make it 16:9 with a red moon." },
+    image,
+    { role: "user", content: "Could you make it 9:16?" },
+  ];
+  assert.equal(
+    chatImageRevisionPrompt(messages, 4, messages[4].content),
+    "Create an owl over a snowy forest.\n\nRevision: Make it 16:9 with a red moon.\n\nLatest revision: Could you make it 9:16?",
+  );
+  assert.equal(resolveChatImageSize(messages[4].content, "1:1", capableModel), "864x1536");
+  assert.equal(chatImageRevisionPrompt(messages, 0, "Make it 3:2"), null);
+  messages[3] = { role: "assistant", content: "Here is a written answer." };
+  assert.equal(chatImageRevisionPrompt(messages, 4, messages[4].content), null);
 });

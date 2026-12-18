@@ -69,10 +69,7 @@ import {
   imageSheetKind,
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
-import {
-  requestedChatImageRatio,
-  resolveChatImageSize,
-} from "@/lib/multimodal/image-size-policy.mjs";
+import { chatImageRevisionPrompt, resolveChatImageSize } from "@/lib/multimodal/image-size-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
 import {
   chatBrowserDestination,
@@ -422,11 +419,6 @@ function parseToolHopResponse(
     finishReason,
   };
 }
-
-const IMAGE_RATIO_FOLLOW_UP =
-  /^(?:please\s+)?(?:make|change|resize|regenerate|redo|recreate|switch|set|use)\b/iu;
-const GENERATED_CHAT_IMAGE =
-  /^!\[(?:generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(/u;
 
 async function handleImageRequest(
   prompt: string,
@@ -876,17 +868,7 @@ export const Route = createFileRoute("/api/chat")({
             const explicitBrowser =
               !scheduleRequest && !clientTool && requestsChatBrowser(lastText);
             const lastUserIndex = lastUser ? messages.lastIndexOf(lastUser) : -1;
-            const previousReply = messages[lastUserIndex - 1];
-            const previousPrompt = messages[lastUserIndex - 2];
-            const replyText = previousReply?.role === "assistant" ? previousReply.content : "";
-            const followsImage = GENERATED_CHAT_IMAGE.test(replyText);
-            const imageRatioFollowUp =
-              followsImage &&
-              previousPrompt?.role === "user" &&
-              requestedChatImageRatio(lastText) &&
-              IMAGE_RATIO_FOLLOW_UP.test(lastText)
-                ? previousPrompt.content
-                : null;
+            const imageRatioFollowUp = chatImageRevisionPrompt(messages, lastUserIndex, lastText);
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
@@ -1095,9 +1077,7 @@ export const Route = createFileRoute("/api/chat")({
               // Image generation has no system-message channel, so append the same resolved,
               // integrity-checked workflow block used by text chat. Bound the combined prompt
               // before feature/quota work so an oversized valid package cannot consume quota.
-              const prompt = imageRatioFollowUp
-                ? `${imageRatioFollowUp}\n\nRevision: ${lastText}`
-                : lastText;
+              const prompt = imageRatioFollowUp ?? lastText;
               const sheet = imageSheetKind(prompt);
               const size = sheet
                 ? "1024x1024"
