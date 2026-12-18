@@ -2112,11 +2112,21 @@ for (const theme of ["light", "dark"] as const) {
           await page.goto("/features/personalization");
           await settle(page);
           await mainLinks.nth(index).click();
-          await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
-          await settle(page);
-          if (requiresAppAccount(requested)) {
+          if (requested === "/settings/general") {
+            // The existing Settings alias redirects to the app root with a section parameter.
+            // The guest account gate owns the route until sign-in; it must not expose Settings.
+            await expect
+              .poll(() => {
+                const url = new URL(page.url());
+                return { pathname: url.pathname, section: url.searchParams.get("settings") };
+              })
+              .toEqual({ pathname: "/", section: "general" });
+            await settle(page);
             await expect(page.locator("[data-kova-account-entry]")).toBeVisible();
+            await expect(page.locator('[data-settings-open="true"]')).toHaveCount(0);
           } else {
+            await expect.poll(() => new URL(page.url()).pathname).toBe(requested);
+            await settle(page);
             await expect(page.locator("main#main-content h1")).toBeVisible();
           }
           const state = `handoff-${index + 1}-not-approved`;
