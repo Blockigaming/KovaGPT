@@ -197,9 +197,6 @@ function systemScheme(theme: Theme) {
 
 async function prepare(page: Page, state: State, theme: Theme, contrast: Contrast) {
   const mode = theme.startsWith("system") ? "system" : theme;
-  // Firefox drops media settings made before a page's first navigation (a
-  // test run on Dec 18 showed it), so open a small file from the site first.
-  await page.goto("/robots.txt");
   await page.emulateMedia({
     colorScheme: systemScheme(theme),
     reducedMotion: "reduce",

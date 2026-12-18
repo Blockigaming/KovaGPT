@@ -38,6 +38,10 @@ const screens: Screen[] = [
   })),
 ];
 
+// Test titles are "page | state | theme | contrast"; this matches the themes
+// whose system color scheme is dark.
+const DARK_THEME_TEST = /\| (?:dark|system-dark) \|/;
+
 const engines = (["chromium", "firefox", "webkit"] as const).filter(
   (name) => !engine || name === engine,
 );
@@ -77,21 +81,37 @@ export default defineConfig({
           reuseExistingServer: false,
         },
   projects: engines.flatMap((browserName) =>
-    screens.map(
-      (screen) =>
-        ({
-          name: `${browserName}-${screen.name}`,
-          use: {
-            browserName,
-            viewport: { width: screen.width, height: screen.height },
-            screen: { width: screen.width, height: screen.height },
-            deviceScaleFactor: screen.zoom ?? 1,
-            hasTouch: screen.touch,
-            // Firefox has no mobile emulation; it still gets touch and the size.
-            isMobile: screen.touch && browserName !== "firefox" && screen.width < 1024,
-          },
-          metadata: { screen: screen.name, zoom: screen.zoom ?? 1, touch: screen.touch },
-        }) satisfies PlaywrightTestProject,
+    screens.flatMap((screen) =>
+      // Firefox drops an emulated color scheme each time a page loads, so its
+      // dark-theme tests run in a Firefox whose own system setting is dark.
+      (browserName === "firefox" ? [false, true] : [null]).map(
+        (darkSystem) =>
+          ({
+            name: `${browserName}-${screen.name}${darkSystem ? "-dark-system" : ""}`,
+            ...(darkSystem === null
+              ? {}
+              : darkSystem
+                ? { grep: DARK_THEME_TEST }
+                : { grepInvert: DARK_THEME_TEST }),
+            use: {
+              browserName,
+              viewport: { width: screen.width, height: screen.height },
+              screen: { width: screen.width, height: screen.height },
+              deviceScaleFactor: screen.zoom ?? 1,
+              hasTouch: screen.touch,
+              // Firefox has no mobile emulation; it still gets touch and the size.
+              isMobile: screen.touch && browserName !== "firefox" && screen.width < 1024,
+              ...(darkSystem === null
+                ? {}
+                : {
+                    launchOptions: {
+                      firefoxUserPrefs: { "ui.systemUsesDarkTheme": darkSystem ? 1 : 0 },
+                    },
+                  }),
+            },
+            metadata: { screen: screen.name, zoom: screen.zoom ?? 1, touch: screen.touch },
+          }) satisfies PlaywrightTestProject,
+      ),
     ),
   ),
 });
