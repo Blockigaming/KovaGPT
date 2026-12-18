@@ -472,6 +472,8 @@ function LibraryPage() {
   useEffect(() => {
     const requests = pageRequests.current;
     return () => {
+      // Invalidate the load before aborting so its rejection cannot toast on the next route.
+      loadGenerationRef.current += 1;
       lifecycleGenerationRef.current += 1;
       versionReturnFocusRef.current = null;
       bulkDeleteRef.current = null;
