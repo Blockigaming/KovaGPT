@@ -1241,3 +1241,41 @@ test("the scheduled answer after a wait survives natural completion before the d
     [1630],
   );
 });
+
+test("a matching prefix cannot bypass a decision to skip a recorded starter", async () => {
+  const requests = [];
+  let lookups = 0;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: async () => {
+        lookups++;
+        return null;
+      },
+    },
+    createSink: () => ({
+      async write() {},
+      async writeJoined() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new Uint8Array([1]), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  const text = "In short, the sky scatters more blue light.";
+  for (const kind of ["direct", "starter", "wait", "search"]) {
+    playback.begin();
+    playback.plan({ kind });
+    playback.segment(seg(0, text));
+    playback.finish();
+    assert.equal(await playback.waitForFirstAudio(), true);
+    assert.equal(lookups, 0);
+    assert.equal(requests.at(-1).headers["X-Kova-Voice-Starter"], undefined);
+    assert.equal(JSON.parse(requests.at(-1).body).text, text);
+    playback.stop();
+  }
+});

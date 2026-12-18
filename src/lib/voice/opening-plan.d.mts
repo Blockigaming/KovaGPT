@@ -12,7 +12,7 @@ export function pickFresh<T extends { id: string }>(
   recent?: readonly string[],
   random?: () => number,
 ): T | null;
-export function openingFromId(value: unknown): VoiceOpeningEntry | null;
+export function openingFromId(value: unknown, transcript?: string): VoiceOpeningEntry | null;
 export function openingInstruction(entry: VoiceOpeningEntry): string;
 export function continueOpening(
   entry: VoiceOpeningEntry,

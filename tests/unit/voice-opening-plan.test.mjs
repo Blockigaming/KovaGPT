@@ -153,3 +153,20 @@ test("the learner starts openings early only where the server honored one and re
   again.remember("jessica", "starter-01");
   assert.deepEqual(createOpeningLearner({ storage }).recent("jessica"), ["starter-01"]);
 });
+
+test("strict formats and sensitive disclosures skip stock openings on both sides", () => {
+  for (const question of [
+    "What is the capital of France? Just the answer.",
+    "Explain photosynthesis in exactly two words.",
+    "What is gravity? No intro.",
+    "Why did my dad die?",
+    "Why is my chest hurting?",
+    "What should I do if I smell gas?",
+    "Why am I so sad?",
+  ]) {
+    assert.deepEqual(planVoiceOpening(question), { kind: "direct", starters: [] }, question);
+    assert.equal(openingFromId("starter-01", question), null);
+  }
+  assert.equal(openingFromId("starter-18", "Why is the sky blue?"), byId("starter-18"));
+  assert.equal(openingFromId("starter-18", "Who wrote Hamlet?"), null);
+});

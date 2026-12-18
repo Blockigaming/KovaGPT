@@ -1368,7 +1368,7 @@ export const Route = createFileRoute("/api/chat")({
                 provider: isKovaHostedModelId(model) ? "openai" : getAiProviderConfig().provider,
                 modelId: freeChatModel?.foundation ?? (HOSTED_MODEL_MAP[model] || model),
               })
-                ? openingFromId(request.headers.get("x-kova-voice-opening"))
+                ? openingFromId(request.headers.get("x-kova-voice-opening"), lastText)
                 : null;
             let browserUrl: URL | undefined;
             if (explicitBrowser) {

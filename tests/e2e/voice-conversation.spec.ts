@@ -652,6 +652,8 @@ for (const theme of ["light", "dark"] as const) {
 
       voice.reply({ text: "It's 3:15 in the afternoon." });
       await voice.say("What time is it?");
+      // Let playback finish and listening resume before DOM queries force layout.
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
       await expect.poll(() => voice.chats.length).toBe(1);
       expect(voice.chats[0].text).toContain("What time is it?");
       expect(voice.chats[0].opening).toBeNull();
@@ -672,8 +674,6 @@ for (const theme of ["light", "dark"] as const) {
       expect(first.headers["x-kova-owner"]).toBe(owner);
       expect(first.headers["x-kova-voice-starter"]).toBeUndefined();
 
-      // When the reply finishes, Voice listens for the next turn by itself.
-      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
       await expect(voice.status).toHaveText("Listening…");
       const direct = (await voice.latency()).filter((record) => record.kind === "direct");
       const firstSound = direct.find((record) => "firstSubstantive" in record);
@@ -720,6 +720,8 @@ for (const theme of ["light", "dark"] as const) {
 
       voice.reply({ text: "Sunlight scatters off the air, and blue light scatters most." });
       await voice.say("Why is the sky blue?");
+      // Let playback finish and listening resume before DOM queries force layout.
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
       await expect.poll(() => voice.chats.length).toBe(1);
       const opening = voice.chats[0].opening;
       expect(why).toContain(opening);
@@ -733,7 +735,6 @@ for (const theme of ["light", "dark"] as const) {
       expect(voice.speech[0].headers["x-kova-voice-starter"]).toBe(
         `${opening}:${STARTER_MODEL}:${FINGERPRINT}`,
       );
-      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
 
       // The next explanation uses a different opening.
       voice.reply({ text: "It is mostly a sign that they feel safe and relaxed." });

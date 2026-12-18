@@ -116,6 +116,7 @@ export function createStreamingVoicePlayback({
   // committed, committedAt }. It plays as soon as it is safe, and the first
   // segment's remainder streams straight after it.
   let opening = null;
+  let planned = false;
   // A recorded opening failed to play this turn; do not try one again.
   let starterFailed = false;
 
@@ -450,7 +451,10 @@ export function createStreamingVoicePlayback({
             clearTimer(timerId);
           }
         }
+        // Only legacy callers without a plan may infer a recording from text.
+        // Never reselect a clip excluded for fit, freshness or a voice mismatch.
         const candidate =
+          !planned &&
           !item.starter &&
           !item.starterTried &&
           !opening &&
@@ -604,6 +608,7 @@ export function createStreamingVoicePlayback({
     segments = [];
     queue = [];
     opening = null;
+    planned = false;
     if (was) tracker?.interruptSilenced();
     const resolve = drainAck;
     drainAck = null;
@@ -687,6 +692,7 @@ export function createStreamingVoicePlayback({
      */
     plan({ kind, opening: chosen } = {}) {
       if (!live) return;
+      planned = true;
       tracker?.label?.(kind);
       if (kind === "direct") policy.suppress();
       else if (kind === "search") policy.reason("search");

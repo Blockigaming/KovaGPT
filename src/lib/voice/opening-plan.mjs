@@ -62,6 +62,13 @@ const SMALL_TALK =
 const LONG_TASK =
   /^(?:(?:can|could|would) you\s+|please\s+)?(?:write|draft|rewrite|summari[sz]e|translate|edit|proofread|format|brainstorm|compose|roleplay|imagine|pretend|create|draw|generate|code|implement|debug|make|plan|list)\b/iu;
 
+// An introduction would break the requested format. Sensitive disclosures
+// also need an answer written for the situation, without a stock transition.
+const PLAIN_ANSWER =
+  /\b(?:(?:no |without (?:an? )?|skip (?:the )?)(?:intro(?:duction)?|preamble|filler|explanation)|just (?:give me |say )?(?:the )?(?:answer|number|name|yes or no)|(?:answer|number|yes or no) only|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[ -]words?|verbatim)\b/iu;
+const SENSITIVE =
+  /\b(?:suicid(?:e|al)|self[ -]?harm|kill myself|hurt myself|can't breathe|cannot breathe|chest pain|chest (?:is )?hurt(?:s|ing)?|bleeding|overdos(?:e|ed|ing)|smell gas|passed away|died|dying|grieving|(?:my|our) (?:\w+ ){1,3}die|(?:i'm|i am|am i|i feel|do i feel) (?:so |very )?(?:sad|depressed|scared|terrified))\b/iu;
+
 function normalize(text) {
   return String(text ?? "")
     .replace(/[’‘]/gu, "'")
@@ -134,7 +141,7 @@ function shape(q) {
  */
 export function planVoiceOpening(text, { webSearch } = {}) {
   const q = normalize(text);
-  if (!q) return { kind: "direct", starters: [] };
+  if (!q || PLAIN_ANSWER.test(q) || SENSITIVE.test(q)) return { kind: "direct", starters: [] };
   // The user's own clock is answered by the server with no search at all.
   if (classifyClockQuestion(q)) return { kind: "direct", starters: [] };
   // Anything the server will research is never "direct", which would silence
@@ -178,9 +185,13 @@ export function pickFresh(candidates, recent = [], random = Math.random) {
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }
 
-/** Server: a valid opening id from the request header, else null. */
-export function openingFromId(value) {
-  return typeof value === "string" && BY_ID.has(value) ? BY_ID.get(value) : null;
+/** Accept only a known opening that fits the submitted transcript. */
+export function openingFromId(value, transcript) {
+  const entry = typeof value === "string" ? BY_ID.get(value) : null;
+  if (!entry) return null;
+  if (transcript !== undefined && !planVoiceOpening(transcript).starters.includes(entry))
+    return null;
+  return entry;
 }
 
 /** Server: the model continues an opening that is already being spoken. */
