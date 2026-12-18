@@ -128,6 +128,13 @@
   text-decoration: underline;
   min-height: 44px;
 }
+.kova-citation-group {
+  white-space: nowrap;
+}
+/* Long link text may still wrap inside itself; only the joins to the punctuation hold. */
+.kova-citation-group > * {
+  white-space: normal;
+}
 .kova-citation-link {
   color: var(--primary);
   text-decoration: underline;

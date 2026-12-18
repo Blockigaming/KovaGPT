@@ -441,6 +441,49 @@ function markLinkedImages() {
   };
 }
 
+/**
+ * A citation renders as a button, and a button is an inline box the browser may wrap
+ * before or after. Keep an opening bracket and closing punctuation on the citation's line.
+ */
+function keepCitationPunctuation() {
+  const OPEN = /[([{\u201C"']$/u;
+  const CLOSE = /^[)\]}\u201D"'.,;:!?]/u;
+  return (tree: Root) => {
+    const visit = (node: Root | Element) => {
+      for (let index = 0; index < node.children.length; index += 1) {
+        const child = node.children[index];
+        if (child.type !== "element") continue;
+        if (child.tagName !== "a") {
+          visit(child);
+          continue;
+        }
+        const before = node.children[index - 1];
+        const after = node.children[index + 1];
+        const opens = before?.type === "text" && OPEN.test(before.value);
+        const closes = after?.type === "text" && CLOSE.test(after.value);
+        if (!opens && !closes) continue;
+        const group: Element = {
+          type: "element",
+          tagName: "span",
+          properties: { className: ["kova-citation-group"] },
+          children: [],
+        };
+        if (opens && before?.type === "text") {
+          group.children.push({ type: "text", value: before.value.slice(-1) });
+          before.value = before.value.slice(0, -1);
+        }
+        group.children.push(child);
+        if (closes && after?.type === "text") {
+          group.children.push({ type: "text", value: after.value.slice(0, 1) });
+          after.value = after.value.slice(1);
+        }
+        node.children[index] = group;
+      }
+    };
+    visit(tree);
+  };
+}
+
 /** Source positions, rather than rendered DOM text, keep Copy exact and exclude controls. */
 function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse: true }) {
   return (tree: Root, file: { value: unknown }) => {
@@ -742,6 +785,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
         ]}
         rehypePlugins={[
           markLinkedImages,
+          keepCitationPunctuation,
           labelTaskCheckboxes,
           [separateTextOutputs, { boxLongProse }],
           [rehypeKatex, { trust: false, maxExpand: 300, maxSize: 20, strict: "ignore" }],

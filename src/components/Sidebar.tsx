@@ -24,6 +24,7 @@ import {
   ArrowLeft,
   MessageSquare,
   ChevronDown,
+  ChevronUp,
   LogOut,
   Map,
   CircleHelp,
@@ -2211,7 +2212,10 @@ export function Sidebar({
                         <strong>{displayName}</strong>
                         <small>{planLabel}</small>
                       </span>
-                      <ChevronDown className="ml-auto h-4 w-4" aria-hidden="true" />
+                      <ChevronUp
+                        className="kova-account-chevron ml-auto h-4 w-4"
+                        aria-hidden="true"
+                      />
                     </button>
                   </DropdownMenuTrigger>
                   {renderAccountMenu()}

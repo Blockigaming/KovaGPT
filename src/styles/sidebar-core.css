@@ -792,6 +792,11 @@ button.kova-auth-sign-up:hover {
   .kova-sidebar .kova-chat-quick-pin {
     opacity: 1;
   }
+  /* Touch rows keep one control: the options menu, which also pins. A pinned
+     chat keeps its filled pin as a marker; unpinned rows show no empty pin. */
+  .kova-sidebar .kova-chat-quick-pin:not(.is-pinned) {
+    display: none;
+  }
   .kova-sidebar-chat-menu [role="menuitem"] {
     min-height: 44px;
   }
@@ -876,6 +881,18 @@ button.kova-auth-sign-up:hover {
 .kova-account-main:hover,
 .kova-account-main[data-state="open"] {
   background: var(--sidebar-hover);
+}
+/* The account menu opens upward, so its arrow points up and flips while open. */
+.kova-account-main .kova-account-chevron {
+  transition: transform var(--kova-motion-standard, 160ms) var(--kova-ease, ease);
+}
+.kova-account-main[data-state="open"] .kova-account-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-account-main .kova-account-chevron {
+    transition: none;
+  }
 }
 .kova-profile-menu [role="menuitem"] {
   min-height: 42px;
@@ -1173,5 +1190,8 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
 @media (hover: none) {
   .kova-sidebar :is(.kova-chat-options, .kova-chat-quick-pin) {
     opacity: 1;
+  }
+  .kova-sidebar .kova-chat-quick-pin:not(.is-pinned) {
+    display: none;
   }
 }
