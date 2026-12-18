@@ -152,20 +152,22 @@ jobs:
           retention-days: 7
 
   live:
-    name: Live signed out (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    name: Live signed out (${{ matrix.browser }} ${{ matrix.shard }}/4)
     if: >-
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
       && (github.event_name == 'pull_request' || inputs.target != 'fixture')
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    timeout-minutes: 45
+    # Four shards of one worker each; three run at a time, so the live site
+    # still sees ordinary traffic while each shard ends well inside the limit.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         browser: [chromium, firefox, webkit]
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     env:
       HOME: /root
       CI: "true"
@@ -193,7 +195,7 @@ jobs:
         run: |
           set -euo pipefail
           # Read-only page loads, one worker, so the live site sees ordinary traffic.
-          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/2" --workers=1)
+          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/4" --workers=1)
           # A pull request run can narrow itself with tests/main-pages/focus.txt
           # while fixes are in progress. Final verification keeps it empty.
           focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"

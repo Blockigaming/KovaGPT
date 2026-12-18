@@ -68,6 +68,9 @@ export default defineConfig({
   use: {
     baseURL: target === "live" ? liveUrl : "http://127.0.0.1:4189",
     serviceWorkers: "block",
+    // A control that never shows up fails its test in seconds, not at the
+    // three-minute deadline.
+    actionTimeout: 15_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -107,7 +110,15 @@ export default defineConfig({
                 ? {}
                 : {
                     launchOptions: {
-                      firefoxUserPrefs: { "ui.systemUsesDarkTheme": darkSystem ? 1 : 0 },
+                      firefoxUserPrefs: {
+                        "ui.systemUsesDarkTheme": darkSystem ? 1 : 0,
+                        // Touch alone leaves Firefox reporting a mouse, so phones
+                        // and tablets also say their main pointer is a finger
+                        // (coarse, no hover), as Firefox on a phone does.
+                        ...(screen.touch
+                          ? { "ui.primaryPointerCapabilities": 1, "ui.allPointerCapabilities": 1 }
+                          : {}),
+                      },
                     },
                   }),
             },

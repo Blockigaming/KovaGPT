@@ -693,6 +693,31 @@ async function inspect(
         const style = getComputedStyle(node);
         return style.clip === "rect(0px, 0px, 0px, 0px)" || /inset\(50%/.test(style.clipPath);
       };
+      // A small control can take clicks and taps over a larger invisible
+      // layer it draws around itself (an absolutely placed ::before or ::after),
+      // so that layer counts toward its size.
+      const hitArea = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        let { left, top, right, bottom } = box;
+        if (getComputedStyle(node).position !== "static")
+          for (const layer of ["::before", "::after"]) {
+            const style = getComputedStyle(node, layer);
+            const sides = [style.left, style.top, style.right, style.bottom];
+            if (
+              style.content === "none" ||
+              style.position !== "absolute" ||
+              style.pointerEvents === "none" ||
+              !sides.every((side) => side.endsWith("px"))
+            )
+              continue;
+            const [l, t, r, b] = sides.map(parseFloat);
+            left = Math.min(left, box.left + l);
+            top = Math.min(top, box.top + t);
+            right = Math.max(right, box.right - r);
+            bottom = Math.max(bottom, box.bottom - b);
+          }
+        return { width: right - left, height: bottom - top };
+      };
       for (const node of interactive) {
         if (node.matches("input[type=checkbox], input[type=radio], input[type=range]")) continue;
         // A drag handle is exempt under 2.5.8's "equivalent" rule when arrow
@@ -707,7 +732,7 @@ async function inspect(
             (node.textContent ?? "").trim().length + 20
         )
           continue;
-        const box = node.getBoundingClientRect();
+        const box = hitArea(node);
         if (box.width + 0.5 < minimum && box.height + 0.5 < minimum)
           add(
             "target",
@@ -720,30 +745,55 @@ async function inspect(
           );
       }
 
-      // One page background: main and body read as the same canvas.
+      // Browsers report colors as rgb(), oklab(), color(srgb …) and more, so let
+      // a canvas turn any of them into plain red, green, blue and alpha.
+      const paint = document.createElement("canvas").getContext("2d", {
+        willReadFrequently: true,
+      });
+      // A color the canvas can't read would quietly drop out of the checks,
+      // so each one is reported instead.
+      const unreadable = new Set<string>();
       const parse = (value: string) => {
-        const match = value.match(/rgba?\(([^)]+)\)/);
-        if (!match) return null;
-        const parts = match[1]
-          .split(/[ ,/]+/)
-          .filter(Boolean)
-          .map(Number);
-        return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+        if (!value) return null;
+        if (!paint) {
+          unreadable.add(value);
+          return null;
+        }
+        // A value the canvas can't read leaves this marker color in place.
+        paint.fillStyle = "#010203";
+        const marker = paint.fillStyle;
+        paint.fillStyle = value;
+        if (paint.fillStyle === marker) {
+          unreadable.add(value);
+          return null;
+        }
+        paint.clearRect(0, 0, 1, 1);
+        paint.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+        return { r, g, b, a: a / 255 };
       };
+      // What a person sees behind a node: its own background and its
+      // ancestors', with see-through layers (like a hover tint) laid over
+      // the first solid one, or over white if none is solid.
       const backgroundOf = (node: Element | null) => {
+        const layers: { r: number; g: number; b: number; a: number }[] = [];
         for (let up = node; up; up = up.parentElement) {
           const color = parse(getComputedStyle(up).backgroundColor);
-          if (color && color.a > 0.95) return color;
+          if (!color || color.a === 0) continue;
+          layers.push(color);
+          if (color.a > 0.99) break;
         }
-        return (
-          parse(getComputedStyle(document.documentElement).backgroundColor) ?? {
-            r: 255,
-            g: 255,
-            b: 255,
+        let back = { r: 255, g: 255, b: 255, a: 1 };
+        for (const layer of layers.reverse())
+          back = {
+            r: layer.r * layer.a + back.r * (1 - layer.a),
+            g: layer.g * layer.a + back.g * (1 - layer.a),
+            b: layer.b * layer.a + back.b * (1 - layer.a),
             a: 1,
-          }
-        );
+          };
+        return { r: Math.round(back.r), g: Math.round(back.g), b: Math.round(back.b), a: 1 };
       };
+      // One page background: main and body read as the same canvas.
       if (contrast !== "forced" && mains[0]) {
         const bodyColor = backgroundOf(document.body);
         const mainColor = backgroundOf(mains[0]);
@@ -818,6 +868,7 @@ async function inspect(
             add("contrast", `${describe(owner)} ${value.toFixed(2)}:1 (needs ${needed}:1)`);
         }
       }
+      for (const value of unreadable) add("setup", `the check could not read the color ${value}`);
       return findings;
     },
     { expectDark, contrast, touch, scope },
@@ -1046,6 +1097,7 @@ async function hoverEach(page: Page, expectDark: boolean, contrast: Contrast) {
     if (!hovered) continue;
     for (const finding of await inspect(page, expectDark, contrast, false, target))
       if (finding.check === "contrast") findings.push({ check: "hover", detail: finding.detail });
+      else if (finding.check === "setup") findings.push(finding);
   }
   await page.mouse.move(0, 0);
   await page.evaluate(() => {
@@ -1117,6 +1169,13 @@ for (const surface of SURFACES) {
           await page.evaluate(() => document.fonts.ready);
           const expectDark = theme === "dark" || theme === "system-dark";
           const touch = Boolean((info.project.metadata as { touch?: boolean }).touch);
+          // The site sizes its touch targets for a finger only when the
+          // browser says its pointer is one, so the emulation has to say so.
+          if (touch && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)))
+            findings.push({
+              check: "setup",
+              detail: "the browser did not report a touch pointer on a touch screen",
+            });
           findings.push(...(await inspect(page, expectDark, contrast, touch)));
           if (contrast === "standard") findings.push(...(await tabThrough(page)));
           // Hover needs a mouse; forced colors use the system's own palette.

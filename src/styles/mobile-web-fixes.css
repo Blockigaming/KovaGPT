@@ -428,13 +428,17 @@
   }
 }
 
-/* Sonner's close button is a 20px circle. Keep it that size visually, but give touch
-   screens a 44px hit area around it. Centered notices sit below the mobile header
-   so this target does not cover its controls. */
+/* Sonner's close button is a 20px circle, under the 24px a pointer needs. Make it
+   24px everywhere, and give touch screens a 44px hit area around it. Centered
+   notices sit below the mobile header so this target does not cover its controls. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  width: 24px;
+  height: 24px;
+}
 @media (pointer: coarse) {
   [data-sonner-toast] [data-close-button]::after {
     content: "";
     position: absolute;
-    inset: -13px;
+    inset: -10px;
   }
 }
