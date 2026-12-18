@@ -483,11 +483,15 @@ async function tabThrough(page: Page) {
   const pageHasFocus = await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo(0, 0);
-    // Measure finished focus styles, not a transition part way through.
+    // Measure finished focus styles, not a transition part way through. The
+    // site scrolls smoothly, and WebKit animates the scroll that brings a newly
+    // focused control into view, so measure where that scroll ends, not a
+    // frame part way through it.
     const still = document.createElement("style");
     still.id = "kova-main-pages-still";
     still.textContent =
-      "*, *::before, *::after { transition: none !important; animation: none !important; }";
+      "*, *::before, *::after { transition: none !important; animation: none !important; }" +
+      " html, * { scroll-behavior: auto !important; }";
     document.head.append(still);
     const probe = document.createElement("span");
     probe.id = "kova-main-pages-tab-start";

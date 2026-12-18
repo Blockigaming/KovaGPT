@@ -4,13 +4,10 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { RouteLoading } from "./components/RouteLoading";
 import { routeTree } from "./routeTree.gen";
-import { applyBrowserZodSettings } from "./lib/zod-browser-config";
 
 const getNonce = createIsomorphicFn().server(() => getRequestHeader("x-kova-csp-nonce"));
 
 export const getRouter = () => {
-  // Before any route loads or parses data in the browser.
-  applyBrowserZodSettings();
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {

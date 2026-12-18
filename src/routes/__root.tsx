@@ -97,6 +97,14 @@ const EARLY_THEME_BOOTSTRAP = String.raw`(() => {
   }
 })();`;
 
+// Zod checks once whether it may build its parsers with `new Function`. The
+// site's Content-Security-Policy does not allow eval, so in the browser that
+// check is always refused, and Firefox logs the refusal as an error on every
+// page. Modules build schemas as they load, before any app code could change
+// Zod's settings, so this sets them first: Zod reads this object when it loads.
+// Parsing gives the same results without eval; the server keeps compiled parsers.
+const ZOD_JITLESS_BOOTSTRAP = `globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig || {}, { jitless: true });`;
+
 const EARLY_SHORTCUT_BOOTSTRAP = `(() => {
   const pendingShortcuts = [];
   const captureShortcut = (event) => {
@@ -347,6 +355,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
     >
       <head>
         <HeadContent />
+        <ScriptOnce>{ZOD_JITLESS_BOOTSTRAP}</ScriptOnce>
         <ScriptOnce>{EARLY_THEME_BOOTSTRAP}</ScriptOnce>
       </head>
       <body>
