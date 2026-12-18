@@ -153,6 +153,9 @@ async function settle(page: Page): Promise<Finding[]> {
   return state.loading ? [{ check: "loading", detail: `still "${state.loading}" after 15 s` }] : [];
 }
 
+// The shared chat page and the API it reads: /share/<token>, /api/chat-share/<token>.
+const sharedChatApi = /\/(?:api\/chat-)?share\//;
+
 function watchProblems(page: Page) {
   const problems: string[] = [];
   page.on("pageerror", (error) => {
@@ -167,7 +170,12 @@ function watchProblems(page: Page) {
     if (!live && /Failed to load resource|status of 503/.test(text)) return;
     // Blocked third-party requests in fixture runs are the test's own doing.
     if (!live && /ERR_BLOCKED_BY_CLIENT|blockedbyclient|NS_ERROR/.test(text)) return;
-    problems.push(`console error: ${text.slice(0, 300)}`);
+    // Firefox words a blocked cross-origin call to the auth service as CORS.
+    if (!live && /Cross-Origin Request Blocked.*\.supabase\.co\//.test(text)) return;
+    // The browser logs the missing shared chat's own 404 (checked below).
+    if (/status of 404/.test(text) && sharedChatApi.test(message.location().url)) return;
+    // Long enough to keep the source file and line Firefox puts at the end.
+    problems.push(`console error: ${text.slice(0, 1000)}`);
   });
   if (live)
     page.on("response", (response) => {
@@ -176,7 +184,7 @@ function watchProblems(page: Page) {
       // A missing shared chat answering 404 is that page's correct state.
       if (
         response.status() >= 400 &&
-        !(response.status() === 404 && /\/share\//.test(url.pathname))
+        !(response.status() === 404 && sharedChatApi.test(url.pathname))
       )
         problems.push(`HTTP ${response.status()} for ${url.pathname}`);
     });
@@ -472,7 +480,7 @@ async function tabThrough(page: Page) {
   const findings: Finding[] = [];
   // Start from the top of the page, as a person arriving by keyboard does. The
   // probe is not in the tab order, so the pass never comes back to it.
-  await page.evaluate(() => {
+  const pageHasFocus = await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo(0, 0);
     // Measure finished focus styles, not a transition part way through.
@@ -486,14 +494,17 @@ async function tabThrough(page: Page) {
     probe.tabIndex = -1;
     document.body.prepend(probe);
     probe.focus({ preventScroll: true });
+    return document.hasFocus();
   });
   const visited: string[] = [];
   let firstKey = "";
   for (let step = 0; step < 80; step += 1) {
     await page.keyboard.press("Tab");
-    const focus = await page.evaluate(() => {
+    const focus = await page.evaluate((watchFocus) => {
       const node = document.activeElement as HTMLElement | null;
-      if (!node || node === document.body) return null;
+      // Firefox keeps the last control as activeElement after Tab moves focus
+      // out to the browser, but the document no longer has focus.
+      if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
       const box = node.getBoundingClientRect();
       // Focus is visible when focusing the control changes how it, one of its
       // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
@@ -551,7 +562,7 @@ async function tabThrough(page: Page) {
           box.left < window.innerWidth,
         hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
       };
-    });
+    }, pageHasFocus);
     if (!focus) {
       if (step > 0) break; // Focus left the page: one full pass is done.
       continue;
@@ -579,6 +590,9 @@ async function tabThrough(page: Page) {
         detail: `"${focus.label}" takes focus inside hidden content`,
       });
   }
+  // Every page has at least Skip to content, so a pass that reached nothing
+  // means the check itself did not run.
+  if (!visited.length) findings.push({ check: "keyboard", detail: "Tab reached no control" });
   await page.evaluate(() => {
     document.getElementById("kova-main-pages-tab-start")?.remove();
     document.getElementById("kova-main-pages-still")?.remove();
