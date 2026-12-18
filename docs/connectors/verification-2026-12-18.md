@@ -12,7 +12,7 @@ The authenticated administrator endpoint `/api/admin/diagnostics` returns each c
 
 ## Exact acceptance matrix
 
-Every live-acceptance entry below is **pending evidence in this verification record**. Existing credentials or historic verification may exist; this document does not infer their current state.
+Every row below remains **pending acceptance on the PR 841 candidate**. The production baseline observations recorded later in this document apply to deployed commit `93644754ee3a60d9ccda45435458a3a160ec68cc`; they do not close candidate acceptance or replace the required known-item and account-boundary checks.
 
 | Connection                 | Implemented path                                                    | Local coverage                                                                                       | Required real acceptance                                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -63,9 +63,32 @@ All provider traffic in these tests is isolated or mocked. The filename `plaid-l
 
 **38 Chromium browser fixture checks passed, zero failed:** 28 in `spec400-plugins.spec.ts` and 10 in `finance-health-connections.spec.ts`. They include every catalog connector's overview and permissions page, phone layout, the submission wizard, drawing download, selected-account searches, provider consent controls, native Apple/Android bridge state, Oura refresh, and Plaid account-switch isolation. The native bridge and provider responses are fixtures; these checks are not physical-device or real-account acceptance.
 
-## Current staging observations
+## Production baseline observed on December 18
 
-On December 18, the parent task's browser inspection opened Connections at the existing `ca-kovagpt-staging.happyocean-f22e668f.eastus.azurecontainerapps.io` deployment. Subsequent read-only `/api/version` and `/api/health` responses identified commit `052a9bac63c4e77dc2e3744c5a666184f060fc59`, built at `2026-12-18T19:12:36.252Z`, with environment `staging`. **That deployment is not the PR 841 candidate.** These observations therefore identify live verification work; they do not certify or reject the candidate code.
+The parent task inspected the live production site and Azure through the user's connected Chrome session. Public `/api/version` identified commit `93644754ee3a60d9ccda45435458a3a160ec68cc`, built at `2026-12-17T22:28:23.142Z`. Azure showed `kovagpt-prod-web` in `rg-kovagpt-prod`, its sole active revision with suffix `release-93644754ee3a`, Running at 100% traffic with one replica, using the private GHCR `candidate-93644754ee3a60d9ccda45435458a3a160ec68cc` image. **This is the existing production baseline, not the PR 841 candidate.**
+
+The authenticated Free account's directory showed eight Connected entries: Gmail, Google Drive, Google Calendar, GitHub, Outlook, Outlook Calendar, OneDrive, and Linear. Microsoft Teams and SharePoint showed Reconnect required. These status labels establish the UI's reported grant state; they do not by themselves prove a successful provider read.
+
+| Live check                                      | Observed result                                                                                                                                                                                         | Evidence established and remaining limit                                                                                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub read of PR 841 through KovaGPT           | Returned the correct current PR title. The request also asked for state and head, which the adapter did not expose; the answer appropriately limited its claim.                                         | A real read of a known PR's title on production commit `93644754ee3a`. PR state, head SHA, broader repository coverage and candidate behavior are unverified by this check.                                                              |
+| Outlook, Outlook Calendar, OneDrive, and Linear | Each connection's normal **Search this account** UI was used with the query `KovaGPT`. Each returned: “Read access verified for this request. No matching results returned. Results may be incomplete.” | Four separate authorized searches with no matches on production commit `93644754ee3a`. These do not establish known-item correctness, complete search coverage or candidate acceptance.                                                  |
+| Gmail on Free                                   | Detail page showed “Gmail requires Kova Plus or Pro” and “Using Gmail in chat requires Kova Plus or Pro.”                                                                                               | Expected entitlement behavior. Candidate source also enforces the paid tier in OAuth, API and chat-tool paths; its Free connector budget does not remove that restriction. A Gmail provider read remains pending on an eligible account. |
+
+No email addresses, private account content, credentials or secret values are included in this record. These five provider-read observations do not verify writes, revocation, account switching, or every operation of the listed providers.
+
+### Configuration limits identified during the production inspection
+
+- The read-only Azure inspection found the expected Google, GitHub, Microsoft, Linear, Oura and Slack OAuth setting names and secret references, both connector encryption-key references, the production Supabase binding, and production Plaid settings. Presence of references does not validate provider credentials or consent.
+- `NOTION_OAUTH_CLIENT_ID` and `NOTION_OAUTH_CLIENT_SECRET` were not present in the inspected environment. Full Notion title/workspace search therefore lacks deployment prerequisites. The existing internal-integration alternative can read only its explicitly linked page using `open`; that narrower path does not certify advertised title search, and no real Notion read is recorded here.
+- `KOVA_ADMIN_USER_IDS` was not observed. Source provides no administrator fallback: after valid user authentication, an empty allowlist makes administrator diagnostics unavailable. Ordinary account-bound connection reads do not require this diagnostic permission.
+- Tana uses its production hosted-client metadata by default when no override is set. No Tana consent or provider read was verified.
+
+See the [release capability record](../azure/release-capability-2026-12-18.md) for image identity and release boundaries. No deployment, environment or database changes were made as part of these observations.
+
+## Historical staging observations
+
+Earlier on December 18, the parent task's browser inspection opened Connections at the existing `ca-kovagpt-staging.happyocean-f22e668f.eastus.azurecontainerapps.io` deployment. Subsequent read-only `/api/version` and `/api/health` responses identified commit `052a9bac63c4e77dc2e3744c5a666184f060fc59`, built at `2026-12-18T19:12:36.252Z`, with environment `staging`. **That deployment is not the PR 841 candidate.** These historical observations do not describe the later production baseline and do not certify or reject the candidate code.
 
 | Surface                                                          | Observed state                   |
 | ---------------------------------------------------------------- | -------------------------------- |

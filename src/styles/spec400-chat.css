@@ -2073,6 +2073,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   border-radius: 0;
   background: var(--sidebar, var(--background));
 }
+.kova-startup-shell .kova-startup-sidebar-rail[data-kova-core-rail] {
+  display: none;
+  transition: none;
+}
 :root[data-kova-startup-sidebar="closed"]
   .kova-startup-sidebar:not([data-preference-ready="true"]) {
   display: none;
@@ -2161,6 +2165,11 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 @media (min-width: 1024px) {
   .kova-startup-sidebar {
+    display: flex;
+  }
+  .kova-startup-shell .kova-startup-sidebar-rail[data-preference-ready="true"][data-state="open"],
+  :root[data-kova-startup-sidebar="closed"]
+    .kova-startup-sidebar-rail:not([data-preference-ready="true"]) {
     display: flex;
   }
   .kova-startup-compact-brand {

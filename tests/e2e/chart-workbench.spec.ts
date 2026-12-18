@@ -90,7 +90,9 @@ for (const theme of ["light", "dark"] as const) {
       }),
     ).toBeVisible();
     await first.getByLabel("Show linear trend", { exact: true }).check();
-    await first.getByLabel("Linear extrapolation", { exact: true }).selectOption("3");
+    await first
+      .getByRole("combobox", { name: "Linear extrapolation", exact: true })
+      .selectOption("3");
     await expect(
       first.getByText(/future points are estimates using the median observed x interval/),
     ).toBeVisible();
@@ -110,10 +112,10 @@ for (const theme of ["light", "dark"] as const) {
     );
     expect((await exported(page, first, "PDF")).subarray(0, 4).toString()).toBe("%PDF");
     await first
-      .getByLabel("Chart appearance", { exact: true })
+      .getByRole("combobox", { name: "Chart appearance", exact: true })
       .selectOption(theme === "light" ? "dark" : "light");
     await expect(first).toHaveAttribute("data-chart-theme", theme === "light" ? "dark" : "light");
-    await first.getByLabel("Colors", { exact: true }).selectOption("contrast");
+    await first.getByRole("combobox", { name: "Colors", exact: true }).selectOption("contrast");
     await expect(
       isolated.getByRole("button", { name: "Ask Kova to explain this chart", exact: true }),
     ).toBeVisible();

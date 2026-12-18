@@ -91,8 +91,8 @@ export function ChartWorkbench({
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
-  const [localScope, setLocalScope] = useState(scope);
   const exportIdentity = JSON.stringify([scope, spec]);
+  const [localIdentity, setLocalIdentity] = useState(exportIdentity);
   const exportContext = useRef<{
     identity: string;
     mounted: boolean;
@@ -136,26 +136,39 @@ export function ChartWorkbench({
   const [equation, setEquation] = useState(false);
   const [family, setFamily] = useState("linear");
   const [coefficients, setCoefficients] = useState({ a: 1, b: 1, c: 0 });
-  const sourceSignature = JSON.stringify(spec.data);
   useEffect(() => {
     const update = () => setFullscreen(document.fullscreenElement === root.current);
     document.addEventListener("fullscreenchange", update);
     return () => document.removeEventListener("fullscreenchange", update);
   }, []);
   useEffect(() => {
-    setEdits({});
-    setWindow([0, spec.data.length]);
-    setPage(0);
-  }, [sourceSignature, spec.data.length]);
-  useEffect(() => {
-    setLocalScope(scope);
-    setSync(false);
-    setEdits({});
-    setAnnotations([]);
+    // Treat local controls and unfinished notes as belonging to this exact
+    // account/message source. Equivalent spec objects keep their local view.
+    setLocalIdentity(exportIdentity);
     setQuery("");
+    setWindow([0, spec.data.length]);
     setHidden([]);
+    setPalette("original");
+    setCustomColor("#2563eb");
+    setTheme("inherit");
+    setAnimate(false);
+    setTrend(false);
+    setForecast(0);
+    setSecondaryKey(spec.secondaryKey ?? "");
+    setSync(false);
+    setShowTable(false);
+    setEdit(false);
+    setEdits({});
+    setPage(0);
     setPrefix("");
-  }, [scope]);
+    setAnnotations([]);
+    setAnnotationAt("");
+    setAnnotationText("");
+    setStatus("");
+    setEquation(false);
+    setFamily("linear");
+    setCoefficients({ a: 1, b: 1, c: 0 });
+  }, [exportIdentity, spec.data.length, spec.secondaryKey]);
 
   const input = useMemo((): ChartSpec => {
     if (equation && spec.type === "function")
@@ -326,8 +339,10 @@ export function ChartWorkbench({
     }
   };
 
-  // During an account transition render only the new source, never prior local edits or notes.
-  if (localScope !== scope) return <div className="kova-chart-workbench">{render(spec)}</div>;
+  // Before reset effects commit, render only the new source, never the previous
+  // account's/source's formula, edits, controls or unfinished annotations.
+  if (localIdentity !== exportIdentity)
+    return <div className="kova-chart-workbench">{render(spec)}</div>;
 
   return (
     <div

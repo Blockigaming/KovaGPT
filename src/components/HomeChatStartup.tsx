@@ -1,4 +1,13 @@
-import { AudioLines, Folder, LibraryBig, Mic, PanelLeft, Plug, Plus } from "lucide-react";
+import {
+  AudioLines,
+  Folder,
+  LibraryBig,
+  MessageSquare,
+  Mic,
+  PanelLeft,
+  Plug,
+  Plus,
+} from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -97,42 +106,81 @@ const startupDestinations = [
   { label: "More", Icon: MoreGlyph },
 ];
 
-export function WorkspaceStartupSidebar() {
+export function WorkspaceStartupSidebar({
+  privateWorkspace = false,
+}: {
+  privateWorkspace?: boolean;
+} = {}) {
   const [open, , ready, drawer] = useSidebarPreference();
   return (
-    <aside
-      className="kova-startup-sidebar"
-      data-preference-ready={ready ? "true" : undefined}
-      style={ready && (!open || drawer) ? { display: "none" } : undefined}
-    >
-      <header className="kova-sidebar-header">
-        <span className="kova-sidebar-brand flex items-center gap-2">
-          <NovaLogo decorative className="h-6 w-6" />
-          KovaGPT
-        </span>
-        <span className="flex items-center gap-3">
-          <SearchGlyph />
-          <PanelLeft className="size-5" />
-        </span>
-      </header>
-      <div className="kova-startup-destinations">
-        {startupDestinations.map(({ label, Icon }) => (
-          <div className="kova-startup-nav-row" key={label}>
-            <Icon className="size-5 shrink-0" />
-            <span>{label}</span>
+    <>
+      {privateWorkspace && (
+        <aside
+          className="kova-sidebar-rail kova-startup-sidebar-rail"
+          data-kova-core-rail=""
+          data-kova-signed-in=""
+          data-preference-ready={ready ? "true" : undefined}
+          data-state={ready && (open || drawer) ? "closed" : "open"}
+        >
+          <div className="kova-rail-header">
+            <span className="kova-rail-button">
+              <PanelLeft />
+            </span>
           </div>
-        ))}
-      </div>
-      <div className="kova-startup-history">
-        <h2>Workspace</h2>
-        {[86, 64, 92, 73].map((width) => (
-          <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
-        ))}
-      </div>
-      <div className="kova-startup-account">
-        <span className="kova-loading-bar" />
-      </div>
-    </aside>
+          <div className="kova-rail-shortcuts">
+            <div className="flex shrink-0 flex-col items-center gap-2">
+              <span className="kova-rail-button">
+                <NewChatGlyph />
+              </span>
+              <span className="kova-rail-button">
+                <MessageSquare />
+              </span>
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border pt-2">
+              {startupDestinations.slice(1, -1).map(({ label, Icon }) => (
+                <span className="kova-rail-button" key={label}>
+                  <Icon />
+                </span>
+              ))}
+            </div>
+          </div>
+          <span className="kova-loading-bar size-8 shrink-0 rounded-full" />
+        </aside>
+      )}
+      <aside
+        className="kova-startup-sidebar"
+        data-preference-ready={ready ? "true" : undefined}
+        style={ready && (!open || drawer) ? { display: "none" } : undefined}
+      >
+        <header className="kova-sidebar-header">
+          <span className="kova-sidebar-brand flex items-center gap-2">
+            <NovaLogo decorative className="h-6 w-6" />
+            KovaGPT
+          </span>
+          <span className="flex items-center gap-3">
+            <SearchGlyph />
+            <PanelLeft className="size-5" />
+          </span>
+        </header>
+        <div className="kova-startup-destinations">
+          {startupDestinations.map(({ label, Icon }) => (
+            <div className="kova-startup-nav-row" key={label}>
+              <Icon className="size-5 shrink-0" />
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
+        <div className="kova-startup-history">
+          <h2>Workspace</h2>
+          {[86, 64, 92, 73].map((width) => (
+            <span key={width} className="kova-loading-bar" style={{ width: `${width}%` }} />
+          ))}
+        </div>
+        <div className="kova-startup-account">
+          <span className="kova-loading-bar" />
+        </div>
+      </aside>
+    </>
   );
 }
 

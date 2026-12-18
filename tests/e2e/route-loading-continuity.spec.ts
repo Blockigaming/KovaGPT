@@ -67,6 +67,19 @@ async function box(locator: Locator) {
   return result!;
 }
 
+async function fileRowSurface(locator: Locator) {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      radius: style.borderRadius,
+      border: style.borderWidth,
+      background: style.backgroundColor,
+      padding: style.padding,
+      minimumHeight: style.minHeight,
+    };
+  });
+}
+
 function sameBox(
   pending: Awaited<ReturnType<typeof box>>,
   ready: Awaited<ReturnType<typeof box>>,
@@ -203,7 +216,7 @@ for (const theme of ["light", "dark"] as const) {
     },
     {
       path: "/developers/docs",
-      chunk: /\/assets\/_section\._articleSlug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      chunk: /\/assets\/developers\._docSlug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
       layout: "public-shell",
     },
   ] as const) {
@@ -405,8 +418,8 @@ for (const theme of ["light", "dark"] as const) {
       const filters = await box(loading.locator(".kova-file-filters"));
       const toggle = await box(loading.locator(".kova-file-view-toggle"));
       const row = await box(loading.locator(".kova-file-row").first());
+      const rowSurface = await fileRowSurface(loading.locator(".kova-file-row").first());
       await expect(loading.locator(".kova-file-row")).toHaveCount(6);
-      await expect(loading.locator(".kova-file-row").first()).toHaveCSS("border-radius", "0px");
       await page.screenshot({ path: info.outputPath("library-route-loading.png") });
       chunk.release();
       await expect.poll(() => listRequests).toBeGreaterThan(0);
@@ -417,13 +430,44 @@ for (const theme of ["light", "dark"] as const) {
       ).toBeVisible();
       sameBox(toolbar, await box(main.locator(".kova-file-toolbar")), "Library data toolbar");
       sameBox(toggle, await box(main.locator(".kova-file-view-toggle")), "Library data toggle");
+      expect(await fileRowSurface(main.locator(".kova-file-row").first())).toEqual(rowSurface);
       data.release();
       await expect(main.getByRole("list", { name: "Library items" })).toContainText("Review note");
       expect(await viewOrder(main)).toEqual(order);
       sameBox(toolbar, await box(main.locator(".kova-file-toolbar")), "Library ready toolbar");
       sameBox(filters, await box(main.locator(".kova-file-filters")), "Library ready filters");
       sameBox(toggle, await box(main.locator(".kova-file-view-toggle")), "Library ready toggle");
-      sameBox(row, await box(main.locator(".kova-file-row").first()), "Library ready row");
+      const readyRow = main.locator(".kova-file-row").first();
+      const readyRowBox = await box(readyRow);
+      sameBox(row, readyRowBox, "Library ready row", ["x", "y", "width"]);
+      expect(await fileRowSurface(readyRow)).toEqual(rowSurface);
+      // Unloaded metadata has no knowable line count. On a phone this fixture's
+      // complete Saved + Modified text wraps; preserve that content and require
+      // its height to come only from the row's unchanged spacing and children.
+      await expect(readyRow).toContainText("Saved");
+      await expect(readyRow).toContainText("Modified");
+      expect(readyRowBox.height).toBeGreaterThanOrEqual(row.height - 1);
+      const contentGeometry = await readyRow.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const contentHeight = Math.max(
+          ...Array.from(element.children, (child) => child.getBoundingClientRect().height),
+        );
+        const naturalHeight =
+          contentHeight +
+          parseFloat(style.paddingTop) +
+          parseFloat(style.paddingBottom) +
+          parseFloat(style.borderTopWidth) +
+          parseFloat(style.borderBottomWidth);
+        const name = element.querySelector<HTMLElement>(".kova-file-row-name")!;
+        return {
+          expectedHeight: Math.max(parseFloat(style.minHeight), naturalHeight),
+          verticalOverflow: name.scrollHeight - name.clientHeight,
+          horizontalOverflow: name.scrollWidth - name.clientWidth,
+        };
+      });
+      expect(Math.abs(readyRowBox.height - contentGeometry.expectedHeight)).toBeLessThanOrEqual(1);
+      expect(contentGeometry.verticalOverflow).toBeLessThanOrEqual(1);
+      expect(contentGeometry.horizontalOverflow).toBeLessThanOrEqual(1);
       await page.screenshot({ path: info.outputPath("library-ready.png") });
     } finally {
       data.release();

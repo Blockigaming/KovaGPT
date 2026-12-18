@@ -73,6 +73,39 @@ async function box(locator: Locator) {
   return result!;
 }
 
+async function waitForWorkspaceLayout(page: Page) {
+  const shell = page.locator(".kova-app-shell:not(.kova-startup-shell)");
+  await expect(shell).toHaveAttribute("data-sidebar-ready", "true");
+  await shell.evaluate(async (element) => {
+    await document.fonts.ready;
+    let previous = "";
+    let stableFrames = 0;
+    while (stableFrames < 2) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const chrome = Array.from(element.querySelectorAll(".kova-sidebar, .kova-sidebar-rail"));
+      const animating = chrome.some((node) =>
+        node
+          .getAnimations()
+          .some(
+            (animation) =>
+              (animation.playState === "running" || animation.pending) &&
+              animation.effect?.getComputedTiming().iterations !== Infinity,
+          ),
+      );
+      const geometry = JSON.stringify(
+        [element, ...chrome, element.querySelector(".kova-app-content")]
+          .filter((node): node is Element => Boolean(node))
+          .map((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [x, y, width, height];
+          }),
+      );
+      stableFrames = !animating && geometry === previous ? stableFrames + 1 : 0;
+      previous = geometry;
+    }
+  });
+}
+
 function sameBox(
   before: Awaited<ReturnType<typeof box>>,
   after: Awaited<ReturnType<typeof box>>,
@@ -128,6 +161,11 @@ for (const theme of ["light", "dark"] as const) {
     const startup = page.locator(".kova-startup-sidebar").first();
     await expect(startup).toBeAttached();
     await expect(startup).toHaveCSS("display", "none");
+    const rail = page.locator(".kova-startup-sidebar-rail");
+    if ((page.viewportSize()?.width ?? 1440) >= 1024) {
+      await expect(rail).toBeVisible();
+      expect((await box(rail)).width).toBe(60);
+    } else await expect(rail).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem("kova-sidebar-open"))).toBe("0");
   });
 
@@ -162,6 +200,7 @@ for (const theme of ["light", "dark"] as const) {
         '[data-kova-loading-destination="/apps"] [data-kova-connections-loading]',
       );
       await expect(pending).toBeVisible();
+      await waitForWorkspaceLayout(page);
       await expect(pending.locator('[data-kova-connections-pending-view="all"]')).toBeVisible();
       await expect(
         pending.locator('[data-kova-pending-section="featured"] .spec400-plugin-card'),
@@ -190,6 +229,7 @@ for (const theme of ["light", "dark"] as const) {
     }
     await expect(page.locator("[data-kova-connections-loading]")).toHaveCount(0);
     const ready = page.locator('main[data-ui-reference="kova.connections.directory"]');
+    await waitForWorkspaceLayout(page);
     await expect(ready.locator("#plugins-featured-title")).toBeVisible();
     sameBox(pendingTitle, await box(ready.locator("h1")), "directory title");
     sameBox(
@@ -286,6 +326,7 @@ for (const theme of ["light", "dark"] as const) {
       }
       await expect(page.locator("[data-kova-connections-loading]")).toHaveCount(0);
       const ready = page.locator("main#main-content");
+      await waitForWorkspaceLayout(page);
       await expect(ready).toHaveCount(1);
       await expect(ready.locator("h1")).toHaveText(destination.title);
       sameBox(heading, await box(ready.locator("h1")), "destination heading", ["x", "y", "height"]);

@@ -114,6 +114,8 @@ function fixture({
   hostedFreeMode = null,
   hostedToolScenario = null,
   finalizeGate = null,
+  connectedToolGate = null,
+  connectedCancellation = null,
 } = {}) {
   const ownerId = acceptance?.plan.ownerId ?? "owner-a";
   const chatId = acceptance?.plan.chatId ?? "123e4567-e89b-42d3-a456-426614174000";
@@ -218,6 +220,8 @@ function fixture({
       runGoogleTool: () => {
         if (connectedModel) {
           calls.push("tool");
+          if (connectedToolGate)
+            return connectedToolGate.then(() => ({ value: "Verified fixture value" }));
           return { value: "Verified fixture value" };
         }
         throw Error("Unexpected tool");
@@ -328,6 +332,11 @@ function fixture({
             usage,
           });
         if (body.tools) {
+          if (connectedCancellation) {
+            requestAbort.abort();
+            if (connectedCancellation === "planning-request")
+              throw new DOMException("Controlled planning disconnect", "AbortError");
+          }
           return hasToolOutput
             ? completed([
                 {
@@ -505,6 +514,55 @@ async function waitFor(predicate, message) {
     assert.ok(performance.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
+}
+
+test("paid connected Stop settles the acquired generation exactly once after a pending read", async () => {
+  let releaseTool;
+  const connectedToolGate = new Promise((resolve) => {
+    releaseTool = resolve;
+  });
+  const f = fixture({
+    connectedModel: "kova-argon-4.6",
+    connectedToolGate,
+    prompt: "Read the requested value using the connected tool.",
+  });
+  const response = await f.post();
+  const reader = response.body.getReader();
+  const first = new TextDecoder().decode((await reader.read()).value);
+  assert.match(first, /"status":"running"/);
+  assert.equal(f.acquisitions.length, 1);
+  assert.equal(f.calls.filter((call) => call === "tool").length, 1);
+  assert.equal(f.finalizations.length, 0);
+  await reader.cancel("User pressed Stop");
+  f.requestAbort.abort();
+  releaseTool();
+  await waitFor(() => f.finalizations.length > 0, "a paid connector Stop must settle usage");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.finalizations.length, 1);
+  assert.equal(f.finalizations[0].eventId, "fixture-event");
+  assert.equal(f.finalizations[0].status, "client_disconnected");
+  assert.equal(f.finalizations[0].error, "client_disconnected");
+  assert.ok(f.finalizations[0].inputTokens > 0, "spent planning input remains charged");
+  assert.equal(f.finalizations[0].toolCalls, 1);
+  assert.equal(f.hostedBodies.length, 1, "Stop must not dispatch another planner or final call");
+});
+
+for (const connectedCancellation of ["planning-request", "planning-response"]) {
+  test(`paid connected cancellation during ${connectedCancellation} settles without a tool or final call`, async () => {
+    const f = fixture({
+      connectedModel: "kova-argon-4.6",
+      connectedCancellation,
+      prompt: "Read the requested value using the connected tool.",
+    });
+    const response = await f.post();
+    assert.equal(response.status, 499);
+    assert.equal(f.acquisitions.length, 1);
+    assert.equal(f.finalizations.length, 1);
+    assert.equal(f.finalizations[0].status, "client_disconnected");
+    assert.ok(f.finalizations[0].inputTokens > 0);
+    assert.equal(f.hostedBodies.length, 1);
+    assert.equal(f.calls.filter((call) => call === "tool").length, 0);
+  });
 }
 
 for (const model of Object.keys(HOSTED_MODEL_MAP)) {
@@ -1034,6 +1092,14 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   assert.ok(f.acquisitions[0].reservedTokens <= 3168);
   const payload = JSON.stringify(f.providerBody);
   assert.ok(!payload.includes("kova-followups"));
+  assert.equal(
+    payload.match(/ordinary response text before the widget by default/g)?.length,
+    1,
+    "shared presentation guidance is retained once instead of repeated for every schema",
+  );
+  assert.match(payload, /place it between or after when clearer/);
+  assert.match(payload, /never reveal quiz answers before checking/);
+  assert.doesNotMatch(payload, /catalogId/, "a math-only turn receives no chart catalog entries");
   for (const instruction of [
     "Intelligent Interface",
     "kova-interactive",
@@ -1047,6 +1113,22 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   await response.text();
   assert.equal(f.finalizations[0].status, "completed");
 });
+
+test("requested chart families retain their targeted catalog contracts alongside shared presentation", async () => {
+  const f = fixture({ prompt: "Draw a beeswarm chart of these measurements: 1, 2, 2, 3." });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  const instructions = f.providerBody.instructions;
+  assert.match(instructions, /Beeswarm plot: catalogId 33, type "beeswarm"/);
+  assert.match(instructions, /Raw observations in numeric columns/);
+  assert.match(instructions, /ordinary response text before the widget by default/);
+  assert.match(instructions, /never reveal quiz answers before checking/);
+  assert.doesNotMatch(instructions, /Choropleth|Sunburst/);
+  f.finish();
+  await response.text();
+  assert.equal(f.finalizations.length, 1);
+});
+
 test("ordinary text turns include contextual suggestions when budget permits", async () => {
   const f = fixture({ prompt: "Explain the causes and consequences of urbanization." });
   const response = await f.post();

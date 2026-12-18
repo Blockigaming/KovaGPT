@@ -899,7 +899,10 @@ export function ChatInput({
   }, [isMobileLayout, viewportManaged]);
 
   useEffect(() => {
-    if (!isStreaming) submittingRef.current = false;
+    if (!isStreaming) {
+      submittingRef.current = false;
+      setUploadAnnouncement((current) => (current === "Sending message…" ? "" : current));
+    }
   }, [isStreaming, value, attachments.length]);
 
   useEffect(() => {
@@ -994,7 +997,10 @@ export function ChatInput({
       if (result && typeof result.then === "function")
         void result.then(
           () => {
-            if (!streamingRef.current) submittingRef.current = false;
+            if (!streamingRef.current) {
+              submittingRef.current = false;
+              setUploadAnnouncement((current) => (current === "Sending message…" ? "" : current));
+            }
           },
           () => {
             submittingRef.current = false;

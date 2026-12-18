@@ -1,6 +1,7 @@
 import {
   ScheduledTaskLoadingRows,
   ScheduledTaskLoadingContent,
+  ScheduledTaskQuotaPlaceholder,
 } from "@/components/DestinationLoading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -704,11 +705,7 @@ function ScheduledTasksPage() {
                 Scheduled tasks
               </h1>
               <p>Run a prompt automatically on a schedule</p>
-              {visibleAccess === "loading" && (
-                <p aria-hidden="true" className="text-xs leading-4 text-muted-foreground">
-                  <span className="kova-loading-bar h-4 w-72 max-w-full" />
-                </p>
-              )}
+              {visibleAccess === "loading" && <ScheduledTaskQuotaPlaceholder />}
               {visibleAccess === "eligible" && tierStatus === "ready" && (
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {taskPlanLimit === null

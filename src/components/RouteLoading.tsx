@@ -97,7 +97,7 @@ export function RouteLoading({
       data-ui="modern"
     >
       <div inert aria-hidden="true" className="contents">
-        <WorkspaceStartupSidebar />
+        <WorkspaceStartupSidebar privateWorkspace />
       </div>
       <div className="kova-app-content kova-startup-workspace flex-1 min-w-0 flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <header

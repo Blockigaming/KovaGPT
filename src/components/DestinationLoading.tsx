@@ -738,13 +738,20 @@ export function ScheduledTaskLoadingRows() {
     </ul>
   );
 }
+export function ScheduledTaskQuotaPlaceholder() {
+  return (
+    <p aria-hidden="true" className="text-xs leading-4 text-muted-foreground">
+      <span className="kova-skeleton block h-4 w-72 max-w-full rounded bg-muted" />
+    </p>
+  );
+}
 export function ScheduledTaskLoadingContent() {
   return (
     <div data-kova-task-loading-content>
       <div inert aria-hidden="true">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <p className="text-xs leading-4 text-muted-foreground">
-            <SkeletonLine className="w-56 max-w-full h-4" />
+            <span className="kova-skeleton block h-4 w-56 max-w-full rounded bg-muted" />
           </p>
         </div>
         <Tabs value="active">
@@ -788,16 +795,18 @@ function ScheduledTasksLoading() {
           <div>
             <h1>Scheduled tasks</h1>
             <p>Run a prompt automatically on a schedule</p>
-            <p className="text-xs leading-4 text-muted-foreground">
-              <SkeletonLine className="h-4 w-72 max-w-full" />
-            </p>
+            <ScheduledTaskQuotaPlaceholder />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" className="spec400-primary" tabIndex={-1}>
               <Plus /> New scheduled task
             </Button>
-            <Button variant="outline" tabIndex={-1}>
-              <RefreshCw /> Refresh
+            <Button
+              variant="outline"
+              tabIndex={-1}
+              className="inline-flex items-center gap-2 border border-border text-sm hover:bg-accent aria-disabled:opacity-50"
+            >
+              <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
           </div>
         </header>

@@ -215,7 +215,7 @@ const FILE_OUTPUT_INSTRUCTION = `
 When the user asks you to make, create, build or write a file (a web page, game, script, stylesheet, config, component, data file or similar), put the complete file in one fenced code block whose opening line has the language and a quoted filename, for example: \`\`\`html filename="game.html". Use a short, descriptive lowercase filename with the right extension. A self-contained web page or game goes in a single .html file with its CSS and JavaScript inline and no external network requests. Keep the explanation around the file brief, and do not repeat the file's contents outside the block. For PDF requests, use a named pdf fence containing only the document's Markdown text (an empty fence for a blank page); the application generates the actual PDF bytes. Never invent PDF binary syntax or base64. Ordinary short code examples that are not files need no filename.`;
 const COMPACT_CHART_INSTRUCTION = `
 
-For requested charts, graphs or plots, emit a complete kova-chart JSON fence shaped like: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Types: bar, line, pie, donut, scatter. Plot numeric series; scatter also needs numeric x values. Use hex colors. Fence only the JSON object; close with three backticks on their own line. Keep explanations outside the chart fence. Prefer useful ordinary text before the chart, with text between or after when clearer. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. Combine charts, kova-ui widgets and kova-interactive controls when useful.`;
+For requested charts, graphs or plots, emit a complete kova-chart JSON fence shaped like: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Types: bar, line, pie, donut, scatter. Plot numeric series; scatter also needs numeric x values. Use hex colors. Fence only the JSON object; close with three backticks on their own line. Keep explanations outside. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. Combine charts, kova-ui widgets and kova-interactive controls when useful.`;
 const FINAL_CHART_INSTRUCTION = `
 
 Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text.
@@ -2414,13 +2414,19 @@ export const Route = createFileRoute("/api/chat")({
             > = [];
             if (webActivity) activityEvents.push(webActivity);
 
+            let connectorDisconnectionSettled = false;
             const settleDisconnectedConnector = async () => {
-              if (!freeConnectorBudget) return;
+              if (connectorDisconnectionSettled) return;
+              connectorDisconnectionSettled = true;
               await finalizeGeneration({
                 eventId: usageEventId,
                 status: "client_disconnected",
                 model: catalogModel,
-                ...freeConnectorBudget.usage(),
+                inputTokens: inputEstimate.tokens * providerCalls + hostedInternalUsage.input,
+                outputTokens: hostedInternalUsage.output,
+                cachedInputTokens: hostedInternalUsage.cachedInput,
+                reasoningTokens: hostedInternalUsage.reasoning,
+                ...freeConnectorBudget?.usage(),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: "client_disconnected",
@@ -2454,6 +2460,10 @@ export const Route = createFileRoute("/api/chat")({
 
               let scheduledTaskAttempt: ReturnType<typeof createChatScheduledTask> | undefined;
               for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+                if (request.signal.aborted) {
+                  await settleDisconnectedConnector();
+                  return new Response(null, { status: 499 });
+                }
                 // Per-hop abort: user disconnect OR 25s timeout, whichever first.
                 const hopCtl = new AbortController();
                 const hopTimer = setTimeout(() => hopCtl.abort(), PER_HOP_TIMEOUT_MS);
@@ -2521,6 +2531,10 @@ export const Route = createFileRoute("/api/chat")({
                   parsedHop = parseToolHopResponse(rawHop);
                 } catch {
                   parsedHop = null;
+                }
+                if (request.signal.aborted) {
+                  await settleDisconnectedConnector();
+                  return new Response(null, { status: 499 });
                 }
                 if (planningUsageExceeded) {
                   await finalizeGeneration({
@@ -2710,7 +2724,9 @@ export const Route = createFileRoute("/api/chat")({
                         content: JSON.stringify({ error: "tool_not_allowed" }),
                       };
                     try {
+                      request.signal.throwIfAborted();
                       await assertSelectedContextsCurrent(request.signal);
+                      request.signal.throwIfAborted();
                     } catch {
                       return {
                         role: "tool",
@@ -2892,11 +2908,11 @@ export const Route = createFileRoute("/api/chat")({
                   }),
                 );
                 for (const r of results) appendToolMessage(r);
-                if (finish === "stop") break;
                 if (request.signal?.aborted) {
                   await settleDisconnectedConnector();
                   return new Response(null, { status: 499 });
                 }
+                if (finish === "stop") break;
               }
               if (hopFailed) {
                 workingMessages.length = 0;
@@ -2910,6 +2926,10 @@ export const Route = createFileRoute("/api/chat")({
                   __pending?: typeof pendingConfirms;
                 }
               ).__pending = pendingConfirms;
+            }
+            if (request.signal.aborted) {
+              await settleDisconnectedConnector();
+              return new Response(null, { status: 499 });
             }
 
             // === FINAL STREAMING CALL =============================================
