@@ -3504,6 +3504,14 @@ function KovaGPT() {
         onSelect={setActiveId}
         onNew={startNewChat}
         onDelete={(id) => historyAction({ kind: "delete", id })}
+        onMoved={(source) => {
+          // Storage has already committed the move. Preserve drafts and any newer edits.
+          setConversationState((previous) =>
+            previous.principal === storagePrincipal
+              ? { ...previous, items: previous.items.filter((item) => item !== source) }
+              : previous,
+          );
+        }}
         onArchived={(id) => {
           setConversations((items) => items.filter((item) => item.id !== id));
           if (id === activeIdRef.current) setActiveId(null);

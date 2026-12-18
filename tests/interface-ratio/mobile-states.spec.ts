@@ -381,7 +381,7 @@ for (const theme of ["light", "dark"] as const) {
           name: "Mobile image.png",
           mimeType: "image/png",
           buffer: Buffer.from(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=",
+            "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NMQEAAAjDsIF/z2ACvlRAU8nks369AwAAAAAAAAAAgMMWocYBP7wfsd0AAAAASUVORK5CYII=",
             "base64",
           ),
         },
@@ -431,6 +431,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       await expect(input).toHaveCSS("overflow-y", "auto");
       const imageChip = page.locator('.spec400-attachment-chip[data-kind="image"]');
+      await expect(imageChip.locator("img")).toHaveJSProperty("naturalWidth", 32);
       await expect(imageChip).toHaveCSS("height", "108px");
       await expect(imageChip).toHaveCSS("width", "108px");
       const removeImage = page.getByLabel("Remove Mobile image.png", { exact: true });

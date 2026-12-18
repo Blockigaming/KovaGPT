@@ -156,6 +156,7 @@ export function Sidebar({
   onNew,
   onDelete,
   onArchived,
+  onMoved,
   deleteReady = true,
   onRename,
   onShare,
@@ -178,6 +179,7 @@ export function Sidebar({
   onNew: () => void;
   onDelete: (id: string) => void;
   onArchived?: (id: string) => void;
+  onMoved?: (source: Conversation) => void;
   deleteReady?: boolean;
   onRename?: (id: string, title: string) => void | boolean | Promise<void | boolean>;
   onShare?: (id: string) => void;
@@ -1740,6 +1742,7 @@ export function Sidebar({
           <ChatProjectDialog
             open
             conversation={projectChat}
+            onMoved={onMoved}
             initialProjectId={projectChoice}
             onOpenChange={(value) => {
               if (!value) setProjectChat(null);
