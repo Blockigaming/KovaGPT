@@ -333,6 +333,9 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
       };
       for (const node of interactive) {
         if (node.matches("input[type=checkbox], input[type=radio], input[type=range]")) continue;
+        // A drag handle with a keyboard and a same-size control elsewhere (the
+        // sidebar's width slider) is exempt under 2.5.8's "equivalent" rule.
+        if (node.matches("[role=separator]")) continue;
         if (clippedAway(node)) continue;
         // Links inside running text are exempt.
         if (
