@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as preferences from "../../src/lib/management-list-preferences.mjs";
 import { principalScopedStorageKey } from "../../src/lib/principal-browser-storage.mjs";
+import { normalizeAppAccessPathname } from "../../src/lib/app-access-policy.mjs";
 import { elements, loadUiModule } from "../helpers/ui-state-harness.mjs";
 
 // Executes the real loading components with inert presentation bindings. These
@@ -150,8 +151,8 @@ test("RouteLoading forwards the current destination query without reusing anothe
     "@/components/public/PublicShell": { PublicShell: "PublicShell" },
     "@/components/DestinationLoading": { DestinationLoadingBody: "DestinationLoadingBody" },
     "@/components/auth/ClerkSafe": { useUser: () => ({ isLoaded: false, isSignedIn: false }) },
-    "@/lib/app-access-policy.mjs": { requiresAppAccount: () => true },
-    "@/lib/seo-policy.mjs": { isPublicIndexableRoute: () => false, PUBLIC_REVIEW_PATHS: [] },
+    "@/lib/app-access-policy.mjs": { normalizeAppAccessPathname, requiresAppAccount: () => true },
+    "@/lib/public-loading-policy.mjs": { publicLoadingLayout: () => null },
   });
   const body = (props) =>
     elements(RouteLoading(props), (node) => node.type === "DestinationLoadingBody")[0];

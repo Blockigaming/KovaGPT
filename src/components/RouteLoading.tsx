@@ -6,8 +6,8 @@ import { ContactSupportLoading } from "@/components/public/ContactSupportLoading
 import { PublicShell } from "@/components/public/PublicShell";
 import { DestinationLoadingBody } from "@/components/DestinationLoading";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
-import { isPublicIndexableRoute, PUBLIC_REVIEW_PATHS } from "@/lib/seo-policy.mjs";
+import { normalizeAppAccessPathname, requiresAppAccount } from "@/lib/app-access-policy.mjs";
+import { publicLoadingLayout } from "@/lib/public-loading-policy.mjs";
 
 const AppShell = lazy(() =>
   import("@/components/AppShell").then((module) => ({ default: module.AppShell })),
@@ -36,8 +36,9 @@ export function RouteLoading({
   const routerSearch = useRouterState({ select: (state) => state.location.searchStr });
   const pathname = requestedPath ?? routerPath;
   const search = requestedSearch ?? (pathname === routerPath ? routerSearch : "");
+  const destinationPath = normalizeAppAccessPathname(pathname) ?? pathname;
   const { isLoaded, isSignedIn } = useUser();
-  if (pathname === "/") {
+  if (destinationPath === "/") {
     return (
       <main id="main-content" aria-busy="true" data-kova-home-route-loading>
         <p role="status" className="sr-only">
@@ -47,10 +48,10 @@ export function RouteLoading({
       </main>
     );
   }
-  if (pathname === "/contact-support") return <ContactSupportLoading />;
-  const section = pathname.split("/")[1];
+  if (destinationPath === "/contact-support") return <ContactSupportLoading />;
+  const section = destinationPath.split("/")[1];
   const title = destinationTitles[section] ?? "KovaGPT";
-  const privateDestination = requiresAppAccount(pathname) || pathname === "/inbox";
+  const privateDestination = requiresAppAccount(pathname) || destinationPath === "/inbox";
   const body = (
     <div
       className="kova-destination-loading"
@@ -61,20 +62,28 @@ export function RouteLoading({
         Loading {title}…
       </p>
       <div inert aria-hidden="true">
-        <DestinationLoadingBody pathname={pathname} search={search} />
+        <DestinationLoadingBody pathname={destinationPath} search={search} />
       </div>
     </div>
   );
   if (!privateDestination) {
-    if (isPublicIndexableRoute(pathname) || PUBLIC_REVIEW_PATHS.includes(pathname)) {
+    const publicLayout = publicLoadingLayout(pathname);
+    if (publicLayout) {
       return (
-        <div data-kova-loading-destination={pathname} aria-busy="true">
+        <div
+          data-kova-loading-destination={pathname}
+          data-kova-public-loading-layout={publicLayout}
+          aria-busy="true"
+        >
           <p role="status" className="sr-only">
             Loading page…
           </p>
           <div inert aria-hidden="true">
             <PublicShell decorativeMotion={false}>
-              <main id="main-content" className="min-h-[calc(100dvh-4rem)] flex-1" />
+              <main
+                id="main-content"
+                className={`${publicLayout === "overview" ? "public-overview " : ""}min-h-[calc(100dvh-4rem)] flex-1`}
+              />
             </PublicShell>
           </div>
         </div>

@@ -98,7 +98,7 @@ async function viewOrder(main: Locator) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  for (const path of ["/about", "/pricing", "/apps/gmail"] as const) {
+  for (const path of ["/about", "/pricing", "/apps/gmail", "/apps/gmail/"] as const) {
     test(`${path} stays public while account validation is held (${theme})`, async ({ page }) => {
       await fixture(page, theme, true, true, "plus");
       const auth = await holdAuth(page);
@@ -187,6 +187,126 @@ for (const theme of ["light", "dark"] as const) {
       } finally {
         auth.release();
       }
+    });
+  }
+
+  for (const destination of [
+    {
+      path: "/overview",
+      chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      layout: "overview",
+    },
+    {
+      path: "/legal",
+      chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      layout: "public-shell",
+    },
+    {
+      path: "/developers/docs",
+      chunk: /\/assets\/_section\._articleSlug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      layout: "public-shell",
+    },
+  ] as const) {
+    test(`${destination.path} keeps its public shell while its real route chunk is held (${theme})`, async ({
+      page,
+    }) => {
+      await fixture(page, theme, false);
+      const runtimeErrors = captureRuntimeErrors(page);
+      await page.goto("/login", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      const held = barrier();
+      let requests = 0;
+      const handler = async (route: Route) => {
+        requests += 1;
+        await held.waiting;
+        await route.fallback();
+      };
+      await page.route(destination.chunk, handler);
+      await page.evaluate(() => {
+        const flashes: string[] = [];
+        Object.assign(window, { __kovaPublicChunkFlashes: flashes });
+        const inspect = () => {
+          for (const selector of [
+            ".kova-startup-sidebar",
+            "#kova-primary-navigation",
+            ".kova-auth-authority-loading[open]",
+          ]) {
+            if (
+              [...document.querySelectorAll(selector)].some(
+                (element) =>
+                  element.getClientRects().length > 0 &&
+                  getComputedStyle(element).visibility !== "hidden",
+              ) &&
+              !flashes.includes(selector)
+            )
+              flashes.push(selector);
+          }
+        };
+        new MutationObserver(inspect).observe(document, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "open", "hidden"],
+        });
+        const sample = () => {
+          inspect();
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+      let pendingHeader!: Awaited<ReturnType<typeof box>>;
+      let pendingColors!: { shell: string; header: string; border: string };
+      try {
+        const link = page.locator(`a[href="${destination.path}"]`).first();
+        if (destination.path !== "/overview") {
+          const group = page
+            .locator(".kova-footer-nav > div")
+            .filter({ has: page.locator(`a[href="${destination.path}"]`) });
+          const toggle = group.locator(".kova-footer-group-toggle");
+          if (await toggle.isVisible()) await toggle.click();
+        }
+        await link.click();
+        await expect.poll(() => requests).toBeGreaterThan(0);
+        const pending = page.locator(`[data-kova-loading-destination="${destination.path}"]`);
+        await expect(pending).toBeVisible();
+        await expect(pending).toHaveAttribute(
+          "data-kova-public-loading-layout",
+          destination.layout,
+        );
+        await expect(pending.locator("[data-public-shell]")).toHaveCount(1);
+        await expect(
+          pending.locator(".kova-startup-sidebar, #kova-primary-navigation"),
+        ).toHaveCount(0);
+        const header = pending.locator(".kova-public-header");
+        pendingHeader = await box(header);
+        pendingColors = await header.evaluate((element) => ({
+          shell: getComputedStyle(element.closest("[data-public-shell]")!).backgroundColor,
+          header: getComputedStyle(element).backgroundColor,
+          border: getComputedStyle(element).borderBottomWidth,
+        }));
+        if (destination.layout === "overview") expect(pendingColors.border).toBe("0px");
+      } finally {
+        held.release();
+        await page.unroute(destination.chunk, handler);
+      }
+      await expect(page.locator("[data-kova-loading-destination]")).toHaveCount(0);
+      await expect(page.locator("main#main-content h1")).toBeVisible();
+      const readyHeader = page.locator("[data-public-shell] .kova-public-header");
+      sameBox(pendingHeader, await box(readyHeader), "public navigation");
+      expect(
+        await readyHeader.evaluate((element) => ({
+          shell: getComputedStyle(element.closest("[data-public-shell]")!).backgroundColor,
+          header: getComputedStyle(element).backgroundColor,
+          border: getComputedStyle(element).borderBottomWidth,
+        })),
+      ).toEqual(pendingColors);
+      expect(
+        await page.evaluate(
+          () =>
+            (window as Window & { __kovaPublicChunkFlashes?: string[] }).__kovaPublicChunkFlashes,
+        ),
+      ).toEqual([]);
+      expect(runtimeErrors).toEqual([]);
     });
   }
 
