@@ -99,6 +99,8 @@ import {
   useSyncExternalStore,
   Fragment,
   type ReactNode,
+  type MouseEvent,
+  type PointerEvent,
   useImperativeHandle,
   type Ref,
 } from "react";
@@ -457,6 +459,16 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const keepComposerFocusOnProjectRemoval = (event: PointerEvent<HTMLButtonElement>) => {
+    // Keep a focused input (and its mobile keyboard) in place through the click.
+    if (event.button === 0 && document.activeElement === ref.current) event.preventDefault();
+  };
+  const removeProjectContext = (event: MouseEvent<HTMLButtonElement>) => {
+    if (document.activeElement === event.currentTarget) {
+      ref.current?.focus({ preventScroll: true });
+    }
+    onProjectContext?.(null);
+  };
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -2655,13 +2667,8 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
-                onPointerDown={(event) => {
-                  // Keep the keyboard open so the chip does not move before click.
-                  if (event.button === 0 && document.activeElement === ref.current) {
-                    event.preventDefault();
-                  }
-                }}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
                 aria-label={`Remove project ${projectContext.name}`}
               >
                 <Folder aria-hidden="true" />
@@ -3044,7 +3051,8 @@ export function ChatInput({
                 disabled={isStreaming}
                 aria-label={`Remove project ${projectContext.name}`}
                 title={`Remove project ${projectContext.name}`}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
               >
                 <X aria-hidden="true" />
               </button>

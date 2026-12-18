@@ -336,10 +336,20 @@ test("selected project stays removable through resource row and keyboard changes
     await expect(attachment).toBeVisible();
     await attachment.click();
   } else {
+    await input.click();
+    await expect(input).toBeFocused();
     await removeProject.click();
     await expect(removeProject).toHaveCount(0);
+    await expect(input).toBeFocused();
     await expect(input).toHaveValue("Keep this project draft");
   }
+
+  await openResource(page, "Choose project");
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await removeProject.press("Enter");
+  await expect(removeProject).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Keep this project draft");
 
   await openResource(page, "Choose project");
   await picker.getByRole("button", { name: "Add project Review project" }).click();
