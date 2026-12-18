@@ -8,9 +8,10 @@ import "./about-page.css";
 import "./github-connection-showcase.css";
 
 const styles = ["Repository", "Issues", "Pull requests"] as const;
-const examples = [
+const calendar = [
   {
     file: "events.ts",
+    label: "Calendar data",
     title: "Where does the calendar get its dates?",
     answer:
       "The calendar reads the events list in events.ts. Change the spring fair date there, then check the calendar preview.",
@@ -27,6 +28,8 @@ const examples = [
   },
   {
     file: "signup.test.ts",
+    issue: 18,
+    expected: "true",
     title: "Why can’t I register for the fair?",
     answer:
       "Issue #18 traces the rejection to the capacity check. With one seat left, the form still treats the event as full.",
@@ -43,6 +46,8 @@ const examples = [
   },
   {
     file: "signup.ts",
+    pr: 24,
+    branch: "fix/seats",
     title: "Does pull request #24 fix issue #18?",
     answer:
       "The new check lets someone book the last seat. The test passes with one seat left. Add a test for zero seats before merging.",
@@ -58,25 +63,140 @@ const examples = [
     ],
   },
 ] as const;
-function CodeScene({ index }: { index: number }) {
-  const item = examples[index];
+const reminders = [
+  {
+    file: "reminders.ts",
+    label: "Email schedule",
+    title: "When do reminders go out?",
+    answer:
+      "The reminder runs at 9 a.m. New York time, one day before the event. Change daysBefore to give volunteers more notice.",
+    lines: [
+      "export const reminder = {",
+      "  daysBefore: 1,",
+      "  hour: 9,",
+      "  zone: 'America/New_York',",
+      "  channel: 'email',",
+      "  enabled: true,",
+      "} as const;",
+    ],
+  },
+  {
+    file: "mail.test.ts",
+    issue: 21,
+    expected: "1 email",
+    title: "Why did I get two reminders?",
+    answer:
+      "Issue #21 shows what happens when the same address appears twice on the volunteer list. The mailer sends one message per entry.",
+    lines: [
+      "test('one email', () => {",
+      "  const a = 'a@example.org';",
+      "  const sent = send([a, a]);",
+      "",
+      "  expect(sent).toBe(1);",
+      "});",
+      "// Received 2",
+    ],
+  },
+  {
+    file: "mail.ts",
+    pr: 27,
+    branch: "fix/mail",
+    title: "Will #27 stop duplicate emails?",
+    answer:
+      "The loop now visits each distinct address once. It handles exact duplicates, but an extra space still makes an address look different.",
+    lines: [
+      "export function send(",
+      "  list: string[]",
+      ") {",
+      "+ const unique = new Set(list);",
+      "- for (const to of list)",
+      "+ for (const to of unique)",
+      "    notify(to);",
+      "  return sentCount();",
+      "}",
+    ],
+  },
+] as const;
+const search = [
+  {
+    file: "plants.ts",
+    label: "Plant catalog",
+    title: "Where do the search results come from?",
+    answer:
+      "The catalog filters plant names in the browser. A match can occur anywhere in the name, so “mint” also finds “Peppermint”.",
+    lines: [
+      "const plants = [",
+      "  'Peppermint', 'Basil',",
+      "  'Rosemary', 'Thyme',",
+      "];",
+      "export const find =",
+      "  (q: string) =>",
+      "    plants.filter(name =>",
+      "      name.includes(q));",
+    ],
+  },
+  {
+    file: "find.test.ts",
+    issue: 23,
+    expected: "1 match",
+    title: "Why does “basil” return nothing?",
+    answer:
+      "Issue #23 reproduces the mismatch with one search. The catalog stores “Basil” with a capital B, and the filter compares letters exactly.",
+    lines: [
+      "test('lowercase', () => {",
+      "  const hits = find('basil');",
+      "",
+      "  expect(hits.length)",
+      "    .toBe(1);",
+      "});",
+      "// Received 0",
+    ],
+  },
+  {
+    file: "plants.ts",
+    pr: 29,
+    branch: "fix/search",
+    title: "Does #29 keep the original spelling?",
+    answer:
+      "Yes. The filter lowercases both strings for the comparison and returns the original plant names. The results still display “Basil”.",
+    lines: [
+      "export const find =",
+      "  (q: string) =>",
+      "    plants.filter(name =>",
+      "-     name.includes(q));",
+      "+     name.toLowerCase()",
+      "+       .includes(",
+      "+         q.toLowerCase()",
+      "+       ));",
+    ],
+  },
+] as const;
+const examples = [calendar, reminders, search] as const;
+type Example = (typeof examples)[number][number];
+function CodeScene({ index, item, tone }: { index: number; item: Example; tone: number }) {
   const Icon = [Code2, CircleAlert, GitCompare][index];
   const Status = index === 1 ? XCircle : CheckCircle2;
   return (
-    <div className="gh-scene" data-scene={index}>
+    <div className="gh-scene" data-scene={tone}>
       <div className="gh-window">
         <div className="gh-row">
           <img src={githubLogo} alt="" width={20} height={20} className="invert" />
           garden-club / web{" "}
           <span>
             <GitBranch size={14} />
-            {index === 2 ? "fix/seats" : "main"}
+            {"branch" in item ? item.branch : "main"}
           </span>
         </div>
         <div className="gh-row gh-file">
           <Icon size={17} />
           {item.file}
-          <span>{["TypeScript", "Issue #18", "PR #24"][index]}</span>
+          <span>
+            {"issue" in item
+              ? `Issue #${item.issue}`
+              : "pr" in item
+                ? `PR #${item.pr}`
+                : "TypeScript"}
+          </span>
         </div>
         <div className="gh-source">
           {item.lines.map((line, i) => (
@@ -114,10 +234,16 @@ function CodeScene({ index }: { index: number }) {
             </div>
           ))}
         </div>
-        <div className="gh-row gh-status">
+        <div className="gh-row gh-status" style={{ color: index === 1 ? "#ff9c96" : "#7af2be" }}>
           <Status size={16} />
-          {["Calendar data", "1 test failed", "1 test passed"][index]}
-          <span>{["events.ts", "Expected true", "+1   −1"][index]}</span>
+          {"label" in item ? item.label : "issue" in item ? "1 test failed" : "1 test passed"}
+          <span>
+            {"issue" in item
+              ? `Expected ${item.expected}`
+              : "pr" in item
+                ? `+${item.lines.filter((line) => line.startsWith("+")).length}  −1`
+                : item.file}
+          </span>
         </div>
       </div>
     </div>
@@ -143,6 +269,7 @@ const questions = [
 ] as const;
 export function GitHubShowcase() {
   const [style, setStyle] = useState<(typeof styles)[number]>("Repository");
+  const index = styles.indexOf(style);
   return (
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="public-about github-connection-showcase">
@@ -173,13 +300,28 @@ export function GitHubShowcase() {
                 </button>
               ))}
             </div>
-            <div className="github-connection-preview" aria-live="polite">
-              <CodeScene index={styles.indexOf(style)} />
-              <section className="github-connection-panel">
-                <p className="github-connection-state">{style}</p>
-                <h2>{examples[styles.indexOf(style)].title}</h2>
-                <p className="github-connection-answer">{examples[styles.indexOf(style)].answer}</p>
-              </section>
+            <div aria-live="polite" className="grid gap-12 lg:gap-20">
+              {examples.map((group, i) => {
+                const item = group[index];
+                return (
+                  <article key={item.file} className="github-connection-preview">
+                    <CodeScene index={index} item={item} tone={(index + i) % 3} />
+                    <section
+                      className={
+                        "github-connection-panel" + (i === 1 ? " min-[961px]:order-first" : "")
+                      }
+                    >
+                      <p className={i === 0 ? "github-connection-state" : "text-muted-foreground"}>
+                        {i === 0 ? style : i === 1 ? "Email reminders" : "Plant search"}
+                      </p>
+                      <h2>{item.title}</h2>
+                      <p className={i === 0 ? "github-connection-answer" : "text-muted-foreground"}>
+                        {item.answer}
+                      </p>
+                    </section>
+                  </article>
+                );
+              })}
             </div>
             <p className="github-connection-caption">
               These examples use a fictional garden club website. No repository is connected here.
