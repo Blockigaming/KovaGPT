@@ -11,9 +11,22 @@ let timer: number | undefined;
 const supported = new Set(["route.viewed", "command.executed", "agent.imported", "agent.exported"]);
 let lastSignature = "",
   lastQueuedAt = 0;
+// Events are stored per account, so only a signed-in person's events are sent.
+// While the account is still loading they wait in the queue; a signed-out
+// visitor's events are dropped instead of being refused by the server.
+let account: "unknown" | "signed-in" | "signed-out" = "unknown";
+
+export function setOperationalAccount(next: "signed-in" | "signed-out") {
+  account = next;
+  if (next === "signed-out") {
+    queue.length = 0;
+    if (timer) window.clearTimeout(timer);
+    timer = undefined;
+  } else if (queue.length) void flushOperationalEvents();
+}
 
 export function queueOperationalEvent(event: PlatformEvent) {
-  if (navigator.doNotTrack === "1") return;
+  if (navigator.doNotTrack === "1" || account === "signed-out") return;
   if (!supported.has(event.name)) return;
   const payload =
     typeof event.payload === "object" && event.payload
@@ -50,6 +63,7 @@ const keepaliveFetch: typeof fetch = (input, init) => fetch(input, { ...init, ke
 export async function flushOperationalEvents({ keepalive = false }: { keepalive?: boolean } = {}) {
   if (timer) window.clearTimeout(timer);
   timer = undefined;
+  if (account !== "signed-in") return;
   const events = queue.splice(0, 20);
   if (!events.length) return;
   try {

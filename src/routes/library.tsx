@@ -102,7 +102,7 @@ const LIBRARY_TYPE_LABELS: Record<string, string> = {
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
   return loadConversations(userKey).map((chat): LibItem => ({
     id: `chat:${chat.id}`,
-    title: chat.title,
+    title: conversationDisplayTitle(chat),
     item_type: "chat_artifact",
     source: "chat",
     content_text: chat.messages
@@ -165,6 +165,7 @@ import { loadGuestLibrary, deleteGuestItem } from "@/lib/guest-library";
 import {
   chatStoragePrincipal,
   clearPendingActive,
+  conversationDisplayTitle,
   loadConversations,
   saveDraft,
 } from "@/lib/chat-store";

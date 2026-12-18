@@ -5,6 +5,7 @@ import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
 import { optionalLazy } from "@/lib/optional-lazy.mjs";
 import { ChatHistoryRuntime, WorkSyncRuntime } from "@/components/SyncRuntimeLoader";
+import { useUser } from "@/components/auth/ClerkSafe";
 // PWA user-action paths can initialize independently. Sync runtimes instead
 // share explicit recovery with their account-bound controls.
 const PwaRuntime = optionalLazy(() =>
@@ -19,7 +20,14 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
+  const { isSignedIn, isLoaded } = useUser();
   useEffect(watchInstallPrompt, []);
+  useEffect(() => {
+    if (!isLoaded) return;
+    void import("@/lib/operational-analytics").then((module) =>
+      module.setOperationalAccount(isSignedIn ? "signed-in" : "signed-out"),
+    );
+  }, [isLoaded, isSignedIn]);
   useEffect(() => {
     const started = performance.now();
     const frame = requestAnimationFrame(() => {

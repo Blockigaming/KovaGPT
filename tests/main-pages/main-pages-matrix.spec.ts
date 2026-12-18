@@ -57,9 +57,10 @@ export const SURFACES: Surface[] = [
     states: ["signed-in", "signed-out"],
     open: async (page) => {
       const newChat = page.getByRole("button", { name: "New chat", exact: true });
-      // Phones keep New chat inside the navigation drawer.
+      // Phones keep New chat inside the navigation drawer. A signed-out visitor
+      // with no navigation is already on a new chat.
       if (!(await newChat.first().isVisible())) await openNavigation(page);
-      await newChat.first().click();
+      if (await newChat.first().isVisible()) await newChat.first().click();
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     },
   },
@@ -112,10 +113,43 @@ async function openNavigation(page: Page) {
     const button = page.getByRole("button", { name, exact: true });
     if (await button.first().isVisible()) {
       await button.first().click();
-      return;
+      return true;
     }
   }
-  throw new Error("No visible control opens the navigation");
+  return false;
+}
+
+// Pages show a short loading state after hydration. Wait for it to end, the
+// way a person waits, and report a page that never finishes loading.
+async function settle(page: Page): Promise<Finding[]> {
+  const ready = () =>
+    page.evaluate(() => {
+      const shown = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          !node.closest("[aria-hidden='true'], [inert], [hidden]")
+        );
+      };
+      const loading = [
+        ...document.querySelectorAll("[aria-busy='true'], [role=status], [role=dialog]"),
+      ]
+        .filter(shown)
+        .map((node) => (node.textContent ?? "").trim().replace(/\s+/g, " "))
+        .find((text) => /^(loading|checking)\b/i.test(text));
+      const mains = [...document.querySelectorAll("main")].filter(shown).length;
+      return { done: mains === 1 && !loading, loading: loading?.slice(0, 60) ?? "" };
+    });
+  const deadline = Date.now() + 15000;
+  let state = await ready();
+  while (!state.done && Date.now() < deadline) {
+    await page.waitForTimeout(250);
+    state = await ready();
+  }
+  // Let entrance transitions finish before colors are measured.
+  await page.waitForTimeout(400);
+  return state.loading ? [{ check: "loading", detail: `still "${state.loading}" after 15 s` }] : [];
 }
 
 function watchProblems(page: Page) {
@@ -219,7 +253,16 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
 
       // Landmarks and headings.
       const mains = [...document.querySelectorAll("main")].filter(shown);
-      if (mains.length !== 1) add("landmark", `${mains.length} visible main landmarks`);
+      if (mains.length !== 1) {
+        const why = [...document.querySelectorAll("main")].map((main) => {
+          const box = main.getBoundingClientRect();
+          const hider = main.closest("[aria-hidden='true'], [inert], [hidden]");
+          return hider
+            ? `hidden by ${describe(hider).slice(0, 60)}`
+            : `${Math.round(box.width)}x${Math.round(box.height)}`;
+        });
+        add("landmark", `${mains.length} visible main landmarks (${why.join("; ") || "none"})`);
+      }
       const headings = [...document.querySelectorAll("h1")].filter(shown);
       if (headings.length === 0) add("heading", "no visible page heading (h1)");
       if (headings.length > 1)
@@ -283,8 +326,14 @@ async function inspect(page: Page, expectDark: boolean, contrast: Contrast, touc
 
       // Touch and pointer targets (WCAG 2.5.8: 24px; DESIGN.md: 44px on touch).
       const minimum = touch ? 44 : 24;
+      // Visually hidden controls, such as a skip link before it takes focus.
+      const clippedAway = (node: Element) => {
+        const style = getComputedStyle(node);
+        return style.clip === "rect(0px, 0px, 0px, 0px)" || /inset\(50%/.test(style.clipPath);
+      };
       for (const node of interactive) {
         if (node.matches("input[type=checkbox], input[type=radio], input[type=range]")) continue;
+        if (clippedAway(node)) continue;
         // Links inside running text are exempt.
         if (
           node.matches("a") &&
@@ -422,6 +471,12 @@ async function tabThrough(page: Page) {
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo(0, 0);
+    // Measure finished focus styles, not a transition part way through.
+    const still = document.createElement("style");
+    still.id = "kova-main-pages-still";
+    still.textContent =
+      "*, *::before, *::after { transition: none !important; animation: none !important; }";
+    document.head.append(still);
     const probe = document.createElement("span");
     probe.id = "kova-main-pages-tab-start";
     probe.tabIndex = -1;
@@ -436,20 +491,41 @@ async function tabThrough(page: Page) {
       const node = document.activeElement as HTMLElement | null;
       if (!node || node === document.body) return null;
       const box = node.getBoundingClientRect();
-      const style = getComputedStyle(node);
-      // A ring may be an outline or shadow on the control, on one of its
-      // pseudo-elements, or on the wrapper of a composite control.
-      const drawsRing = (s: CSSStyleDeclaration) =>
-        (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) ||
-        (s.boxShadow !== "" && s.boxShadow !== "none");
-      const wrapper = node.parentElement;
-      const ring =
-        drawsRing(style) ||
-        drawsRing(getComputedStyle(node, "::before")) ||
-        drawsRing(getComputedStyle(node, "::after")) ||
-        Boolean(
-          wrapper && wrapper.matches(":focus-within") && drawsRing(getComputedStyle(wrapper)),
-        );
+      // Focus is visible when focusing the control changes how it, one of its
+      // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
+      // border or fill. Compare the focused look with the resting look.
+      const look = () => {
+        const parts: string[] = [];
+        let up: Element | null = node;
+        for (let depth = 0; up && up !== document.body && depth < 6; depth += 1) {
+          for (const pseudo of [null, "::before", "::after"]) {
+            const s = getComputedStyle(up, pseudo);
+            // A pseudo-element without content draws nothing.
+            if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+            // Only parts that are actually drawn count: an outline or border
+            // with no width shows no color.
+            const outline =
+              s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0
+                ? "none"
+                : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
+            const borders = ["top", "right", "bottom", "left"].map((side) =>
+              parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0
+                ? s.getPropertyValue(`border-${side}-color`)
+                : "none",
+            );
+            parts.push(
+              [outline, s.boxShadow, ...borders, s.backgroundColor, s.textDecorationLine].join("|"),
+            );
+          }
+          up = up.parentElement;
+        }
+        return parts.join(";");
+      };
+      const focused = look();
+      document.getElementById("kova-main-pages-tab-start")?.focus({ preventScroll: true });
+      const resting = look();
+      node.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+      const ring = focused !== resting;
       const label =
         node.getAttribute("aria-label") ||
         (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50) ||
@@ -499,7 +575,10 @@ async function tabThrough(page: Page) {
         detail: `"${focus.label}" takes focus inside hidden content`,
       });
   }
-  await page.evaluate(() => document.getElementById("kova-main-pages-tab-start")?.remove());
+  await page.evaluate(() => {
+    document.getElementById("kova-main-pages-tab-start")?.remove();
+    document.getElementById("kova-main-pages-still")?.remove();
+  });
   return findings;
 }
 
@@ -536,6 +615,7 @@ for (const surface of SURFACES) {
             findings.push({ check: "status", detail: `HTTP ${status}` });
           await waitForKovaHydration(page);
           await surface.open?.(page);
+          findings.push(...(await settle(page)));
           if (contrast === "forced")
             test.skip(
               !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),

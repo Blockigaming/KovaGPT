@@ -66,7 +66,7 @@ test("sidebar touch options remain square and discoverable while header controls
   assert.equal(declaration(header, "flex").value, "0 0 var(--sidebar-button-size)");
   assert.match(
     read("src/components/Sidebar.tsx"),
-    /aria-label=\{`Options for \$\{conversation.title\}`\}/,
+    /aria-label=\{`Options for \$\{conversationDisplayTitle\(conversation\)\}`\}/,
   );
 });
 
