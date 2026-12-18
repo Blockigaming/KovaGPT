@@ -22,7 +22,7 @@ import { IMAGE_SHAPES, normalizeImageRatio } from "@/lib/multimodal/image-size-p
 import { LocalizationSettings } from "@/components/LocalizationSettings";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { formatDisplayDateTime } from "@/lib/time-format";
-import { restoreDialogFocus } from "@/lib/dialog-return-focus";
+import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
 import { parseAccountDeletionStatus, requestAccountDeletion } from "@/lib/account-deletion-client";
 import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
@@ -2865,13 +2865,13 @@ export function SettingsDialog({
             event.preventDefault();
             const previous = clearMemoryReturnRef.current;
             clearMemoryReturnRef.current = null;
-            restoreDialogFocus(
-              previous?.target,
-              previous?.url,
-              !open ||
-                tab !== "personalization" ||
-                !previous ||
-                previous.ownerId !== currentAuthUserKeyRef.current,
+            if (!open || tab !== "personalization" || !previous) return;
+            scheduleDialogFocusReturn(
+              () => previous.target,
+              previous.url,
+              () =>
+                clearMemoryReturnRef.current === null &&
+                previous.ownerId === currentAuthUserKeyRef.current,
             );
           }}
         >
