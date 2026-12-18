@@ -246,7 +246,9 @@ for (const theme of ["light", "dark"] as const) {
     await menu.getByRole("button", { name: "Add photos & files", exact: true }).click();
     const photo =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=";
-    await (await chooser).setFiles({
+    await (
+      await chooser
+    ).setFiles({
       name: "Desktop image.png",
       mimeType: "image/png",
       buffer: Buffer.from(photo, "base64"),
