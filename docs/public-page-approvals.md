@@ -590,7 +590,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 037  | Google Drive connection (`/connections/google-drive`)       | Approved | Partial    | Pending    |
 | 038  | Gmail connection (`/connections/gmail`)                     | Approved | Partial    | Pending    |
 | 039  | Google Calendar connection (`/connections/google-calendar`) | Approved | Partial    | Pending    |
-| 040  | Notion connection (`/connections/notion`)                   | Pending  | Pending    | Pending    |
+| 040  | Notion connection (`/connections/notion`)                   | Approved | Partial    | Pending    |
+| 041  | Linear connection (`/connections/linear`)                   | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -701,3 +702,7 @@ The owner approved Gmail and the wider phone selectors for Pages 036–038 at 40
 ### December 18 — Page 039 design approved
 
 The owner approved the Google Calendar walkthrough at f6e7f499. Batch 2 has 14/25 design approvals. Page 040 follows Google Calendar in the Connections footer. Notion examples are fictional. Signed-in workspace access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 040 design approved
+
+The owner approved the Notion walkthrough at 2b8b8eb0. Batch 2 has 15/25 design approvals. Page 041 follows Notion in the Connections footer. Linear examples are fictional. Signed-in workspace access and independent destination reviews remain pending. No merge or deployment.

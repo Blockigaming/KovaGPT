@@ -250,7 +250,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 040 — Notion connection
 
-- [ ] `/connections/notion` — review all three examples under Pages, Tasks and Notes.
+- [x] `/connections/notion` — owner approved Pages, Tasks and Notes at 2b8b8eb0.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 041 — Linear connection
+
+- [ ] `/connections/linear` — review all three examples under Issues, Projects and Cycles.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
