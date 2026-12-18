@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { createSpeechHandler } from "../../src/lib/speech.server.mjs";
+import { createSpeechHandler, speechConfiguration } from "../../src/lib/speech.server.mjs";
 import {
   issueVoiceModelReceipt,
   issueVoiceSegmentReceipt,
@@ -433,5 +433,38 @@ test("live Turbo renders signed cues only once and keeps the signed answer clean
     });
     await (await f.handler(post(segmentBody(index, text, { segmentReceipt })))).arrayBuffer();
     assert.equal(JSON.parse(f.calls.provider[0][1].body).text, text);
+  }
+});
+
+test("live requests keep the voice and follow the authenticated tier across upgrades and downgrades", async () => {
+  let tier = "free";
+  const env = {
+    KOVA_SPEECH_ENABLED: "true",
+    ELEVENLABS_API_KEY: "mock-key-never-live",
+    ELEVENLABS_VOICE_ID: "mockVoice",
+    KOVA_VOICE_STREAM_TTS_MODEL: "eleven_flash_v2_5",
+  };
+  const f = fixture({ config: () => speechConfiguration((k) => env[k], tier) });
+  for (const [i, level] of ["free", "plus", "pro", "free"].entries()) {
+    tier = level;
+    const expected = level === "free" ? "eleven_v4" : "eleven_v4_turbo";
+    const text = "Welcome back.";
+    const messageId = "reply-" + i;
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, {
+      ...identity,
+      messageId,
+      index: 0,
+      text,
+      cue: "[excited]",
+    });
+    const response = await f.handler(post(segmentBody(0, text, { messageId, segmentReceipt })));
+    await response.arrayBuffer();
+    assert.equal(response.headers.get("x-kova-speech-model"), expected);
+    const [url, init] = f.calls.provider[i];
+    assert.match(url, /\/mockVoice\/stream/);
+    assert.deepEqual(JSON.parse(init.body), {
+      model_id: expected,
+      text: "[excited] Welcome back.",
+    });
   }
 });

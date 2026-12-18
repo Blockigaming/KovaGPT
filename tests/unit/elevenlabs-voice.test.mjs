@@ -47,7 +47,7 @@ test("configuration fails closed and public status never includes credential or 
     defaultVoiceId: "default",
     // A one-way hash of the voice, the same one each live audio reply carries.
     speech: {
-      modelId: "eleven_flash_v2_5",
+      modelId: "eleven_v4",
       voices: [
         { id: "default", fingerprint: createHash("sha256").update("fixtureVoice").digest("hex") },
       ],
@@ -160,7 +160,7 @@ test("TTS sends only server-selected model/voice and returns uncached audio", as
       assert.equal(init.redirect, "error");
       assert.deepEqual(JSON.parse(init.body), {
         text: "hello",
-        model_id: "eleven_multilingual_v2",
+        model_id: "eleven_v4",
       });
       return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "audio/mpeg" } });
     },
@@ -436,7 +436,12 @@ test("session revocation after provider withholds response", async () => {
   assert.ok(events.includes("provider"));
 });
 test("all configured REST speech models use server-only selection; invalid model never fetches", async () => {
-  for (const modelId of ["eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v4"]) {
+  for (const modelId of [
+    "eleven_flash_v2_5",
+    "eleven_multilingual_v2",
+    "eleven_v4",
+    "eleven_v4_turbo",
+  ]) {
     await executeVoice(
       { action: "tts", text: "fixture" },
       { ...config, modelId },
@@ -553,14 +558,11 @@ test("pass 19: voice settings report the live speech model and only usable voice
   const read = (extra = {}, tier = "free") =>
     publicVoiceConfiguration(voiceConfiguration((key) => ({ ...env, ...extra })[key], tier));
   const hash = (id) => createHash("sha256").update(id).digest("hex");
-  assert.equal(
-    read({ KOVA_VOICE_STREAM_TTS_MODEL: "eleven_v4_turbo" }).speech.modelId,
-    "eleven_v4_turbo",
-  );
-  assert.equal(
-    read({ KOVA_VOICE_STREAM_TTS_MODEL: "unknown_model" }).speech.modelId,
-    "eleven_flash_v2_5",
-  );
+  for (const tier of ["free", "plus", "pro"])
+    for (const override of ["unknown_model", "eleven_flash_v2_5", "eleven_v4_turbo"]) {
+      const expected = tier === "free" ? "eleven_v4" : "eleven_v4_turbo";
+      assert.equal(read({ KOVA_VOICE_STREAM_TTS_MODEL: override }, tier).speech.modelId, expected);
+    }
   // No live speech, nothing to report.
   assert.equal("speech" in read({ KOVA_SPEECH_ENABLED: "false" }), false);
   const catalog = {
@@ -589,5 +591,8 @@ test("pass 19: voice settings report the live speech model and only usable voice
   ]);
   // The speech route uses the same model choice for live audio.
   const route = await readFile(new URL("../../src/routes/api/speech.ts", import.meta.url), "utf8");
-  assert.match(route, /streamModelId: liveSpeechModel\(runtimeEnv\)/);
+  assert.match(
+    route,
+    /speechConfiguration\(runtimeEnv, await requestTier\(auth\), input.voiceId\)/,
+  );
 });

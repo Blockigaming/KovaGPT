@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import {
   readVoiceCatalog,
   publicVoiceCatalog,
-  liveSpeechModel,
+  planSpeechModel,
   TTS_MODEL_IDS,
 } from "./catalog.server.mjs";
 import { inspectVoicePcm, MAX_PCM_WAV_BYTES } from "../voice-pcm.mjs";
@@ -47,7 +47,7 @@ export function voiceConfiguration(env, tier = "free") {
   return {
     apiKey,
     voiceId,
-    modelId: selectedVoice?.modelId ?? "eleven_multilingual_v2",
+    modelId: planSpeechModel(tier),
     catalog,
     dailyLimit: tier === "free" ? Math.max(1, Math.floor(configuredLimit / 2)) : configuredLimit,
     configured,
@@ -64,7 +64,7 @@ export function voiceConfiguration(env, tier = "free") {
     ...(conversation
       ? {
           speech: {
-            modelId: liveSpeechModel(env),
+            modelId: planSpeechModel(tier),
             voices: catalog.entries
               .filter((entry) => entry.available)
               .map((entry) => ({
@@ -195,7 +195,11 @@ export async function executeVoice(
   config,
   { fetchImpl = fetch, signal, timeoutMs = 45000 } = {},
 ) {
-  if (input.action === "tts" && !TTS_MODEL_IDS.includes(config.modelId))
+  if (
+    input.action === "tts" &&
+    config.modelId !== "eleven_v4_turbo" &&
+    !TTS_MODEL_IDS.includes(config.modelId)
+  )
     throw new VoiceError("voice_not_configured", 503);
   if (!config[input.action]) throw new VoiceError("voice_not_configured", 503);
   const controller = new AbortController();

@@ -2,7 +2,7 @@ import type { VoiceCatalog, TtsModelId } from "./catalog.server.mjs";
 export type VoiceConfiguration = {
   apiKey?: string;
   voiceId?: string;
-  modelId: TtsModelId;
+  modelId: TtsModelId | "eleven_v4_turbo";
   catalog: VoiceCatalog;
   dailyLimit: number;
   configured: boolean;

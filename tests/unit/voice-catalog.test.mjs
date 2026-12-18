@@ -192,7 +192,7 @@ test("explicit model allowlist and legacy default are server owned", () => {
   assert.equal(
     voiceConfiguration(env({ KOVA_VOICE_CATALOG: undefined, ELEVENLABS_VOICE_ID: "LegacyFixture" }))
       .modelId,
-    "eleven_multilingual_v2",
+    "eleven_v4",
   );
 });
 test("unsupported configured models fail before quota; client overrides cannot select model or provider", async () => {
@@ -232,7 +232,7 @@ test("unsupported configured models fail before quota; client overrides cannot s
       ]),
     }),
     execute: async (input, cfg) => {
-      assert.equal(cfg.modelId, "eleven_flash_v2_5");
+      assert.equal(cfg.modelId, "eleven_v4_turbo");
       assert.equal(cfg.voiceId, "providerFixtureB");
       assert.equal(input.modelId, undefined);
       events.push("execute");

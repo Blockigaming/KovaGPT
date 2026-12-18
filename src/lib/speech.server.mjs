@@ -6,6 +6,7 @@ import {
   waitForPromiseWithSignal,
 } from "./ai/provider-transport.server.mjs";
 import {
+  planSpeechModel,
   readVoiceCatalog,
   selectCatalogVoice,
   STREAM_TTS_MODEL_IDS,
@@ -51,7 +52,8 @@ export function speechConfiguration(env, tier, requestedVoiceId) {
     enabled,
     apiKey,
     voiceId: selected.providerVoiceId,
-    modelId: selected.modelId,
+    modelId: planSpeechModel(tier),
+    planModel: planSpeechModel(tier),
   };
 }
 
@@ -224,16 +226,24 @@ export function createSpeechHandler({
       // Preserve the legacy handler configuration while allowing only the
       // existing server-owned catalog models for an explicit selection.
       const liveVoice = liveSegment || liveReply;
-      const modelId = liveVoice
-        ? streamModelId
-        : direct
-          ? "eleven_flash_v2_5"
-          : (settings.modelId ?? "eleven_multilingual_v2");
+      const modelId =
+        settings.planModel ??
+        (liveVoice
+          ? streamModelId
+          : direct
+            ? "eleven_flash_v2_5"
+            : (settings.modelId ?? "eleven_multilingual_v2"));
       if (
         settings.enabled !== true ||
         !settings.apiKey ||
         !/^[A-Za-z0-9_-]{1,128}$/u.test(settings.voiceId ?? "") ||
-        !(liveVoice ? STREAM_TTS_MODEL_IDS : TTS_MODEL_IDS).includes(modelId)
+        !(
+          settings.planModel
+            ? ["eleven_v4", "eleven_v4_turbo"]
+            : liveVoice
+              ? STREAM_TTS_MODEL_IDS
+              : TTS_MODEL_IDS
+        ).includes(modelId)
       )
         throw fail("speech_not_configured", 503);
       const saved = direct
@@ -257,7 +267,8 @@ export function createSpeechHandler({
           text,
         });
         if (!verifiedSegment) throw fail("speech_model_not_eligible", 403);
-        if (modelId === "eleven_v4_turbo") cue = verifiedSegment.cue ?? "";
+        if (modelId === "eleven_v4_turbo" || modelId === "eleven_v4")
+          cue = verifiedSegment.cue ?? "";
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);

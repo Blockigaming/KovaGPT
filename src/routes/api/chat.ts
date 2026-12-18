@@ -3314,10 +3314,7 @@ export const Route = createFileRoute("/api/chat")({
                       policy: voicePolicy,
                       identity: voiceIdentity,
                       opening: voiceOpening,
-                      performancePrompt:
-                        runtimeEnv("KOVA_VOICE_STREAM_TTS_MODEL") === "eleven_v4_turbo"
-                          ? lastText
-                          : undefined,
+                      performancePrompt: lastText,
                       emit(frame) {
                         usageBuffer += frame;
                         controller.enqueue(enc.encode(frame));

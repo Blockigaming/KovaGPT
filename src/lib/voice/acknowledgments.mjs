@@ -295,7 +295,7 @@ export function createAckCache({
     const meta = inventories.get(voiceId)?.[entry?.id];
     return meta?.provider === "elevenlabs" &&
       meta.text === entry.text &&
-      ["eleven_flash_v2_5", "eleven_v4_turbo"].includes(meta.modelId) &&
+      ["eleven_flash_v2_5", "eleven_v4", "eleven_v4_turbo"].includes(meta.modelId) &&
       /^[a-f0-9]{64}$/u.test(meta.sha256 ?? "") &&
       /^[a-f0-9]{64}$/u.test(meta.voiceFingerprint ?? "") &&
       Number.isSafeInteger(meta.bytes) &&

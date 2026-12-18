@@ -10,14 +10,9 @@ import { runtimeEnv } from "@/lib/runtime-env.server";
 import { createSpeechHandler, speechConfiguration } from "@/lib/speech.server.mjs";
 import { assertImagePrincipal } from "@/lib/multimodal/image-source.server.mjs";
 import { voiceConfiguration } from "@/lib/voice/elevenlabs.server.mjs";
-import { liveSpeechModel } from "@/lib/voice/catalog.server.mjs";
 import { voiceModelPolicy } from "@/lib/voice/openai-model-eligibility.server.mjs";
 
 // Reuse the existing live-session/deletion-fence check; no new Auth implementation.
-// Streaming speech model: Flash v2.5 unless KOVA_VOICE_STREAM_TTS_MODEL names a
-// known streaming model (see liveSpeechModel). The voice settings report the same
-// choice so the browser knows it before the first reply.
-
 // Keep the bounded per-reply admission ledger across segment HTTP requests.
 // Construct lazily so runtime configuration is available on first use.
 let speechHandler: ReturnType<typeof createSpeechHandler> | undefined;
@@ -34,7 +29,6 @@ function requestTier(auth: HttpAuthedCaller) {
 }
 const speechPost = () =>
   (speechHandler ??= createSpeechHandler({
-    streamModelId: liveSpeechModel(runtimeEnv),
     authenticate: async (request) => {
       const auth = await requireVerifiedUser(request);
       return auth instanceof Response ? auth : { ...auth };
