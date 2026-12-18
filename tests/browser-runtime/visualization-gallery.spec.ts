@@ -52,6 +52,7 @@ const bundled = await build({
     loader: "tsx",
   },
   bundle: true,
+  alias: { "lucide-react": path.resolve(root, "src/components/ui/product-icons.tsx") },
   write: false,
   platform: "browser",
   format: "iife",

@@ -47,7 +47,7 @@ function fixture({ svg, decode, pdfSave } = {}) {
       "lucide-react": {
         ChevronDown: () => null,
         Download: () => null,
-        Expand: () => null,
+        Maximize2: () => null,
         RotateCcw: () => null,
       },
       "@/lib/chart-workbench.mjs": math,

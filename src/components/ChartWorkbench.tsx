@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Download, Expand, RotateCcw } from "lucide-react";
+import { ChevronDown, Download, Maximize2, RotateCcw } from "lucide-react";
 import type { ChartSpec } from "./chat-chart-utils";
 import {
   CHART_PALETTES,
@@ -784,7 +784,7 @@ export function ChartWorkbench({
                 else setStatus("Fullscreen is unavailable in this browser.");
               }}
             >
-              <Expand aria-hidden="true" />
+              <Maximize2 aria-hidden="true" />
               {fullscreen ? "Exit fullscreen" : "Fullscreen"}
             </button>
             <button type="button" onClick={reset}>
