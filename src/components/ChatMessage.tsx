@@ -621,7 +621,7 @@ function ChatMessageInner({
     );
     if (!parts.some((part) => part.kind === "interactive")) return markdown(text, key);
     return (
-      <div key={key} className="space-y-1">
+      <div key={key} className="space-y-2">
         {parts.map((part, i) =>
           part.kind === "interactive" ? (
             <InteractiveBlock
@@ -1046,7 +1046,7 @@ function ChatMessageInner({
               ) : (
                 (() => {
                   const markdown = hasWidget ? (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {canvasParts.map((part, index) =>
                         part.kind === "widget" ? (
                           <GenerativeCanvas

@@ -296,7 +296,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
 
   return (
     <figure
-      className="kova-chart my-4 min-w-0"
+      className="kova-chart my-2 min-w-0"
       aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
     >
       {spec.title && (

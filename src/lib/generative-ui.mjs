@@ -231,7 +231,7 @@ export function splitGenerativeContent(value) {
   return parts;
 }
 
-export const GENERATIVE_UI_INSTRUCTIONS = `When a task benefits from an editable canvas, date picker, timeline or idea board, you may emit a complete fenced kova-ui JSON object. Otherwise answer normally. Only these exact version-1 shapes are supported:
+export const GENERATIVE_UI_INSTRUCTIONS = `Prefer a concise, useful ordinary-text introduction before a widget; place text between or after widgets if clearer. Avoid filler and widget-only replies unless explicitly requested. When a task benefits from an editable canvas, date picker, timeline or idea board, you may emit a complete fenced kova-ui JSON object. Otherwise answer normally. Only these exact version-1 shapes are supported:
 document: {"version":1,"type":"document","title":"Draft","content":"Editable text"}
 code: {"version":1,"type":"code","title":"Code","language":"javascript","content":"Source text"}
 date: {"version":1,"type":"date","title":"Choose a date","value":"","min":"2026-01-01","max":"2027-12-31"} (min/max optional; value empty or a real YYYY-MM-DD)

@@ -12,7 +12,7 @@ test("inline charts retain plots and accessible values without card controls", (
   assert.match(chart, /<table/);
   assert.match(chart, /tableOnly \? "mt-3 overflow-x-auto" : "sr-only"/);
   assert.doesNotMatch(chart, /<button\b|<Select\b|chartToCsv|navigator\.clipboard|data-pinned/);
-  assert.match(css, /\.kova-chart\s*\{[\s\S]*?border: 0;[\s\S]*?background: transparent;/);
+  assert.match(css, /\.kova-chart\s*\{[\s\S]*?border: 0;[\s\S]*?background: var\(--card\);/);
 });
 
 test("fenced code blocks use the single Copy action owned by the output box", () => {
