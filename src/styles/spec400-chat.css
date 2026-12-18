@@ -41,7 +41,7 @@
       .spec400-composer:not(
         :has(
           .spec400-composer-input[data-multiline="true"],
-          .spec400-attachment-chip,
+          .spec400-attachment-chip:not([data-kind="image"]),
           .spec400-plugin-tokens,
           .spec400-selected-tool
         )

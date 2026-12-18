@@ -226,6 +226,52 @@ for (const theme of ["light", "dark"] as const) {
     await expect(input).toHaveValue(/Plan a thoughtful product launch/);
   });
 
+  test(`${theme}: desktop image selection opens a preview above a stable composer`, async ({
+    page,
+  }) => {
+    test.skip(page.viewportSize()!.width < 1024, "Desktop composer only.");
+    await fixture(page, theme, true, true);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    await expect(page.getByText("Draft a release checklist.", { exact: true })).toBeVisible();
+    const composer = page.locator(".spec400-composer");
+    const input = composer.getByRole("textbox", { name: "Message KovaGPT" });
+    await input.fill("Keep this image draft");
+    await expect(composer).toHaveCSS("display", "grid");
+    const attach = composer.getByRole("button", { name: "Attach", exact: true });
+    await attach.click();
+    const menu = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
+    const chooser = page.waitForEvent("filechooser");
+    await menu.getByRole("button", { name: "Add photos & files", exact: true }).click();
+    await (await chooser).setFiles({
+      name: "Desktop image.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    const preview = page.getByRole("dialog", { name: "Desktop image.png", exact: true });
+    await expect(preview).toBeVisible();
+    await expect(preview.getByRole("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Keep this image draft");
+    await expect(composer).toHaveCSS("display", "grid");
+    const thumbnail = composer.getByRole("button", { name: "Inspect Desktop image.png" });
+    await expect(thumbnail).toBeVisible();
+    const tile = (await thumbnail.boundingBox())!;
+    const field = (await input.boundingBox())!;
+    const control = (await attach.boundingBox())!;
+    expect(tile.y + tile.height).toBeLessThanOrEqual(field.y + 1);
+    expect(control.x + control.width).toBeLessThanOrEqual(field.x + 1);
+    await thumbnail.click();
+    await expect(preview).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(thumbnail).toBeFocused();
+  });
+
   test(`${theme}: saved conversation preserves edit drafts and clipboard fallback`, async ({
     page,
   }, info) => {
