@@ -288,3 +288,13 @@
     padding: 8px;
   }
 }
+
+@media (max-width: 520px) {
+  [data-public-shell] .drive-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .drive-connection-options button {
+    flex: 1 1 0;
+    padding-inline: min(8px, 1.6vw);
+  }
+}

@@ -287,3 +287,13 @@
     }
   }
 }
+
+@media (max-width: 520px) {
+  [data-public-shell] .github-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .github-connection-options button {
+    flex: 1 1 auto;
+    padding-inline: min(8px, 1.6vw);
+  }
+}
