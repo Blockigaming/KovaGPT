@@ -353,11 +353,13 @@ function LibraryTypedPreview({
   scope,
   onDownload,
   onShare,
+  onClose,
 }: {
   item: LibItem;
   scope: string;
   onDownload: (signal: AbortSignal) => Promise<void>;
   onShare?: () => void;
+  onClose: () => void;
 }) {
   const image = useLibraryImageSource(isImageItem(item) ? item : null);
   if (isImageItem(item) && !image.url)
@@ -379,6 +381,7 @@ function LibraryTypedPreview({
       }}
       onDownload={onDownload}
       onShare={onShare}
+      onClose={onClose}
     />
   );
 }
@@ -2381,6 +2384,7 @@ function LibraryPage() {
           {detailKey || visiblePreviewItem ? (
             <DialogContent
               attachmentPreview="library"
+              closeLabel="Close preview"
               className={
                 typedPreviewItem ? "kova-library-text-viewer" : "spec400-library-inspector"
               }
@@ -2414,6 +2418,7 @@ function LibraryPage() {
                     item={typedPreviewItem}
                     scope={`${principal}:${typedPreviewItem.id}:${typedPreviewItem.content_generation ?? "local"}`}
                     onDownload={(signal) => downloadItem(typedPreviewItem, signal)}
+                    onClose={closeItemPreview}
                     onShare={
                       isSignedIn && libraryItemDetailPath(typedPreviewItem)
                         ? () => openItemShare(typedPreviewItem)

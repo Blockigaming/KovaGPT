@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
-import { compile } from "@tailwindcss/node";
+import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -103,7 +103,13 @@ const bundled = await build({
       <Dialog attachmentPreview={full?"fullscreen":true} open={!!selected} onOpenChange={value=>{if(!value)setSelected(null)}}><DialogContent attachmentPreview={full?"fullscreen":true} className="spec400-attachment-preview kova-typed-attachment-preview"><DialogHeader className="sr-only"><DialogTitle>{source?.name||"File preview"}</DialogTitle><DialogDescription>File contents</DialogDescription></DialogHeader>{source&&<TypedFilePreview source={source} scope={owner+":"+selected} onClose={()=>setSelected(null)} fullscreen={full} onToggleFullscreen={()=>setFull(value=>!value)}/>}</DialogContent></Dialog>
       </main>;
     }
-    createRoot(document.getElementById("root")).render(<App/>);
+    function LibraryFixture(){
+      const [open,setOpen]=useState(false);
+      return <div className="kova-app-shell kova-phone-workspace relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground" data-ui="modern"><nav className="fixture-library-rail" aria-label="Library navigation">K</nav><div className="kova-app-content flex-1 min-w-0 flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]"><main className="kova-page kova-secondary-page kova-core-page kova-directory kova-file-directory kova-library-page spec400-management spec400-library"><h1>Library</h1><button type="button" onClick={()=>setOpen(true)}>Preview Library log</button><div id="library-attachment-preview-dock"/>
+        <Dialog attachmentPreview="library" open={open} onOpenChange={setOpen}><DialogContent attachmentPreview="library" className="kova-library-text-viewer" closeLabel="Close preview"><DialogTitle className="sr-only">Library log</DialogTitle><DialogDescription className="sr-only">Preview the selected Library file.</DialogDescription><TypedFilePreview source={{name:"library.log",mimeType:"text/plain",text:${JSON.stringify(log)}}} scope="library:test" onClose={()=>setOpen(false)}/></DialogContent></Dialog>
+      </main></div></div>;
+    }
+    createRoot(document.getElementById("root")).render(new URL(location.href).searchParams.get("view")==="library"?<LibraryFixture/>:<App/>);
   `,
     resolveDir: root,
     loader: "tsx",
@@ -126,9 +132,15 @@ const compiler = await compile(await readFile(path.join(root, "src/styles.css"),
   onDependency() {},
   shouldRewriteUrls: false,
 });
-const css = compiler.build(new Scanner({ sources: compiler.sources }).scan()) + componentCss;
+// Match the production Tailwind optimizer, which can combine individual translate
+// declarations with transform and otherwise leave dialog utility offsets active.
+const css =
+  optimize(compiler.build(new Scanner({ sources: compiler.sources }).scan()), {
+    file: "styles.css",
+    minify: true,
+  }).code + componentCss;
 
-async function boot(page: Page, theme: "light" | "dark") {
+async function boot(page: Page, theme: "light" | "dark", view: "chat" | "library" = "chat") {
   const errors: string[] = [],
     external: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -154,14 +166,19 @@ async function boot(page: Page, theme: "light" | "dark") {
     });
   });
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-  await page.goto("https://file-preview.test/", { waitUntil: "domcontentloaded" });
+  await page.goto(`https://file-preview.test/?view=${view}`, { waitUntil: "domcontentloaded" });
   await page.addStyleTag({
     content:
       css +
-      ".fixture-workspace{height:100dvh;overflow:hidden}.fixture-chat{padding:24px;gap:20px;overflow:auto}.fixture-chat h1{font-size:22px;font-weight:600}.fixture-attachments{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}.fixture-card{display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--muted);border-radius:12px;font-size:12px}.fixture-card>span{max-width:120px;overflow:hidden;text-overflow:ellipsis}.fixture-chat>p{font-size:14px;color:var(--muted-foreground)}",
+      ".fixture-workspace{height:100dvh;overflow:hidden}.fixture-chat{padding:24px;gap:20px;overflow:auto}.fixture-chat h1{font-size:22px;font-weight:600}.fixture-attachments{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}.fixture-card{display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--muted);border-radius:12px;font-size:12px}.fixture-card>span{max-width:120px;overflow:hidden;text-overflow:ellipsis}.fixture-chat>p{font-size:14px;color:var(--muted-foreground)}.fixture-library-rail{width:60px;flex:none}",
   });
   await page.addScriptTag({ content: script });
-  await expect(page.getByRole("button", { name: "revenue.csv", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: view === "library" ? "Preview Library log" : "revenue.csv",
+      exact: true,
+    }),
+  ).toBeVisible();
   return { errors, external };
 }
 
@@ -304,6 +321,40 @@ for (const theme of ["light", "dark"] as const)
           () => (window as unknown as { __previewExecuted?: boolean }).__previewExecuted,
         ),
       ).toBeUndefined();
+      expect(errors).toEqual([]);
+      expect(external).toEqual([]);
+    });
+
+    test(`${theme} ${viewport.name}: optimized Library preview keeps controls inside the viewport`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const { errors, external } = await boot(page, theme, "library");
+      await page.getByRole("button", { name: "Preview Library log", exact: true }).click();
+      const preview = page.getByRole("dialog", { name: "Library log", exact: true });
+      await expect(preview).toHaveAttribute(
+        "data-attachment-preview",
+        viewport.width >= 1024 ? "library" : "full",
+      );
+      const bounds = (await preview.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.y).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
+      const wrap = preview.getByRole("checkbox", { name: "Wrap lines", exact: true });
+      await expect(wrap).toBeInViewport();
+      await wrap.check();
+      await expect(preview.locator(".typed-file-lines")).toHaveAttribute("data-wrap", "true");
+      const close = preview.getByRole("button", { name: "Close preview", exact: true });
+      await expect(close).toHaveCount(1);
+      await expect(close).toBeInViewport();
+      const screenshots = path.resolve(root, "test-results/file-preview", testInfo.project.name);
+      await mkdir(screenshots, { recursive: true });
+      await page.screenshot({
+        path: path.join(screenshots, `${theme}-${viewport.name}-library.png`),
+      });
+      await close.click();
+      await expect(preview).toHaveCount(0);
       expect(errors).toEqual([]);
       expect(external).toEqual([]);
     });

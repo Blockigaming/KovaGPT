@@ -1959,7 +1959,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   max-width: none;
   max-height: none;
   transform: none;
-  translate: none;
+  /* Keep the individual translate reset through production CSS optimization. */
+  --tw-translate-x: 0px;
+  --tw-translate-y: 0px;
+  translate: 0px 0px !important;
   animation: none;
   border: 0;
   border-radius: 0;
@@ -2039,6 +2042,13 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-auth-authority-loading:focus,
 .kova-auth-authority-loading:focus-visible {
   outline: none;
+}
+/* A native dialog is hidden until showModal() runs. Before hydration, paint
+   only its public-safe destination skeleton; the protected subtree remains
+   hidden and inert. Once hydrated, native top-layer modality owns visibility. */
+:root[data-kova-hydration="pending"]
+  .kova-auth-authority-loading[data-kova-auth-pending]:not([open]) {
+  display: block;
 }
 .kova-loading-sidebar {
   display: none;

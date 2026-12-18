@@ -114,6 +114,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("menuitem")).toHaveText(actions);
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeFocused();
+    // Settings is already mounted on the second Rename. This must still transfer
+    // focus after the menu closes, without relying on a tab state change.
+    await detailMenu.click();
+    await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeFocused();
+    await detailMenu.click();
+    await page.getByRole("menu").press("Escape");
+    await expect(detailMenu).toBeFocused();
     expect(writes).toEqual([]);
   });
 

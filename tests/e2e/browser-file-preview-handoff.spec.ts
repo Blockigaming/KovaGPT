@@ -119,10 +119,21 @@ for (const theme of ["light", "dark"] as const) {
       "<script>neverExecute()</script>",
     );
     await expect(preview.locator(".typed-file-lines script")).toHaveCount(0);
-    await preview.getByRole("checkbox", { name: "Wrap lines", exact: true }).check();
+    const bounds = (await preview.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    const wrap = preview.getByRole("checkbox", { name: "Wrap lines", exact: true });
+    await expect(wrap).toBeInViewport();
+    await wrap.check();
     await expect(preview.locator(".typed-file-lines")).toHaveAttribute("data-wrap", "true");
     await page.screenshot({ path: testInfo.outputPath(`text-preview-${theme}.png`) });
-    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+    const close = preview.getByRole("button", { name: "Close preview", exact: true });
+    await expect(close).toHaveCount(1);
+    await expect(close).toBeInViewport();
+    await close.click();
+    await expect(preview).toHaveCount(0);
     expect(mutations).toEqual([]);
   });
 }

@@ -64,7 +64,7 @@ function menu(module, marker, dependencies) {
     ...dependencies,
   });
   const rows = elements(tree, (node) => node.type === "DropdownMenuItem");
-  return { rows, row: (label) => rows.find((row) => text(row).trim() === label) };
+  return { content: tree, rows, row: (label) => rows.find((row) => text(row).trim() === label) };
 }
 
 for (const role of ["owner", "editor", "viewer"])
@@ -131,6 +131,71 @@ for (const isOwner of [true, false])
     );
     for (const name of ["Rename", "Share", "Delete"])
       assert.equal(row(name).props.disabled, !isOwner);
+  });
+
+test("project Rename transfers focus on menu close, including an already selected Settings tab", () => {
+  const calls = [],
+    renameFocusRequested = { current: null };
+  const { content, row } = menu(detail, "setPreviewProjectKey(requestKey)", {
+    isOwner: true,
+    archived: false,
+    requestKey: "owner:project",
+    currentRequestKeyRef: { current: "owner:project" },
+    renameFocusRequested,
+    projectPreviewOriginRef: { current: null },
+    setPreviewProjectKey() {},
+    setTab: (value) => calls.push(["tab", value]),
+    startFreshCurrentProjectChat() {},
+    copyCurrentProjectLink() {},
+    openProjectDelete() {},
+    document: {
+      getElementById: (id) => ({ focus: (options) => calls.push(["focus", id, options]) }),
+    },
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    row("Rename").props.onSelect();
+    assert.equal(renameFocusRequested.current, "owner:project");
+    assert.deepEqual(calls.at(-1), ["tab", "settings"]);
+    content.props.onCloseAutoFocus({ preventDefault: () => calls.push(["preventDefault"]) });
+    assert.equal(renameFocusRequested.current, null);
+    assert.deepEqual(calls.slice(-2), [
+      ["preventDefault"],
+      ["focus", "project-settings-name", { preventScroll: true }],
+    ]);
+  }
+  const previous = calls.length;
+  content.props.onCloseAutoFocus({ preventDefault: () => calls.push(["preventDefault"]) });
+  assert.equal(calls.length, previous, "unrelated menu closes retain normal trigger focus");
+});
+
+for (const scenario of [
+  { label: "a different account or project", current: "another:project", isOwner: true },
+  { label: "a member", current: "owner:project", isOwner: false },
+  { label: "an archived project", current: "owner:project", isOwner: true, archived: true },
+])
+  test(`project Rename cannot transfer focus for ${scenario.label}`, () => {
+    const calls = [],
+      renameFocusRequested = { current: null };
+    const { content, row } = menu(detail, "setPreviewProjectKey(requestKey)", {
+      isOwner: scenario.isOwner,
+      archived: scenario.archived ?? false,
+      requestKey: "owner:project",
+      currentRequestKeyRef: { current: scenario.current },
+      renameFocusRequested,
+      projectPreviewOriginRef: { current: null },
+      setPreviewProjectKey() {},
+      setTab: () => calls.push("tab"),
+      startFreshCurrentProjectChat() {},
+      copyCurrentProjectLink() {},
+      openProjectDelete() {},
+      document: { getElementById: () => ({ focus: () => calls.push("focus") }) },
+    });
+    row("Rename").props.onSelect();
+    assert.equal(renameFocusRequested.current, null);
+    renameFocusRequested.current = "owner:project";
+    content.props.onCloseAutoFocus({ preventDefault: () => calls.push("preventDefault") });
+    assert.equal(renameFocusRequested.current, null, "retired focus intent is discarded");
+    assert.deepEqual(calls, []);
   });
 
 test("project Use in chat stages only the current project identity and opens a fresh chat", () => {

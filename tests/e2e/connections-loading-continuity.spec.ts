@@ -158,6 +158,12 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/apps?plugin=gmail", { waitUntil: "load" });
     await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "pending");
     await expect(page.locator("html")).toHaveAttribute("data-kova-startup-sidebar", "closed");
+    const authority = page.locator('dialog[aria-label="Checking account"]');
+    await expect(authority).toBeVisible();
+    await expect(authority).toHaveAttribute("data-kova-auth-pending", "");
+    await expect(authority).not.toHaveAttribute("open", "");
+    await expect(authority.locator('[data-kova-loading-destination="/apps"]')).toBeVisible();
+    await expect(authority.locator('[data-kova-connections-pending-view="detail"]')).toBeVisible();
     const startup = page.locator(".kova-startup-sidebar").first();
     await expect(startup).toBeAttached();
     await expect(startup).toHaveCSS("display", "none");

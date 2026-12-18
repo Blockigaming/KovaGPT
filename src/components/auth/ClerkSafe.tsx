@@ -155,6 +155,7 @@ function AuthAuthorityGate({
     <dialog
       ref={dialog}
       aria-label="Checking account"
+      data-kova-auth-pending={pending ? "" : undefined}
       data-kova-entry-pending={showPhonePending ? "" : undefined}
       className="kova-auth-authority-loading fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none border-0 bg-background p-0 text-foreground backdrop:bg-background"
       onCancel={(event) => event.preventDefault()}

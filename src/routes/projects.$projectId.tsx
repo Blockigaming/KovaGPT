@@ -335,19 +335,6 @@ function ProjectDetailPage() {
     void refresh();
   }, [isLoaded, isSignedIn, refresh, requestKey, section]);
 
-  useEffect(() => {
-    if (
-      tab !== "settings" ||
-      renameFocusRequested.current !== requestKey ||
-      project?.role !== "owner"
-    )
-      return;
-    const input = document.getElementById("project-settings-name");
-    if (!input) return;
-    renameFocusRequested.current = null;
-    input.focus({ preventScroll: true });
-  }, [tab, requestKey, project]);
-
   type MemberRemovalTarget = {
     kind: "member" | "invite";
     id: string;
@@ -756,7 +743,25 @@ function ProjectDetailPage() {
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  const requestedKey = renameFocusRequested.current;
+                  if (!requestedKey) return;
+                  renameFocusRequested.current = null;
+                  if (
+                    !isOwner ||
+                    archived ||
+                    requestedKey !== requestKey ||
+                    currentRequestKeyRef.current !== requestedKey
+                  )
+                    return;
+                  // Rename deliberately moves focus into Settings after the menu
+                  // closes. An earlier effect loses focus to Radix's trigger reset.
+                  event.preventDefault();
+                  document.getElementById("project-settings-name")?.focus({ preventScroll: true });
+                }}
+              >
                 <DropdownMenuItem
                   onSelect={() => {
                     if (!requestKey || currentRequestKeyRef.current !== requestKey) return;
@@ -772,7 +777,13 @@ function ProjectDetailPage() {
                 <DropdownMenuItem
                   disabled={!isOwner || archived}
                   onSelect={() => {
-                    if (!isOwner || archived || !requestKey) return;
+                    if (
+                      !isOwner ||
+                      archived ||
+                      !requestKey ||
+                      currentRequestKeyRef.current !== requestKey
+                    )
+                      return;
                     renameFocusRequested.current = requestKey;
                     setTab("settings");
                   }}
