@@ -1,0 +1,1455 @@
+{
+  "voiceId": "el-4961fb1664b689d8b151d7b6d0705011",
+  "clips": {
+    "check": {
+      "bytes": 33654,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check that.",
+      "sha256": "7e233740f34a4b1fdf711f7bebff15b7dbccd1cd349a65d89f8736f3e3bf8168",
+      "recovered": "history"
+    },
+    "think": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think about that.",
+      "sha256": "726da79266f5213ae609deebd2be08938b17243b7ce893365bcd8a7a2209545d",
+      "recovered": "history"
+    },
+    "moment": {
+      "bytes": 33654,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Give me a moment.",
+      "sha256": "d84f70e85fc390b67a5bbaf372b9420041d780fd85c59a6eb7a0459aa8f002b3",
+      "recovered": "history"
+    },
+    "look-more": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look more into that.",
+      "sha256": "1b1ab041f77458e1994482aa62237ce540180aff85bd85acc2c1fbfe17736046",
+      "recovered": "history"
+    },
+    "work-through": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me work through that.",
+      "sha256": "f931ecdcab983c3c5958549aa86f86699f9e5418b5f6f89a8dd589fe6a3b48ea",
+      "recovered": "history"
+    },
+    "one-moment": {
+      "bytes": 31146,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One moment.",
+      "sha256": "0ce142207679b97d90635319315de54dfdadf40f5931c2c9410e3edebd6de2d6",
+      "recovered": "history"
+    },
+    "check-details": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll check a few more details.",
+      "sha256": "7724c136f5564a0c281551eec65d1a6545b57b361a162711a4f6201f4c3f7a6a",
+      "recovered": "history"
+    },
+    "consider": {
+      "bytes": 41177,
+      "durationMs": 1464,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm considering the details.",
+      "sha256": "84e7796d0d17630a546a4c8815393468a94b93f6390291ce2299b628efeb7a40",
+      "recovered": "history"
+    },
+    "working": {
+      "bytes": 34490,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm working on it.",
+      "sha256": "ef4c8d57e3f5bf7cf0f70ac60b4822d09df79cda6dcbe72b8f02fbee56312f64",
+      "recovered": "history"
+    },
+    "dig-deeper": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me dig a little deeper.",
+      "sha256": "3c4c8fc403178d44921a19e84c9dbc40b35e06b86c9d146ed13aea542c880610",
+      "recovered": "history"
+    },
+    "think-through": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think this through.",
+      "sha256": "393a10979b3c8ce303789e82d289370ff52bb9cd40391052b59b0bdb8f877672",
+      "recovered": "history"
+    },
+    "just-moment": {
+      "bytes": 31146,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Just a moment.",
+      "sha256": "3b3ec510d78eaf10ab14c963de6b17f7ca3337a311d475f039c774f1a06b3891",
+      "recovered": "history"
+    },
+    "look-closer": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll take a closer look.",
+      "sha256": "4b174422aec036f4287dd1875a55efaddff8fcb9391451f278640deedf4ac965",
+      "recovered": "history"
+    },
+    "break-down": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me break that down.",
+      "sha256": "735e5a22ed5e672540352b163c00ad576db9035a3cfbf00e7e8b943696f83136",
+      "recovered": "history"
+    },
+    "one-sec": {
+      "bytes": 31146,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One second.",
+      "sha256": "9b5c964904621d3fc1f423985637183aef1b2725941c36e3d08061c67d108722",
+      "recovered": "history"
+    },
+    "check-sources": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check the sources.",
+      "sha256": "587be0b0a06d92751c99031881860d968057bea9f8dd77dd487d691bde74f441",
+      "recovered": "history"
+    },
+    "weigh-options": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm weighing the options.",
+      "sha256": "0f3382807a2d36737154882e3b3fba0cb127a9c290697627ac6c15cad6fbbdc1",
+      "recovered": "history"
+    },
+    "give-second": {
+      "bytes": 33654,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Give me a second.",
+      "sha256": "61b2380c2959b506a5e35c51b869e2c2fbd530592af236f36d0e46013f97c028",
+      "recovered": "history"
+    },
+    "verify-details": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll verify those details.",
+      "sha256": "8c961319863a3086691f37212bb4b3a864179b012964ef67ab5c5575d1625ff3",
+      "recovered": "history"
+    },
+    "consider-approach": {
+      "bytes": 47029,
+      "durationMs": 1830,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me consider the best approach.",
+      "sha256": "5438dac54ee8d541b685791c9df7e810fcf056e5c0f754ef47406245a0ff7a5b",
+      "recovered": "history"
+    },
+    "short-moment": {
+      "bytes": 34490,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "A moment, please.",
+      "sha256": "f7a74588cec11f97300339b50cbe23aa42b1fc8e90f3c83c9899b91873bec353",
+      "recovered": "history"
+    },
+    "look-that-up": {
+      "bytes": 34490,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look that up.",
+      "sha256": "0a96788fd116e3c2d82988ee528fbff57ad15169b964db4a75b8b024a999d755",
+      "recovered": "history"
+    },
+    "put-together": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me put that together.",
+      "sha256": "6d36e0a66bf12940a8b68a92f3e112d3f6c359b18b912b97da080d49debf5fa6",
+      "recovered": "history"
+    },
+    "still-working": {
+      "bytes": 41177,
+      "durationMs": 1464,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm still working on that.",
+      "sha256": "a991b3fd1cfc4a7bd44895241eb7aa907c29376c6fdc05755c0a97ec13755b56",
+      "recovered": "history"
+    },
+    "find-details": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look for more details.",
+      "sha256": "21794b005809d3a80146b68648c26755193ae14085da59173a32d1f403d0e814",
+      "recovered": "history"
+    },
+    "work-out": {
+      "bytes": 35744,
+      "durationMs": 1124,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll work that out.",
+      "sha256": "9cef006b35ae943ff75fe0aa08b98eefd88106da74aa77304aab2eed08bfc82b",
+      "recovered": "history"
+    },
+    "on-it": {
+      "bytes": 30728,
+      "durationMs": 811,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm on it.",
+      "sha256": "5c09af4df5a11312f35d1f57a7c7f8d96cc84a02e32d46a04f1a2fbcd93e79d6",
+      "recovered": "history"
+    },
+    "check-information": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check that information.",
+      "sha256": "64bd30ae696c800603ab74c17f3aa33e409ced25eac0b142138da66c8ca47c14",
+      "recovered": "history"
+    },
+    "sort-details": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me sort through the details.",
+      "sha256": "457fff70c06fed7bdd6cd39da21bf16aea74a7efe5643a0c3af0d50d732cd4d1",
+      "recovered": "history"
+    },
+    "preparing-reply": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm preparing the reply.",
+      "sha256": "41b32b482d11c043fca8d38427a1822bfae20e15a300684568c0358fd3870f83",
+      "recovered": "history"
+    },
+    "compare-sources": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll compare the sources.",
+      "sha256": "6680ba4d703fd984a56ac933ac2220cbc40afe924039adc1081ea9ad4043d9e9",
+      "recovered": "history"
+    },
+    "connect-points": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm connecting the pieces.",
+      "sha256": "7418f43a8db3b881c79e294ba6f5ca2c12064ebdfa493420fcd3f9be159b4c67",
+      "recovered": "history"
+    },
+    "putting-reply-together": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm putting the reply together.",
+      "sha256": "e446ee69f58af6a364213bf7bff5b07891e2da9151d80cc511278971d034725f",
+      "recovered": "history"
+    },
+    "check-latest": {
+      "bytes": 51208,
+      "durationMs": 2091,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look for the latest information.",
+      "sha256": "b2a7216b755e61c2ad1d39a62127ba352a33c1d519ba55604e23da3148582e2a",
+      "recovered": "history"
+    },
+    "think-carefully": {
+      "bytes": 43267,
+      "durationMs": 1595,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think carefully about that.",
+      "sha256": "6905569669c9bafffaf4b87abfe01923c6c811a0c1d4da6263ebbb02c5c1bafd",
+      "recovered": "history"
+    },
+    "little-more-time": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I need a little more time.",
+      "sha256": "a577e0b6b629237d8f44e197f1bc5a5d2b8ee047c98ed64eba353b54b8fd31fe",
+      "recovered": "history"
+    },
+    "investigate": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look into it further.",
+      "sha256": "3a442e4fbd39ba685b7364626317cf8be260da2c0e9b56a42b5ffebe725e8a54",
+      "recovered": "history"
+    },
+    "check-reasoning": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check my reasoning.",
+      "sha256": "707c6b31e567b17d06764d3ec45a261dfaaf2501450e8fab72dd76b0de85d2a7",
+      "recovered": "history"
+    },
+    "not-quite-ready": {
+      "bytes": 42431,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The answer isn't ready quite yet.",
+      "sha256": "13cdc92342ff29952c3c77954290e63c4df63210f8a6b868de8c341a2c32a259",
+      "recovered": "history"
+    },
+    "find-context": {
+      "bytes": 42431,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me find some more context.",
+      "sha256": "e7cc06d77f516cfad07de1689dc9a35a356c0c68a90cdc69776e8e9a4f2d954e",
+      "recovered": "history"
+    },
+    "consider-possibilities": {
+      "bytes": 47865,
+      "durationMs": 1882,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm considering a few possibilities.",
+      "sha256": "b9c0261d37b515fa0aab29f845deeec37e8c5d10f97fc78a50d8d079ee3790f2",
+      "recovered": "history"
+    },
+    "working-answer": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm working on an answer.",
+      "sha256": "81a8c6dff3ade33b39207e8b56574d90bcf987ffa2223cd487536f7156a187a7",
+      "recovered": "history"
+    },
+    "check-evidence": {
+      "bytes": 42431,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll check the available evidence.",
+      "sha256": "6592f26427b6a868a87863d7fb5de7564c86261845ae2be3e3c60eb26e76b6b1",
+      "recovered": "history"
+    },
+    "make-sense": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me make sense of that.",
+      "sha256": "5d5e8b9ceab465e9846a213bbc3af156a13c7a8e7b2c823bc5cb508f303a40f9",
+      "recovered": "history"
+    },
+    "taking-moment": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "This is taking a moment.",
+      "sha256": "e64fbee9ed86896c35cc9b613baf8675a5983cdafc27afd674f2f3392e65dfe1",
+      "recovered": "history"
+    },
+    "double-check": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me double-check that.",
+      "sha256": "4a0db05cc5071c9f3b0dd3f936086dcc23af8e4bc4db225d41cbc8888c1d1e40",
+      "recovered": "history"
+    },
+    "review-options": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me review the options.",
+      "sha256": "dc07432f85c98270cdbd6d4bebb2cd5ff82dadeec05e429de133cea2fc3198c4",
+      "recovered": "history"
+    },
+    "getting-answer-ready": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm getting the answer ready.",
+      "sha256": "5f1c9545dd2ba2978d076bd9906bd29c6987fb1ad8e86b0defd24ce7a107c3e2",
+      "recovered": "history"
+    },
+    "look-for-answer": {
+      "bytes": 46193,
+      "durationMs": 1777,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look for a reliable answer.",
+      "sha256": "afbeb5c3cbd9ead0a868242ccb68b9a604b195b575fa6cea8d80b02f58d04cc3",
+      "recovered": "history"
+    },
+    "look-at-pieces": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look at each part.",
+      "sha256": "0f632152bab063e8343e11cf1ccc5b43130fbe088def85f8420fed07c9bc5a24",
+      "recovered": "history"
+    },
+    "continue-working": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm continuing to work on it.",
+      "sha256": "2ad64eb50abfa3cd8518c9dc06df3ff01ad3f313eafb2b504c552b8d63fa1df4",
+      "recovered": "history"
+    },
+    "check-record": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check what's available.",
+      "sha256": "35e36df7a76e579983c38dc1f20efc91f0861fbc3ee31b6e064252973b34e387",
+      "recovered": "history"
+    },
+    "work-through-details": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm working through the details.",
+      "sha256": "afcf49235212c5e11d55f5798b284986c7727665fef2b0346234ff404f00dde4",
+      "recovered": "history"
+    },
+    "moment-longer": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "This needs another moment.",
+      "sha256": "221d29eb008b5552787e91ae1a26362c2c4c22e685eba5d4a41ff7cec9d2daff",
+      "recovered": "history"
+    },
+    "review-results": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm reviewing the results.",
+      "sha256": "918b5678f1b91de4c686cec142fb94cb975d23c97ed7893ca1f002c31be4f520",
+      "recovered": "history"
+    },
+    "think-next-step": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think about the next step.",
+      "sha256": "a151e8974ed90b218dbe170dfcefb28f9677f124d0aa11df39b723906e5ccd1a",
+      "recovered": "history"
+    },
+    "transition-generic-01": {
+      "bytes": 29056,
+      "durationMs": 706,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm…",
+      "sha256": "639d88af356389ac7fd0af42b490a84792ed9e2710d9425084b9f2f4ecf11b28",
+      "recovered": "history"
+    },
+    "find-out-more": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me find out a little more.",
+      "sha256": "c57fafb2da5422077814e10b1157f5732795cb1f84d9a8ddd6e8cf58be653254",
+      "recovered": "history"
+    },
+    "organize-answer": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'm organizing the answer.",
+      "sha256": "4d4233722b8d8df387b93025da8aed168fb29c2251dc6b07c513b9a4a396205c",
+      "recovered": "history"
+    },
+    "transition-generic-02": {
+      "bytes": 34908,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, one moment.",
+      "sha256": "55394a0f37b5f034025c5c7b99ef2f041d65137b1f1330db76810b296960a857",
+      "recovered": "history"
+    },
+    "verify-information": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll try to verify that.",
+      "sha256": "9178a75afa1cd90c774206cfdbfd79a4a65162d46977f6902fb5bc2c3d382372",
+      "recovered": "history"
+    },
+    "transition-reasoning-01": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, let me think.",
+      "sha256": "871c8a896f7d947e0bf2d37a9859ea1b259d48bd2d29dfcfc7293c300f2738cb",
+      "recovered": "history"
+    },
+    "transition-generic-03": {
+      "bytes": 31146,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Just a second.",
+      "sha256": "e12221f88f2633891c7743bca689004db40b50b60e54c800579162593c71b65a",
+      "recovered": "history"
+    },
+    "transition-search-01": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, let me take a look.",
+      "sha256": "149aaa5fe0c242dcb33e3e6d8f8756520adfba57e1825535a661b45e2a3384dd",
+      "recovered": "history"
+    },
+    "transition-reasoning-02": {
+      "bytes": 37834,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me work that through.",
+      "sha256": "a7ceb167a3c9e48956dfe7286fb3cf27e7b6c88572fe301261d8402f1a2b744f",
+      "recovered": "history"
+    },
+    "transition-generic-04": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One brief moment.",
+      "sha256": "adb55422294feda5ed2a6b1fc23105e62db367fa2d6bb5af4c6fd4b76d5c7ac4",
+      "recovered": "history"
+    },
+    "transition-search-02": {
+      "bytes": 39505,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me see what I can find.",
+      "sha256": "574adffac85a999a872f60b21d796e6e8492b2e075493eae744db51ae8ac9728",
+      "recovered": "history"
+    },
+    "transition-reasoning-03": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll give that some thought.",
+      "sha256": "148882fa451e667c96cac1aa96f813c011586ba7670475734c9cb5a6d3c393c1",
+      "recovered": "history"
+    },
+    "transition-generic-05": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, give me a moment.",
+      "sha256": "bf3fa900e9d1d15ba01c85923df425b0bd166761b3e843aa7941c698520f0c97",
+      "recovered": "history"
+    },
+    "transition-search-03": {
+      "bytes": 47865,
+      "durationMs": 1882,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look for the relevant details.",
+      "sha256": "55e4d6e7b0f8bdacdfe658b5f81855db513696d09cf468a830d9bc43f8b1544b",
+      "recovered": "history"
+    },
+    "transition-reasoning-04": {
+      "bytes": 42431,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think about the details.",
+      "sha256": "a9dcc591e3be1e1aa6ffc4fd84b8d709c226c2503aa3c203091838be369782c1",
+      "recovered": "history"
+    },
+    "transition-generic-06": {
+      "bytes": 31982,
+      "durationMs": 889,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me see.",
+      "sha256": "193203ed9318db05a65388e707bae2f420f636140c63a7a8b005823327717f49",
+      "recovered": "history"
+    },
+    "transition-search-04": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, I'll check that.",
+      "sha256": "5449bba39078be2bcd57c69466b0eeb9a273436b476da7f3141839bd71ad4f7d",
+      "recovered": "history"
+    },
+    "transition-reasoning-05": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll work through the question.",
+      "sha256": "25237209cb908451b9ed5e386b3c283491ae5f467a07d3b8a19fe5e41890cb7e",
+      "recovered": "history"
+    },
+    "transition-generic-07": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, let me see.",
+      "sha256": "29e8174c1f1b9d3a36750e08f097f77a9797103ac6cb0cbe16e07b898705cccf",
+      "recovered": "history"
+    },
+    "transition-search-05": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look at the information.",
+      "sha256": "2f8c8e8bc84f5bf2d1d6e8b2a36206e15aad7fd190ff2f54fb77aa4653a266e6",
+      "recovered": "history"
+    },
+    "transition-reasoning-06": {
+      "bytes": 46193,
+      "durationMs": 1777,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me make sense of the question.",
+      "sha256": "9a1ec653852ee882c7d6258165bc343366c0e72ef243aed0b438fd7618814d21",
+      "recovered": "history"
+    },
+    "transition-generic-08": {
+      "bytes": 34908,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "A second, please.",
+      "sha256": "4db47f4a8236ed1827e3ba34308d3561a8aa68a65ebd839de0fbb49144b483aa",
+      "recovered": "history"
+    },
+    "transition-search-06": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look for the original source.",
+      "sha256": "d7f19b749deb3ab0c41f39e59f4b0a77713a32fc53cf50c80b4882306eacecfe",
+      "recovered": "history"
+    },
+    "transition-reasoning-07": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, let me consider that.",
+      "sha256": "5010908c847b65cef4706075c3132179c1a26abd7329d0f0a4cc1b7d76235734",
+      "recovered": "history"
+    },
+    "transition-generic-09": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Just a little moment.",
+      "sha256": "7614f2f000ccd6c5d8666e8e87d8872a8f33f552102c8b593e82ea98133b38d7",
+      "recovered": "history"
+    },
+    "transition-search-07": {
+      "bytes": 41595,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check the relevant facts.",
+      "sha256": "893e709b2bea78f25025192e82c8fefbe02e9239950dc57738ac0ad1a842524a",
+      "recovered": "history"
+    },
+    "transition-reasoning-08": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me think that over.",
+      "sha256": "7274d5979772bcfb2bb56d556d38ed6abc5f712b959c4bb2ebd98d5cbda9835f",
+      "recovered": "history"
+    },
+    "transition-generic-10": {
+      "bytes": 34490,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One moment, please.",
+      "sha256": "20bdacc5748b8aa68ce0428e931367305de2eaa4f1bdc4c4aee8f359dc8ce976",
+      "recovered": "history"
+    },
+    "transition-search-08": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll take a look at the evidence.",
+      "sha256": "bca29bb75712c71238716868a92ff834b0c5e4e5e3a3f9cb1d08ab046389cc61",
+      "recovered": "history"
+    },
+    "transition-reasoning-09": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll work on the explanation.",
+      "sha256": "33a69ee4929df0586f9eda35e8f2036659742b86824a83a1d29fc3f98b143665",
+      "recovered": "history"
+    },
+    "transition-generic-11": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Give me a little moment.",
+      "sha256": "a4aeaeba784086d5d6d8ec3abaa480d1bd57313a9f31a98c3c87c4b221f8b7e0",
+      "recovered": "history"
+    },
+    "transition-search-09": {
+      "bytes": 41177,
+      "durationMs": 1464,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me see what the sources say.",
+      "sha256": "c1799234b1e1bc9da4f9e812d535bede753815d6ae2d5e6f02350ae32f2e462d",
+      "recovered": "history"
+    },
+    "transition-reasoning-10": {
+      "bytes": 42431,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me consider the details.",
+      "sha256": "fdc8fa2150cbac8b5302fb3a25c4b66577b0c08508ce74b798e7a81d20c253e9",
+      "recovered": "history"
+    },
+    "transition-generic-12": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, just a second.",
+      "sha256": "fc715fdf6209a3412c8bb92e1efadbc98ee0f7c188d22738c28681781df28309",
+      "recovered": "history"
+    },
+    "transition-search-10": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll look for useful context.",
+      "sha256": "12145cfe94da25907b7f4be2f2e8d4b2e85ea9c03c528bcf77e4b21b868a2089",
+      "recovered": "history"
+    },
+    "transition-reasoning-11": {
+      "bytes": 38669,
+      "durationMs": 1307,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll think through the question.",
+      "sha256": "c7d4b61b26b370009eb38483ae334f18a4d8302d39f4c7d8cc64b3cd9361441b",
+      "recovered": "history"
+    },
+    "transition-generic-13": {
+      "bytes": 35744,
+      "durationMs": 1124,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me get that ready.",
+      "sha256": "e35daf433316b7527f08f870804cd4af923f6d778795ba9587f8f0bfa93ed1e2",
+      "recovered": "history"
+    },
+    "transition-search-11": {
+      "bytes": 45357,
+      "durationMs": 1725,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me check the available details.",
+      "sha256": "2c7ad50f920e652485022611066bb2fd83c961c046fd047897310ca0327ca248",
+      "recovered": "history"
+    },
+    "transition-reasoning-12": {
+      "bytes": 36580,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look at the reasoning.",
+      "sha256": "13b17eb350244d78af6f9207f518972c492e52a53f265ae90ef43310bc22ac61",
+      "recovered": "history"
+    },
+    "transition-generic-14": {
+      "bytes": 40341,
+      "durationMs": 1412,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll put together an answer.",
+      "sha256": "32bffe55e7951177ae0a0ba48d04ead4c3c8efc2ecf34762336c551e0eb7e096",
+      "recovered": "history"
+    },
+    "transition-search-12": {
+      "bytes": 47029,
+      "durationMs": 1830,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll see what information is available.",
+      "sha256": "49d9d2d7c21c0d14b76907b94d103d79b8a6b770e79048bbc3272f384a30ca58",
+      "recovered": "history"
+    },
+    "transition-reasoning-13": {
+      "bytes": 46193,
+      "durationMs": 1777,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "I'll work through the relevant points.",
+      "sha256": "afd54756b1aa2ff54a120b7aa95fa7e0b5855d4e1b3a4164752794f170770d08",
+      "recovered": "history"
+    },
+    "transition-generic-15": {
+      "bytes": 37416,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Hmm, one second.",
+      "sha256": "f55cd947ed6af173651513fb0fd6c1e370a4a1ef04f120ef4ac773db29c845e0",
+      "recovered": "history"
+    },
+    "transition-search-13": {
+      "bytes": 43267,
+      "durationMs": 1595,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let me look for something reliable.",
+      "sha256": "d51240045b5b78d0c2e781909dcd05689f669f0a06be4898ddd7a08fb5af8ab5",
+      "recovered": "history"
+    },
+    "starter-01": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "So, basically,",
+      "sha256": "858e85ec8badb7259b561f158b753ffe111c11ef0046dfaf74cb9dbe4768e767"
+    },
+    "starter-02": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In simple terms,",
+      "sha256": "01bf5ed00db67bfa58b062b89abbed34c7ea0ee2973150ef64d8ce2fc37a478e"
+    },
+    "starter-03": {
+      "bytes": 14253,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In short,",
+      "sha256": "62b88423757c284897abd73a04b2f067afe60558580005452919943053527eef"
+    },
+    "starter-04": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To put it simply,",
+      "sha256": "c4f81e2f3a638053fb20dbf67bf843b251e1b3af0572fbb20d5f71f1faabcd60"
+    },
+    "starter-05": {
+      "bytes": 16761,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "At its core,",
+      "sha256": "f0069786a16df9aa86737cac07f907f44c7e7f9623441c7fa53d62ddbea6f533"
+    },
+    "starter-06": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The short answer is",
+      "sha256": "2794766d1ae6feb61a84d69c7ebb1e7d4afc2ebd56c39465709c22b29d83c2de"
+    },
+    "starter-07": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The main idea is",
+      "sha256": "e50d01c6bec876e98e1400cfa110e5b01a4bba5656c46b20d1cad9ca73a3a808"
+    },
+    "starter-08": {
+      "bytes": 16761,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The key point is",
+      "sha256": "19aaafe79af26d7b2aef114c1cff9d20b6a9366bfc68b0a62fbf06855b6eac68"
+    },
+    "starter-09": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The important thing is",
+      "sha256": "27cd2b10b0cdf6adb3722141174395c2baf520a06b76149670ec7c1ab8c1cdba"
+    },
+    "starter-10": {
+      "bytes": 20523,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One way to think about it is",
+      "sha256": "66c386073d840fc991a6dc1c90120b183f185af3c3f6055f4302244401ab3bec"
+    },
+    "starter-11": {
+      "bytes": 27628,
+      "durationMs": 1673,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "A useful way to think about it is",
+      "sha256": "8745b04f89c7c26daa39662f2269c80726ff0e90cbb171a9a09c70168d486095"
+    },
+    "starter-12": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To give you an idea,",
+      "sha256": "6459c350963f6b7fbbc04804ca51386388fe94907df33dc54e392c5a070b2d1f"
+    },
+    "starter-13": {
+      "bytes": 15925,
+      "durationMs": 942,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "For example,",
+      "sha256": "51c8f5efc10c85520dde15c38ec0984a70013b54fe328bda1394f7da5ef1e7f8"
+    },
+    "starter-14": {
+      "bytes": 15925,
+      "durationMs": 942,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Here's the thing:",
+      "sha256": "794f2ef41bd81ac2f989ccb7ca1822652336a9b39408f7aa1344ee8de3e1591f"
+    },
+    "starter-15": {
+      "bytes": 22612,
+      "durationMs": 1359,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Here's the basic idea:",
+      "sha256": "c452824cf8c2710d8a951ac320812541cd08f2bbb5119201b556d670c1d562f7"
+    },
+    "starter-16": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Here's how it works:",
+      "sha256": "eca42f10cfbc4ff6417ff7c5a0fce2ccc7d7aea2cc02abe454f1e728107d7bee"
+    },
+    "starter-17": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Here's what that means:",
+      "sha256": "71d66cbcb6f20a85161da93384a176a23d4027149544bd2cb91f2838cec875be"
+    },
+    "starter-18": {
+      "bytes": 13835,
+      "durationMs": 811,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Here's why:",
+      "sha256": "bf28ef3526806c1e3d07a26c86e4f54b4d68401d539eb8ae703b3161b2dcce09"
+    },
+    "starter-19": {
+      "bytes": 16761,
+      "durationMs": 994,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Let's start with",
+      "sha256": "17ff7456d62b98d7dd3e1c8c6a4b4d6de0f1e795e3ed8c6f1a954f6aab97f654"
+    },
+    "starter-20": {
+      "bytes": 17597,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To start with,",
+      "sha256": "d560218dbd4d2c572fee22ab3c7ca886fa4a32e15388686f53e4a2951d0b8522"
+    },
+    "starter-21": {
+      "bytes": 15925,
+      "durationMs": 942,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "First of all,",
+      "sha256": "73bd4cac1cbc0102962452b8d16434a0351a3926cb56b3dab4681d131f245c73"
+    },
+    "starter-22": {
+      "bytes": 12999,
+      "durationMs": 759,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "First,",
+      "sha256": "272ae6686f0e77e87fe9c810e18752ede17138606eb5ce85a68beac23a050684"
+    },
+    "starter-23": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Generally speaking,",
+      "sha256": "ab43002f6e7befc9d3350e80db5e897e3238d5c4d7a206aa1b0a27ca0e217605"
+    },
+    "starter-24": {
+      "bytes": 20523,
+      "durationMs": 1229,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Broadly speaking,",
+      "sha256": "804b22becacbdd368bbdcc534d857468938c812825df06df9628aedf68bfa1df"
+    },
+    "starter-25": {
+      "bytes": 15089,
+      "durationMs": 889,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In general,",
+      "sha256": "d397178964670a45414a6e2ab5828804338184a9a20af6ff1ed3bf75fb3fec49"
+    },
+    "starter-26": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "For the most part,",
+      "sha256": "02503d7baeac0d65581dff736585c0743535e2e181ead930709db7861b414d1f"
+    },
+    "starter-27": {
+      "bytes": 18851,
+      "durationMs": 1124,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In most cases,",
+      "sha256": "6a7d3b49855cae6743cec9eb4a14756697d853e2957ea01c0d75fcb9944b761c"
+    },
+    "starter-28": {
+      "bytes": 15089,
+      "durationMs": 889,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Typically,",
+      "sha256": "2e545da5113e09235b3155b60237a6c57a25e6ca8ba435a68faaf7ae7ca248e6"
+    },
+    "starter-29": {
+      "bytes": 14253,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Usually,",
+      "sha256": "d1e58641fcb54f263a56ca8ab04424d45c24e9668d3d1d69dce474159f9003ab"
+    },
+    "starter-30": {
+      "bytes": 15925,
+      "durationMs": 942,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In practice,",
+      "sha256": "806047498e55bd315e08f2294dfe73d6daa68cc419b35177bcb5a9f7e2787308"
+    },
+    "starter-31": {
+      "bytes": 17597,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "In other words,",
+      "sha256": "e33991460a051b70c6723a6a61591498abaf4290bf60e3a82d40e5d4633f78d1"
+    },
+    "starter-32": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "Put another way,",
+      "sha256": "5ff3f41c349feeefffc42755085a1882b9c6a8a1004624fb80a95de3d49613a2"
+    },
+    "starter-33": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "More specifically,",
+      "sha256": "ece9545346841ad96225389d520939ef9ae29593debde0757579bfe0f87c106e"
+    },
+    "starter-34": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To be more specific,",
+      "sha256": "25e5f2c262fd92d2e95f79a6407980a81558b7afe45827fbf5c7a29dcf412768"
+    },
+    "starter-35": {
+      "bytes": 18851,
+      "durationMs": 1124,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To explain that,",
+      "sha256": "02c00f73dc96a8f57a5cf85c165c6b00bb30671a2364b6c8af474c5415ec06c3"
+    },
+    "starter-36": {
+      "bytes": 18851,
+      "durationMs": 1124,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "To understand that,",
+      "sha256": "8cca8541abd7400d2b0f4a0e0b293da9bbdd5d24d8cd6394146c969116c9d42f"
+    },
+    "starter-37": {
+      "bytes": 14253,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The reason is",
+      "sha256": "4a9cdd3e278ca7c749e580e8ec7f61002a873a70b0ec628aa817198662344a62"
+    },
+    "starter-38": {
+      "bytes": 14253,
+      "durationMs": 837,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The difference is",
+      "sha256": "209c501e83b0c35a4afdcf3eb6a33d018f13f76be5140f05e76087337e3f1941"
+    },
+    "starter-39": {
+      "bytes": 19687,
+      "durationMs": 1177,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The answer depends on",
+      "sha256": "31d79851ad31e5c06f727938e6cbcb2a0d1a908d94e1679d4981ab71c51818f0"
+    },
+    "starter-40": {
+      "bytes": 15925,
+      "durationMs": 942,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "It depends on",
+      "sha256": "294fac227106341fc29e6c67fe12a371c99df8bfa51cc3a2baa8275c3fa07f7d"
+    },
+    "starter-41": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "A good example is",
+      "sha256": "90b3d275ad6abae7a0f0a00ae0f904a0207b00a203bce909385b599e3456e9b2"
+    },
+    "starter-42": {
+      "bytes": 17597,
+      "durationMs": 1046,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "One example is",
+      "sha256": "edeb3182f50a088d0504bde51d70c7045c26d7d8748b6f768fb24c2e9a737f8f"
+    },
+    "starter-43": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The first thing to know is",
+      "sha256": "56abf82d4998adc7c7ebbf9d829b4ddab5e2bc468f95bb0b806cb2d5491300af"
+    },
+    "starter-44": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The most important part is",
+      "sha256": "509691f0df7a13209369c95832fbc4c878d439675fc11f2c8e3087eaf7830033"
+    },
+    "starter-45": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "What matters here is",
+      "sha256": "417518b0ba2450a53852c29d25d1564a4c23b4ab6e6c7c2f1cdca1d5384e4553"
+    },
+    "starter-46": {
+      "bytes": 18015,
+      "durationMs": 1072,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "What this means is",
+      "sha256": "95fe95790bb1fdc71b58533b9520244021550a9ab5211df4c7a036a63d09d710"
+    },
+    "starter-47": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "As a general rule,",
+      "sha256": "ba4445727e149dbb9a29485533943f7b5490211785dedc61d5ea19a6cfbcdf3f"
+    },
+    "starter-48": {
+      "bytes": 24702,
+      "durationMs": 1490,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "From a practical standpoint,",
+      "sha256": "81d3ccf74e183651b3a053811154cb66aa1aad1942203ba016380f9f40f0fd64"
+    },
+    "starter-49": {
+      "bytes": 25538,
+      "durationMs": 1542,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "The easiest way to explain it is",
+      "sha256": "a9ba7f82493827a21e8941cfec5b01ee6927c2fc68e07c4d4dea07ffebdc5f59"
+    },
+    "starter-50": {
+      "bytes": 20941,
+      "durationMs": 1255,
+      "provider": "elevenlabs",
+      "modelId": "eleven_flash_v2_5",
+      "voiceFingerprint": "4961fb1664b689d8b151d7b6d0705011f38229d3396ed724844b2858447373f1",
+      "text": "If you think about it,",
+      "sha256": "b45b7db48a0ad5f80934e1e0bdbdbe5a59a58920ea0ba389103a1e11d0292178"
+    }
+  }
+}
