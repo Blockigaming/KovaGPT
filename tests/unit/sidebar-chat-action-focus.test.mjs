@@ -27,7 +27,9 @@ function visit(node) {
   ts.forEachChild(node, visit);
 }
 visit(file);
-function compile(code, deps = {}) {
+function compile(code, extra = {}) {
+  // Sidebar.tsx imports this from chat-store; titled chats show their title.
+  const deps = { conversationDisplayTitle: (conversation) => conversation.title, ...extra };
   const js = ts.transpileModule(code, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
