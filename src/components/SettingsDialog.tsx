@@ -22,7 +22,7 @@ import { IMAGE_SHAPES, normalizeImageRatio } from "@/lib/multimodal/image-size-p
 import { LocalizationSettings } from "@/components/LocalizationSettings";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { formatDisplayDateTime } from "@/lib/time-format";
-import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
+import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import { parseAccountDeletionStatus, requestAccountDeletion } from "@/lib/account-deletion-client";
 import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
@@ -39,6 +39,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 
@@ -566,7 +567,6 @@ export function SettingsDialog({
     localResetConfirmationRef.current = null;
   }
   const [clearMemoryConfirmOpen, setClearMemoryConfirmOpen] = useState(false);
-  const clearMemoryReturnRef = useRef<typeof deleteAccountReturnRef.current>(null);
   const [clearMemoryBusy, setClearMemoryBusy] = useState(false);
 
   useEffect(() => {
@@ -1285,7 +1285,12 @@ export function SettingsDialog({
   );
 
   const content = (
-    <>
+    <AlertDialog
+      open={clearMemoryConfirmOpen}
+      onOpenChange={(next) => {
+        if (!clearMemoryBusy) setClearMemoryConfirmOpen(next);
+      }}
+    >
       <Surface
         closeLabel="Close settings"
         data-ui-reference="chatgpt.settings"
@@ -1964,22 +1969,16 @@ export function SettingsDialog({
                     >
                       Open Memory Center
                     </Link>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={(event) => {
-                        clearMemoryReturnRef.current = {
-                          target: event.currentTarget,
-                          url: window.location.href,
-                          ownerId: userKey,
-                        };
-                        setClearMemoryConfirmOpen(true);
-                      }}
-                      disabled={clearMemoryBusy || !isSignedIn}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
-                    </Button>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={clearMemoryBusy || !isSignedIn}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
+                      </Button>
+                    </AlertDialogTrigger>
                   </div>
                 </section>
               </TabsContent>
@@ -2805,6 +2804,27 @@ export function SettingsDialog({
           </Tabs>
         )}
       </Surface>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Memory will first be turned off in this browser and any summary already in progress
+            will finish before deletion runs. This permanently deletes every conversation summary
+            stored for your account. Browser-saved chats are not deleted. This action cannot be
+            undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={clearMemoryBusy}>Cancel</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            onClick={handleClearSavedMemory}
+            disabled={clearMemoryBusy}
+          >
+            {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
       <LogoutConfirmDialog
         open={logoutConfirmOpen}
         onOpenChange={setLogoutConfirmOpen}
@@ -2850,48 +2870,6 @@ export function SettingsDialog({
             <AlertDialogCancel ref={localResetCancelRef}>Cancel</AlertDialogCancel>
             <Button variant="destructive" onClick={confirmLocalReset}>
               Reset local data
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
-        open={clearMemoryConfirmOpen}
-        onOpenChange={(next) => {
-          if (!clearMemoryBusy) setClearMemoryConfirmOpen(next);
-        }}
-      >
-        <AlertDialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const previous = clearMemoryReturnRef.current;
-            clearMemoryReturnRef.current = null;
-            if (!open || tab !== "personalization" || !previous) return;
-            scheduleDialogFocusReturn(
-              () => previous.target,
-              previous.url,
-              () =>
-                clearMemoryReturnRef.current === null &&
-                previous.ownerId === currentAuthUserKeyRef.current,
-            );
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Memory will first be turned off in this browser and any summary already in progress
-              will finish before deletion runs. This permanently deletes every conversation summary
-              stored for your account. Browser-saved chats are not deleted. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={clearMemoryBusy}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={handleClearSavedMemory}
-              disabled={clearMemoryBusy}
-            >
-              {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2983,7 +2961,7 @@ export function SettingsDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </AlertDialog>
   );
 
   return page ? (
