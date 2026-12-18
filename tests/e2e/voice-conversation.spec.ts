@@ -12,9 +12,22 @@ import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 
 // Avoid continuous video frames and DOM snapshots while timing audio.
 // Keep the action trace, explicit screenshots and failure screenshot.
-test.use({ trace: { mode: "retain-on-failure", screenshots: false, snapshots: false } });
+// Keep audio measurements independent of simultaneous glow animation and
+// other synthetic microphones in fullyParallel release shards.
+test.describe.configure({ mode: "default" });
+test.use({
+  reducedMotion: "reduce",
+  serviceWorkers: "block",
+  trace: { mode: "retain-on-failure", screenshots: false, snapshots: false },
+});
 
 const VOICE = "jessica";
+// Non-starter scenarios use only the real waiting recordings. A simulated
+// missing manifest would fall back to the 2 MB account-wide inventory.
+const waitManifest = JSON.parse(
+  readFileSync(new URL(`../../public/voice-acks/${VOICE}/manifest.json`, import.meta.url), "utf8"),
+) as { voiceId: string; clips: Record<string, unknown> };
+for (const entry of RESPONSE_STARTERS) delete waitManifest.clips[entry.id];
 const TOKEN = "voice-e2e-token";
 const RECEIPT = `${"r".repeat(40)}.${"s".repeat(43)}`;
 const FINGERPRINT = createHash("sha256").update("voice-e2e-provider-voice").digest("hex");
@@ -334,7 +347,7 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
             ),
           },
         })
-      : route.fulfill({ status: 404, body: "" }),
+      : route.fulfill({ json: waitManifest }),
   );
   await page.route(`**/voice-acks/${VOICE}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
@@ -347,7 +360,14 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
         body: options.starters ? STARTER_MP3 : "",
       });
     }
-    return route.continue();
+    // The three-engine audit exercises the built server’s asset handler. In the
+    // shared preview use the same checked-in MP3s directly from the bank.
+    if (process.env.KOVA_INTERFACE_AUDIT_SCOPE === "voice") return route.continue();
+    if (!/^[a-z0-9-]+\.mp3$/u.test(name)) throw new Error("Unexpected recording path");
+    return route.fulfill({
+      contentType: "audio/mpeg",
+      body: readFileSync(new URL(`../../public/voice-acks/${VOICE}/${name}`, import.meta.url)),
+    });
   });
 
   page.on("console", (message) => {
