@@ -270,7 +270,7 @@
     transform: none;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .github-connection-preview:nth-child(even) {
       --gh-tilt: 3deg;
