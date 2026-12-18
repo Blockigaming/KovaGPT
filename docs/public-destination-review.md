@@ -190,6 +190,15 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 033 — Personalization
 
-- [ ] `/features/personalization` — source design and all illustrative response states pending approval.
+- [ ] `/features/personalization` — source design approved. Independent handoffs remain pending.
 - [ ] `/settings/general` — both Settings handoffs redirect to `/?settings=general`; verify the guest account gate without exposing Settings, then independently verify the signed-in General preferences dialog.
 - [ ] `/help`, `/features/memory`, `/features/projects` — independently verify new handoffs.
+
+### Page 034 — Security controls
+
+- [ ] `/features/security` — pending owner review of Sign-in, Sessions and Apps examples.
+- [ ] Explore security → `/security`
+- [ ] Get help → `/help`
+- [ ] Sign-in help → `/help/login`
+- [ ] Connection help → `/help/connections`
+- [ ] Contact support → `/contact-support`
