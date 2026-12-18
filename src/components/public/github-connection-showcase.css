@@ -111,7 +111,7 @@
 .gh-scene {
   min-width: 0;
   border-radius: 26px;
-  padding: clamp(20px, 3.4vw, 54px);
+  padding: clamp(12px, 1.5vw, 22px);
   background:
     radial-gradient(ellipse at 90% 8%, #a8f9ef, transparent 60%),
     linear-gradient(135deg, #4699ff, #2243bb);
@@ -217,7 +217,7 @@
 }
 @media (max-width: 520px) {
   .gh-scene {
-    padding: 15px;
+    padding: 8px;
     border-radius: 20px;
   }
   .gh-row {
@@ -235,4 +235,17 @@
   .gh-source > div > span {
     font-size: clamp(11px, 3.4vw, 14px);
   }
+}
+[data-public-shell] .github-connection-showcase .about-kicker {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--muted);
+}
+.gh-scene .gh-window {
+  max-width: none;
 }
