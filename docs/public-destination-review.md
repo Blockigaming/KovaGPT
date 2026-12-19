@@ -313,7 +313,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 047 — Slack connection
 
-- [ ] `/connections/slack` — review all three examples under Channels, Threads and DMs.
+- [x] `/connections/slack` — owner approved Channels, Threads and DMs at 8f05137e.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 048 — Android Health Connect
+
+- [ ] `/connections/android-health-connect` — review all three examples under Steps, Sleep and Heart rate.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
