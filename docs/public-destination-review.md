@@ -304,7 +304,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 046 — OneDrive connection
 
-- [ ] `/connections/onedrive` — review all three examples under Files, Compare and Plans.
+- [x] `/connections/onedrive` — owner approved Files, Compare and Plans at 46ab2292.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 047 — Slack connection
+
+- [ ] `/connections/slack` — review all three examples under Channels, Threads and DMs.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

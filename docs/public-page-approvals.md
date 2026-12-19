@@ -596,7 +596,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 043  | SharePoint connection (`/connections/sharepoint`)             | Approved | Partial    | Pending    |
 | 044  | Outlook connection (`/connections/outlook`)                   | Approved | Partial    | Pending    |
 | 045  | Outlook Calendar connection (`/connections/outlook-calendar`) | Approved | Partial    | Pending    |
-| 046  | OneDrive connection (`/connections/onedrive`)                 | Pending  | Pending    | Pending    |
+| 046  | OneDrive connection (`/connections/onedrive`)                 | Approved | Partial    | Pending    |
+| 047  | Slack connection (`/connections/slack`)                       | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -731,3 +732,7 @@ The owner approved the Outlook mail review at 9450cb0c. Batch 2 has 19/25 design
 ### December 18 — Page 045 design approved
 
 The owner approved the Outlook Calendar review at 594fb6b9. Batch 2 has 20/25 design approvals. Page 046 illustrates OneDrive file references using fictional documents. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 046 design approved
+
+The owner approved the OneDrive review at 46ab2292. Batch 2 has 21/25 design approvals. Page 047 illustrates authorized Slack discussions using fictional messages. Provider and destination verification remain separate. No deployment.
