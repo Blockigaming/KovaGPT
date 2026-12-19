@@ -178,8 +178,7 @@ import {
 } from "@/lib/request-qualification.server.mjs";
 
 type ChatContentPart =
-  | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+  { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
 type ToolCall = {
   id: string;
@@ -197,9 +196,7 @@ type ToolResultMsg = {
   content: string;
 };
 type ChatMsg =
-  | { role: string; content: unknown; [key: string]: unknown }
-  | AssistantMsg
-  | ToolResultMsg;
+  { role: string; content: unknown; [key: string]: unknown } | AssistantMsg | ToolResultMsg;
 
 type ChainableQueryLike = {
   select: (columns: string) => ChainableQueryLike;
@@ -384,11 +381,9 @@ function reportedUsageFromSse(buffer: string): ReportedUsage | null {
       const usage = parsed.usage as Record<string, unknown> | undefined;
       if (!usage) continue;
       const inputDetails = (usage.prompt_tokens_details ?? usage.input_tokens_details) as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       const outputDetails = (usage.completion_tokens_details ?? usage.output_tokens_details) as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       result = {
         input: Number(usage.prompt_tokens ?? 0),
         cachedInput: Number(inputDetails?.cached_tokens ?? 0),
@@ -1698,8 +1693,7 @@ export const Route = createFileRoute("/api/chat")({
             // read Temporary turns or pre-conversion history; older clients
             // without an explicit privacy boundary retain the recent-turn path.
             let conversationSummary:
-              | import("@/lib/chat-summary-policy.server.mjs").SummaryContext
-              | null = null;
+              import("@/lib/chat-summary-policy.server.mjs").SummaryContext | null = null;
             if (
               auth &&
               chatId &&

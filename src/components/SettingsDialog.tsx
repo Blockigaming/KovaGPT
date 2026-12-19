@@ -3287,8 +3287,7 @@ function ShortcutsEditor({
     | { kind: "record"; id: string }
     | { kind: "save"; id: string; combo: string };
   type Action =
-    | { kind: "reset" }
-    | { kind: "save"; id: string; combo?: string; event?: KeyboardEvent };
+    { kind: "reset" } | { kind: "save"; id: string; combo?: string; event?: KeyboardEvent };
   const principal = principalResolved ? browserStoragePrincipal(userKey) : null;
   const principalRef = useRef(principal);
   principalRef.current = principal;

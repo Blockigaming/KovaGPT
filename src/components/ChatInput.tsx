@@ -476,8 +476,7 @@ export function ChatInput({
     handledHomeStartupFocus = true;
     const input = ref.current;
     const navigation = performance.getEntriesByType("navigation")[0] as
-      | PerformanceNavigationTiming
-      | undefined;
+      PerformanceNavigationTiming | undefined;
     if (
       !focusOnHomeStartup ||
       !input ||

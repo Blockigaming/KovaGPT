@@ -30,7 +30,7 @@ import {
 } from "recharts";
 import {
   isExtraChartType,
-  isCatalogChartType,
+  catalogRenderer,
   candlestickRows,
   histogramRows,
   sankeyData,
@@ -247,7 +247,7 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
     (type === "bubble" && !hasBubble);
   // Extended chart families retain their own data and rendering shapes.
   const extra = isExtraChartType(type) ? type : null;
-  const catalog = isCatalogChartType(type) ? type : null;
+  const catalog = catalogRenderer(spec);
   const reserved = new Set([
     "lat",
     "lon",

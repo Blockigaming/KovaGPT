@@ -390,6 +390,18 @@ export function rangeChartRows(spec: ChartSpec, key?: string) {
   return rows.length ? rows : null;
 }
 
+// Several names have both a catalog schema and a specialty schema.
+// A numbered chart must satisfy its catalog contract. Unnumbered charts
+// may use a specialty layout when the catalog renderer cannot draw the rows.
+export function catalogRenderer(spec: ChartSpec): CatalogChartType | null {
+  if (!isCatalogChartType(spec.type)) return null;
+  return spec.catalogId !== undefined ||
+    !isSpecialtyType(spec.type) ||
+    catalogRowsFit(spec.type, spec)
+    ? spec.type
+    : null;
+}
+
 export function parseChartSpec(raw: string): ChartSpec | null {
   if (raw.length > 64_000) return null;
   try {
@@ -488,7 +500,8 @@ export function parseChartSpec(raw: string): ChartSpec | null {
     if (new Set(object.data.flatMap(Object.keys)).size > 25) return null;
     const spec = normalizeChartVariant(object as ChartSpec, String(object.type));
     if (!spec) return null;
-    if (isSpecialtyType(spec.type))
+    const catalog = catalogRenderer(spec);
+    if (!catalog && isSpecialtyType(spec.type))
       return specialtyChartFits({ ...spec, type: spec.type }) ? spec : null;
     if (spec.type === "conversion-funnel") {
       const xKey = spec.xKey ?? "name";
@@ -543,12 +556,12 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       return null;
     if (spec.secondaryKey && !spec.data.some((row) => typeof row[spec.secondaryKey!] === "number"))
       return null;
-    if (isCatalogChartType(spec.type) && !catalogRowsFit(spec.type, spec)) return null;
+    if (catalog && !catalogRowsFit(catalog, spec)) return null;
     if (spec.type === "candlestick" && !candlestickRows(spec)) return null;
     if (spec.type === "sankey" && !sankeyData(spec)) return null;
     // Reject incompatible data. A bar chart is not a faithful substitute for a
     // requested scientific, geographic or statistical visualization.
-    if (isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
+    if (!catalog && isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
     if (["waterfall", "range"].includes(spec.type) && !rangeChartRows(spec, spec.keys?.[0]))
       return null;
     return spec;

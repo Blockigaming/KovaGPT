@@ -101,44 +101,40 @@ const LIBRARY_TYPE_LABELS: Record<string, string> = {
 };
 
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
-  return loadConversations(userKey).map(
-    (chat): LibItem => ({
-      id: `chat:${chat.id}`,
-      title: chat.title,
-      item_type: "chat_artifact",
-      source: "chat",
-      content_text: chat.messages
-        .map((message) => `${message.role}: ${message.content}`)
-        .join("\n\n"),
-      file_url: null,
-      file_name: null,
-      file_type: "application/x-kova-chat",
-      file_size: null,
-      created_at: new Date(chat.updatedAt).toISOString(),
-    }),
-  );
+  return loadConversations(userKey).map((chat): LibItem => ({
+    id: `chat:${chat.id}`,
+    title: chat.title,
+    item_type: "chat_artifact",
+    source: "chat",
+    content_text: chat.messages
+      .map((message) => `${message.role}: ${message.content}`)
+      .join("\n\n"),
+    file_url: null,
+    file_name: null,
+    file_type: "application/x-kova-chat",
+    file_size: null,
+    created_at: new Date(chat.updatedAt).toISOString(),
+  }));
 }
 
 function savedWorkLibraryItems(userKey: string | null): LibItem[] {
-  return loadWorkTasks(userKey).map(
-    (task): LibItem => ({
-      id: `work:${task.id}`,
-      title: task.objective,
-      item_type: "other",
-      source: "other",
-      content_text: [
-        task.context,
-        ...task.steps.map((step) => `${step.done ? "✓" : "○"} ${step.text}`),
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      file_url: null,
-      file_name: null,
-      file_type: "application/x-kova-work",
-      file_size: null,
-      created_at: new Date(task.updatedAt).toISOString(),
-    }),
-  );
+  return loadWorkTasks(userKey).map((task): LibItem => ({
+    id: `work:${task.id}`,
+    title: task.objective,
+    item_type: "other",
+    source: "other",
+    content_text: [
+      task.context,
+      ...task.steps.map((step) => `${step.done ? "✓" : "○"} ${step.text}`),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    file_url: null,
+    file_name: null,
+    file_type: "application/x-kova-work",
+    file_size: null,
+    created_at: new Date(task.updatedAt).toISOString(),
+  }));
 }
 
 export const Route = createFileRoute("/library")({
@@ -159,15 +155,7 @@ const StorageDashboard = lazy(() =>
 );
 
 type FilterId =
-  | "all"
-  | "favorites"
-  | "chats"
-  | "work"
-  | "images"
-  | "documents"
-  | "uploads"
-  | "code"
-  | "other";
+  "all" | "favorites" | "chats" | "work" | "images" | "documents" | "uploads" | "code" | "other";
 type SortId = "newest" | "oldest" | "name" | "size";
 type ViewId = "grid" | "list";
 
