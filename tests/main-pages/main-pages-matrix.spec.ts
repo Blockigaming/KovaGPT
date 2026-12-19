@@ -610,9 +610,41 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
     await page.waitForTimeout(250);
     state = await ready();
   }
-  // Let entrance transitions finish before colors are measured.
+  // Count the dialogs the state left open: one gone after the wait closed by itself.
+  const openDialogs = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
+          (node) =>
+            node.getAttribute("data-state") !== "closed" &&
+            node.getBoundingClientRect().width > 0 &&
+            !node.closest("[aria-hidden='true'], [inert], [hidden]"),
+        ).length,
+    );
+  const dialogsBefore = await openDialogs();
+  // Let entrance transitions finish before colors are measured. Wait for the
+  // animations themselves, since a busy test machine can run them slowly; a
+  // spinner that never ends is not waited for.
+  await page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]),
+    )
+    .catch(() => undefined);
   await page.waitForTimeout(400);
-  return state.loading ? [{ check: "loading", detail: `still "${state.loading}" after 15 s` }] : [];
+  const findings: Finding[] = state.loading
+    ? [{ check: "loading", detail: `still "${state.loading}" after 15 s` }]
+    : [];
+  if (dialogsBefore > 0 && (await openDialogs()) === 0)
+    findings.push({ check: "dialog", detail: "the open dialog closed by itself" });
+  return findings;
 }
 
 // The shared chat page and the API it reads: /share/<token>, /api/chat-share/<token>.
@@ -863,7 +895,9 @@ async function inspect(
           continue;
         // A notice can show over an open dialog, which turns off pointer events
         // on everything behind it; its own controls must still take a press.
+        // The notice itself is only focusable for reading, so it is not one.
         if (
+          node.matches('a, button, [role="button"]') &&
           node.closest('[data-sonner-toast]:not([data-visible="false"])') &&
           getComputedStyle(node).pointerEvents === "none"
         )
