@@ -76,19 +76,23 @@ const examples = [
   ],
   [
     {
-      title: "Site news",
-      question: "What changes for my Monday commute?",
+      title: "Site usage",
+      question: "When should I post our next team update?",
       answer:
-        "Use the south entrance on Monday and allow ten extra minutes. The north entrance reopens Wednesday.",
+        "Try Wednesday. The site averaged 480 visits on Wednesdays, twice Friday’s 240. Compare the next post’s views with your last Friday update to see if the timing helps.",
       visual: (
-        <div className="sp-news">
-          <div>
-            <small>Facilities · Site news</small>
-            <b>North entrance closure</b>Monday and Tuesday
+        <div className="sp-traffic">
+          <b>Average daily site visits</b>
+          <small>Team hub · Last four weeks</small>
+          <div className="sp-week">
+            {[320, 395, 480, 350, 240].map((visits, i) => (
+              <div key={i}>
+                <span>{visits}</span>
+                <i aria-hidden="true" style={{ height: (visits / 500) * 100 + "%" }} />
+                <small>{["Mon", "Tue", "Wed", "Thu", "Fri"][i]}</small>
+              </div>
+            ))}
           </div>
-          <span>
-            Use the south entrance. Allow 10 extra minutes. Normal access resumes Wednesday.
-          </span>
         </div>
       ),
     },
@@ -233,8 +237,7 @@ export function SharePointShowcase() {
           </p>
           <h1 id="sharepoint-connection-title">SharePoint connection</h1>
           <p className="about-lead">
-            Find the approved file, catch up on site news and see which requests need your
-            attention.
+            Find the approved file, compare site traffic and see which requests need your attention.
           </p>
           <div className="about-actions">
             <PublicAction to="/apps">Open Connections</PublicAction>

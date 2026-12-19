@@ -278,20 +278,42 @@
   background: var(--sp-gold);
   border-left: 4px solid #eb9142;
 }
-.sp-news > div {
+
+.sp-week {
   display: grid;
-  gap: 8px;
-  border-radius: 14px;
-  padding: 20px 28% 20px 18px;
-  background:
-    radial-gradient(circle at 105% 110%, #9fe0df 0 23%, #128a92 23% 34%, transparent 34%), #11414c;
-  color: white;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 8px;
+  background: repeating-linear-gradient(to top, transparent 0 31px, var(--border) 31px 32px)
+    center / 100% 128px no-repeat;
 }
-.sharepoint-body .sp-news small {
-  color: #a8e6ee;
+.sp-week > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 128px;
+  margin-block: 30px;
+  position: relative;
 }
-.sp-news b {
-  font-size: 1.35em;
+.sp-week i {
+  width: 76%;
+  max-width: 52px;
+  border-radius: 8px 8px 2px 2px;
+  background: linear-gradient(#66b8ff, #3776df);
+  flex: none;
+}
+.sp-week > div:nth-child(3) i {
+  background: linear-gradient(#43deba, #008470);
+}
+.sp-week span {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.sp-week small {
+  position: absolute;
+  top: calc(100% + 6px);
 }
 .sp-links > div {
   display: grid;
