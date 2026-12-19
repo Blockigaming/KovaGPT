@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -52,6 +53,7 @@ function fixture({
     },
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@supabase/supabase-js": {
       createClient(_url, _key, options) {
         created.push(options);
