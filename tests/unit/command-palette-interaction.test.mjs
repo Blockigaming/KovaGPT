@@ -20,6 +20,7 @@ function fixture({ query = "", recent = [], pinned = [] } = {}) {
         useMemo: (fn) => fn(),
       },
       "react-dom": { flushSync: (fn) => fn() },
+      "@/lib/chat-store": { conversationDisplayTitle: (conversation) => conversation.title },
       "@tanstack/react-router": { Link: "Link" },
       "lucide-react": Object.fromEntries(
         [

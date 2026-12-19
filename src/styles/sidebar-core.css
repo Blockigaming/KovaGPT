@@ -669,7 +669,9 @@ button.kova-sidebar-scrim {
     font-size: 16px;
   }
 }
-@media (width < 1024px) {
+/* Touch screens get 44px targets, also a tablet on its side that is wide
+   enough for the desktop layout. */
+@media (width < 1024px), (pointer: coarse) {
   .kova-sidebar-rail[data-kova-core-rail] {
     --sidebar-row-height: 44px;
     --sidebar-button-size: 44px;
@@ -788,8 +790,14 @@ button.kova-auth-sign-up:hover {
   margin-block: 7px;
 }
 
-@media (width < 1024px) {
+@media (width < 1024px), (pointer: coarse) {
+  /* Same 44px touch size as the chat's options button beside it. */
   .kova-sidebar .kova-chat-quick-pin {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
     opacity: 1;
   }
   .kova-sidebar-chat-menu [role="menuitem"] {
@@ -994,6 +1002,13 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
     user-select: none;
   }
 }
+/* The desktop sidebar on a wide touch screen: 44px rows and header buttons. */
+@media (width >= 1024px) and (pointer: coarse) {
+  .kova-sidebar[data-kova-core-sidebar] {
+    --sidebar-row-height: 44px;
+    --sidebar-button-size: 44px;
+  }
+}
 
 @media (max-width: 767px) {
   .kova-sidebar .kova-chat-row-main,
@@ -1109,6 +1124,11 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
   padding-block: 10px;
   background: transparent;
   font: inherit;
+}
+/* The search box has no border of its own, so keyboard focus draws a quiet edge
+   around the whole field. */
+.kova-chat-search-field:has(input:focus-visible) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 38%, transparent);
 }
 .kova-chat-search-field button,
 .kova-chat-search-results button {

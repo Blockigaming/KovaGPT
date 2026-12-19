@@ -1,6 +1,7 @@
 import { permanentlyDeleteChat } from "./permanent-chat-delete";
 import { toast } from "sonner";
 import {
+  conversationDisplayTitle,
   newId,
   loadConversations,
   removeArchivedConversation,
@@ -57,7 +58,7 @@ export async function runHomeChatAction(context: Context, action: HomeChatAction
         const copy = {
           ...source,
           id: newId(),
-          title: `${source.title} (copy)`,
+          title: `${conversationDisplayTitle(source)} (copy)`,
           messages: source.messages.map((message) => ({ ...message, id: newId() })),
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -88,7 +89,13 @@ export async function titleHomeChat(context: Context, chat: ChatForTitle) {
         await readResponseBytesBounded(response, 4096, { signal, timeoutMs: 5000 }),
       ),
     );
-    if (context.current() && typeof title === "string" && title.trim() && title.length <= 200)
+    if (
+      context.current() &&
+      typeof title === "string" &&
+      title.trim() &&
+      title.trim() !== "New chat" &&
+      title.length <= 200
+    )
       context.setItems((items) =>
         items.map((item) => (item.id === chat.id ? { ...item, title } : item)),
       );

@@ -18,7 +18,7 @@ import {
   Star,
   Zap,
 } from "lucide-react";
-import type { Conversation } from "@/lib/chat-store";
+import { conversationDisplayTitle, type Conversation } from "@/lib/chat-store";
 import type { RecentItem } from "@/lib/workspace.functions";
 import type { LucideIcon } from "lucide-react";
 import { CAPABILITIES } from "@/platform/capabilities";
@@ -870,7 +870,9 @@ export function CommandPalette({
                     className={`h-auto min-h-9 whitespace-normal rounded-[var(--kova-radius-compact)] py-2.5 flex  w-full items-center gap-3   py-2.5 text-left text-sm hover:bg-accent ${activeIndex === chatStartIndex + chatIndex ? "bg-accent" : ""}`}
                   >
                     <span className="h-2 w-2 rounded-full bg-muted-foreground/50" />
-                    <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {conversationDisplayTitle(chat)}
+                    </span>
                     <span className="hidden max-w-52 truncate text-xs text-muted-foreground sm:block">
                       {snippet}
                     </span>

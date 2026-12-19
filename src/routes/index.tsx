@@ -191,6 +191,8 @@ import {
   loadPendingActive,
   markAssistantStopped,
   newId,
+  conversationDisplayTitle,
+  deriveTitle,
   normalizeResponseSources,
   isConversationWorkflowSkill,
   saveConversations,
@@ -1984,7 +1986,7 @@ function KovaGPT() {
         if (isNewConversation) {
           const c: Conversation = {
             id: nextConvId,
-            title: "New chat",
+            title: deriveTitle(trimmed),
             messages: [userMsg, assistantMsg],
             mode: requestMode,
             hostedModel: requestHostedModel,
@@ -3263,7 +3265,7 @@ function KovaGPT() {
           isSignedIn={isSignedIn}
           isLoaded={isLoaded}
           chatStarted={chatStarted}
-          chatTitle={active?.title}
+          chatTitle={active ? conversationDisplayTitle(active) : undefined}
           selectedWorkflowSkill={selectedWorkflowSkill ?? null}
           isStreaming={isStreaming}
           clearWorkflowSkill={clearWorkflowSkill}
@@ -3422,7 +3424,7 @@ function KovaGPT() {
             setSidebarOpen(true);
           }}
           onNewChat={startNewChat}
-          title={active?.title}
+          title={active ? conversationDisplayTitle(active) : undefined}
           mode={mode}
           onModeChange={active?.kova ? undefined : setMode}
           userTier={tier}

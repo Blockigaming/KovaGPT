@@ -1,0 +1,1585 @@
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { waitForKovaHydration } from "../e2e/hydration";
+
+// Every main page people use in the app, in every theme, contrast mode and
+// signed-in state, on every screen and zoom level the config lists. Marketing
+// and about pages are out of scope. Fixture runs use only synthetic account
+// data; live runs read the deployed site signed out and change nothing.
+const target = process.env.KOVA_MAIN_PAGES_TARGET ?? "fixture";
+const live = target === "live";
+// The synthetic review account, project and chat from tests/e2e fixtures. The
+// fixtures read the local build, so live runs never import them; fixture runs
+// check below that these ids still match.
+const owner = "22222222-2222-4222-8222-222222222222";
+const reviewProjectId = "33333333-3333-4333-8333-333333333333";
+const chatA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const liveOrigin = new URL(process.env.KOVA_MAIN_PAGES_LIVE_URL ?? "https://kovagpt.com").origin;
+
+type Theme = "dark" | "light" | "system-dark" | "system-light";
+type Contrast = "standard" | "app-high" | "more" | "forced";
+type State = "signed-in" | "signed-out";
+type Surface = {
+  name: string;
+  path: string;
+  states: State[];
+  // Stands in for the server answers a state needs, before the page loads.
+  serve?: (page: Page) => Promise<void>;
+  // Opens a state that has no address of its own.
+  open?: (page: Page) => Promise<void>;
+  // The state rests on stand-in server answers, so only the local build runs it.
+  // Live runs never fill in or send a form on the deployed site.
+  mocked?: boolean;
+  // The state is the page's own loading view, so the check doesn't wait it out.
+  loading?: boolean;
+  // A console error the page logs on purpose in this state, like a refused sign-in.
+  expectedError?: RegExp;
+};
+
+const SETTINGS_SECTIONS = [
+  "profile",
+  "appearance",
+  "responses",
+  "notifications",
+  "connections",
+  "cloud-browser",
+  "privacy",
+  "usage",
+  "billing",
+  "memory",
+  "security",
+  "storage",
+  "shortcuts",
+  "email",
+  "parental",
+  "report",
+  "help",
+  "about",
+  "location",
+  "family",
+];
+
+// Signed-out states that need a typed address or an answer from the server use
+// these stand-ins. example.com is reserved for examples, so nothing reaches a
+// real person.
+const reviewerEmail = "reviewer@example.com";
+const accountPage = `/auth?email=${encodeURIComponent(reviewerEmail)}`;
+const sharedChatPath = `/share/${"1234abcd".repeat(8)}`;
+// A recovery link carries a session in its address. This one belongs to the
+// synthetic review account and expires in 2100, so the page accepts it.
+const recoveryToken = [
+  { alg: "HS256", typ: "JWT" },
+  {
+    sub: owner,
+    aud: "authenticated",
+    role: "authenticated",
+    email: reviewerEmail,
+    exp: 4102444800,
+  },
+]
+  .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+  .concat("review-signature")
+  .join(".");
+const recoveryLink = `/reset-password#access_token=${recoveryToken}&refresh_token=review-refresh&type=recovery`;
+
+// The sign-in service checks the link's session by looking up its account.
+function serveRecoveryAccount(page: Page) {
+  return answer(page, "**/auth/v1/user", 200, {
+    id: owner,
+    aud: "authenticated",
+    role: "authenticated",
+    email: reviewerEmail,
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    created_at: "2026-01-01T00:00:00.000Z",
+  });
+}
+
+async function answer(page: Page, url: string, status: number, json: unknown) {
+  await page.route(url, (route) => route.fulfill({ status, json }));
+}
+
+async function openEnterpriseContact(page: Page) {
+  await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+  await page.getByRole("button", { name: "Contact KovaGPT", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" }),
+  ).toBeVisible();
+}
+
+async function sendEnterpriseContact(page: Page, status: number, json: unknown) {
+  await answer(page, "**/api/public/help-submit", status, json);
+  await openEnterpriseContact(page);
+  const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
+  await dialog.getByLabel("Your name").fill("Review Person");
+  await dialog.getByLabel("Work email").fill(reviewerEmail);
+  await dialog.getByLabel("Company").fill("Example Company");
+  await dialog.getByLabel("Team size").fill("250");
+  await dialog.getByLabel("What are you looking for?").fill("One shared workspace for our team.");
+  await dialog.getByRole("button", { name: "Contact sales", exact: true }).click();
+}
+
+export const SURFACES: Surface[] = [
+  { name: "chat with history", path: "/", states: ["signed-in"] },
+  // Chat needs an account: a signed-out visitor to any app page gets the
+  // welcome page (AppAccountGate), which "library" and the rest cover.
+  {
+    name: "new chat",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      // Phones keep New chat inside the navigation drawer.
+      await (await sidebarControl(page, "New chat")).click();
+      await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+    },
+  },
+  {
+    name: "temporary chat",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      // Phones and tablets offer it only before a chat starts.
+      const start = page
+        .getByRole("button", { name: "Start temporary chat", exact: true })
+        .filter({ visible: true });
+      if (!(await start.count())) await (await sidebarControl(page, "New chat")).click();
+      await start.first().click();
+      await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+    },
+  },
+  {
+    name: "account menu",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Account menu")).click();
+      await expect(page.getByRole("menu").filter({ visible: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account help menu",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Account menu")).click();
+      await page.getByRole("menuitem", { name: "Help", exact: true }).click();
+      // Wide screens open a second menu; touch screens open the Help Center.
+      await expect(
+        page
+          .getByRole("menu")
+          .filter({ visible: true })
+          .nth(1)
+          .or(page.getByRole("heading", { name: "Help Center", level: 1 }))
+          .first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "sidebar more",
+    path: "/",
+    states: ["signed-in"],
+    open: openSidebarMore,
+  },
+  {
+    name: "chat search",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await (await sidebarControl(page, "Search chats")).click();
+      await expect(page.getByRole("button", { name: "Close chat search" })).toBeVisible();
+    },
+  },
+  {
+    name: "chat options",
+    path: "/",
+    states: ["signed-in"],
+    open: openChatOptions,
+  },
+  {
+    name: "rename chat",
+    path: "/",
+    states: ["signed-in"],
+    mocked: true,
+    open: async (page) => {
+      await openChatOptions(page);
+      await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Close rename chat" })).toBeVisible();
+    },
+  },
+  {
+    name: "share chat",
+    path: "/",
+    states: ["signed-in"],
+    mocked: true,
+    serve: (page) =>
+      answer(page, "**/api/chat-share", 200, {
+        id: "share-fixture",
+        path: `/share/${"a".repeat(64)}`,
+        expiresAt: "2027-01-19T00:00:00.000Z",
+      }),
+    open: async (page) => {
+      await openChatOptions(page);
+      await page.getByRole("menuitem", { name: "Share", exact: true }).click();
+      // Share copies the link at once and says so. When the browser refuses the
+      // copy, the dialog stays open with the link to copy by hand.
+      await expect(
+        page
+          .getByRole("dialog")
+          .filter({ visible: true })
+          .or(page.getByText("Public link copied", { exact: true }).filter({ visible: true }))
+          .first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "response effort",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      // The composer offers a response effort menu, a model and effort menu, or
+      // for some plans a Thinking switch; open whichever this screen shows.
+      const menu = page
+        .getByRole("button", { name: /^Choose (?:response effort:|model and effort,)/ })
+        .filter({ visible: true });
+      const thinking = page
+        .getByRole("button", { name: "Thinking", exact: true })
+        .filter({ visible: true });
+      // The menu can take the Thinking switch's place once the plan loads, so
+      // act on whichever control still shows.
+      await expect(menu.or(thinking).first()).toBeVisible();
+      await expect(async () => {
+        if (await menu.count()) {
+          await menu.first().click({ timeout: 2_000 });
+          await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible({
+            timeout: 2_000,
+          });
+          return;
+        }
+        if ((await thinking.first().getAttribute("aria-pressed", { timeout: 2_000 })) !== "true")
+          await thinking.first().click({ timeout: 2_000 });
+        await expect(thinking.first()).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+    },
+  },
+  {
+    name: "customize sidebar",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      // The collapsed rail has its own button; the open sidebar keeps it under More.
+      const rail = page.getByRole("button", { name: "Customize sidebar", exact: true });
+      if (await rail.first().isVisible()) await rail.first().click();
+      else {
+        await openSidebarMore(page);
+        await page.locator(".kova-sidebar-more-disclosure").getByText("Customize sidebar").click();
+      }
+      await expect(page.getByRole("heading", { name: "Customize sidebar" })).toBeVisible();
+    },
+  },
+  {
+    name: "composer tools",
+    path: "/",
+    states: ["signed-in"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Attach", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Attach files and tools" })).toBeVisible();
+    },
+  },
+  {
+    name: "new project",
+    path: "/projects?new=1",
+    states: ["signed-in"],
+    open: async (page) => {
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  { name: "library", path: "/library", states: ["signed-in", "signed-out"] },
+  { name: "projects", path: "/projects", states: ["signed-in", "signed-out"] },
+  { name: "project", path: `/projects/${reviewProjectId}`, states: ["signed-in"] },
+  {
+    name: "project chat",
+    path: `/projects/${reviewProjectId}/chat/${chatA}`,
+    states: ["signed-in"],
+  },
+  { name: "scheduled tasks", path: "/scheduled-tasks", states: ["signed-in", "signed-out"] },
+  { name: "connections", path: "/apps", states: ["signed-in", "signed-out"] },
+  { name: "images", path: "/images", states: ["signed-in", "signed-out"] },
+  { name: "files", path: "/files", states: ["signed-in", "signed-out"] },
+  ...SETTINGS_SECTIONS.map((section): Surface => ({
+    name: `settings ${section}`,
+    path: `/settings/${section}`,
+    states: ["signed-in"],
+  })),
+  { name: "log in", path: "/login", states: ["signed-out"] },
+  { name: "sign up", path: "/signup", states: ["signed-out"] },
+  { name: "reset password", path: "/reset-password", states: ["signed-out"] },
+  {
+    name: "missing shared chat",
+    path: "/share/00000000-0000-4000-8000-000000000000",
+    states: ["signed-out"],
+  },
+  // Every state of the signed-out welcome page that "library" and the rest show.
+  { name: "home", path: "/", states: ["signed-out"] },
+  {
+    name: "home email error",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      const email = page.locator("#public-sign-in-email");
+      await email.fill("reviewer@");
+      await email.blur();
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Enter a valid email" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "home business plans",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Contact KovaGPT", exact: true }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "home questions open",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      // The questions appear once the account check ends; list them only then,
+      // or there is nothing to click yet.
+      const questions = page.locator(".public-website-faq summary");
+      await expect(questions.first()).toBeVisible();
+      // Rare runs found every question closed after the clicks. Count what
+      // could close them again, so the report says which one it was.
+      await page.evaluate(() => {
+        const seen = { focus: 0, pageshow: 0, visibility: 0, questionsReplaced: 0 };
+        (window as unknown as { kovaQuestionsSeen: typeof seen }).kovaQuestionsSeen = seen;
+        window.addEventListener("focus", () => (seen.focus += 1));
+        window.addEventListener("pageshow", () => (seen.pageshow += 1));
+        document.addEventListener("visibilitychange", () => (seen.visibility += 1));
+        new MutationObserver((changes) => {
+          for (const change of changes)
+            for (const node of change.removedNodes)
+              if (
+                node instanceof Element &&
+                (node.matches(".public-website-faq") || node.querySelector(".public-website-faq"))
+              )
+                seen.questionsReplaced += 1;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      const all = await questions.all();
+      for (const question of all) await question.click();
+      const closed = page.locator(".public-website-faq details:not([open])");
+      await expect(closed)
+        .toHaveCount(0, { timeout: 5000 })
+        .catch(async (error: unknown) => {
+          const seen = await page.evaluate(() =>
+            JSON.stringify((window as unknown as { kovaQuestionsSeen: unknown }).kovaQuestionsSeen),
+          );
+          const left = await closed.count();
+          throw new Error(
+            `${left} of ${all.length} clicked questions closed; page events ${seen}`,
+            {
+              cause: error,
+            },
+          );
+        });
+    },
+  },
+  {
+    name: "home footer open",
+    path: "/",
+    states: ["signed-out"],
+    open: async (page) => {
+      // Phones fold the footer's link groups; wider screens always show them.
+      const group = page.locator(".kova-footer-group-toggle").filter({ visible: true }).first();
+      if (!(await group.count())) return;
+      await group.click();
+      await expect(group).toHaveAttribute("aria-expanded", "true");
+    },
+  },
+  { name: "enterprise contact", path: "/", states: ["signed-out"], open: openEnterpriseContact },
+  {
+    name: "enterprise contact sent",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 200, { success: true });
+      await expect(
+        page.getByRole("status").filter({ hasText: "accepted for delivery" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "enterprise contact refused",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 400, { success: false });
+      await expect(page.getByRole("alert").filter({ hasText: "not accepted" })).toBeVisible();
+    },
+  },
+  {
+    name: "enterprise contact unconfirmed",
+    path: "/",
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await sendEnterpriseContact(page, 503, { success: false });
+      await expect(page.getByRole("alert").filter({ hasText: "confirm acceptance" })).toBeVisible();
+    },
+  },
+  // The account page a visitor reaches after typing an email on the welcome page.
+  { name: "account log in", path: accountPage, states: ["signed-out"] },
+  { name: "account sign up", path: `${accountPage}&mode=sign-up`, states: ["signed-out"] },
+  {
+    name: "account password shown",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await page.getByRole("button", { name: "Show password", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Hide password", exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account password too short",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      const password = page.getByLabel("Password", { exact: true });
+      await password.fill("short");
+      await password.blur();
+      await expect(password).toHaveAttribute("aria-invalid", "true");
+    },
+  },
+  {
+    name: "account edit email",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "Email address" })).toBeEditable();
+    },
+  },
+  {
+    name: "account forgot password",
+    path: accountPage,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Forgot password?", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Reset your password" })).toBeVisible();
+    },
+  },
+  {
+    name: "account reset link sent",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      await answer(page, "**/auth/v1/recover**", 200, {});
+      await page.getByRole("button", { name: "Forgot password?", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Reset your password" });
+      await dialog.getByRole("button", { name: "Send reset link", exact: true }).click();
+      await expect(dialog.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: "account log in refused",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      // The site signs in through one of two services; both refuse here.
+      await answer(page, "**/auth/v1/token**", 400, {
+        error: "invalid_grant",
+        error_description: "Invalid login credentials",
+      });
+      await answer(page, "**/api/auth/login", 401, {
+        error: "That email and password could not be verified.",
+      });
+      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(page.getByText("could not be verified")).toBeVisible();
+    },
+    expectedError: /\[KovaAuth\] Password authentication was rejected/,
+  },
+  {
+    name: "account email sent",
+    path: accountPage,
+    states: ["signed-out"],
+    mocked: true,
+    open: async (page) => {
+      // Depending on the sign-in service, the page emails a sign-in link or a
+      // new verification email. Both then wait before another can be sent.
+      await answer(page, "**/auth/v1/otp**", 200, {});
+      await answer(page, "**/api/auth/verify/resend", 200, {});
+      const link = page.getByRole("button", { name: "Email me a link instead", exact: true });
+      const resend = page.getByRole("button", { name: "Resend verification email", exact: true });
+      // Wait for whichever button this sign-in service shows before choosing.
+      await expect(link.or(resend).first()).toBeVisible();
+      if (await link.isVisible()) await link.click();
+      else await resend.click();
+      await expect(page.getByRole("button", { name: /^Retry in \d+s/ })).toBeVisible();
+    },
+  },
+  {
+    name: "account two-step code",
+    path: `${accountPage}&google_mfa=1`,
+    states: ["signed-out"],
+    open: async (page) => {
+      await expect(page.getByRole("textbox", { name: "Authenticator code" })).toBeVisible();
+    },
+  },
+  {
+    name: "account recovery code",
+    path: `${accountPage}&google_mfa=1`,
+    states: ["signed-out"],
+    open: async (page) => {
+      await page.getByRole("button", { name: "Use a recovery code", exact: true }).click();
+      await expect(page.getByRole("textbox", { name: "Recovery code" })).toBeVisible();
+    },
+  },
+  {
+    name: "reset password form",
+    path: recoveryLink,
+    states: ["signed-out"],
+    mocked: true,
+    serve: serveRecoveryAccount,
+    open: async (page) => {
+      await expect(page.getByLabel("New password")).toBeVisible();
+    },
+  },
+  {
+    name: "reset password mismatch",
+    path: recoveryLink,
+    states: ["signed-out"],
+    mocked: true,
+    serve: serveRecoveryAccount,
+    open: async (page) => {
+      await page.getByLabel("New password").fill("review password 1");
+      await page.getByLabel("Confirm password").fill("review password 2");
+      await page.getByRole("button", { name: "Update password", exact: true }).click();
+      await expect(page.getByText("Passwords don't match.")).toBeVisible();
+    },
+  },
+  {
+    name: "shared chat",
+    path: sharedChatPath,
+    states: ["signed-out"],
+    mocked: true,
+    serve: (page) =>
+      answer(page, "**/api/chat-share/**", 200, {
+        title: "Planning a science fair project",
+        snapshot: {
+          messages: [
+            { role: "user", content: "Help me plan a science fair project about plant growth." },
+            {
+              role: "assistant",
+              content:
+                "Grow three groups of bean plants under different light: full sun, shade, and a desk lamp. Measure each plant every two days and record the heights in a table. Source: https://example.com/a-very-long-reference-address-that-must-wrap-on-small-screens-without-panning",
+            },
+          ],
+        },
+      }),
+    open: async (page) => {
+      await expect(
+        page.getByRole("heading", { name: "Planning a science fair project" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: "shared chat loading",
+    path: sharedChatPath,
+    states: ["signed-out"],
+    mocked: true,
+    loading: true,
+    // The answer never comes, so the page stays on its loading view.
+    serve: (page) => page.route("**/api/chat-share/**", () => {}),
+    open: async (page) => {
+      await expect(
+        page.getByRole("status").filter({ hasText: "Loading shared conversation" }),
+      ).toBeVisible();
+    },
+  },
+];
+
+const THEMES: Theme[] = ["dark", "light", "system-dark", "system-light"];
+// Live runs read production, so they keep to the two visible themes and the
+// two contrast modes a signed-out visitor's browser can bring.
+const CONTRASTS: Contrast[] = live
+  ? ["standard", "forced"]
+  : ["standard", "app-high", "more", "forced"];
+const LIVE_THEMES: Theme[] = ["dark", "light"];
+
+// Phones keep the sidebar in a drawer, so open it when a sidebar control is
+// out of view, then hand back the visible control.
+async function sidebarControl(page: Page, name: string) {
+  const control = page.getByRole("button", { name, exact: true }).filter({ visible: true });
+  await revealInSidebar(page, control);
+  return control.first();
+}
+
+// Opens the sample chat's options menu. When the menu doesn't show, say what the
+// page looked like, so a run shows why.
+async function openChatOptions(page: Page) {
+  const trigger = await sidebarControl(page, "Options for Composer review chat");
+  // Record what the press does, so a menu that doesn't show can be explained.
+  await trigger.evaluate((button) => {
+    const log: string[] = [];
+    const start = performance.now();
+    const note = (text: string) => log.push(`${Math.round(performance.now() - start)}ms ${text}`);
+    (window as unknown as { kovaMenuLog: string[] }).kovaMenuLog = log;
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "touchstart"])
+      document.addEventListener(
+        type,
+        (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          const kind = event instanceof PointerEvent ? ` ${event.pointerType}` : "";
+          note(
+            `${type}${kind} on ${target?.getAttribute("aria-label") ?? target?.tagName.toLowerCase()}${event.defaultPrevented ? " prevented" : ""}`,
+          );
+        },
+        { capture: true },
+      );
+    new MutationObserver(() => note(`trigger state=${button.getAttribute("data-state")}`)).observe(
+      button,
+      { attributes: true, attributeFilter: ["data-state"] },
+    );
+    new MutationObserver(() =>
+      note(`menus ${document.querySelectorAll('[role="menu"]').length}`),
+    ).observe(document.body, { childList: true });
+  });
+  await trigger.click();
+  const menu = page.getByRole("menu").filter({ visible: true });
+  try {
+    await expect(menu).toBeVisible({ timeout: 5_000 });
+  } catch (error) {
+    const seen = await page
+      .evaluate((name) => {
+        const button = document.querySelector(`[aria-label="${name}"]`);
+        const shown = (element: Element | null) => {
+          if (!element) return "missing";
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} ${style.visibility}`;
+        };
+        const menus = Array.from(document.querySelectorAll('[role="menu"]')).map((element) => {
+          const style = getComputedStyle(element);
+          return `${element.getAttribute("data-state")} ${style.visibility} ${style.opacity} ${shown(element)}`;
+        });
+        const active = document.activeElement;
+        const sidebar = document.querySelector(".kova-sidebar");
+        return [
+          `trigger ${shown(button)} expanded=${button?.getAttribute("aria-expanded")} state=${button?.getAttribute("data-state")}`,
+          `menus [${menus.join("; ")}]`,
+          `focus ${active?.tagName.toLowerCase()} "${active?.getAttribute("aria-label") ?? ""}"`,
+          `sidebar ${sidebar?.getAttribute("data-state") ?? "none"} ${shown(sidebar)}`,
+          `path ${location.pathname}${location.search}`,
+          `events [${((window as unknown as { kovaMenuLog?: string[] }).kovaMenuLog ?? []).slice(0, 30).join("; ")}]`,
+        ].join(", ");
+      }, "Options for Composer review chat")
+      .catch(() => "a page that could not be read");
+    throw new Error(`the chat options menu did not show after one press: ${seen}`, {
+      cause: error,
+    });
+  }
+}
+
+async function openSidebarMore(page: Page) {
+  const more = page.locator(".kova-sidebar-more-disclosure summary").filter({ visible: true });
+  await revealInSidebar(page, more);
+  await more.first().click();
+  await expect(page.locator(".kova-sidebar-more-disclosure")).toHaveAttribute("open", "");
+}
+
+// Waits until the control or a way to open the sidebar shows, since the sidebar
+// can still be drawing, then opens the sidebar when the control is in it.
+async function revealInSidebar(page: Page, control: Locator) {
+  const opener = page
+    .getByRole("button", { name: /^(?:Open navigation|Open menu|Expand sidebar)$/ })
+    .filter({ visible: true });
+  await expect(control.or(opener).first()).toBeVisible();
+  if (!(await control.count())) await opener.first().click();
+  await expect(control.first()).toBeVisible();
+}
+
+// Pages show a short loading state after hydration. Wait for it to end, the
+// way a person waits, and report a page that never finishes loading.
+async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> {
+  // A loading view under test stays put; only its entrance needs to finish.
+  if (loadingOnPurpose) {
+    await page.waitForTimeout(400);
+    return [];
+  }
+  const ready = () =>
+    page.evaluate(() => {
+      const shown = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          !node.closest("[aria-hidden='true'], [inert], [hidden]")
+        );
+      };
+      const loading = [
+        ...document.querySelectorAll(
+          "[aria-busy='true'], [role=status], [role=dialog], dialog[open]",
+        ),
+      ]
+        .filter(shown)
+        // The account check is a dialog named "Checking account".
+        .map((node) =>
+          (node.getAttribute("aria-label") || node.textContent || "").trim().replace(/\s+/g, " "),
+        )
+        .find((text) => /^(loading|checking)\b/i.test(text));
+      const mains = [...document.querySelectorAll("main")].filter(shown).length;
+      // An open dialog hides the page behind it, main included.
+      const dialogs = [
+        ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+      ].filter(shown).length;
+      return {
+        done: (mains === 1 || dialogs > 0) && !loading,
+        loading: loading?.slice(0, 60) ?? "",
+      };
+    });
+  // A little past the app's own 15 second limit on a request, so a section
+  // that waited on one has shown its answer.
+  const deadline = Date.now() + 20000;
+  let state = await ready();
+  while (!state.done && Date.now() < deadline) {
+    await page.waitForTimeout(250);
+    state = await ready();
+  }
+  // Count the dialogs the state left open: one gone after the wait closed by itself.
+  const openDialogs = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter(
+          (node) =>
+            node.getAttribute("data-state") !== "closed" &&
+            node.getBoundingClientRect().width > 0 &&
+            !node.closest("[aria-hidden='true'], [inert], [hidden]"),
+        ).length,
+    );
+  const dialogsBefore = await openDialogs();
+  // Let entrance transitions finish before colors are measured. Wait for the
+  // animations themselves, since a busy test machine can run them slowly; a
+  // spinner that never ends is not waited for.
+  await page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]),
+    )
+    .catch(() => undefined);
+  await page.waitForTimeout(400);
+  const findings: Finding[] = state.loading
+    ? [{ check: "loading", detail: `still "${state.loading}" after 20 s` }]
+    : [];
+  if (dialogsBefore > 0 && (await openDialogs()) === 0)
+    findings.push({ check: "dialog", detail: "the open dialog closed by itself" });
+  return findings;
+}
+
+// The shared chat page and the API it reads: /share/<token>, /api/chat-share/<token>.
+const sharedChatApi = /\/(?:api\/chat-)?share\//;
+
+function watchProblems(page: Page) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => {
+    // WebKit reports this benign layout notification as a page error.
+    if (/^ResizeObserver loop/.test(error.message)) return;
+    problems.push(`page error: ${error.message}`);
+  });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    // Fixture services that are not connected answer 503 on purpose.
+    if (!live && /Failed to load resource|status of 503/.test(text)) return;
+    // Blocked third-party requests in fixture runs are the test's own doing.
+    if (!live && /ERR_BLOCKED_BY_CLIENT|blockedbyclient|NS_ERROR/.test(text)) return;
+    // Firefox words a blocked cross-origin call to the auth service as CORS.
+    if (!live && /Cross-Origin Request Blocked.*\.supabase\.co\//.test(text)) return;
+    // The browser logs the missing shared chat's own 404 (checked below).
+    if (/status of 404/.test(text) && sharedChatApi.test(message.location().url)) return;
+    // Long enough to keep the source file and line Firefox puts at the end.
+    problems.push(`console error: ${text.slice(0, 1000)}`);
+  });
+  if (live)
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.origin !== liveOrigin) return;
+      // A missing shared chat answering 404 is that page's correct state.
+      if (
+        response.status() >= 400 &&
+        !(response.status() === 404 && sharedChatApi.test(url.pathname))
+      )
+        problems.push(`HTTP ${response.status()} for ${url.pathname}`);
+    });
+  return problems;
+}
+
+function systemScheme(theme: Theme) {
+  return theme === "system-light" || theme === "light" ? "light" : "dark";
+}
+
+async function prepare(page: Page, state: State, theme: Theme, contrast: Contrast) {
+  const mode = theme.startsWith("system") ? "system" : theme;
+  await page.emulateMedia({
+    colorScheme: systemScheme(theme),
+    reducedMotion: "reduce",
+    forcedColors: contrast === "forced" ? "active" : "none",
+    contrast: contrast === "more" ? "more" : "no-preference",
+  });
+  if (!live) {
+    const core = await import("../e2e/core-app-fixture");
+    const app = await import("../e2e/actual-app-fixture");
+    expect([app.owner, core.reviewProject.id, app.chatA]).toEqual([owner, reviewProjectId, chatA]);
+    const base = mode === "light" ? "light" : "dark";
+    if (state === "signed-in") await core.coreFixture(page, base, "plus");
+    else await app.fixture(page, base, false);
+  }
+  await page.addInitScript(
+    ({ mode, contrast, owner }) => {
+      localStorage.setItem("kova-theme-mode", mode);
+      // Only signed-in tests use the app's own high contrast (see the matrix below).
+      if (contrast === "app-high") {
+        const key = `nova-gpt-settings-v1:${owner}`;
+        const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+        localStorage.setItem(key, JSON.stringify({ ...saved, contrast: "high", mode }));
+      }
+    },
+    { mode, contrast, owner },
+  );
+}
+
+type Finding = { check: string; detail: string };
+
+// Runs in the page. Everything a person sees or can reach on one screen.
+// With a scope, the text contrast check reads only that part of the page.
+async function inspect(
+  page: Page,
+  expectDark: boolean,
+  contrast: Contrast,
+  touch: boolean,
+  scope?: string,
+) {
+  return page.evaluate(
+    ({ expectDark, contrast, touch, scope }) => {
+      const findings: { check: string; detail: string }[] = [];
+      const add = (check: string, detail: string) => findings.push({ check, detail });
+      const viewportWidth = document.documentElement.clientWidth;
+      const describe = (node: Element) => {
+        const label =
+          node.getAttribute("aria-label") ||
+          node.getAttribute("title") ||
+          (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+        const id = node.id ? `#${node.id}` : "";
+        return `${node.tagName.toLowerCase()}${id} "${label}"`;
+      };
+      const shown = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          style.visibility === "visible" &&
+          Number(style.opacity) > 0.05 &&
+          !node.closest("[aria-hidden='true'], [inert], [hidden]")
+        );
+      };
+
+      // Theme: the page uses the theme the person chose.
+      const isDark = document.documentElement.classList.contains("dark");
+      if (isDark !== expectDark)
+        add(
+          "theme",
+          `expected ${expectDark ? "dark" : "light"}, page is ${isDark ? "dark" : "light"}`,
+        );
+
+      // Landmarks and headings. An open dialog takes the page's place, and
+      // needs a name the way the page needs a heading.
+      const mains = [...document.querySelectorAll("main")].filter(shown);
+      const dialogs = [
+        ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+      ].filter(shown);
+      for (const dialog of dialogs) {
+        const titled = (dialog.getAttribute("aria-labelledby") ?? "")
+          .split(/\s+/)
+          .some((id) => (document.getElementById(id)?.textContent ?? "").trim());
+        if (!titled && !dialog.getAttribute("aria-label")?.trim())
+          add("name", `${describe(dialog).slice(0, 80)} has no accessible name`);
+      }
+      if (!dialogs.length && mains.length !== 1) {
+        const why = [...document.querySelectorAll("main")].map((main) => {
+          const box = main.getBoundingClientRect();
+          const hider = main.closest("[aria-hidden='true'], [inert], [hidden]");
+          return hider
+            ? `hidden by ${describe(hider).slice(0, 60)}`
+            : `${Math.round(box.width)}x${Math.round(box.height)}`;
+        });
+        add("landmark", `${mains.length} visible main landmarks (${why.join("; ") || "none"})`);
+      }
+      // Where a chat hides its h1, a phone's top bar names the page with a
+      // level 1 heading role instead.
+      const h1s = [...document.querySelectorAll("h1")].filter(shown);
+      const headings = h1s.length
+        ? h1s
+        : [...document.querySelectorAll("[role=heading][aria-level='1']")].filter(shown);
+      if (!dialogs.length && headings.length === 0) add("heading", "no visible page heading (h1)");
+      if (headings.length > 1)
+        add("heading", `${headings.length} visible h1: ${headings.map(describe).join(", ")}`);
+
+      // Nothing pans sideways and no control sits outside the screen.
+      if (document.documentElement.scrollWidth > viewportWidth + 1)
+        add(
+          "overflow",
+          `page is ${document.documentElement.scrollWidth}px wide in ${viewportWidth}px`,
+        );
+      const interactive = [
+        ...document.querySelectorAll(
+          "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [role=radio], [tabindex]:not([tabindex='-1'])",
+        ),
+      ].filter(shown);
+      for (const node of interactive) {
+        const box = node.getBoundingClientRect();
+        let clipped = false;
+        for (let up = node.parentElement; up && up !== document.body; up = up.parentElement) {
+          const style = getComputedStyle(up);
+          if (
+            /^(auto|scroll|hidden|clip)$/.test(style.overflowX) &&
+            up.scrollWidth > up.clientWidth + 1
+          ) {
+            clipped = true;
+            break;
+          }
+        }
+        if (!clipped && (box.left < -1 || box.right > viewportWidth + 1))
+          add(
+            "offscreen",
+            `${describe(node)} at ${Math.round(box.left)}..${Math.round(box.right)}`,
+          );
+      }
+
+      // Every control has a name a screen reader can say.
+      for (const node of interactive) {
+        if (node.matches("input[type=hidden]")) continue;
+        const labelled =
+          (node.getAttribute("aria-label") ?? "").trim() ||
+          (node.getAttribute("aria-labelledby") ?? "")
+            .split(/\s+/)
+            .map((id) => document.getElementById(id)?.textContent?.trim())
+            .join("") ||
+          (node.textContent ?? "").trim() ||
+          (node.getAttribute("title") ?? "").trim() ||
+          (node.getAttribute("placeholder") ?? "").trim() ||
+          node.querySelector("img[alt]:not([alt=''])")?.getAttribute("alt") ||
+          ((node as HTMLInputElement).labels?.[0]?.textContent ?? "").trim() ||
+          (node.matches("input[type=submit], input[type=button]")
+            ? (node as HTMLInputElement).value
+            : "");
+        if (!labelled) add("name", `${describe(node)} has no accessible name`);
+      }
+
+      // Images say what they are or are marked decorative.
+      for (const image of [...document.querySelectorAll("img")].filter(shown))
+        if (!image.hasAttribute("alt"))
+          add("alt", `img ${image.getAttribute("src")?.slice(0, 80)} has no alt`);
+
+      // Touch and pointer targets (WCAG 2.5.8: 24px; DESIGN.md: 44px on touch).
+      const minimum = touch ? 44 : 24;
+      // Visually hidden controls, such as a skip link before it takes focus.
+      const clippedAway = (node: Element) => {
+        const style = getComputedStyle(node);
+        return style.clip === "rect(0px, 0px, 0px, 0px)" || /inset\(50%/.test(style.clipPath);
+      };
+      // A small control can take clicks and taps over a larger invisible
+      // layer it draws around itself (an absolutely placed ::before or ::after),
+      // so that layer counts toward its size.
+      const hitArea = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        let { left, top, right, bottom } = box;
+        const own = getComputedStyle(node);
+        // The layer is placed from inside the control's border.
+        const inner = {
+          left: box.left + parseFloat(own.borderLeftWidth),
+          top: box.top + parseFloat(own.borderTopWidth),
+          right: box.right - parseFloat(own.borderRightWidth),
+          bottom: box.bottom - parseFloat(own.borderBottomWidth),
+        };
+        if (own.position !== "static")
+          for (const layer of ["::before", "::after"]) {
+            const style = getComputedStyle(node, layer);
+            const sides = [style.left, style.top, style.right, style.bottom];
+            if (
+              style.content === "none" ||
+              style.position !== "absolute" ||
+              style.pointerEvents === "none" ||
+              !sides.every((side) => side.endsWith("px"))
+            )
+              continue;
+            const [l, t, r, b] = sides.map(parseFloat);
+            left = Math.min(left, inner.left + l);
+            top = Math.min(top, inner.top + t);
+            right = Math.max(right, inner.right - r);
+            bottom = Math.max(bottom, inner.bottom - b);
+          }
+        return { width: right - left, height: bottom - top };
+      };
+      for (const node of interactive) {
+        if (node.matches("input[type=checkbox], input[type=radio], input[type=range]")) continue;
+        // A drag handle is exempt under 2.5.8's "equivalent" rule when arrow
+        // keys and a full-size control elsewhere (the sidebar's width slider) do its job.
+        if (node.matches("[role=separator]")) continue;
+        if (clippedAway(node)) continue;
+        // Links inside running text are exempt.
+        if (
+          node.matches("a") &&
+          node.closest("p, li") &&
+          (node.closest("p, li")!.textContent ?? "").trim().length >
+            (node.textContent ?? "").trim().length + 20
+        )
+          continue;
+        // A notice can show over an open dialog, which turns off pointer events
+        // on everything behind it; its own controls must still take a press.
+        // The notice itself is only focusable for reading, so it is not one.
+        if (
+          node.matches('a, button, [role="button"]') &&
+          node.closest('[data-sonner-toast]:not([data-visible="false"])') &&
+          getComputedStyle(node).pointerEvents === "none"
+        )
+          add("target", `${describe(node)} cannot be pressed`);
+        const box = hitArea(node);
+        if (box.width + 0.5 < minimum && box.height + 0.5 < minimum)
+          add(
+            "target",
+            `${describe(node)} is ${Math.round(box.width)}x${Math.round(box.height)} (< ${minimum})`,
+          );
+        else if (Math.min(box.width, box.height) + 0.5 < 24)
+          add(
+            "target",
+            `${describe(node)} is ${Math.round(box.width)}x${Math.round(box.height)} (< 24)`,
+          );
+      }
+
+      // Browsers report colors as rgb(), oklab(), color(srgb …) and more, so let
+      // a canvas turn any of them into plain red, green, blue and alpha.
+      const paint = document.createElement("canvas").getContext("2d", {
+        willReadFrequently: true,
+      });
+      // A color the canvas can't read would quietly drop out of the checks,
+      // so each one is reported instead.
+      const unreadable = new Set<string>();
+      const parse = (value: string) => {
+        if (!value) return null;
+        if (!paint) {
+          unreadable.add(value);
+          return null;
+        }
+        // A value the canvas can't read leaves this marker color in place.
+        paint.fillStyle = "#010203";
+        const marker = paint.fillStyle;
+        paint.fillStyle = value;
+        if (paint.fillStyle === marker) {
+          unreadable.add(value);
+          return null;
+        }
+        paint.clearRect(0, 0, 1, 1);
+        paint.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+        return { r, g, b, a: a / 255 };
+      };
+      // What a person sees behind a node: its own background and its
+      // ancestors', with see-through layers (like a hover tint) laid over
+      // the first solid one, or over white if none is solid.
+      const backgroundOf = (node: Element | null) => {
+        const layers: { r: number; g: number; b: number; a: number }[] = [];
+        for (let up = node; up; up = up.parentElement) {
+          const color = parse(getComputedStyle(up).backgroundColor);
+          if (!color || color.a === 0) continue;
+          layers.push(color);
+          if (color.a > 0.99) break;
+        }
+        let back = { r: 255, g: 255, b: 255, a: 1 };
+        for (const layer of layers.reverse())
+          back = {
+            r: layer.r * layer.a + back.r * (1 - layer.a),
+            g: layer.g * layer.a + back.g * (1 - layer.a),
+            b: layer.b * layer.a + back.b * (1 - layer.a),
+            a: 1,
+          };
+        return { r: Math.round(back.r), g: Math.round(back.g), b: Math.round(back.b), a: 1 };
+      };
+      // One page background: main and body read as the same canvas.
+      if (contrast !== "forced" && mains[0]) {
+        const bodyColor = backgroundOf(document.body);
+        const mainColor = backgroundOf(mains[0]);
+        const gap =
+          Math.abs(bodyColor.r - mainColor.r) +
+          Math.abs(bodyColor.g - mainColor.g) +
+          Math.abs(bodyColor.b - mainColor.b);
+        if (gap > 6)
+          add(
+            "background",
+            `main rgb(${mainColor.r},${mainColor.g},${mainColor.b}) vs page rgb(${bodyColor.r},${bodyColor.g},${bodyColor.b})`,
+          );
+      }
+
+      // Text contrast (WCAG 1.4.3). Forced colors use the system's own palette.
+      if (contrast !== "forced") {
+        const luminance = (c: { r: number; g: number; b: number }) => {
+          const channel = (v: number) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+        };
+        const ratio = (
+          a: { r: number; g: number; b: number },
+          b: { r: number; g: number; b: number },
+        ) => {
+          const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+          return (hi + 0.05) / (lo + 0.05);
+        };
+        const seen = new Set<Element>();
+        const root = scope ? document.querySelector(scope) : document.body;
+        const walker = document.createTreeWalker(root ?? document.body, NodeFilter.SHOW_TEXT);
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          const owner = text.parentElement;
+          if (!owner || seen.has(owner) || !(text.textContent ?? "").trim()) continue;
+          seen.add(owner);
+          if (
+            !shown(owner) ||
+            owner.closest("[disabled], [aria-disabled='true'], svg, canvas, video")
+          )
+            continue;
+          // Text above or below the screen is read too, since a person scrolls
+          // to it. Text parked off to the side, like a closed drawer, is not.
+          const box = owner.getBoundingClientRect();
+          if (box.right < 0 || box.left > viewportWidth) continue;
+          // Text drawn on a picture or gradient can't be judged by color alone.
+          let imaged = false;
+          for (let up: Element | null = owner; up; up = up.parentElement)
+            if (getComputedStyle(up).backgroundImage !== "none") {
+              imaged = true;
+              break;
+            }
+          if (imaged) continue;
+          const style = getComputedStyle(owner);
+          const color = parse(style.color);
+          if (!color || color.a === 0) continue;
+          const back = backgroundOf(owner);
+          let opacity = color.a;
+          for (let up: Element | null = owner; up; up = up.parentElement)
+            opacity *= Number(getComputedStyle(up).opacity);
+          const mixed = {
+            r: color.r * opacity + back.r * (1 - opacity),
+            g: color.g * opacity + back.g * (1 - opacity),
+            b: color.b * opacity + back.b * (1 - opacity),
+          };
+          const size = parseFloat(style.fontSize);
+          const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+          const needed = large ? 3 : 4.5;
+          const value = ratio(mixed, back);
+          if (value + 0.01 < needed)
+            add("contrast", `${describe(owner)} ${value.toFixed(2)}:1 (needs ${needed}:1)`);
+        }
+      }
+      for (const value of unreadable) add("setup", `the check could not read the color ${value}`);
+      return findings;
+    },
+    { expectDark, contrast, touch, scope },
+  ) as Promise<Finding[]>;
+}
+
+// Keyboard only: Tab reaches every control in order, each one is on screen with
+// a visible focus ring, and focus never gets stuck. In an open dialog, Tab goes
+// round the dialog's own controls and never leaves it.
+async function tabThrough(page: Page) {
+  const findings: Finding[] = [];
+  // Start from the top of the page, as a person arriving by keyboard does, or
+  // from the top of an open dialog. The probe is not in the tab order, so the
+  // pass never comes back to it.
+  const start = await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.scrollTo(0, 0);
+    // Measure finished focus styles, not a transition part way through. The
+    // site scrolls smoothly, and WebKit animates the scroll that brings a newly
+    // focused control into view, so measure where that scroll ends, not a
+    // frame part way through it.
+    const still = document.createElement("style");
+    still.id = "kova-main-pages-still";
+    still.textContent =
+      "*, *::before, *::after { transition: none !important; animation: none !important; }" +
+      " html, * { scroll-behavior: auto !important; }";
+    document.head.append(still);
+    const probe = document.createElement("span");
+    probe.id = "kova-main-pages-tab-start";
+    probe.tabIndex = -1;
+    const dialog = [
+      ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+    ].find(
+      (node) => node.getBoundingClientRect().width > 0 && !node.closest("[aria-hidden='true']"),
+    );
+    (dialog ?? document.body).prepend(probe);
+    probe.focus({ preventScroll: true });
+    return { hasFocus: document.hasFocus(), inDialog: Boolean(dialog) };
+  });
+  const visited: string[] = [];
+  const labels: string[] = [];
+  let firstKey = "";
+  // Enough stops for the longest page; a pass that runs out is reported.
+  const stops = 250;
+  let step = 0;
+  for (; step < stops; step += 1) {
+    await page.keyboard.press("Tab");
+    const focus = await page.evaluate(
+      async ({ watchFocus, inDialog }) => {
+        const node = document.activeElement as HTMLElement | null;
+        // Firefox keeps the last control as activeElement after Tab moves focus
+        // out to the browser, but the document no longer has focus.
+        if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
+        const shown = () => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.bottom > 0 &&
+            box.right > 0 &&
+            box.top < window.innerHeight &&
+            box.left < window.innerWidth
+          );
+        };
+        // WebKit can scroll a newly focused control into view a frame or two
+        // after the Tab, and Firefox on a busy test machine has taken longer
+        // (the same Cancel button passed on its own). Judge where the page
+        // settles, as a person sees it: about half a second.
+        for (let frame = 0; frame < 30 && !shown(); frame += 1)
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        // Judge before the steps below move focus away and back.
+        const inView = shown();
+        // Kept for the report: where the control sits and how far the box
+        // that scrolls it has moved.
+        const where = (() => {
+          const box = node.getBoundingClientRect();
+          let scroller = node.parentElement;
+          while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+            scroller = scroller.parentElement;
+          const scrolled = scroller
+            ? `, its scroll box at ${Math.round(scroller.scrollTop)} of ${scroller.scrollHeight - scroller.clientHeight}`
+            : "";
+          return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}`;
+        })();
+        // Focus is visible when focusing the control changes how it, one of its
+        // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
+        // border or fill. Compare the focused look with the resting look.
+        const look = () => {
+          const parts: string[] = [];
+          let up: Element | null = node;
+          for (let depth = 0; up && up !== document.body && depth < 6; depth += 1) {
+            for (const pseudo of [null, "::before", "::after"]) {
+              const s = getComputedStyle(up, pseudo);
+              // A pseudo-element without content draws nothing.
+              if (pseudo && (s.content === "none" || s.content === "normal")) continue;
+              // Only parts that are actually drawn count: an outline or border
+              // with no width shows no color.
+              const outline =
+                s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0
+                  ? "none"
+                  : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
+              const borders = ["top", "right", "bottom", "left"].map((side) =>
+                parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0
+                  ? s.getPropertyValue(`border-${side}-color`)
+                  : "none",
+              );
+              parts.push(
+                [outline, s.boxShadow, ...borders, s.backgroundColor, s.textDecorationLine].join(
+                  "|",
+                ),
+              );
+            }
+            up = up.parentElement;
+          }
+          return parts.join(";");
+        };
+        const focused = look();
+        // Kept for the report: a missing ring is either a style that never
+        // draws or a browser that did not treat this focus as keyboard focus.
+        const focusVisible = node.matches(":focus-visible");
+        document.getElementById("kova-main-pages-tab-start")?.focus({ preventScroll: true });
+        const resting = look();
+        node.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+        const ring = focused !== resting;
+        const label =
+          node.getAttribute("aria-label") ||
+          (node.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50) ||
+          node.tagName.toLowerCase();
+        const path: string[] = [];
+        for (let up: Element | null = node; up && up !== document.body; up = up.parentElement)
+          path.unshift(`${up.tagName}:${[...(up.parentElement?.children ?? [])].indexOf(up)}`);
+        return {
+          key: path.join("/"),
+          label,
+          tag: node.tagName.toLowerCase(),
+          ring,
+          focusVisible,
+          inView,
+          where,
+          hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
+          outsideDialog:
+            inDialog && !node.closest("[role=dialog], [role=alertdialog], dialog[open]"),
+        };
+      },
+      { watchFocus: start.hasFocus, inDialog: start.inDialog },
+    );
+    if (!focus) {
+      if (step > 0) break; // Focus left the page: one full pass is done.
+      continue;
+    }
+    if (!firstKey) {
+      firstKey = focus.key;
+      if (!start.inDialog && !/skip to content/i.test(focus.label))
+        findings.push({
+          check: "keyboard",
+          detail: `first Tab lands on "${focus.label}", not Skip to content`,
+        });
+    } else if (focus.key === firstKey) break;
+    // A dialog keeps focus inside itself, and its loop may not pass the first
+    // stop again, so any control that comes round again closes the loop.
+    else if (start.inDialog && visited.includes(focus.key) && visited.at(-1) !== focus.key) break;
+    if (visited.length > 3 && visited.slice(-3).every((key) => key === focus.key)) {
+      // Firefox can keep focus on the page's last control when Tab has
+      // nowhere left to go. That is the end of the page, not a trap.
+      const lastControl = await page.evaluate(() => {
+        // In an open dialog, the end is the dialog's last control.
+        const scope =
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              "[role=dialog], [role=alertdialog], dialog[open]",
+            ),
+          ]
+            .filter((node) => node.contains(document.activeElement))
+            .at(-1) ?? document;
+        const controls = [
+          ...scope.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, textarea, summary, [tabindex]",
+          ),
+        ].filter((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            node.tabIndex >= 0 &&
+            !node.matches(":disabled") &&
+            box.width > 0 &&
+            box.height > 0 &&
+            !node.closest("[inert], [hidden]")
+          );
+        });
+        return controls.at(-1) === document.activeElement;
+      });
+      if (!lastControl)
+        findings.push({ check: "keyboard", detail: `focus is stuck on "${focus.label}"` });
+      break;
+    }
+    visited.push(focus.key);
+    labels.push(focus.label);
+    if (!focus.inView)
+      findings.push({
+        check: "keyboard",
+        detail: `"${focus.label}" takes focus off screen (${focus.where})`,
+      });
+    if (!focus.ring)
+      findings.push({
+        check: "keyboard",
+        detail: `"${focus.label}" has no visible focus ring${focus.focusVisible ? "" : " (not :focus-visible)"}`,
+      });
+    if (focus.hiddenAncestor)
+      findings.push({
+        check: "keyboard",
+        detail: `"${focus.label}" takes focus inside hidden content`,
+      });
+    if (focus.outsideDialog)
+      findings.push({
+        check: "keyboard",
+        detail: `Tab leaves the open dialog for "${focus.label}"`,
+      });
+  }
+  if (step === stops)
+    findings.push({
+      check: "keyboard",
+      detail: `Tab did not get round the page in ${stops} stops (${new Set(visited).size} different stops; first ${labels.slice(0, 3).join(", ")}; last ${labels.slice(-4).join(", ")})`,
+    });
+  // Every page has at least Skip to content, so a pass that reached nothing
+  // means the check itself did not run.
+  if (!visited.length) findings.push({ check: "keyboard", detail: "Tab reached no control" });
+  await page.evaluate(() => {
+    document.getElementById("kova-main-pages-tab-start")?.remove();
+    document.getElementById("kova-main-pages-still")?.remove();
+  });
+  return findings;
+}
+
+// Pointer only: text on every control stays readable while the pointer rests
+// on it, measured the way the text contrast check above measures it.
+async function hoverEach(page: Page, expectDark: boolean, contrast: Contrast) {
+  const count = await page.evaluate(() => {
+    // Judge the finished hover look, not a color change part way through.
+    const still = document.createElement("style");
+    still.id = "kova-main-pages-hover-still";
+    still.textContent =
+      "*, *::before, *::after { transition: none !important; animation: none !important; }";
+    document.head.append(still);
+    const controls = [
+      ...document.querySelectorAll(
+        "a[href], button, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=option]",
+      ),
+    ].filter((node) => {
+      const box = node.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.height > 0 &&
+        !node.matches(":disabled") &&
+        !node.closest("[aria-hidden='true'], [inert], [hidden]") &&
+        (node.textContent ?? "").trim()
+      );
+    });
+    controls.forEach((node, index) => node.setAttribute("data-kova-main-pages-hover", `${index}`));
+    return controls.length;
+  });
+  const findings: Finding[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const target = `[data-kova-main-pages-hover="${index}"]`;
+    // A control under another layer, or one the page has since removed, can't
+    // be hovered, so there is no hover look to judge.
+    const hovered = await page
+      .locator(target)
+      .hover({ timeout: 1000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!hovered) continue;
+    for (const finding of await inspect(page, expectDark, contrast, false, target))
+      if (finding.check === "contrast") findings.push({ check: "hover", detail: finding.detail });
+      else if (finding.check === "setup") findings.push(finding);
+  }
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll("[data-kova-main-pages-hover]"))
+      node.removeAttribute("data-kova-main-pages-hover");
+    document.getElementById("kova-main-pages-hover-still")?.remove();
+  });
+  return findings;
+}
+
+function report(info: TestInfo, findings: Finding[]) {
+  const unique = [...new Map(findings.map((f) => [`${f.check}|${f.detail}`, f])).values()];
+  if (unique.length)
+    info.annotations.push({
+      type: "main-pages-findings",
+      description: JSON.stringify(unique),
+    });
+  // One line per finding, so CI logs can be searched without artifacts.
+  for (const finding of unique)
+    console.log(
+      `[main-pages] ${info.project.name} | ${info.title} | ${finding.check} | ${finding.detail}`,
+    );
+  expect(unique, "every main page check passes").toEqual([]);
+}
+
+test.describe.configure({ mode: "parallel" });
+
+for (const surface of SURFACES) {
+  for (const state of surface.states) {
+    if (live && (state === "signed-in" || surface.mocked)) continue;
+    for (const theme of live ? LIVE_THEMES : THEMES) {
+      for (const contrast of CONTRASTS) {
+        // Signed-out settings offer only the theme, so a visitor can't turn on
+        // the app's own high contrast. Their browser's contrast modes still run.
+        if (state === "signed-out" && contrast === "app-high") continue;
+        test(`${surface.name} | ${state} | ${theme} | ${contrast}`, async ({ page }, info) => {
+          const problems = watchProblems(page);
+          await prepare(page, state, theme, contrast);
+          await surface.serve?.(page);
+          const response = await page.goto(surface.path, { waitUntil: "domcontentloaded" });
+          const status = response?.status() ?? 0;
+          const findings: Finding[] = [];
+          const allowedMissing = surface.name === "missing shared chat" && status === 404;
+          if ((status < 200 || status >= 400) && !allowedMissing)
+            findings.push({ check: "status", detail: `HTTP ${status}` });
+          await waitForKovaHydration(page);
+          try {
+            await surface.open?.(page);
+          } catch (error) {
+            // Say where the page ended up in the log itself, since a CI run's
+            // screenshots are not always easy to download.
+            const where = await page
+              .evaluate(() => {
+                const headings = [...document.querySelectorAll("h1")]
+                  .map((heading) => (heading.textContent ?? "").trim())
+                  .join(" / ");
+                return `${location.pathname}${location.search} with heading "${headings}"`;
+              })
+              .catch(() => "a page that could not be read");
+            const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
+            throw new Error(`${surface.name} did not open on ${where}: ${reason}`, {
+              cause: error,
+            });
+          }
+          findings.push(...(await settle(page, surface.loading)));
+          if (contrast === "forced")
+            test.skip(
+              !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),
+              "This engine did not apply forced colors.",
+            );
+          if (contrast === "app-high")
+            await expect(page.locator("html"), "the app's own high contrast is on").toHaveAttribute(
+              "data-kova-contrast",
+              "high",
+            );
+          const schemeApplied = await page.evaluate(
+            (scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
+            systemScheme(theme),
+          );
+          // Tells a browser that ignored the emulated setting apart from a page bug.
+          if (!schemeApplied)
+            findings.push({
+              check: "setup",
+              detail: `the browser did not apply a ${systemScheme(theme)} system color scheme`,
+            });
+          await page.evaluate(() => document.fonts.ready);
+          const expectDark = theme === "dark" || theme === "system-dark";
+          const touch = Boolean((info.project.metadata as { touch?: boolean }).touch);
+          // The site sizes its touch targets for a finger only when the
+          // browser says its pointer is one, so the emulation has to say so.
+          if (touch && !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)))
+            findings.push({
+              check: "setup",
+              detail: "the browser did not report a touch pointer on a touch screen",
+            });
+          findings.push(...(await inspect(page, expectDark, contrast, touch)));
+          if (contrast === "standard") findings.push(...(await tabThrough(page)));
+          // Hover needs a mouse; forced colors use the system's own palette.
+          if (!touch && contrast !== "forced")
+            findings.push(...(await hoverEach(page, expectDark, contrast)));
+          for (const detail of problems)
+            if (!surface.expectedError?.test(detail)) findings.push({ check: "errors", detail });
+          await info.attach("screen", {
+            body: await page.screenshot({ fullPage: false }),
+            contentType: "image/png",
+          });
+          report(info, findings);
+        });
+      }
+    }
+  }
+}

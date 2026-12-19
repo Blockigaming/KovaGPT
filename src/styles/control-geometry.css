@@ -12,6 +12,16 @@
 ) {
   border-radius: var(--kova-radius-input);
 }
+/* Color swatches keep a target people can hit: WebKit draws them 23px tall. */
+:where(input[type="color"]) {
+  min-width: 44px;
+  min-height: 34px;
+}
+@media (pointer: coarse) {
+  :where(input[type="color"]) {
+    min-height: 44px;
+  }
+}
 /* Text fields keep a quiet border change; keyboard users retain a visible focus cue. */
 :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
     [type="color"]

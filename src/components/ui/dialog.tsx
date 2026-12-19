@@ -109,8 +109,22 @@ const DialogContent = React.forwardRef<
             className,
           )}
           {...props}
+          onFocus={(event) => {
+            props.onFocus?.(event);
+            // At high zoom the dialog scrolls, and Firefox can leave a control
+            // that Tab reached below the part of the dialog that shows.
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || target === event.currentTarget) return;
+            const box = target.getBoundingClientRect();
+            const shown = event.currentTarget.getBoundingClientRect();
+            if (box.top < shown.top || box.bottom > shown.bottom)
+              target.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}
           onInteractOutside={(event) => {
             props.onInteractOutside?.(event);
+            // Closing a notice shown over the dialog keeps the dialog open.
+            if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]"))
+              event.preventDefault();
             if (
               panel &&
               (sourcePreview ||

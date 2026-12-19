@@ -7,6 +7,8 @@ const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "
 const sidebarCss = postcss.parse(read("src/styles/sidebar-core.css"));
 const responseCss = postcss.parse(read("src/components/response-action-refinement.css"));
 const touchQuery = "(width < 1024px)";
+// Chat row buttons also grow on a wide touch screen, like a tablet on its side.
+const coarseTouchQuery = "(width < 1024px), (pointer: coarse)";
 const normalize = (value) => value.replace(/\s+/g, " ").trim();
 const rulesFor = (sheet, selector) => {
   const matches = [];
@@ -47,7 +49,7 @@ test("sidebar rows share the desktop density token and its later 44px touch over
 
 test("sidebar touch options remain square and discoverable while header controls use the touch token", () => {
   const selector = ".kova-sidebar .kova-chat-options";
-  const touch = ruleFor(sidebarCss, selector, touchQuery);
+  const touch = ruleFor(sidebarCss, selector, coarseTouchQuery);
   for (const property of ["width", "min-width", "height", "min-height", "flex-basis"])
     assert.equal(declaration(touch, property).value, "44px");
   assert.equal(declaration(touch, "opacity").value, "1");
@@ -66,7 +68,7 @@ test("sidebar touch options remain square and discoverable while header controls
   assert.equal(declaration(header, "flex").value, "0 0 var(--sidebar-button-size)");
   assert.match(
     read("src/components/Sidebar.tsx"),
-    /aria-label=\{`Options for \$\{conversation.title\}`\}/,
+    /aria-label=\{`Options for \$\{conversationDisplayTitle\(conversation\)\}`\}/,
   );
 });
 
