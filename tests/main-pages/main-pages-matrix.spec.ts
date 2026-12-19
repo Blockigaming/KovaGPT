@@ -309,9 +309,45 @@ export const SURFACES: Surface[] = [
     path: "/",
     states: ["signed-out"],
     open: async (page) => {
-      for (const question of await page.locator(".public-website-faq summary").all())
-        await question.click();
-      await expect(page.locator(".public-website-faq details:not([open])")).toHaveCount(0);
+      // The questions appear once the account check ends; list them only then,
+      // or there is nothing to click yet.
+      const questions = page.locator(".public-website-faq summary");
+      await expect(questions.first()).toBeVisible();
+      // Rare runs found every question closed after the clicks. Count what
+      // could close them again, so the report says which one it was.
+      await page.evaluate(() => {
+        const seen = { focus: 0, pageshow: 0, visibility: 0, questionsReplaced: 0 };
+        (window as unknown as { kovaQuestionsSeen: typeof seen }).kovaQuestionsSeen = seen;
+        window.addEventListener("focus", () => (seen.focus += 1));
+        window.addEventListener("pageshow", () => (seen.pageshow += 1));
+        document.addEventListener("visibilitychange", () => (seen.visibility += 1));
+        new MutationObserver((changes) => {
+          for (const change of changes)
+            for (const node of change.removedNodes)
+              if (
+                node instanceof Element &&
+                (node.matches(".public-website-faq") || node.querySelector(".public-website-faq"))
+              )
+                seen.questionsReplaced += 1;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      const all = await questions.all();
+      for (const question of all) await question.click();
+      const closed = page.locator(".public-website-faq details:not([open])");
+      await expect(closed)
+        .toHaveCount(0, { timeout: 5000 })
+        .catch(async (error: unknown) => {
+          const seen = await page.evaluate(() =>
+            JSON.stringify((window as unknown as { kovaQuestionsSeen: unknown }).kovaQuestionsSeen),
+          );
+          const left = await closed.count();
+          throw new Error(
+            `${left} of ${all.length} clicked questions closed; page events ${seen}`,
+            {
+              cause: error,
+            },
+          );
+        });
     },
   },
   {
