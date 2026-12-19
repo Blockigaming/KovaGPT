@@ -268,7 +268,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 042 — Microsoft Teams connection
 
-- [ ] `/connections/microsoft-teams` — review all three examples under Chats, Channels and Meetings.
+- [x] `/connections/microsoft-teams` — owner approved Chats, Channels and Meetings at fd8049cf.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 043 — SharePoint connection
+
+- [ ] `/connections/sharepoint` — review all three examples under Files, Sites and Lists.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

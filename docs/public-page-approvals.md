@@ -94,7 +94,7 @@ The owner requested a fresh sequential approval pass, starting with Page 001 and
 
 ## Owner scope expansion and Page 001 correction
 
-The complete program includes every applicable item in all 25 sections of the retained master sitemap: the public site, articles and Academy, actual authenticated app and settings, developer documentation and console, functioning API endpoints and SDKs, live-capable integrations and their authorization/revocation/error flows, billing and account flows, trust and safety, advertising and merchant workflows, and native application experiences. The owner's latest pasted copy ends after section 8; retain sections 9–25 from the complete specification already in this repository. Deep Research and Maps remain excluded; Kovas are specialized chats. The historical statement that separately owned implementation work was outside this public PR does not exclude any such work from the overall completion target. Coordinate and link the existing implementation PRs rather than overwriting parallel changes or falsely marking dependencies complete. Conditional offerings remain unapproved until actually implemented and verified.
+The complete program includes every applicable item in all 25 sections of the retained master sitemap: the public site, articles and Academy, actual authenticated app and settings, developer documentation and console, functioning API endpoints and SDKs, live-capable integrations and their authorization/revocation/error flows, billing and account flows, trust and safety, advertising and merchant workflows, and native application experiences. The owner reconfirmed the complete 25-section specification on December 18. Track each individual article, console view and linked destination through its own verification. Deep Research and Maps remain excluded; Kovas are specialized chats. The historical statement that separately owned implementation work was outside this public PR does not exclude any such work from the overall completion target. Coordinate and link the existing implementation PRs rather than overwriting parallel changes or falsely marking dependencies complete. Conditional offerings remain unapproved until actually implemented and verified.
 
 For Page 001, every expanded question must have its own softly filled, rounded surface with space between adjacent questions; multiple open questions must remain visibly separate. Provide actual images inline in the owner conversation for every supported control and state in desktop light/dark and mobile light/dark, with real mouse hover on desktops and real touch/tap on mobile. If a control is intentionally absent on one viewport, show and label the actual absence rather than invent a state. External native handoffs must be identified as such and cannot be counted as proof of delivery. No approval or release may be inferred from a screenshot or a green check alone. Do not advance until the owner explicitly approves the current page.
 
@@ -592,7 +592,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 039  | Google Calendar connection (`/connections/google-calendar`) | Approved | Partial    | Pending    |
 | 040  | Notion connection (`/connections/notion`)                   | Approved | Partial    | Pending    |
 | 041  | Linear connection (`/connections/linear`)                   | Approved | Partial    | Pending    |
-| 042  | Microsoft Teams connection (`/connections/microsoft-teams`) | Pending  | Pending    | Pending    |
+| 042  | Microsoft Teams connection (`/connections/microsoft-teams`) | Approved | Partial    | Pending    |
+| 043  | SharePoint connection (`/connections/sharepoint`)           | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -711,3 +712,7 @@ The owner approved the Notion walkthrough at 2b8b8eb0. Batch 2 has 15/25 design 
 ### December 18 — Page 041 design approved
 
 The owner approved the revised Linear examples at beb9930a. Batch 2 has 16/25 design approvals. Page 042 uses fictional Microsoft Teams conversations, channels and meetings. Signed-in access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 042 design approved
+
+The owner approved the Microsoft Teams review at fd8049cf. Batch 2 has 17/25 design approvals. Page 043 uses fictional SharePoint libraries, sites and lists. Separate account access and destination verification remain pending. No merge or deployment.
