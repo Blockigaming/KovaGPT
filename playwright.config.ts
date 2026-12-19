@@ -26,6 +26,8 @@ export default defineConfig({
     // Public design captures own their viewport/theme matrix and run in the
     // dedicated evidence workflow; repeating it per generic project times out.
     "**/public-design-capture.spec.ts",
+    // The destination workflow runs its own widths, themes and DPRs across 28 jobs.
+    "**/public-destination-review.spec.ts",
     // These tests cover their own full device matrix in the public website evidence workflow.
     "**/public-page-sizing.spec.ts",
     "**/public-try-launch.spec.ts",
