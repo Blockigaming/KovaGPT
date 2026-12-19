@@ -860,7 +860,15 @@ async function inspect(
       const hitArea = (node: Element) => {
         const box = node.getBoundingClientRect();
         let { left, top, right, bottom } = box;
-        if (getComputedStyle(node).position !== "static")
+        const own = getComputedStyle(node);
+        // The layer is placed from inside the control's border.
+        const inner = {
+          left: box.left + parseFloat(own.borderLeftWidth),
+          top: box.top + parseFloat(own.borderTopWidth),
+          right: box.right - parseFloat(own.borderRightWidth),
+          bottom: box.bottom - parseFloat(own.borderBottomWidth),
+        };
+        if (own.position !== "static")
           for (const layer of ["::before", "::after"]) {
             const style = getComputedStyle(node, layer);
             const sides = [style.left, style.top, style.right, style.bottom];
@@ -872,10 +880,10 @@ async function inspect(
             )
               continue;
             const [l, t, r, b] = sides.map(parseFloat);
-            left = Math.min(left, box.left + l);
-            top = Math.min(top, box.top + t);
-            right = Math.max(right, box.right - r);
-            bottom = Math.max(bottom, box.bottom - b);
+            left = Math.min(left, inner.left + l);
+            top = Math.min(top, inner.top + t);
+            right = Math.max(right, inner.right - r);
+            bottom = Math.max(bottom, inner.bottom - b);
           }
         return { width: right - left, height: bottom - top };
       };
