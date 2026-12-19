@@ -286,7 +286,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 044 — Outlook connection
 
-- [ ] `/connections/outlook` — review all three examples under Inbox, Threads and Drafts.
+- [x] `/connections/outlook` — owner approved Inbox, Threads and Drafts at 9450cb0c.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 045 — Outlook Calendar connection
+
+- [ ] `/connections/outlook-calendar` — review all three examples under Agenda, Gaps and Conflicts.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
