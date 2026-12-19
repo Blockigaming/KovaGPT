@@ -248,7 +248,7 @@ export function AppearanceSettings({
       <div className="flex flex-wrap items-center gap-3 mt-5">
         <Button
           variant="outline"
-          className="h-auto min-w-0 max-w-full gap-2 whitespace-normal"
+          className="h-auto min-h-9 min-w-0 max-w-full gap-2 whitespace-normal py-1.5"
           onClick={() => {
             setInterfaceSizeDraft(null);
             setNavigationWidthDraft(null);

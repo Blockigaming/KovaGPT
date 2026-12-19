@@ -194,10 +194,7 @@ export const SURFACES: Surface[] = [
     name: "chat options",
     path: "/",
     states: ["signed-in"],
-    open: async (page) => {
-      await (await sidebarControl(page, "Options for Composer review chat")).click();
-      await expect(page.getByRole("menu").filter({ visible: true })).toBeVisible();
-    },
+    open: openChatOptions,
   },
   {
     name: "rename chat",
@@ -205,7 +202,7 @@ export const SURFACES: Surface[] = [
     states: ["signed-in"],
     mocked: true,
     open: async (page) => {
-      await (await sidebarControl(page, "Options for Composer review chat")).click();
+      await openChatOptions(page);
       await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
       await expect(page.getByRole("button", { name: "Close rename chat" })).toBeVisible();
     },
@@ -215,10 +212,24 @@ export const SURFACES: Surface[] = [
     path: "/",
     states: ["signed-in"],
     mocked: true,
+    serve: (page) =>
+      answer(page, "**/api/chat-share", 200, {
+        id: "share-fixture",
+        path: `/share/${"a".repeat(64)}`,
+        expiresAt: "2027-01-19T00:00:00.000Z",
+      }),
     open: async (page) => {
-      await (await sidebarControl(page, "Options for Composer review chat")).click();
+      await openChatOptions(page);
       await page.getByRole("menuitem", { name: "Share", exact: true }).click();
-      await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
+      // Share copies the link at once and says so. When the browser refuses the
+      // copy, the dialog stays open with the link to copy by hand.
+      await expect(
+        page
+          .getByRole("dialog")
+          .filter({ visible: true })
+          .or(page.getByText("Public link copied", { exact: true }).filter({ visible: true }))
+          .first(),
+      ).toBeVisible();
     },
   },
   {
@@ -610,6 +621,41 @@ async function sidebarControl(page: Page, name: string) {
   if (!(await control().count())) await openNavigation(page);
   await expect(control()).toBeVisible();
   return control();
+}
+
+// Opens the sample chat's options menu. When the menu doesn't show, say what the
+// page looked like, so a run shows why.
+async function openChatOptions(page: Page) {
+  const trigger = await sidebarControl(page, "Options for Composer review chat");
+  await trigger.click();
+  const menu = page.getByRole("menu").filter({ visible: true });
+  try {
+    await expect(menu).toBeVisible({ timeout: 5_000 });
+  } catch (error) {
+    const seen = await trigger
+      .evaluate(
+        (button) => {
+          const menus = Array.from(document.querySelectorAll('[role="menu"]')).map((element) => {
+            const style = getComputedStyle(element);
+            const box = element.getBoundingClientRect();
+            return `${element.getAttribute("data-state")} ${style.visibility} ${style.opacity} ${Math.round(box.width)}x${Math.round(box.height)}`;
+          });
+          const active = document.activeElement;
+          return [
+            `trigger expanded=${button.getAttribute("aria-expanded")} state=${button.getAttribute("data-state")}`,
+            `menus [${menus.join("; ")}]`,
+            `focus ${active?.tagName.toLowerCase()} "${active?.getAttribute("aria-label") ?? ""}"`,
+            `drawer ${document.querySelector(".kova-sidebar")?.getAttribute("data-state") ?? "none"}`,
+          ].join(", ");
+        },
+        undefined,
+        { timeout: 2_000 },
+      )
+      .catch(() => "a trigger that could not be read");
+    throw new Error(`the chat options menu did not show after one press: ${seen}`, {
+      cause: error,
+    });
+  }
 }
 
 async function openSidebarMore(page: Page) {
