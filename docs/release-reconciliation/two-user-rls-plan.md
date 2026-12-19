@@ -40,7 +40,9 @@ Each table must prove:
 
 ## Rehearsal procedure
 
-Run the matrix only after the complete 72-migration chain succeeds in an isolated Supabase branch/project. Capture:
+For the approved no-extra-project approach, run `npm run release:db:isolated -- --with-rls`. It applies the current migration chain to a disposable local stack before executing the matrix, then removes the stack's data volumes. The existing CI job uploads the bounded matrix/cleanup report. The adapter refuses any endpoint other than `http://127.0.0.1:54321` and reads local demo credentials from CLI status instead of inherited deployment secrets. See [the complete testing workflow](../no-extra-project-testing.md).
+
+The alternative hosted matrix still requires an actually isolated Supabase branch/project. Run it only after the complete current migration chain succeeds there. Capture:
 
 - branch/project ref and expiry;
 - exact source SHA and migration manifest checksum;

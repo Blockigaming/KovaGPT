@@ -117,33 +117,5 @@ test("spec400 retries retain the user message and use a distinct guarded attempt
     ts.forEachChild(node, visit);
   };
   visit(ast);
-  assert.equal(retries.length, 1, "The failed request has exactly one original-ID replay path");
-  const retry = retries[0];
-  assert.deepEqual(
-    retry.arguments.map((argument) => argument.getText(ast)),
-    ["text", "atts", "retryTool", "0", "nextConvId", "priorMessages", "userMsg.id"],
-  );
-  let click = retry.parent;
-  while (click && !(ts.isPropertyAssignment(click) && click.name.getText(ast) === "onClick"))
-    click = click.parent;
-  assert.ok(click, "Replay requires an explicit action click, never a transport-error side effect");
-  const action = click.parent;
-  assert.ok(
-    action.properties.some(
-      (property) =>
-        ts.isPropertyAssignment(property) &&
-        property.name.getText(ast) === "label" &&
-        property.initializer.getText(ast) === '"Retry"',
-    ),
-  );
-  const callback = click.initializer.getText(ast);
-  for (const guard of [
-    "!isCurrentRetryScope()",
-    "activeIdRef.current !== nextConvId",
-    "inFlightRef.current",
-    "retryTimerRef.current !== null",
-    "retryActionEpochRef.current.get(nextConvId)",
-  ])
-    assert.ok(callback.includes(guard), guard);
-  assert.match(route, /m\.generationStatus === "failed" \? priorUser\.id : undefined/);
+  assert.equal(retries.length, 0, "A failed request must not replay its original prompt");
 });

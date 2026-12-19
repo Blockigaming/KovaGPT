@@ -19,7 +19,7 @@ declare module "@/lib/deliverable-content.mjs" {
     null | boolean | number | string | DiffValue[] | { [key: string]: DiffValue };
   export const PREVIEW_LIMITS: PreviewLimits;
   export function sanitizeMarkup(value: string): string;
-  export function parseCsv(text: string, limits?: PreviewLimits): CsvPreview;
+  export function parseCsv(text: string, limits?: PreviewLimits, delimiter?: string): CsvPreview;
   export function textDiff(
     before: string,
     after: string,

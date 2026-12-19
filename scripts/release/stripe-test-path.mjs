@@ -122,7 +122,7 @@ export function verifyStripeTestPath({
   if (
     !(
       policyAdapter
-        ? /returnUrl:\s*billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/u
+        ? /returnUrl:\s*(?:staging\?\.returnUrl\s*\?\?\s*)?billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/u
         : /return_url:\s*CHECKOUT_RETURN_URL/u
     ).test(checkoutSource)
   )
@@ -214,8 +214,16 @@ export function verifyStripeTestPath({
   }
   if (/client_secret\s*\?\?\s*""/u.test(checkoutSource))
     failures.push("Checkout accepts a missing client secret");
-  if (!/if \(!session\.client_secret\)/u.test(checkoutSource))
+  if (policyAdapter && /ui_mode:\s*"hosted_page"/u.test(sessionSource)) {
+    if (
+      !/!session\.url \|\| new URL\(session\.url\)\.origin !== "https:\/\/checkout\.stripe\.com"/u.test(
+        checkoutSource,
+      )
+    )
+      failures.push("Checkout missing-hosted-URL guard absent");
+  } else if (!/if \(!session\.client_secret\)/u.test(checkoutSource)) {
     failures.push("Checkout missing-client-secret guard absent");
+  }
 
   failures.push(...verifyCheckoutRequestBoundary());
   return failures;

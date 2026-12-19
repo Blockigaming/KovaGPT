@@ -1,3 +1,9 @@
+export { createMemorySourceUpdater } from "./memory-sources.mjs";
+export { goalForRequest } from "./chat-goal.ts";
+export {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "./chat-browser-policy.mjs";
 import type { Conversation } from "./chat-store.ts";
 import type { SummarySnapshot } from "./chat-summary-policy.server.mjs";
 import type { NormalizedChatPayload } from "./chat-ingress.server.mjs";
@@ -119,7 +125,14 @@ export function chatRequestUser(
   owner: string | null | undefined,
   tier: import("@/hooks/useTier").Tier,
   voice: boolean,
-): Promise<{ voice?: true; user?: Record<string, unknown>; personality?: string }>;
+): Promise<{
+  voice?: true;
+  user?: Record<string, unknown>;
+  personality?: string;
+  timezone?: string;
+  visualAccent?: string;
+  visualAccentSecondary?: string;
+}>;
 
 export { completedChatReply } from "./response-followups.mjs";
 

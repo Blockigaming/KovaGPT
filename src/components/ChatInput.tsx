@@ -94,6 +94,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -103,7 +104,7 @@ import {
   type Ref,
 } from "react";
 import { toast } from "sonner";
-import { conversationLimitMessage, conversationLimitReached } from "@/lib/conversation-limits.mjs";
+import { CONVERSATION_LIMIT_MESSAGE } from "@/lib/conversation-limits.mjs";
 import {
   preloadActiveChatTranscript,
   preloadConversationView,
@@ -257,6 +258,7 @@ export function ChatInput({
   onAskAttachment,
   onStop,
   nextPromptPanel,
+  canQueue = false,
   requestStatusPanel,
   isStreaming,
 
@@ -274,6 +276,7 @@ export function ChatInput({
   recommendedModelSelection = false,
   userTier = "free",
   messageCount,
+  onConversationLimitNewChat,
   canChangeAgent = true,
   showModelStatus = false,
   readOnlyContext,
@@ -313,6 +316,7 @@ export function ChatInput({
   onAskAttachment?: (prompt: string, attachment: PendingAttachment) => boolean;
   onStop: () => void;
   nextPromptPanel?: ReactNode;
+  canQueue?: boolean;
   requestStatusPanel?: ReactNode | ((hasPendingMessage: boolean) => ReactNode);
   isStreaming: boolean;
 
@@ -335,6 +339,7 @@ export function ChatInput({
   userTier?: Tier;
   /** Messages in the open conversation; undefined when signed out. */
   messageCount?: number;
+  onConversationLimitNewChat?: () => void;
   /** Guests use the basic agent and cannot change versions or reasoning levels. */
   canChangeAgent?: boolean;
   /** Show grounded availability information without enabling model or agent selection. */
@@ -457,6 +462,14 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  // The browser can edit the field before it dispatches the input or composition
+  // event. An attachment or viewport render must not restore the older draft.
+  // Canonical edits and account or conversation changes still update the field.
+  useLayoutEffect(() => {
+    const field = ref.current;
+    if (field && field.value !== editor.text) field.value = editor.text;
+  }, [editor.text, attachmentContext, attachmentAutoSave.scope, disabled]);
+  const lastComposerInputRef = useRef<Event | null>(null);
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -637,7 +650,9 @@ export function ChatInput({
   }
   const voiceScope = voiceIdentityRef.current;
   const previousVoiceScopeRef = useRef(voiceScope);
+  const conversationAtLimit = Boolean(onConversationLimitNewChat);
   const voiceOpeningBlocked =
+    conversationAtLimit ||
     Boolean(pasteOffer) ||
     uploadBatchRef.current ||
     documentReadsRef.current.size > 0 ||
@@ -670,13 +685,18 @@ export function ChatInput({
     voiceCallbacksRef.current.onVoiceModeChange?.(next);
   };
   useEffect(() => {
-    if (previousVoiceScopeRef.current !== voiceScope || disabled || !online) {
+    if (
+      previousVoiceScopeRef.current !== voiceScope ||
+      disabled ||
+      (conversationAtLimit && !isStreaming) ||
+      !online
+    ) {
       previousVoiceScopeRef.current = voiceScope;
       voiceModeRef.current = null;
       setLocalVoiceMode(null);
       voiceCallbacksRef.current.onVoiceModeChange?.(null);
     }
-  }, [voiceScope, disabled, online]);
+  }, [voiceScope, disabled, conversationAtLimit, isStreaming, online]);
   const openVoice = useCallback(
     (next: "dictate" | "voice", trigger: HTMLElement) => {
       const latest = voiceCallbacksRef.current;
@@ -899,15 +919,15 @@ export function ChatInput({
   }, [isMobileLayout, viewportManaged]);
 
   useEffect(() => {
-    if (!isStreaming) submittingRef.current = false;
-  }, [isStreaming, value, attachments.length]);
+    if (!isStreaming || canQueue) submittingRef.current = false;
+  }, [isStreaming, canQueue, value, attachments.length]);
 
   useEffect(() => {
-    if (disabled || isStreaming || !showAddMenu) setPlusOpen(false);
-  }, [disabled, isStreaming, showAddMenu]);
+    if (disabled || !showAddMenu) setPlusOpen(false);
+  }, [disabled, showAddMenu]);
   useEffect(() => {
-    if (disabled || isStreaming || !showAddMenu || isMobileLayout) setUtilityMenu(null);
-  }, [disabled, isStreaming, showAddMenu, isMobileLayout]);
+    if (disabled || !showAddMenu || isMobileLayout) setUtilityMenu(null);
+  }, [disabled, showAddMenu, isMobileLayout]);
 
   const validAttachmentInstruction = attachments.some(
     (attachment) =>
@@ -967,15 +987,16 @@ export function ChatInput({
   };
 
   const triggerSubmit = () => {
-    if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
+    if (
+      disabled ||
+      conversationAtLimit ||
+      submittingRef.current ||
+      (isStreaming && !canQueue) ||
+      pasteOffer
+    )
+      return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
-      const limitMessage = conversationLimitMessage(userTier);
-      setUploadAnnouncement(limitMessage);
-      toast.error(limitMessage);
-      return;
-    }
     if (
       (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
       !requireFileAccount()
@@ -994,7 +1015,7 @@ export function ChatInput({
       if (result && typeof result.then === "function")
         void result.then(
           () => {
-            if (!streamingRef.current) submittingRef.current = false;
+            if (!streamingRef.current || canQueue) submittingRef.current = false;
           },
           () => {
             submittingRef.current = false;
@@ -1053,6 +1074,17 @@ export function ChatInput({
       completeLinks: !composingRef.current && /\s$/u.test(change.text),
       visible,
     });
+  };
+
+  // Both native input and React change events can carry text edits. A single
+  // native event must not edit the canonical draft twice.
+  const handleComposerInput = (event: React.FormEvent<HTMLTextAreaElement>) => {
+    if (disabled || lastComposerInputRef.current === event.nativeEvent) return;
+    lastComposerInputRef.current = event.nativeEvent;
+    setSlashDismissed(false);
+    setSlashModels(false);
+    setSlashIndex(0);
+    updateComposerText(event.currentTarget.value, event.currentTarget.selectionStart);
   };
 
   const openProjectPicker = (
@@ -1164,7 +1196,7 @@ export function ChatInput({
       isCoarsePointer,
       hasContent: Boolean(value.trim() || validAttachmentInstruction),
       disabled,
-      isStreaming,
+      isStreaming: isStreaming && !canQueue,
     });
     if (!shouldSubmit || isMobileLayout) return;
     e.preventDefault();
@@ -1679,7 +1711,7 @@ export function ChatInput({
   };
 
   const attachLibraryFile = (item: RecentLibraryFile) => {
-    if (disabled || isStreaming || !isLoaded || !user) return;
+    if (disabled || !isLoaded || !user) return;
     const name = item.fileName || item.title;
     const duplicate = attachments.some((a) => a.libraryItemId === item.id);
     if (duplicate) {
@@ -2082,10 +2114,10 @@ export function ChatInput({
 
   useImperativeHandle(activityComposerRef, () => ({
     addFiles(trigger) {
-      if (!disabled && !isStreaming && requireFileAccount(trigger)) fileRef.current?.click();
+      if (!disabled && requireFileAccount(trigger)) fileRef.current?.click();
     },
     openLibrary(trigger) {
-      if (disabled || isStreaming || !requireFileAccount(trigger)) return;
+      if (disabled || !requireFileAccount(trigger)) return;
       libraryReturnFocus.current = trigger;
       setLibraryOpen(true);
       onRecentLibraryRetry?.();
@@ -2117,6 +2149,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !conversationAtLimit &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2458,6 +2491,18 @@ export function ChatInput({
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
+      {onConversationLimitNewChat && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          <p role="status">{CONVERSATION_LIMIT_MESSAGE}</p>
+          <button
+            type="button"
+            className="rounded-lg border border-border px-3 py-1.5"
+            onClick={onConversationLimitNewChat}
+          >
+            New chat
+          </button>
+        </div>
+      )}
       {!online && (
         <p role="status" className="spec400-connection-status">
           Offline. Your draft is preserved. Reconnect to send.
@@ -2558,25 +2603,18 @@ export function ChatInput({
           <div className="spec400-input-region">
             <textarea
               ref={ref}
-              value={editor.text}
-              onInput={(event) => {
-                // Consume the browser's input event directly. The change-event
-                // value tracker can miss the first edit during Firefox startup.
-                const field = event.currentTarget;
-                const text = field.value;
-                const caret = field.selectionStart;
-                setSlashDismissed(false);
-                setSlashModels(false);
-                setSlashIndex(0);
-                updateComposerText(text, caret);
-              }}
+              defaultValue={editor.text}
+              onInput={handleComposerInput}
+              onChange={handleComposerInput}
               onKeyDown={handleKey}
               disabled={disabled}
               onCompositionStart={() => {
                 composingRef.current = true;
               }}
-              onCompositionEnd={() => {
+              onCompositionEnd={(event) => {
                 composingRef.current = false;
+                // Commit an IME edit before a controlled render can restore the old draft.
+                handleComposerInput(event);
               }}
               placeholder={placeholder ?? t("Work with KovaGPT")}
               rows={1}
@@ -2655,6 +2693,12 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
+                // Keep the keyboard layout stable until the click removes the chip.
+                onPointerDown={(event) => {
+                  if (event.button === 0 && ref.current && document.activeElement === ref.current) {
+                    event.preventDefault();
+                  }
+                }}
                 onClick={() => onProjectContext?.(null)}
                 aria-label={`Remove project ${projectContext.name}`}
               >
@@ -2686,7 +2730,7 @@ export function ChatInput({
             <input
               ref={fileRef}
               aria-label="Choose files"
-              disabled={disabled || isStreaming || !isLoaded || !user}
+              disabled={disabled || !isLoaded || !user}
               type="file"
               accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
               multiple
@@ -2709,7 +2753,7 @@ export function ChatInput({
                   <button
                     ref={plusTriggerRef}
                     type="button"
-                    disabled={disabled || isStreaming}
+                    disabled={disabled}
                     className="spec400-toolbar-button spec400-toolbar-icon kova-composer-plus"
                     aria-label="Attach"
                     title="Add files and tools"
@@ -2796,7 +2840,12 @@ export function ChatInput({
                 aria-controls="kova-inline-dictation"
                 aria-expanded={activeVoiceMode === "dictate"}
                 disabled={
-                  disabled || isStreaming || !isLoaded || !online || activeVoiceMode === "voice"
+                  disabled ||
+                  conversationAtLimit ||
+                  isStreaming ||
+                  !isLoaded ||
+                  !online ||
+                  activeVoiceMode === "voice"
                 }
                 title="Type with voice"
                 onClick={(event) => openVoice("dictate", event.currentTarget)}
@@ -2808,7 +2857,9 @@ export function ChatInput({
                 type="button"
                 data-testid="voice-button"
                 className="spec400-send-button spec400-primary-voice"
-                hidden={activeVoiceMode !== "voice" && (hasDraft || isStreaming)}
+                hidden={
+                  !conversationAtLimit && activeVoiceMode !== "voice" && (hasDraft || isStreaming)
+                }
                 aria-label={activeVoiceMode === "voice" ? "Stop voice" : "Voice"}
                 aria-controls={activeVoiceMode === "voice" ? "kova-inline-voice" : undefined}
                 aria-expanded={activeVoiceMode === "voice"}
@@ -2842,7 +2893,7 @@ export function ChatInput({
                 )}
                 {activeVoiceMode === "voice" && <span>Stop</span>}
               </button>
-              {isStreaming && activeVoiceMode !== "voice" ? (
+              {isStreaming && activeVoiceMode !== "voice" && !(canQueue && canSubmit) ? (
                 <button
                   type="button"
                   onPointerDown={(event) => {
@@ -2902,8 +2953,8 @@ export function ChatInput({
                     triggerSubmit();
                   }}
                   className="spec400-send-button"
-                  hidden={!hasDraft}
-                  aria-label="Send message"
+                  hidden={!hasDraft && !conversationAtLimit}
+                  aria-label={isStreaming ? "Queue message" : "Send message"}
                   data-testid="send-button"
                   title={
                     disabled

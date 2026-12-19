@@ -292,8 +292,9 @@ function loginSurface(dialog, options = {}) {
       DialogTitle: "title",
     },
     "@tanstack/react-router": {
+      Link: "router-link",
       useNavigate: () => () => {},
-      useSearch: () => ({ email: "synthetic@example.invalid", mode: "sign-in" }),
+      useSearch: () => ({ email: "synthetic@example.invalid", mode: options.mode ?? "sign-in" }),
       createFileRoute: () => (config) => config,
       redirect: () => {},
     },
@@ -302,7 +303,13 @@ function loginSurface(dialog, options = {}) {
     dialog ? "src/components/auth/AuthDialog.tsx" : "src/routes/auth.tsx",
     (exp) =>
       dialog
-        ? () => exp.AuthDialog({ open: true, mode: "sign-in", onOpenChange: () => {} })
+        ? () =>
+            exp.AuthDialog({
+              open: true,
+              mode: options.mode ?? "sign-in",
+              onOpenChange: () => {},
+              inline: options.inline,
+            })
         : exp.Route.component,
     {
       modules,
@@ -374,5 +381,28 @@ test("the identity modal replaces passkeys with GitHub without attempting WebAut
     assert.ok(!modal.text().includes("Continue with a passkey"));
     assert.ok(modal.text().includes("Continue with GitHub"));
     assert.deepEqual(modal.events, []);
+  }
+});
+
+test("signed-out users can reach Enterprise SSO from each hosted sign-in surface", async () => {
+  const label = "Sign in with Enterprise SSO";
+  for (const [dialog, inline] of [
+    [true, true],
+    [true, false],
+    [false, false],
+  ]) {
+    const hosted = loginSurface(dialog, { owned: false, inline });
+    await hosted.flush();
+    const link = hosted.find("a", (node) => node.props.href === "/enterprise-sso");
+    assert.equal(link.props.children, label);
+    assert.deepEqual(hosted.events, []);
+
+    const owned = loginSurface(dialog, { inline });
+    await owned.flush();
+    assert.ok(!owned.text().includes(label));
+
+    const signup = loginSurface(dialog, { owned: false, inline, mode: "sign-up" });
+    await signup.flush();
+    assert.ok(!signup.text().includes(label));
   }
 });

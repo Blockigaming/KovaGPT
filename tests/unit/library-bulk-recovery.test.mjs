@@ -229,12 +229,18 @@ test("real unmount cleanup invalidates lifecycle, aborts requests and clears pen
   const controller = new AbortController();
   const deps = {
     pageRequests: { current: new Set([controller]) },
+    loadGenerationRef: { current: 7 },
     lifecycleGenerationRef: { current: 3 },
     versionReturnFocusRef: { current: {} },
     bulkDeleteRef: { current: {} },
     retryReturnRef: { current: {} },
   };
+  let generationAtAbort;
+  controller.signal.addEventListener("abort", () => {
+    generationAtAbort = deps.loadGenerationRef.current;
+  });
   compile(effect.arguments[0].getText(file), deps)()();
+  assert.equal(generationAtAbort, 8, "Invalidate the Library load before aborting it");
   assert.equal(deps.lifecycleGenerationRef.current, 4);
   assert.equal(controller.signal.aborted, true);
   assert.equal(deps.bulkDeleteRef.current, null);

@@ -16,10 +16,12 @@ import shutil
 import socket
 import subprocess
 import signal
+import tempfile
 
 EXPECTED = {
-    "database-contract.json": "0a36a0ab88e167f5062712671bc2acf1202c7366de7d897b3732327339fef6ae",
-    "release-migrations.json": "e77fb3ee835171ccc69ddcc26ef5d691305f97d4e5f3985a763454cca97ee32e",
+    "scripts/release/migrations.mjs": "2efe650bc5bb24c928d42cdcd6171863fc418db9797faa9dbd86b775790c21f5",
+    "scripts/release/schema-contract.mjs": "4ece3bef222ca7b79b2e3679f09c34841180d652ab03e98d3c2081c3cdc19bbd",
+    "scripts/release/schema-contract-source.mjs": "754e6e328c0e1fccf725b3b46894bb03209c82333fab56ff117da3e8854c8989",
     "scripts/release/monthly-intro-lifecycle-guards.mjs": "6b12d22e1b4321b59de5ba4307d564355e2350de23efd3b6c17184a5b0b8139d",
     "supabase/migrations/20261030141704_kova_monthly_intro_lifecycle_forward.sql": "04dbfd519ac70c5d643c9b06dd506fb767fa203163556b62c148262cd3cb391e",
     "tests/unit/monthly-intro-lifecycle-forward.test.mjs": "b1e562a2c39e8e2c0034e47e2e12989e14e3c9a6a5eff922e3b51c3f6cdebd1e",
@@ -27,6 +29,36 @@ EXPECTED = {
     "supabase/migrations/20261029235133_kova_production_subscription_summary_read_only_forward.sql": "8856b46715d701be07cdccadfc833ef22659ee80ff71459f4f7ad53513af1cd4",
     "supabase/migrations/20260905030947_irreversible_account_deletion.sql": "f29466776b99a5c8661de1b8a7ac1d82c11afe2ff4feaa9dc1033d74cf161e29"
 }
+
+
+def verify_sources(repository, environment):
+    # The SQL and test harness are frozen. The two inventories also include
+    # unrelated later migrations, so pin their generators and reproduce both
+    # outputs without writing into the checkout or starting a database.
+    for name, expected in EXPECTED.items():
+        if hashlib.sha256((repository / name).read_bytes()).hexdigest() != expected:
+            raise SystemExit("REFUSED: frozen reviewed source hash differs: " + name)
+    hashes = EXPECTED.copy()
+    with tempfile.TemporaryDirectory(prefix="kova-monthly-inventory-") as directory:
+        root = Path(directory)
+        scripts = root / "scripts/release"
+        scripts.mkdir(parents=True)
+        (root / "supabase").mkdir()
+        (root / "supabase/migrations").symlink_to(repository / "supabase/migrations")
+        (root / "node_modules").symlink_to(repository / "node_modules")
+        for name in ("migrations.mjs", "schema-contract.mjs", "schema-contract-source.mjs"):
+            shutil.copyfile(repository / "scripts/release" / name, scripts / name)
+        for command in (["migrations.mjs", "--write"], ["schema-contract.mjs"]):
+            subprocess.run(["node", *command], cwd=scripts, env=environment,
+                           check=True, timeout=30, stdout=subprocess.DEVNULL)
+        for name in ("database-contract.json", "release-migrations.json"):
+            generated = (root / name).read_bytes()
+            committed = subprocess.check_output(["git", "show", "HEAD:" + name],
+                                                cwd=repository, env=environment, timeout=10)
+            if generated != committed or generated != (repository / name).read_bytes():
+                raise SystemExit("REFUSED: generated inventory differs from reviewed checkout: " + name)
+            hashes[name] = hashlib.sha256(generated).hexdigest()
+    return hashes
 
 
 def clean_disposable_cluster(root, data, binaries, environment, created):
@@ -63,10 +95,8 @@ def main():
     binaries = options.pg17_bin.resolve(strict=True)
     evidence = options.evidence_directory.resolve()
     evidence.mkdir(parents=True, exist_ok=False, mode=0o700)
-    for name, expected in EXPECTED.items():
-        if hashlib.sha256((repository / name).read_bytes()).hexdigest() != expected:
-            raise SystemExit("REFUSED: frozen reviewed source hash differs: " + name)
     environment = {key: os.environ[key] for key in ("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH") if key in os.environ}
+    source_hashes = verify_sources(repository, environment)
     environment["PATH"] = str(binaries) + os.pathsep + environment.get("PATH", "/usr/bin:/bin")
     environment["LC_ALL"] = "C"
     environment["LANG"] = "C"
@@ -81,7 +111,7 @@ def main():
     password = secrets.token_hex(24)
     password_file = root / "pwfile"
     created = False
-    receipt = {"operation": "disposable-monthly-native-pg17", "approvedBaseCommit": "cf76d308c9528bcaa516d04083021415d02206cc", "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True, timeout=5).strip(), "checkedAtUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "sourceHashes": EXPECTED, "nativeVersions": versions, "productionConnected": False, "customerRowsUsed": False, "nativeQualified": False}
+    receipt = {"operation": "disposable-monthly-native-pg17", "approvedBaseCommit": "cf76d308c9528bcaa516d04083021415d02206cc", "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True, timeout=5).strip(), "checkedAtUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "sourceHashes": source_hashes, "nativeVersions": versions, "productionConnected": False, "customerRowsUsed": False, "nativeQualified": False}
     def cancelled(signum, frame):
         raise KeyboardInterrupt("native_operator_cancelled")
     signal.signal(signal.SIGTERM, cancelled)

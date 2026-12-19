@@ -29,6 +29,7 @@ export async function createInteractiveBrowser({ chromium, exchange }) {
     popups = new Map(),
     initialNavigations = new Set(),
     popupTasks = new Set(),
+    awaitingNavigation = new Map(),
     interactions = createBrowserInteractions();
   const context = await browser.newContext({
     acceptDownloads: false,
@@ -66,16 +67,24 @@ export async function createInteractiveBrowser({ chromium, exchange }) {
         return;
       }
       if (!approvedPages.has(candidate)) {
+        if (popups.has(candidate)) return await holdPopup(route);
+        const pending = awaitingNavigation.get(candidate);
         if (
-          request.isNavigationRequest() &&
-          request.frame() === candidate.mainFrame() &&
-          request.method() === "GET"
-        )
-          await queuePopup(candidate, request.url(), actor, requestSequence);
-        if (!popups.has(candidate)) {
+          !pending ||
+          pending.actor !== actor ||
+          pending.sequence !== requestSequence ||
+          !request.isNavigationRequest() ||
+          request.frame() !== candidate.mainFrame() ||
+          request.method() !== "GET" ||
+          request.url().length > 4096
+        ) {
           void candidate.close();
           await route.abort();
-        } else await holdPopup(route);
+          return;
+        }
+        awaitingNavigation.delete(candidate);
+        await holdPopup(route);
+        pending.resolve(request.url());
         return;
       }
       if (body.length > 65536) fail();
@@ -171,8 +180,25 @@ export async function createInteractiveBrowser({ chromium, exchange }) {
         return;
       }
     }
-    // Blank/script-created windows have no approved destination to display.
-    void candidate.close();
+    // Newer Chromium versions expose the Page before its first routed GET.
+    // Keep it unapproved until the inert document commits in this exact action.
+    const actor = activeActor,
+      requestSequence = sequence;
+    let timer;
+    const destination = new Promise((resolve) => {
+      awaitingNavigation.set(candidate, { actor, sequence: requestSequence, resolve });
+      timer = setTimeout(() => resolve(null), 500);
+    });
+    const task = destination
+      .then(async (url) => {
+        clearTimeout(timer);
+        awaitingNavigation.delete(candidate);
+        if (!url || candidate.isClosed()) return candidate.close();
+        await queuePopup(candidate, url, actor, requestSequence);
+      })
+      .catch(() => candidate.close().catch(() => {}));
+    popupTasks.add(task);
+    void task.finally(() => popupTasks.delete(task));
   });
   async function holdPopup(route) {
     // An inert local document preserves window.opener without fetching or
@@ -185,6 +211,12 @@ export async function createInteractiveBrowser({ chromium, exchange }) {
   }
   async function queuePopup(candidate, rawUrl, actor, requestSequence) {
     if (popups.has(candidate)) return;
+    // Both event orders must commit the held page before owner approval can
+    // start a second navigation. Otherwise the two navigations can race.
+    await candidate.waitForURL((value) => value.href === rawUrl, {
+      timeout: 1000,
+      waitUntil: "domcontentloaded",
+    });
     const opener = await candidate.opener();
     if (
       closed ||

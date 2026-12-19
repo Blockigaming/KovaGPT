@@ -1756,12 +1756,12 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
   await expect(dialog).toBeVisible();
   await capture("enterprise-dialog-open");
-  const submit = dialog.getByRole("button", { name: "Contact sales", exact: true });
+  const submit = dialog.getByRole("button", { name: "Submit request", exact: true });
   await activate(submit);
   await expect(dialog.locator("input:invalid").first()).toBeFocused();
   await capture("enterprise-required-validation");
-  const teamSize = dialog.getByRole("textbox", { name: "Team size", exact: true });
-  await expect(teamSize).toHaveAttribute("inputmode", "numeric");
+  const teamSize = dialog.getByRole("spinbutton", { name: "Requested seats", exact: true });
+  await expect(teamSize).toHaveAttribute("type", "number");
   await activate(teamSize);
   await expect(teamSize).toBeFocused();
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -1773,26 +1773,33 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   }
   await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
   await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
-  await dialog.getByLabel("Company", { exact: true }).fill("Review fixture organization");
-  await dialog
-    .getByLabel("What are you looking for?", { exact: true })
-    .fill("Local browser evidence");
+  await dialog.getByLabel("Company name", { exact: true }).fill("Review fixture organization");
+  await dialog.getByLabel("Company website", { exact: true }).fill("example.com");
+  await dialog.getByRole("combobox", { name: "Organization size", exact: true }).click();
+  await page.getByRole("option", { name: "50–249", exact: true }).click();
+  await dialog.getByLabel("Preferred billing", { exact: true }).selectOption("annual");
+  await dialog.getByLabel("Intended use cases", { exact: true }).fill("Local browser evidence");
   await capture("enterprise-completed-form");
   let responseStatus = 400;
   let requests = 0;
   let releaseResponse = () => {};
   let responseGate = Promise.resolve();
-  await page.route("**/api/public/help-submit", async (route) => {
+  await page.route("**/api/public/enterprise-request", async (route) => {
     requests++;
     await responseGate;
-    await route.fulfill({ status: responseStatus, json: { success: responseStatus === 200 } });
+    if (responseStatus === 503) return route.abort("failed");
+    const json =
+      responseStatus === 201
+        ? { requestId: "e32aaece-a73c-4956-90f5-f9f4fa9b9a81" }
+        : { error: responseStatus === 429 ? "Too many requests" : "Review the form details" };
+    await route.fulfill({ status: responseStatus, json });
   });
   await review("enterprise-submit", submit);
   responseGate = new Promise<void>((resolve) => {
     releaseResponse = resolve;
   });
   await activate(submit);
-  await expect(dialog.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Submitting…" })).toBeDisabled();
   await capture("enterprise-sending", undefined, "controlled-response");
   releaseResponse();
   await expect(dialog.getByRole("alert")).toBeVisible();
@@ -1801,27 +1808,31 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(submit);
   await expect(dialog.getByRole("alert")).toContainText("Too many requests");
   await capture("enterprise-rate-limited", undefined, "controlled-response");
-  responseStatus = 200;
+  responseStatus = 201;
   await activate(submit);
-  await expect(dialog.getByRole("status")).toContainText("accepted for delivery");
+  await expect(dialog.getByRole("status")).toContainText("e32aaece-a73c-4956-90f5-f9f4fa9b9a81");
   await capture("enterprise-accepted", undefined, "controlled-response");
-  const another = dialog.getByRole("button", { name: "Send another inquiry" });
+  const another = dialog.getByRole("button", { name: "Done" });
   await review("enterprise-another", another);
   await activate(another);
+  await expect(dialog).toBeHidden();
+  await activate(contact);
   await expect(dialog.getByLabel("Your name", { exact: true })).toHaveValue("");
   await capture("enterprise-reset");
   expect(requests).toBe(3);
   responseStatus = 503;
   await dialog.getByLabel("Your name", { exact: true }).fill("Review fixture");
   await dialog.getByLabel("Work email", { exact: true }).fill("page008@example.invalid");
-  await dialog.getByLabel("Company", { exact: true }).fill("Review fixture organization");
-  await dialog
-    .getByLabel("What are you looking for?", { exact: true })
-    .fill("Local browser evidence");
+  await dialog.getByLabel("Company name", { exact: true }).fill("Review fixture organization");
+  await dialog.getByLabel("Company website", { exact: true }).fill("example.com");
+  await dialog.getByRole("combobox", { name: "Organization size", exact: true }).click();
+  await page.getByRole("option", { name: "50–249", exact: true }).click();
+  await dialog.getByLabel("Preferred billing", { exact: true }).selectOption("annual");
+  await dialog.getByLabel("Intended use cases", { exact: true }).fill("Local browser evidence");
   await teamSize.fill("37");
   await activate(submit);
-  await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm acceptance");
-  await expect(submit).toBeDisabled();
+  await expect(dialog.getByRole("alert")).toContainText("We could not confirm submission");
+  await expect(submit).toBeEnabled();
   await capture("enterprise-uncertain", undefined, "controlled-response");
   expect(requests).toBe(4);
   const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
@@ -3193,15 +3204,14 @@ for (const theme of ["light", "dark"] as const) {
         expect(
           await dialog.locator("form").evaluate((form: HTMLFormElement) => form.checkValidity()),
         ).toBe(false);
-        const teamSize = dialog.getByRole("textbox", { name: "Team size", exact: true });
-        await expect(teamSize).toHaveAttribute("inputmode", "numeric");
-        await expect(teamSize).toHaveAttribute("type", "text");
+        const teamSize = dialog.getByRole("spinbutton", { name: "Requested seats", exact: true });
+        await expect(teamSize).toHaveAttribute("type", "number");
         await expect(teamSize).toHaveValue("");
         await activate(teamSize);
         await expect(teamSize).toBeFocused();
         await expect(page.getByRole("listbox")).toHaveCount(0);
         await page.screenshot({ path: folder + "/enterprise-team-size-focused.png" });
-        for (const size of ["0", "-1", "1.5", "abc", ""]) {
+        for (const size of ["0", "-1", "1.5", "100001", ""]) {
           await teamSize.fill(size);
           expect(await teamSize.evaluate((node: HTMLInputElement) => node.checkValidity())).toBe(
             false,
@@ -3221,7 +3231,7 @@ for (const theme of ["light", "dark"] as const) {
           await expect(dialog.getByRole("heading")).toHaveCSS("font-size", "20px");
           await expect(dialog.getByRole("heading")).toHaveCSS("line-height", "26px");
         }
-        const submit = dialog.getByRole("button", { name: "Contact sales", exact: true });
+        const submit = dialog.getByRole("button", { name: "Submit request", exact: true });
         const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
         await dialog.evaluate((node) => {
           node.scrollTop = 0;

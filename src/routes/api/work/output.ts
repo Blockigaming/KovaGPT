@@ -17,9 +17,12 @@ export const Route = createFileRoute("/api/work/output")({
         if (auth instanceof Response) return auth;
         const json = (body: unknown, status = 200) =>
           Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-        let id;
+        let id: string | null = null;
+        let runId: string | null = null;
         try {
-          id = workUuid(new URL(request.url).searchParams.get("id"));
+          const query = new URL(request.url).searchParams;
+          if (query.has("runId") && !query.has("id")) runId = workUuid(query.get("runId"));
+          else id = workUuid(query.get("id"));
         } catch {
           return json({ error: "work_output_id_invalid" }, 400);
         }
@@ -31,6 +34,11 @@ export const Route = createFileRoute("/api/work/output")({
         });
         if (!rate.allowed)
           return json({ error: "work_output_rate_limited" }, rate.status === "limited" ? 429 : 503);
+        if (runId) {
+          const { listEnterpriseWorkOutputs } = await import("@/lib/enterprise-work-output.server");
+          return listEnterpriseWorkOutputs(request, auth, runId);
+        }
+        if (!id) return json({ error: "work_output_id_invalid" }, 400);
         const db = workExecutionDatabase(auth.supabaseAdmin);
         const binding = await db
           .from("work_execution_outputs")
@@ -39,7 +47,11 @@ export const Route = createFileRoute("/api/work/output")({
           .eq("owner_id", auth.userId)
           .maybeSingle();
         if (binding.error) return json({ error: "work_output_unavailable" }, 503);
-        if (!binding.data) return json({ error: "work_output_not_found" }, 404);
+        if (!binding.data) {
+          const { handleEnterpriseWorkOutput } =
+            await import("@/lib/enterprise-work-output.server");
+          return handleEnterpriseWorkOutput(request, auth, id);
+        }
         // Caller-scoped RLS must still allow this exact Project file today. User
         // writable Library metadata and previously signed URLs never grant access.
         const file = await loose(auth.supabaseUser)
@@ -73,6 +85,21 @@ export const Route = createFileRoute("/api/work/output")({
         if (signed.error || !signed.data?.signedUrl)
           return json({ error: "work_output_unavailable" }, 503);
         return json({ url: signed.data.signedUrl, expiresIn: 60 });
+      },
+      POST: async ({ request }) => {
+        const auth = await requireUser(request);
+        if (auth instanceof Response) return auth;
+        let id;
+        try {
+          id = workUuid(new URL(request.url).searchParams.get("id"));
+        } catch {
+          return Response.json(
+            { error: "work_output_id_invalid" },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+        const { handleEnterpriseWorkOutput } = await import("@/lib/enterprise-work-output.server");
+        return handleEnterpriseWorkOutput(request, auth, id);
       },
     },
   },

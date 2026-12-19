@@ -104,10 +104,7 @@ export function ResponseSimulation({ block }: { block: SimulationBlock }) {
   const height = (76 * (values.height ?? 0)) / dimension;
 
   return (
-    <section
-      aria-labelledby={id}
-      className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
-    >
+    <section aria-labelledby={id} className="my-3 min-w-0">
       <h3 id={id} className="text-base font-semibold">
         {block.title}
       </h3>

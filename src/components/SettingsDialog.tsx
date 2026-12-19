@@ -2147,6 +2147,11 @@ export function SettingsDialog({
                             Multiple or unrecognized active subscriptions were detected. Contact
                             support@kovagpt.com to review the billing records.
                           </div>
+                        ) : subSummary?.sandboxMonthly ? (
+                          <div className="kova-billing-copy">
+                            Stripe sandbox only. Test subscriptions do not change your account
+                            access or usage limits.
+                          </div>
                         ) : displayedSubscriptionTier ? (
                           <div className="kova-billing-copy">
                             You're on the{" "}

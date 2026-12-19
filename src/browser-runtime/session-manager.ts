@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { createRequire } from "node:module";
 import { audit } from "./audit";
 import { runtimeError } from "./errors";
@@ -62,7 +63,29 @@ export class BrowserSessionManager {
       const projectId = process.env.BROWSERBASE_PROJECT_ID?.trim();
       const remainingMs = (hardExpiresAt ?? Infinity) - Date.now();
       if (remainingMs <= 0) throw runtimeError("session_expired", "Browser time has expired");
-      if (apiKey || projectId) {
+      if (options.isolatedChromiumPath) {
+        const executable = options.isolatedChromiumPath;
+        if (
+          process.platform !== "linux" ||
+          engine !== "chromium" ||
+          !options.readOnly ||
+          !options.ownerControlledScripts ||
+          !isAbsolute(executable)
+        )
+          throw new Error("The isolated Chat browser requires an absolute Linux Chromium path");
+        const launcher = join(storagePath, "launch-isolated-chromium");
+        const quoted = "'" + executable.replaceAll("'", "'\\''") + "'";
+        // The Playwright driver runs outside the namespace and uses Chromium's
+        // inherited CDP pipe. The page process has no route to any network.
+        await writeFile(
+          launcher,
+          `#!/bin/sh\nexec /usr/bin/unshare --user --map-current-user --net -- ${quoted} "$@"\n`,
+          { mode: 0o700, flag: "wx" },
+        );
+        browser = await this.engines
+          .get(engine)
+          .launch({ headless: true, executablePath: launcher });
+      } else if (apiKey || projectId) {
         if (!apiKey || !projectId || engine !== "chromium") {
           throw new Error("Browserbase requires a configured Chromium project");
         }
@@ -129,7 +152,11 @@ export class BrowserSessionManager {
         acceptDownloads: false,
         serviceWorkers: "block",
         ...(options.readOnly
-          ? { javaScriptEnabled: false, viewport: { width: 840, height: 540 } }
+          ? {
+              javaScriptEnabled: options.ownerControlledScripts === true,
+              ...(options.ownerControlledScripts ? { offline: true } : {}),
+              viewport: { width: 840, height: 540 },
+            }
           : {}),
       });
       if (releaseRemote && options.readOnly) {

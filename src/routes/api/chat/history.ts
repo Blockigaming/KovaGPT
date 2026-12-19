@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireUser, requireVerifiedUser, getCallerTier } from "@/lib/api-auth.server";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { runtimeEnv } from "@/lib/runtime-env.server";
 import { readBoundedJsonObject, BoundedJsonError } from "@/lib/bounded-json.server.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import {
@@ -89,7 +90,11 @@ export const Route = createFileRoute("/api/chat/history")({
         }
       },
       POST: async ({ request }) => {
-        if (isCrossSiteMutation(request)) return json({ error: "cross_site_request_blocked" }, 403);
+        // Azure can terminate HTTPS before the app constructs its request URL.
+        // Use the configured public origin without trusting forwarded headers.
+        const publicOrigin = runtimeEnv("KOVA_STAGING_PUBLIC_ORIGIN");
+        if (isCrossSiteMutation(request, publicOrigin))
+          return json({ error: "cross_site_request_blocked" }, 403);
         const auth = await requireVerifiedUser(request);
         if (auth instanceof Response) return auth;
         const rate = await consumeApplicationRateLimit({

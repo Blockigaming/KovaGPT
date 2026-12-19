@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
+import type { createOperationalAnalytics } from "@/lib/operational-analytics";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
@@ -37,24 +38,25 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
-    // The operational event endpoint requires an authenticated owner.
     if (!analyticsOwner) return;
+    // Keep the lazy import and its pending batch scoped to this subscription.
+    let active = true;
+    let batch: ReturnType<typeof createOperationalAnalytics> | undefined;
     const unsubscribe = platformEvents.subscribe((event) => {
-      void import("@/lib/operational-analytics").then((module) =>
-        module.queueOperationalEvent(event),
-      );
+      void import("@/lib/operational-analytics")
+        .then(({ createOperationalAnalytics }) => {
+          if (!active) return;
+          batch ??= createOperationalAnalytics(analyticsOwner);
+          batch.queueOperationalEvent(event);
+        })
+        .catch(() => {
+          // Optional telemetry must not interrupt the application.
+        });
     });
-    const flush = (keepalive: boolean) => {
-      void import("@/lib/operational-analytics").then((module) =>
-        module.flushOperationalEvents({ keepalive }),
-      );
-    };
-    const flushOnPageHide = () => flush(true);
-    window.addEventListener("pagehide", flushOnPageHide);
     return () => {
+      active = false;
       unsubscribe();
-      window.removeEventListener("pagehide", flushOnPageHide);
-      flush(false);
+      batch?.dispose();
     };
   }, [analyticsOwner]);
   return (

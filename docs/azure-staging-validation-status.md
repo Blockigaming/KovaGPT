@@ -1,5 +1,9 @@
 # Azure staging validation status
 
+## No additional hosted project
+
+The current approved testing strategy is documented in [Testing without another hosted Supabase project](no-extra-project-testing.md). Local/CI migration and RLS mutation evidence and bounded production read-only integration evidence do not satisfy the separate hosted Azure staging gate. The current privileged runtime must not be pointed at production to bypass the unavailable isolated backend. No Azure or Supabase resource mutation is implied by this strategy.
+
 ## Source-level status
 
 - Template is isolated from the production Container App name.

@@ -1,4 +1,4 @@
-import { AudioLines, Folder, LibraryBig, Mic, PanelLeft, Plug, Plus } from "lucide-react";
+import { AudioLines, Folder, LibraryBig, Mic, Monitor, PanelLeft, Plug, Plus } from "lucide-react";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   LibraryGlyph,
@@ -39,6 +39,7 @@ function HomeChatPlaceholder() {
       <div
         className="spec400-chat-input kova-home-composer-placeholder"
         data-composer-surface="empty"
+        data-signed-in="true"
       >
         <div className="spec400-composer">
           <div className="spec400-input-region">
@@ -49,13 +50,13 @@ function HomeChatPlaceholder() {
           </div>
           <div className="spec400-composer-toolbar">
             <div className="spec400-composer-tools">
-              <span className="spec400-toolbar-button spec400-toolbar-icon">
+              <span className="spec400-toolbar-button spec400-toolbar-icon kova-composer-plus">
                 <Plus />
               </span>
             </div>
             <div className="spec400-composer-trailing">
-              <span className="kova-home-model-placeholder flex items-center">
-                <span className="h-7 w-20 rounded-full bg-muted" />
+              <span className="kova-thinking-toggle">
+                <span className="kova-loading-bar h-2 w-16" />
               </span>
               <div className="spec400-composer-speech-actions">
                 <span className="spec400-toolbar-button spec400-toolbar-icon">
@@ -68,19 +69,18 @@ function HomeChatPlaceholder() {
             </div>
           </div>
         </div>
-        <div className="kova-composer-tray kova-startup-resource-tray">
-          <span className="kova-composer-tray-action">
-            <Folder />
-            <span>Choose project</span>
-          </span>
-          <span className="kova-composer-tray-action">
-            <LibraryBig />
-            <span>Files</span>
-          </span>
-          <span className="kova-composer-tray-action">
-            <Plug />
-            <span>Plugins</span>
-          </span>
+        <div className="kova-composer-tray kova-startup-tray kova-startup-resource-tray">
+          {[
+            { Icon: Folder, label: "Choose project" },
+            { Icon: LibraryBig, label: "Files" },
+            { Icon: Plug, label: "Plugins" },
+            { Icon: Monitor, label: "Open desktop app" },
+          ].map(({ Icon, label }) => (
+            <span key={label} className="kova-composer-tray-action">
+              <Icon />
+              <span>{label}</span>
+            </span>
+          ))}
         </div>
       </div>
     </HomeChatFrame>
@@ -144,11 +144,13 @@ export function HomeChatStartup() {
       <WorkspaceStartupSidebar />
       <div className="kova-chat-main kova-startup-workspace flex min-w-0 flex-1 flex-col bg-background">
         <div className="kova-topbar kova-startup-mobile-header shrink-0 lg:hidden">
-          <div className="kova-topbar-inner grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">
+          <div className="kova-topbar-inner grid min-h-14 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">
             <span className="grid h-11 w-11 place-items-center">
               <PanelLeft className="size-5" />
             </span>
-            <span className="spec400-mobile-page-title pl-1">KovaGPT</span>
+            <span className="spec400-mobile-page-title min-w-0 truncate pl-1 text-sm font-medium">
+              KovaGPT
+            </span>
             <div className="kova-mobile-home-actions flex items-center gap-0.5 opacity-45">
               <span className="grid h-11 w-11 place-items-center">
                 <TemporaryChatIcon className="size-5" />

@@ -4,6 +4,10 @@ import { parseKovaChatSelection } from "./kova-chat-policy.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "./composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
 import { consumerModel } from "./consumer-model-selection.mjs";
+import {
+  CLOUD_BROWSER_RESUME_PROMPT,
+  CLOUD_BROWSER_RESUME_LINK_PROMPT,
+} from "./chat-browser-policy.mjs";
 
 export const CHAT_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 export const CHAT_MAX_MESSAGES = 100;
@@ -421,11 +425,38 @@ export function normalizeChatPayload(value) {
   const temporary = optionalBoolean(value.temporary, "temporary");
   const temporaryContext = normalizeTemporaryContext(value.temporaryContext, temporary);
   const clientTool = normalizeClientTool(value.clientTool);
+  if (value.resumeBrowserSessionId !== undefined) {
+    const sessionId = optionalUuid(value.resumeBrowserSessionId, "browser_resume_session");
+    if (
+      !sessionId ||
+      !chatId ||
+      ![CLOUD_BROWSER_RESUME_PROMPT, CLOUD_BROWSER_RESUME_LINK_PROMPT].includes(
+        latestMessage.content.trim(),
+      ) ||
+      latestMessage.attachments?.length ||
+      clientTool ||
+      value.voice === true ||
+      value.connectorId !== undefined ||
+      (Array.isArray(value.connectorIds) && value.connectorIds.length > 0)
+    )
+      invalid(
+        "invalid_browser_resume_session",
+        "Share the current page from its browser workspace.",
+      );
+    payload.resumeBrowserSessionId = sessionId;
+  }
 
   if (mode !== undefined) payload.mode = mode;
   if (user !== undefined) payload.user = user;
   if (timezone !== undefined) payload.timezone = timezone;
   if (locale !== undefined) payload.locale = locale;
+  if (typeof value.visualAccent === "string" && /^#[0-9a-f]{6}$/i.test(value.visualAccent))
+    payload.visualAccent = value.visualAccent;
+  if (
+    typeof value.visualAccentSecondary === "string" &&
+    /^#[0-9a-f]{6}$/i.test(value.visualAccentSecondary)
+  )
+    payload.visualAccentSecondary = value.visualAccentSecondary;
   if (chatId !== undefined) payload.chatId = chatId;
   if (memoryStartIndex !== undefined) payload.memoryStartIndex = memoryStartIndex;
   if (value.historyOffset !== undefined) payload.historyOffset = historyOffset;

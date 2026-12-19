@@ -1,12 +1,16 @@
 # Azure staging deployment
 
+## Current testing approach
+
+The owner-approved no-extra-project approach uses isolated local/CI database tests and a separate controlled production read-only integration check. Follow [Testing without another hosted Supabase project](no-extra-project-testing.md) for commands, dedicated test-account requirements, evidence, and the remaining hosted-staging boundary. It does not authorize this template to create resources or the existing staging server to use production service-role credentials. The isolated hosted deployment procedure below remains available only when its separate backend prerequisites are satisfied.
+
 This staging template creates a low-cost Azure Container Apps environment for a digest-pinned KovaGPT image. It does not deploy production and must be reviewed with `az deployment group what-if` before any resource mutation. Its default app name is `kovagpt-stg-web`; it is not an update path for the existing `ca-kovagpt-staging` app.
 
 ## Build for the existing staging app
 
 Add the `build-staging-image` label to the reviewed same-repository pull request targeting `main`. The staging GitHub environment provides `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_PUBLISHABLE_KEY` for a disposable project. The image is pinned to Supabase Auth; the retired Kova-owned authentication mode is not available. The workflow builds the exact PR commit, verifies the compiled staging configuration and source labels, and records the digest published to the existing private GitHub Container Registry package. The build uses a GitHub-hosted runner and creates no Azure resources. The production project is rejected even if its URL or key is present in the staging environment.
 
-Stage only the recorded digest on `ca-kovagpt-staging`. The app needs a read-only private GHCR pull credential referenced by name. Set the server's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the same staging project and key compiled into the browser build. The server also needs its own staging `SUPABASE_SERVICE_ROLE_KEY` secret reference. Before starting staging, confirm the disposable database is active and the required connector settings are present. Keep zero minimum and one maximum replica for the test window, and verify the app is stopped after testing.
+Stage only the recorded digest on `ca-kovagpt-staging`. The app needs a read-only private GHCR pull credential referenced by name. Set the server's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the same staging project and key compiled into the browser build. The server also needs its own staging `SUPABASE_SERVICE_ROLE_KEY` secret reference. Before starting staging, confirm the disposable database is active and the required connector settings are present. Record the app's owner-approved running state before deployment, retain its zero minimum and one maximum replica configuration, and follow the current test-window instructions. An old bounded rehearsal window does not authorize stopping an already-running app after an image-only update.
 
 ## Authentication
 

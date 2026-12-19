@@ -78,7 +78,7 @@ jobs:
             echo "run_canonical_history=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if grep -Eq '^(\.github/workflows/ci\.yml$|supabase/migrations/|tests/fixtures/production-migration-history-20260904/|database-contract\.json$|release-migration-lineage\.json$|release-migrations\.json$|scripts/release/(isolated-database|migration-preflight|migration-schema-fingerprint|migration-schema-proof-plan|migration-temp-export-source-proof|migrations|schema-contract)\.mjs$|scripts/release/migration-proof-catalog\.(mjs|sql)$|scripts/release/upgrade-database[^/]*\.(mjs|sql)$)' <<< "$files"; then
+          if grep -Eq '^(\.github/workflows/ci\.yml$|supabase/migrations/|supabase/config\.toml$|tests/fixtures/production-migration-history-20260904/|database-contract\.json$|release-migration-lineage\.json$|release-migrations\.json$|release-rls-matrix\.json$|scripts/release/(isolated-database|rls-two-user|migration-preflight|migration-schema-fingerprint|migration-schema-proof-plan|migration-temp-export-source-proof|migrations|schema-contract)\.mjs$|scripts/release/migration-proof-catalog\.(mjs|sql)$|scripts/release/upgrade-database[^/]*\.(mjs|sql)$)' <<< "$files"; then
             echo "run_database=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_database=false" >> "$GITHUB_OUTPUT"
@@ -367,8 +367,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Tablet and landscape projects run independently on fresh runners. The
     # combined job exhausted its 75-minute limit despite passing assertions.
-    # A slow container pull must not consume the browser execution budget.
-    timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 105 || 90 }}
+    # Phone shard 1 reached test 667/695 before its 45-minute job expired.
+    # Give phone and tablet tests 60 minutes plus a separate setup allowance.
+    timeout-minutes: ${{ (startsWith(matrix.id, 'tablet') || startsWith(matrix.id, 'phone')) && 105 || 90 }}
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -462,7 +463,7 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- ${{ matrix.projects }} --shard=${{ matrix.shard }} --workers=2
-        timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 60 || 45 }}
+        timeout-minutes: ${{ (startsWith(matrix.id, 'tablet') || startsWith(matrix.id, 'phone')) && 60 || 45 }}
 
       - name: Upload Playwright report
         if: failure()
@@ -627,7 +628,15 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run release:db:isolated
+      - name: Rehearse schema and two-user mutations in local Supabase
+        run: npm run release:db:isolated -- --with-rls
+      - name: Upload isolated RLS evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: isolated-rls-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/release/isolated-rls.json
+          if-no-files-found: ignore
       - name: Rehearse upgrade from captured production history
         run: npm run release:db:upgrade -- --capture-scheduled-candidate --capture-acl-detail
       - name: Verify current source rejects the historical proposal

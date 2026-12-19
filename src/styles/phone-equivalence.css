@@ -106,33 +106,37 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     background-color: var(--kova-phone-danger-text);
   }
 
+  /* Screen dimensions are available in CSS before JavaScript or account data. */
+  dialog[data-kova-entry-pending]:not([open]),
+  .kova-home-startup-surface {
+    display: block;
+  }
+
+  .kova-startup-header {
+    display: none;
+  }
+
+  .kova-startup-mobile-header {
+    display: block;
+  }
+
+  .kova-home-composer-placeholder .spec400-composer-toolbar {
+    opacity: 0.6;
+  }
+
+  dialog[data-kova-entry-pending]:focus {
+    outline: none;
+  }
+
   :where(:root[data-kova-surface="app"]) {
     --phone-app-composer-corner: 24px;
 
-    /* Paint the same phone frame before hydration and during the route chunk
-       load. The default account placeholder remains in place at larger widths. */
-    dialog[data-kova-entry-pending]:not([open]),
-    .kova-home-startup-surface {
-      display: block;
-    }
-
-    .kova-startup-header,
     .kova-startup-prompt {
       display: none;
     }
 
-    .kova-startup-mobile-header,
     .kova-startup-prompt-bar {
       display: block;
-    }
-
-    .kova-home-composer-placeholder .spec400-composer-toolbar {
-      opacity: 0.6;
-    }
-
-    /* The inert startup dialog has no interactive focus target. */
-    dialog[data-kova-entry-pending]:focus {
-      outline: none;
     }
   }
 

@@ -6,8 +6,10 @@ export type EmailWorkerConfig = {
   authEnabled: boolean;
   accountEnabled: boolean;
   maxSends: number;
+  enterpriseStaging?: boolean;
 };
 export function productionEmailWorkerConfiguration(env?: NodeJS.ProcessEnv): EmailWorkerConfig;
+export function emailWorkerConfiguration(env?: NodeJS.ProcessEnv): EmailWorkerConfig;
 export function createProductionEmailWorkerRpc(
   config: EmailWorkerConfig,
   fetcher?: typeof fetch,

@@ -14,6 +14,7 @@ import { CONNECTION_FLOWS, canReadConnection } from "../../src/integrations/conn
 // Run the real route and request adapter. Only authentication, stored account
 // state, connector I/O and the provider network boundary use offline fixtures.
 const seams = {
+  "@/lib/chat-browser.server": ["readChatBrowserPage", "readChatBrowserResumePage"],
   "@tanstack/react-router": ["createFileRoute"],
   "@/lib/api-auth.server": [
     "optionalUser",
@@ -329,7 +330,7 @@ function fixture(options = {}) {
       },
     },
     "@/lib/ai/accounting.server": {
-      getGenerationTokenHeadroom: async ({ userId, plan }) => {
+      getGenerationTokenHeadroom: async ({ userId, plan, model }) => {
         assert.equal(userId, owner);
         assert.equal(plan, "free");
         if (options.headroomError) throw new Error("offline-headroom-unavailable");
@@ -339,6 +340,7 @@ function fixture(options = {}) {
         const monthRemaining = Math.max(0, monthly - (options.usedMonth ?? 0));
         return {
           tokenLimit: Math.min(dayRemaining, monthRemaining),
+          availableUsd: model ? options.availableUsd : undefined,
           limitingQuota: dayRemaining <= monthRemaining ? "daily_tokens" : "monthly_tokens",
         };
       },
@@ -355,6 +357,19 @@ function fixture(options = {}) {
         settlements.push(value);
       },
       hashGuestIp: denied,
+    },
+    "@/lib/chat-browser.server": {
+      readChatBrowserPage: async ({ url }) => {
+        assert.equal(acquisitions.length, 1);
+        assert.equal(url.hostname, "example.com");
+        reads.push("browser");
+        return {
+          title: "Example Domain",
+          content: "Browser evidence ".repeat(2000),
+          browser: { hostname: url.hostname },
+        };
+      },
+      readChatBrowserResumePage: denied,
     },
     "@/lib/runtime-env.server": { runtimeEnv: (name) => env[name] },
     "@/integrations/supabase/client.server": { supabaseAdmin: backend },
@@ -1014,3 +1029,82 @@ for (const outcome of ["success", "network_failure", "http_rejection"]) {
     }
   });
 }
+
+test("Free Cloud Browser admits a bounded page in a partially used token window", async () => {
+  const f = fixture({ prompt: "Cloud Browser: open example.com", usedToday: 3500 });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.deepEqual(f.reads, ["browser"]);
+  assert.equal(f.providers.length, 1);
+  assert.match(JSON.stringify(f.providers[0].messages), /Browser evidence/);
+  const body = f.normalizedProviders[0];
+  assert.ok(
+    estimateProviderInput(body).tokens + body.max_output_tokens <= f.acquisitions[0].reservedTokens,
+  );
+  assert.ok(f.acquisitions[0].reservedTokens <= 6500);
+});
+test("Free Cloud Browser cannot start when the generation cannot fit", async () => {
+  const f = fixture({ prompt: "Use Cloud Browser to open https://example.com", usedToday: 9999 });
+  const { response } = await f.post();
+  assert.equal(response.status, 429);
+  assert.equal(f.reads.length, 0);
+  assert.equal(f.providers.length, 0);
+});
+
+test("cost-managed Free browser turns reserve actual input and output prices before navigation", async () => {
+  const opts = {
+    env: hostedRouting,
+    prompt: "Use Cloud Browser to open https://example.com",
+    usedToday: 9000,
+    availableUsd: 0.004,
+  };
+  const f = fixture({ ...opts, usedToday: 0 });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.ok(f.acquisitions[0].estimatedCostUsd <= opts.availableUsd);
+  assert.deepEqual(f.reads, ["browser"]);
+  const denied = fixture({ ...opts, availableUsd: 0.000001 });
+  assert.equal((await denied.post()).response.status, 429);
+  assert.equal(denied.reads.length, 0);
+  const raced = fixture({ ...opts, rejection: "five_hour_cost" });
+  assert.equal((await raced.post()).response.status, 429);
+  assert.equal(raced.acquisitions.length, 1);
+  assert.equal(raced.reads.length, 0);
+});
+test("a public source request cannot trigger private connector planning", async () => {
+  const f = fixture({
+    googleTools: "all",
+    prompt:
+      "Find the official NASA Europa Clipper mission page and return its title and one source link",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.equal(f.providers.length, 1);
+  assert.equal(f.providers[0].stream, true);
+  assert.equal(f.reads.length, 0);
+});
+
+test("staging Free token cap and positive cost progress both apply to browser reads", async () => {
+  const f = fixture({
+    env: hostedRouting,
+    prompt: "Use Cloud Browser to open https://example.com",
+    usedToday: 7656,
+    availableUsd: 0.099,
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, JSON.stringify(f.acquisitions) + text);
+  assert.ok(f.acquisitions[0].reservedTokens <= 2344);
+  assert.deepEqual(f.reads, ["browser"]);
+});
+test("a daily ledger denial reports the actual window without starting the browser", async () => {
+  const f = fixture({
+    env: hostedRouting,
+    prompt: "Use Cloud Browser to open https://example.com",
+    availableUsd: 0.099,
+    rejection: "daily_tokens",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 429);
+  assert.match(text, /daily token allowance/);
+  assert.equal(f.reads.length, 0);
+});

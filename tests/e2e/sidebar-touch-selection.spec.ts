@@ -138,6 +138,38 @@ test("workspace search cancels an in-progress drawer closing swipe", async ({ pa
   await expect(sidebar).toHaveAttribute("data-state", "open");
 });
 
+test("restoring a saved chat keeps the sidebar in the correct viewport mode", async ({ page }) => {
+  await coreFixture(page, "dark");
+  await page.addInitScript((query) => {
+    const media = matchMedia(query);
+    const recordLayout = () => {
+      const shouldUseDrawer = window.innerWidth < 1024;
+      if (
+        document.querySelector('.kova-assistant[data-sidebar-ready="true"]') &&
+        media.matches !== shouldUseDrawer
+      ) {
+        performance.mark("sidebar-viewport-mismatch");
+      }
+    };
+    media.addEventListener("change", recordLayout);
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        new ResizeObserver(recordLayout).observe(document.documentElement);
+      },
+      { once: true },
+    );
+  }, SIDEBAR_DRAWER_QUERY);
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const sidebar = await revealSidebar(page);
+  await expect(page.getByRole("article", { name: "KovaGPT response" })).toBeVisible();
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  expect(
+    await page.evaluate(() => performance.getEntriesByName("sidebar-viewport-mismatch").length),
+  ).toBe(0);
+});
+
 test("the 1024px rail opens on the first native activation", async ({ page }) => {
   test.skip(page.viewportSize()?.width !== 1024, "Exact desktop/tablet breakpoint regression");
   await coreFixture(page, "dark");

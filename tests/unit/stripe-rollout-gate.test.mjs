@@ -18,6 +18,7 @@ function fixture(
   monthlyIntro = false,
   policySession = false,
   legacyResult = { duplicate: false },
+  enterprise = false,
 ) {
   const calls = [];
   const context = {
@@ -41,6 +42,10 @@ function fixture(
             : {},
         },
       };
+    },
+    projectEnterpriseStripeEvent: async () => {
+      if (enterprise) calls.push("enterprise");
+      return enterprise;
     },
     projectTeamStripeEvent: async () => false,
     durableStripeBillingEnabled: () => enabled,
@@ -104,4 +109,13 @@ test("monthly-intro webhook preserves a retired Customer orphan decision", async
   const result = await f.run();
   assert.equal(result.orphaned, true);
   assert.deepEqual(f.calls, ["verify", "client", "legacy"]);
+});
+
+test("verified Enterprise billing events stop before personal billing projection", async () => {
+  const f = fixture(false, false, false, false, { duplicate: false }, true);
+  assert.equal((await f.run()).duplicate, false);
+  assert.deepEqual(f.calls, ["verify", "enterprise"]);
+  const invalid = fixture(true, true, false, false, { duplicate: false }, true);
+  await assert.rejects(invalid.run(), /invalid signature/u);
+  assert.deepEqual(invalid.calls, ["verify"]);
 });

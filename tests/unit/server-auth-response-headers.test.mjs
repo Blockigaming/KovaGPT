@@ -4,6 +4,11 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { adSenseCsp, createCspNonce } from "../../src/lib/adsense-csp.mjs";
+import { isCrossSiteMutation } from "../../src/lib/auth-security.mjs";
+import {
+  authenticateEmailWorkerRequest,
+  signStagingEnterpriseEmailRequest,
+} from "../../src/lib/kova-email-worker-auth.server.mjs";
 
 const compiled = ts.transpileModule(
   readFileSync(new URL("../../src/server.ts", import.meta.url), "utf8"),
@@ -15,7 +20,7 @@ const compiled = ts.transpileModule(
   },
 ).outputText;
 
-function serverWithRoute(fetch, enabled = false) {
+function serverWithRoute(fetch, enabled = false, env = {}) {
   const module = { exports: {} };
   const modules = {
     "./lib/error-page": { renderErrorPage: () => "Fixture error" },
@@ -35,7 +40,7 @@ function serverWithRoute(fetch, enabled = false) {
   vm.runInNewContext(compiled, {
     module,
     exports: module.exports,
-    process: { env: {} },
+    process: { env },
     URL,
     Headers,
     Request,
@@ -48,6 +53,120 @@ function serverWithRoute(fetch, enabled = false) {
   });
   return module.exports.default;
 }
+
+const stagingOrigin = "https://ca-kovagpt-staging.fixture.eastus.azurecontainerapps.io";
+const stagingHost = new URL(stagingOrigin).host;
+const stagingEmailEnv = {
+  AZURE_ENVIRONMENT: "staging",
+  CONTAINER_APP_NAME: "ca-kovagpt-staging",
+  KOVA_AUTH_ORIGIN: stagingOrigin,
+  KOVA_AUTH_PUBLIC_ORIGIN: stagingOrigin,
+  KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED: "true",
+};
+
+function forwardedStagingPost(path, headers = {}, body = "{}") {
+  return new Request(`http://${stagingHost}${path}`, {
+    method: "POST",
+    headers: {
+      host: stagingHost,
+      "x-forwarded-host": stagingHost,
+      "x-forwarded-proto": "https",
+      "content-type": "application/json",
+      ...headers,
+    },
+    body,
+  });
+}
+
+test("Azure staging intake preserves the public HTTPS origin and exact browser body", async () => {
+  const path = "/api/public/enterprise-request";
+  const body = '{"organizationName":"Synthetic staging acceptance"}';
+  const app = serverWithRoute(
+    async (request) => {
+      assert.equal(request.url, stagingOrigin + path);
+      assert.equal(await request.text(), body);
+      return new Response(null, { status: isCrossSiteMutation(request) ? 403 : 201 });
+    },
+    false,
+    stagingEmailEnv,
+  );
+  const result = await app.fetch(
+    forwardedStagingPost(path, { origin: stagingOrigin, "sec-fetch-site": "same-origin" }, body),
+    {},
+    {},
+  );
+  assert.equal(result.status, 201);
+});
+
+test("Azure staging dispatch authenticates the same request signed for public HTTPS", async () => {
+  const path = "/api/internal/email-dispatch";
+  const run = {
+    runId: "80808080-8080-4080-8080-808080808080",
+    requestId: "70707070-7070-4070-8070-707070707070",
+    issuedAt: "2026-12-05T02:30:00.000Z",
+  };
+  const secret = "staging-worker-fixture-only-signing-key";
+  const app = serverWithRoute(
+    async (request) => {
+      assert.equal(request.url, stagingOrigin + path);
+      const receipt = authenticateEmailWorkerRequest(
+        request,
+        { KOVA_EMAIL_WORKER_SECRET: secret },
+        Date.parse(run.issuedAt),
+        true,
+      );
+      assert.deepEqual(receipt, run);
+      assert.equal(await request.text(), "{}");
+      return new Response(null, { status: 204 });
+    },
+    false,
+    stagingEmailEnv,
+  );
+  const result = await app.fetch(
+    forwardedStagingPost(path, {
+      "x-kova-email-run-id": run.runId,
+      "x-kova-email-issued-at": run.issuedAt,
+      "x-kova-enterprise-request-id": run.requestId,
+      "x-kova-email-signature": signStagingEnterpriseEmailRequest(
+        { ...run, origin: stagingOrigin },
+        secret,
+      ),
+    }),
+    {},
+    {},
+  );
+  assert.equal(result.status, 204);
+});
+
+test("staging Enterprise HTTPS normalization requires the reviewed route, app, and forwarding headers", async () => {
+  const path = "/api/public/enterprise-request";
+  const relay = (request) => new Response(request.url);
+  for (const [candidatePath, headers, env] of [
+    ["/api/public/enterprise-other", {}, stagingEmailEnv],
+    [path, { "x-forwarded-proto": "http" }, stagingEmailEnv],
+    [path, { "x-forwarded-host": "other.example.test" }, stagingEmailEnv],
+    [path, { host: "other.example.test" }, stagingEmailEnv],
+    [path, {}, { ...stagingEmailEnv, CONTAINER_APP_NAME: "other-app" }],
+    [path, {}, { ...stagingEmailEnv, KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED: "false" }],
+    [path, {}, { ...stagingEmailEnv, KOVA_AUTH_ORIGIN: "https://other.example.test" }],
+    [path, {}, { ...stagingEmailEnv, AZURE_ENVIRONMENT: "production" }],
+  ]) {
+    const request = forwardedStagingPost(candidatePath, headers);
+    const response = await serverWithRoute(relay, false, env).fetch(request, {}, {});
+    assert.equal(await response.text(), request.url);
+  }
+  const app = serverWithRoute(
+    (request) => new Response(null, { status: isCrossSiteMutation(request) ? 403 : 201 }),
+    false,
+    stagingEmailEnv,
+  );
+  const result = await app.fetch(
+    forwardedStagingPost(path, { origin: "https://other.example.test" }),
+    {},
+    {},
+  );
+  assert.equal(result.status, 403);
+});
 
 test("outer fetch preserves strict email-action guards and intersects every endpoint CSP with its baseline", async () => {
   const actionPolicy =

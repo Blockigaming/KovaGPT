@@ -8,6 +8,10 @@ import {
 } from "@/lib/stripe.server";
 import { parseAllowedBillingPortalUrl } from "@/lib/billing-portal-url.mjs";
 import { billingReturnOriginConfigured, billingReturnUrls } from "@/lib/checkout-return-url.mjs";
+import {
+  readStagingCheckoutConfiguration,
+  stagingCheckoutConfiguration,
+} from "@/lib/staging-checkout.mjs";
 import { parseCheckoutRequest } from "@/lib/checkout-request.mjs";
 import { BILLING_ENV, BILLING_PLANS, resolveBillingPlan } from "@/lib/billing-plans";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -23,8 +27,7 @@ const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =
   "You already have an active subscription. Manage your plan from the billing portal before starting a new one.";
 
 type CheckoutSessionResult = { url: string } | { error: string };
-// Customer-facing billing is production-only. The environment supplied by a
-// browser is never trusted to select Stripe credentials or subscription rows.
+// Checkout selects its billing environment from trusted deployment configuration.
 
 export function billingPortalConfigurationId(): string | null {
   const value = process.env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID;
@@ -43,6 +46,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       const plan = resolveBillingPlan(data.priceId);
       if (!plan) throw new Error("Invalid priceId");
       const userId = context.userId;
+      const staging = stagingCheckoutConfiguration(process.env, plan.lookupKey, userId);
+      const environment = staging ? "sandbox" : BILLING_ENV;
       if (await appleStoreSubscriptionSummary(supabaseAdmin, userId)) {
         return {
           error:
@@ -59,7 +64,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         .from("subscriptions")
         .select("status, current_period_end")
         .eq("user_id", userId)
-        .eq("environment", BILLING_ENV)
+        .eq("environment", environment)
         .abortSignal(AbortSignal.timeout(10_000));
       if (existingError) {
         return { error: "Billing status couldn't be verified. Try again." };
@@ -69,19 +74,20 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       if (hasStillActiveSubscription(subscriptionHistory ?? [])) {
         return { error: ACTIVE_SUBSCRIPTION_ERROR_MESSAGE };
       }
-      if (!monthlyIntroBillingEnabled())
+      if (!staging && !monthlyIntroBillingEnabled())
         return { error: "Billing is awaiting its verified rollout. Contact support." };
-      const stripe = createStripeClient(BILLING_ENV);
+      const stripe = createStripeClient(environment);
 
       const session = await createMonthlyIntroCheckout({
         stripe,
         supabase: supabaseAdmin,
         userId,
-        environment: BILLING_ENV,
-        email: customerEmail,
-        plan,
-        couponId: process.env.STRIPE_MONTHLY_INTRO_COUPON_ID,
-        returnUrl: billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN).checkout,
+        environment,
+        email: staging ? undefined : customerEmail,
+        plan: staging ? { ...plan, livePriceId: staging.priceId } : plan,
+        couponId: staging ? staging.couponId : process.env.STRIPE_MONTHLY_INTRO_COUPON_ID,
+        returnUrl:
+          staging?.returnUrl ?? billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN).checkout,
       });
 
       if (!session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
@@ -170,6 +176,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
   });
 
 export type SubscriptionSummary = {
+  sandboxMonthly?: boolean;
   managedByApple?: boolean;
   tier: "free" | "plus" | "pro";
   effectiveTier: "free" | "plus" | "pro";
@@ -193,6 +200,38 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
   .validator((data: { environment: StripeEnv }) => data)
   .handler(async ({ context }): Promise<SubscriptionSummary> => {
     const { userId } = context;
+    const staging = readStagingCheckoutConfiguration(process.env);
+    if (staging?.userId === userId) {
+      const { data: subscriptions, error } = await context.supabase
+        .from("subscriptions")
+        .select("status, price_id, current_period_end, cancel_at_period_end")
+        .eq("user_id", userId)
+        .eq("environment", "sandbox")
+        .eq("price_id", staging.priceId)
+        .abortSignal(AbortSignal.timeout(10_000));
+      if (error) throw new Error("Staging billing details couldn't be verified.");
+      const active = (subscriptions ?? []).filter(
+        (row) => row.status === "active" && Date.parse(row.current_period_end ?? "") > Date.now(),
+      );
+      const row = active.length === 1 ? active[0] : undefined;
+      const tier = row ? "plus" : "free";
+      return {
+        sandboxMonthly: true,
+        managedByApple: false,
+        tier,
+        effectiveTier: tier,
+        inherited: false,
+        activeSubscriptionCount: active.length,
+        billingConflict: active.length > 1,
+        status: row?.status ?? null,
+        priceId: row?.price_id ?? null,
+        currentPeriodEnd: row?.current_period_end ?? null,
+        cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
+        trialing: false,
+        hasBillingAccount: Boolean(row),
+        billingPortalAvailable: false,
+      };
+    }
     const appleSubscription = await appleStoreSubscriptionSummary(supabaseAdmin, userId);
     // The narrow monthly adapter delegates the existing personal AND shared
     // tier authorities. It never installs the future billing-tier registry or
