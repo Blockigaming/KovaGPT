@@ -1166,6 +1166,18 @@ async function tabThrough(page: Page) {
           ring,
           focusVisible,
           inView: shown(),
+          // Kept for the report: where the control sits and how far the box
+          // that scrolls it has moved.
+          where: (() => {
+            const box = node.getBoundingClientRect();
+            let scroller = node.parentElement;
+            while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+              scroller = scroller.parentElement;
+            const scrolled = scroller
+              ? `, its scroll box at ${Math.round(scroller.scrollTop)} of ${scroller.scrollHeight - scroller.clientHeight}`
+              : "";
+            return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}`;
+          })(),
           hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
           outsideDialog: inDialog && !node.closest("[role=dialog], [role=alertdialog]"),
         };
@@ -1210,7 +1222,10 @@ async function tabThrough(page: Page) {
     }
     visited.push(focus.key);
     if (!focus.inView)
-      findings.push({ check: "keyboard", detail: `"${focus.label}" takes focus off screen` });
+      findings.push({
+        check: "keyboard",
+        detail: `"${focus.label}" takes focus off screen (${focus.where})`,
+      });
     if (!focus.ring)
       findings.push({
         check: "keyboard",
