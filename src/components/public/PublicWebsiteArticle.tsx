@@ -1,3 +1,4 @@
+import { TeamsShowcase } from "./TeamsShowcase";
 import { LinearShowcase } from "./LinearShowcase";
 import { NotionShowcase } from "./NotionShowcase";
 import { CalendarShowcase } from "./CalendarShowcase";
@@ -28,6 +29,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/microsoft-teams") return <TeamsShowcase />;
   if (item.path === "/connections/linear") return <LinearShowcase />;
   if (item.path === "/connections/notion") return <NotionShowcase />;
   if (item.path === "/connections/google-calendar") return <CalendarShowcase />;

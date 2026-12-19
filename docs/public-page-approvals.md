@@ -591,7 +591,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 038  | Gmail connection (`/connections/gmail`)                     | Approved | Partial    | Pending    |
 | 039  | Google Calendar connection (`/connections/google-calendar`) | Approved | Partial    | Pending    |
 | 040  | Notion connection (`/connections/notion`)                   | Approved | Partial    | Pending    |
-| 041  | Linear connection (`/connections/linear`)                   | Pending  | Pending    | Pending    |
+| 041  | Linear connection (`/connections/linear`)                   | Approved | Partial    | Pending    |
+| 042  | Microsoft Teams connection (`/connections/microsoft-teams`) | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -706,3 +707,7 @@ The owner approved the Google Calendar walkthrough at f6e7f499. Batch 2 has 14/2
 ### December 18 — Page 040 design approved
 
 The owner approved the Notion walkthrough at 2b8b8eb0. Batch 2 has 15/25 design approvals. Page 041 follows Notion in the Connections footer. Linear examples are fictional. Signed-in workspace access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 041 design approved
+
+The owner approved the revised Linear examples at beb9930a. Batch 2 has 16/25 design approvals. Page 042 uses fictional Microsoft Teams conversations, channels and meetings. Signed-in access and independent destination reviews remain pending. No merge or deployment.

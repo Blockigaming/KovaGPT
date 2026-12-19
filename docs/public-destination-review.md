@@ -259,7 +259,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 041 — Linear connection
 
-- [ ] `/connections/linear` — review all three examples under Issues, Projects and Cycles.
+- [x] `/connections/linear` — owner approved Issues, Projects and Cycles at beb9930a.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 042 — Microsoft Teams connection
+
+- [ ] `/connections/microsoft-teams` — review all three examples under Chats, Channels and Meetings.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
