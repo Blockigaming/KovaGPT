@@ -806,7 +806,16 @@
   [data-public-shell]
     .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
-    > a:is(:hover, [data-current-section="true"])::before {
+    > a[data-current-section="true"]::before {
+    background: var(--muted);
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .kova-public-header[data-public-header-layout="edge"]
+    .kova-public-desktop-links
+    > a:hover::before {
     background: var(--muted);
   }
 }

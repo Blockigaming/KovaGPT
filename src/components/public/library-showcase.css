@@ -1,0 +1,126 @@
+[data-public-shell] .library-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .library-sample {
+  width: 100%;
+  text-align: left;
+  margin-top: 48px;
+}
+[data-public-shell] .library-sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+[data-public-shell] .library-sample-head h2 {
+  font-size: 32px;
+}
+[data-public-shell] .library-sample-head p,
+[data-public-shell] .library-items p,
+[data-public-shell] .library-note {
+  color: var(--muted-foreground);
+  font-size: 16px;
+}
+[data-public-shell] .library-layout,
+[data-public-shell] .library-filters {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .library-layout {
+  flex-shrink: 0;
+}
+[data-public-shell] .library-filters {
+  margin: 24px 0;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+[data-public-shell] .library-layout button,
+[data-public-shell] .library-filters button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+[data-public-shell] .library-layout button[aria-pressed="true"],
+[data-public-shell] .library-filters button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .library-layout button:hover:not([aria-pressed="true"]),
+  [data-public-shell] .library-filters button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+[data-public-shell] .library-items {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+[data-public-shell] .library-items.is-list {
+  grid-template-columns: 1fr;
+}
+[data-public-shell] .library-items article {
+  background: var(--muted);
+  border-radius: 18px;
+  min-width: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 180px;
+  justify-content: space-between;
+  gap: 24px;
+}
+[data-public-shell] .library-items.is-list article {
+  flex-direction: row;
+  min-height: 76px;
+  justify-content: flex-start;
+  gap: 20px;
+  align-items: center;
+}
+[data-public-shell] .public-about.library-showcase .library-items h3 {
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: normal;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+[data-public-shell] .public-about.library-showcase .library-note {
+  text-align: center;
+  margin-top: 20px;
+}
+[data-public-shell] .library-faq {
+  padding-bottom: var(--about-space);
+}
+@media (max-width: 1100px) {
+  [data-public-shell] .library-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .library-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-public-shell] .library-filters button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  [data-public-shell] .library-layout button {
+    padding: 0 12px;
+  }
+  [data-public-shell] .library-items article {
+    padding: 18px;
+  }
+  [data-public-shell] .library-items:not(.is-list) article {
+    min-height: 156px;
+  }
+}

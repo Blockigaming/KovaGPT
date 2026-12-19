@@ -6,7 +6,10 @@ const read = (path) => readFileSync(path, "utf8");
 
 test("shared FAQ is a native, labelled disclosure without invented content", () => {
   const hooks = createHookHarness();
-  const { PublicFaq } = loadUiModule("src/components/public/PublicFaq.tsx", { react: hooks.react });
+  const { PublicFaq } = loadUiModule("src/components/public/PublicFaq.tsx", {
+    react: hooks.react,
+    "./public-faq-disclosure.css": {},
+  });
   const tree = hooks.render(() => PublicFaq({ items: [{ q: "Question", a: "Original answer" }] }));
   assert.equal(elements(tree, (n) => n.type === "details").length, 1);
   const summary = elements(tree, (n) => n.type === "summary")[0];

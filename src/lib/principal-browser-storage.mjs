@@ -45,6 +45,7 @@ export const PRINCIPAL_SESSION_STORAGE_BASES = Object.freeze([
   "kova-workflow-skill-chat",
   "kova-prompt-launch",
   "kova-public-model-launch",
+  "kova-public-thinking-auth",
   "kova-research-launch",
   "kova-work-context",
   "kova-automation-draft",

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
@@ -19,6 +20,8 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
+  const { isLoaded, user } = useUser();
+  const analyticsOwner = isLoaded ? user?.id : undefined;
   useEffect(watchInstallPrompt, []);
   useEffect(() => {
     const started = performance.now();
@@ -34,6 +37,7 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
+    if (!analyticsOwner) return;
     // Analytics batches send on their timer while the current document runs.
     // Starting a server-function fetch during pagehide races browser teardown.
     return platformEvents.subscribe((event) => {
@@ -41,7 +45,7 @@ export function PlatformRuntime() {
         module.queueOperationalEvent(event),
       );
     });
-  }, []);
+  }, [analyticsOwner]);
   return (
     <>
       <Suspense fallback={null}>
