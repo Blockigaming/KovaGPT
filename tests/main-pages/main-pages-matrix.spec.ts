@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { waitForKovaHydration } from "../e2e/hydration";
 
 // Every main page people use in the app, in every theme, contrast mode and
@@ -127,10 +127,8 @@ export const SURFACES: Surface[] = [
     path: "/",
     states: ["signed-in"],
     open: async (page) => {
-      const newChat = page.getByRole("button", { name: "New chat", exact: true });
       // Phones keep New chat inside the navigation drawer.
-      if (!(await newChat.first().isVisible())) await openNavigation(page);
-      await newChat.first().click();
+      await (await sidebarControl(page, "New chat")).click();
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     },
   },
@@ -616,11 +614,9 @@ const LIVE_THEMES: Theme[] = ["dark", "light"];
 // Phones keep the sidebar in a drawer, so open it when a sidebar control is
 // out of view, then hand back the visible control.
 async function sidebarControl(page: Page, name: string) {
-  const control = () =>
-    page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-  if (!(await control().count())) await openNavigation(page);
-  await expect(control()).toBeVisible();
-  return control();
+  const control = page.getByRole("button", { name, exact: true }).filter({ visible: true });
+  await revealInSidebar(page, control);
+  return control.first();
 }
 
 // Opens the sample chat's options menu. When the menu doesn't show, say what the
@@ -659,21 +655,21 @@ async function openChatOptions(page: Page) {
 }
 
 async function openSidebarMore(page: Page) {
-  const more = page.locator(".kova-sidebar-more-disclosure summary");
-  if (!(await more.isVisible())) await openNavigation(page);
-  await more.click();
+  const more = page.locator(".kova-sidebar-more-disclosure summary").filter({ visible: true });
+  await revealInSidebar(page, more);
+  await more.first().click();
   await expect(page.locator(".kova-sidebar-more-disclosure")).toHaveAttribute("open", "");
 }
 
-async function openNavigation(page: Page) {
-  for (const name of ["Open navigation", "Open menu", "Expand sidebar"]) {
-    const button = page.getByRole("button", { name, exact: true });
-    if (await button.first().isVisible()) {
-      await button.first().click();
-      return true;
-    }
-  }
-  return false;
+// Waits until the control or a way to open the sidebar shows, since the sidebar
+// can still be drawing, then opens the sidebar when the control is in it.
+async function revealInSidebar(page: Page, control: Locator) {
+  const opener = page
+    .getByRole("button", { name: /^(?:Open navigation|Open menu|Expand sidebar)$/ })
+    .filter({ visible: true });
+  await expect(control.or(opener).first()).toBeVisible();
+  if (!(await control.count())) await opener.first().click();
+  await expect(control.first()).toBeVisible();
 }
 
 // Pages show a short loading state after hydration. Wait for it to end, the
