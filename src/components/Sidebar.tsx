@@ -1,5 +1,6 @@
 import { KOVA_NATIVE_BACK, nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
+import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
 import { startLocalization, t, useLocalization } from "@/lib/localization";
 import { readChatDeleteIntents, subscribeChatDeleteIntents } from "@/lib/chat-delete-undo";
 import { resumePendingChatDeletions } from "@/lib/permanent-chat-delete";
@@ -395,26 +396,9 @@ export function Sidebar({
     pathname === "/" && historyOwner !== null && hasHistory && historyPaintOwner !== historyOwner;
   useEffect(() => {
     if (!historyDeferred) return;
-    let cancelled = false;
-    let frame = 0;
-    const reveal = () => {
-      if (cancelled) return;
-      cancelled = true;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(fallback);
+    return afterFirstPaint(window, () => {
       startTransition(() => setHistoryPaintOwner(historyOwner));
-    };
-    // Two frames allow the initial shell to paint; a bounded fallback also
-    // makes history available in background tabs with throttled frames.
-    const fallback = window.setTimeout(reveal, 250);
-    frame = window.requestAnimationFrame(() => {
-      frame = window.requestAnimationFrame(reveal);
     });
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(fallback);
-    };
   }, [historyDeferred, historyOwner]);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
     (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,

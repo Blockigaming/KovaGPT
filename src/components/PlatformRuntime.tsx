@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
@@ -19,6 +20,8 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
+  const [secondaryReady, setSecondaryReady] = useState(false);
+  useEffect(() => afterFirstPaint(window, () => setSecondaryReady(true)), []);
   useEffect(watchInstallPrompt, []);
   useEffect(() => {
     const started = performance.now();
@@ -59,7 +62,7 @@ export function PlatformRuntime() {
       </Suspense>
       <Suspense fallback={null}>
         <WorkSyncRuntime />
-        <PwaRuntime />
+        {secondaryReady ? <PwaRuntime /> : null}
       </Suspense>
       {DeveloperConsole ? (
         <Suspense fallback={null}>
