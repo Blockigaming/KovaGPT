@@ -1110,9 +1110,10 @@ export function Sidebar({
   };
 
   const query = searchOpen ? searchQuery.trim() : "";
-  const savedConversations = signedIn && (!historyDeferred || searchOpen)
-    ? conversations.filter((chat) => !pendingDeleteIds.has(chat.id))
-    : [];
+  const savedConversations =
+    signedIn && (!historyDeferred || searchOpen)
+      ? conversations.filter((chat) => !pendingDeleteIds.has(chat.id))
+      : [];
   const searchResults = query
     ? searchConversations(savedConversations, query, { matchAny: true })
     : null;
