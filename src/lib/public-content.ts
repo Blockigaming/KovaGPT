@@ -656,18 +656,26 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   ),
   page(
     "gpts",
-    "KovaGPT assistants",
-    "Assistants",
-    "Browse KovaGPT assistants without copying third-party GPT listings or user-generated content.",
-    "KovaGPT's assistant directory contains Kova-owned or explicitly published assistant configurations with clear capability and ownership boundaries.",
+    "Kovas",
+    "Product",
+    "Explore Kovas, specialized chats for focused tasks, with your own account permissions and plan.",
+    "Give a conversation a purpose. Use a published Kova or create a specialized chat with instructions and context suited to the work you want to do.",
     [
       {
-        title: "Published assistants only",
-        body: "An assistant appears when its configuration is available through KovaGPT. External names, instructions, files, conversations, ratings, and creator content are not imported without authorization.",
+        title: "Start with a purpose",
+        body: "A Kova is a specialized chat. For example, you could define a writing reviewer, a study partner, or a coding helper. These are examples of purposes, not listings of published Kovas.",
       },
       {
-        title: "Review before use",
-        body: "Check an assistant's description, tools, data needs, and limitations. Generated output still requires verification appropriate to the task.",
+        title: "Make it your own",
+        body: "In the Kovas workspace, configure the name, description, instructions, and supported settings. Keep only the knowledge you are authorized to use.",
+      },
+      {
+        title: "Explore published Kovas",
+        body: "The community directory shows Kovas made public through KovaGPT's publishing workflow. It does not import third-party GPT listings or creator content.",
+      },
+      {
+        title: "Stay in control",
+        body: "Kovas use your account's permissions and plan, not the creator's. Review their instructions, tools, data needs, and limitations before use, and verify important output.",
       },
     ],
   ),

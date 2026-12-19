@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
 import { optionalLazy } from "@/lib/optional-lazy.mjs";
 import { ChatHistoryRuntime, WorkSyncRuntime } from "@/components/SyncRuntimeLoader";
-import { useUser } from "@/components/auth/ClerkSafe";
 // PWA user-action paths can initialize independently. Sync runtimes instead
 // share explicit recovery with their account-bound controls.
 const PwaRuntime = optionalLazy(() =>
@@ -20,14 +20,9 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
-  const { isSignedIn, isLoaded } = useUser();
+  const { isLoaded, user } = useUser();
+  const analyticsOwner = isLoaded ? user?.id : undefined;
   useEffect(watchInstallPrompt, []);
-  useEffect(() => {
-    if (!isLoaded) return;
-    void import("@/lib/operational-analytics").then((module) =>
-      module.setOperationalAccount(isSignedIn ? "signed-in" : "signed-out"),
-    );
-  }, [isLoaded, isSignedIn]);
   useEffect(() => {
     const started = performance.now();
     const frame = requestAnimationFrame(() => {
@@ -42,6 +37,8 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
+    // The operational event endpoint requires an authenticated owner.
+    if (!analyticsOwner) return;
     const unsubscribe = platformEvents.subscribe((event) => {
       void import("@/lib/operational-analytics").then((module) =>
         module.queueOperationalEvent(event),
@@ -59,7 +56,7 @@ export function PlatformRuntime() {
       window.removeEventListener("pagehide", flushOnPageHide);
       flush(false);
     };
-  }, []);
+  }, [analyticsOwner]);
   return (
     <>
       <Suspense fallback={null}>
