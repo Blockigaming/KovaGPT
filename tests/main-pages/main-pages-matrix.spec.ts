@@ -1114,6 +1114,20 @@ async function tabThrough(page: Page) {
         // settles, as a person sees it: about half a second.
         for (let frame = 0; frame < 30 && !shown(); frame += 1)
           await new Promise((resolve) => requestAnimationFrame(resolve));
+        // Judge before the steps below move focus away and back.
+        const inView = shown();
+        // Kept for the report: where the control sits and how far the box
+        // that scrolls it has moved.
+        const where = (() => {
+          const box = node.getBoundingClientRect();
+          let scroller = node.parentElement;
+          while (scroller && scroller.scrollHeight <= scroller.clientHeight)
+            scroller = scroller.parentElement;
+          const scrolled = scroller
+            ? `, its scroll box at ${Math.round(scroller.scrollTop)} of ${scroller.scrollHeight - scroller.clientHeight}`
+            : "";
+          return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}`;
+        })();
         // Focus is visible when focusing the control changes how it, one of its
         // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
         // border or fill. Compare the focused look with the resting look.
@@ -1167,19 +1181,8 @@ async function tabThrough(page: Page) {
           tag: node.tagName.toLowerCase(),
           ring,
           focusVisible,
-          inView: shown(),
-          // Kept for the report: where the control sits and how far the box
-          // that scrolls it has moved.
-          where: (() => {
-            const box = node.getBoundingClientRect();
-            let scroller = node.parentElement;
-            while (scroller && scroller.scrollHeight <= scroller.clientHeight)
-              scroller = scroller.parentElement;
-            const scrolled = scroller
-              ? `, its scroll box at ${Math.round(scroller.scrollTop)} of ${scroller.scrollHeight - scroller.clientHeight}`
-              : "";
-            return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}`;
-          })(),
+          inView,
+          where,
           hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
           outsideDialog: inDialog && !node.closest("[role=dialog], [role=alertdialog]"),
         };
