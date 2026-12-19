@@ -338,7 +338,7 @@ function LibraryImageMedia({
       {image.url ? (
         <img
           src={image.url}
-          alt={item.title}
+          alt={displayLibraryTitle(item.title)}
           loading={eager ? "eager" : "lazy"}
           className={className}
           onLoad={image.markLoaded}
@@ -979,7 +979,12 @@ function LibraryPage() {
     !libraryCleared
       ? pendingDelete
       : null;
-  const deleteSummary = libraryDeleteConfirmation(visiblePendingDelete?.items ?? []);
+  const deleteSummary = libraryDeleteConfirmation(
+    (visiblePendingDelete?.items ?? []).map((item) => ({
+      ...item,
+      title: displayLibraryTitle(item.title),
+    })),
+  );
   useEffect(() => {
     setPendingDelete(null);
     setDeleteDialogOpen(false);
@@ -1460,7 +1465,7 @@ function LibraryPage() {
             if (button) deleteActionButtonsRef.current.set(item.id, button);
             else deleteActionButtonsRef.current.delete(item.id);
           }}
-          aria-label={`Actions for ${item.title}`}
+          aria-label={`Actions for ${displayLibraryTitle(item.title)}`}
           onFocus={(event) => {
             previewReturnFocusRef.current = event.currentTarget;
           }}
@@ -1684,7 +1689,7 @@ function LibraryPage() {
     };
     const selection = !workspaceReference ? (
       <label className="kova-library-select kova-file-selection">
-        <span className="sr-only">Select {item.title}</span>
+        <span className="sr-only">Select {displayLibraryTitle(item.title)}</span>
         <input
           data-ui-reference="chatgpt.checkbox"
           type="checkbox"
@@ -2460,7 +2465,9 @@ function LibraryPage() {
               {textWorkspaceItem ? (
                 <>
                   <header className="kova-library-text-header">
-                    <DialogTitle className="truncate">{textWorkspaceItem.title}</DialogTitle>
+                    <DialogTitle className="truncate">
+                      {displayLibraryTitle(textWorkspaceItem.title)}
+                    </DialogTitle>
                     <DialogDescription className="sr-only">
                       Saved text in your Library
                     </DialogDescription>
@@ -2514,7 +2521,7 @@ function LibraryPage() {
                     <div className="spec400-library-inspector-title">
                       <div className="min-w-0 flex-1">
                         <DialogTitle className="truncate text-base">
-                          {visiblePreviewItem.title}
+                          {displayLibraryTitle(visiblePreviewItem.title)}
                         </DialogTitle>
                         <DialogDescription className="text-xs">
                           {visiblePreviewItem.item_type.replace(/_/g, " ")} ·{" "}
@@ -2567,7 +2574,9 @@ function LibraryPage() {
                         Library
                       </a>
                       <span aria-hidden="true">/</span>
-                      <span aria-current="page">{visiblePreviewItem.title}</span>
+                      <span aria-current="page">
+                        {displayLibraryTitle(visiblePreviewItem.title)}
+                      </span>
                     </nav>
                     {detailKey ? (
                       <p className="spec400-supporting">
@@ -2577,7 +2586,7 @@ function LibraryPage() {
                     ) : null}
                     <dl className="spec400-file-details">
                       <dt>Saved title</dt>
-                      <dd>{visiblePreviewItem.title}</dd>
+                      <dd>{displayLibraryTitle(visiblePreviewItem.title)}</dd>
                       <dt>Original filename</dt>
                       <dd>{visiblePreviewItem.file_name?.trim() || "Not recorded"}</dd>
                       <dt>Type</dt>
@@ -2708,7 +2717,7 @@ function LibraryPage() {
             >
               <header className="shrink-0 border-b border-border p-4 pr-16 sm:pl-6">
                 <DialogTitle className="truncate text-base">
-                  {visibleSharedPreview.title}
+                  {displayLibraryTitle(visibleSharedPreview.title)}
                 </DialogTitle>
                 <DialogDescription className="text-xs">
                   Read-only snapshot · {visibleSharedPreview.snapshot.messages.length} messages ·{" "}
