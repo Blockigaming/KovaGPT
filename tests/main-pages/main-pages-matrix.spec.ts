@@ -243,15 +243,21 @@ export const SURFACES: Surface[] = [
       const thinking = page
         .getByRole("button", { name: "Thinking", exact: true })
         .filter({ visible: true });
+      // The menu can take the Thinking switch's place once the plan loads, so
+      // act on whichever control still shows.
       await expect(menu.or(thinking).first()).toBeVisible();
-      if (await menu.count()) {
-        await menu.first().click();
-        await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
-      } else {
-        if ((await thinking.first().getAttribute("aria-pressed")) !== "true")
-          await thinking.first().click();
-        await expect(thinking.first()).toHaveAttribute("aria-pressed", "true");
-      }
+      await expect(async () => {
+        if (await menu.count()) {
+          await menu.first().click({ timeout: 2_000 });
+          await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible({
+            timeout: 2_000,
+          });
+          return;
+        }
+        if ((await thinking.first().getAttribute("aria-pressed", { timeout: 2_000 })) !== "true")
+          await thinking.first().click({ timeout: 2_000 });
+        await expect(thinking.first()).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
     },
   },
   {
@@ -623,31 +629,62 @@ async function sidebarControl(page: Page, name: string) {
 // page looked like, so a run shows why.
 async function openChatOptions(page: Page) {
   const trigger = await sidebarControl(page, "Options for Composer review chat");
+  // Record what the press does, so a menu that doesn't show can be explained.
+  await trigger.evaluate((button) => {
+    const log: string[] = [];
+    const start = performance.now();
+    const note = (text: string) => log.push(`${Math.round(performance.now() - start)}ms ${text}`);
+    (window as unknown as { kovaMenuLog: string[] }).kovaMenuLog = log;
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "touchstart"])
+      document.addEventListener(
+        type,
+        (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          const kind = event instanceof PointerEvent ? ` ${event.pointerType}` : "";
+          note(
+            `${type}${kind} on ${target?.getAttribute("aria-label") ?? target?.tagName.toLowerCase()}${event.defaultPrevented ? " prevented" : ""}`,
+          );
+        },
+        { capture: true },
+      );
+    new MutationObserver(() => note(`trigger state=${button.getAttribute("data-state")}`)).observe(
+      button,
+      { attributes: true, attributeFilter: ["data-state"] },
+    );
+    new MutationObserver(() =>
+      note(`menus ${document.querySelectorAll('[role="menu"]').length}`),
+    ).observe(document.body, { childList: true });
+  });
   await trigger.click();
   const menu = page.getByRole("menu").filter({ visible: true });
   try {
     await expect(menu).toBeVisible({ timeout: 5_000 });
   } catch (error) {
-    const seen = await trigger
-      .evaluate(
-        (button) => {
-          const menus = Array.from(document.querySelectorAll('[role="menu"]')).map((element) => {
-            const style = getComputedStyle(element);
-            const box = element.getBoundingClientRect();
-            return `${element.getAttribute("data-state")} ${style.visibility} ${style.opacity} ${Math.round(box.width)}x${Math.round(box.height)}`;
-          });
-          const active = document.activeElement;
-          return [
-            `trigger expanded=${button.getAttribute("aria-expanded")} state=${button.getAttribute("data-state")}`,
-            `menus [${menus.join("; ")}]`,
-            `focus ${active?.tagName.toLowerCase()} "${active?.getAttribute("aria-label") ?? ""}"`,
-            `drawer ${document.querySelector(".kova-sidebar")?.getAttribute("data-state") ?? "none"}`,
-          ].join(", ");
-        },
-        undefined,
-        { timeout: 2_000 },
-      )
-      .catch(() => "a trigger that could not be read");
+    const seen = await page
+      .evaluate((name) => {
+        const button = document.querySelector(`[aria-label="${name}"]`);
+        const shown = (element: Element | null) => {
+          if (!element) return "missing";
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} ${style.visibility}`;
+        };
+        const menus = Array.from(document.querySelectorAll('[role="menu"]')).map((element) => {
+          const style = getComputedStyle(element);
+          return `${element.getAttribute("data-state")} ${style.visibility} ${style.opacity} ${shown(element)}`;
+        });
+        const active = document.activeElement;
+        const sidebar = document.querySelector(".kova-sidebar");
+        return [
+          `trigger ${shown(button)} expanded=${button?.getAttribute("aria-expanded")} state=${button?.getAttribute("data-state")}`,
+          `menus [${menus.join("; ")}]`,
+          `focus ${active?.tagName.toLowerCase()} "${active?.getAttribute("aria-label") ?? ""}"`,
+          `sidebar ${sidebar?.getAttribute("data-state") ?? "none"} ${shown(sidebar)}`,
+          `path ${location.pathname}${location.search}`,
+          `events [${((window as unknown as { kovaMenuLog?: string[] }).kovaMenuLog ?? []).slice(0, 30).join("; ")}]`,
+        ].join(", ");
+      }, "Options for Composer review chat")
+      .catch(() => "a page that could not be read");
     throw new Error(`the chat options menu did not show after one press: ${seen}`, {
       cause: error,
     });
@@ -1201,6 +1238,7 @@ async function tabThrough(page: Page) {
     return { hasFocus: document.hasFocus(), inDialog: Boolean(dialog) };
   });
   const visited: string[] = [];
+  const labels: string[] = [];
   let firstKey = "";
   // Enough stops for the longest page; a pass that runs out is reported.
   const stops = 250;
@@ -1318,12 +1356,24 @@ async function tabThrough(page: Page) {
           detail: `first Tab lands on "${focus.label}", not Skip to content`,
         });
     } else if (focus.key === firstKey) break;
+    // A dialog keeps focus inside itself, and its loop may not pass the first
+    // stop again, so any control that comes round again closes the loop.
+    else if (start.inDialog && visited.includes(focus.key) && visited.at(-1) !== focus.key) break;
     if (visited.length > 3 && visited.slice(-3).every((key) => key === focus.key)) {
       // Firefox can keep focus on the page's last control when Tab has
       // nowhere left to go. That is the end of the page, not a trap.
       const lastControl = await page.evaluate(() => {
+        // In an open dialog, the end is the dialog's last control.
+        const scope =
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              "[role=dialog], [role=alertdialog], dialog[open]",
+            ),
+          ]
+            .filter((node) => node.contains(document.activeElement))
+            .at(-1) ?? document;
         const controls = [
-          ...document.querySelectorAll<HTMLElement>(
+          ...scope.querySelectorAll<HTMLElement>(
             "a[href], button, input, select, textarea, summary, [tabindex]",
           ),
         ].filter((node) => {
@@ -1343,6 +1393,7 @@ async function tabThrough(page: Page) {
       break;
     }
     visited.push(focus.key);
+    labels.push(focus.label);
     if (!focus.inView)
       findings.push({
         check: "keyboard",
@@ -1367,7 +1418,7 @@ async function tabThrough(page: Page) {
   if (step === stops)
     findings.push({
       check: "keyboard",
-      detail: `Tab did not get round the page in ${stops} stops`,
+      detail: `Tab did not get round the page in ${stops} stops (${new Set(visited).size} different stops; first ${labels.slice(0, 3).join(", ")}; last ${labels.slice(-4).join(", ")})`,
     });
   // Every page has at least Skip to content, so a pass that reached nothing
   // means the check itself did not run.

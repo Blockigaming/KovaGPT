@@ -1125,6 +1125,11 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
   background: transparent;
   font: inherit;
 }
+/* The search box has no border of its own, so keyboard focus draws a quiet edge
+   around the whole field. */
+.kova-chat-search-field:has(input:focus-visible) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 38%, transparent);
+}
 .kova-chat-search-field button,
 .kova-chat-search-results button {
   display: flex;

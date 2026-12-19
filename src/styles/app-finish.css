@@ -1244,6 +1244,12 @@
   background: var(--accent);
   color: var(--foreground);
 }
+@media (pointer: coarse) {
+  .kova-effort-reset {
+    width: 44px;
+    height: 44px;
+  }
+}
 
 .kova-effort-control {
   position: relative;
