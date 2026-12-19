@@ -1,5 +1,6 @@
 import { KOVA_NATIVE_BACK, nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
+import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
 import { startLocalization, t, useLocalization } from "@/lib/localization";
 import { readChatDeleteIntents, subscribeChatDeleteIntents } from "@/lib/chat-delete-undo";
 import { resumePendingChatDeletions } from "@/lib/permanent-chat-delete";
@@ -48,7 +49,16 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useAccountProfile } from "@/lib/use-account-profile";
 import { SignInButton, useClerkSafe, useUser } from "@/components/auth/ClerkSafe";
@@ -375,6 +385,21 @@ export function Sidebar({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  // Keep the composer and navigation shell on the first paint. Once the
+  // current account's history arrives, render the expensive row tree at
+  // transition priority after a paint opportunity. Search still uses the
+  // complete, current-account history immediately when explicitly opened.
+  const historyOwner = signedIn ? (user?.id ?? null) : null;
+  const hasHistory = conversations.length > 0;
+  const [historyPaintOwner, setHistoryPaintOwner] = useState<string | null>(null);
+  const historyDeferred =
+    pathname === "/" && historyOwner !== null && hasHistory && historyPaintOwner !== historyOwner;
+  useEffect(() => {
+    if (!historyDeferred) return;
+    return afterFirstPaint(window, () => {
+      startTransition(() => setHistoryPaintOwner(historyOwner));
+    });
+  }, [historyDeferred, historyOwner]);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
     (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,
   );
@@ -1085,9 +1110,10 @@ export function Sidebar({
   };
 
   const query = searchOpen ? searchQuery.trim() : "";
-  const savedConversations = signedIn
-    ? conversations.filter((chat) => !pendingDeleteIds.has(chat.id))
-    : [];
+  const savedConversations =
+    signedIn && (!historyDeferred || searchOpen)
+      ? conversations.filter((chat) => !pendingDeleteIds.has(chat.id))
+      : [];
   const searchResults = query
     ? searchConversations(savedConversations, query, { matchAny: true })
     : null;
@@ -1096,12 +1122,16 @@ export function Sidebar({
       {mobileViewport ? <ArrowLeft aria-hidden="true" /> : <X aria-hidden="true" />}
     </button>
   );
-  const pinned = savedConversations
-    .filter((conversation) => conversation.pinned)
-    .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0));
-  const recents = savedConversations
-    .filter((conversation) => !conversation.pinned)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const pinned = historyDeferred
+    ? []
+    : savedConversations
+        .filter((conversation) => conversation.pinned)
+        .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0));
+  const recents = historyDeferred
+    ? []
+    : savedConversations
+        .filter((conversation) => !conversation.pinned)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
 
   const heldMenu =
     mobileViewport && mobileChatMenuId !== null && heldChatRef.current === mobileChatMenuId;
@@ -2160,6 +2190,7 @@ export function Sidebar({
             <section
               className="kova-sidebar-history"
               aria-label="Chats"
+              aria-busy={historyDeferred || undefined}
               hidden={!layout.recentChats}
             >
               {pinned.length > 0 ? (
@@ -2182,9 +2213,9 @@ export function Sidebar({
                   {recents.map(chatRow)}
                 </div>
               ) : null}
-              {savedConversations.length === 0 ? (
+              {historyDeferred || savedConversations.length === 0 ? (
                 <p className="kova-sidebar-empty">
-                  {!isLoaded || chatsSyncing
+                  {!isLoaded || chatsSyncing || historyDeferred
                     ? "Loading chats…"
                     : signedIn
                       ? t("No saved chats yet.")

@@ -237,3 +237,24 @@ test("nonce wrapping preserves streamed prompt bodies and authentication headers
   );
   assert.equal(await response.text(), "Answer");
 });
+
+test("dynamic responses cannot become cacheable across accounts or reloads", async () => {
+  for (const [path, type] of [
+    ["/", "text/html"],
+    ["/api/chat/history", "application/json"],
+    ["/_serverFn/example", "application/json"],
+    ["/api/document-export", "application/pdf"],
+    ["/api/chat", "text/event-stream"],
+  ]) {
+    for (const cache of [undefined, "no-cache", "public, max-age=3600", "private, max-age=60"]) {
+      const app = serverWithRoute(() => {
+        const headers = new Headers({ "content-type": type });
+        if (cache) headers.set("cache-control", cache);
+        return new Response("synthetic account data", { headers });
+      });
+      const response = await app.fetch(new Request("https://app.example.test" + path), {}, {});
+      assert.equal(response.headers.get("cache-control"), "private, no-store", path);
+      assert.equal(await response.text(), "synthetic account data");
+    }
+  }
+});

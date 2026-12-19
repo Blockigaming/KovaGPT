@@ -21,6 +21,21 @@ const destinationTitles: Record<string, string> = {
   notifications: "Notifications",
   maps: "Maps",
   settings: "Settings",
+  files: "Files",
+  goals: "Goals",
+  work: "Work",
+  sites: "Sites",
+  organization: "Organization",
+  "prompt-studio": "Prompt Studio",
+  "audit-log": "Activity",
+  study: "Study",
+  brain: "Kova Brain",
+  translate: "Translate",
+  writing: "Writing",
+  write: "Writing editor",
+  inbox: "Inbox",
+  finances: "Finances",
+  summary: "Summary",
 };
 
 export function RouteLoading({ pathname: requestedPath }: { pathname?: string }) {
@@ -40,7 +55,8 @@ export function RouteLoading({ pathname: requestedPath }: { pathname?: string })
   if (pathname === "/contact-support") return <ContactSupportLoading />;
   const section = pathname.split("/")[1];
   const title = destinationTitles[section] ?? "KovaGPT";
-  const privateDestination = requiresAppAccount(pathname) || pathname === "/inbox";
+  const privateDestination =
+    requiresAppAccount(pathname) || pathname === "/inbox" || pathname === "/finances";
   const body = (
     <div
       className="kova-destination-loading"
