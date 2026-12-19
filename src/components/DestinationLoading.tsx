@@ -1,3 +1,4 @@
+import { PagePlaceholder } from "@/components/PagePlaceholder";
 import {
   Folder,
   FolderKanban,
@@ -542,7 +543,5 @@ export function DestinationLoadingBody({ pathname }: { pathname: string }) {
   if (path === "/images") return <ImagesLoading />;
   if (path === "/scheduled-tasks") return <ScheduledTasksLoading />;
   if (path === "/notifications") return <NotificationsLoading />;
-  // Never guess another page's content. Uncatalogued routes keep a quiet
-  // theme-correct canvas until their own actual layout is available.
-  return <main id="main-content" className="min-h-dvh w-full bg-background" />;
+  return <PagePlaceholder path={path} />;
 }
