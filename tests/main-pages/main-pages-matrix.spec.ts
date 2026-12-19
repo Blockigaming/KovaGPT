@@ -1109,8 +1109,10 @@ async function tabThrough(page: Page) {
           );
         };
         // WebKit can scroll a newly focused control into view a frame or two
-        // after the Tab. Judge where the page settles, as a person sees it.
-        for (let frame = 0; frame < 10 && !shown(); frame += 1)
+        // after the Tab, and Firefox on a busy test machine has taken longer
+        // (the same Cancel button passed on its own). Judge where the page
+        // settles, as a person sees it: about half a second.
+        for (let frame = 0; frame < 30 && !shown(); frame += 1)
           await new Promise((resolve) => requestAnimationFrame(resolve));
         // Focus is visible when focusing the control changes how it, one of its
         // pseudo-elements or a wrapper around it is drawn: a ring, shadow,
