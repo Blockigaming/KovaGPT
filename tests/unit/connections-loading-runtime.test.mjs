@@ -164,3 +164,11 @@ test("RouteLoading forwards the current destination query without reusing anothe
   state.location.pathname = "/library";
   assert.equal(body({ pathname: "/apps" }).props.search, "");
 });
+
+test("translation placeholders never duplicate the page landmark during account checks", () => {
+  const { ui } = fixture();
+  const canvas = ui.DestinationLoadingBody({ pathname: "/translate/english-to-urdu" });
+  assert.equal(canvas.type, "div");
+  assert.equal(canvas.props.id, undefined);
+  assert.equal(canvas.props["aria-hidden"], "true");
+});

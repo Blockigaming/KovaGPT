@@ -1010,5 +1010,6 @@ export function DestinationLoadingBody({
   if (path === "/notifications") return <NotificationsLoading />;
   // Never guess another page's content. Uncatalogued routes keep a quiet
   // theme-correct canvas until their own actual layout is available.
-  return <main id="main-content" className="min-h-dvh w-full bg-background" />;
+  // The route and account dialog can render this together. Only the page owns the landmark.
+  return <div aria-hidden="true" className="min-h-dvh w-full bg-background" />;
 }
