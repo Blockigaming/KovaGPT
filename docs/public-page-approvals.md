@@ -598,7 +598,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 045  | Outlook Calendar connection (`/connections/outlook-calendar`)  | Approved | Partial    | Pending    |
 | 046  | OneDrive connection (`/connections/onedrive`)                  | Approved | Partial    | Pending    |
 | 047  | Slack connection (`/connections/slack`)                        | Approved | Partial    | Pending    |
-| 048  | Android Health Connect (`/connections/android-health-connect`) | Pending  | Pending    | Pending    |
+| 048  | Android Health Connect (`/connections/android-health-connect`) | Approved | Partial    | Pending    |
+| 049  | Apple Health (`/connections/apple-health`)                     | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -741,3 +742,7 @@ The owner approved the OneDrive review at 46ab2292. Batch 2 has 21/25 design app
 ### December 18 — Page 047 design approved
 
 The owner approved the Slack review at 8f05137e. Batch 2 has 22/25 design approvals. Page 048 illustrates steps, sleep and heart rate with fictional readings. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 048 design approved
+
+The owner approved the Android Health Connect review at 5589573e. Batch 2 has 23/25 design approvals. Page 049 illustrates Apple Health trends using fictional readings and user-provided context. Provider and destination verification remain separate. No deployment.

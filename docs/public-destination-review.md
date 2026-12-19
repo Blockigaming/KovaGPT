@@ -322,7 +322,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 048 — Android Health Connect
 
-- [ ] `/connections/android-health-connect` — review all three examples under Steps, Sleep and Heart rate.
+- [x] `/connections/android-health-connect` — owner approved Steps, Sleep and Heart rate at 5589573e.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 049 — Apple Health
+
+- [ ] `/connections/apple-health` — review all three examples under Activity, Sleep and Trends.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

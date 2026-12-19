@@ -79,6 +79,8 @@ jobs:
             grep: "Page 047"
           - scope: page-048
             grep: "Page 048"
+          - scope: page-049
+            grep: "Page 049"
           - scope: batch-1
             grep: "Batch 1 discover destination controls"
           - scope: image-quality
