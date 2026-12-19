@@ -295,3 +295,30 @@ test("sign-out cancels the scheduled retry without restoring the old owner's wri
   assert.equal(h.retryTimers.size, 0);
   assert.deepEqual(h.events, ["connecting"]);
 });
+
+test("a failed writer can reopen on send without another retry ladder", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      if (++attempts <= 5) throw new Error("chat_history_device_unavailable");
+      h.view.ready = true;
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  for (let i = 0; i < 3; i++) {
+    [...h.retryTimers.values()][0].callback();
+    await flush();
+  }
+  await h.view.retryInitialization();
+  assert.equal(attempts, 5);
+  assert.equal(h.view.writable, false);
+  assert.equal(h.retryTimers.size, 0);
+  await h.view.retryInitialization();
+  assert.equal(attempts, 6);
+  assert.equal(h.view.writable, true);
+  assert.equal(h.view.retryInitialization, undefined);
+  h.lifetime.abort();
+  await owned;
+});

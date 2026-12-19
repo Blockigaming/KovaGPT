@@ -329,9 +329,10 @@ export function ChatHistorySyncRuntime() {
       });
       const writer = controller;
       let initializing = false;
-      const initializeWriter = async () => {
+      const initializeWriter = async (singleAttempt = false) => {
         if (writerSignal.aborted || initializing) return;
         initializing = true;
+        delete view.retryInitialization;
         try {
           // Safari can transiently reject IndexedDB initialization after navigation
           // or wake. Keep ownership and retry the same guarded initialization
@@ -342,8 +343,9 @@ export function ChatHistorySyncRuntime() {
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              const delay = retryDelays[attempt];
+              const delay = singleAttempt ? undefined : retryDelays[attempt];
               if (delay === undefined) {
+                view.retryInitialization = () => initializeWriter(true);
                 event("device_error");
                 return;
               }
@@ -389,6 +391,7 @@ export function ChatHistorySyncRuntime() {
       clearTimeout(timer);
       clearTimeout(handoffTimer);
       handoffTimer = undefined;
+      delete view.retryInitialization;
       releaseWriter = undefined;
       view.writable = false;
       controller = null;
