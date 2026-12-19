@@ -1,0 +1,127 @@
+name: Public pages 001-050 cross-browser
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/public-50-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        profile: [desktop, tablet, phone, landscape, zoom, contrast]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      ENGINE: ${{ matrix.browser }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Run all 50 routes in both themes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          cat > public-50.config.ts <<'CONFIG'
+          import base from "./playwright.public-design.config";
+          export default {
+            ...base, testMatch: "public-50.spec.ts", workers: 2,
+            use: {...base.use, browserName: process.env.ENGINE, screenshot: "only-on-failure"},
+            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=1800000"}
+          };
+          CONFIG
+          cat > tests/e2e/public-50.spec.ts <<'SPEC'
+          import {test, expect, devices} from "@playwright/test";
+          import {readFileSync} from "node:fs";
+          import {waitForKovaHydration} from "./hydration";
+          const source = readFileSync("tests/e2e/public-destination-review.spec.ts","utf8");
+          const routes = ["batchOne","typographyRoutes"].flatMap(name =>
+            [...source.split("const "+name+" = [")[1].split("];")[0].matchAll(/"(\/[^"]*)"/g)].map(m=>m[1]));
+          expect(routes.length).toBe(49);
+          expect(new Set(routes).size).toBe(49);
+          expect(routes).toContain("/pricing");
+          routes.push("/pricing#compare-plans");
+          expect(routes.length).toBe(50);
+          const profile = process.env.PROFILE!;
+          const [width,height] = ({
+            desktop:[1440,900],tablet:[820,1180],phone:[390,844],
+            landscape:[844,390],zoom:[720,450],contrast:[1280,800]
+          })[profile]!;
+          for (const route of routes) for(const theme of ["light","dark"] as const) {
+            test(route+" "+theme, async ({browser,browserName})=>{
+              const touch = ["phone","tablet","landscape"].includes(profile);
+              const iphone = browserName==="webkit" && ["phone","landscape"].includes(profile);
+              const context = await browser.newContext({
+                ...(iphone ? devices["iPhone 13"] : {}),
+                baseURL:"http://127.0.0.1:4189", viewport:{width,height},
+                screen:{width,height}, colorScheme:theme, hasTouch:touch,
+                ...(browserName==="firefox" ? {} : {isMobile:touch}),
+                deviceScaleFactor:iphone ? 3 : profile==="zoom" ? 2 : 1,
+                reducedMotion:profile==="contrast" ? "reduce" : "no-preference"
+              });
+              try {
+                const page=await context.newPage();
+                const errors:string[]=[];
+                page.on("pageerror",error=>errors.push(error.message));
+                await page.addInitScript(t=>localStorage.setItem("kova-theme-mode",t),theme);
+                const path=route.split("#")[0];
+                const response=await page.goto(path);
+                expect(response?.ok()).toBe(true);
+                await waitForKovaHydration(page);
+                if(route==="/") await expect(page.locator("#public-home-title")).toBeVisible({timeout:60000});
+                await page.evaluate(()=>document.fonts.ready.then(()=>true));
+                await expect(page.locator("body")).not.toHaveText("");
+                await expect(page.locator("html")).toHaveCSS("color-scheme",theme);
+                expect(new URL(page.url()).pathname).toBe(path);
+                if(route.endsWith("#compare-plans")){
+                  const panel=page.locator("details.pricing-detailed-comparison");
+                  await panel.locator("summary").click();
+                  await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
+                }
+                const check=async()=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+                await check();
+                if(profile==="zoom"){
+                  await page.addStyleTag({content:"html {font-size:200% !important}"});
+                  await check();
+                }
+                if(profile==="contrast"){
+                  await page.addScriptTag({path:process.env.RUNNER_TEMP+"/contrast/node_modules/axe-core/axe.min.js"});
+                  const result=await page.evaluate(async()=>{
+                    const audit=await (window as any).axe.run(document,{runOnly:["color-contrast"]});
+                    return audit.violations.flatMap((v:any)=>v.nodes.map((n:any)=>[n.target,n.failureSummary]));
+                  });
+                  expect.soft(result).toEqual([]);
+                  if(browserName==="chromium"){
+                    await page.emulateMedia({forcedColors:"active"});
+                    await check();
+                  }
+                }
+                expect(errors).toEqual([]);
+              } finally {await context.close();}
+            });
+          }
+          SPEC
+          npx playwright test --config public-50.config.ts
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: public-50-${{ matrix.browser }}-${{ matrix.profile }}
+          path: test-results
+          retention-days: 7
