@@ -1,3 +1,4 @@
+import { OutlookShowcase } from "./OutlookShowcase";
 import { SharePointShowcase } from "./SharePointShowcase";
 import { TeamsShowcase } from "./TeamsShowcase";
 import { LinearShowcase } from "./LinearShowcase";
@@ -30,6 +31,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/outlook") return <OutlookShowcase />;
   if (item.path === "/connections/sharepoint") return <SharePointShowcase />;
   if (item.path === "/connections/microsoft-teams") return <TeamsShowcase />;
   if (item.path === "/connections/linear") return <LinearShowcase />;

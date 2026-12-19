@@ -69,6 +69,8 @@ jobs:
             grep: "Page 042"
           - scope: page-043
             grep: "Page 043"
+          - scope: page-044
+            grep: "Page 044"
           - scope: batch-1
             grep: "Batch 1 discover destination controls"
           - scope: image-quality
@@ -90,6 +92,9 @@ jobs:
       - name: Validate one-shot prompt handoffs
         if: matrix.scope == 'page-027'
         run: node --test tests/unit/public-model-launch.test.mjs
+      - name: Check public connector coverage
+        if: matrix.scope == 'page-044'
+        run: node --test tests/unit/public-connector-guides.test.mjs
       - run: npx playwright install chromium
       - run: npm run build
       - name: Capture actual browser review

@@ -277,9 +277,61 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 043 — SharePoint connection
 
-- [ ] `/connections/sharepoint` — review all three examples under Files, Sites and Lists.
+- [x] `/connections/sharepoint` — owner approved Files, Sites and Lists at 18d858c2.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
 - [ ] Security controls → `/features/security`
 - [ ] Contact support → `/contact-support`
+
+### Page 044 — Outlook connection
+
+- [ ] `/connections/outlook` — review all three examples under Inbox, Threads and Drafts.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Connector coverage and independent destination checks
+
+For every directory addition, include a public guide, route registration and checklist entry. Review each guide on all devices and themes, follow its controls, then separately verify provider permissions or the coming-soon state. Reconnect is private account state. Illustrations do not establish live permissions. Health and Finances are category views. Keep individual design approvals separate.
+
+- [ ] GitHub — `/connections/github` — Requires configuration
+- [ ] Google Drive — `/connections/google-drive` — Requires configuration
+- [ ] Gmail — `/connections/gmail` — Requires configuration
+- [ ] Google Calendar — `/connections/google-calendar` — Requires configuration
+- [ ] Stripe — `/connections/stripe` — Coming soon
+- [ ] Notion — `/connections/notion` — Requires configuration
+- [ ] Linear — `/connections/linear` — Requires configuration
+- [ ] Figma — `/connections/figma` — Coming soon
+- [ ] Canva — `/connections/canva` — Coming soon
+- [ ] Box — `/connections/box` — Coming soon
+- [ ] OneDrive — `/connections/onedrive` — Requires configuration
+- [ ] SharePoint — `/connections/sharepoint` — Restricted
+- [ ] Microsoft Teams — `/connections/microsoft-teams` — Restricted
+- [ ] Outlook — `/connections/outlook` — Requires configuration
+- [ ] Salesforce — `/connections/salesforce` — Coming soon
+- [ ] Vercel — `/connections/vercel` — Requires configuration
+- [ ] Wix — `/connections/wix` — Requires configuration
+- [ ] Custom MCP connectors — `/connections/custom-mcp` — Coming soon
+- [ ] Outlook Calendar — `/connections/outlook-calendar` — Requires configuration
+- [ ] Slack — `/connections/slack` — Requires configuration
+- [ ] Android Health Connect — `/connections/android-health-connect` — Requires configuration
+- [ ] Apple Health — `/connections/apple-health` — Requires configuration
+- [ ] eToro — `/connections/etoro` — Requires configuration
+- [ ] Excalidraw — `/connections/excalidraw` — Requires configuration
+- [ ] Granola — `/connections/granola` — Requires configuration
+- [ ] HyperFrames by HeyGen — `/connections/hyperframes-heygen` — Requires configuration
+- [ ] Interactive Brokers (IBKR) — `/connections/interactive-brokers` — Requires configuration
+- [ ] Meltwater — `/connections/meltwater` — Requires configuration
+- [ ] Mixpanel — `/connections/mixpanel` — Requires configuration
+- [ ] Oura — `/connections/oura` — Requires configuration
+- [ ] Plaid — `/connections/plaid` — Requires configuration
+- [ ] Tana — `/connections/tana` — Requires configuration
+- [ ] Webull — `/connections/webull` — Requires configuration
+- [ ] Calendly — `/connections/calendly` — Coming soon
+- [ ] Gamma — `/connections/gamma` — Coming soon
+- [ ] Google Cloud BigQuery — `/connections/google-bigquery` — Coming soon
+- [ ] Google Docs — `/connections/google-docs` — Coming soon
+- [ ] S&P Global — `/connections/sp-global` — Coming soon

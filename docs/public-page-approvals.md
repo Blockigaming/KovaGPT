@@ -593,7 +593,8 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 040  | Notion connection (`/connections/notion`)                   | Approved | Partial    | Pending    |
 | 041  | Linear connection (`/connections/linear`)                   | Approved | Partial    | Pending    |
 | 042  | Microsoft Teams connection (`/connections/microsoft-teams`) | Approved | Partial    | Pending    |
-| 043  | SharePoint connection (`/connections/sharepoint`)           | Pending  | Pending    | Pending    |
+| 043  | SharePoint connection (`/connections/sharepoint`)           | Approved | Partial    | Pending    |
+| 044  | Outlook connection (`/connections/outlook`)                 | Pending  | Pending    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -716,3 +717,7 @@ The owner approved the revised Linear examples at beb9930a. Batch 2 has 16/25 de
 ### December 18 — Page 042 design approved
 
 The owner approved the Microsoft Teams review at fd8049cf. Batch 2 has 17/25 design approvals. Page 043 uses fictional SharePoint libraries, sites and lists. Separate account access and destination verification remain pending. No merge or deployment.
+
+### December 18 — Page 043 design approved
+
+The owner approved the SharePoint review at 18d858c2. Batch 2 has 18/25 design approvals. Page 044 uses fictional Outlook mail examples for Inbox, Threads and Drafts. Separate account access and destination verification remain pending. No merge or deployment.
