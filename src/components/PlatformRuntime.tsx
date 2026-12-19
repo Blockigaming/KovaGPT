@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
@@ -22,6 +23,8 @@ export function PlatformRuntime() {
   const location = useLocation();
   const [secondaryReady, setSecondaryReady] = useState(false);
   useEffect(() => afterFirstPaint(window, () => setSecondaryReady(true)), []);
+  const { isLoaded, user } = useUser();
+  const analyticsOwner = isLoaded ? user?.id : undefined;
   useEffect(watchInstallPrompt, []);
   useEffect(() => {
     const started = performance.now();
@@ -37,6 +40,8 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
+    // The operational event endpoint requires an authenticated owner.
+    if (!analyticsOwner) return;
     const unsubscribe = platformEvents.subscribe((event) => {
       void import("@/lib/operational-analytics").then((module) =>
         module.queueOperationalEvent(event),
@@ -54,7 +59,7 @@ export function PlatformRuntime() {
       window.removeEventListener("pagehide", flushOnPageHide);
       flush(false);
     };
-  }, []);
+  }, [analyticsOwner]);
   return (
     <>
       <Suspense fallback={null}>
