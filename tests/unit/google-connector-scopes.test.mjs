@@ -163,11 +163,12 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     .map((name) => `const ${declarations.get(name)};`)
     .join("\n");
   const enabled = (input) =>
-    vm.runInNewContext(`${greeting} Boolean(${expression})`, {
+    vm.runInNewContext(`${greeting} Boolean(googleConnectorIds.length && (${expression}))`, {
+      connectorId: null,
       selectedHostedTool: null,
       scheduleRequest: null,
       explicitBrowser: false,
-      connectorId: undefined,
+      googleConnectorIds: ["gmail"],
       auth: { userId: "owner" },
       usesExistingContext: true,
       customKova: null,
@@ -196,6 +197,7 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     { lastText: "  Hello there!  " },
     { lastText: "Reply exactly: KovaGPT production chat verified." },
     { lastText: "What is 2 + 2?" },
+    { googleConnectorIds: [] },
     { auth: null },
     { usesExistingContext: false },
     { hasAttachments: true },

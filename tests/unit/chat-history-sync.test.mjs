@@ -98,6 +98,41 @@ test("legacy migration requires an explicit choice and Temporary chats have no o
 test("legacy Pro history is accepted and normalized to Max", () => {
   assert.equal(normalizeChatHistory({ ...chat(), mode: "pro" }, OWNER).mode, "max");
 });
+test("Library generations remain attached across durable history without forcing them onto legacy references", () => {
+  const attachment = {
+    kind: "library_file",
+    name: "inventory.csv",
+    libraryItemId: OTHER,
+    libraryContentGeneration: EPOCH,
+  };
+  const value = { ...chat(), messages: [{ ...chat().messages[0], attachments: [attachment] }] };
+  assert.deepEqual(normalizeChatHistory(value, OWNER).messages[0].attachments[0], attachment);
+  const legacy = { ...attachment };
+  delete legacy.libraryContentGeneration;
+  assert.deepEqual(
+    normalizeChatHistory(
+      { ...value, messages: [{ ...value.messages[0], attachments: [legacy] }] },
+      OWNER,
+    ).messages[0].attachments[0],
+    legacy,
+  );
+  assert.throws(
+    () =>
+      normalizeChatHistory(
+        {
+          ...value,
+          messages: [
+            {
+              ...value.messages[0],
+              attachments: [{ ...attachment, libraryContentGeneration: "invalid" }],
+            },
+          ],
+        },
+        OWNER,
+      ),
+    /chat_history_invalid/,
+  );
+});
 test("history carries only bounded assistant voice receipts; speech must still verify their signature", () => {
   const receipt = `${"a".repeat(64)}.${"b".repeat(43)}`;
   const response = { id: "reply", role: "assistant", content: "hello", voiceModelReceipt: receipt };

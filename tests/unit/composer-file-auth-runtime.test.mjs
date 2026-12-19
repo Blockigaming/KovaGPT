@@ -132,6 +132,13 @@ function fixture(
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
@@ -547,6 +554,48 @@ test("historical PDF text without structured metadata never gains inferred count
   assert.equal(await inspect(f, "Historic.pdf.extracted.txt"), undefined);
   assert.match(text(f.nodes()), /Saved text-only records do not retain PDF page metadata/);
   assert.equal(f.attachmentChanges.length, 0);
+});
+
+test("an open file preview follows its completed read and hides after removal or an account transition", async () => {
+  const pending = {
+    clientId: "44444444-4444-4444-8444-444444444444",
+    kind: "text_file",
+    name: "pending.csv",
+    dataUrl: "",
+    status: "uploading",
+  };
+  const f = fixture({ attachments: [pending] }, { isLoaded: true, user: { id: "owner-a" } });
+  await f.click("Inspect pending.csv");
+  assert.equal(
+    f.nodes().some((node) => node.props.source?.text),
+    false,
+  );
+  const complete = {
+    ...pending,
+    status: "complete",
+    textContent: "product,quantity\nNotebook,4",
+    fileType: "text/csv",
+  };
+  await f.update({ attachments: [complete] });
+  const source = f.nodes().find((node) => node.props.scope && node.props.source)?.props.source;
+  assert.equal(source?.text, complete.textContent);
+  await f.account({ isLoaded: true, user: { id: "owner-b" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
+  await f.account({ isLoaded: true, user: { id: "owner-a" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+    "A→B→A must not reopen the prior preview",
+  );
+  await f.click("Inspect pending.csv");
+  await f.update({ attachments: [] });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
 });
 
 test("signed-in PDF upload carries real page observations into preview and saves the unchanged original extraction once", async () => {

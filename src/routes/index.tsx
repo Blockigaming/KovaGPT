@@ -2,6 +2,11 @@ import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
+import {
+  FRESH_CHAT_HANDOFF_KEY,
+  parseFreshChatContext,
+  type FreshChatContext,
+} from "@/lib/fresh-chat-handoff.mjs";
 import type { ComponentType, CSSProperties } from "react";
 import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
@@ -423,6 +428,22 @@ function KovaGPT() {
   const pluginContext = pluginContexts[0] ?? null;
   const [pendingWorkflowSkill, setPendingWorkflowSkill] =
     useState<ConversationWorkflowSkill | null>(null);
+  const freshChatIdentityRef = useRef({ principal: storagePrincipal, isLoaded, isSignedIn });
+  if (
+    freshChatIdentityRef.current.principal !== storagePrincipal ||
+    freshChatIdentityRef.current.isLoaded !== isLoaded ||
+    freshChatIdentityRef.current.isSignedIn !== isSignedIn
+  ) {
+    freshChatIdentityRef.current = { principal: storagePrincipal, isLoaded, isSignedIn };
+  }
+  const [freshChatContext, setFreshChatContext] = useState<{
+    principal: string;
+    identity: typeof freshChatIdentityRef.current;
+    payload: FreshChatContext;
+    clientId: string;
+  } | null>(null);
+  const freshChatContextRef = useRef(freshChatContext);
+  freshChatContextRef.current = freshChatContext;
   const [editingMessage, setEditingMessage] = useState<ChatEditDraft | null>(null);
   useEffect(() => {
     if (
@@ -924,6 +945,8 @@ function KovaGPT() {
   useLayoutEffect(() => {
     readingPositionsRef.current = new Map();
     setPublicModelLaunch(null);
+    freshChatContextRef.current = null;
+    setFreshChatContext(null);
     if (!isLoaded) {
       setInitializedPrincipal(null);
       storageGenerationRef.current += 1;
@@ -995,6 +1018,7 @@ function KovaGPT() {
     setInput,
     setAttachments,
     setSelectedTool,
+    resetRecentLibrary,
   ]);
 
   useEffect(() => {
@@ -1089,6 +1113,8 @@ function KovaGPT() {
       if (!isPrincipalBrowserStorageClearedEvent(event, userKey)) return;
       readingPositionsRef.current = new Map();
       setPublicModelLaunch(null);
+      freshChatContextRef.current = null;
+      setFreshChatContext(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
       abortRef.current?.abort();
@@ -1122,7 +1148,15 @@ function KovaGPT() {
     window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, handlePrincipalReset);
     return () =>
       window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, handlePrincipalReset);
-  }, [isLoaded, userKey, updateNextPrompt, setInput, setAttachments, setSelectedTool]);
+  }, [
+    isLoaded,
+    userKey,
+    updateNextPrompt,
+    setInput,
+    setAttachments,
+    setSelectedTool,
+    resetRecentLibrary,
+  ]);
 
   useEffect(() => {
     if (!principalReady) return;
@@ -1145,6 +1179,44 @@ function KovaGPT() {
     // Consume every registered home handoff before choosing one. This makes
     // the newest valid handoff deterministic and prevents lower-priority
     // leftovers from replaying on the next render.
+    consume<unknown>(FRESH_CHAT_HANDOFF_KEY, (value) => {
+      const payload = parseFreshChatContext(value, userKey);
+      if (!payload) throw new Error();
+      return () => {
+        const text = payload.prompt ?? "";
+        // Explicitly start a fresh draft; a stored prior draft must not restore
+        // over the file as the active conversation changes to the new page.
+        try {
+          saveDraft(userKey, null, text);
+          clearPendingActive(userKey);
+        } catch {
+          // The selected item can still open in this page when browser draft
+          // persistence is disabled. Do not restore a different draft over it.
+        }
+        lastLoadedDraftRef.current = draftStorageKey(userKey, null);
+        pendingDraftLoadRef.current = null;
+        attachmentDraftsRef.current.delete(draftStorageKey(userKey, null));
+        setActiveId(null);
+        setInput(text);
+        setAttachments([]);
+        setSelectedTool(null);
+        setEditingMessage(null);
+        setPendingWorkflowSkill(null);
+        setPluginSelection(null);
+        setTempChat(false);
+        setProjectSelection(
+          payload.kind === "project"
+            ? { owner: userKey, chat: null, value: payload.project }
+            : null,
+        );
+        setFreshChatContext({
+          principal: storagePrincipal,
+          identity: freshChatIdentityRef.current,
+          payload,
+          clientId: crypto.randomUUID(),
+        });
+      };
+    });
     consume<{
       name: string;
       items: { title: string; content: string }[];
@@ -1235,7 +1307,66 @@ function KovaGPT() {
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
     if (newest) newest.apply();
     if (rejectedHandoff) toast.error("Saved workspace context could not be attached");
-  }, [principalReady, userKey, setInput, setSelectedTool]);
+  }, [principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool]);
+
+  useEffect(() => {
+    if (
+      !freshChatContext ||
+      freshChatContext.principal !== storagePrincipal ||
+      freshChatContext.identity !== freshChatIdentityRef.current ||
+      !principalReady
+    )
+      return;
+    if (freshChatContext.payload.kind === "project") return;
+    const context = freshChatContext;
+    const controller = new AbortController();
+    const current = () =>
+      !controller.signal.aborted &&
+      freshChatContextRef.current === context &&
+      freshChatIdentityRef.current === context.identity &&
+      storagePrincipalRef.current === context.principal;
+    const updateFreshAttachment = (change: (item: PendingAttachment) => PendingAttachment) => {
+      if (!current()) return;
+      const update = (items: PendingAttachment[]) =>
+        items.map((item) => (item.clientId === context.clientId ? change(item) : item));
+      if (activeIdRef.current === null) {
+        setAttachments(update);
+      } else {
+        // Finish only the original unsent draft when the user visits another
+        // chat, so returning cannot restore an endless attachment spinner.
+        const key = draftStorageKey(userKey, null);
+        const cached = attachmentDraftsRef.current.get(key);
+        if (cached) attachmentDraftsRef.current.set(key, update(cached));
+      }
+    };
+    const placeholder: PendingAttachment = {
+      clientId: context.clientId,
+      source: "library",
+      kind: context.payload.kind === "library" ? "library_file" : "text_file",
+      name: context.payload.kind === "text" ? context.payload.item.name : "Saved file",
+      dataUrl: "",
+      status: "uploading",
+      ...(context.payload.kind === "library" && { libraryItemId: context.payload.item.id }),
+    };
+    setAttachments([placeholder]);
+    void import("@/lib/fresh-chat-attachment")
+      .then(({ loadFreshChatAttachment }) => {
+        controller.signal.throwIfAborted();
+        if (!current()) throw new DOMException("The attachment was canceled.", "AbortError");
+        if (context.payload.kind === "project") throw new Error();
+        return loadFreshChatAttachment(context.payload, userKey, controller.signal);
+      })
+      .then((attachment) => {
+        updateFreshAttachment(() => ({ ...attachment, clientId: context.clientId }));
+      })
+      .catch((error: unknown) => {
+        if (!current()) return;
+        const message = error instanceof Error ? error.message : "This file could not be attached.";
+        updateFreshAttachment((item) => ({ ...item, status: "failed", error: message }));
+        toast.error(message);
+      });
+    return () => controller.abort();
+  }, [freshChatContext, storagePrincipal, principalReady, userKey, setAttachments]);
 
   // Memory is retained across sign-in/sign-out transitions per user request.
 
@@ -1582,6 +1713,8 @@ function KovaGPT() {
   }, [nextPromptScope]);
 
   const newChat = useCallback(() => {
+    freshChatContextRef.current = null;
+    setFreshChatContext(null);
     setConversations((previous) => previous.filter((conversation) => !conversation.temporary));
     setActiveId(null);
     setInput("");
@@ -3123,11 +3256,8 @@ function KovaGPT() {
     ? {}
     : {
         projectContext,
-        pluginContexts,
         onProjectContext: (value: typeof projectContext) =>
           setProjectSelection(value && { owner: userKey, chat: activeId, value }),
-        onPluginContextsChange: (value: typeof pluginContexts) =>
-          setPluginSelection(value.length ? { owner: userKey, chat: activeId, value } : null),
       };
   const currentComposerSendRef = useRef(send);
   currentComposerSendRef.current = send;
@@ -3195,7 +3325,6 @@ function KovaGPT() {
       onConversationLimitNewChat={conversationAtLimit ? startNewChat : undefined}
       onAskAttachment={canAskAboutAttachment ? askAboutAttachment : undefined}
       onStop={stop}
-
       nextPromptPanel={composerPromptPanel}
       requestStatusPanel={requestStatusPanel}
       isStreaming={isStreaming}
@@ -3398,6 +3527,14 @@ function KovaGPT() {
         onSelect={setActiveId}
         onNew={startNewChat}
         onDelete={(id) => historyAction({ kind: "delete", id })}
+        onMoved={(source) => {
+          // Storage has already committed the move. Preserve drafts and any newer edits.
+          setConversationState((previous) =>
+            previous.principal === storagePrincipal
+              ? { ...previous, items: previous.items.filter((item) => item !== source) }
+              : previous,
+          );
+        }}
         onArchived={(id) => {
           setConversations((items) => items.filter((item) => item.id !== id));
           if (id === activeIdRef.current) setActiveId(null);

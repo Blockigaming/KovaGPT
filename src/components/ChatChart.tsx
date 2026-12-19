@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import {
   isExtraChartType,
+  isCatalogChartType,
   candlestickRows,
   histogramRows,
   sankeyData,
@@ -37,9 +38,11 @@ import {
   type ChartSpec,
 } from "./chat-chart-utils";
 import { ChatChartExtra } from "./ChatChartExtra";
+import { ChatChartCatalog } from "./ChatChartCatalog";
+import { ChartWorkbench } from "./ChartWorkbench";
 import "./chat-chart.css";
 
-const DEFAULT_COLORS = ["#3b82f6", "#14b8a6", "#a78bfa", "#f59e0b", "#22c55e", "#ef4444"];
+const DEFAULT_COLORS = ["#3b82f6", "#14b8a6", "#64748b", "#f59e0b", "#22c55e", "#ef4444"];
 
 function ChartLegend({ labels, colors }: { labels: string[]; colors: string[] }) {
   if (!labels.length) return null;
@@ -180,7 +183,7 @@ function CandlePlot({ rows }: { rows: NonNullable<ReturnType<typeof candlestickR
   );
 }
 
-export function ChatChart({ spec }: { spec: ChartSpec }) {
+function ChartPlot({ spec }: { spec: ChartSpec }) {
   const { isMobile, interaction } = useLayout();
   const tooltipTrigger = interaction === "touch" ? "click" : "hover";
   const xKey = spec.xKey ?? "name";
@@ -198,7 +201,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     [spec, xKey, sizeKey],
   );
   const numericX = spec.data.every((row) => typeof row[xKey] === "number");
-  const type = spec.type === "scatter" && !numericX ? "line" : spec.type;
+  const type = spec.type;
   const colors = spec.colors?.length ? spec.colors : DEFAULT_COLORS;
   const circular = type === "pie" || type === "donut";
   const legendLabels = circular
@@ -244,6 +247,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     (type === "bubble" && !hasBubble);
   // Extended chart families retain their own data and rendering shapes.
   const extra = isExtraChartType(type) ? type : null;
+  const catalog = isCatalogChartType(type) ? type : null;
   const reserved = new Set([
     "lat",
     "lon",
@@ -264,50 +268,91 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     "date",
   ]);
   const extraKeys = spec.keys?.length ? keys : keys.filter((key) => !reserved.has(key));
-  const axes = (
-    <>
-      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-      <XAxis
-        dataKey={horizontal ? undefined : xKey}
-        type={horizontal || scatter ? "number" : "category"}
-        stroke="var(--muted-foreground)"
-        fontSize={isMobile ? 11 : 12}
-        minTickGap={isMobile ? 16 : 5}
-        tickFormatter={(value) => {
-          const label = String(value);
-          return !horizontal && !scatter && isMobile && label.length > 12
-            ? `${label.slice(0, 11)}…`
-            : label;
-        }}
-      />
+  const secondaryAxis = !!spec.secondaryKey && ["bar", "line", "step", "area"].includes(type);
+  const seriesAxis = (key: string) =>
+    secondaryAxis
+      ? [
+          spec.secondaryKey,
+          `${spec.secondaryKey} (linear trend)`,
+          `${spec.secondaryKey} (linear extrapolation)`,
+        ].includes(key)
+        ? "secondary"
+        : "primary"
+      : 0;
+  // Recharts 2 discovers direct children. Keep these as an array: its bundled
+  // react-is cannot reliably recognize React 19 fragments during that discovery.
+  const axes = [
+    <CartesianGrid key="grid" strokeDasharray="3 3" stroke="var(--border)" />,
+    <XAxis
+      key="x-axis"
+      dataKey={horizontal ? undefined : xKey}
+      type={horizontal || scatter ? "number" : "category"}
+      stroke="var(--muted-foreground)"
+      fontSize={isMobile ? 11 : 12}
+      minTickGap={isMobile ? 16 : 5}
+      tickFormatter={(value) => {
+        const label = String(value);
+        return !horizontal && !scatter && isMobile && label.length > 12
+          ? `${label.slice(0, 11)}…`
+          : label;
+      }}
+    />,
+    <YAxis
+      key="y-axis"
+      yAxisId={secondaryAxis ? "primary" : 0}
+      dataKey={horizontal ? xKey : type === "bubble" ? bubbleY : scatter ? keys[0] : undefined}
+      type={horizontal ? "category" : "number"}
+      stroke="var(--muted-foreground)"
+      fontSize={12}
+      tickFormatter={percent ? (value: number) => `${Math.round(value * 100)}%` : undefined}
+    />,
+    secondaryAxis ? (
       <YAxis
-        dataKey={horizontal ? xKey : type === "bubble" ? bubbleY : scatter ? keys[0] : undefined}
-        type={horizontal ? "category" : "number"}
+        key="secondary-axis"
+        yAxisId="secondary"
+        orientation="right"
         stroke="var(--muted-foreground)"
         fontSize={12}
-        tickFormatter={percent ? (value: number) => `${Math.round(value * 100)}%` : undefined}
+        label={{
+          value: spec.secondaryKey,
+          angle: 90,
+          position: "insideRight",
+          fill: "var(--muted-foreground)",
+        }}
       />
-      <Tooltip
-        trigger={tooltipTrigger}
-        isAnimationActive={false}
-        formatter={percent ? (value: number) => String(value) : undefined}
-      />
-    </>
-  );
+    ) : null,
+    <Tooltip
+      key="tooltip"
+      trigger={tooltipTrigger}
+      isAnimationActive={false}
+      formatter={percent ? (value: number) => String(value) : undefined}
+    />,
+  ];
   const tooltip = <Tooltip trigger={tooltipTrigger} isAnimationActive={false} />;
 
   const columns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
-  const tableOnly = !extra && noCompatibleSeries && !candles && !(type === "sankey" && flow);
+  const tableOnly =
+    !extra && !catalog && noCompatibleSeries && !candles && !(type === "sankey" && flow);
 
   return (
     <figure
-      className="kova-chart my-4 min-w-0"
+      className="kova-chart my-2 min-w-0"
       aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
     >
       {spec.title && (
         <figcaption className="mb-2 break-words text-sm font-semibold">{spec.title}</figcaption>
       )}
-      {extra ? (
+      {catalog ? (
+        <div className="kova-chart-layout" data-compact-legend="true">
+          <ChatChartCatalog spec={spec} type={catalog} colors={colors} xKey={xKey} keys={keys} />
+          {catalog === "unit" && (
+            <ChartLegend
+              labels={spec.data.map((row, index) => `${row[xKey] ?? index + 1}: ${row[keys[0]]}`)}
+              colors={colors}
+            />
+          )}
+        </div>
+      ) : extra ? (
         <div
           className="kova-chart-layout"
           data-compact-legend={extraKeys.length > 8 ? "true" : undefined}
@@ -461,6 +506,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                       isAnimationActive={false}
                       key={key}
                       dataKey={key}
+                      yAxisId={seriesAxis(key)}
                       fill={colors[index % colors.length]}
                       stackId={type === "stacked-bar" || percent ? "series" : undefined}
                       radius={type === "bar" ? [4, 4, 0, 0] : undefined}
@@ -475,6 +521,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                       isAnimationActive={false}
                       key={key}
                       dataKey={key}
+                      yAxisId={seriesAxis(key)}
                       stackId={type === "stacked-area" ? "series" : undefined}
                       stroke={colors[index % colors.length]}
                       fill={colors[index % colors.length]}
@@ -506,8 +553,15 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                     <Line
                       isAnimationActive={false}
                       key={key}
-                      type={type === "step" ? "stepAfter" : "monotone"}
+                      type={
+                        type === "step"
+                          ? "stepAfter"
+                          : spec.catalogId === 24
+                            ? "monotone"
+                            : "linear"
+                      }
                       dataKey={key}
+                      yAxisId={seriesAxis(key)}
                       stroke={colors[index % colors.length]}
                       strokeWidth={2}
                       activeDot={{ r: 5 }}
@@ -549,5 +603,24 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
         </div>
       )}
     </figure>
+  );
+}
+
+export function ChatChart({
+  spec,
+  scope,
+  onAsk,
+}: {
+  spec: ChartSpec;
+  scope?: string;
+  onAsk?: (prompt: string) => void;
+}) {
+  return (
+    <ChartWorkbench
+      spec={spec}
+      scope={scope}
+      onAsk={onAsk}
+      render={(next) => <ChartPlot spec={next} />}
+    />
   );
 }

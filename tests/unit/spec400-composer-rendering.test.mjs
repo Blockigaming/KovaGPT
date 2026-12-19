@@ -45,6 +45,13 @@ const closedSurfaces = {
     ),
   ),
   "@/lib/chat-image-actions": {},
+  "@/components/TypedFilePreview": {
+    TypedFilePreview: () => null,
+    FileAttachmentThumbnail: () => null,
+  },
+  "@/hooks/use-library-file-preview": {
+    useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+  },
   "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
   "@/lib/link-preview.mjs": linkPreview,
   "@/lib/voice/webaudio-sink.mjs": webAudioSink,
@@ -363,39 +370,21 @@ test("composer handles input and change events without applying the same edit tw
   }
 });
 
-test("Backspace and Delete remove one plugin token at the end without deleting draft text", () => {
+test("the composer has no manual plugin picker or tokens and leaves draft deletion native", () => {
   const value = "Draft";
-  const plugins = [
-    { id: "lovable", label: "Lovable" },
-    { id: "stripe", label: "Stripe" },
-  ];
-  const updates = [];
-  const textEdits = [];
-  const html = render({
-    value,
-    pluginContexts: plugins,
-    onPluginContextsChange: (next) => updates.push(next.map(({ id }) => id).join(", ")),
-    onChange: (draft) => textEdits.push(draft),
-  });
-  assert.match(html, /aria-label="Remove plugin Lovable"/);
-  assert.match(html, /aria-label="Remove plugin Stripe"/);
+  const html = render({ value });
+  assert.doesNotMatch(
+    html,
+    /Connect plugins|Choose plugins|Selected plugins|Remove plugin|>Plugins</,
+  );
   let prevented = 0;
-  function press(key, start, end = start, isComposing = false) {
+  for (const key of ["Backspace", "Delete"]) {
     textareaProps.onKeyDown({
       key,
-      nativeEvent: { isComposing },
-      currentTarget: { value, selectionStart: start, selectionEnd: end },
+      nativeEvent: { isComposing: false },
+      currentTarget: { value, selectionStart: value.length, selectionEnd: value.length },
       preventDefault: () => prevented++,
     });
   }
-  press("Backspace", value.length - 1);
-  press("Delete", 0, value.length);
-  press("Backspace", value.length, value.length, true);
-  assert.deepEqual(updates, []);
   assert.equal(prevented, 0);
-  press("Backspace", value.length);
-  press("Delete", value.length);
-  assert.deepEqual(updates, ["lovable", "lovable"]);
-  assert.equal(prevented, 2);
-  assert.deepEqual(textEdits, []);
 });

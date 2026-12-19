@@ -13,7 +13,10 @@ test("workspace resources have reduced-click truthful handoffs", async () => {
     read("src/components/ArtifactEditor.tsx"),
     read("src/routes/context-packs.tsx"),
   ]);
-  for (const source of [library, files]) {
+  assert.match(library, /stageFreshChatContext\(userKey,/);
+  assert.doesNotMatch(library, /openInWork|addToContextPack/);
+  {
+    const source = files;
     assert.match(source, /openInWork/);
     assert.match(source, /continueInChat/);
     assert.match(source, /addToContextPack/);

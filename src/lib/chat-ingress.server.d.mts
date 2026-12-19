@@ -8,7 +8,13 @@ export const CHAT_MAX_PASTED_TEXT_PER_MESSAGE: number;
 export const CHAT_MAX_ANON_BUCKETS: number;
 
 export type ChatModeId =
-  "instant" | "medium" | "thinking" | "high" | "extra_high" | "max" | "ultra";
+  | "instant"
+  | "medium"
+  | "thinking"
+  | "high"
+  | "extra_high"
+  | "max"
+  | "ultra";
 export type ChatClientTool = "web_search" | "image" | "study" | "data_analysis" | "file_analysis";
 
 export type ChatUserContext = {
@@ -39,6 +45,7 @@ export type ChatAttachment =
   | {
       kind: "library_file";
       libraryItemId: string;
+      libraryContentGeneration?: string;
       name: string;
       fileType?: string;
       size?: number;

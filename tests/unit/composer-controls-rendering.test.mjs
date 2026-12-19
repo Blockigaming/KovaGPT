@@ -42,6 +42,13 @@ const closedSurfaces = {
     ),
   ),
   "@/lib/chat-image-actions": {},
+  "@/components/TypedFilePreview": {
+    TypedFilePreview: () => null,
+    FileAttachmentThumbnail: () => null,
+  },
+  "@/hooks/use-library-file-preview": {
+    useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+  },
   "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
   "@/lib/link-preview.mjs": linkPreview,
   "@/lib/voice/webaudio-sink.mjs": webAudioSink,

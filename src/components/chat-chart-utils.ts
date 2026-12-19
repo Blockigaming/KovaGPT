@@ -5,6 +5,8 @@ import {
   specialtyChartFits,
 } from "./specialty-chart-data.ts";
 import { responseFences } from "../lib/response-fences.mjs";
+import { getVisualization } from "../lib/visualization-catalog.mjs";
+import { catalogRowsFit } from "../lib/chart-catalog-math.mjs";
 import {
   calendarCells,
   chordLayout,
@@ -89,12 +91,48 @@ export const EXTRA_CHART_TYPES = [
   ...SPECIALTY_CHART_TYPES,
 ] as const;
 export type ExtraChartType = (typeof EXTRA_CHART_TYPES)[number];
-export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType;
+export const CATALOG_CHART_TYPES = [
+  "scene",
+  "unit",
+  "gauge",
+  "progress-rings",
+  "radial-bar",
+  "polar-line",
+  "network",
+  "parallel-coordinates",
+  "ternary",
+  "beeswarm",
+  "ecdf",
+  "rug",
+  "stem-leaf",
+  "frequency-polygon",
+  "hexbin",
+  "percent-stacked-area",
+  "heikin-ashi",
+  "word-cloud",
+  "donut-rings",
+  "exploded-pie",
+  "raincloud",
+  "globe",
+  "satellite-map",
+  "movement-map",
+  "volume-rendering",
+] as const;
+export type CatalogChartType = (typeof CATALOG_CHART_TYPES)[number];
+export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType | CatalogChartType;
+export const isCatalogChartType = (type: string): type is CatalogChartType =>
+  (CATALOG_CHART_TYPES as readonly string[]).includes(type);
 export const isExtraChartType = (type: string): type is ExtraChartType =>
   (EXTRA_CHART_TYPES as readonly string[]).includes(type);
 
 const num = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+const chartTime = (value: unknown) => {
+  if (num(value)) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 
 /** Does the data fit the extended type's shape? Mirrors what ChatChartExtra needs. */
 export function extraChartFits(spec: ChartSpec): boolean {
@@ -130,22 +168,24 @@ export function extraChartFits(spec: ChartSpec): boolean {
     case "chord":
       return !!chordLayout(rows);
     case "timeline":
-      return rows.every(
-        (row) => num(row.date) || /^\d{4}-\d{2}-\d{2}/.test(String(row.date ?? row.start ?? "")),
-      );
+      return rows.every((row) => chartTime(row.date ?? row.start));
     case "gantt":
       return rows.every(
         (row) =>
           (num(row.start) && num(row.end) && (row.end as number) >= (row.start as number)) ||
-          (/^\d{4}-\d{2}-\d{2}/.test(String(row.start)) &&
-            /^\d{4}-\d{2}-\d{2}/.test(String(row.end)) &&
+          (chartTime(row.start) &&
+            chartTime(row.end) &&
+            typeof row.start === typeof row.end &&
             String(row.end) >= String(row.start)),
       );
     case "ohlc":
     case "volume":
       return !!candlestickRows({ ...spec, type: "candlestick" });
     case "error-bars":
-      return !!keys[0] && rows.every((row) => num(row.error) || Array.isArray(row.error));
+      return (
+        !!keys[0] &&
+        rows.every((row) => num(row[keys[0]]) && num(row.error) && Number(row.error) >= 0)
+      );
     case "confidence-band":
     case "interval":
       return rows.every(
@@ -214,11 +254,15 @@ export function extraChartFits(spec: ChartSpec): boolean {
 
 export type ChartSpec = {
   type: ChartType;
+  catalogId?: number;
+  visualization?: string;
+  description?: string;
   title?: string;
   xKey?: string;
   keys?: string[];
   sizeKey?: string;
   window?: number;
+  secondaryKey?: string;
   colors?: string[];
   data: Array<Record<string, string | number>>;
 };
@@ -351,18 +395,68 @@ export function parseChartSpec(raw: string): ChartSpec | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object") return null;
-    const object = value as Partial<ChartSpec>;
+    let object = value as Partial<ChartSpec>;
+    if (
+      object.catalogId !== undefined &&
+      (!Number.isInteger(object.catalogId) || object.catalogId < 1 || object.catalogId > 340)
+    )
+      return null;
+    if (
+      object.visualization !== undefined &&
+      (typeof object.visualization !== "string" || object.visualization.length > 160)
+    )
+      return null;
+    if (
+      object.catalogId !== undefined &&
+      object.visualization !== undefined &&
+      getVisualization(object.visualization)?.id !== object.catalogId
+    )
+      return null;
+    const named = object.catalogId ?? object.visualization;
+    const knownType =
+      (CHART_TYPES as readonly string[]).includes(String(object.type)) ||
+      isExtraChartType(String(object.type)) ||
+      isCatalogChartType(String(object.type));
+    const entry = getVisualization(named ?? (knownType ? undefined : object.type));
+    if (named !== undefined && !entry) return null;
+    if (entry) {
+      if (entry.status === "requires-specialized-runtime") return null;
+      // A catalog ID cannot relabel a different chart as this visualization.
+      if (
+        object.type &&
+        object.type !== entry.renderer &&
+        String(object.type) !== "catalog" &&
+        String(object.type) !== entry.slug &&
+        String(object.type) !== entry.name
+      )
+        return null;
+      object = {
+        ...object,
+        type: entry.renderer as ChartType,
+        catalogId: entry.id,
+        title: object.title ?? entry.name,
+      };
+    }
     if (
       !(
         (CHART_TYPES as readonly string[]).includes(object.type as string) ||
         isExtraChartType(String(object.type)) ||
+        isCatalogChartType(String(object.type)) ||
         chartVariant(object.type)
       ) ||
       !Array.isArray(object.data) ||
       object.data.length === 0 ||
-      object.data.length > 500 ||
+      object.data.length > (object.type === "volume-rendering" ? 4096 : 500) ||
       (object.title !== undefined && typeof object.title !== "string") ||
+      (object.title !== undefined && object.title.length > 200) ||
+      (object.description !== undefined &&
+        (typeof object.description !== "string" || object.description.length > 2000)) ||
       (object.xKey !== undefined && typeof object.xKey !== "string") ||
+      (object.secondaryKey !== undefined &&
+        (typeof object.secondaryKey !== "string" ||
+          !object.secondaryKey.trim() ||
+          object.secondaryKey.length > 120 ||
+          !["bar", "line", "step", "area"].includes(String(object.type)))) ||
       (object.sizeKey !== undefined &&
         (typeof object.sizeKey !== "string" ||
           !object.sizeKey.trim() ||
@@ -391,6 +485,7 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       )
     )
       return null;
+    if (new Set(object.data.flatMap(Object.keys)).size > 25) return null;
     const spec = normalizeChartVariant(object as ChartSpec, String(object.type));
     if (!spec) return null;
     if (isSpecialtyType(spec.type))
@@ -410,19 +505,50 @@ export function parseChartSpec(raw: string): ChartSpec | null {
         return null;
       return { ...spec, keys: [key] };
     }
+
+    const xKey = spec.xKey ?? "name";
+    const series = spec.keys?.length
+      ? spec.keys
+      : [...new Set(spec.data.flatMap(Object.keys))].filter(
+          (key) => key !== xKey && spec.data.some((row) => typeof row[key] === "number"),
+        );
+    if (
+      spec.type === "scatter" &&
+      (!series.length || !spec.data.every((row) => num(row[xKey]) && num(row[series[0]])))
+    )
+      return null;
+    if (
+      spec.type === "bubble" &&
+      (!series.length ||
+        !spec.data.every(
+          (row) =>
+            num(row[xKey]) &&
+            num(row[series[0]]) &&
+            num(row[spec.sizeKey ?? "size"]) &&
+            Number(row[spec.sizeKey ?? "size"]) >= 0,
+        ))
+    )
+      return null;
+    if (
+      ["pie", "donut", "treemap", "funnel", "percent-stacked-bar"].includes(spec.type) &&
+      (!series.length ||
+        !spec.data.every((row) => series.every((key) => num(row[key]) && Number(row[key]) >= 0)) ||
+        !spec.data.some((row) => Number(row[series[0]]) > 0))
+    )
+      return null;
+    if (
+      [91, 94, 110].includes(spec.catalogId ?? 0) &&
+      !spec.data.every((row) => [row.sourceX, row.sourceY, row.targetX, row.targetY].every(num))
+    )
+      return null;
+    if (spec.secondaryKey && !spec.data.some((row) => typeof row[spec.secondaryKey!] === "number"))
+      return null;
+    if (isCatalogChartType(spec.type) && !catalogRowsFit(spec.type, spec)) return null;
     if (spec.type === "candlestick" && !candlestickRows(spec)) return null;
     if (spec.type === "sankey" && !sankeyData(spec)) return null;
-    // Data that doesn't match its requested family still draws: it falls back to the
-    // closest general chart (bar when there are numbers, otherwise the data table).
-    if (isExtraChartType(spec.type) && !extraChartFits(spec)) {
-      if (
-        ["dot-density-map", "cartogram", "geographic-flow", "geographic-contour"].includes(
-          spec.type,
-        )
-      )
-        return null;
-      return { ...spec, type: "bar" };
-    }
+    // Reject incompatible data. A bar chart is not a faithful substitute for a
+    // requested scientific, geographic or statistical visualization.
+    if (isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
     if (["waterfall", "range"].includes(spec.type) && !rangeChartRows(spec, spec.keys?.[0]))
       return null;
     return spec;
@@ -432,14 +558,17 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 }
 
 function csvCell(value: string | number) {
-  const text = String(value ?? "");
+  const text =
+    typeof value === "string" && /^[\t\r\n ]*[=+@-]/.test(value)
+      ? `'${value}`
+      : String(value ?? "");
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function chartToCsv(spec: ChartSpec) {
   const columns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
   return [
-    columns.join(","),
+    columns.map(csvCell).join(","),
     ...spec.data.map((row) => columns.map((column) => csvCell(row[column] ?? "")).join(",")),
   ].join("\n");
 }

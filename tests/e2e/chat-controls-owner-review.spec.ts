@@ -363,7 +363,7 @@ test("activity shows only populated sections and recorded browser sessions", asy
   }
 });
 
-test("tablet composer keeps plugin search and dismissal inside the keyboard viewport", async ({
+test("tablet composer keeps Library search and dismissal inside the keyboard viewport", async ({
   page,
 }) => {
   const viewport = page.viewportSize()!;
@@ -381,9 +381,11 @@ test("tablet composer keeps plugin search and dismissal inside the keyboard view
   await waitForKovaHydration(page);
   const attach = page.getByRole("button", { name: "Attach", exact: true });
   await attach.click();
-  const dialog = page.getByRole("dialog", { name: "Attach files and tools" });
-  await dialog.getByRole("button", { name: "Connect plugins", exact: true }).click();
-  const search = dialog.getByRole("searchbox", { name: "Search plugins", exact: true });
+  const menu = page.getByRole("dialog", { name: "Attach files and tools" });
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add from Library", exact: true });
+  const search = dialog.getByPlaceholder("Search Library", { exact: true });
   await search.focus();
   const visible = { height: 420, top: 40 };
   await page.evaluate(({ height, top }) => {
@@ -412,7 +414,7 @@ test("tablet composer keeps plugin search and dismissal inside the keyboard view
   await expect(search).toHaveValue("Drive");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(attach).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeFocused();
 });
 
 test("tablet project dialog keeps its title and dismissal inside the keyboard viewport", async ({

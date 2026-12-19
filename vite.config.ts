@@ -147,6 +147,23 @@ export default defineConfig(({ mode }) => {
               return "appearance-preferences";
             // Share the pure queue state transitions between the chat bundles.
             if (normalizedId.endsWith("/src/lib/chat-send-next.ts")) return "chat-queue";
+            // Reuse stable directory data and home controls across navigation and deployments.
+            if (
+              /\/src\/lib\/(?:connectors-catalog|connector-page-profiles)\.ts$/.test(normalizedId)
+            )
+              return "connection-directory";
+            if (
+              /\/src\/(?:components\/HomeChatStarters|lib\/(?:use-home-greeting|chat-send-next|chat-edit-draft|response-completion))\.tsx?$/.test(
+                normalizedId,
+              )
+            )
+              return "chat-controls";
+            if (id.includes("/node_modules/zod/")) return "vendor-validation";
+            if (
+              id.includes("/node_modules/tailwind-merge/") ||
+              id.includes("/node_modules/sonner/")
+            )
+              return "vendor-presentation";
             if (!id.includes("node_modules")) return;
             if (
               id.includes("/react-markdown/") ||

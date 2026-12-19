@@ -580,7 +580,7 @@ function ChatMessageInner({
     () => (isUser || hasWidget ? null : segmentReply(message.content, message.activities)),
     [hasWidget, isUser, message.activities, message.content],
   );
-  const [expandSteps, setExpandSteps] = useState(true);
+  const [expandSteps, setExpandSteps] = useState(false);
   // Validated kova-interactive blocks render as native controls; everything else
   // (including malformed or still-streaming blocks) stays ordinary markdown.
   const submitInteractive = onFollowUp ?? undefined;
@@ -628,7 +628,7 @@ function ChatMessageInner({
     );
     if (!parts.some((part) => part.kind === "interactive")) return markdown(text, key);
     return (
-      <div key={key} className="space-y-1">
+      <div key={key} className="space-y-2">
         {parts.map((part, i) =>
           part.kind === "interactive" ? (
             <InteractiveBlock
@@ -663,7 +663,7 @@ function ChatMessageInner({
               key={index}
               fallback={<p className="text-sm text-muted-foreground">Preparing chart…</p>}
             >
-              <ChatChart spec={part.spec} />
+              <ChatChart spec={part.spec} scope={`${principal}:${message.id}`} onAsk={onFollowUp} />
             </Suspense>
           ) : part.kind === "chart-unavailable" ? (
             <p key={index} role="status" className="text-sm text-muted-foreground">
@@ -1053,7 +1053,7 @@ function ChatMessageInner({
               ) : (
                 (() => {
                   const markdown = hasWidget ? (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {canvasParts.map((part, index) =>
                         part.kind === "widget" ? (
                           <GenerativeCanvas

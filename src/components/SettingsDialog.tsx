@@ -1,3 +1,4 @@
+import { SettingsFiles } from "@/components/SettingsFiles";
 import {
   settingsSearchMatches,
   settingsSearchParts,
@@ -2675,6 +2676,7 @@ export function SettingsDialog({
               {/* STORAGE */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="storage">
                 <StorageDashboard signedIn={loggedIn} />
+                {loggedIn && userKey && <SettingsFiles key={userKey} owner={userKey} />}
                 <div className="rounded-xl border border-border bg-card/60 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Local device data</h3>
                   <p className="text-xs text-muted-foreground">
@@ -3285,7 +3287,8 @@ function ShortcutsEditor({
     | { kind: "record"; id: string }
     | { kind: "save"; id: string; combo: string };
   type Action =
-    { kind: "reset" } | { kind: "save"; id: string; combo?: string; event?: KeyboardEvent };
+    | { kind: "reset" }
+    | { kind: "save"; id: string; combo?: string; event?: KeyboardEvent };
   const principal = principalResolved ? browserStoragePrincipal(userKey) : null;
   const principalRef = useRef(principal);
   principalRef.current = principal;
@@ -3534,7 +3537,6 @@ function ShortcutsEditor({
         <Button
           size="sm"
           variant="outline"
-
           disabled={!ready || pending}
           onClick={() => void perform({ kind: "reset" })}
         >

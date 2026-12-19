@@ -42,7 +42,7 @@ export function ResponseMemoryGame({ block }: { block: MemoryGameBlock }) {
   }
 
   return (
-    <section aria-labelledby={id} className="my-3 min-w-0">
+    <section aria-labelledby={id} className="my-2 min-w-0">
       <h3 id={id} className="font-semibold">
         {block.title}
       </h3>

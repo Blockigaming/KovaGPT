@@ -73,11 +73,6 @@
 .dark .overview-atmosphere > div:nth-child(3) {
   opacity: 0.24;
 }
-/* The approved header geometry stays exactly as it was. */
-[data-public-shell]:has(.public-overview-story) .kova-public-header {
-  background: color-mix(in srgb, var(--background) 88%, transparent);
-  backdrop-filter: blur(24px) saturate(130%);
-}
 [data-public-shell]
   .public-overview-story
   > :is(

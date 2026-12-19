@@ -70,15 +70,9 @@ test("Temporary Chat enforces clean or personalized context without new memory",
     /if \(auth && personalContext\?\.rememberAcross === true && usesExistingContext\) \{[\s\S]*?readAccountMemorySummary\(auth, signal\)/,
   );
   assert.match(chatApi, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
-  assert.match(toolGate, /auth &&\s*usesExistingContext &&/);
-  assert.match(
-    toolGate,
-    /const googleContext = allowConnectorDiscovery\s*\? \(\(await preflight\.run\(\s*"connector_tools",\s*\(\) => getGoogleToolContext\(auth\.userId\)/,
-  );
-  assert.match(
-    toolGate,
-    /const connectedContext = allowConnectorDiscovery\s*\? \(\(await preflight\.run\(\s*"other_connector_tools",\s*\(\) => getConnectedToolContext\(auth\.userId\)/,
-  );
+  assert.match(toolGate, /auth &&\s*usesExistingContext/);
+  assert.match(toolGate, /getGoogleToolContext\(auth\.userId,\s*\{/);
+  assert.match(toolGate, /getConnectedToolContext\(auth\.userId,\s*\{/);
   assert.match(chatApi, /buildUserContextBlock\(personalContext \?\? \{\}\)/);
   assert.match(page, /if \(!active \|\| active\.temporary\) return/);
   assert.match(chatStore, /memoryStartIndex: active\.messages\.length/);

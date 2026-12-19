@@ -231,7 +231,6 @@ test("real unmount cleanup invalidates lifecycle, aborts requests and clears pen
     pageRequests: { current: new Set([controller]) },
     loadGenerationRef: { current: 7 },
     lifecycleGenerationRef: { current: 3 },
-    versionReturnFocusRef: { current: {} },
     bulkDeleteRef: { current: {} },
     retryReturnRef: { current: {} },
   };
@@ -244,5 +243,4 @@ test("real unmount cleanup invalidates lifecycle, aborts requests and clears pen
   assert.equal(deps.lifecycleGenerationRef.current, 4);
   assert.equal(controller.signal.aborted, true);
   assert.equal(deps.bulkDeleteRef.current, null);
-  assert.equal(deps.versionReturnFocusRef.current, null);
 });

@@ -545,9 +545,12 @@ test("the native verification gate fences portal interaction, cannot be dismisse
   f.tree.props.ref.current = modal;
   await f.flush();
   assert.equal(modal.open, false, "initial public loading has no modal");
+  assert.equal(f.tree.props["data-kova-auth-pending"], undefined);
   pending = true;
   await f.flush();
   assert.equal(modal.open, true);
+  assert.equal(f.tree.props["data-kova-auth-pending"], "");
+  assert.equal(f.tree.props.open, undefined, "React never controls native dialog open state");
   let prevented = false;
   f.tree.props.onCancel({
     preventDefault() {
@@ -559,6 +562,7 @@ test("the native verification gate fences portal interaction, cannot be dismisse
   pending = false;
   await f.flush();
   assert.equal(modal.open, false);
+  assert.equal(f.tree.props["data-kova-auth-pending"], undefined);
   assert.deepEqual(calls, [
     "kova-auth-surface-ready",
     "show-modal",
