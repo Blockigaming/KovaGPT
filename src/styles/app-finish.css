@@ -288,6 +288,7 @@
 }
 .kova-sidebar-color-reset {
   justify-self: start;
+  min-height: 24px;
   color: var(--muted-foreground);
   font-size: 13px;
   text-decoration: underline;
@@ -982,6 +983,16 @@
 }
 .kova-sidebar-order button:hover:not(:disabled) {
   background: var(--accent);
+}
+/* Touch screens get a full-size target for each sidebar ordering control. */
+@media (pointer: coarse) {
+  .kova-sidebar-order button {
+    width: 44px;
+    height: 44px;
+  }
+  .kova-sidebar-color-reset {
+    min-height: 44px;
+  }
 }
 
 /* Protected routes show skeleton geometry during authentication, never an

@@ -139,7 +139,12 @@ export const SURFACES: Surface[] = [
     path: "/",
     states: ["signed-in"],
     open: async (page) => {
-      await page.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+      // Phones and tablets offer it only before a chat starts.
+      const start = page
+        .getByRole("button", { name: "Start temporary chat", exact: true })
+        .filter({ visible: true });
+      if (!(await start.count())) await (await sidebarControl(page, "New chat")).click();
+      await start.first().click();
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     },
   },
@@ -159,7 +164,15 @@ export const SURFACES: Surface[] = [
     open: async (page) => {
       await (await sidebarControl(page, "Account menu")).click();
       await page.getByRole("menuitem", { name: "Help", exact: true }).click();
-      await expect(page.getByRole("menu").filter({ visible: true })).toHaveCount(2);
+      // Wide screens open a second menu; touch screens open the Help Center.
+      await expect(
+        page
+          .getByRole("menu")
+          .filter({ visible: true })
+          .nth(1)
+          .or(page.getByRole("heading", { name: "Help Center", level: 1 }))
+          .first(),
+      ).toBeVisible();
     },
   },
   {
@@ -213,12 +226,23 @@ export const SURFACES: Surface[] = [
     path: "/",
     states: ["signed-in"],
     open: async (page) => {
-      await page
-        .getByRole("button", { name: /^Choose response effort:/ })
-        .filter({ visible: true })
-        .first()
-        .click();
-      await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
+      // The composer offers a response effort menu, a model and effort menu, or
+      // for some plans a Thinking switch; open whichever this screen shows.
+      const menu = page
+        .getByRole("button", { name: /^Choose (?:response effort:|model and effort,)/ })
+        .filter({ visible: true });
+      const thinking = page
+        .getByRole("button", { name: "Thinking", exact: true })
+        .filter({ visible: true });
+      await expect(menu.or(thinking).first()).toBeVisible();
+      if (await menu.count()) {
+        await menu.first().click();
+        await expect(page.getByRole("dialog").filter({ visible: true })).toBeVisible();
+      } else {
+        if ((await thinking.first().getAttribute("aria-pressed")) !== "true")
+          await thinking.first().click();
+        await expect(thinking.first()).toHaveAttribute("aria-pressed", "true");
+      }
     },
   },
   {
@@ -625,22 +649,29 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
         );
       };
       const loading = [
-        ...document.querySelectorAll("[aria-busy='true'], [role=status], [role=dialog]"),
+        ...document.querySelectorAll(
+          "[aria-busy='true'], [role=status], [role=dialog], dialog[open]",
+        ),
       ]
         .filter(shown)
-        .map((node) => (node.textContent ?? "").trim().replace(/\s+/g, " "))
+        // The account check is a dialog named "Checking account".
+        .map((node) =>
+          (node.getAttribute("aria-label") || node.textContent || "").trim().replace(/\s+/g, " "),
+        )
         .find((text) => /^(loading|checking)\b/i.test(text));
       const mains = [...document.querySelectorAll("main")].filter(shown).length;
       // An open dialog hides the page behind it, main included.
-      const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
-        shown,
-      ).length;
+      const dialogs = [
+        ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+      ].filter(shown).length;
       return {
         done: (mains === 1 || dialogs > 0) && !loading,
         loading: loading?.slice(0, 60) ?? "",
       };
     });
-  const deadline = Date.now() + 15000;
+  // A little past the app's own 15 second limit on a request, so a section
+  // that waited on one has shown its answer.
+  const deadline = Date.now() + 20000;
   let state = await ready();
   while (!state.done && Date.now() < deadline) {
     await page.waitForTimeout(250);
@@ -650,7 +681,7 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
   const openDialogs = () =>
     page.evaluate(
       () =>
-        [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
+        [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter(
           (node) =>
             node.getAttribute("data-state") !== "closed" &&
             node.getBoundingClientRect().width > 0 &&
@@ -676,7 +707,7 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
     .catch(() => undefined);
   await page.waitForTimeout(400);
   const findings: Finding[] = state.loading
-    ? [{ check: "loading", detail: `still "${state.loading}" after 15 s` }]
+    ? [{ check: "loading", detail: `still "${state.loading}" after 20 s` }]
     : [];
   if (dialogsBefore > 0 && (await openDialogs()) === 0)
     findings.push({ check: "dialog", detail: "the open dialog closed by itself" });
@@ -802,9 +833,9 @@ async function inspect(
       // Landmarks and headings. An open dialog takes the page's place, and
       // needs a name the way the page needs a heading.
       const mains = [...document.querySelectorAll("main")].filter(shown);
-      const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter(
-        shown,
-      );
+      const dialogs = [
+        ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+      ].filter(shown);
       for (const dialog of dialogs) {
         const titled = (dialog.getAttribute("aria-labelledby") ?? "")
           .split(/\s+/)
@@ -822,7 +853,12 @@ async function inspect(
         });
         add("landmark", `${mains.length} visible main landmarks (${why.join("; ") || "none"})`);
       }
-      const headings = [...document.querySelectorAll("h1")].filter(shown);
+      // Where a chat hides its h1, a phone's top bar names the page with a
+      // level 1 heading role instead.
+      const h1s = [...document.querySelectorAll("h1")].filter(shown);
+      const headings = h1s.length
+        ? h1s
+        : [...document.querySelectorAll("[role=heading][aria-level='1']")].filter(shown);
       if (!dialogs.length && headings.length === 0) add("heading", "no visible page heading (h1)");
       if (headings.length > 1)
         add("heading", `${headings.length} visible h1: ${headings.map(describe).join(", ")}`);
@@ -1113,7 +1149,9 @@ async function tabThrough(page: Page) {
     const probe = document.createElement("span");
     probe.id = "kova-main-pages-tab-start";
     probe.tabIndex = -1;
-    const dialog = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].find(
+    const dialog = [
+      ...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]"),
+    ].find(
       (node) => node.getBoundingClientRect().width > 0 && !node.closest("[aria-hidden='true']"),
     );
     (dialog ?? document.body).prepend(probe);
@@ -1220,7 +1258,8 @@ async function tabThrough(page: Page) {
           inView,
           where,
           hiddenAncestor: Boolean(node.closest("[aria-hidden='true'], [inert]")),
-          outsideDialog: inDialog && !node.closest("[role=dialog], [role=alertdialog]"),
+          outsideDialog:
+            inDialog && !node.closest("[role=dialog], [role=alertdialog], dialog[open]"),
         };
       },
       { watchFocus: start.hasFocus, inDialog: start.inDialog },

@@ -2744,11 +2744,19 @@ export function SettingsDialog({
                 <div className="text-xs text-muted-foreground space-y-1 pt-2">
                   <div>Version 1.0</div>
                   <div>
-                    <Link to="/privacy" onClick={closeForNavigation} className="underline">
+                    <Link
+                      to="/privacy"
+                      onClick={closeForNavigation}
+                      className="inline-flex min-h-6 items-center underline"
+                    >
                       Privacy policy
                     </Link>
                     {" • "}
-                    <Link to="/terms" onClick={closeForNavigation} className="underline">
+                    <Link
+                      to="/terms"
+                      onClick={closeForNavigation}
+                      className="inline-flex min-h-6 items-center underline"
+                    >
                       Terms of service
                     </Link>
                   </div>
