@@ -111,7 +111,7 @@ function GmailPreview({ story, index }: { story: (typeof stories)[number]; index
               {story.query}
             </div>
           )}
-          {index === 2 && <div className="gmail-recipient">To　{story.name}</div>}
+          {index === 2 && <div className="gmail-recipient">To&#x3000;{story.name}</div>}
           <strong>
             {index === 2 ? "Re: " : ""}
             {story.subject}

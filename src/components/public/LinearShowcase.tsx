@@ -41,11 +41,11 @@ const examples = [
           <div>
             API-92 · Refresh tokens<small>Priya Shah · In progress</small>
           </div>
-          <small>↓　Blocks</small>
+          <small>↓&#x3000;Blocks</small>
           <div>
             IOS-47 · Resume uploads<small>Assigned to you</small>
           </div>
-          <small>↓　Blocks</small>
+          <small>↓&#x3000;Blocks</small>
           <div>IOS-51 · Release build</div>
         </div>
       ),
@@ -103,7 +103,7 @@ const examples = [
       visual: (
         <div className="ln-update">
           <b>Sales dashboard</b>
-          <small>●　At risk　 ·　 Tuesday</small>
+          <small>●&#x3000;At risk&#x3000; ·&#x3000; Tuesday</small>
           <div>Dashboard ready for review. Finance hasn’t sent the final dataset.</div>
           <hr />
           <small>Next check-in</small>
@@ -120,9 +120,9 @@ const examples = [
         <div className="ln-check">
           <small>Onboarding / First team</small>
           <b>Demo readiness</b>
-          <div>✓　Invite a teammate</div>
-          <div>✓　Choose a role</div>
-          <div>○　Verify welcome email</div>
+          <div>✓&#x3000;Invite a teammate</div>
+          <div>✓&#x3000;Choose a role</div>
+          <div>○&#x3000;Verify welcome email</div>
         </div>
       ),
     },
@@ -136,7 +136,7 @@ const examples = [
       visual: (
         <div className="ln-chart">
           <b>Scope and completed work</b>
-          <small>12 → 17 in scope　 ·　 8 done</small>
+          <small>12 → 17 in scope&#x3000; ·&#x3000; 8 done</small>
           <svg
             viewBox="0 0 300 125"
             role="img"
@@ -169,13 +169,13 @@ const examples = [
         <div className="ln-log">
           <b>My cycle · Sign-in</b>
           <div>
-            <small>Yesterday · Done</small>AUTH-12　Login loop
+            <small>Yesterday · Done</small>AUTH-12&#x3000;Login loop
           </div>
           <div>
-            <small>Today · In progress</small>AUTH-19　Test passkeys
+            <small>Today · In progress</small>AUTH-19&#x3000;Test passkeys
           </div>
           <div>
-            <small>Blocked · Needs a device</small>WEB-44　Safari checks
+            <small>Blocked · Needs a device</small>WEB-44&#x3000;Safari checks
           </div>
         </div>
       ),

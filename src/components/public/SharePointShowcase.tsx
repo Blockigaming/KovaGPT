@@ -198,9 +198,9 @@ const examples = [
       visual: (
         <div className="sp-day">
           <b>Studio A · Thursday</b>
-          <span>9 am　 Photo shoot</span>
-          <span>10 am – 11:30 am　 Open</span>
-          <span>11:30 am　 Sound check</span>
+          <span>9 am&#x3000; Photo shoot</span>
+          <span>10 am – 11:30 am&#x3000; Open</span>
+          <span>11:30 am&#x3000; Sound check</span>
           <small>Room bookings / Calendar</small>
         </div>
       ),

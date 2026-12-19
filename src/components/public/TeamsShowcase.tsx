@@ -177,9 +177,9 @@ const examples = [
               <i key={i} style={{ height: n * 3 }} />
             ))}
           </div>
-          <span>00:00　Product tour</span>
-          <span>12:40　Checkout error</span>
-          <span>16:05　Workaround</span>
+          <span>00:00&#x3000;Product tour</span>
+          <span>12:40&#x3000;Checkout error</span>
+          <span>16:05&#x3000;Workaround</span>
         </div>
       ),
     },

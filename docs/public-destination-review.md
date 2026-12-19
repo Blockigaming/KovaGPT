@@ -340,7 +340,7 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 050 — eToro
 
-- [ ] `/connections/etoro` — review all three examples under Value, Cash and P&L.
+- [x] `/connections/etoro` — owner approved Value, Cash and P&L at 84b9d018.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`

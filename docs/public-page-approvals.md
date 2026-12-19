@@ -600,7 +600,7 @@ Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5
 | 047  | Slack connection (`/connections/slack`)                        | Approved | Partial    | Pending    |
 | 048  | Android Health Connect (`/connections/android-health-connect`) | Approved | Partial    | Pending    |
 | 049  | Apple Health (`/connections/apple-health`)                     | Approved | Partial    | Pending    |
-| 050  | eToro (`/connections/etoro`)                                   | Pending  | Pending    | Pending    |
+| 050  | eToro (`/connections/etoro`)                                   | Approved | Partial    | Pending    |
 
 Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
 
@@ -751,3 +751,7 @@ The owner approved the Android Health Connect review at 5589573e. Batch 2 has 23
 ### December 18 — Page 049 design approved
 
 The owner approved the Apple Health review at 59f49adc. Batch 2 has 24/25 design approvals. Page 050 illustrates eToro account snapshots with fictional balances and user-supplied comparisons. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 050 design approved
+
+The owner approved the eToro review at 84b9d018. All 25 Batch 2 designs and all 50 designs across the two batches have owner approval. Release requires functional verification and passing checks before deployment. Page 013 is the expanded comparison on Page 012. Verify all 49 routes and this additional state at each width in both themes. Production verification is separate.
