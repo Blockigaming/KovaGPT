@@ -126,18 +126,10 @@ async function listenOnce(
     const microphone = stream.getAudioTracks()[0];
     if (!microphone) throw new Error("No microphone was found.");
     onMicrophone?.(stream);
-    // Capture straight at 16 kHz where the browser allows it. Firefox cannot
-    // connect a microphone to a context running at another rate, and some
-    // browsers ignore the requested rate: there the worklet resamples instead.
-    context = new AudioContext({ sampleRate: 16000 });
-    let source: MediaStreamAudioSourceNode;
-    try {
-      source = context.createMediaStreamSource(stream);
-    } catch {
-      void context.close().catch(() => undefined);
-      context = new AudioContext();
-      source = context.createMediaStreamSource(stream);
-    }
+    // Keep capture on the device clock, like playback. The worklet converts
+    // to 16 kHz for Scribe without a second context or a hardware rate switch.
+    context = new AudioContext();
+    const source = context.createMediaStreamSource(stream);
     const audio = context;
     if (audio.sampleRate < 16000) throw new Error("This browser could not start live audio.");
     const [, token] = await Promise.all([

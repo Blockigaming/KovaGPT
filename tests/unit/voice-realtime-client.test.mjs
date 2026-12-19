@@ -190,9 +190,8 @@ test("a microphone that only runs at its own rate is captured there and resample
   const r = load({ deviceRate: 44100 });
   const turn = r.listen(options());
   await settle();
-  assert.equal(r.contexts.length, 2);
-  assert.equal(r.contexts[0].closed, true);
-  assert.equal(r.contexts[1].sampleRate, 44100);
+  assert.equal(r.contexts.length, 1);
+  assert.equal(r.contexts[0].sampleRate, 44100);
   assert.equal(r.nodes[0].options.processorOptions.inputRate, 44100);
   assert.equal(r.sockets[0].url.searchParams.get("audio_format"), "pcm_16000");
   r.sockets[0].emit({ message_type: "session_started" });
@@ -201,7 +200,7 @@ test("a microphone that only runs at its own rate is captured there and resample
 });
 
 test("a 16 kHz microphone context needs no resampling", async () => {
-  const r = load();
+  const r = load({ deviceRate: 16000 });
   const turn = r.listen(options());
   await settle();
   assert.equal(r.contexts.length, 1);

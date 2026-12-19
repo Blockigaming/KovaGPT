@@ -73,6 +73,34 @@ if (typeof window !== "undefined")
     records: () => latencyTracker.records(),
   };
 
+function VoiceTiming() {
+  const [line, setLine] = useState("");
+  useLayoutEffect(() => {
+    if (
+      !window.location?.search ||
+      new URLSearchParams(window.location.search).get("voiceTiming") !== "1"
+    )
+      return;
+    const update = () => {
+      const t = latencyTracker.currentTurn();
+      const ms = (n?: number) => (n === undefined ? "–" : Math.round(n) + " ms");
+      const generated = t.opening !== undefined ? t.continuationScheduled : t.firstSubstantive;
+      setLine(
+        [
+          t.endpoint === undefined ? "Speech end unknown" : "Transcript " + ms(t.endpoint),
+          "Text " + ms(t.firstSegment),
+          "Audio data " + ms(t.firstAudioBytes),
+          "Generated playback estimate " + ms(generated),
+        ].join(" · "),
+      );
+    };
+    update();
+    const id = window.setInterval(update, 250);
+    return () => window.clearInterval(id);
+  }, []);
+  return line ? <small style={{ flexBasis: "100%" }}>{line}</small> : null;
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     return window.localStorage;
@@ -1245,11 +1273,15 @@ export function ComposerVoiceDialog({
       failOperation(
         controller.signal.aborted
           ? "This voice turn timed out. Your conversation remains in chat. Start again when you are ready."
-          : code === "voice_reply_too_long"
-            ? "This reply is too long to speak. Read it in chat, then start a new voice turn."
-            : code === "voice_model_not_eligible"
-              ? "This model is not approved for Voice. Your reply remains in chat; select a voice-enabled model."
-              : "This voice turn could not be completed and saved. Review the conversation in chat before trying again.",
+          : code === "voice_history_unavailable" ||
+              code === "voice_history_not_saved" ||
+              code === "voice_history_not_synced"
+            ? "Chat history could not sync. Check your draft and retry chat sync before restarting Voice."
+            : code === "voice_reply_too_long"
+              ? "This reply is too long to speak. Read it in chat, then start a new voice turn."
+              : code === "voice_model_not_eligible"
+                ? "This model is not approved for Voice. Your reply remains in chat; select a voice-enabled model."
+                : "This voice turn could not be completed and saved. Review the conversation in chat before trying again.",
       );
     } finally {
       if (backgroundReplyID)
@@ -1990,6 +2022,7 @@ export function ComposerVoiceDialog({
                 : "Voice is unavailable right now.");
     return (
       <div id="kova-inline-voice" className="kova-inline-voice" data-phase={phase}>
+        <VoiceTiming />
         {/* One continuous glow for the whole active session: connecting, listening,
             thinking, searching and speaking. Hidden only when paused or on error. */}
         {!error && (startingVoice || phase !== "idle") && (

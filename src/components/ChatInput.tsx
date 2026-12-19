@@ -1008,11 +1008,14 @@ export function ChatInput({
     if (!requireAnalysisInput()) return;
     submittingRef.current = true;
     setUploadAnnouncement("Sending message…");
+    const finishAnnouncement = () =>
+      setUploadAnnouncement((current) => (current === "Sending message…" ? "" : current));
     try {
       const result = onSubmit(selectedToolRef.current);
       if (result && typeof result.then === "function")
         void result.then(
           () => {
+            finishAnnouncement();
             if (!streamingRef.current) submittingRef.current = false;
           },
           () => {
@@ -1021,6 +1024,10 @@ export function ChatInput({
             toast.error("Message could not be sent. Please try again.");
           },
         );
+      else {
+        finishAnnouncement();
+        submittingRef.current = false;
+      }
     } catch {
       submittingRef.current = false;
       setUploadAnnouncement("Message could not be sent. Your draft is still available.");

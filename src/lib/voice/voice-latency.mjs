@@ -143,6 +143,7 @@ export function createVoiceLatencyTracker({
       record("interrupt", now() - turn.interruptAt);
       turn.interruptAt = null;
     },
+    currentTurn: () => Object.assign({}, ...(turn?.entries ?? [])),
     records: () => records.slice(),
     summary: (kind) => summarizeLatency(records, kind),
   };

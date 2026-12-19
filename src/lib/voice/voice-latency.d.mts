@@ -25,6 +25,7 @@ export function createVoiceLatencyTracker(options?: TrackerOptions): {
   audible(options: { substantive: boolean; delayMs?: number }): void;
   interruptRequested(at?: number): void;
   interruptSilenced(): void;
+  currentTurn(): LatencyRecord;
   records(): LatencyRecord[];
   summary(kind?: string): LatencySummary;
 };
