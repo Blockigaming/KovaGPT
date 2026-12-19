@@ -331,7 +331,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 049 — Apple Health
 
-- [ ] `/connections/apple-health` — review all three examples under Activity, Sleep and Trends.
+- [x] `/connections/apple-health` — owner approved Activity, Sleep and Trends at 59f49adc.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 050 — eToro
+
+- [ ] `/connections/etoro` — review all three examples under Value, Cash and P&L.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
