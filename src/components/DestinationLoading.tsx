@@ -740,8 +740,9 @@ export function ScheduledTaskLoadingRows() {
 }
 export function ScheduledTaskQuotaPlaceholder() {
   return (
-    <p aria-hidden="true" className="text-xs leading-4 text-muted-foreground">
-      <span className="kova-skeleton block h-4 w-72 max-w-full rounded bg-muted" />
+    <p aria-hidden="true" className="relative text-xs text-muted-foreground">
+      <span className="invisible">0 of 5 task slots used, paused tasks included · Plus plan</span>
+      <span className="kova-skeleton absolute left-0 top-0 h-4 w-72 max-w-full rounded bg-muted" />
     </p>
   );
 }
@@ -793,7 +794,9 @@ function ScheduledTasksLoading() {
       >
         <header className="spec400-page-header">
           <div>
-            <h1>Scheduled tasks</h1>
+            <h1 id="scheduled-tasks-title" tabIndex={-1}>
+              Scheduled tasks
+            </h1>
             <p>Run a prompt automatically on a schedule</p>
             <ScheduledTaskQuotaPlaceholder />
           </div>

@@ -80,6 +80,8 @@ function fixture({
     libraryCleared: false,
     lifecycleGenerationRef: { current: 1 },
     deleteActionButtonsRef: { current: new Map() },
+    previewMenuHandoffRef: { current: new Set() },
+    previewReturnFocusRef: { current: null },
     shareMenuHandoffRef: { current: new Set() },
     deleteMenuHandoffRef: { current: new Set() },
     renameOriginRef: { current: null },
@@ -174,7 +176,8 @@ test("Library exposes exactly the six requested actions in order", () => {
 
 test("Library actions retain the current item and existing delete confirmation entry point", () => {
   const { row, calls, item } = fixture();
-  for (const name of ["Preview", "Use in chat", "Copy link", "Delete"]) row(name).props.onClick();
+  row("Preview").props.onSelect();
+  for (const name of ["Use in chat", "Copy link", "Delete"]) row(name).props.onClick();
   row("Share").props.onSelect();
   assert.deepEqual(calls, [
     ["openItemPreview", item],

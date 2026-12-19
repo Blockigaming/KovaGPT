@@ -453,6 +453,7 @@ function LibraryPage() {
   const [nextPage, setNextPage] = useState<Record<string, unknown> | null>(null);
   const pageCursor = useRef<Record<string, unknown> | null>(null);
   const pageRequests = useRef(new Set<AbortController>());
+  const previewMenuHandoffRef = useRef(new Set<string>());
   const renameMenuHandoffRef = useRef(new Set<string>());
   const [renameTarget, setRenameTarget] = useState<{
     item: LibItem;
@@ -1552,11 +1553,19 @@ function LibraryPage() {
           const deleteHandoff = deleteMenuHandoffRef.current.delete(item.id);
           const renameHandoff = renameMenuHandoffRef.current.delete(item.id);
           const shareHandoff = shareMenuHandoffRef.current.delete(item.id);
-          if (deleteHandoff || renameHandoff || shareHandoff) event.preventDefault();
+          const previewHandoff = previewMenuHandoffRef.current.delete(item.id);
+          if (deleteHandoff || renameHandoff || shareHandoff || previewHandoff)
+            event.preventDefault();
         }}
         className="w-64"
       >
-        <DropdownMenuItem onClick={() => openItemPreview(item)}>
+        <DropdownMenuItem
+          onSelect={() => {
+            previewMenuHandoffRef.current.add(item.id);
+            previewReturnFocusRef.current = deleteActionButtonsRef.current.get(item.id) ?? null;
+            openItemPreview(item);
+          }}
+        >
           <Eye className="h-4 w-4" /> Preview
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -2380,6 +2389,13 @@ function LibraryPage() {
             <DialogContent
               attachmentPreview="library"
               closeLabel="Close preview"
+              onOpenAutoFocus={(event) => {
+                // Keep focus on the persistent dialog while the file controls load.
+                if (event.target instanceof HTMLElement) {
+                  event.preventDefault();
+                  event.target.focus({ preventScroll: true });
+                }
+              }}
               className={
                 typedPreviewItem ? "kova-library-text-viewer" : "spec400-library-inspector"
               }

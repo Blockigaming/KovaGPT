@@ -344,6 +344,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect.poll(auth.requests).toBeGreaterThan(0);
       const gate = page.locator('dialog[aria-label="Checking account"][open]');
       await expect(gate).toBeVisible();
+      await expect(page.locator("main#main-content")).toHaveCount(1);
       await expect(gate.locator('[data-kova-loading-destination="/projects"]')).toBeVisible();
       await expect(gate.locator("main h1")).toHaveText("Projects");
       await expect(gate.locator("main")).toHaveAttribute("data-project-view", "list");
