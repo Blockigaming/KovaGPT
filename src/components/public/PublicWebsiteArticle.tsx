@@ -1,3 +1,4 @@
+import { OneDriveShowcase } from "./OneDriveShowcase";
 import { OutlookCalendarShowcase } from "./OutlookCalendarShowcase";
 import { OutlookShowcase } from "./OutlookShowcase";
 import { SharePointShowcase } from "./SharePointShowcase";
@@ -32,6 +33,7 @@ import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
 export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+  if (item.path === "/connections/onedrive") return <OneDriveShowcase />;
   if (item.path === "/connections/outlook-calendar") return <OutlookCalendarShowcase />;
   if (item.path === "/connections/outlook") return <OutlookShowcase />;
   if (item.path === "/connections/sharepoint") return <SharePointShowcase />;

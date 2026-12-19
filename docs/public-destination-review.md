@@ -295,7 +295,16 @@ The sample modes do not change real memory or establish production privacy behav
 
 ### Page 045 — Outlook Calendar connection
 
-- [ ] `/connections/outlook-calendar` — review all three examples under Agenda, Gaps and Conflicts.
+- [x] `/connections/outlook-calendar` — owner approved Agenda, Gaps and Conflicts at 594fb6b9.
+- [ ] Open Connections → `/apps` including independent signed-in authorization review
+- [ ] Connection help → `/help/connections`
+- [ ] Sign-in help → `/help/login`
+- [ ] Security controls → `/features/security`
+- [ ] Contact support → `/contact-support`
+
+### Page 046 — OneDrive connection
+
+- [ ] `/connections/onedrive` — review all three examples under Files, Compare and Plans.
 - [ ] Open Connections → `/apps` including independent signed-in authorization review
 - [ ] Connection help → `/help/connections`
 - [ ] Sign-in help → `/help/login`
