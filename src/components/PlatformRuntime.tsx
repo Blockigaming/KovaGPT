@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
+import type { createOperationalAnalytics } from "@/lib/operational-analytics";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
@@ -38,13 +39,25 @@ export function PlatformRuntime() {
   }, [location.pathname]);
   useEffect(() => {
     if (!analyticsOwner) return;
-    // Analytics batches send on their timer while the current document runs.
-    // Starting a server-function fetch during pagehide races browser teardown.
-    return platformEvents.subscribe((event) => {
-      void import("@/lib/operational-analytics").then((module) =>
-        module.queueOperationalEvent(event),
-      );
+    // Keep the lazy import and its pending batch scoped to this subscription.
+    let active = true;
+    let batch: ReturnType<typeof createOperationalAnalytics> | undefined;
+    const unsubscribe = platformEvents.subscribe((event) => {
+      void import("@/lib/operational-analytics")
+        .then(({ createOperationalAnalytics }) => {
+          if (!active) return;
+          batch ??= createOperationalAnalytics(analyticsOwner);
+          batch.queueOperationalEvent(event);
+        })
+        .catch(() => {
+          // Optional telemetry must not interrupt the application.
+        });
     });
+    return () => {
+      active = false;
+      unsubscribe();
+      batch?.dispose();
+    };
   }, [analyticsOwner]);
   return (
     <>
