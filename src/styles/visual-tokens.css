@@ -282,6 +282,12 @@
     color: color-mix(in srgb, var(--destructive) 50%, var(--foreground));
   }
 }
+/* A red menu item on its hover or keyboard fill measured 3.94:1 in Firefox,
+   where the contrast rules above did not reach it. The lighter red holds above
+   4.5:1 on that fill whatever the contrast setting. */
+:root.dark [role="menuitem"].text-destructive:is(:hover, :focus-visible, [data-highlighted]) {
+  color: color-mix(in srgb, var(--destructive) 50%, var(--foreground));
+}
 .text-destructive.bg-destructive\/5,
 .text-destructive.bg-destructive\/10 {
   color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));

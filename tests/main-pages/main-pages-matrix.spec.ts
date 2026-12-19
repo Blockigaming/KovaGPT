@@ -751,6 +751,15 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
   // A little past the app's own 15 second limit on a request, so a section
   // that waited on one has shown its answer.
   const deadline = Date.now() + 20000;
+  // A page laid out at another width than its window shows the wrong
+  // controls. Give it a moment to match, and report it if it never does.
+  const width = page.viewportSize()?.width;
+  const laidOutAt = () => page.evaluate(() => window.innerWidth);
+  let shownWidth = await laidOutAt();
+  while (width && shownWidth !== width && Date.now() < deadline - 15000) {
+    await page.waitForTimeout(100);
+    shownWidth = await laidOutAt();
+  }
   let state = await ready();
   while (!state.done && Date.now() < deadline) {
     await page.waitForTimeout(250);
@@ -788,6 +797,11 @@ async function settle(page: Page, loadingOnPurpose = false): Promise<Finding[]> 
   const findings: Finding[] = state.loading
     ? [{ check: "loading", detail: `still "${state.loading}" after 20 s` }]
     : [];
+  if (width && shownWidth !== width)
+    findings.push({
+      check: "layout",
+      detail: `page is laid out ${shownWidth}px wide in a ${width}px window`,
+    });
   if (dialogsBefore > 0 && (await openDialogs()) === 0)
     findings.push({ check: "dialog", detail: "the open dialog closed by itself" });
   return findings;
@@ -1154,6 +1168,15 @@ async function inspect(
           return (hi + 0.05) / (lo + 0.05);
         };
         const seen = new Set<Element>();
+        // Text in the middle of a color or fade change, like a button that was
+        // just enabled, shows neither its old nor its new color yet.
+        const changing = document
+          .getAnimations()
+          .filter(
+            (animation) => animation instanceof CSSTransition && animation.playState === "running",
+          )
+          .map((animation) => (animation.effect as KeyframeEffect | null)?.target)
+          .filter((target): target is Element => target instanceof Element);
         const root = scope ? document.querySelector(scope) : document.body;
         const walker = document.createTreeWalker(root ?? document.body, NodeFilter.SHOW_TEXT);
         for (let text = walker.nextNode(); text; text = walker.nextNode()) {
@@ -1162,7 +1185,8 @@ async function inspect(
           seen.add(owner);
           if (
             !shown(owner) ||
-            owner.closest("[disabled], [aria-disabled='true'], svg, canvas, video")
+            owner.closest("[disabled], [aria-disabled='true'], svg, canvas, video") ||
+            changing.some((target) => target.contains(owner))
           )
             continue;
           // Text above or below the screen is read too, since a person scrolls
@@ -1280,7 +1304,15 @@ async function tabThrough(page: Page) {
           const scrolled = scroller
             ? `, its scroll box at ${Math.round(scroller.scrollTop)} of ${scroller.scrollHeight - scroller.clientHeight}`
             : "";
-          return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}`;
+          // A control with no box at all is hidden by its page or one of its
+          // parents. Name which, and whether the desktop layout is in force.
+          let hiddenBy = "";
+          if (!box.width && !box.height) {
+            let up: Element | null = node;
+            while (up && getComputedStyle(up).display !== "none") up = up.parentElement;
+            hiddenBy = `, hidden by ${up ? `${up.tagName.toLowerCase()}.${[...up.classList].slice(0, 3).join(".")}` : "nothing"}, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, ${document.styleSheets.length} style sheets`;
+          }
+          return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}${hiddenBy}`;
         })();
         // Focus is visible when focusing the control changes how it, one of its
         // pseudo-elements or a wrapper around it is drawn: a ring, shadow,

@@ -950,10 +950,14 @@ export function Sidebar({
         const previous = lastFocusedRef.current;
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
-          document
-            .querySelector<HTMLElement>(
+          // The phone top bar stays in the page when wider screens hide it,
+          // so the opener that gets focus back has to be one on screen.
+          Array.from(
+            document.querySelectorAll<HTMLElement>(
               '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
-            )
+            ),
+          )
+            .find((opener) => opener.getClientRects().length > 0)
             ?.focus();
       });
     };
