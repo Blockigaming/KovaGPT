@@ -12,18 +12,12 @@ export const VERSION_CONFLICT_REVIEW_OPTIONS = Object.freeze([
     accounts: Object.freeze(["free", "plus", "pro"]),
     path: "/",
   }),
-  Object.freeze({
-    id: "library-version-conflict",
-    label: "library-version-conflict · rejected save, draft retained",
-    accounts: Object.freeze(["free", "plus", "pro"]),
-    path: "/library",
-  }),
 ]);
 export const VERSION_CONFLICT_REVIEW_SCENARIOS = Object.freeze(
   VERSION_CONFLICT_REVIEW_OPTIONS.map(({ id }) => id),
 );
 export const VERSION_CONFLICT_REVIEW_DISCLOSURE =
-  "Version-conflict scenarios use fictional fixed content and disposable local state. Open the Result writing sample and edit it: its first valid save returns 409/40001, then the existing refetch reads a fixed revision 2. Copy my draft and Load current version remain product controls; copying requires your explicit click. No authored draft is saved or echoed. The Library sample's first valid Save text as new version returns the normal 409 error and keeps the client draft while the fixed stored sample advances to revision 2. Retry never becomes a successful save. Select and copy any Library draft text to keep before explicitly resolving the dirty-close choice. Refresh Library, then reopen Versions to read the fixed current revision 2; reopening the stale revision-1 row is rejected by the product identity guard. Historical revision 1 remains readable. Reset re-arms the samples; sign-out/reset rejects stale requests. No real collaborator, Library version, backend write or provider is involved.";
+  "The Result version-conflict scenario uses fictional fixed content and disposable local state. Open the Result writing sample and edit it: its first valid save returns 409/40001, then the existing refetch reads a fixed revision 2. Copy my draft and Load current version remain product controls; copying requires your explicit click. No authored draft is saved or echoed. Retry never becomes a successful save. Reset re-arms the sample; sign-out/reset rejects stale requests. No real collaborator, backend write or provider is involved.";
 
 const appOrigin = "http://127.0.0.1:4189";
 const backendOrigin = "https://mfbycmbjygcfkrsuepxf.supabase.co";
@@ -120,7 +114,9 @@ export function createVersionConflictReviewFixture(
   { isActive, expectedAccessToken, installedLibraryItem } = {},
 ) {
   if (
-    !VERSION_CONFLICT_REVIEW_SCENARIOS.includes(scenario) ||
+    // Library's retired screen is no longer selectable. Its retained client/API
+    // tests still use the fixed storage conflict without an application UI.
+    !["result-version-conflict", "library-version-conflict"].includes(scenario) ||
     typeof isActive !== "function" ||
     typeof expectedAccessToken !== "string" ||
     !expectedAccessToken

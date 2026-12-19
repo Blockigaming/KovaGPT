@@ -96,7 +96,7 @@ export function receiveMessageActivity(delta, principal, conversationId, message
   if (
     typeof window !== "undefined" &&
     principal &&
-    activity.status === "running" &&
+    (activity.status === "running" || activity.status === "done") &&
     browser?.previewPath &&
     browserActivityIsFresh(browser)
   ) {
