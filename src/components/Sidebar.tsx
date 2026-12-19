@@ -280,6 +280,8 @@ export function Sidebar({
   const [mobileChatMenuId, setMobileChatMenuId] = useState<string | null>(null);
   const chatHoldRef = useRef<{ timer: number; x: number; y: number } | null>(null);
   const heldChatRef = useRef<string | null>(null);
+  // Which chat's menu was open when a press on its options button began.
+  const chatMenuOpenAtPressRef = useRef<string | null>(null);
   const cancelChatHold = useCallback(() => {
     if (chatHoldRef.current) window.clearTimeout(chatHoldRef.current.timer);
     chatHoldRef.current = null;
@@ -1241,6 +1243,22 @@ export function Sidebar({
               else chatOptionsRefs.current.delete(conversation.id);
             }}
             aria-label={`Options for ${conversationDisplayTitle(conversation)}`}
+            onPointerDown={(event) => {
+              if (!mobileViewport) return;
+              // On phones the menu can open over this button. Opening on press
+              // would let the release land on whichever item is under the
+              // finger, so the menu opens on click instead.
+              chatMenuOpenAtPressRef.current = mobileChatMenuId;
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              // Keyboard opening stays with the menu's own Enter and Space handling.
+              if (!mobileViewport || event.detail === 0) return;
+              setMobileChatMenuId(
+                chatMenuOpenAtPressRef.current === conversation.id ? null : conversation.id,
+              );
+              chatMenuOpenAtPressRef.current = null;
+            }}
           >
             <Ellipsis aria-hidden="true" />
           </button>
