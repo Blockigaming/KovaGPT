@@ -1,9 +1,33 @@
 // Per-turn voice latency measurements. All times are monotonic milliseconds.
 //   firstFeedback    end of user speech -> first audible audio of any kind
-//   firstSubstantive end of user speech -> first audible audio of the real reply
+//   firstSubstantive end of user speech -> reply onset, including a prerecorded opening
 //   interrupt        user starts talking over Kova -> playback silenced
+// Stage breakdown (each from end of user speech):
+//   endpoint         last microphone speech -> committed transcript
+//   firstSegment     first signed answer segment received from the chat stream
+//   firstAudioBytes  first answer audio bytes received from /api/speech
+//   opening          a recorded answer opening was committed to play
+//   continuation     first streamed audio of the answer after its opening
+//   openingGap       silence between the opening and its continuation (not from start)
+// Each record carries the turn's kind (direct, search, starter, wait) when known,
+// so summary(kind) reports one question type.
+// "End of user speech" is the last time the microphone carried speech before
+// the transcript was committed, when that is known; otherwise the commit.
 // Records stay in memory only and contain no text, audio or identifiers.
-const METRICS = ["firstFeedback", "firstSubstantive", "interrupt"];
+export const LATENCY_METRICS = Object.freeze([
+  "firstFeedback",
+  "firstSubstantive",
+  "interrupt",
+  "endpoint",
+  "firstSegment",
+  "firstAudioBytes",
+  "opening",
+  "continuation",
+  // Estimated output time of the first buffer following a separate opening.
+  "continuationScheduled",
+  "openingGap",
+]);
+const METRICS = LATENCY_METRICS;
 
 /** Nearest-rank percentile of a numeric list; null when empty. */
 export function percentile(values, p) {
@@ -13,10 +37,11 @@ export function percentile(values, p) {
   return sorted[Math.min(sorted.length, rank) - 1];
 }
 
-export function summarizeLatency(records) {
+export function summarizeLatency(records, kind) {
   const out = {};
+  const chosen = kind ? records.filter((record) => record.kind === kind) : records;
   for (const metric of METRICS) {
-    const values = records.map((record) => record[metric]).filter(Number.isFinite);
+    const values = chosen.map((record) => record[metric]).filter(Number.isFinite);
     out[metric] = {
       count: values.length,
       p50: percentile(values, 50),
@@ -32,19 +57,66 @@ export function createVoiceLatencyTracker({
 } = {}) {
   const records = [];
   let turn = null;
+  let heard = null;
   const record = (metric, value) => {
-    records.push({ [metric]: Math.max(0, Math.round(value * 10) / 10) });
+    const entry = { [metric]: Math.max(0, Math.round(value * 10) / 10) };
+    if (turn?.kind) entry.kind = turn.kind;
+    // A turn's question type can be learned after its first measurement
+    // (the endpoint); label() fills it in on every record of the turn.
+    turn?.entries.push(entry);
+    records.push(entry);
     if (records.length > maxRecords) records.shift();
   };
   return {
+    /** The transcript was committed; `lastSpeechAt` is the true end of speech. */
+    speechHeard({ lastSpeechAt, committedAt }) {
+      heard = { lastSpeechAt, committedAt };
+    },
     /** The user's speech ended; the clock for both response metrics starts here. */
     speechEnded(at = now()) {
-      turn = { start: at, feedback: false, substantive: false, interruptAt: null };
+      const known = heard;
+      heard = null;
+      const measured =
+        known &&
+        Number.isFinite(known.lastSpeechAt) &&
+        Number.isFinite(known.committedAt) &&
+        known.lastSpeechAt <= known.committedAt &&
+        at - known.lastSpeechAt < 10_000;
+      turn = {
+        start: measured ? known.lastSpeechAt : at,
+        feedback: false,
+        substantive: false,
+        interruptAt: null,
+        stages: new Set(),
+        entries: [],
+      };
+      if (measured) record("endpoint", known.committedAt - known.lastSpeechAt);
     },
-    /** Call whenever audio becomes audible; `substantive` marks the real reply. */
-    audible({ substantive }) {
+    /** Label the current turn's question type for per-type summaries. */
+    label(kind) {
+      if (!turn || typeof kind !== "string") return;
+      turn.kind = kind;
+      for (const entry of turn.entries) entry.kind = kind;
+    },
+    /** A measured duration that is not counted from end of speech. */
+    measure(name, ms) {
+      if (!turn || !METRICS.includes(name) || !Number.isFinite(ms)) return;
+      record(name, ms);
+    },
+    /** A pipeline stage was reached for the current turn (recorded once). */
+    stage(name, delayMs = 0) {
+      if (!turn || turn.stages.has(name) || !METRICS.includes(name)) return;
+      turn.stages.add(name);
+      record(name, now() - turn.start + (Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0));
+    },
+    /**
+     * Call whenever audio becomes audible; `substantive` marks the real reply.
+     * `delayMs` is how long until the sound actually leaves the speaker (the
+     * scheduling lead plus the device's output latency), when the sink knows it.
+     */
+    audible({ substantive, delayMs = 0 }) {
       if (!turn) return;
-      const at = now();
+      const at = now() + (Number.isFinite(delayMs) && delayMs > 0 ? Math.min(delayMs, 2000) : 0);
       if (!turn.feedback) {
         turn.feedback = true;
         record("firstFeedback", at - turn.start);
@@ -56,7 +128,15 @@ export function createVoiceLatencyTracker({
     },
     interruptRequested(at = now()) {
       if (turn) turn.interruptAt = at;
-      else turn = { start: at, feedback: true, substantive: true, interruptAt: at };
+      else
+        turn = {
+          start: at,
+          feedback: true,
+          substantive: true,
+          interruptAt: at,
+          stages: new Set(),
+          entries: [],
+        };
     },
     interruptSilenced() {
       if (!turn || turn.interruptAt === null) return;
@@ -64,6 +144,6 @@ export function createVoiceLatencyTracker({
       turn.interruptAt = null;
     },
     records: () => records.slice(),
-    summary: () => summarizeLatency(records),
+    summary: (kind) => summarizeLatency(records, kind),
   };
 }

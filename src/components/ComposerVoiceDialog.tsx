@@ -44,20 +44,42 @@ import {
 } from "@/lib/voice/streaming-playback.mjs";
 import { createVoiceLatencyTracker } from "@/lib/voice/voice-latency.mjs";
 import {
+  createOpeningLearner,
+  onlyOpening,
+  pickFresh,
+  planVoiceOpening,
+  primeServerVoices,
+} from "@/lib/voice/opening-plan.mjs";
+import { RESPONSE_STARTERS } from "@/lib/voice/response-starters.mjs";
+import {
   createWebAudioSegmentSink,
   primeVoiceAudio,
   supportsStreamingMp3,
+  supportsWebAudio,
 } from "@/lib/voice/webaudio-sink.mjs";
 
 // In-memory only: no text, audio or identifiers. Read it from the console with
 // window.__kovaVoiceLatency.summary() to get p50/p95 on a real device.
 const ackCache = createAckCache({ useManifest: true });
 const latencyTracker = createVoiceLatencyTracker();
+// Device memory of which recorded openings were heard and how well they joined.
+const openingLearner = createOpeningLearner({
+  storage: typeof window !== "undefined" ? safeLocalStorage() : null,
+});
 if (typeof window !== "undefined")
   (window as unknown as { __kovaVoiceLatency?: unknown }).__kovaVoiceLatency = {
-    summary: () => latencyTracker.summary(),
+    // summary("direct" | "search" | "starter" | "wait") reports one question type.
+    summary: (kind?: string) => latencyTracker.summary(kind),
     records: () => latencyTracker.records(),
   };
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function speechErrorMessage(code: string | undefined) {
   const messages: Record<string, string> = {
@@ -131,6 +153,13 @@ export interface ComposerVoiceDialogProps {
   onVoicePlaybackProgress?: (fraction: number | null) => void;
   /** Selected chat reasoning mode; only predicts which acknowledgment may play. */
   chatMode?: string;
+  /**
+   * The chat setting a recorded opening depends on: the chat model, the same in
+   * any chat (a spoken turn always uses the Lite effort). Undefined when the
+   * server can never honor one here, such as a custom Kova or a skill: then no
+   * opening is planned at all.
+   */
+  openingScope?: string;
   latestAssistantText?: string;
   latestAssistantReply?: { chatId: string; messageId: string; content: string };
   isStreaming: boolean;
@@ -200,6 +229,7 @@ export function ComposerVoiceDialog({
   conversationModelControl,
   onCloseAutoFocus,
   chatMode,
+  openingScope,
 }: ComposerVoiceDialogProps) {
   const transcriptId = useId();
   const voiceGlow = useRef<HTMLDivElement>(null);
@@ -279,6 +309,7 @@ export function ComposerVoiceDialog({
     onVoicePlaybackProgress,
     onOpenChange,
     chatMode,
+    openingScope,
   });
   current.current = {
     open,
@@ -293,6 +324,7 @@ export function ComposerVoiceDialog({
     onVoicePlaybackProgress,
     onOpenChange,
     chatMode,
+    openingScope,
   };
   const streamingBlocked = mode !== "voice" && isStreaming;
   const mounted = useRef(false);
@@ -500,6 +532,10 @@ export function ComposerVoiceDialog({
             throw new Error(await voiceError(response, "Voice is unavailable right now."));
           const result = (await response.json()) as Partial<VoiceCapabilities>;
           if (!isCurrent(scope)) return;
+          // Learn what live replies are spoken with before the first one, so a
+          // matching recorded opening can start with the answer text.
+          primeServerVoices(openingLearner, (result as { speech?: unknown }).speech);
+          primeServerVoices(ackCache, (result as { speech?: unknown }).speech);
           const voices = readVoiceChoices(result.voices);
           const defaultId =
             typeof result.defaultVoiceId === "string" ? result.defaultVoiceId : null;
@@ -514,7 +550,12 @@ export function ComposerVoiceDialog({
           // Warm only static, same-voice acknowledgment assets in parallel
           // with microphone startup. No paid provider request is made here.
           if (mode === "voice" && selection && result.conversation === true)
-            void ackCache.warm(selection).catch(() => undefined);
+            void ackCache
+              .warm(selection)
+              // Recorded answer openings are small; fetch them in the background
+              // so one can start the instant it fits.
+              .then(() => ackCache.prefetchStarters(selection, RESPONSE_STARTERS))
+              .catch(() => undefined);
           setCapabilities({
             voices,
             defaultVoiceId: defaultId,
@@ -785,6 +826,12 @@ export function ComposerVoiceDialog({
         });
         detector.reset(performance.now());
         const interval = setInterval(() => {
+          // Safari can leave a context made outside a tap suspended until the
+          // microphone capture registers; keep asking so talking over Kova works.
+          if (context.state === "suspended") {
+            void context.resume?.().catch(() => undefined);
+            return;
+          }
           analyser.getFloatTimeDomainData(samples);
           let energy = 0;
           for (const value of samples) energy += value * value;
@@ -828,9 +875,11 @@ export function ComposerVoiceDialog({
   // Starts speaking as soon as the first signed segment arrives, in parallel with
   // generation. The exact model, reasoning effort and limits are decided by the chat
   // request and server; nothing here selects or downgrades them.
-  const startStreamingSpeech = (scope: OperationScope) => {
+  const startStreamingSpeech = (scope: OperationScope, transcript: string) => {
     let words = 0;
+    let answerStarted = false;
     let recordAcknowledgment: ((text: string) => void) | undefined;
+    const openingScopeForTurn = current.current.openingScope;
     const playback = createStreamingVoicePlayback({
       ownerId: scope.userId,
       voiceId: scope.voiceId,
@@ -839,15 +888,18 @@ export function ComposerVoiceDialog({
       // The playback engine suppresses it if actual answer audio is ready.
       ackCache,
       tracker: latencyTracker,
+      onOpening: (result) => openingLearner.record(result),
+      onOpeningAnswer: ({ honored }) => openingLearner.answered(openingScopeForTurn, honored),
+      onServerVoice: (voice) => openingLearner.server(voice),
       onAcknowledgment: (text) => {
         if (!isCurrent(scope) || voicePlayback.current !== playback) return;
         setVoiceLog((log) => [...log.slice(-49), { speaker: "Kova", text, at: Date.now() }]);
         recordAcknowledgment?.(text);
       },
-      // MediaSource streams MP3 where available; otherwise (iPhone) segments are
-      // decoded and scheduled with Web Audio on a context unlocked by the tap.
+      // Use one Web Audio timeline for verified starter joins and PCM streaming.
+      // MediaSource remains available if Web Audio is not supported.
       createSink: (options) =>
-        (supportsStreamingMp3() ? createBrowserSpeechSink : createWebAudioSegmentSink)({
+        (supportsWebAudio() ? createWebAudioSegmentSink : createBrowserSpeechSink)({
           ...options,
           onLevel: (level: number) => {
             playbackLevelSeen.current = true;
@@ -896,13 +948,45 @@ export function ComposerVoiceDialog({
     // Hint only: a reasoning mode predicts a delay. Never changes model or effort.
     const predicted = predictedDelay(current.current.chatMode);
     if (predicted) playback.delay(predicted);
+    // Simple questions get the answer itself with no filler; explanations can
+    // start with a recorded opening that fits the question while the rest streams.
+    const plan = planVoiceOpening(transcript);
+    let openingId: string | undefined;
+    let opening = null;
+    if (
+      plan.kind === "starter" &&
+      scope.voiceId &&
+      openingScopeForTurn &&
+      openingLearner.enabled()
+    ) {
+      const voiceId = scope.voiceId;
+      const recorded = plan.starters.filter((entry) => ackCache.hasStarter(voiceId, entry));
+      const entry = pickFresh(recorded, openingLearner.recent(voiceId));
+      if (entry) {
+        openingId = entry.id;
+        openingLearner.remember(voiceId, entry.id);
+        opening = {
+          entry,
+          clip: ackCache.getStarter(voiceId, entry),
+          commitAt: (durationMs: number, clip: { modelId?: string; voiceFingerprint?: string }) =>
+            openingLearner.commitAt(durationMs, { voiceId, scope: openingScopeForTurn, clip }),
+        };
+      }
+    }
+    playback.plan({ kind: plan.kind, opening });
     return {
       playback,
       events: {
+        openingId,
+        openingText: opening?.entry.text,
         onAcknowledgmentTarget: (record: (text: string) => void) => {
           recordAcknowledgment = record;
         },
         onStream: (delta: Record<string, unknown> | undefined) => {
+          if (!answerStarted && typeof delta?.content === "string" && delta.content) {
+            answerStarted = true;
+            playback.answerText(delta.content);
+          }
           const segment = parseVoiceSegment(delta);
           if (segment) {
             words += segment.text.trim().split(/\s+/u).length;
@@ -945,7 +1029,7 @@ export function ComposerVoiceDialog({
       // Native playback uses the OS audio handoff and background lifecycle.
       // Web streaming must not bypass that path in the installed apps.
       if (realtime && scope.userId && !nativeKovaPlatform())
-        streaming = startStreamingSpeech(scope);
+        streaming = startStreamingSpeech(scope, text);
       const reply = await Promise.race([
         submit(text, controller.signal, realtime, streaming?.events),
         aborted,
@@ -960,6 +1044,8 @@ export function ComposerVoiceDialog({
         !reply.messageId ||
         typeof reply.content !== "string" ||
         !reply.content.trim() ||
+        // A reply that only repeats its recorded opening is not an answer.
+        onlyOpening(reply.content, streaming?.events.openingText) ||
         typeof reply.contentSha256 !== "string" ||
         !/^[a-f0-9]{64}$/.test(reply.contentSha256)
       ) {
@@ -1438,6 +1524,7 @@ export function ComposerVoiceDialog({
           },
           onMicrophone: watchMicrophone,
           onLevel: updateGlow,
+          onCommitted: (timing) => latencyTracker.speechHeard(timing),
           onListening: () => {
             startedListening = true;
             if (isCurrent(scope)) {

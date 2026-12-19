@@ -112,6 +112,8 @@ export function browserAddressReply(
   error: unknown,
 ): Pick<import("./chat-store.ts").Message, "content" | "activities"> | null;
 
+export function preloadChatRequest(options?: { voice?: boolean }): Promise<void>;
+
 export function chatRequestUser(
   settings: import("../components/SettingsDialog").Settings,
   cleanTemporaryChat: boolean,
@@ -126,5 +128,5 @@ export { completedChatReply } from "./response-followups.mjs";
 export function chatRequestHeaders(
   requestId: string,
   messageId: string,
-  voiceRequest?: { signal: AbortSignal },
+  voiceRequest?: { signal: AbortSignal; openingId?: string },
 ): Record<string, string>;

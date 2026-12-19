@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { matchResponseStarter } from "./voice/response-starters.mjs";
 import { readResponseBytesBounded } from "./endpoint-reliability.mjs";
 import {
   createRequestDeadline,
   waitForPromiseWithSignal,
 } from "./ai/provider-transport.server.mjs";
 import {
+  planSpeechModel,
   readVoiceCatalog,
   selectCatalogVoice,
   STREAM_TTS_MODEL_IDS,
@@ -50,7 +52,8 @@ export function speechConfiguration(env, tier, requestedVoiceId) {
     enabled,
     apiKey,
     voiceId: selected.providerVoiceId,
-    modelId: selected.modelId,
+    modelId: planSpeechModel(tier),
+    planModel: planSpeechModel(tier),
   };
 }
 
@@ -223,16 +226,24 @@ export function createSpeechHandler({
       // Preserve the legacy handler configuration while allowing only the
       // existing server-owned catalog models for an explicit selection.
       const liveVoice = liveSegment || liveReply;
-      const modelId = liveVoice
-        ? streamModelId
-        : direct
-          ? "eleven_flash_v2_5"
-          : (settings.modelId ?? "eleven_multilingual_v2");
+      const modelId =
+        settings.planModel ??
+        (liveVoice
+          ? streamModelId
+          : direct
+            ? "eleven_flash_v2_5"
+            : (settings.modelId ?? "eleven_multilingual_v2"));
       if (
         settings.enabled !== true ||
         !settings.apiKey ||
         !/^[A-Za-z0-9_-]{1,128}$/u.test(settings.voiceId ?? "") ||
-        !(liveVoice ? STREAM_TTS_MODEL_IDS : TTS_MODEL_IDS).includes(modelId)
+        !(
+          settings.planModel
+            ? ["eleven_v4", "eleven_v4_turbo"]
+            : liveVoice
+              ? STREAM_TTS_MODEL_IDS
+              : TTS_MODEL_IDS
+        ).includes(modelId)
       )
         throw fail("speech_not_configured", 503);
       const saved = direct
@@ -244,22 +255,41 @@ export function createSpeechHandler({
       if (text.length > SPEECH_LIMITS.textChars) throw fail("speech_text_too_long", 413);
       if (direct && createHash("sha256").update(text).digest("hex") !== input.contentSha256)
         throw fail("speech_invalid_request", 400);
+      let cue = "";
       if (liveSegment) {
         const verifiedPolicy = modelPolicy?.();
         if (!verifiedPolicy?.valid) throw fail("speech_model_not_configured", 503);
-        if (
-          !verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
-            ownerId: auth.userId,
-            chatId: input.chatId,
-            messageId: input.messageId,
-            index: input.segmentIndex,
-            text,
-          })
-        )
-          throw fail("speech_model_not_eligible", 403);
+        const verifiedSegment = verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
+          ownerId: auth.userId,
+          chatId: input.chatId,
+          messageId: input.messageId,
+          index: input.segmentIndex,
+          text,
+        });
+        if (!verifiedSegment) throw fail("speech_model_not_eligible", 403);
+        if (modelId === "eleven_v4_turbo" || modelId === "eleven_v4")
+          cue = verifiedSegment.cue ?? "";
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);
+      // A starter is only a rendering choice for an already authorized exact
+      // first segment. A missing/stale cache or model/voice mismatch keeps
+      // the complete original text on the provider path. The continuation can
+      // stream as PCM, so the browser plays the recorded opening while the rest
+      // of the sentence is still being synthesized. A short remainder is
+      // accepted only when the browser names that exact recording, because it
+      // may already be playing and the full text would repeat the opening.
+      const starterHeader = request.headers.get("X-Kova-Voice-Starter");
+      const opening =
+        liveSegment && input.segmentIndex === 0
+          ? matchResponseStarter(text, { minRemainder: starterHeader ? 1 : 12 })
+          : null;
+      const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
+      const selectedStarter =
+        opening && starterHeader === [opening.entry.id, modelId, fingerprint].join(":")
+          ? opening
+          : null;
+      const providerText = selectedStarter?.remainder ?? text;
       const policy = modelPolicy?.();
       // Older saved replies predate model receipts. Ownership, exact saved text,
       // session revalidation, and paid-provider rate limits apply to every reply.
@@ -396,9 +426,13 @@ export function createSpeechHandler({
               Accept: outputType,
             },
             body: JSON.stringify({
-              text,
+              text: cue && !selectedStarter ? cue + " " + providerText : providerText,
               model_id: modelId,
-              ...(previousText ? { previous_text: previousText } : {}),
+              ...(selectedStarter
+                ? { previous_text: selectedStarter.entry.text }
+                : previousText
+                  ? { previous_text: previousText }
+                  : {}),
             }),
           },
         ),
@@ -461,6 +495,10 @@ export function createSpeechHandler({
           "Content-Type": pcm ? "audio/pcm; rate=24000" : "audio/mpeg",
           "X-Kova-Speech-Provider": "elevenlabs",
           "X-Kova-Speech-Model": modelId,
+          // Lets the browser check its recorded openings match this voice before
+          // it plays one ahead of the server's answer (a hash, not the voice ID).
+          ...(liveSegment ? { "X-Kova-Speech-Voice": fingerprint } : {}),
+          ...(selectedStarter ? { "X-Kova-Speech-Starter": selectedStarter.entry.id } : {}),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Accel-Buffering": "no",

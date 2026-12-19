@@ -1,0 +1,846 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { fixture, owner } from "./actual-app-fixture";
+import { waitForKovaHydration } from "./hydration";
+import { ACK_VARIANTS } from "../../src/lib/voice/acknowledgments.mjs";
+import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
+
+// End-to-end Live Voice in the real app: microphone, streaming speech-to-text,
+// chat stream, spoken segments and playback all run through the shipped
+// browser code. Only the network services are simulated.
+
+// Avoid continuous video frames and DOM snapshots while timing audio.
+// Keep the action trace, explicit screenshots and failure screenshot.
+// Keep audio measurements independent of simultaneous glow animation and
+// other synthetic microphones in fullyParallel release shards.
+test.describe.configure({ mode: "default" });
+test.use({
+  reducedMotion: "reduce",
+  serviceWorkers: "block",
+  trace: { mode: "retain-on-failure", screenshots: false, snapshots: false },
+});
+
+const VOICE = "jessica";
+// Non-starter scenarios use only the real waiting recordings. A simulated
+// missing manifest would fall back to the 2 MB account-wide inventory.
+const bank = JSON.parse(
+  readFileSync(new URL(`../../public/voice-acks/${VOICE}/manifest.json`, import.meta.url), "utf8"),
+) as { voiceId: string; clips: Record<string, { voiceFingerprint: string; modelId: string }> };
+const waitManifest = { ...bank, clips: { ...bank.clips } };
+for (const entry of RESPONSE_STARTERS) delete waitManifest.clips[entry.id];
+const TOKEN = "voice-e2e-token";
+const RECEIPT = `${"r".repeat(40)}.${"s".repeat(43)}`;
+const FINGERPRINT = bank.clips["starter-01"].voiceFingerprint;
+const STARTER_MODEL = "eleven_flash_v2_5";
+const MOCK_CONTINUATION = readFileSync(
+  new URL("../fixtures/voice/starter-tone.mp3", import.meta.url),
+);
+const PCM_RATE = 24_000;
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** Quiet 16-bit PCM tone, as /api/speech streams it. */
+function pcmTone(ms: number, amplitude = 0.05) {
+  const samples = Math.round((PCM_RATE * ms) / 1000);
+  const out = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++)
+    out.writeInt16LE(
+      Math.round(Math.sin((2 * Math.PI * 220 * i) / PCM_RATE) * amplitude * 32767),
+      i * 2,
+    );
+  return out;
+}
+
+const delta = (value: Record<string, unknown>) =>
+  `data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: "assistant", ...value } }] })}\n\n`;
+
+type Reply = { text: string; delayMs?: number; speechMs?: number };
+type ChatCall = { text: string; opening: string | null; chatId: string; messageId: string };
+type SpeechCall = { body: Record<string, unknown>; headers: Record<string, string> };
+
+async function installVoice(page: Page, options: { starters?: boolean } = {}) {
+  const sockets: { ws: WebSocketRoute; url: URL; chunks: number }[] = [];
+  const replies: Reply[] = [];
+  const chats: ChatCall[] = [];
+  const speech: SpeechCall[] = [];
+  const clipRequests: { url: string; at: number }[] = [];
+  const starterLoads: string[] = [];
+
+  // A controllable microphone: silence until the test "speaks".
+  await page.addInitScript(() => {
+    const state: { context?: AudioContext; gain?: GainNode } = {};
+    // Every AudioContext the page makes, so a failed run can show which one
+    // never started.
+    const started = performance.now();
+    const debugLog: string[] = [];
+    const note = (event: string) =>
+      debugLog.push(`${Math.round(performance.now() - started)} ${event}`);
+    const contexts: AudioContext[] = [];
+    const NativeAudioContext = window.AudioContext;
+    window.AudioContext = class extends NativeAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        contexts.push(this);
+        note(`context ${contexts.length} ${this.sampleRate} ${this.state}`);
+        this.addEventListener("statechange", () =>
+          note(`context ${contexts.indexOf(this) + 1} ${this.state}`),
+        );
+      }
+    };
+    const peaks = new Map<string, number>();
+    let spoke = false;
+    const readLevels = AnalyserNode.prototype.getFloatTimeDomainData;
+    AnalyserNode.prototype.getFloatTimeDomainData = function (
+      this: AnalyserNode,
+      array: Float32Array<ArrayBuffer>,
+    ) {
+      readLevels.call(this, array);
+      if (!spoke) return;
+      let energy = 0;
+      for (const value of array) energy += value * value;
+      const key = `context ${contexts.indexOf(this.context as AudioContext) + 1}`;
+      peaks.set(
+        key,
+        Math.max(peaks.get(key) ?? 0, Math.round(Math.sqrt(energy / array.length) * 1000) / 1000),
+      );
+    };
+    const fakeStreams = new WeakSet<MediaStream>();
+    const localGains: GainNode[] = [];
+    let level_ = 0;
+    const ensure = () => {
+      if (!state.context) {
+        const context = new AudioContext();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.frequency.value = 180;
+        gain.gain.value = 0;
+        oscillator.connect(gain);
+        oscillator.start();
+        state.context = context;
+        state.gain = gain;
+      }
+      void state.context.resume().catch(() => undefined);
+      return state as Required<typeof state>;
+    };
+    Object.assign(window, {
+      __kovaTestMic: {
+        note,
+        debug: () => ({
+          log: debugLog,
+          contexts: contexts.map((c) => c.state),
+          // Loudest level each context's analyser read after the test spoke.
+          analysers: Object.fromEntries(peaks),
+        }),
+        state: () =>
+          state.context ? `${state.context.sampleRate} ${state.context.state}` : "none",
+        speak(level: number) {
+          const { gain, context } = ensure();
+          gain.gain.setValueAtTime(level, context.currentTime);
+          level_ = level;
+          spoke = level > 0;
+          for (const local of localGains)
+            local.gain.setValueAtTime(level, local.context.currentTime);
+        },
+      },
+    });
+    // Patch the prototype too: WebKit keeps calling the real method when only
+    // the instance property is replaced.
+    const fakeGetUserMedia = async () => {
+      note("getUserMedia");
+      const { context, gain } = ensure();
+      // Firefox delivers no samples from a stream whose context is not running.
+      await Promise.race([
+        context.resume().catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 2_000)),
+      ]);
+      const destination = context.createMediaStreamDestination();
+      gain.connect(destination);
+      fakeStreams.add(destination.stream);
+      note(`getUserMedia ready, mic context ${context.state}`);
+      return destination.stream;
+    };
+    // Firefox delivers no samples from a Web Audio stream into a different
+    // AudioContext, and WebKit does so only some of the time; a real microphone
+    // runs into neither. There the test microphone is rebuilt inside the context
+    // that asks for it, and Firefox's real rule is kept: only a context at the
+    // device's rate may connect.
+    const firefox = navigator.userAgent.includes("Firefox");
+    const webkit = !firefox && !navigator.userAgent.includes("Chrome");
+    if (firefox || webkit) {
+      const original = AudioContext.prototype.createMediaStreamSource;
+      AudioContext.prototype.createMediaStreamSource = function (
+        this: AudioContext,
+        stream: MediaStream,
+      ) {
+        if (!fakeStreams.has(stream)) return original.call(this, stream);
+        const { context: device } = ensure();
+        if (firefox && this.sampleRate !== device.sampleRate)
+          throw new DOMException(
+            "AudioContext.createMediaStreamSource: Connecting AudioNodes from AudioContexts with different sample-rate is currently not supported.",
+            "NotSupportedError",
+          );
+        const oscillator = this.createOscillator();
+        const local = this.createGain();
+        oscillator.frequency.value = 180;
+        local.gain.value = level_;
+        oscillator.connect(local);
+        oscillator.start();
+        localGains.push(local);
+        return local as unknown as MediaStreamAudioSourceNode;
+      };
+    }
+    for (const target of [MediaDevices.prototype, navigator.mediaDevices]) {
+      Object.defineProperty(target, "getUserMedia", {
+        configurable: true,
+        writable: true,
+        value: fakeGetUserMedia,
+      });
+    }
+  });
+
+  // When each chat and speech request was sent and answered, on the page's own
+  // clock. The simulated services answer at once, but how fast the browser's
+  // request routing delivers them varies with the test machine's load, so the
+  // time they spend in flight is measured and kept apart from the browser's own
+  // work. "turn" marks the moment the test commits a spoken turn.
+  await page.addInitScript(() => {
+    const log: { path: string; start: number; end: number }[] = [];
+    const native = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const path = new URL(url, location.href).pathname;
+      const start = performance.now();
+      const response = await native(input, init);
+      if (path === "/api/chat" || path === "/api/speech")
+        log.push({ path, start, end: performance.now() });
+      return response;
+    };
+    Object.assign(window, {
+      __kovaTestFetches: {
+        log,
+        turn: () => log.push({ path: "turn", start: performance.now(), end: performance.now() }),
+      },
+    });
+  });
+
+  await page.routeWebSocket(/^wss:\/\/api\.elevenlabs\.io\/v1\/speech-to-text\/realtime/, (ws) => {
+    const entry = { ws, url: new URL(ws.url()), chunks: 0 };
+    sockets.push(entry);
+    ws.onMessage((message) => {
+      try {
+        if (JSON.parse(String(message)).message_type === "input_audio_chunk") entry.chunks++;
+      } catch {
+        // Ignore anything that is not a JSON audio chunk.
+      }
+    });
+    setTimeout(
+      () => ws.send(JSON.stringify({ message_type: "session_started", session_id: "e2e" })),
+      30,
+    );
+  });
+
+  await page.route("**/api/voice", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            configured: true,
+            stt: true,
+            tts: true,
+            sts: false,
+            conversation: true,
+            realtime: true,
+            voices: [{ id: VOICE, label: "Jessica", available: true }],
+            defaultVoiceId: VOICE,
+            // Like /api/voice: the live model and each usable voice's hash.
+            speech: { modelId: STARTER_MODEL, voices: [{ id: VOICE, fingerprint: FINGERPRINT }] },
+          },
+        })
+      : route.fulfill({ json: { token: TOKEN } }),
+  );
+
+  await page.route("**/api/chat", async (route) => {
+    const request = route.request();
+    const body = JSON.parse(request.postData() ?? "{}");
+    const headers = request.headers();
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const last = messages.at(-1);
+    const call: ChatCall = {
+      text: typeof last?.content === "string" ? last.content : JSON.stringify(last ?? body),
+      opening: headers["x-kova-voice-opening"] ?? null,
+      chatId: String(body.chatId),
+      messageId: headers["x-kova-assistant-message-id"],
+    };
+    const reply = replies.shift() ?? { text: "Okay." };
+    chats.push(call);
+    if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
+    // Like the server: an accepted opening is the first words of the answer.
+    const opening = RESPONSE_STARTERS.find((entry) => entry.id === call.opening);
+    const text = opening ? `${opening.text} ${reply.text}` : reply.text;
+    const sentences = text.match(/[^.!?]+[.!?]+\s*/gu) ?? [text];
+    let sse = delta({ kind: "voice_model_receipt", receipt: RECEIPT });
+    sentences.forEach((sentence, index) => {
+      sse += delta({ content: sentence });
+      sse += delta({
+        kind: "voice_segment",
+        chatId: call.chatId,
+        messageId: call.messageId,
+        index,
+        text: sentence.trim(),
+        receipt: RECEIPT,
+      });
+    });
+    sse += "data: [DONE]\n\n";
+    (call as ChatCall & { speechMs?: number }).speechMs = reply.speechMs;
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body: sse });
+  });
+
+  await page.route("**/api/speech", async (route) => {
+    const request = route.request();
+    const headers = request.headers();
+    const body = JSON.parse(request.postData() ?? "{}");
+    speech.push({ body, headers });
+    const chat = chats.find((item) => item.messageId === body.messageId) as
+      (ChatCall & { speechMs?: number }) | undefined;
+    const ms = chat?.speechMs ?? 500;
+    // Like /api/speech: every live segment names the server's model and voice
+    // fingerprint, and a starter is honored only for this exact recording.
+    const requested = headers["x-kova-voice-starter"];
+    const starter =
+      requested && requested.split(":")[1] === STARTER_MODEL && requested.endsWith(FINGERPRINT)
+        ? requested.split(":")
+        : undefined;
+    const extra: Record<string, string> = {
+      "X-Kova-Speech-Model": STARTER_MODEL,
+      "X-Kova-Speech-Voice": FINGERPRINT,
+      ...(starter ? { "X-Kova-Speech-Starter": starter[0] } : {}),
+    };
+    if (!starter || headers.accept === "audio/pcm")
+      return route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "audio/pcm", "Cache-Control": "no-store", ...extra },
+        body: pcmTone(ms),
+      });
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store", ...extra },
+      body: MOCK_CONTINUATION,
+    });
+  });
+
+  await page.route(`**/voice-acks/${VOICE}/manifest.json`, (route) =>
+    route.fulfill({ json: options.starters ? bank : waitManifest }),
+  );
+  await page.route(`**/voice-acks/${VOICE}/*.mp3`, async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
+    clipRequests.push({ url: name, at: Date.now() });
+    if (name.startsWith("starter-")) {
+      starterLoads.push(name.replace(/\.mp3$/u, ""));
+      if (!options.starters) return route.fulfill({ status: 404, body: "" });
+    }
+    // The three-engine audit exercises the built server’s asset handler. In the
+    // shared preview use the same checked-in MP3s directly from the bank.
+    if (process.env.KOVA_INTERFACE_AUDIT_SCOPE === "voice") return route.continue();
+    if (!/^[a-z0-9-]+\.mp3$/u.test(name)) throw new Error("Unexpected recording path");
+    return route.fulfill({
+      contentType: "audio/mpeg",
+      body: readFileSync(new URL(`../../public/voice-acks/${VOICE}/${name}`, import.meta.url)),
+    });
+  });
+
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning")
+      console.log(`[voice-page ${message.type()}] ${message.text()}`);
+  });
+  page.on("pageerror", (error) => console.log(`[voice-page error] ${error.message}`));
+  const status = page.locator("#kova-inline-voice [role=status]");
+  return {
+    sockets,
+    chats,
+    speech,
+    clipRequests,
+    starterLoads,
+    status,
+    reply: (value: Reply) => replies.push(value),
+    async start() {
+      await page.getByTestId("voice-button").click();
+      await expect(status).toHaveText("Listening…", { timeout: 15_000 });
+    },
+    /** Speak into the microphone, stop, and have speech-to-text commit the turn. */
+    async say(text: string) {
+      const socket = sockets.at(-1)!;
+      await expect(status).toHaveText("Listening…");
+      await expect.poll(() => socket.chunks).toBeGreaterThan(0);
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { speak(level: number): void } }
+        ).__kovaTestMic.speak(0.5),
+      );
+      await page.waitForTimeout(400);
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { speak(level: number): void } }
+        ).__kovaTestMic.speak(0),
+      );
+      await page.waitForTimeout(120);
+      await page.evaluate(() =>
+        (window as unknown as { __kovaTestFetches: { turn(): void } }).__kovaTestFetches.turn(),
+      );
+      socket.ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
+      return Date.now();
+    },
+    /** Each spoken turn's first-sound time, split into browser and simulated-service time. */
+    async shares(kind: string) {
+      const { records, log, modes } = await page.evaluate(() => ({
+        records: (
+          window as unknown as {
+            __kovaVoiceLatency: { records(): Record<string, number | string>[] };
+          }
+        ).__kovaVoiceLatency.records(),
+        log: (
+          window as unknown as {
+            __kovaTestFetches: { log: { path: string; start: number; end: number }[] };
+          }
+        ).__kovaTestFetches.log,
+        modes:
+          (
+            JSON.parse(localStorage.getItem("kova.voice.openings.v1") ?? "{}") as {
+              samples?: { mode: string }[];
+            }
+          ).samples?.map((sample) => sample.mode) ?? [],
+      }));
+      return turnShares(records, log, modes, kind);
+    },
+    latency: () =>
+      page.evaluate(() =>
+        (
+          window as unknown as {
+            __kovaVoiceLatency: { records(): Record<string, number | string>[] };
+          }
+        ).__kovaVoiceLatency.records(),
+      ),
+  };
+}
+
+type TurnShare = {
+  total: number;
+  endpoint: number;
+  services: number;
+  browser: number;
+  mode?: string;
+};
+
+/**
+ * Splits each turn's time to its first real sound (from the end of speech) into
+ * the simulated speech-to-text endpoint, the time the simulated chat and speech
+ * services were in flight on the path to that sound, and the browser's own work.
+ * A direct answer waits on the chat reply and then its speech; a recorded opening
+ * waits only on the chat reply, and only when the device has not yet learned to
+ * begin the opening by itself ("begin"). Waiting is counted from the turn's mark,
+ * a little before the page received the turn, so the browser's share is never
+ * understated.
+ */
+function turnShares(
+  records: Record<string, number | string>[],
+  log: { path: string; start: number; end: number }[],
+  modes: string[],
+  kind: string,
+): TurnShare[] {
+  const turns: Record<string, number | string>[][] = [];
+  for (const record of records) {
+    if ("endpoint" in record) turns.push([]);
+    turns.at(-1)?.push(record);
+  }
+  const marks = log.flatMap((entry, index) => (entry.path === "turn" ? [index] : []));
+  expect(marks.length, "one mark for each spoken turn").toBe(turns.length);
+  const shares: TurnShare[] = [];
+  let starterTurns = 0;
+  turns.forEach((turn, index) => {
+    const value = (metric: string) =>
+      Number(turn.find((record) => metric in record)?.[metric] ?? NaN);
+    const isKind = turn.some((record) => record.kind === kind);
+    const mode = turn.some((record) => record.kind === "starter")
+      ? modes[starterTurns++]
+      : undefined;
+    const total = value("firstSubstantive");
+    if (!isKind || !Number.isFinite(total)) return;
+    const endpoint = value("endpoint");
+    const from = log[marks[index]].start;
+    const until = from + (total - endpoint);
+    const within = log
+      .slice(marks[index] + 1, marks[index + 1] ?? log.length)
+      .filter((entry) =>
+        kind === "direct"
+          ? entry.path === "/api/chat" || entry.path === "/api/speech"
+          : entry.path === "/api/chat" && mode !== "begin",
+      )
+      .map((entry) => [Math.max(entry.start, from), Math.min(entry.end, until)] as const)
+      .filter(([start, end]) => end > start)
+      .sort((a, b) => a[0] - b[0]);
+    let services = 0;
+    let reached = -Infinity;
+    for (const [start, end] of within) {
+      const begin = Math.max(start, reached);
+      if (end > begin) services += end - begin;
+      reached = Math.max(reached, end);
+    }
+    shares.push({
+      total,
+      endpoint,
+      services: Math.round(services * 10) / 10,
+      browser: Math.round((total - endpoint - services) * 10) / 10,
+      ...(mode ? { mode } : {}),
+    });
+  });
+  return shares;
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
+test("this browser can capture the microphone for Live Voice", async ({ page }, info) => {
+  await fixture(page, "dark");
+  await installVoice(page);
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  // A real click gives the page the user activation that audio needs.
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).click();
+  const steps = await page.evaluate(async () => {
+    const result: Record<string, string> = {
+      mediaRecorder: typeof MediaRecorder,
+      audioWorklet: typeof AudioWorkletNode,
+    };
+    const within = <T>(promise: Promise<T>, ms: number) =>
+      Promise.race([
+        promise,
+        new Promise<string>((resolve) => setTimeout(() => resolve("timeout"), ms)),
+      ]);
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      result.mic = String(mic.getAudioTracks().length);
+      let context = new AudioContext({ sampleRate: 16000 });
+      result.context = `${context.sampleRate} ${context.state}`;
+      try {
+        context.createMediaStreamSource(mic);
+        result.source = "16000";
+      } catch (error) {
+        result.source16 = `${(error as Error).name}: ${(error as Error).message}`;
+        void context.close();
+        context = new AudioContext();
+        context.createMediaStreamSource(mic);
+        result.source = String(context.sampleRate);
+      }
+      result.module = String(
+        await within(
+          context.audioWorklet.addModule("/worklets/voice-pcm.js").then(() => "ok"),
+          5_000,
+        ),
+      );
+      const node = new AudioWorkletNode(context, "kova-voice-pcm", {
+        processorOptions: { inputRate: context.sampleRate },
+      });
+      result.resume = String(
+        await within(
+          context.resume().then(() => context.state),
+          3_000,
+        ),
+      );
+      // Same graph as the app: a worklet that reaches no output is not run.
+      context.createMediaStreamSource(mic).connect(node).connect(context.destination);
+      node.onprocessorerror = () => (result.processorError = "yes");
+      result.micContext = (
+        window as unknown as { __kovaTestMic: { state(): string } }
+      ).__kovaTestMic.state();
+      result.chunk = String(
+        await within(
+          new Promise<string>((resolve) => {
+            node.port.onmessage = ({ data }) =>
+              resolve(`${(data as ArrayBuffer).byteLength} bytes`);
+          }),
+          3_000,
+        ),
+      );
+      if (result.chunk === "timeout") {
+        // Separate "the worklet never runs" from "the microphone stream is empty".
+        const direct = new AudioWorkletNode(context, "kova-voice-pcm", {
+          processorOptions: { inputRate: context.sampleRate },
+        });
+        const tone = context.createOscillator();
+        tone.connect(direct).connect(context.destination);
+        tone.start();
+        result.direct = String(
+          await within(
+            new Promise<string>((resolve) => {
+              direct.port.onmessage = ({ data }) =>
+                resolve(`${(data as ArrayBuffer).byteLength} bytes`);
+            }),
+            3_000,
+          ),
+        );
+        result.micContextAfter = (
+          window as unknown as { __kovaTestMic: { state(): string } }
+        ).__kovaTestMic.state();
+      }
+      const socket = new WebSocket(
+        "wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=probe",
+      );
+      result.socket = String(
+        await within(
+          new Promise<string>((resolve) => {
+            socket.onmessage = ({ data }) => resolve(String(data));
+            socket.onerror = () => resolve("error");
+            socket.onclose = () => resolve("closed");
+          }),
+          3_000,
+        ),
+      );
+      socket.close();
+      void context.close();
+    } catch (error) {
+      result.error = `${(error as Error).name}: ${(error as Error).message}`;
+    }
+    return result;
+  });
+  console.log(`[voice-probe] ${info.project.name} ${JSON.stringify(steps)}`);
+  expect(steps.error).toBeUndefined();
+  expect(steps.module).toBe("ok");
+  expect(steps.resume).toBe("running");
+  expect(steps.chunk).toBe("3200 bytes");
+  expect(steps.socket).toContain("session_started");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`${theme}: Live Voice`, () => {
+    test("simple questions are answered directly with no filler, and it listens again", async ({
+      page,
+    }, info) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page);
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await voice.start();
+      expect(voice.sockets[0].url.searchParams.get("token")).toBe(TOKEN);
+      expect(voice.sockets[0].url.searchParams.get("audio_format")).toBe("pcm_16000");
+      await noHorizontalOverflow(page);
+      await page.screenshot({ path: info.outputPath(`voice-listening-${theme}.png`) });
+
+      voice.reply({ text: "It's 3:15 in the afternoon." });
+      await voice.say("What time is it?");
+      // Let playback finish and listening resume before DOM queries force layout.
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      await expect.poll(() => voice.chats.length).toBe(1);
+      expect(voice.chats[0].text).toContain("What time is it?");
+      expect(voice.chats[0].opening).toBeNull();
+      await expect(page.getByText("It's 3:15 in the afternoon.").first()).toBeVisible();
+      await expect.poll(() => voice.speech.length).toBeGreaterThan(0);
+      const first = voice.speech[0];
+      expect(first.body).toMatchObject({
+        ownerId: owner,
+        chatId: voice.chats[0].chatId,
+        messageId: voice.chats[0].messageId,
+        mode: "live-segment",
+        segmentIndex: 0,
+        text: "It's 3:15 in the afternoon.",
+        contentSha256: sha256("It's 3:15 in the afternoon."),
+        segmentReceipt: RECEIPT,
+        voiceId: VOICE,
+      });
+      expect(first.headers["x-kova-owner"]).toBe(owner);
+      expect(first.headers["x-kova-voice-starter"]).toBeUndefined();
+
+      await expect(voice.status).toHaveText("Listening…");
+      const direct = (await voice.latency()).filter((record) => record.kind === "direct");
+      const firstSound = direct.find((record) => "firstSubstantive" in record);
+      console.log(`[voice-latency] direct ${info.project.name} ${JSON.stringify(direct)}`);
+      expect(firstSound, "the direct answer was heard").toBeTruthy();
+      // Keep both budgets. The full simulated turn includes endpointing and
+      // service time. The browser also has its own, smaller budget.
+      const directShares = await voice.shares("direct");
+      console.log(`[voice-share] direct ${info.project.name} ${JSON.stringify(directShares)}`);
+      expect(directShares.length).toBeGreaterThan(0);
+      for (const share of directShares) {
+        expect(share.services, "the simulated services were measured").toBeGreaterThan(0);
+        expect(share.total).toBeLessThan(500);
+        expect(share.browser).toBeLessThan(200);
+      }
+
+      // A short question with a slow reply still gets no waiting clip.
+      const before = voice.clipRequests.length;
+      voice.reply({ text: "Hi there. What can I do for you?", delayMs: 2_200 });
+      await voice.say("Hey Kova");
+      await expect(page.getByText("What can I do for you?").first()).toBeVisible({
+        timeout: 10_000,
+      });
+      expect(voice.clipRequests.slice(before)).toEqual([]);
+      await expect(page.locator("[data-voice-acknowledgment]")).toHaveCount(0);
+      await noHorizontalOverflow(page);
+      await page.screenshot({ path: info.outputPath(`voice-direct-${theme}.png`) });
+    });
+
+    test("explanations open with a recorded starter that joins the streamed answer", async ({
+      page,
+    }, info) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page, { starters: true });
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await voice.start();
+      const why = ["starter-18", "starter-37", "starter-01", "starter-03", "starter-04"];
+      await expect
+        .poll(() => why.every((id) => voice.starterLoads.includes(id)), { timeout: 15_000 })
+        .toBe(true);
+
+      voice.reply({ text: "Sunlight scatters off the air, and blue light scatters most." });
+      await voice.say("Why is the sky blue?");
+      // Let playback finish and listening resume before DOM queries force layout.
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      await expect.poll(() => voice.chats.length).toBe(1);
+      const opening = voice.chats[0].opening;
+      expect(why).toContain(opening);
+      const entry = RESPONSE_STARTERS.find((item) => item.id === opening)!;
+      // The opening is shown as the start of the same answer, not a separate message.
+      await expect(
+        page.getByText(`${entry.text} Sunlight scatters off the air`, { exact: false }).first(),
+      ).toBeVisible();
+      await expect(page.locator("[data-voice-acknowledgment]")).toHaveCount(0);
+      await expect.poll(() => voice.speech.length).toBeGreaterThan(0);
+      expect(voice.speech[0].headers["x-kova-voice-starter"]).toBe(
+        `${opening}:${STARTER_MODEL}:${FINGERPRINT}`,
+      );
+
+      // The next explanation uses a different opening.
+      voice.reply({ text: "It is mostly a sign that they feel safe and relaxed." });
+      await voice.say("Why do cats purr?");
+      await expect.poll(() => voice.chats.length).toBe(2);
+      expect(why).toContain(voice.chats[1].opening);
+      expect(voice.chats[1].opening).not.toBe(opening);
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(3);
+
+      const records = await voice.latency();
+      console.log(`[voice-latency] starter ${info.project.name} ${JSON.stringify(records)}`);
+      const gaps = records
+        .filter((record) => "openingGap" in record)
+        .map((record) => Number(record.openingGap));
+      expect(gaps.length, "the opening joined a continuation").toBeGreaterThan(0);
+      expect(records.filter((record) => "continuationScheduled" in record)).toHaveLength(
+        gaps.length,
+      );
+      for (const gap of gaps) expect(gap).toBeLessThan(100);
+      // Both a cold opening and one already learned on this device must pass
+      // the full simulated turn budget, including all service time.
+      const starterShares = await voice.shares("starter");
+      console.log(`[voice-share] starter ${info.project.name} ${JSON.stringify(starterShares)}`);
+      expect(starterShares.length, "the opening was heard").toBe(2);
+      for (const share of starterShares) {
+        expect(share.total).toBeLessThan(500);
+        expect(share.browser).toBeLessThan(200);
+      }
+      // The voice settings named the server's voice, so even the first turn on
+      // this new device started the opening with the answer text.
+      const modes = await page.evaluate(
+        () =>
+          (
+            JSON.parse(localStorage.getItem("kova.voice.openings.v1") ?? "{}") as {
+              samples?: { mode: string }[];
+            }
+          ).samples?.map((sample) => sample.mode) ?? [],
+      );
+      expect(modes[0]).toBe("stream");
+      await noHorizontalOverflow(page);
+      await page.screenshot({ path: info.outputPath(`voice-starter-${theme}.png`) });
+    });
+
+    test("longer work plays a waiting clip only after a real delay and shows it with the answer", async ({
+      page,
+    }, info) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page);
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await voice.start();
+      voice.reply({
+        text: "Leaves drift down in red and gold. The air turns crisp and cold.",
+        delayMs: 2_600,
+      });
+      await voice.say("Write a short poem about autumn");
+      const spoken = page.locator("[data-voice-acknowledgment]");
+      await expect(spoken).toHaveCount(1, { timeout: 10_000 });
+      const texts = ACK_VARIANTS.generic.map((item) => item.text);
+      expect(texts).toContain((await spoken.textContent())?.trim());
+      await expect(page.getByText("Leaves drift down in red and gold.").first()).toBeVisible();
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      const records = (await voice.latency()).filter((record) => record.kind === "wait");
+      console.log(`[voice-latency] wait ${info.project.name} ${JSON.stringify(records)}`);
+      const clip = records.find((record) => "firstFeedback" in record);
+      const answer = records.find((record) => "firstSubstantive" in record);
+      // The waiting clip is heard only after a real delay, and before the answer.
+      expect(Number(clip?.firstFeedback)).toBeGreaterThanOrEqual(1_200);
+      expect(Number(answer?.firstSubstantive)).toBeGreaterThan(Number(clip?.firstFeedback));
+      await noHorizontalOverflow(page);
+      await page.screenshot({ path: info.outputPath(`voice-waiting-${theme}.png`) });
+    });
+
+    test("speaking over Kova stops the audio at once, and Stop ends Voice", async ({
+      page,
+    }, info) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page);
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await voice.start();
+      voice.reply({
+        text: "Here is a long answer that keeps going for a while so you can interrupt it.",
+        speechMs: 6_000,
+      });
+      await voice.say("Tell me something long");
+      await expect(voice.status).toHaveText("Kova is speaking…", { timeout: 10_000 });
+      await page.evaluate(() =>
+        (window as unknown as { __kovaTestMic: { note: (e: string) => void } }).__kovaTestMic.note(
+          "test sees speaking",
+        ),
+      );
+      await page.screenshot({ path: info.outputPath(`voice-speaking-${theme}.png`) });
+      await page.waitForTimeout(700);
+      const sockets = voice.sockets.length;
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { speak(level: number): void } }
+        ).__kovaTestMic.speak(0.6),
+      );
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { note?: (e: string) => void } }
+        ).__kovaTestMic.note?.("test speaks"),
+      );
+      try {
+        await expect(voice.status).toHaveText(/Listening…|Starting Voice…/u, { timeout: 2_000 });
+      } finally {
+        const debug = await page.evaluate(() =>
+          (window as unknown as { __kovaTestMic: { debug(): unknown } }).__kovaTestMic.debug(),
+        );
+        console.log(`[voice-bargein] ${info.project.name} ${theme} ${JSON.stringify(debug)}`);
+      }
+      await expect.poll(() => voice.sockets.length, { timeout: 5_000 }).toBeGreaterThan(sockets);
+      await page.evaluate(() =>
+        (
+          window as unknown as { __kovaTestMic: { speak(level: number): void } }
+        ).__kovaTestMic.speak(0),
+      );
+      const interrupts = (await voice.latency())
+        .filter((record) => "interrupt" in record)
+        .map((record) => Number(record.interrupt));
+      console.log(`[voice-latency] interrupt ${info.project.name} ${JSON.stringify(interrupts)}`);
+      expect(interrupts.length).toBeGreaterThan(0);
+      expect(Math.max(...interrupts)).toBeLessThan(200);
+
+      await expect(voice.status).toHaveText("Listening…", { timeout: 10_000 });
+      await page.getByRole("button", { name: "Stop voice", exact: true }).click();
+      await expect(page.locator("#kova-inline-voice")).toHaveCount(0);
+      await expect(page.getByTestId("voice-button")).toHaveAttribute("aria-label", "Voice");
+    });
+  });
+}

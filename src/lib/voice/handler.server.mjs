@@ -78,7 +78,6 @@ export function createVoiceHandler({
         const selected = selectCatalogVoice(config.catalog, input.voiceId);
         if ("error" in selected) throw new VoiceError(selected.error, selected.status);
         config.voiceId = selected.providerVoiceId;
-        config.modelId = selected.modelId;
       }
       if (!config[input.action] || (input.action === "realtime" && !config.conversation))
         throw new VoiceError("voice_not_configured", 503);

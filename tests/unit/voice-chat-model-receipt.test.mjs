@@ -161,3 +161,39 @@ test("approved hosted Kova model streams get provider-bound receipts only after 
     "An OpenAI-only policy cannot authorize hosted-model speech",
   );
 });
+
+test("a recorded opening is the start of the stored, shown and spoken reply, never repeated", async () => {
+  const emitted = [];
+  const receipt = await relayEligibleVoiceChat(
+    stream([
+      delta("So basically, The United "),
+      delta("States began in 1776."),
+      "data: [DONE]\n\n",
+    ]),
+    {
+      policy,
+      identity,
+      emit: (frame) => emitted.push(frame),
+      opening: { id: "starter-01", text: "So, basically," },
+    },
+  );
+  const content = emitted
+    .map((frame) => JSON.parse(frame.slice("data: ".length)).choices[0].delta)
+    .filter((d) => d.kind !== "voice_segment")
+    .map((d) => d.content ?? "")
+    .join("");
+  assert.equal(content, "So, basically, the United States began in 1776.");
+  const segments = emitted
+    .map((frame) => JSON.parse(frame.slice("data: ".length)).choices[0].delta)
+    .filter((d) => d.kind === "voice_segment");
+  assert.ok(segments[0].text.startsWith("So, basically, the United States"));
+  assert.deepEqual(
+    verifyVoiceModelReceipt(policy, receipt, {
+      ownerId: identity.ownerId,
+      chatId: identity.chatId,
+      messageId: identity.messageId,
+      content,
+    }),
+    { provider: "openai", modelId: "fixture-model" },
+  );
+});

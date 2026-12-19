@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+
+const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+
+function load({ deviceRate = null, audioNeverStarts = false } = {}) {
+  const sockets = [];
+  const contexts = [];
+  let clock = 1000;
+  class FakeSocket {
+    static OPEN = 1;
+    constructor(url) {
+      this.url = new URL(url);
+      this.readyState = 1;
+      this.bufferedAmount = 0;
+      this.sent = [];
+      this.closed = false;
+      sockets.push(this);
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data));
+    }
+    close() {
+      this.closed = true;
+    }
+    emit(message) {
+      this.onmessage?.({ data: JSON.stringify(message) });
+    }
+  }
+  const nodes = [];
+  const context = {
+    exports: {},
+    URL,
+    URLSearchParams,
+    Promise,
+    Error,
+    Int16Array,
+    Uint8Array,
+    JSON,
+    Math,
+    String,
+    btoa,
+    // The audio-start deadline is shortened so the stuck case runs quickly.
+    setTimeout: (fn, ms) => setTimeout(fn, audioNeverStarts && ms === 5_000 ? 20 : ms),
+    clearTimeout,
+    WebSocket: FakeSocket,
+    performance: { now: () => clock },
+    navigator: {
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getAudioTracks: () => [{ enabled: true, stop() {} }],
+          getTracks: () => [{ stop() {} }],
+        }),
+      },
+    },
+    AudioWorkletNode: class {
+      constructor(_audio, _name, options) {
+        this.options = options;
+        this.port = { close() {}, onmessage: null };
+        nodes.push(this);
+      }
+      connect(next) {
+        return next;
+      }
+    },
+    AudioContext: class {
+      constructor(options) {
+        // deviceRate simulates Firefox: the microphone only connects to a
+        // context running at the device's own rate.
+        this.sampleRate = options?.sampleRate ?? deviceRate ?? 48000;
+        this.destination = {};
+        this.closed = false;
+        this.audioWorklet = { addModule: async () => undefined };
+        contexts.push(this);
+      }
+      resume() {
+        return audioNeverStarts ? new Promise(() => undefined) : Promise.resolve();
+      }
+      close() {
+        this.closed = true;
+        return Promise.resolve();
+      }
+      createMediaStreamSource() {
+        if (deviceRate && this.sampleRate !== deviceRate)
+          throw new Error("Connecting AudioNodes from AudioContexts with different sample-rate");
+        return { connect: (next) => next };
+      }
+    },
+  };
+  vm.runInNewContext(source, context);
+  return {
+    listen: context.exports.listenForVoiceTurn,
+    sockets,
+    nodes,
+    contexts,
+    tick: (ms) => (clock += ms),
+  };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const options = (extra = {}) => ({
+  signal: new AbortController().signal,
+  getToken: async () => "single-use",
+  onListening() {},
+  ...extra,
+});
+
+test("turns end by turn prediction and report when the user stopped talking", async () => {
+  const r = load();
+  const timings = [];
+  const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+  await settle();
+  const socket = r.sockets[0];
+  assert.equal(socket.url.searchParams.get("model_id"), "scribe_v3_live");
+  assert.equal(socket.url.searchParams.get("commit_strategy"), "turn_prediction");
+  const threshold = Number(socket.url.searchParams.get("end_of_turn_threshold"));
+  assert.ok(threshold >= 0.7 && threshold <= 0.95);
+  socket.emit({ message_type: "session_started" });
+  await settle();
+  const loud = new Int16Array(160).fill(8000);
+  r.nodes[0].port.onmessage({ data: loud.buffer });
+  r.tick(120);
+  socket.emit({ message_type: "eager_end_of_turn" });
+  socket.emit({ message_type: "keyterms_updated" });
+  socket.emit({ message_type: "committed_transcript", text: " What time is it? " });
+  assert.equal(await turn, "What time is it?");
+  assert.equal(timings[0].endpointing, "turn_prediction");
+  assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 120);
+});
+
+test("pass 20: end of speech is when the last loud part of a chunk ended, not when the chunk arrived", async () => {
+  // A 100 ms chunk reaches the page when it ends. If the user stopped talking
+  // 20 ms into it, they stopped 80 ms before it arrived; timing from arrival
+  // would make every answer look up to 100 ms faster than it was.
+  const r = load();
+  const timings = [];
+  const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+  await settle();
+  const socket = r.sockets[0];
+  socket.emit({ message_type: "session_started" });
+  await settle();
+  const chunk = new Int16Array(1600);
+  chunk.fill(8000, 0, 320);
+  r.nodes[0].port.onmessage({ data: chunk.buffer });
+  r.tick(120);
+  socket.emit({ message_type: "committed_transcript", text: "Why is the sky blue?" });
+  assert.equal(await turn, "Why is the sky blue?");
+  assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 200);
+});
+
+test("if turn prediction is refused before the session starts, silence endpointing takes over", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "invalid_request", error: "unsupported commit_strategy" });
+  await settle();
+  assert.equal(r.sockets.length, 2);
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "vad");
+  assert.equal(r.sockets[1].url.searchParams.get("model_id"), "scribe_v2_realtime");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hello" });
+  assert.equal(await turn, "Hello");
+  // Later turns go straight to the working mode.
+  const next = r.listen(options());
+  await settle();
+  assert.equal(r.sockets[2].url.searchParams.get("commit_strategy"), "vad");
+  r.sockets[2].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[2].emit({ message_type: "committed_transcript", text: "Again" });
+  assert.equal(await next, "Again");
+});
+
+test("a provider error after the session started ends the turn without retrying", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[0].emit({ message_type: "quota_exceeded", error: "quota" });
+  await assert.rejects(turn, /Live Voice paused/);
+  assert.equal(r.sockets.length, 1);
+});
+
+test("a microphone that only runs at its own rate is captured there and resampled", async () => {
+  const r = load({ deviceRate: 44100 });
+  const turn = r.listen(options());
+  await settle();
+  assert.equal(r.contexts.length, 2);
+  assert.equal(r.contexts[0].closed, true);
+  assert.equal(r.contexts[1].sampleRate, 44100);
+  assert.equal(r.nodes[0].options.processorOptions.inputRate, 44100);
+  assert.equal(r.sockets[0].url.searchParams.get("audio_format"), "pcm_16000");
+  r.sockets[0].emit({ message_type: "session_started" });
+  r.sockets[0].emit({ message_type: "committed_transcript", text: "hello" });
+  assert.equal(await turn, "hello");
+});
+
+test("a 16 kHz microphone context needs no resampling", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  assert.equal(r.contexts.length, 1);
+  assert.equal(r.nodes[0].options.processorOptions.inputRate, 16000);
+  r.sockets[0].emit({ message_type: "session_started" });
+  r.sockets[0].emit({ message_type: "committed_transcript", text: "hi" });
+  assert.equal(await turn, "hi");
+});
+
+test("a browser whose audio never starts gets a clear error instead of hanging on Starting", async () => {
+  const r = load({ audioNeverStarts: true });
+  let listening = false;
+  const turn = r.listen(options({ onListening: () => (listening = true) }));
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await assert.rejects(turn, /could not start live audio/);
+  assert.equal(listening, false);
+});
+
+test("review fix: a lost connection before the session starts keeps turn prediction for the next turn", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].onerror();
+  await assert.rejects(turn, /lost its connection/);
+  assert.equal(r.sockets.length, 1, "no second 15-second attempt");
+  const next = r.listen(options());
+  await settle();
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "turn_prediction");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hi" });
+  assert.equal(await next, "Hi");
+});
+
+test("review fix: a close that refuses the request before the session starts falls back to silence endpointing", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].onclose({ code: 1008 });
+  await settle();
+  assert.equal(r.sockets.length, 2);
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "vad");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Hello" });
+  assert.equal(await turn, "Hello");
+});
+
+test("review fix: a fatal provider message of a new kind ends the turn instead of hanging", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "session_started" });
+  await settle();
+  r.sockets[0].emit({ message_type: "session_terminated" });
+  await assert.rejects(turn, /Live Voice paused/);
+});
+
+test("pass 3: a quota or sign-in error before the session starts keeps turn prediction for later turns", async () => {
+  for (const message of [
+    { message_type: "quota_exceeded", error: "quota" },
+    { message_type: "auth_error", error: "expired token" },
+  ]) {
+    const r = load();
+    const turn = r.listen(options());
+    await settle();
+    r.sockets[0].emit(message);
+    await assert.rejects(turn, /Live Voice paused/);
+    assert.equal(r.sockets.length, 1, message.message_type + ": no silence-endpointing retry");
+    const next = r.listen(options());
+    await settle();
+    assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "turn_prediction");
+    r.sockets[1].emit({ message_type: "session_started" });
+    await settle();
+    r.sockets[1].emit({ message_type: "committed_transcript", text: "Hi" });
+    assert.equal(await next, "Hi");
+  }
+});
+
+test("pass 4: unaccepted terms are not a refusal of turn prediction, and a rejected key-term update keeps listening", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.sockets[0].emit({ message_type: "unaccepted_terms", error: "terms" });
+  await assert.rejects(turn, /Live Voice paused/);
+  assert.equal(r.sockets.length, 1, "no silence-endpointing retry");
+  const next = r.listen(options());
+  await settle();
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "turn_prediction");
+  r.sockets[1].emit({ message_type: "session_started" });
+  await settle();
+  // ElevenLabs documents this as informational: the session stays open.
+  r.sockets[1].emit({ message_type: "keyterms_update_rejected" });
+  r.sockets[1].emit({ message_type: "committed_transcript", text: "Still here" });
+  assert.equal(await next, "Still here");
+});

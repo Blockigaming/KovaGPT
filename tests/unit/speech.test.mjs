@@ -236,7 +236,7 @@ function configuredSpeech(tier, overrides = {}) {
     speechConfiguration((key) => vars[key], tier, requestInput.voiceId);
 }
 
-test("saved-response speech resolves the opaque selected voice and model from the catalog", async () => {
+test("saved-response speech resolves the opaque selected voice and uses Plus Turbo", async () => {
   let admission;
   const f = fixture({
     config: configuredSpeech("plus"),
@@ -250,9 +250,9 @@ test("saved-response speech resolves the opaque selected voice and model from th
   await response.arrayBuffer();
   const [url, init] = f.calls.provider[0];
   assert.match(url, /\/fixtureExpressiveProvider\/stream\?/);
-  assert.deepEqual(JSON.parse(init.body), { text, model_id: "eleven_v4" });
+  assert.deepEqual(JSON.parse(init.body), { text, model_id: "eleven_v4_turbo" });
   assert.equal(admission.voiceId, "fixtureExpressiveProvider");
-  assert.equal(admission.modelId, "eleven_v4");
+  assert.equal(admission.modelId, "eleven_v4_turbo");
 });
 
 test("catalog-only default voice works without a legacy provider voice binding", async () => {
@@ -263,10 +263,10 @@ test("catalog-only default voice works without a legacy provider voice binding",
   assert.equal(response.status, 200);
   await response.arrayBuffer();
   assert.match(f.calls.provider[0][0], /\/fixtureExpressiveProvider\/stream\?/);
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4");
+  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
 });
 
-test("legacy saved-response speech keeps its configured voice and multilingual model", async () => {
+test("legacy saved-response speech keeps its configured voice and uses Free v4", async () => {
   const f = fixture({
     config: configuredSpeech("free", {
       KOVA_VOICE_CATALOG: undefined,
@@ -277,7 +277,7 @@ test("legacy saved-response speech keeps its configured voice and multilingual m
   assert.equal(response.status, 200);
   await response.arrayBuffer();
   assert.match(f.calls.provider[0][0], /\/legacyFixtureProvider\/stream\?/);
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_multilingual_v2");
+  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4");
 });
 
 for (const [name, selected, overrides, code, status] of [

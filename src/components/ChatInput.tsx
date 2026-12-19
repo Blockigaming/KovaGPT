@@ -302,6 +302,7 @@ export function ChatInput({
   latestAssistantReply,
   voiceMode,
   voiceSessionContext,
+  voiceOpeningScope,
   onVoiceModeChange,
   onVoiceSubmit,
   onVoicePlaybackProgress,
@@ -376,6 +377,8 @@ export function ChatInput({
   /** Controlled by the chat route so opening a new voice chat survives layout changes. */
   voiceMode?: "dictate" | "voice" | null;
   voiceSessionContext?: string;
+  /** See ComposerVoiceDialog: when a recorded spoken opening may be planned. */
+  voiceOpeningScope?: string;
   onVoiceModeChange?: (mode: "dictate" | "voice" | null) => void;
   /** Uses the existing chat/history path and returns only a confirmed saved reply. */
   onVoiceSubmit?: ComposerVoiceSubmit;
@@ -436,6 +439,15 @@ export function ChatInput({
     onAttachmentsChange(next);
   };
   const uploadBatchRef = useRef(false);
+  useEffect(() => {
+    if (voiceMode !== "voice") return;
+    // Load the code the first spoken turn runs while the microphone starts, so
+    // that turn does not wait on several downloads in a row after it is spoken.
+    // This lives here, not on the home page, to keep the first page small.
+    void import("@/lib/composer-voice-turn")
+      .then((turn) => turn.preloadVoiceTurn())
+      .catch(() => undefined);
+  }, [voiceMode]);
   useEffect(() => {
     setPasteOffer(null);
     setCollapsedLinks([]);
@@ -693,6 +705,13 @@ export function ChatInput({
         return;
       // Unlock audio inside this tap so iOS lets the spoken reply play later.
       if (next === "voice") primeVoiceAudio();
+      // Start loading the turn transport before opening the dialog and rendering
+      // the microphone UI. The effect also covers controlled voice-mode changes.
+      if (next === "voice") {
+        void import("@/lib/composer-voice-turn")
+          .then((turn) => turn.preloadVoiceTurn())
+          .catch(() => undefined);
+      }
       voiceTriggerRef.current = trigger;
       voiceReturnUrlRef.current = window.location.href;
       voiceDraftAppliedRef.current = false;
@@ -2486,6 +2505,7 @@ export function ChatInput({
         autoStartVoice
         mode={activeVoiceMode ?? "dictate"}
         chatMode={mode}
+        openingScope={voiceOpeningScope}
         onOpenChange={(open) => {
           if (!open && voiceMountedRef.current && voiceIdentityRef.current === voiceScope)
             setVoiceOpenMode(null);

@@ -2,7 +2,7 @@ import type { VoiceCatalog, TtsModelId } from "./catalog.server.mjs";
 export type VoiceConfiguration = {
   apiKey?: string;
   voiceId?: string;
-  modelId: TtsModelId;
+  modelId: TtsModelId | "eleven_v4_turbo";
   catalog: VoiceCatalog;
   dailyLimit: number;
   configured: boolean;
@@ -11,6 +11,11 @@ export type VoiceConfiguration = {
   sts: boolean;
   conversation: boolean;
   realtime: boolean;
+  speech?: VoiceSpeechSettings;
+};
+export type VoiceSpeechSettings = {
+  modelId: string;
+  voices: { id: string; fingerprint: string }[];
 };
 export type VoiceInput = (
   { action: "realtime" } | { action: "tts"; text: string } | { action: "stt" | "sts"; audio: Blob }
@@ -34,6 +39,7 @@ export function publicVoiceConfiguration(config: VoiceConfiguration): {
   sts: boolean;
   conversation: boolean;
   realtime?: true;
+  speech?: VoiceSpeechSettings;
 };
 export function voiceErrorResponse(error: unknown): Response;
 export function parseVoiceRequest(request: Request): Promise<VoiceInput>;

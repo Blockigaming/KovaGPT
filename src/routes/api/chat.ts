@@ -146,6 +146,16 @@ import {
   voiceModelPolicy,
 } from "@/lib/voice/openai-model-eligibility.server.mjs";
 import { relayEligibleVoiceChat } from "@/lib/voice/chat-model-receipt.server.mjs";
+import { openingFromId, openingInstruction } from "@/lib/voice/opening-plan.mjs";
+import {
+  fixedReplySse,
+  VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+  voiceClockAnswer,
+  voiceNeedsConnectorTools,
+  voiceShouldResearch,
+  voiceTimeContext,
+  voiceNeedsTimeContext,
+} from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
   readRequestCapturePlan,
@@ -1150,7 +1160,26 @@ export const Route = createFileRoute("/api/chat")({
             const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
             // Guests always receive the basic instant agent, even if a custom
             // client attempts to submit a higher mode directly to the API.
-            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
+            // Live Voice must start answering within a conversational window. Higher
+            // efforts add native reasoning and sequential review passes before the
+            // first token, so a spoken turn uses the Lite effort of the selected
+            // model. Plan, model, quota and voice admission are unchanged.
+            const voiceFast = Boolean(
+              auth && ingress.voice === true && !customKova && !clientTool && !workflowSkill,
+            );
+            const m = !auth
+              ? getMode("instant")
+              : voiceFast
+                ? getMode("instant")
+                : allowed
+                  ? requested
+                  : getMode("auto");
+            // The user's own current time or date is answered from the server clock
+            // in the browser-reported time zone: no model call, search or reasoning.
+            const voiceClockReply =
+              voiceFast && uploadedAttachments.length === 0
+                ? voiceClockAnswer(lastText, { timeZone: timezone })
+                : null;
             const MAX_ATTACHMENTS_PER_REQUEST = 2;
             // Quotas apply to files submitted in this turn, not attachments in
             // older conversation history. This also keeps edit/regenerate from
@@ -1326,6 +1355,21 @@ export const Route = createFileRoute("/api/chat")({
                 { status: 403, headers: { "Cache-Control": "no-store" } },
               );
             }
+            // A prerecorded opening the browser chose for this spoken answer. Honored
+            // only when this reply will be relayed as signed voice segments, so the
+            // opening the user hears and the text the model continues always match.
+            const voiceOpening =
+              voiceFast &&
+              !voiceClockReply &&
+              !temporary &&
+              chatId &&
+              request.headers.get("x-kova-assistant-message-id") &&
+              eligibleVoiceModel(voiceModelPolicy(runtimeEnv), {
+                provider: isKovaHostedModelId(model) ? "openai" : getAiProviderConfig().provider,
+                modelId: freeChatModel?.foundation ?? (HOSTED_MODEL_MAP[model] || model),
+              })
+                ? openingFromId(request.headers.get("x-kova-voice-opening"), lastText)
+                : null;
             let browserUrl: URL | undefined;
             if (explicitBrowser) {
               if (!auth?.emailVerified) {
@@ -1402,6 +1446,13 @@ export const Route = createFileRoute("/api/chat")({
             const explicitWebSearch =
               !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
             const researchPlan = webResearchPlan(m.id, lastText);
+            // Optional research must not hold a spoken answer for long. A search the
+            // user asked for keeps its normal limit; a waiting clip covers it.
+            if (voiceFast && !explicitWebSearch)
+              researchPlan.timeoutMs = Math.min(
+                researchPlan.timeoutMs,
+                VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+              );
             let webBlock = "";
             let webSources: KovaSource[] = [];
             if (
@@ -1410,6 +1461,7 @@ export const Route = createFileRoute("/api/chat")({
               !lockdownBlocksNetwork &&
               (!customKova || customKova.allows("web")) &&
               lastText &&
+              !voiceClockReply &&
               !hasImages &&
               !explicitBrowser &&
               !searchOptOut
@@ -1421,7 +1473,11 @@ export const Route = createFileRoute("/api/chat")({
                   !clientTool &&
                   !currentAttachments.length &&
                   !workflowSkill &&
-                  shouldRunWebSearch(lastText, personalContext?.webSearch))
+                  // A spoken turn skips research on settled topics, by the
+                  // same rule the browser planned its opening with.
+                  (voiceFast
+                    ? voiceShouldResearch(lastText, personalContext?.webSearch)
+                    : shouldRunWebSearch(lastText, personalContext?.webSearch)))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
@@ -1782,6 +1838,10 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
+                    // Per-turn voice lines come after every stable block, so the
+                    // provider can reuse its cached copy of the prompt before them.
+                    (voiceOpening ? openingInstruction(voiceOpening) : "") +
+                    (voiceFast && voiceNeedsTimeContext(lastText) ? voiceTimeContext() : "") +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +
@@ -1851,7 +1911,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply
                 ? ((await preflight.run(
                     "connector_tools",
                     () => getGoogleToolContext(auth.userId),
@@ -1867,7 +1929,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply
                 ? ((await preflight.run(
                     "other_connector_tools",
                     () => getConnectedToolContext(auth.userId),
@@ -2885,6 +2949,11 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
+              } else if (voiceClockReply) {
+                // Server-owned fixed reply: no provider call, no provider cost.
+                upstream = new Response(fixedReplySse(voiceClockReply), {
+                  headers: { "Content-Type": "text/event-stream" },
+                });
               } else {
                 providerCalls += 1;
                 upstream = await chatCompletions(
@@ -3244,6 +3313,8 @@ export const Route = createFileRoute("/api/chat")({
                       signal: AbortSignal.any([request.signal, voiceRelayCancellation.signal]),
                       policy: voicePolicy,
                       identity: voiceIdentity,
+                      opening: voiceOpening,
+                      performancePrompt: lastText,
                       emit(frame) {
                         usageBuffer += frame;
                         controller.enqueue(enc.encode(frame));

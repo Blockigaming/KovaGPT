@@ -11,6 +11,9 @@ on:
       - tests/e2e/sidebar-touch-selection.spec.ts
       - tests/e2e/mobile-spec-matrix.spec.ts
       - tests/e2e/mobile-shell-ui-truth.spec.ts
+      - tests/e2e/voice-conversation.spec.ts
+      - tests/fixtures/voice/**
+      - public/worklets/**
       - tests/e2e/hydration.ts
       - tests/e2e/actual-app-fixture.ts
       - tests/helpers/loopback-preview-headers.mjs
@@ -75,6 +78,22 @@ jobs:
           node --test tests/unit/chat-reading-anchor.test.mjs
           tests/unit/response-draft-actions-runtime.test.mjs tests/unit/jump-latest-placement.test.mjs
           tests/unit/chat-history-presentation.test.mjs
+      - name: Ensure a strict MP3 decoder is available for the Voice operator tests
+        if: matrix.browser == 'chromium'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+      - name: Check Voice source and operator regressions on the draft
+        if: matrix.browser == 'chromium'
+        run: >-
+          node --test tests/unit/voice-*.test.mjs
+          tests/unit/composer-voice-dialog-runtime.test.mjs tests/unit/elevenlabs-voice.test.mjs
+          tests/operator/voice-*.test.mjs
       - name: Build the actual Node application
         run: npm run build:azure
       - name: Install browser and native libraries
@@ -87,6 +106,35 @@ jobs:
           npx --no-install playwright test --config=playwright.interface-fit.config.ts
           --project="${{ matrix.browser }}-390" --grep="dark workspace fits: /$"
           --output="test-results/interface-fit/smoke-${{ matrix.browser }}"
+      - name: Give the browser a silent sound output for Live Voice
+        # CI containers have no sound card. Firefox and WebKit only start an
+        # AudioContext when an output exists, so Live Voice would wait forever.
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          for attempt in 1 2 3; do
+            if apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+              pulseaudio pulseaudio-utils gstreamer1.0-pulseaudio; then
+              break
+            fi
+            [[ "$attempt" -eq 3 ]] && exit 1
+            sleep $((attempt * 10))
+          done
+          pulseaudio -D -n --exit-idle-time=-1 \
+            --load="module-native-protocol-unix socket=/tmp/kova-pulse.sock auth-anonymous=1" \
+            --load="module-null-sink sink_name=kova_silent" \
+            --load="module-always-sink"
+          echo "PULSE_SERVER=unix:/tmp/kova-pulse.sock" >> "$GITHUB_ENV"
+          PULSE_SERVER=unix:/tmp/kova-pulse.sock pactl info | grep -i "default sink"
+      - name: Run Live Voice end to end at every audited size in both themes
+        # Every size this engine has: small, regular and short phones, landscape,
+        # tablets, laptop, wide and short desktop.
+        env:
+          KOVA_INTERFACE_AUDIT_SCOPE: voice
+        run: >-
+          npx --no-install playwright test --config=playwright.interface-fit.config.ts
+          --output="test-results/interface-fit/voice-${{ matrix.browser }}"
       - name: Verify the exact mobile specification viewport matrix
         if: matrix.browser == 'chromium'
         env:

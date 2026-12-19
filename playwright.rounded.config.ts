@@ -11,7 +11,8 @@ export default defineConfig({
   reporter: [["list"]],
   outputDir: "test-results/rounded",
   webServer: {
-    command: "node scripts/azure/local-preview.mjs",
+    // The shared quality suite runs 84 cases serially, including real-time audio delays.
+    command: "node scripts/azure/local-preview.mjs --duration-ms=900000",
     url: "http://127.0.0.1:4189/api/health",
     reuseExistingServer: false,
     timeout: 20000,

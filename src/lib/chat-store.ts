@@ -826,3 +826,51 @@ export function chatRequestLocale(): string {
     return "en-US";
   }
 }
+
+/** Keep the first spoken wait on its assistant message without changing signed answer text. */
+export function recordVoiceAcknowledgment(
+  previous: Conversation[],
+  chatId: string,
+  messageId: string,
+  spoken: string,
+): Conversation[] {
+  return previous.map((conversation) =>
+    conversation.id === chatId
+      ? {
+          ...conversation,
+          messages: conversation.messages.map((message) =>
+            message.id === messageId && message.role === "assistant" && !message.voiceAcknowledgment
+              ? { ...message, voiceAcknowledgment: spoken }
+              : message,
+          ),
+        }
+      : conversation,
+  );
+}
+
+/** An edited reply no longer matches its signed speech or recorded feedback. */
+export function applyMessageEdit(
+  prev: Conversation[],
+  conversationId: string,
+  messageId: string,
+  nextContent: string,
+): Conversation[] {
+  return prev.map((conversation) =>
+    conversation.id !== conversationId
+      ? conversation
+      : {
+          ...conversation,
+          updatedAt: Date.now(),
+          messages: conversation.messages.map((message) =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  content: nextContent,
+                  voiceModelReceipt: undefined,
+                  voiceAcknowledgment: undefined,
+                }
+              : message,
+          ),
+        },
+  );
+}
