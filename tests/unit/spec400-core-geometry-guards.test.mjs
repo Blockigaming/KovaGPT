@@ -97,8 +97,9 @@ test("library inspector keeps its viewport drawer and Connections uses a bounded
   assert.match(source, /spec400-library-inspector-title/);
   assert.match(source, /spec400-library-inspector-actions/);
 });
-test("image surfaces use shared geometry and neutral progress rather than ornamental effects", () => {
+test("legacy image history keeps shared geometry and leaves generation to chat", () => {
   const source = read("src/routes/images.tsx");
+  const chat = read("src/routes/index.tsx");
   assert.match(
     source,
     /id="images-title"\s+className="kova-page-title text-\[30px\] leading-tight font-normal sm:text-\[36px\]"/,
@@ -107,12 +108,10 @@ test("image surfaces use shared geometry and neutral progress rather than orname
     source,
     /className="kova-app-shell kova-images-workspace[^"\n]*"\s+data-ui="modern"/,
   );
-  assert.match(source, /spec400-image-prompt[^\n]*rounded-xl/);
-  assert.doesNotMatch(
-    source,
-    /Sparkles|bg-gradient-to-br|imgAura|floatUp|rounded-full|text-\[34px\]/,
-  );
-  assert.match(source, /id="image-generating-label"/);
+  assert.doesNotMatch(source, /Sparkles|bg-gradient-to-br|imgAura|floatUp|text-\[34px\]/);
+  assert.doesNotMatch(source, /spec400-image-prompt|id="image-generating-label"/);
+  assert.match(chat, /const markPendingImage = \(\) =>/);
+  assert.match(chat, /aria-live="polite">\s*\{streamAnnouncement\}/);
 });
 test("settings bounds the workspace below its sidebar breakpoint and Work uses shared coarse44px controls", () => {
   const css = read("src/styles/settings-page-layout.css");

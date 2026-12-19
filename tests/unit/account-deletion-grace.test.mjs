@@ -134,10 +134,19 @@ test("production entry binds scheduling and recovery to the confirmed account wi
     ts.forEachChild(node, collect);
   };
   collect(parsed);
+  const ownsDeletionTitle = (node) => {
+    if (ts.isJsxElement(node)) {
+      const tag = node.openingElement.tagName.getText(parsed);
+      if (tag === "AlertDialog") return undefined;
+      if (tag === "AlertDialogTitle" && node.getText(parsed).includes("Schedule account deletion?"))
+        return true;
+    }
+    return ts.forEachChild(node, ownsDeletionTitle);
+  };
   const dialogs = elements.filter(
     (node) =>
       node.openingElement.tagName.getText(parsed) === "AlertDialog" &&
-      node.getText(parsed).includes("Schedule account deletion?"),
+      node.children.some(ownsDeletionTitle),
   );
   assert.equal(dialogs.length, 1);
   const dialog = dialogs[0];

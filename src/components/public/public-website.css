@@ -1601,21 +1601,14 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   }
 }
 
-@media (max-width: 480px) {
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   .public-website[data-kova-account-entry] .public-website-header nav {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 8px;
   }
 
   .public-website[data-kova-account-entry] .public-phone-discover {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: center;
-  }
-
-  .public-website[data-kova-account-entry] .public-home-launch {
-    grid-column: 2;
-    grid-row: 1;
+    display: none;
   }
 }
 

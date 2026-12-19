@@ -152,9 +152,31 @@ for (const theme of ["light", "dark"] as const) {
     await close.click();
     await expect(modal).toBeHidden();
     await expect(page).toHaveURL(/\/images$/);
-    await expect(
-      page.getByRole("textbox", { name: "Describe the image to generate" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Image history", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an image", exact: true })).toBeVisible();
+  });
+
+  test(`${theme}: cancelling the memory warning restores keyboard focus`, async ({ page }) => {
+    await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    await openCurrentSettings(page);
+    await chooseSettingsSection(page, "Personalization");
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    const invoker = settings.getByRole("button", { name: "Delete saved memory", exact: true });
+    const warning = page.getByRole("alertdialog", { name: "Delete saved cross-chat memory?" });
+    const cancel = warning.getByRole("button", { name: "Cancel", exact: true });
+
+    for (const escape of [true, false]) {
+      await invoker.click();
+      await contained(page, warning);
+      await expect(warning).toHaveCSS("border-top-width", "0px");
+      await expect(cancel).toBeFocused();
+      if (escape) await page.keyboard.press("Escape");
+      else await cancel.click();
+      await expect(warning).toBeHidden();
+      await expect(invoker).toBeFocused();
+    }
   });
 
   test(`${theme}: Settings preserves a private image draft in its contained dialog`, async ({
@@ -163,9 +185,12 @@ for (const theme of ["light", "dark"] as const) {
     await coreFixture(page, theme);
     await page.goto("/images");
     await waitForKovaHydration(page);
-    const prompt = page.getByRole("textbox", {
-      name: "Describe the image to generate",
-    });
+    const homeUrl = new URL("/", page.url()).href;
+    await page.getByRole("button", { name: "Create an image", exact: true }).click();
+    await expect(page).toHaveURL(homeUrl);
+    const imageMode = page.getByRole("button", { name: "Remove Create Image", exact: true });
+    await expect(imageMode).toBeVisible();
+    const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     await prompt.fill("Keep this unsaved image idea");
     await openCurrentSettings(page);
     const modal = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -178,7 +203,8 @@ for (const theme of ["light", "dark"] as const) {
     await focusStaysInside(page, modal);
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(/\/images(?:[?#]|$)/);
+    await expect(page).toHaveURL(homeUrl);
+    await expect(imageMode).toBeVisible();
     await expect(prompt).toHaveValue("Keep this unsaved image idea");
   });
 

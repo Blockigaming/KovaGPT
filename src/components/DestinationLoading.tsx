@@ -362,32 +362,19 @@ function ImagesLoading() {
       className="kova-images-content w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-24"
     >
       <h1 className="kova-page-title text-[30px] leading-tight font-normal sm:text-[36px]">
-        Images
+        Image history
       </h1>
-      <div className="mt-5 kova-composer spec400-image-prompt flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
-        <SkeletonLine className="h-10 flex-1" />
-        <span className="kova-loading-bar size-9 rounded-full" />
-      </div>
-      <div className="mt-3 flex items-center gap-3 text-sm">
-        Output shape <span className="kova-loading-bar h-9 w-32 rounded-full" />
-      </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Create and edit new images in chat. Previous images from this browser stay here.
+      </p>
+      <div aria-hidden="true" className="kova-loading-bar mt-4 h-9 w-36 rounded-full" />
       <section className="mt-10">
-        <h2 className="text-xl leading-7 font-semibold tracking-normal">Create an image</h2>
-        <div className="mt-4 flex gap-3 overflow-hidden">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="w-[160px] shrink-0">
-              <div className="aspect-square rounded-xl bg-muted ring-1 ring-border/60" />
-              <SkeletonLine className="mt-2 w-20" />
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="mt-10">
-        <h2 className="text-xl font-semibold">My images</h2>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="aspect-square rounded-xl bg-muted ring-1 ring-border" />
-          ))}
+        <h2 className="mb-3 text-xl leading-7 font-semibold tracking-normal">Previous images</h2>
+        <div
+          role="status"
+          className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+        >
+          Loading image history…
         </div>
       </section>
     </main>

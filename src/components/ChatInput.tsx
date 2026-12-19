@@ -99,6 +99,8 @@ import {
   useSyncExternalStore,
   Fragment,
   type ReactNode,
+  type MouseEvent,
+  type PointerEvent,
   useImperativeHandle,
   type Ref,
 } from "react";
@@ -457,6 +459,16 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const keepComposerFocusOnProjectRemoval = (event: PointerEvent<HTMLButtonElement>) => {
+    // Keep a focused input (and its mobile keyboard) in place through the click.
+    if (event.button === 0 && document.activeElement === ref.current) event.preventDefault();
+  };
+  const removeProjectContext = (event: MouseEvent<HTMLButtonElement>) => {
+    if (document.activeElement === event.currentTarget) {
+      ref.current?.focus({ preventScroll: true });
+    }
+    onProjectContext?.(null);
+  };
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -1171,7 +1183,7 @@ export function ChatInput({
     triggerSubmit();
   };
 
-  async function addFiles(files: File[]): Promise<boolean> {
+  async function addFiles(files: File[], previewUploadedImage = false): Promise<boolean> {
     if (disabled || !showAddMenu || files.length === 0) return false;
     if (!requireFileAccount()) return false;
     if (
@@ -1394,9 +1406,18 @@ export function ChatInput({
       }
       if (!currentRead()) return false;
       updateAttachments(nextAttachments);
-      return composerStateRef.current.attachments.some(
+      const accepted = nextAttachments.filter(
         (item) => item.status === "complete" && !!item.clientId && acceptedIds.has(item.clientId),
       );
+      const image = previewUploadedImage ? accepted.find((item) => item.kind === "image") : null;
+      if (image) {
+        previewTriggerRef.current = null;
+        previewReturnToInputRef.current = true;
+        setPreviewOffset(0);
+        setPastePreviewOpen(false);
+        setPreviewAttachment(image);
+      }
+      return accepted.length > 0;
     } finally {
       uploadBatchRef.current = false;
     }
@@ -1464,7 +1485,7 @@ export function ChatInput({
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
-    await addFiles(files);
+    await addFiles(files, isDesktop && !isCoarsePointer);
   };
 
   const attachLocalPaste = (paste: NonNullable<typeof pasteOffer>) => {
@@ -2655,7 +2676,8 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
                 aria-label={`Remove project ${projectContext.name}`}
               >
                 <Folder aria-hidden="true" />
@@ -3038,7 +3060,8 @@ export function ChatInput({
                 disabled={isStreaming}
                 aria-label={`Remove project ${projectContext.name}`}
                 title={`Remove project ${projectContext.name}`}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
               >
                 <X aria-hidden="true" />
               </button>

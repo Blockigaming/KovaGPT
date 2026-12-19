@@ -18,6 +18,7 @@ import "@/styles/settings-reference.css";
 import "@/styles/settings-page-layout.css";
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { AppearanceSettings } from "@/components/AppearanceSettings";
+import { IMAGE_SHAPES, normalizeImageRatio } from "@/lib/multimodal/image-size-policy.mjs";
 import { LocalizationSettings } from "@/components/LocalizationSettings";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { formatDisplayDateTime } from "@/lib/time-format";
@@ -38,6 +39,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 
@@ -1283,12 +1285,17 @@ export function SettingsDialog({
   );
 
   const content = (
-    <>
+    <AlertDialog
+      open={clearMemoryConfirmOpen}
+      onOpenChange={(next) => {
+        if (!clearMemoryBusy) setClearMemoryConfirmOpen(next);
+      }}
+    >
       <Surface
         closeLabel="Close settings"
         data-ui-reference="chatgpt.settings"
         data-settings-open={open ? "true" : undefined}
-        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border border-border overflow-hidden flex flex-col gap-0 p-0`}
+        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border-0 overflow-hidden flex flex-col gap-0 p-0`}
         onOpenAutoFocus={() => {
           // Capture once per opening, before the dialog moves focus. Navigating
           // Settings sections must not replace the original external invoker.
@@ -1749,6 +1756,33 @@ export function SettingsDialog({
                 </section>
 
                 <section className="space-y-3">
+                  <h3 className="text-sm font-semibold">Images in chat</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Ask for a different ratio in your prompt to override this default.
+                  </p>
+                  <div className="grid max-w-sm gap-2">
+                    <label htmlFor="settings-image-aspect-ratio">Default image ratio</label>
+                    <Select
+                      value={normalizeImageRatio(settings.imageAspectRatio) ?? "1:1"}
+                      onValueChange={(value) =>
+                        onChange({ ...settings, imageAspectRatio: normalizeImageRatio(value) })
+                      }
+                    >
+                      <SelectTrigger id="settings-image-aspect-ratio" className="min-h-11">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {IMAGE_SHAPES.map(({ id, label }) => (
+                          <SelectItem key={id} value={id}>
+                            {label} ({id})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </section>
+
+                <section className="space-y-3">
                   <h3 className="text-sm font-semibold">Custom instructions and personality</h3>
                   <div>
                     <label className="mb-2 block">Additional response style</label>
@@ -1935,15 +1969,16 @@ export function SettingsDialog({
                     >
                       Open Memory Center
                     </Link>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setClearMemoryConfirmOpen(true)}
-                      disabled={clearMemoryBusy || !isSignedIn}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
-                    </Button>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={clearMemoryBusy || !isSignedIn}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
+                      </Button>
+                    </AlertDialogTrigger>
                   </div>
                 </section>
               </TabsContent>
@@ -2769,6 +2804,22 @@ export function SettingsDialog({
           </Tabs>
         )}
       </Surface>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Memory will first be turned off in this browser and any summary already in progress will
+            finish before deletion runs. This permanently deletes every conversation summary stored
+            for your account. Browser-saved chats are not deleted. This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={clearMemoryBusy}>Cancel</AlertDialogCancel>
+          <Button variant="destructive" onClick={handleClearSavedMemory} disabled={clearMemoryBusy}>
+            {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
       <LogoutConfirmDialog
         open={logoutConfirmOpen}
         onOpenChange={setLogoutConfirmOpen}
@@ -2814,34 +2865,6 @@ export function SettingsDialog({
             <AlertDialogCancel ref={localResetCancelRef}>Cancel</AlertDialogCancel>
             <Button variant="destructive" onClick={confirmLocalReset}>
               Reset local data
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
-        open={clearMemoryConfirmOpen}
-        onOpenChange={(next) => {
-          if (!clearMemoryBusy) setClearMemoryConfirmOpen(next);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete saved cross-chat memory?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Memory will first be turned off in this browser and any summary already in progress
-              will finish before deletion runs. This permanently deletes every conversation summary
-              stored for your account. Browser-saved chats are not deleted. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={clearMemoryBusy}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={handleClearSavedMemory}
-              disabled={clearMemoryBusy}
-            >
-              {clearMemoryBusy ? "Deleting…" : "Delete saved memory"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2933,7 +2956,7 @@ export function SettingsDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </AlertDialog>
   );
 
   return page ? (

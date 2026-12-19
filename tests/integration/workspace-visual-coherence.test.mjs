@@ -127,28 +127,15 @@ test("Library preview owns modal focus and mutation errors stay actionable", () 
   assert.doesNotMatch(routes.library, /toast\.error\([^;]*\.message/);
 });
 
-test("Images gives every repeated control a single contextual accessible name", () => {
-  assert.match(routes.images, /aria-label=\{`Use \$\{p\.label\} style`\}/);
-  assert.match(routes.images, /src=\{p\.image\}[\s\S]{0,80}alt=""/);
+test("Image history gives every repeated control a contextual accessible name", () => {
   assert.match(routes.images, /aria-label=\{`Open image: \$\{h\.prompt\}`\}/);
   assert.match(routes.images, /src=\{h\.imageUrl\}[\s\S]{0,80}alt=""/);
   assert.match(routes.images, /aria-label=\{`Download image: \$\{h\.prompt\}`\}/);
   assert.match(routes.images, /aria-label=\{`Remove image: \$\{h\.prompt\}`\}/);
-  assert.match(routes.images, /Image history/);
-  assert.match(routes.images, /!isSignedIn \? \([\s\S]*Sign in to generate images/);
-  assert.match(routes.images, /role="status"\s+aria-labelledby="image-generating-label"/);
-  assert.match(routes.images, /<span id="image-generating-label"[^>]*>\s*Generating image…/);
-  assert.doesNotMatch(routes.images, /aria-busy=\{loading \|\| undefined\}/);
-  assert.match(
-    routes.images,
-    /Image generation failed\. Your prompt is kept here so you can try again\./,
-  );
-  assert.match(
-    routes.images,
-    /error === IMAGE_GENERATION_UNAVAILABLE\s*\? IMAGE_GENERATION_UNAVAILABLE\s*: error\.startsWith\("Enter valid custom dimensions:"\)\s*\? error\s*: "Image generation failed\. Your prompt is kept here so you can try again\."/,
-  );
-  assert.doesNotMatch(routes.images, /Check your prompt and try again/);
-  assert.doesNotMatch(routes.images, />\s*\{error\}\s*</);
+  assert.match(routes.images, /aria-label=\{`Copy prompt: \$\{h\.prompt\}`\}/);
+  assert.match(routes.images, /!isSignedIn \? \([\s\S]*Sign in to view your image history/);
+  assert.match(routes.images, /role="status"[\s\S]*?Loading image history/);
+  assert.doesNotMatch(routes.images, /aria-label=\{`Use .* style`\}|\/api\/generate-image/);
 });
 
 test("Projects exposes contextual repeated controls and state semantics", () => {

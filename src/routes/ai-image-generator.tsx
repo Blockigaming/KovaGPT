@@ -13,7 +13,7 @@ const faq = [
   },
   {
     q: "Can I generate transparent PNGs or logos?",
-    a: "The current Images page does not expose output-format or transparency controls. You can describe a transparent background in the prompt, but the provider may render it as visible pixels rather than true alpha transparency. Inspect the downloaded file before using it as a logo or production asset.",
+    a: "Image generation in chat does not expose output-format or transparency controls. You can describe a transparent background in the prompt, but the provider may render it as visible pixels rather than true alpha transparency. Inspect the downloaded file before using it as a logo or production asset.",
   },
   {
     q: "How fast is it?",
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/ai-image-generator")({
     seoLandingHead({
       title: "AI Image Generator - Text to Image | KovaGPT",
       description:
-        "Request AI-generated images from text prompts with KovaGPT, choose from prompt presets, and save selected results when the image provider is available.",
+        "Request AI-generated images from text prompts with KovaGPT, create them in chat, and save selected results when the image provider is available.",
       path: "/ai-image-generator",
       ogImage: "/og/images.jpg",
       faq,
@@ -38,10 +38,10 @@ function Page() {
   return (
     <SeoLanding
       h1="AI Image Generator: Text to Image"
-      intro="Describe the image you want and KovaGPT sends the request to the configured image provider. You can use a prompt preset, download a result, or save a selected image to Library. Availability and output quality depend on your account, quota, and the provider."
+      intro="Describe the image you want and KovaGPT sends the request to the configured image provider. You can describe the style in chat, download a result, or save a selected image to Library. Availability and output quality depend on your account, quota, and the provider."
       benefits={[
         "Request photographic, illustrated, 3D, watercolor, pixel-art, or minimalist looks",
-        "Use prompt presets as a starting point",
+        "Describe the style directly in chat",
         "Submit one text prompt per request using the current provider defaults",
         "Create a new variation by reusing or changing the prompt",
         "Download results or save selected images to Library",
@@ -59,7 +59,7 @@ function Page() {
         "Watercolor illustration of a mountain range for a blog header",
       ]}
       ctas={[
-        { label: "Generate an Image", to: "/images" },
+        { label: "Generate an Image", to: "/", composeImage: true },
         { label: "See Pricing", to: "/pricing" },
       ]}
       faq={faq}

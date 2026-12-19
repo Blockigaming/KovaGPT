@@ -30,3 +30,62 @@ export function supportsImageEdits(model) {
     /^(?:gpt-image-1(?:\.5|-mini)?|chatgpt-image-latest)$/u.test(model ?? "")
   );
 }
+
+export function normalizeImageRatio(value) {
+  return IMAGE_SHAPES.find(({ id }) => id === value)?.id;
+}
+
+export function requestedChatImageRatio(prompt) {
+  const pattern = /(?<![\d:])(16|9|3|2|1)\s*[:：]\s*(16|9|3|2|1)(?![\d:])/gu;
+  const ratios = [...prompt.matchAll(pattern)].reverse();
+  for (const [, width, height] of ratios) {
+    const ratio = normalizeImageRatio(`${width}:${height}`);
+    if (ratio) return ratio;
+  }
+  const named =
+    /\b(square|landscape|portrait|widescreen|vertical)\s+(?:format|orientation|ratio|layout)\b/iu;
+  const orientation = named.exec(prompt)?.[1].toLowerCase();
+  return {
+    square: "1:1",
+    landscape: "3:2",
+    portrait: "2:3",
+    widescreen: "16:9",
+    vertical: "9:16",
+  }[orientation];
+}
+
+const IMAGE_RATIO_REVISION =
+  /^(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:make|change|resize|regenerate|redo|recreate|switch|set|use)\b/iu;
+const GENERATED_CHAT_IMAGE =
+  /^!\[(?:generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(/u;
+
+function isImageRatioRevision(prompt) {
+  return IMAGE_RATIO_REVISION.test(prompt) && requestedChatImageRatio(prompt) !== undefined;
+}
+
+export function chatImageRevisionPrompt(messages, userIndex, prompt) {
+  if (!isImageRatioRevision(prompt)) return null;
+  const revisions = [];
+  for (let index = userIndex; index >= 2; index -= 2) {
+    const reply = messages[index - 1];
+    const prior = messages[index - 2];
+    if (reply?.role !== "assistant" || prior?.role !== "user") break;
+    if (!GENERATED_CHAT_IMAGE.test(reply.content)) break;
+    revisions.push(prior.content);
+    if (!isImageRatioRevision(prior.content)) break;
+  }
+  if (revisions.length === 0) return null;
+  return `${revisions.reverse().join("\n\nRevision: ")}\n\nLatest revision: ${prompt}`;
+}
+
+export function resolveChatImageSize(prompt, preference, model) {
+  const ratio = requestedChatImageRatio(prompt) ?? normalizeImageRatio(preference) ?? "1:1";
+  if ((ratio === "16:9" || ratio === "9:16") && !supportsCustomImageSizes(model)) return null;
+  return IMAGE_SHAPES.find(({ id }) => id === ratio)?.size ?? "1024x1024";
+}
+
+export function compactGeneratedImageForChatHistory(content) {
+  const image =
+    /^!\[(generated image|Animation sprite sheet|Sticker pack sprite sheet)\]\(data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+\)/u;
+  return content.replace(image, "![$1](generated-image)");
+}

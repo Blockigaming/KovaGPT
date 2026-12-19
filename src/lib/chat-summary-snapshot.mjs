@@ -2,6 +2,7 @@ import { withResponsePresentation } from "./spec400-response-preferences.mjs";
 import { deriveTitle } from "./chat-store.ts";
 import { boundedSummaryText } from "./chat-summary-text.mjs";
 import { enqueueMemoryWrite } from "./memory-write-coordinator.mjs";
+import { normalizeImageRatio } from "./multimodal/image-size-policy.mjs";
 
 export { chatResponseError, cloudBrowserErrorKind, consumeChatSse } from "./chat-sse-client.mjs";
 
@@ -522,6 +523,7 @@ export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, o
   }
   return {
     voice: voice || undefined,
+    imageAspectRatio: normalizeImageRatio(settings.imageAspectRatio),
     user: withResponsePresentation(
       chatRequestProfile(webSearch === undefined ? settings : { ...settings, webSearch }),
       settings,

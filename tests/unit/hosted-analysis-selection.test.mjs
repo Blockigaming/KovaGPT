@@ -103,6 +103,7 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
     "clientTool",
     "detectImageIntent",
     "scheduleRequest",
+    "imageRatioFollowUp",
     `${source.slice(imageStart, imageEnd)} return isImageRequest;`,
   );
   let imageDetections = 0;

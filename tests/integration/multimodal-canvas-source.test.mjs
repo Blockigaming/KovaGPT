@@ -134,7 +134,7 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
     "onCloseAutoFocus",
     "lightboxInitialFocusRef",
     "lightboxReturnFocusRef",
-    "lightboxReturnToPromptRef",
+    "createImageRef",
     "isConnected",
   ]) {
     assert.match(images, new RegExp(token));
@@ -143,6 +143,7 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
   // Modal detection for result focus must not be mistaken for hand-written modal JSX.
   assert.doesNotMatch(images, /<[^>]+\baria-modal="true"/);
   assert.match(images, /<Dialog\s+open=\{Boolean\(lightbox\)\}/);
+  assert.match(images, /prior\?\.isConnected \? prior : createImageRef\.current/);
   assert.match(images, /<article\s+key=\{h\.id\}/);
   assert.doesNotMatch(images, /<button\s+key=\{h\.id\}/);
   assert.match(images, /group-focus-within:opacity-100/);
@@ -169,7 +170,7 @@ test("image history stores image blobs outside localStorage and exposes persiste
 
   assert.match(images, /persistImageHistoryItem\(userKey, item, HISTORY_LIMIT\)/);
   assert.match(images, /loadImageHistory\(userKey, HISTORY_LIMIT\)/);
-  assert.match(images, /available for this session only\. Save it to Library/);
+  assert.match(images, /This browser keeps your image history across sessions/);
   assert.match(images, /Save an image to Library\s+to\s+use it on other devices/);
   assert.doesNotMatch(images, /localStorage\.setItem\(\s*HISTORY_KEY_PREFIX/);
   assert.match(history, /indexedDB\.open\(DATABASE_NAME, DATABASE_VERSION\)/);

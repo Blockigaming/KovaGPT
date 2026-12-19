@@ -1,12 +1,5 @@
-import {
-  IMAGE_SHAPES,
-  validCustomImageSize,
-  type ImageShape,
-} from "@/lib/multimodal/image-size-policy.mjs";
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import "@/styles/images-collection.css";
-import { imageApiRequest } from "@/lib/image-api-client";
-import ImageEditControls, { type ImageEditSelection } from "@/components/ImageEditControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { saveImageToLibrary } from "@/lib/library-images.functions";
@@ -22,38 +15,15 @@ import {
   isPrincipalBrowserStorageClearedEvent,
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
 } from "@/lib/principal-browser-storage.mjs";
-import {
-  PanelLeft,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  Download,
-  Trash2,
-  Image as ImageIcon,
-  Bookmark,
-  RefreshCw,
-  Copy,
-} from "lucide-react";
+import { PanelLeft, Download, Trash2, Image as ImageIcon, Bookmark, Copy } from "lucide-react";
 import { useSidebarPreference } from "@/hooks/use-sidebar-preference";
 import { Sidebar } from "@/components/Sidebar";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
 import { LoginPromptDialog } from "@/components/LoginPromptDialog";
-import { LimitReachedNotice } from "@/components/LimitReachedNotice";
-import { getUsage } from "@/lib/limits";
 import { useNovaSettings } from "@/lib/use-nova-settings";
 import { SignInButton, SignUpButton, useUser } from "@/components/auth/ClerkSafe";
-import { cn } from "@/lib/utils";
 import { MAPS_RELEASE_APPROVED } from "@/lib/maps-release-gate";
 import { toast } from "sonner";
 
@@ -61,241 +31,15 @@ export const Route = createFileRoute("/images")({
   component: ImagesPage,
   head: () => ({
     meta: [
-      { title: "KovaGPT Images" },
+      { title: "Image History | KovaGPT" },
       {
         name: "description",
-        content:
-          "Create AI-generated images from text prompts with KovaGPT. Pick a style, describe what you want, and save the results.",
+        content: "View images previously generated in this browser. Create new images in chat.",
       },
-      { property: "og:title", content: "AI Image Generation | KovaGPT" },
-      {
-        property: "og:description",
-        content: "Create AI-generated images from text prompts with KovaGPT.",
-      },
-      { property: "og:url", content: "https://kovagpt.com/images" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "AI Image Generation | KovaGPT" },
-      {
-        name: "twitter:description",
-        content: "Create AI-generated images from text prompts with KovaGPT.",
-      },
+      { name: "robots", content: "noindex, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://kovagpt.com/images" }],
   }),
 });
-
-import portraitModeImg from "@/assets/image-presets/portrait-mode.jpg";
-import stickerPackImg from "@/assets/image-presets/sticker-pack.jpg";
-import bobbleheadImg from "@/assets/image-presets/bobblehead.jpg";
-import actionShotImg from "@/assets/image-presets/action-shot.jpg";
-import handwrittenImg from "@/assets/image-presets/handwritten.jpg";
-import interiorDesignImg from "@/assets/image-presets/interior-design.jpg";
-import actionFigureImg from "@/assets/image-presets/action-figure.jpg";
-import discoModeImg from "@/assets/image-presets/disco-mode.jpg";
-import appIconImg from "@/assets/image-presets/app-icon.jpg";
-import logoMarkImg from "@/assets/image-presets/logo-mark.jpg";
-import watercolorImg from "@/assets/image-presets/watercolor.jpg";
-import oilPaintingImg from "@/assets/image-presets/oil-painting.jpg";
-import pixelArtImg from "@/assets/image-presets/pixel-art.jpg";
-import animeImg from "@/assets/image-presets/anime.jpg";
-import threeDRenderImg from "@/assets/image-presets/3d-render.jpg";
-import cyberpunkImg from "@/assets/image-presets/cyberpunk.jpg";
-import vintagePosterImg from "@/assets/image-presets/vintage-poster.jpg";
-import lineDrawingImg from "@/assets/image-presets/line-drawing.jpg";
-import origamiImg from "@/assets/image-presets/origami.jpg";
-import comicBookImg from "@/assets/image-presets/comic-book.jpg";
-import isometricImg from "@/assets/image-presets/isometric.jpg";
-import lowPolyImg from "@/assets/image-presets/low-poly.jpg";
-import ghibliImg from "@/assets/image-presets/ghibli.jpg";
-import popArtImg from "@/assets/image-presets/pop-art.jpg";
-import blueprintImg from "@/assets/image-presets/blueprint.jpg";
-
-const IMAGE_GENERATION_UNAVAILABLE =
-  "Image generation is temporarily unavailable. Your prompt is kept here so you can try again later.";
-
-type Preset = { label: string; prompt: string; seed: string; image: string };
-type ImageResultReveal = {
-  generation: number;
-  ownerId: string;
-  href: string;
-  sourceFocus: Element | null;
-  returnFocus: HTMLElement | null;
-  pendingFocus: HTMLElement | null;
-  imageUrl: string | null;
-  error: string | null;
-  cleanup: () => void;
-};
-
-const PRESETS: Preset[] = [
-  {
-    label: "Portrait mode",
-    prompt: "A cinematic close-up portrait, soft natural light, shallow depth of field",
-    seed: "portrait-mode",
-    image: portraitModeImg,
-  },
-  {
-    label: "Sticker pack",
-    prompt: "A cute die-cut sticker illustration of my subject, thick white border, flat colors",
-    seed: "sticker-pack",
-    image: stickerPackImg,
-  },
-  {
-    label: "Bobblehead",
-    prompt:
-      "A miniature bobblehead figurine on a stadium field, oversized head, detailed uniform, studio lighting",
-    seed: "bobblehead",
-    image: bobbleheadImg,
-  },
-  {
-    label: "Action shot",
-    prompt: "A dynamic action shot mid-motion, dramatic lighting, sports photography, sharp focus",
-    seed: "action-shot",
-    image: actionShotImg,
-  },
-  {
-    label: "Handwritten",
-    prompt:
-      "A candid family moment illustrated in a warm handwritten storybook style, pastel palette",
-    seed: "handwritten",
-    image: handwrittenImg,
-  },
-  {
-    label: "Interior design",
-    prompt:
-      "A modern interior of my described room, warm wood, natural light, magazine photography",
-    seed: "interior-design",
-    image: interiorDesignImg,
-  },
-  {
-    label: "Action figure",
-    prompt:
-      "A collectible action figure of my subject in a blister-pack toy box with accessories, product photo",
-    seed: "action-figure",
-    image: actionFigureImg,
-  },
-  {
-    label: "Disco mode",
-    prompt:
-      "A shiny mirrorball sculpture of my subject on a reflective black stage, studio lights, sparkle",
-    seed: "disco-mode",
-    image: discoModeImg,
-  },
-  {
-    label: "App icon",
-    prompt:
-      "A polished app icon for my described product, gradient background, rounded corners, minimal",
-    seed: "app-icon",
-    image: appIconImg,
-  },
-  {
-    label: "Logo mark",
-    prompt: "A minimal vector logo mark for my described brand, symmetrical, black on white",
-    seed: "logo-mark",
-    image: logoMarkImg,
-  },
-  {
-    label: "Watercolor",
-    prompt:
-      "A soft watercolor painting of my subject, pastel washes, paper texture, artistic brush strokes",
-    seed: "watercolor",
-    image: watercolorImg,
-  },
-  {
-    label: "Oil painting",
-    prompt:
-      "A classical oil painting portrait of my subject, rich textured brush strokes, chiaroscuro lighting",
-    seed: "oil-painting",
-    image: oilPaintingImg,
-  },
-  {
-    label: "Pixel art",
-    prompt: "A retro 16-bit pixel art scene of my subject, crisp pixels, limited palette",
-    seed: "pixel-art",
-    image: pixelArtImg,
-  },
-  {
-    label: "Anime",
-    prompt: "An anime illustration of my subject, cel shaded, vivid colors, expressive eyes",
-    seed: "anime",
-    image: animeImg,
-  },
-  {
-    label: "3D render",
-    prompt:
-      "A glossy 3D render of my subject in Pixar style, soft studio lighting, subsurface scattering",
-    seed: "3d-render",
-    image: threeDRenderImg,
-  },
-  {
-    label: "Cyberpunk",
-    prompt:
-      "My subject in a neon cyberpunk city street at night, rain reflections, purple and cyan lights, cinematic",
-    seed: "cyberpunk",
-    image: cyberpunkImg,
-  },
-  {
-    label: "Vintage poster",
-    prompt: "A vintage travel poster of my subject, bold flat colors, mid-century deco composition",
-    seed: "vintage-poster",
-    image: vintagePosterImg,
-  },
-  {
-    label: "Line drawing",
-    prompt: "A minimal continuous line drawing of my subject on cream paper, elegant black ink",
-    seed: "line-drawing",
-    image: lineDrawingImg,
-  },
-  {
-    label: "Origami",
-    prompt:
-      "An origami paper sculpture of my subject, folded pastel paper, soft studio lighting, minimal background",
-    seed: "origami",
-    image: origamiImg,
-  },
-  {
-    label: "Comic book",
-    prompt:
-      "A comic book panel of my subject, bold ink outlines, halftone dots, dynamic action, saturated colors",
-    seed: "comic-book",
-    image: comicBookImg,
-  },
-  {
-    label: "Isometric",
-    prompt:
-      "An isometric illustration of my subject in a tiny cutaway scene, soft colors, detailed miniature",
-    seed: "isometric",
-    image: isometricImg,
-  },
-  {
-    label: "Low poly",
-    prompt:
-      "A low poly geometric render of my subject, flat shaded triangles, minimal gradient background",
-    seed: "low-poly",
-    image: lowPolyImg,
-  },
-  {
-    label: "Ghibli",
-    prompt:
-      "A Studio Ghibli inspired scene of my subject, hand painted, lush environment, nostalgic warm light",
-    seed: "ghibli",
-    image: ghibliImg,
-  },
-  {
-    label: "Pop art",
-    prompt:
-      "A pop art Warhol style portrait of my subject, bold flat blocks of complementary colors, screen print texture",
-    seed: "pop-art",
-    image: popArtImg,
-  },
-  {
-    label: "Blueprint",
-    prompt:
-      "A technical blueprint drawing of my subject, cyan lines on dark blue paper, dimensional annotations",
-    seed: "blueprint",
-    image: blueprintImg,
-  },
-];
 
 const HISTORY_KEY_PREFIX = "kovagpt:v2:image-history:";
 const LEGACY_HISTORY_KEY_PREFIX = "novagpt-image-history-";
@@ -377,7 +121,6 @@ async function imageUrlForLibrary(imageUrl: string): Promise<string> {
 
 function ImagesPage() {
   const navigate = useNavigate();
-  const router = useRouter();
   const { isLoaded, isSignedIn, user } = useUser();
   const userKey = (user as { id?: string } | null)?.id ?? null;
   const [settings, setSettings] = useNovaSettings(userKey, isLoaded);
@@ -387,18 +130,7 @@ function ImagesPage() {
   const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
   const openHelp = () => navigate({ to: "/help" as never });
 
-  const [editSelection, setEditSelection] = useState<ImageEditSelection>(null);
-  const [aspectRatio, setAspectRatio] = useState<ImageShape>("1:1");
-  const [customWidth, setCustomWidth] = useState("1536");
-  const [customHeight, setCustomHeight] = useState("864");
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-  const [resultPrompt, setResultPrompt] = useState<string>("");
   const [loginOpen, setLoginOpen] = useState(false);
-  const [limitOpen, setLimitOpen] = useState(false);
-  const [limitMessage, setLimitMessage] = useState<string | undefined>(undefined);
   const [history, setHistory] = useState<ImageHistoryItem[]>([]);
   const [lightbox, setLightbox] = useState<ImageHistoryItem | null>(null);
   const [savingImage, setSavingImage] = useState(false);
@@ -416,199 +148,24 @@ function ImagesPage() {
   const saveImage = useServerFn(saveImageToLibrary);
   const saveGenerationRef = useRef(0);
   const savePendingRef = useRef(false);
-  const submittingRef = useRef(false);
   const generationRef = useRef(0);
-  const generationControllerRef = useRef<AbortController | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const resultHeadingRef = useRef<HTMLHeadingElement>(null);
-  const generationStatusRef = useRef<HTMLDivElement>(null);
-  const resultRevealRef = useRef<ImageResultReveal | null>(null);
-  const resultOwnerRef = useRef<string | null>(null);
-  resultOwnerRef.current = isLoaded && isSignedIn ? userKey : null;
-  const clearResultReveal = useCallback(() => {
-    resultRevealRef.current?.cleanup();
-    resultRevealRef.current = null;
-  }, []);
-
-  function captureResultReveal(generation: number, returnFocus: HTMLElement | null) {
-    clearResultReveal();
-    if (!userKey || resultOwnerRef.current !== userKey) return;
-    const sourceFocus = document.activeElement;
-    const focusMoved = (event: FocusEvent) => {
-      if (
-        event.target !== sourceFocus &&
-        event.target !== returnFocus &&
-        event.target !== resultRevealRef.current?.pendingFocus &&
-        event.target !== document.body &&
-        event.target !== document.documentElement
-      )
-        clearResultReveal();
-    };
-    const visibilityChanged = () => {
-      if (document.hidden) clearResultReveal();
-    };
-    // Capture starts after the initiating event. Any later interaction owns focus,
-    // even if it eventually returns to the prompt or document body.
-    const interactions = ["pointerdown", "keydown", "input", "wheel", "touchmove"] as const;
-    const departures = ["popstate", "hashchange", "pagehide", "blur"] as const;
-    document.addEventListener("focusin", focusMoved);
-    document.addEventListener("visibilitychange", visibilityChanged);
-    for (const event of interactions) document.addEventListener(event, clearResultReveal, true);
-    for (const event of departures) window.addEventListener(event, clearResultReveal);
-    resultRevealRef.current = {
-      generation,
-      ownerId: userKey,
-      href: window.location.href,
-      sourceFocus,
-      returnFocus,
-      pendingFocus: null,
-      imageUrl: null,
-      error: null,
-      cleanup: () => {
-        document.removeEventListener("focusin", focusMoved);
-        document.removeEventListener("visibilitychange", visibilityChanged);
-        for (const event of interactions)
-          document.removeEventListener(event, clearResultReveal, true);
-        for (const event of departures) window.removeEventListener(event, clearResultReveal);
-      },
-    };
-  }
-
-  useEffect(() => {
-    const unsubscribe = router.subscribe("onBeforeNavigate", clearResultReveal);
-    return () => {
-      unsubscribe();
-      clearResultReveal();
-    };
-  }, [router, clearResultReveal]);
-
-  useEffect(() => {
-    const pendingIntent = resultRevealRef.current;
-    if (!loading || !pendingIntent || pendingIntent.pendingFocus) return;
-    const active = document.activeElement;
-    const target = generationStatusRef.current;
-    if (
-      pendingIntent.generation !== generationRef.current ||
-      pendingIntent.ownerId !== resultOwnerRef.current ||
-      pendingIntent.imageUrl ||
-      pendingIntent.error ||
-      window.location.href !== pendingIntent.href ||
-      router.state.status !== "idle" ||
-      router.state.location.pathname !== "/images" ||
-      document.hidden ||
-      limitOpen ||
-      loginOpen ||
-      settingsOpen ||
-      lightbox ||
-      (active !== pendingIntent.sourceFocus &&
-        active !== pendingIntent.returnFocus &&
-        active !== document.body &&
-        active !== document.documentElement) ||
-      !target?.isConnected ||
-      !target.getClientRects().length ||
-      target.closest('[inert], [hidden], [aria-hidden="true"]') ||
-      document.querySelector('[aria-modal="true"], dialog[open]')
-    )
-      return;
-    // The explicit request owns this one handoff. Its expected focusin must not
-    // cancel the existing terminal result/error reveal; later interactions still do.
-    pendingIntent.pendingFocus = target;
-    target.focus({ preventScroll: true });
-    if (document.activeElement === target)
-      target.scrollIntoView({ block: "nearest", behavior: "instant" });
-  }, [
-    loading,
-    isLoaded,
-    isSignedIn,
-    userKey,
-    router,
-    limitOpen,
-    loginOpen,
-    settingsOpen,
-    lightbox,
-  ]);
-
-  useEffect(() => {
-    const intent = resultRevealRef.current;
-    if (loading || !intent || (!intent.imageUrl && !intent.error)) return;
-    clearResultReveal();
-    const active = document.activeElement;
-    const target = intent.error ? inputRef.current : resultHeadingRef.current;
-    if (
-      intent.generation !== generationRef.current ||
-      intent.ownerId !== resultOwnerRef.current ||
-      (intent.error ? intent.error !== error : intent.imageUrl !== result) ||
-      window.location.href !== intent.href ||
-      router.state.status !== "idle" ||
-      router.state.location.pathname !== "/images" ||
-      document.hidden ||
-      limitOpen ||
-      loginOpen ||
-      settingsOpen ||
-      lightbox ||
-      (active !== intent.sourceFocus &&
-        active !== intent.returnFocus &&
-        active !== intent.pendingFocus &&
-        active !== document.body &&
-        active !== document.documentElement) ||
-      !target?.isConnected ||
-      !target.getClientRects().length ||
-      target.closest('[inert], [hidden], [aria-hidden="true"]') ||
-      document.querySelector('[aria-modal="true"], dialog[open]')
-    )
-      return;
-    // Failed requests return to the preserved prompt; success reveals a non-action heading.
-    target.focus({ preventScroll: true });
-    if (document.activeElement === target)
-      target.scrollIntoView({ block: intent.error ? "nearest" : "start", behavior: "instant" });
-  }, [
-    loading,
-    result,
-    error,
-    isLoaded,
-    isSignedIn,
-    userKey,
-    router,
-    clearResultReveal,
-    limitOpen,
-    loginOpen,
-    settingsOpen,
-    lightbox,
-  ]);
-  const presetsRef = useRef<HTMLDivElement>(null);
-  const scrollPresets = (direction: 1 | -1) => {
-    const el = presetsRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.8 });
-  };
+  const createImageRef = useRef<HTMLButtonElement>(null);
   const lightboxInitialFocusRef = useRef<HTMLButtonElement>(null);
   const lightboxReturnFocusRef = useRef<HTMLElement | null>(null);
-  const lightboxReturnToPromptRef = useRef(false);
   const historyObjectUrlsRef = useRef(new Set<string>());
   const historyLoadGuardRef = useRef(createImageHistoryLoadGuard());
 
   const resetVisibleImageData = useCallback(() => {
     historyLoadGuardRef.current.invalidate();
-    clearResultReveal();
     generationRef.current += 1;
-    generationControllerRef.current?.abort();
-    generationControllerRef.current = null;
-    submittingRef.current = false;
     for (const objectUrl of historyObjectUrlsRef.current) URL.revokeObjectURL(objectUrl);
     historyObjectUrlsRef.current.clear();
-    setLoading(false);
     setSavingImage(false);
     saveGenerationRef.current += 1;
     savePendingRef.current = false;
-    setPrompt("");
-    setEditSelection(null);
-    setError(null);
-    setResult(null);
-    setResultPrompt("");
     setHistory([]);
     setLightbox(null);
-  }, [clearResultReveal]);
-
+  }, []);
   useEffect(() => {
     const onReset = (event: Event) => {
       if (isLoaded && isPrincipalBrowserStorageClearedEvent(event, userKey))
@@ -620,28 +177,16 @@ function ImagesPage() {
 
   useEffect(() => {
     const historyLoadGuard = historyLoadGuardRef.current;
-    clearResultReveal();
     historyLoadGuard.invalidate();
     const historyObjectUrls = historyObjectUrlsRef.current;
     for (const objectUrl of historyObjectUrls) URL.revokeObjectURL(objectUrl);
     historyObjectUrls.clear();
     generationRef.current += 1;
-    generationControllerRef.current?.abort();
-    generationControllerRef.current = null;
-    submittingRef.current = false;
-    setLoading(false);
     setSavingImage(false);
     saveGenerationRef.current += 1;
     savePendingRef.current = false;
-    setPrompt("");
-    setEditSelection(null);
-    setError(null);
-    setResult(null);
-    setResultPrompt("");
     setLightbox(null);
     setLoginOpen(false);
-    setLimitOpen(false);
-    setLimitMessage(undefined);
     setHistory([]);
     if (isLoaded && isSignedIn && userKey) {
       void historyLoadGuard.load(
@@ -658,35 +203,11 @@ function ImagesPage() {
       saveGenerationRef.current += 1;
       savePendingRef.current = false;
       historyLoadGuard.invalidate();
-      clearResultReveal();
-      generationControllerRef.current?.abort();
       for (const objectUrl of historyObjectUrls) URL.revokeObjectURL(objectUrl);
       historyObjectUrls.clear();
     };
-  }, [isLoaded, isSignedIn, userKey, clearResultReveal]);
+  }, [isLoaded, isSignedIn, userKey]);
 
-  function addToHistory(p: string, imageUrl: string) {
-    if (!isSignedIn || !userKey) return;
-    const item: ImageHistoryItem = {
-      id: crypto.randomUUID(),
-      prompt: p,
-      imageUrl,
-      createdAt: Date.now(),
-    };
-    for (const stale of history.slice(HISTORY_LIMIT - 1)) {
-      if (!stale.objectUrl) continue;
-      URL.revokeObjectURL(stale.imageUrl);
-      historyObjectUrlsRef.current.delete(stale.imageUrl);
-    }
-    setHistory((prev) => {
-      return [item, ...prev].slice(0, HISTORY_LIMIT);
-    });
-    const generation = generationRef.current;
-    void persistImageHistoryItem(userKey, item, HISTORY_LIMIT).catch(() => {
-      if (generation !== generationRef.current) return;
-      toast.error("This image is available for this session only. Save it to Library to keep it.");
-    });
-  }
   function removeFromHistory(id: string) {
     const removed = history.find((item) => item.id === id);
     setHistory((prev) => prev.filter((item) => item.id !== id));
@@ -779,85 +300,14 @@ function ImagesPage() {
     }
   }
 
-  async function generate(p: string, returnFocus: HTMLElement | null = null) {
-    const trimmed = p.trim();
-    if (!trimmed || submittingRef.current) return;
-    if (aspectRatio === "custom" && !validCustomImageSize(`${customWidth}x${customHeight}`)) {
-      setError(
-        "Enter valid custom dimensions: multiples of 16, up to 3840px per edge, 655,360–8,294,400 pixels, and a ratio between 1:3 and 3:1.",
-      );
-      return;
-    }
-    if (!isSignedIn || !userKey) {
-      setLoginOpen(true);
-      return;
-    }
-    // Also preserve prompts submitted through Regenerate or image history.
-    setPrompt(p);
-    submittingRef.current = true;
-    const generation = ++generationRef.current;
-    captureResultReveal(generation, returnFocus);
-    const controller = new AbortController();
-    generationControllerRef.current?.abort();
-    generationControllerRef.current = controller;
-    setError(null);
-    setLoading(true);
+  async function copyImagePrompt(prompt: string) {
     try {
-      const { response: res, body: data } = await imageApiRequest(
-        userKey!,
-        "/api/generate-image",
-        controller.signal,
-        {
-          prompt: trimmed,
-          aspectRatio,
-          ...(aspectRatio === "custom" ? { size: `${customWidth}x${customHeight}` } : {}),
-          ...(editSelection
-            ? {
-                operation: "edit",
-                parentImageId: editSelection.source.id,
-                ...(editSelection.mask ? { maskAssetId: editSelection.mask.id } : {}),
-              }
-            : {}),
-        },
-      );
-      if (generation !== generationRef.current || controller.signal.aborted) return;
-      if (!res.ok) {
-        const msg = typeof data.error === "string" ? data.error : "Failed to generate image";
-        if (res.status === 429 && /limit/i.test(msg)) {
-          setLimitMessage(msg);
-          setLimitOpen(true);
-        }
-        throw new Error(res.status === 503 ? IMAGE_GENERATION_UNAVAILABLE : msg);
-      }
-      const imageUrl = safeImageUrl(data.imageUrl);
-      if (!imageUrl) {
-        throw new Error("Image service returned an invalid image");
-      }
-      const reveal = resultRevealRef.current;
-      if (reveal?.generation === generation) reveal.imageUrl = imageUrl;
-      setResult(imageUrl);
-      setResultPrompt(trimmed);
-      addToHistory(trimmed, imageUrl);
-      setPrompt((current) => (current.trim() === trimmed ? "" : current));
-    } catch (e) {
-      if (controller.signal.aborted || generation !== generationRef.current) return;
-      const message = e instanceof Error ? e.message : "Failed to generate image";
-      const reveal = resultRevealRef.current;
-      if (reveal?.generation === generation) reveal.error = message;
-      setError(message);
-    } finally {
-      if (generation === generationRef.current) {
-        setLoading(false);
-        submittingRef.current = false;
-        generationControllerRef.current = null;
-      }
+      await navigator.clipboard.writeText(prompt);
+      toast.success("Prompt copied");
+    } catch {
+      toast.error("Could not copy prompt");
     }
   }
-
-  const applyPreset = (p: Preset) => {
-    setPrompt(p.prompt);
-    inputRef.current?.focus();
-  };
 
   return (
     <div
@@ -924,280 +374,21 @@ function ImagesPage() {
               id="images-title"
               className="kova-page-title text-[30px] leading-tight font-normal sm:text-[36px]"
             >
-              Images
+              Image history
             </h1>
 
-            {/* Prompt */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                generate(prompt);
-              }}
-              className="mt-5"
+            <p className="mt-3 text-sm text-muted-foreground">
+              Create and edit new images in chat. Previous images from this browser stay here.
+            </p>
+            <Button
+              ref={createImageRef}
+              type="button"
+              className="mt-4"
+              onClick={() => navigate({ to: "/", search: { compose: "image" } })}
             >
-              <div className="kova-composer spec400-image-prompt flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
-                <input
-                  ref={inputRef}
-                  value={prompt}
-                  aria-label={
-                    editSelection ? "Describe the image edit" : "Describe the image to generate"
-                  }
-                  aria-describedby={error ? "image-generation-error" : undefined}
-                  maxLength={2000}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing && event.key === "Enter") {
-                      event.preventDefault();
-                    }
-                  }}
-                  placeholder={
-                    editSelection ? "Describe the change to your image" : "Describe a new image"
-                  }
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="min-w-0 flex-1 border-0 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground focus:outline-none focus:ring-0"
-                />
-                <Button
-                  variant="default"
-                  size="icon"
-                  type="submit"
-                  disabled={!prompt.trim() || loading}
-                  className="flex shrink-0 items-center justify-center bg-foreground text-background transition hover:opacity-90 disabled:opacity-30"
-                  aria-label={editSelection ? "Create edited image" : "Generate"}
-                >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <ArrowUp className="h-5 w-5" />
-                  )}
-                </Button>
-              </div>
-            </form>
-            {error && (
-              <div
-                id="image-generation-error"
-                role="alert"
-                className="mt-3 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm leading-relaxed text-destructive"
-              >
-                {error === IMAGE_GENERATION_UNAVAILABLE
-                  ? IMAGE_GENERATION_UNAVAILABLE
-                  : error.startsWith("Enter valid custom dimensions:")
-                    ? error
-                    : "Image generation failed. Your prompt is kept here so you can try again."}
-              </div>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <label htmlFor="output-image-shape">Output shape</label>
-              <Select
-                value={aspectRatio}
-                onValueChange={(value) => setAspectRatio(value as typeof aspectRatio)}
-                disabled={loading}
-              >
-                <SelectTrigger
-                  id="output-image-shape"
-                  aria-label="Output image shape"
-                  className="min-h-11 w-auto max-w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {IMAGE_SHAPES.map((shape) => (
-                    <SelectItem key={shape.id} value={shape.id}>
-                      {shape.label} · {shape.id}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="custom">Custom dimensions</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {aspectRatio === "custom" ? (
-              <fieldset className="kova-image-custom-size">
-                <legend>Custom dimensions</legend>
-                <label>
-                  Width
-                  <input
-                    aria-label="Image width"
-                    type="number"
-                    min={256}
-                    max={3840}
-                    step={16}
-                    value={customWidth}
-                    disabled={loading}
-                    onChange={(event) => setCustomWidth(event.target.value)}
-                  />
-                </label>
-                <span aria-hidden="true">×</span>
-                <label>
-                  Height
-                  <input
-                    aria-label="Image height"
-                    type="number"
-                    min={256}
-                    max={3840}
-                    step={16}
-                    value={customHeight}
-                    disabled={loading}
-                    onChange={(event) => setCustomHeight(event.target.value)}
-                  />
-                </label>
-                <p>
-                  Use multiples of 16. Maximum 3840px per edge; 655,360–8,294,400 pixels total;
-                  ratio 1:3–3:1.
-                </p>
-              </fieldset>
-            ) : null}
-            {isSignedIn && userKey && (
-              <ImageEditControls
-                key={userKey}
-                ownerId={userKey}
-                disabled={loading}
-                value={editSelection}
-                onChange={setEditSelection}
-              />
-            )}
-
-            {/* Create an image */}
-            <section className="mt-10">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-xl leading-7 font-semibold tracking-normal">Create an image</h2>
-                <div className="hidden items-center gap-2 sm:flex">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    type="button"
-                    onClick={() => scrollPresets(-1)}
-                    className="flex items-center justify-center border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                    aria-label="Scroll styles left"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    type="button"
-                    onClick={() => scrollPresets(1)}
-                    className="flex items-center justify-center border border-border text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                    aria-label="Scroll styles right"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              <div
-                ref={presetsRef}
-                className="kova-image-presets-scroll -mx-4 sm:-mx-6 px-4 sm:px-6 overflow-x-auto scroll-smooth"
-              >
-                <div className="flex gap-3 pb-2 min-w-max">
-                  {PRESETS.map((p) => (
-                    <button
-                      data-kova-button-shape="preserve"
-                      data-ui-reference="chatgpt.images.preset-card"
-                      key={p.label}
-                      type="button"
-                      onClick={() => applyPreset(p)}
-                      aria-label={`Use ${p.label} style`}
-                      className="group flex flex-col items-start w-[160px] shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      <div className="relative w-full aspect-square rounded-xl overflow-hidden ring-1 ring-border/60 bg-muted">
-                        <img
-                          src={p.image}
-                          alt=""
-                          loading="lazy"
-                          width={512}
-                          height={512}
-                          className="absolute inset-0 w-full h-full object-cover transition duration-200 group-hover:scale-[1.02]"
-                        />
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-8 text-left text-sm font-medium text-white">
-                          {p.label}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* Current result */}
-            {(loading || result) && (
-              <section className="mt-8">
-                {loading && (
-                  <div
-                    ref={generationStatusRef}
-                    tabIndex={-1}
-                    role="status"
-                    aria-labelledby="image-generating-label"
-                    className={cn(
-                      "mx-auto flex max-w-md items-center justify-center gap-3 rounded-xl border border-border bg-muted text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4",
-                      result ? "mb-4 min-h-16 p-4" : "aspect-square",
-                    )}
-                  >
-                    <Loader2
-                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                      aria-hidden="true"
-                    />
-                    <span id="image-generating-label" className="text-sm">
-                      Generating image…
-                    </span>
-                  </div>
-                )}
-                {result && (
-                  <div className="max-w-md mx-auto" aria-labelledby="image-result-title">
-                    <h2
-                      id="image-result-title"
-                      ref={resultHeadingRef}
-                      tabIndex={-1}
-                      className="mb-3 scroll-mt-4 rounded-lg text-xl leading-7 font-semibold tracking-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-                    >
-                      Generated image
-                    </h2>
-                    <img
-                      src={result}
-                      alt={resultPrompt || "Generated image"}
-                      decoding="async"
-                      className="w-full rounded-xl ring-1 ring-border"
-                    />
-                    <div className="flex justify-center mt-3 gap-2 flex-wrap">
-                      <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() =>
-                          saveGeneratedImage({ prompt: resultPrompt, imageUrl: result })
-                        }
-                        disabled={savingImage}
-                        className="inline-flex items-center gap-2 border border-border px-4 text-sm transition hover:bg-accent disabled:opacity-50"
-                      >
-                        <Bookmark className="h-4 w-4" />{" "}
-                        {savingImage ? "Saving…" : "Save to Library"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() => generate(resultPrompt)}
-                        disabled={loading}
-                        className="inline-flex items-center gap-2 border border-border px-4 text-sm transition hover:bg-accent disabled:opacity-50"
-                      >
-                        <RefreshCw className="h-4 w-4" /> Generate again
-                      </Button>
-                      <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() => copyGeneratedImage(result)}
-                        className="inline-flex items-center gap-2 border border-border px-4 text-sm transition hover:bg-accent"
-                      >
-                        <Copy className="h-4 w-4" /> Copy image
-                      </Button>
-                      <a
-                        href={result}
-                        download="kovagpt-image.png"
-                        className="kova-button inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm transition hover:bg-accent"
-                      >
-                        <Download className="w-4 h-4" /> Download
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+              <ImageIcon aria-hidden="true" className="mr-2 h-4 w-4" />
+              Create an image
+            </Button>
 
             {/* My images */}
             <section className="mt-10" aria-labelledby="image-history-title">
@@ -1205,7 +396,7 @@ function ImagesPage() {
                 id="image-history-title"
                 className="mb-3 text-xl leading-7 font-semibold tracking-normal"
               >
-                Image history
+                Previous images
               </h2>
               {isLoaded && isSignedIn && (
                 <p className="mb-3 text-sm text-muted-foreground">
@@ -1224,8 +415,8 @@ function ImagesPage() {
                 <div className="rounded-xl border border-dashed border-border p-8 text-center sm:p-10">
                   <ImageIcon className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
                   <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
-                    Sign in to generate images and keep your image history in this browser across
-                    sessions. Save images to Library to use them on other devices.
+                    Sign in to view your image history in this browser. Save images to Library to
+                    use them on other devices.
                   </p>
                   <SignInButton mode="modal">
                     <Button className="mt-5">Sign in</Button>
@@ -1237,7 +428,7 @@ function ImagesPage() {
                     <ImageIcon className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Your generated images will appear here. Pick a style or describe an image above.
+                    No previous images in this browser.
                   </p>
                 </div>
               ) : (
@@ -1274,14 +465,11 @@ function ImagesPage() {
                           <Button
                             variant="default"
                             type="button"
-                            onClick={() => {
-                              setPrompt(h.prompt);
-                              inputRef.current?.focus();
-                            }}
+                            onClick={() => void copyImagePrompt(h.prompt)}
                             className="flex-1 bg-white px-2 text-[11px] font-medium text-black hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                            aria-label={`Reuse prompt: ${h.prompt}`}
+                            aria-label={`Copy prompt: ${h.prompt}`}
                           >
-                            Reuse
+                            Copy prompt
                           </Button>
                           <a
                             href={h.imageUrl}
@@ -1326,14 +514,7 @@ function ImagesPage() {
         open={loginOpen}
         onOpenChange={setLoginOpen}
         title="Log in to continue"
-        description="Sign in or create a free KovaGPT account to generate images and save them to your library."
-      />
-      <LimitReachedNotice
-        open={limitOpen}
-        onOpenChange={setLimitOpen}
-        kind="image"
-        message={limitMessage}
-        resetsAt={getUsage().resetsAt}
+        description="Sign in or create a free KovaGPT account to save images to your library."
       />
 
       <Dialog
@@ -1354,9 +535,7 @@ function ImagesPage() {
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               const prior = lightboxReturnFocusRef.current;
-              const target =
-                lightboxReturnToPromptRef.current || !prior?.isConnected ? inputRef.current : prior;
-              lightboxReturnToPromptRef.current = false;
+              const target = prior?.isConnected ? prior : createImageRef.current;
               lightboxReturnFocusRef.current = null;
               target?.focus();
             }}
@@ -1376,25 +555,17 @@ function ImagesPage() {
                 <Button
                   variant="default"
                   ref={lightboxInitialFocusRef}
-                  onClick={() => {
-                    lightboxReturnToPromptRef.current = true;
-                    setPrompt(lightbox.prompt);
-                    setLightbox(null);
-                  }}
+                  onClick={() => void copyImagePrompt(lightbox.prompt)}
                   className="kova-image-lightbox-primary inline-flex items-center gap-2 bg-white px-4 text-sm font-medium text-black transition hover:opacity-90"
                 >
-                  <ImageIcon className="w-4 h-4" /> Reuse prompt
+                  <Copy className="h-4 w-4" /> Copy prompt
                 </Button>
                 <Button
                   variant="ghost"
-                  onClick={() => {
-                    const item = lightbox;
-                    setLightbox(null);
-                    void generate(item.prompt, lightboxReturnFocusRef.current ?? inputRef.current);
-                  }}
+                  onClick={() => void copyGeneratedImage(lightbox.imageUrl)}
                   className="inline-flex items-center gap-2 bg-white/10 px-4 text-sm text-white transition hover:bg-white/20"
                 >
-                  <RefreshCw className="h-4 w-4" /> Generate again
+                  <Copy className="h-4 w-4" /> Copy image
                 </Button>
                 <Button
                   variant="ghost"

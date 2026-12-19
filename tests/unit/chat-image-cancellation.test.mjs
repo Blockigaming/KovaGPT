@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
+import { resolveChatImageSize } from "../../src/lib/multimodal/image-size-policy.mjs";
 
 function fixture() {
   const source = readFileSync("src/routes/api/chat.ts", "utf8");
@@ -121,6 +122,24 @@ test("normal chat image response retains pending, image and terminal frames", as
   assert.match(body, /\[DONE\]/);
   assert.equal(f.calls[0].body.model, "synthetic-retained-image-model");
   assert.equal(f.logs.length, 0);
+});
+
+test("chat image sizes reach the provider request without a live provider", async () => {
+  const model = "gpt-image-2.5-flare";
+  for (const [prompt, preference, expectedSize] of [
+    ["A blue bird", undefined, "1024x1024"],
+    ["A blue bird", "16:9", "1536x864"],
+    ["Make it 9:16", "16:9", "864x1536"],
+  ]) {
+    const f = fixture();
+    const size = resolveChatImageSize(prompt, preference, model);
+    const response = await f.handle(prompt, {}, new AbortController().signal, undefined, size);
+    f.release(image());
+    assert.match(await response.text(), /generated image/);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].body.size, expectedSize);
+    assert.equal(f.logs.length, 0);
+  }
 });
 
 test("animation requests return a true sprite-sheet label and the conversion action", async () => {

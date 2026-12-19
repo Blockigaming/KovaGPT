@@ -69,6 +69,10 @@ import {
   imageSheetKind,
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
+import {
+  chatImageRevisionPrompt,
+  resolveChatImageSize,
+} from "@/lib/multimodal/image-size-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
 import {
   chatBrowserDestination,
@@ -424,6 +428,7 @@ async function handleImageRequest(
   logContext: SafeLogContext,
   signal: AbortSignal,
   sheet?: ImageSheetKind,
+  size = "1024x1024",
 ): Promise<Response> {
   const cancellation = new AbortController();
   let closed = false;
@@ -475,7 +480,7 @@ async function handleImageRequest(
         sendActivity("running");
         try {
           const upstream = await imageGenerations(
-            { model: imageModel(), prompt, size: "1024x1024", quality: "low", n: 1 },
+            { model: imageModel(), prompt, size, quality: "low", n: 1 },
             { signal: cancellation.signal },
           );
           if (cancellation.signal.aborted) {
@@ -865,13 +870,15 @@ export const Route = createFileRoute("/api/chat")({
                 : null;
             const explicitBrowser =
               !scheduleRequest && !clientTool && requestsChatBrowser(lastText);
+            const lastUserIndex = lastUser ? messages.lastIndexOf(lastUser) : -1;
+            const imageRatioFollowUp = chatImageRevisionPrompt(messages, lastUserIndex, lastText);
             let isImageRequest =
               !scheduleRequest &&
               !explicitBrowser &&
               !explicitHostedTool &&
               lastText.length > 0 &&
               (!lastUser?.attachments || lastUser.attachments.length === 0) &&
-              (clientTool === "image" || detectImageIntent(lastText));
+              (clientTool === "image" || detectImageIntent(lastText) || !!imageRatioFollowUp);
 
             // Detect the owner account - gets highest tier with no quotas.
             let isOwner = false;
@@ -1073,9 +1080,26 @@ export const Route = createFileRoute("/api/chat")({
               // Image generation has no system-message channel, so append the same resolved,
               // integrity-checked workflow block used by text chat. Bound the combined prompt
               // before feature/quota work so an oversized valid package cannot consume quota.
-              const sheet = imageSheetKind(lastText);
+              const prompt = imageRatioFollowUp ?? lastText;
+              const sheet = imageSheetKind(prompt);
+              const size = sheet
+                ? "1024x1024"
+                : resolveChatImageSize(
+                    lastText,
+                    usesExistingContext ? ingress.imageAspectRatio : undefined,
+                    imageModel(),
+                  );
+              if (!size)
+                return Response.json(
+                  {
+                    error: "This image model supports square, 3:2 landscape, or 2:3 portrait.",
+                    category: "invalid_request",
+                    retryable: false,
+                  },
+                  { status: 400, headers: { "Cache-Control": "no-store" } },
+                );
               const imagePrompt = boundedImageProviderPrompt(
-                lastText + imageSheetInstructions(sheet),
+                prompt + imageSheetInstructions(sheet),
                 workflowSkill?.block,
               );
               if (imagePrompt === null)
@@ -1117,7 +1141,7 @@ export const Route = createFileRoute("/api/chat")({
               // Recheck after quota authorization too, so a concurrent uninstall or
               // version change cannot reach the provider after the quota boundary.
               await assertSelectedContextsCurrent(request.signal);
-              return handleImageRequest(imagePrompt, logContext, request.signal, sheet);
+              return handleImageRequest(imagePrompt, logContext, request.signal, sheet, size);
             }
 
             const missingProvider = capture ? null : missingAiProviderResponse();

@@ -256,9 +256,10 @@ for (const { width, height, textSize } of typographyCases) {
       // Establish the non-hover state before checking its hidden detail.
       await header.hover();
       await expect(hoverDetail).toBeHidden();
-      if (width === 1440) {
+      if (width >= 1024) {
         await preview.getByRole("button", { name: "Responsive preview", exact: true }).hover();
         await expect(hoverDetail).toBeVisible();
+        await expect(hoverDetail).toHaveCSS("border-width", "0px");
         await header.hover();
         await expect(hoverDetail).toBeHidden();
       }
