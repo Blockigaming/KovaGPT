@@ -108,7 +108,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
     <section
       aria-labelledby={id}
       data-interactive-type={block.type}
-      className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="my-2 min-w-0 rounded-2xl border-0 bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
     >
       <h3 id={id} className="text-base font-semibold">
         {block.title}
@@ -144,7 +144,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           </Button>
         </div>
       ) : done ? (
-        <div className="mt-4 grid gap-3">
+        <div className="mt-3 grid gap-2">
           <p role="status">
             {score} of {order.length} {flashcards ? "known" : "correct"}
           </p>
@@ -165,7 +165,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           </div>
         </div>
       ) : (
-        <div className="mt-4 grid gap-3">
+        <div className="mt-3 grid gap-2">
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {flashcards ? "Card" : "Question"} {index + 1} of {order.length}
           </p>
@@ -176,7 +176,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           )}
           {question ? (
             <fieldset disabled={showAnswer} className="grid min-w-0 gap-1">
-              <legend className="mb-2 font-medium">{question.front}</legend>
+              <legend className="mb-1 font-medium">{question.front}</legend>
               {question.kind === "ordering" ? (
                 <div className="grid gap-2">
                   <ol className="list-decimal pl-6" aria-label="Your order">
@@ -242,7 +242,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                 question.options.map((option) => (
                   <label
                     key={option.value}
-                    className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-accent"
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
                   >
                     <input
                       type={question.kind === "multiple" ? "checkbox" : "radio"}
@@ -286,13 +286,21 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           )}
           {showHint && question?.hint && <p role="status">{question.hint}</p>}
           {showAnswer && (
-            <div role="status" className="rounded-lg bg-muted p-3">
+            <div role="status" className="py-2">
               {question && (
-                <p className="font-medium">
+                <p
+                  className={
+                    timedOut
+                      ? "font-medium text-muted-foreground"
+                      : correct
+                        ? "font-medium text-green-700 dark:text-green-400"
+                        : "font-medium text-red-700 dark:text-red-400"
+                  }
+                >
                   {timedOut ? "Time is up" : correct ? "Correct" : "Incorrect"}
                 </p>
               )}
-              <p>{card.back}</p>
+              <p className="mt-1">{card.back}</p>
             </div>
           )}
           <div className="flex flex-wrap gap-2">

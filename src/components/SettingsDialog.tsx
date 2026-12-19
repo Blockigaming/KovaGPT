@@ -1,3 +1,4 @@
+import { SettingsFiles } from "@/components/SettingsFiles";
 import {
   settingsSearchMatches,
   settingsSearchParts,
@@ -2670,6 +2671,7 @@ export function SettingsDialog({
               {/* STORAGE */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="storage">
                 <StorageDashboard signedIn={loggedIn} />
+                {loggedIn && userKey && <SettingsFiles key={userKey} owner={userKey} />}
                 <div className="rounded-xl border border-border bg-card/60 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Local device data</h3>
                   <p className="text-xs text-muted-foreground">

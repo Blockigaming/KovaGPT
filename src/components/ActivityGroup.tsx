@@ -1,4 +1,5 @@
 import { ChevronRight, Code2, Globe, Search, Zap } from "lucide-react";
+import { useState } from "react";
 import type { Activity } from "@/lib/chat-store";
 import { groupFailed, summarizeActivityGroup } from "@/lib/activity-groups.mjs";
 import { orderRows, renderActivityRow } from "./MessageActivityList";
@@ -17,9 +18,12 @@ export function ActivityGroup({
   activities: Activity[];
   defaultOpen?: boolean;
 }) {
+  const [expanded, setExpanded] = useState<boolean | null>(null);
   const rows = activities.filter((activity) => activity.tool !== "scheduled_task");
   if (!rows.length) return null;
   const running = rows.some((row) => row.status === "running");
+  const live = rows.some((row) => ["running", "queued", "paused"].includes(row.status));
+  const open = expanded ?? (defaultOpen || live);
   const summary = summarizeActivityGroup(rows);
   const failed = groupFailed(rows);
   const lead = rows.find((row) => row.status === "running") ?? rows[0];
@@ -27,15 +31,15 @@ export function ActivityGroup({
     <details
       className="kova-step-group"
       data-running={running || undefined}
-      open={defaultOpen || undefined}
+      open={open}
+      aria-label="Response activity"
     >
       <summary
         onClick={(event) => {
           // Explicitly toggle the disclosure: WebKit can focus a flex summary
           // without performing its native activation after a scrolled click.
           event.preventDefault();
-          const group = event.currentTarget.parentElement;
-          if (group instanceof HTMLDetailsElement) group.open = !group.open;
+          setExpanded(!open);
         }}
       >
         <ResponseSourceIcon
@@ -45,10 +49,10 @@ export function ActivityGroup({
           fallback={groupGlyph(rows)}
         />
         <span className="kova-step-group-text">{summary}</span>
-        {failed && <span className="kova-step-group-flag">Needs attention</span>}
+        {failed && running && <span className="kova-step-group-flag">Needs attention</span>}
         <ChevronRight className="kova-step-group-chevron" aria-hidden="true" />
       </summary>
-      <ol className="kova-step-group-list" aria-label="Steps">
+      <ol className="kova-step-group-list" aria-label="Steps" aria-live={live ? "polite" : "off"}>
         {orderRows(rows).map(({ activity, nested, key }) =>
           renderActivityRow(
             activity,
