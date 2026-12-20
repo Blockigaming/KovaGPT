@@ -370,6 +370,12 @@ jobs:
       CONTROLS: ${{ needs.interactive.result }}
       BEHAVIOR: ${{ needs.page-behavior.result }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          sparse-checkout: docs/public-destination-review.md
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
@@ -385,27 +391,39 @@ jobs:
           const fs=require("node:fs");
           const routes=["/contact-support","/help","/status","/privacy","/terms","/refund","/legal","/","/about","/overview","/features","/pricing","/pricing#compare-plans","/download","/getting-started","/use-cases","/changelog","/resources/faq","/resources/supported-countries","/resources/supported-languages","/contact","/academy","/features/chat","/modes","/features/search","/gpts","/features/reasoning","/features/images","/features/files","/features/projects","/features/library","/features/memory","/features/personalization","/features/security","/features/mobile","/connections/github","/connections/google-drive","/connections/gmail","/connections/google-calendar","/connections/notion","/connections/linear","/connections/microsoft-teams","/connections/sharepoint","/connections/outlook","/connections/outlook-calendar","/connections/onedrive","/connections/slack","/connections/android-health-connect","/connections/apple-health","/connections/etoro"];
           const missing=[],manual=new Set(),review=new Set(),issues=[];
-          let actions=0,states=0;
+          const rows=fs.readFileSync("docs/public-destination-review.md","utf8").split(/\r?\n/).filter(line=>/^- \[[ xX]\]/.test(line));
+          const paths=[...new Set(rows.flatMap(line=>line.split("\x60").filter((s,i)=>i%2 && s.startsWith("/"))))];
+          for(const line of rows)if(!line.includes("\x60/"))manual.add(line);
+          if(paths.length<161)issues.push("Incomplete destination register");
+          let actions=0,states=0,destinations=0,disabled=0,handoffs=0;
           function read(path){
             try{return JSON.parse(fs.readFileSync(path,"utf8"))}catch{missing.push(path);return null}
           }
           for(const engine of ["chromium","firefox","webkit"])for(const width of [390,820,1440])for(let part=0;part<10;part++){
             const prefix="evidence/controls-"+engine+"-"+width+"-"+part+"/public-interactions/";
             const d=read(prefix+"destinations.json");
-            if(!d||d.sha!==process.env.SOURCE||!d.results.length||d.failures.length)issues.push(prefix);
+            const expected=new Set(["light","dark"].flatMap(t=>paths.filter((_,i)=>i%10===part).map(path=>t+":"+path)));
+            if(!d||d.sha!==process.env.SOURCE||d.browserName!==engine||d.width!==width||d.shard!==part||d.failures.length)issues.push(prefix);
+            for(const x of d?.results||[]){
+              if(!expected.delete(x.theme+":"+x.path)||(!x.manual&&(!(x.http>=200&&x.http<300)||!x.final)))issues.push(prefix+x.path);
+              if(!x.manual)destinations++;
+            }
+            for(const id of expected)missing.push(prefix+id);
             for(const x of d?.results||[])if(x.manual||x.redirectReview)manual.add(x.path+" -> "+(x.final||"manual"));
             for(let i=part;i<50;i+=10)for(const theme of ["light","dark"]){
               const file=prefix+(i+1)+"-"+theme+".json";
               const r=read(file);
               if(!r||!r.done||r.sha!==process.env.SOURCE||r.route!==routes[i]||r.theme!==theme||r.width!==width||r.browserName!==engine||!r.actions.length||r.issues.length||r.actions.some(a=>!a.completed)){issues.push(file)}
               if(!r)continue;
-              states++;actions+=r.actions.length;
+              states++;actions+=r.actions.length;disabled+=r.disabled.length;
+              handoffs+=r.actions.filter(a=>a.manual).length;
+              for(const a of r.actions)if(a.expected)manual.add(r.route+" -> "+a.expected+" -> "+a.destination);
               for(const a of r.actions)if(a.manual)manual.add(r.route+" -> "+a.destination);
               for(const b of r.blocked)review.add(r.route+" "+b);
             }
           }
-          fs.writeFileSync("interaction-summary.json",JSON.stringify({source:process.env.SOURCE,states,actions,issues,missing,manual:[...manual],blockedRequests:[...review]},null,2));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Page reports "+states+"/900. Recorded actions "+actions+". Incomplete or failing reports "+issues.length+". Handoffs and redirects for review "+manual.size+". Blocked request entries "+review.size+". See interaction-summary.json.\n");
+          fs.writeFileSync("interaction-summary.json",JSON.stringify({source:process.env.SOURCE,states,actions,disabled,handoffs,destinations,paths:paths.length,issues,missing,manual:[...manual],blockedRequests:[...review]},null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Page reports "+states+"/900. Recorded actions "+actions+" including "+handoffs+" handoffs. Disabled "+disabled+". Destination visits "+destinations+" across "+paths.length+" registered paths. Incomplete or failing reports "+issues.length+". Handoffs and redirects for review "+manual.size+". Blocked request entries "+review.size+". See interaction-summary.json.\n");
           if(process.env.CONTROLS!=="success"||process.env.BEHAVIOR!=="success"||missing.length||issues.length||states!==900)process.exit(1);
           NODE
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
