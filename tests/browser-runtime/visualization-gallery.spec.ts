@@ -8,7 +8,7 @@ import path from "node:path";
 // Real components, real application CSS, deterministic illustrative data. This
 // gallery certifies these fixtures only; it is not 340 domain-specific reviews.
 const root = process.cwd();
-const ids = [2, 22, 33, 39, 58, 117, 157, 159, 164, 206, 211, 249, 276];
+const ids = [2, 22, 33, 34, 39, 58, 117, 157, 159, 164, 206, 211, 249, 276];
 const artifacts = path.resolve(root, "test-results/visualization-gallery");
 const bundled = await build({
   stdin: {
@@ -280,4 +280,15 @@ test("native rotation, movement, scene zoom and unavailable imagery have real be
   await expect(page.locator("#chart-157").getByRole("alert")).toContainText(
     "Satellite imagery could not load",
   );
+});
+
+test("strip plot tooltip stays within a narrow phone after resize", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page, "dark", true);
+  const plot = page.locator("#chart-34");
+  await plot.locator(".recharts-scatter-symbol").first().hover();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect
+    .poll(() => plot.evaluate((e) => e.scrollWidth - e.clientWidth))
+    .toBeLessThanOrEqual(1);
 });
