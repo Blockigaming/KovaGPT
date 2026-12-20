@@ -1018,8 +1018,10 @@ export function ChatInput({
       if (result && typeof result.then === "function")
         void result.then(
           () => {
-            finishAnnouncement();
-            if (!streamingRef.current) submittingRef.current = false;
+            if (!streamingRef.current) {
+              finishAnnouncement();
+              submittingRef.current = false;
+            }
           },
           () => {
             submittingRef.current = false;
