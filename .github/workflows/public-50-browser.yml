@@ -51,7 +51,7 @@ jobs:
           CONFIG
           cat > tests/e2e/public-50.spec.ts <<'SPEC'
           import {test, expect, devices} from "@playwright/test";
-          import {readFileSync} from "node:fs";
+          import {readFileSync,writeFileSync} from "node:fs";
           import {waitForKovaHydration} from "./hydration";
           const source = readFileSync("tests/e2e/public-destination-review.spec.ts","utf8");
           const routes = ["batchOne","typographyRoutes"].flatMap(name =>
@@ -70,7 +70,9 @@ jobs:
           })[profile]!;
           const motion=process.env.MOTION==="reduced" ? "reduce" : "no-preference";
           for (const route of routes) for(const theme of ["light","dark"] as const) {
-            test(route+" "+theme, async ({browser,browserName})=>{
+            test(route+" "+theme, async ({browser,browserName},info)=>{
+              expect(browserName).toBe(process.env.ENGINE);
+              const receipt={title:info.title,status:"passed",sizes:[] as number[],forced:0,reflows:0};
               const touch = !profile.startsWith("desktop");
               const iphone = browserName==="webkit" && /^(phone|wide)/.test(profile);
               const context = await browser.newContext({
@@ -83,6 +85,9 @@ jobs:
               });
               try {
                 const page=await context.newPage();
+                expect(page.viewportSize()).toEqual({width,height});
+                expect(await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(motion==="reduce");
+                expect(await page.evaluate(()=>matchMedia("(prefers-color-scheme: dark)").matches)).toBe(theme==="dark");
                 const errors:string[]=[];
                 page.on("pageerror",error=>errors.push(error.message));
                 await page.addInitScript(t=>localStorage.setItem("kova-theme-mode",t),theme);
@@ -121,7 +126,9 @@ jobs:
                       expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
                       await check();
                       await page.emulateMedia({forcedColors:"none"});
+                      receipt.forced++;
                     }
+                    receipt.sizes.push(percent);
                   });
                 }
                 if(!touch){
@@ -131,21 +138,33 @@ jobs:
                       await page.setViewportSize({width:Math.floor(width/factor),height:Math.floor(height/factor)});
                       if(factor===2){await check();await scale.evaluate(el=>{el.textContent=""});}
                       await check();
+                      receipt.reflows++;
                     });
                   }
                 }
                 expect(errors).toEqual([]);
+                expect(info.errors).toHaveLength(0);
+                writeFileSync("case-receipts/"+info.testId+".json",JSON.stringify(receipt));
               } finally {await context.close();}
             });
           }
           SPEC
+          mkdir case-receipts
           PLAYWRIGHT_JSON_OUTPUT_NAME=public-results.json npx playwright test --config public-50.config.ts --reporter=list,json
           node -e 'const s=require("./public-results.json").stats; if(s.expected!==100 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node <<'NODE'
+          const fs=require("node:fs");
+          const cases=fs.readdirSync("case-receipts").map(n=>JSON.parse(fs.readFileSync("case-receipts/"+n,"utf8")));
+          fs.writeFileSync("coverage.json",JSON.stringify({sha:process.env.KOVA_BUILD_SHA,key:[process.env.ENGINE,process.env.PROFILE,process.env.MOTION].join("-"),cases}));
+          NODE
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
           name: results-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
-          path: public-results.json
+          path: |
+            public-results.json
+            coverage.json
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure()
@@ -153,3 +172,68 @@ jobs:
           name: public-50-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
           path: test-results
           retention-days: 7
+
+  complete-coverage:
+    needs: review
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+      RESULT: ${{ needs.review.result }}
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: results-*
+          path: reports
+      - name: Verify every matrix entry and reject incomplete results
+        run: |
+          test "$RESULT" = success
+          node <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const routes = ["/contact-support","/help","/status","/privacy","/terms","/refund","/legal","/","/about","/overview","/features","/pricing","/download","/getting-started","/use-cases","/changelog","/resources/faq","/resources/supported-countries","/resources/supported-languages","/contact","/academy","/features/chat","/modes","/features/search","/gpts","/features/reasoning","/features/images","/features/files","/features/projects","/features/library","/features/memory","/features/personalization","/features/security","/features/mobile","/connections/github","/connections/google-drive","/connections/gmail","/connections/google-calendar","/connections/notion","/connections/linear","/connections/microsoft-teams","/connections/sharepoint","/connections/outlook","/connections/outlook-calendar","/connections/onedrive","/connections/slack","/connections/android-health-connect","/connections/apple-health","/connections/etoro","/pricing#compare-plans"];
+          const titles = routes.flatMap(r=>["light","dark"].map(t=>r+" "+t)).sort();
+          const expected = [];
+          for(const engine of ["chromium","firefox","webkit"])
+            for(const profile of ["phone320","phone375","phone390","phone412","phone430","wide320","wide375","wide390","wide412","wide430","tablet768","tablet820","tablet1024","tablet1180","desktop1280","desktop1440","desktop1728","desktop1920"])
+              for(const motion of ["standard","reduced"]) expected.push([engine,profile,motion].join("-"));
+          assert.equal(new Set(expected).size,108);
+          assert.equal(new Set(titles).size,100);
+          function validate(names){
+            assert.deepEqual([...names].sort(),expected.map(k=>"results-"+k).sort());
+          }
+          function verify(report,key){
+            assert.equal(report.key,key);
+            assert.equal(report.sha,process.env.SOURCE);
+            assert.deepEqual(report.cases.map(c=>c.title).sort(),titles);
+            for(const c of report.cases){
+              assert.equal(c.status,"passed");
+              assert.deepEqual(c.sizes,[100,125,150,200]);
+              assert.equal(c.forced,key.startsWith("chromium-")?4:0);
+              assert.equal(c.reflows,key.includes("-desktop")?5:0);
+            }
+          }
+          const names=expected.map(k=>"results-"+k);
+          validate(names);
+          assert.throws(()=>validate(names.slice(1)));
+          assert.throws(()=>validate([...names.slice(1),names[1]]));
+          const sample={key:expected[0],sha:process.env.SOURCE,cases:titles.map(title=>({title,status:"passed",sizes:[100,125,150,200],forced:4,reflows:0}))};
+          verify(sample,sample.key);
+          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{forced:0},{reflows:1}]){
+            const bad=structuredClone(sample);
+            Object.assign(bad.cases[0],change);
+            assert.throws(()=>verify(bad,sample.key));
+          }
+          assert.throws(()=>verify({...sample,sha:"wrong"},sample.key));
+          assert.throws(()=>verify(sample,expected[1]));
+          if(process.env.SELF_TEST!=="1"){
+            validate(fs.readdirSync("reports"));
+            for(const key of expected) verify(JSON.parse(fs.readFileSync("reports/results-"+key+"/coverage.json","utf8")),key);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases and 43,200 text-size checks for "+process.env.SOURCE+"\n");
+          }
+          NODE
