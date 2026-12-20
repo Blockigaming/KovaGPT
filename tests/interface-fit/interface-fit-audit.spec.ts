@@ -239,12 +239,28 @@ if (scope === "public") {
     await page.route("**/api/chat/history**", (route) =>
       route.fulfill({ status: 401, json: { error: "Synthetic expired session" } }),
     );
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    // Firefox can show the recovery UI while Playwright is still waiting for
+    // its load notification. Check the document's own completed event instead.
+    // The migration notice can appear before the first history request. Start
+    // the visibility check only after the expired session has been delivered.
+    const [history] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/chat/history"),
+      page.goto("/", { waitUntil: "commit" }),
+    ]);
+    expect(history.status()).toBe(401);
+    await page.waitForFunction(() =>
+      performance
+        .getEntriesByType("navigation")
+        .some((entry) => (entry as PerformanceNavigationTiming).domContentLoadedEventEnd > 0),
+    );
     await waitForKovaHydration(page);
     const notice = page.getByLabel("Chat history synchronization", {
       exact: true,
     });
     await expect(notice).toBeVisible();
+    await expect(
+      notice.getByRole("button", { name: "Retry chat sync", exact: true }),
+    ).toBeVisible();
     // Measure recovery controls and their scroll reach in one rendered snapshot.
     await expect(async () => {
       const layout = await page.evaluate(() => {
