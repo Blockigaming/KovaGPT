@@ -125,17 +125,26 @@ async function wait(driver, predicate, arg) {
   } while (Date.now() < limit);
   throw Error("Condition timed out: " + predicate.toString() + " " + JSON.stringify(arg));
 }
+// This predicate is serialized into SafariDriver and Playwright. Hydration can
+// finish while the router is still displaying an accessible loading heading.
+export function renderedPageReady({ path, theme }, doc = document) {
+  const heading = doc.querySelector(path === "/" ? "main h1#public-home-title" : "main h1");
+  return Boolean(
+    doc.documentElement.dataset.kovaHydration === "ready" &&
+    doc.defaultView.getComputedStyle(doc.documentElement).colorScheme === theme &&
+    doc.fonts.status === "loaded" &&
+    heading?.getClientRects().length &&
+    !heading.closest(
+      '[aria-busy="true"],[inert],[data-kova-home-route-loading],[data-kova-loading-destination]',
+    ) &&
+    (path !== "/" || doc.querySelector("#public-sign-in-email")?.getClientRects().length),
+  );
+}
+
 export async function checkRoute(driver, route, theme) {
   const path = route.split("#")[0];
   await driver.go(origin + path);
-  await wait(
-    driver,
-    (t) =>
-      document.documentElement.dataset.kovaHydration === "ready" &&
-      getComputedStyle(document.documentElement).colorScheme === t &&
-      !!document.querySelector("main h1")?.getClientRects().length,
-    theme,
-  );
+  await wait(driver, renderedPageReady, { path, theme });
   if (route.includes("#compare-plans")) {
     await driver.click(panel + " > summary");
     await wait(
@@ -148,7 +157,9 @@ export async function checkRoute(driver, route, theme) {
     url: location.href,
     agent: navigator.userAgent,
     touch: navigator.maxTouchPoints,
-    heading: document.querySelector("main h1").innerText.trim(),
+    heading: document
+      .querySelector(location.pathname === "/" ? "main h1#public-home-title" : "main h1")
+      .innerText.trim(),
     error: !!document.querySelector("#not-found-title,#route-error-title"),
     width: innerWidth,
     height: innerHeight,
@@ -166,7 +177,16 @@ export async function checkRoute(driver, route, theme) {
     !state.error && state.heading && state.overflow <= 1 && state.width > 0 && state.height > 0,
     JSON.stringify(state),
   );
+  assert.doesNotMatch(state.heading, /^loading(?:\s|…|\.|$)/i);
+  assert.ok(
+    await driver.evaluate(renderedPageReady, { path, theme }),
+    "Page returned to a loading state",
+  );
   const pixels = await driver.screenshot();
+  assert.ok(
+    await driver.evaluate(renderedPageReady, { path, theme }),
+    "Page changed during capture",
+  );
   const { width, height } = await sharp(pixels).metadata();
   assert.ok(width >= state.width - 1 && height >= state.height - 1, "Incomplete native viewport");
   state.image = await inspectFrame(pixels, width, height);

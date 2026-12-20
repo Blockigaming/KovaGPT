@@ -1762,3 +1762,13 @@ html:not(.dark)
     margin-inline: auto;
   }
 }
+
+/* Keep primary actions legible when the OS replaces their filled backgrounds. */
+@media (forced-colors: active) {
+  .public-website[data-kova-account-entry]
+    :is(.public-home-launch > span, .public-primary, button.public-primary) {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+  }
+}

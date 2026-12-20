@@ -1380,3 +1380,31 @@ html:has([data-public-motion="none"]) {
     box-shadow: 0 8px 24px color-mix(in srgb, black 9%, transparent);
   }
 }
+
+/* In high contrast mode the browser replaces filled surfaces. Use system
+   colors for the labels as well, including labels inside nested spans. */
+@media (forced-colors: active) {
+  [data-public-shell] :is(button, summary, [role="button"], [role="tab"]) {
+    color: ButtonText !important;
+    border-color: ButtonText;
+  }
+
+  [data-public-shell] a[href] {
+    color: LinkText !important;
+  }
+
+  [data-public-shell]
+    :is(a[href], button, summary, [role="button"], [role="tab"])
+    :is(span, strong, small, b, p) {
+    color: inherit !important;
+  }
+
+  [data-public-shell] :is(button:disabled, [aria-disabled="true"]) {
+    color: GrayText !important;
+  }
+
+  [data-public-shell] :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}

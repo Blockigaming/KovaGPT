@@ -506,3 +506,61 @@ test("Native tests keep simulator identities distinct and never fall back to a p
   }
   assert.throws(() => safariTarget("Other", udid));
 });
+
+test("A hydrated loading heading cannot serve as public home screen evidence", async () => {
+  const { renderedPageReady } = await import("../../scripts/public-qa/native-browser.mjs");
+  const requested = { path: "/", theme: "light" };
+  const visible = { getClientRects: () => [{}], closest: () => null };
+  const elements = new Map([["main h1", visible]]);
+  const doc = {
+    documentElement: { dataset: { kovaHydration: "ready" } },
+    defaultView: { getComputedStyle: () => ({ colorScheme: "light" }) },
+    fonts: { status: "loaded" },
+    querySelector: (key) => elements.get(key),
+  };
+  assert.equal(renderedPageReady(requested, doc), false);
+  elements.set("main h1#public-home-title", visible);
+  assert.equal(renderedPageReady(requested, doc), false);
+  elements.set("#public-sign-in-email", visible);
+  assert.equal(renderedPageReady(requested, doc), true);
+  elements.set("main h1#public-home-title", { ...visible, closest: () => ({}) });
+  assert.equal(renderedPageReady(requested, doc), false);
+  assert.equal(renderedPageReady({ path: "/help", theme: "dark" }, doc), false);
+  doc.fonts.status = "loading";
+  assert.equal(renderedPageReady({ path: "/help", theme: "light" }, doc), false);
+});
+
+test("High-contrast mode keeps system text on actions and nested button labels", () => {
+  const home = read("src/components/public/public-website.css");
+  const shell = read("src/components/public/public-foundation.css");
+  for (const css of [home, shell]) assert.doesNotMatch(css, /forced-color-adjust:\s*none/);
+  const buttons = home.slice(home.lastIndexOf("@media (forced-colors: active)"));
+  assert.match(buttons, /\.public-home-launch > span/);
+  assert.match(buttons, /\.public-primary/);
+  assert.match(buttons, /background:\s*ButtonFace/);
+  assert.match(buttons, /color:\s*ButtonText/);
+  const states = shell.slice(shell.lastIndexOf("@media (forced-colors: active)"));
+  assert.match(states, /a\[href\]\s*\{\s*color:\s*LinkText/);
+  assert.match(states, /color:\s*ButtonText/);
+  assert.match(states, /color:\s*inherit/);
+  assert.match(states, /color:\s*GrayText/);
+});
+
+test("Document format names remain legible without their colored tiles", () => {
+  const css = read("src/components/public/files-showcase.css");
+  const labels = css.slice(css.lastIndexOf("@media (forced-colors: active)"));
+  assert.match(labels, /\.files-format-name\s*\{\s*color:\s*CanvasText/);
+  assert.match(labels, /background:\s*Canvas\s*!important/);
+  assert.doesNotMatch(labels, /forced-color-adjust:\s*none/);
+});
+
+test("The GitHub demo follows a light high-contrast canvas, including inline status text", () => {
+  const css = read("src/components/public/github-connection-showcase.css");
+  const code = css.slice(css.lastIndexOf("@media (forced-colors: active)"));
+  assert.match(code, /\.gh-window\s*\{\s*background:\s*Canvas/);
+  assert.match(
+    code,
+    /\.gh-window :is\(\.gh-row, \.gh-source, code, span\)\s*\{\s*color:\s*CanvasText !important/,
+  );
+  assert.doesNotMatch(code, /forced-color-adjust:\s*none/);
+});
