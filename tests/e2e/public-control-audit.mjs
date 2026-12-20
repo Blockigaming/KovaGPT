@@ -172,6 +172,8 @@ async function inventory(page) {
         key,
         chapter: e.matches('button[aria-controls="overview-product-gallery"]'),
         output: e.matches(".kova-response-output-content"),
+        supportTopic: e.id === "support-topic",
+        modelArticle: e.getAttribute("data-model-article"),
         directoryRow: e.matches(".kova-help-faq-toggle,.country-option"),
         index,
         kind,
@@ -183,9 +185,9 @@ async function inventory(page) {
         readOnly: e.readOnly,
         options:
           tag === "select"
-            ? Array.from(e.options, (o, i) =>
-                o.disabled || o.closest("optgroup:disabled") ? null : i,
-              ).filter((i) => i !== null)
+            ? Array.from(e.options)
+                .filter((o) => !o.disabled && !o.closest("optgroup:disabled"))
+                .map((o) => o.value)
             : null,
         keyboard: e.matches(".sr-only,[href='#main-content']"),
         tabIndex: e.tabIndex,
@@ -419,6 +421,63 @@ async function auditQuiz(page, data, save) {
   }
 }
 
+// The support picker keeps focus on its search input. The highlighted
+// option and the screen-reader "Selected" text change as the menu is used.
+// Exercise it as one widget instead of replaying transient portal ordinals.
+async function auditSupportTopics(page, trigger, method, record) {
+  const input = page.getByRole("combobox", { name: "Search support topics" });
+  const options = page.getByRole("listbox").getByRole("option");
+  const open = async () => {
+    if (method === "keyboard") await trigger.press("Enter");
+    else if (touch) await trigger.tap();
+    else await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(input).toBeFocused();
+    await expect(options).toHaveCount(11);
+  };
+  const closed = async () => {
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(input).toHaveCount(0);
+  };
+  await open();
+  const labels = await options.evaluateAll((items) =>
+    items.map((item) => item.querySelector("span:not(.sr-only)")?.innerText.trim()),
+  );
+  expect(labels.every(Boolean)).toBe(true);
+  expect(new Set(labels).size).toBe(labels.length);
+  await input.fill("project");
+  await expect(input).toHaveValue("project");
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText("Projects");
+  await input.fill("no-such-support-topic");
+  await expect(options).toHaveCount(0);
+  await expect(page.getByText("No options found.", { exact: true })).toBeVisible();
+  await input.fill("");
+  await expect(options).toHaveCount(labels.length);
+  await input.press("Escape");
+  await closed();
+  const checked = [];
+  for (const [index, label] of labels.entries()) {
+    await open();
+    const option = options.nth(index);
+    await expect(option).toContainText(label);
+    if (method === "keyboard") {
+      await input.fill(label);
+      await expect(options).toHaveCount(1);
+      await expect(options.first()).toHaveAttribute("aria-selected", "true");
+      await input.press("Enter");
+    } else if (touch) await option.tap();
+    else {
+      await option.hover();
+      await option.click();
+    }
+    await closed();
+    await expect(trigger).toHaveText(label);
+    checked.push(label);
+  }
+  if (record) record.topics = checked;
+}
+
 async function modelReader(page, hash, method) {
   const reader = page.locator(".models-reader");
   await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
@@ -537,6 +596,9 @@ for (const [i, route] of routes.entries()) {
         return list;
       };
       const reset = async () => {
+        // Reloading Academy after tabbing through its cards restores the rail
+        // at the end. Start independent replays with a fresh navigation.
+        if (path === "/academy" && page.url() !== "about:blank") await page.goto("about:blank");
         const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 30000 });
         expect(res?.ok()).toBe(true);
         await ready(page);
@@ -546,6 +608,7 @@ for (const [i, route] of routes.entries()) {
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
         if (path === "/academy") {
           await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
+          await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
         }
         if (path === "/status")
           await expect(page.locator(".kova-status-summary")).toHaveAttribute(
@@ -620,6 +683,10 @@ for (const [i, route] of routes.entries()) {
             await discover([...step.chain, { key: step.key, hoverOnly: true }]);
           }
         }
+        if (path === "/help" && row.supportTopic) {
+          await auditSupportTopics(page, page.locator("#support-topic"), step.method, record);
+          return "support-topics";
+        }
         if (row.output) {
           await el.focus();
           await expect(el).toBeFocused();
@@ -673,8 +740,10 @@ for (const [i, route] of routes.entries()) {
           return "fixture-file";
         }
         if (row.tag === "select") {
-          await el.selectOption({ index: step.value });
-          expect(await el.evaluate((e) => e.selectedIndex)).toBe(step.value);
+          // Guided Help prepends an out-of-filter selection and removes it
+          // when another issue is chosen. The option value survives reordering.
+          await el.selectOption({ value: step.value });
+          await expect(el).toHaveValue(step.value);
           return "selection";
         }
         if (row.type === "range") {
@@ -830,6 +899,11 @@ for (const [i, route] of routes.entries()) {
         const directoryCount = data.actions.length;
         const initial = await discover([]);
         expect(initial.length).toBeGreaterThan(0);
+        if (path === "/modes")
+          expect(
+            new Set(initial.filter((r) => r.modelArticle).map((r) => r.modelArticle)).size,
+          ).toBe(7);
+        if (path === "/help") expect(initial.filter((r) => r.supportTopic)).toHaveLength(1);
         const visited = new Set();
         for (let j = 0; j <= initial.length + 1; j++) {
           await page.keyboard.press("Tab");
@@ -946,7 +1020,9 @@ for (const [i, route] of routes.entries()) {
                 )
                   issue(step.key, "Unexpected destination " + final.href);
               }
-              if (path === "/modes" && target.hash && final.pathname === path) {
+              if (path === "/modes" && row.modelArticle) {
+                expect(final.pathname).toBe(path);
+                expect(target.hash).toBe("#" + row.modelArticle);
                 await modelReader(dest, target.hash, step.method);
               } else if (target.hash && final.pathname === target.pathname)
                 await expect
@@ -984,7 +1060,10 @@ for (const [i, route] of routes.entries()) {
                     "aria-checked",
                     String(row.kind === "radio" || row.state[3] !== "true"),
                   );
-                if (expanded !== null && record.kind !== "milestone-status") {
+                if (
+                  expanded !== null &&
+                  !["milestone-status", "support-topics"].includes(record.kind)
+                ) {
                   if (path === "/use-cases" && ["Show all", "Show less"].includes(row.label)) {
                     await expect(
                       page.getByRole("button", {
@@ -999,9 +1078,7 @@ for (const [i, route] of routes.entries()) {
                 }
                 if (pressed === "false")
                   await expect.poll(() => control.getAttribute("aria-pressed")).toBe("true");
-                if (row.kind === "option" && path === "/help") {
-                  await expect(page.locator("#support-topic")).toContainText(row.label);
-                } else if (selected === "false" && (await el.count()))
+                if (selected === "false" && (await el.count()))
                   await expect(el).toHaveAttribute("aria-selected", "true");
                 if (
                   path === "/features/library" &&
