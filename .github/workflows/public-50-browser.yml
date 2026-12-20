@@ -16,12 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        profile: [desktop, tablet, phone, landscape, zoom, contrast]
+        profile: [phone320, phone375, phone390, phone412, phone430, wide320, wide375, wide390, wide412, wide430, tablet768, tablet820, tablet1024, tablet1180, desktop1280, desktop1440, desktop1728, desktop1920]
+        motion: [standard, reduced]
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       ENGINE: ${{ matrix.browser }}
+      MOTION: ${{ matrix.motion }}
       PROFILE: ${{ matrix.profile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -61,20 +63,23 @@ jobs:
           expect(routes.length).toBe(50);
           const profile = process.env.PROFILE!;
           const [width,height] = ({
-            desktop:[1440,900],tablet:[820,1180],phone:[390,844],
-            landscape:[844,390],zoom:[720,450],contrast:[1280,800]
+            phone320:[320,700],phone375:[375,812],phone390:[390,844],phone412:[412,915],phone430:[430,932],
+            wide320:[700,320],wide375:[812,375],wide390:[844,390],wide412:[915,412],wide430:[932,430],
+            tablet768:[768,1024],tablet820:[820,1180],tablet1024:[1024,768],tablet1180:[1180,820],
+            desktop1280:[1280,800],desktop1440:[1440,900],desktop1728:[1728,1117],desktop1920:[1920,1080]
           })[profile]!;
+          const motion=process.env.MOTION==="reduced" ? "reduce" : "no-preference";
           for (const route of routes) for(const theme of ["light","dark"] as const) {
             test(route+" "+theme, async ({browser,browserName})=>{
-              const touch = ["phone","tablet","landscape"].includes(profile);
-              const iphone = browserName==="webkit" && ["phone","landscape"].includes(profile);
+              const touch = !profile.startsWith("desktop");
+              const iphone = browserName==="webkit" && /^(phone|wide)/.test(profile);
               const context = await browser.newContext({
                 ...(iphone ? devices["iPhone 13"] : {}),
                 baseURL:"http://127.0.0.1:4189", viewport:{width,height},
                 screen:{width,height}, colorScheme:theme, hasTouch:touch,
                 ...(browserName==="firefox" ? {} : {isMobile:touch}),
-                deviceScaleFactor:iphone ? 3 : profile==="zoom" ? 2 : 1,
-                reducedMotion:profile==="contrast" ? "reduce" : "no-preference"
+                deviceScaleFactor:iphone ? 3 : touch ? 2 : 1,
+                reducedMotion:motion
               });
               try {
                 const page=await context.newPage();
@@ -97,20 +102,36 @@ jobs:
                 }
                 const check=async()=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
                 await check();
-                if(profile==="zoom"){
-                  await page.addStyleTag({content:"html {font-size:200% !important}"});
-                  await check();
-                }
-                if(profile==="contrast"){
-                  await page.addScriptTag({path:process.env.RUNNER_TEMP+"/contrast/node_modules/axe-core/axe.min.js"});
-                  const result=await page.evaluate(async()=>{
-                    const audit=await (window as any).axe.run(document,{runOnly:["color-contrast"]});
-                    return audit.violations.flatMap((v:any)=>v.nodes.map((n:any)=>[n.target,n.failureSummary]));
-                  });
-                  expect.soft(result).toEqual([]);
-                  if(browserName==="chromium"){
-                    await page.emulateMedia({forcedColors:"active"});
+                await page.addScriptTag({path:process.env.RUNNER_TEMP+"/contrast/node_modules/axe-core/axe.min.js"});
+                const baseSize=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
+                const scale=await page.addStyleTag({content:""});
+                for(const percent of [100,125,150,200]){
+                  await test.step(profile+" "+motion+" text "+percent+"%",async()=>{
+                    await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},percent===100 ? 0 : baseSize*percent/100);
+                    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+                    expect.soft(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(baseSize*percent/100,1);
                     await check();
+                    const result=await page.evaluate(async()=>{
+                      const audit=await (window as any).axe.run(document,{runOnly:["color-contrast"]});
+                      return audit.violations.flatMap((v:any)=>v.nodes.map((n:any)=>[n.target,n.failureSummary]));
+                    });
+                    expect.soft(result).toEqual([]);
+                    if(browserName==="chromium"){
+                      await page.emulateMedia({forcedColors:"active"});
+                      expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
+                      await check();
+                      await page.emulateMedia({forcedColors:"none"});
+                    }
+                  });
+                }
+                if(!touch){
+                  for(const factor of [1.25,1.5,2,3,4]){
+                    await test.step("Reflow at "+factor+"x",async()=>{
+                      await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},factor===2 ? baseSize*2 : 0);
+                      await page.setViewportSize({width:Math.floor(width/factor),height:Math.floor(height/factor)});
+                      if(factor===2){await check();await scale.evaluate(el=>{el.textContent=""});}
+                      await check();
+                    });
                   }
                 }
                 expect(errors).toEqual([]);
@@ -118,10 +139,17 @@ jobs:
             });
           }
           SPEC
-          npx playwright test --config public-50.config.ts
+          PLAYWRIGHT_JSON_OUTPUT_NAME=public-results.json npx playwright test --config public-50.config.ts --reporter=list,json
+          node -e 'const s=require("./public-results.json").stats; if(s.expected!==100 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: results-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
+          path: public-results.json
+          retention-days: 7
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure()
         with:
-          name: public-50-${{ matrix.browser }}-${{ matrix.profile }}
+          name: public-50-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
           path: test-results
           retention-days: 7
