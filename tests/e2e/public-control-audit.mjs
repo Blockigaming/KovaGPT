@@ -134,6 +134,9 @@ async function inventory(page) {
       const label = (
         e.getAttribute("aria-label") ||
         e.getAttribute("title") ||
+        (e.type === "range"
+          ? e.labels?.[0]?.querySelector("span:not([aria-hidden])")?.innerText
+          : null) ||
         e.labels?.[0]?.innerText ||
         e.innerText ||
         e.getAttribute("placeholder") ||
@@ -167,6 +170,8 @@ async function inventory(page) {
       const key = base + ":" + nth;
       rows.push({
         key,
+        chapter: e.matches('button[aria-controls="overview-product-gallery"]'),
+        output: e.matches(".kova-response-output-content"),
         directoryRow: e.matches(".kova-help-faq-toggle,.country-option"),
         index,
         kind,
@@ -313,6 +318,107 @@ async function auditDirectory(page, path, data, save) {
     )
     .toBeLessThanOrEqual(1);
 }
+// Exercise the gallery in sequence. Replaying a click from a new document
+// loses the previous scroll position and can leave Previous disabled.
+async function auditGallery(page, data, save) {
+  const chapters = page.locator(".public-gallery-chapters button");
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const previous = page.getByRole("button", { name: "Previous", exact: true });
+  const cards = page.locator("#overview-product-gallery .public-product-card");
+  await expect(chapters).toHaveCount(4);
+  await expect(cards).toHaveCount(4);
+  await expect(previous).toBeDisabled();
+  for (const method of ["pointer", "keyboard"]) {
+    const choose = async (button, index) => {
+      const action = { key: await button.innerText(), method, kind: "gallery", chapter: index + 1 };
+      data.actions.push(action);
+      await button.focus();
+      await expect(button).toBeFocused();
+      if (method === "keyboard") await button.press("Enter");
+      else if (touch) await button.tap();
+      else {
+        await button.hover();
+        await button.click();
+      }
+      await expect(chapters.nth(index)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".public-gallery-counter")).toHaveText(index + 1 + " / 4");
+      await expect
+        .poll(() =>
+          cards.nth(index).evaluate((card) => {
+            const box = card.getBoundingClientRect(),
+              rail = card.closest("#overview-product-gallery").getBoundingClientRect();
+            return (
+              (Math.min(box.right, rail.right) - Math.max(box.left, rail.left)) /
+              Math.min(rail.width, box.width)
+            );
+          }),
+        )
+        .toBeGreaterThan(0.95);
+      action.completed = true;
+      save();
+    };
+    for (let n = 1; n < 4; n++) await choose(next, n);
+    await expect(next).toBeDisabled();
+    for (let n = 2; n >= 0; n--) await choose(previous, n);
+    await expect(previous).toBeDisabled();
+    for (const n of [0, 1, 2, 3, 0]) await choose(chapters.nth(n), n);
+  }
+}
+
+// The same Check answer button appears on both questions. Reach the score
+// and restart states for every answer pair, including both incorrect choices.
+async function auditQuiz(page, data, save) {
+  const quiz = page.locator('[data-overview-demo="research"]');
+  const disclosure = page.locator('[data-product="research"] .overview-demo-disclosure > summary');
+  const button = (name) => quiz.getByRole("button", { name, exact: true });
+  for (const method of ["pointer", "keyboard"]) {
+    const press = async (el, radio = false) => {
+      await el.focus();
+      await expect(el).toBeFocused();
+      if (method === "keyboard") await el.press(radio ? "Space" : "Enter");
+      else if (touch) await el.tap();
+      else {
+        await el.hover();
+        await el.click();
+      }
+    };
+    await press(disclosure);
+    await press(button("Try a quiz"));
+    const check = button("Check answer");
+    for (const first of ["Photosynthesis", "Wind dispersal", "Soil formation"]) {
+      for (const second of ["Verify the evidence", "Make the source shorter"]) {
+        const record = { kind: "quiz", key: [first, second].join(" / "), method };
+        data.actions.push(record);
+        let score = 0;
+        for (const [i, name] of [first, second].entries()) {
+          await expect(
+            quiz.getByText("Question " + (i + 1) + " of 2", { exact: true }),
+          ).toBeVisible();
+          await expect(check).toBeDisabled();
+          const answer = quiz.getByRole("radio", { name, exact: true });
+          await press(answer, true);
+          await expect(answer).toBeChecked();
+          await press(check);
+          const correct = name === (i === 0 ? "Photosynthesis" : "Verify the evidence");
+          if (correct) score++;
+          await expect(
+            quiz.getByRole("status").getByText(correct ? "Correct" : "Incorrect", { exact: true }),
+          ).toBeVisible();
+          await press(button(i === 0 ? "Next question" : "See score"));
+        }
+        await expect(quiz.getByRole("status")).toHaveText(score + " of 2 correct");
+        await press(button("Start over"));
+        await expect(check).toBeDisabled();
+        record.completed = true;
+        save();
+      }
+    }
+    await press(button("Inspect sources"));
+    await expect(quiz.locator(".overview-source-sample")).toBeVisible();
+    await press(disclosure);
+  }
+}
+
 async function modelReader(page, hash, method) {
   const reader = page.locator(".models-reader");
   await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
@@ -359,8 +465,7 @@ for (const [i, route] of routes.entries()) {
     test("Controls " + (i + 1) + " " + route + " " + theme, async ({ browser, browserName }) => {
       test.setTimeout(2400000);
       const ctx = await publicContext(browser, browserName, theme);
-      const page = await ctx.newPage();
-      page.setDefaultTimeout(4500);
+      let page;
       const blocked = new Set();
       ctx.on("requestfailed", (request) => {
         const url = new URL(request.url());
@@ -390,6 +495,7 @@ for (const [i, route] of routes.entries()) {
       const discover = async (chain) => {
         const list = await inventory(page);
         for (const row of list) {
+          if (path === "/overview" && row.chapter) continue;
           if (row.directoryRow && (path === "/help" || path === "/resources/supported-countries"))
             continue;
           if (row.disabled) {
@@ -414,9 +520,12 @@ for (const [i, route] of routes.entries()) {
                 "option",
               ].includes(row.kind) ||
               ["submit", "button", "checkbox", "radio"].includes(row.type));
-          const methods = keyAction
-            ? ["pointer", "keyboard"]
-            : [row.keyboard ? "keyboard" : "pointer"];
+          const methods =
+            row.type === "range"
+              ? ["keyboard"]
+              : keyAction
+                ? ["pointer", "keyboard"]
+                : [row.keyboard ? "keyboard" : "pointer"];
           for (const value of values)
             for (const method of methods) {
               const id = JSON.stringify([row.key, value, row.state, method]);
@@ -469,16 +578,36 @@ for (const [i, route] of routes.entries()) {
           await el.hover();
           return "hover";
         }
-        if (["/getting-started", "/use-cases"].includes(path) && row.label === "Try again")
-          await page.evaluate(() => {
+        const copyAgain =
+          (["/getting-started", "/use-cases"].includes(path) &&
+            ["Try again", "Copied"].includes(row.label)) ||
+          (path === "/overview" && ["Couldn’t copy. Retry", "Copied"].includes(row.label));
+        // The fallback content loses its tabIndex on success, shifting the
+        // ordinal of the button in the inventory. Keep its original node.
+        const copyButton = copyAgain ? await el.elementHandle() : null;
+        if (copyButton)
+          await page.evaluate((repeat) => {
+            // Simulate a grant after denial. On repeated success retain the
+            // browser implementation and observe the actual new write.
+            const original = navigator.clipboard.writeText.bind(navigator.clipboard);
+            delete document.documentElement.dataset.retryCopy;
             Object.defineProperty(navigator.clipboard, "writeText", {
               configurable: true,
               value: async (text) => {
+                if (repeat) await original(text);
                 document.documentElement.dataset.retryCopy = text;
               },
             });
-          });
+          }, row.label === "Copied");
         const href = row.href === null ? null : new URL(row.href, page.url());
+        if (path === "/overview" && ["Apply draft", "Discard changes"].includes(row.label)) {
+          // The timeline lives inside a horizontally scrollable card. Bring
+          // both scroll axes to rest before transferring focus from the editor.
+          await el.evaluate((e) =>
+            e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
+          );
+          await el.scrollIntoViewIfNeeded();
+        }
         if (record) {
           if (row.tabIndex >= 0) {
             await el.focus();
@@ -490,6 +619,40 @@ for (const [i, route] of routes.entries()) {
             record.hover = true;
             await discover([...step.chain, { key: step.key, hoverOnly: true }]);
           }
+        }
+        if (row.output) {
+          await el.focus();
+          await expect(el).toBeFocused();
+          await expect(el).not.toHaveAttribute("data-collapsed", "true");
+          return "focus-output";
+        }
+        if (path === "/overview" && row.kind === "combobox") {
+          const choose = async (target) =>
+            step.method === "keyboard"
+              ? target.press("Enter")
+              : touch
+                ? target.tap()
+                : target.click();
+          const trigger = page.getByRole("combobox", { name: row.label, exact: true });
+          const options = page.getByRole("listbox").getByRole("option");
+          for (const name of ["Planned", "In progress", "Done"]) {
+            await choose(trigger);
+            await expect(options).toHaveCount(3);
+            await choose(page.getByRole("option", { name, exact: true }));
+            await expect(trigger).toHaveAttribute("aria-expanded", "false");
+            await expect(trigger).toHaveText(name);
+          }
+          return "milestone-status";
+        }
+        if (row.type === "date") {
+          const date = await el.evaluate((e) => {
+            const value = e.valueAsNumber + (e.max ? -1 : 1) * 86400000;
+            return new Date(value).toISOString().slice(0, 10);
+          });
+          await el.fill(date);
+          await expect(el).toHaveValue(date);
+          expect(await el.evaluate((e) => e.validity.valid)).toBe(true);
+          return "date";
         }
         if (row.kind === "region") {
           await expect(el).toBeFocused();
@@ -515,7 +678,16 @@ for (const [i, route] of routes.entries()) {
           return "selection";
         }
         if (row.type === "range") {
+          const [min, max, now, unit] = await el.evaluate((e) => [
+            +e.min,
+            +e.max,
+            e.valueAsNumber,
+            +e.step || 1,
+          ]);
           await el.press(step.value);
+          await expect(el).toHaveValue(
+            String({ Home: min, End: max, ArrowLeft: Math.max(min, now - unit) }[step.value]),
+          );
           return "slider";
         }
         if (
@@ -587,6 +759,38 @@ for (const [i, route] of routes.entries()) {
           );
         else if (touch) await el.tap();
         else await el.click();
+        if (copyButton) {
+          const text = await copyButton.evaluate(
+            (e) =>
+              e.closest(".kova-response-output")?.querySelector(".kova-response-output-inner")
+                ?.textContent ??
+              document.querySelector("#ex-prompt,.gs-prompt-copy blockquote")?.textContent,
+          );
+          expect(text?.trim()).toBeTruthy();
+          await expect(page.locator("html")).toHaveAttribute("data-retry-copy", text);
+          if (path === "/overview")
+            await expect.poll(() => copyButton.getAttribute("aria-label")).toBe("Copied");
+          else
+            await expect(
+              page.getByText("Copied to clipboard", { exact: true }).first(),
+            ).toBeVisible();
+          return "repeat-copy";
+        }
+        if (path === "/overview" && row.label === "Select content") {
+          await expect
+            .poll(() =>
+              page.evaluate(() => {
+                const selected = window.getSelection()?.toString().trim();
+                return (
+                  !!selected &&
+                  document.activeElement.matches(".kova-response-output-content") &&
+                  selected === document.activeElement.innerText.trim()
+                );
+              }),
+            )
+            .toBe(true);
+          return "select-content";
+        }
         return href ? "link" : "control";
       };
       const replay = async (chain) => {
@@ -599,7 +803,14 @@ for (const [i, route] of routes.entries()) {
           );
         }
       };
-      page.on("pageerror", (err) => issue("page", err.message));
+      const freshPage = async () => {
+        const tab = await ctx.newPage();
+        tab.setDefaultTimeout(4500);
+        tab.on("pageerror", (err) => issue("page", err.message));
+        tab.on("crash", () => issue("page", "Browser renderer crashed"));
+        return tab;
+      };
+      page = await freshPage();
       try {
         await reset();
         await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
@@ -609,6 +820,11 @@ for (const [i, route] of routes.entries()) {
         await reset();
         if (path === "/help" || path === "/resources/supported-countries") {
           await auditDirectory(page, path, data, save);
+          await reset();
+        }
+        if (path === "/overview") {
+          await auditGallery(page, data, save);
+          await auditQuiz(page, data, save);
           await reset();
         }
         const directoryCount = data.actions.length;
@@ -629,7 +845,15 @@ for (const [i, route] of routes.entries()) {
         if (!visited.size) issue("keyboard", "No focusable controls reached by Tab");
         await reset();
         save();
+        // Bound accumulated history and retained documents. Each independent
+        // action still replays its full path, including Back and Forward.
+        let count = 0;
         for (const step of queue) {
+          if (count && count % 20 === 0) {
+            await page.close();
+            page = await freshPage();
+          }
+          count++;
           const record = {
             key: step.key,
             value: step.value,
@@ -665,8 +889,12 @@ for (const [i, route] of routes.entries()) {
             const login =
               (path === "/" && /^Get Kova (Plus|Pro)$/.test(row.label)) ||
               (path === "/features/reasoning" && row.label === "Send prompt to KovaGPT");
-            const retryCopy =
-              ["/getting-started", "/use-cases"].includes(path) && row.label === "Try again";
+            const simulationReset = path === "/overview" && row.label === "Reset";
+            if (simulationReset) {
+              const plot = page.locator('[data-overview-demo="simulation"]');
+              await plot.locator("input[type=range]").first().fill("3");
+              await expect(plot.locator("output")).toHaveText("y = 10");
+            }
             if (refresh) {
               const [response, kind] = await Promise.all([
                 page.waitForResponse((r) => new URL(r.url()).pathname === "/api/health"),
@@ -756,7 +984,7 @@ for (const [i, route] of routes.entries()) {
                     "aria-checked",
                     String(row.kind === "radio" || row.state[3] !== "true"),
                   );
-                if (expanded !== null) {
+                if (expanded !== null && record.kind !== "milestone-status") {
                   if (path === "/use-cases" && ["Show all", "Show less"].includes(row.label)) {
                     await expect(
                       page.getByRole("button", {
@@ -794,11 +1022,21 @@ for (const [i, route] of routes.entries()) {
                     .poll(() => field.evaluate((e) => e === document.activeElement))
                     .toBe(true);
                   record.validation = true;
-                } else if (retryCopy) {
-                  await expect(page.locator("html")).toHaveAttribute("data-retry-copy", /.+/);
-                  await expect(
-                    page.getByText("Copied to clipboard", { exact: true }).first(),
-                  ).toBeVisible();
+                } else if (
+                  path === "/overview" &&
+                  ["Apply draft", "Discard changes"].includes(row.label)
+                ) {
+                  const footer = el.locator("xpath=ancestor::footer[1]");
+                  await expect(footer.getByRole("status")).toHaveText(
+                    row.label === "Apply draft"
+                      ? "Draft applied in this tab."
+                      : "Unapplied changes discarded.",
+                  );
+                  await expect(el).toBeDisabled();
+                } else if (simulationReset) {
+                  await expect(page.locator('[data-overview-demo="simulation"] output')).toHaveText(
+                    "y = 7",
+                  );
                 } else if (moving) {
                   await expect
                     .poll(async () => Math.sign((await rail.evaluate((e) => e.scrollLeft)) - left))
