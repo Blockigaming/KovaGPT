@@ -7,7 +7,11 @@ if (channel && (!platform || browserName !== "chromium" || !["chrome", "msedge"]
   throw Error("Invalid native browser selection");
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: platform ? "**/public-platform-audit.mjs" : "**/public-control-audit.mjs",
+  testMatch: process.env.KOVA_NATIVE_ZOOM
+    ? "**/public-zoom-audit.mjs"
+    : platform
+      ? "**/public-platform-audit.mjs"
+      : "**/public-control-audit.mjs",
   retries: 0,
   forbidOnly: true,
   fullyParallel: true,

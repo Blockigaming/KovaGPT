@@ -71,6 +71,25 @@ export const profiles = {
   desktop1728: [1728, 1117],
   desktop1920: [1920, 1080],
 };
+export const nativeZoom = [
+  0.25,
+  1 / 3,
+  0.5,
+  2 / 3,
+  0.75,
+  0.8,
+  0.9,
+  1,
+  1.1,
+  1.25,
+  1.5,
+  1.75,
+  2,
+  2.5,
+  3,
+  4,
+  5,
+];
 export const textSizes = [100, 125, 150, 200];
 export const themes = ["light", "dark"];
 export const pointers = ["mouse", "touch"];

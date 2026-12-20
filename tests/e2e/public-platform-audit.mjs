@@ -1,4 +1,4 @@
-import { expect, test as base, devices } from "@playwright/test";
+import { expect, test, devices } from "@playwright/test";
 import { configuration, routes, themes } from "../../scripts/public-qa/matrix.mjs";
 import { restoreDisplay } from "../../scripts/public-qa/display.mjs";
 
@@ -8,21 +8,6 @@ const origin = "http://127.0.0.1:4189";
 if (!KOVA_PLATFORM || KOVA_PLATFORM !== process.platform)
   throw Error("Wrong platform for native tests");
 
-// These cases switch motion and color emulation between consecutive documents.
-// Give Firefox a fresh process per platform case to isolate its display state.
-const test = base.extend({
-  platformBrowser:
-    engine === "firefox"
-      ? async ({ playwright }, use) => {
-          const browser = await playwright.firefox.launch();
-          try {
-            await use(browser);
-          } finally {
-            await browser.close();
-          }
-        }
-      : async ({ browser }, use) => use(browser),
-});
 for (const [i, route] of routes.entries())
   for (const theme of themes)
     for (const motion of ["standard", "reduced"]) {
@@ -38,7 +23,7 @@ for (const [i, route] of routes.entries())
         theme,
         motion,
       ].join(" ");
-      test(title, async ({ platformBrowser: browser, browserName }) => {
+      test(title, async ({ browser, browserName }) => {
         test.setTimeout(180000);
         expect(browserName).toBe(config.browserName);
         expect(browser.browserType().name()).toBe(browserName);
@@ -102,11 +87,17 @@ for (const [i, route] of routes.entries())
             if (KOVA_CHANNEL === "chrome") expect(display.agent).toMatch(/Chrome\//);
             if (iphone) expect(display.agent).toContain("iPhone");
           };
-          const response = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60000 });
+          const response = await page.goto(path, {
+            waitUntil: "domcontentloaded",
+            timeout: 60000,
+          });
           expect(response?.ok()).toBe(true);
           await verify();
           if (path === "/contact-support") {
-            const reloaded = await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+            const reloaded = await page.reload({
+              waitUntil: "domcontentloaded",
+              timeout: 60000,
+            });
             expect(reloaded?.ok()).toBe(true);
             await verify();
             const box = page.getByRole("searchbox", { name: "Search support" });

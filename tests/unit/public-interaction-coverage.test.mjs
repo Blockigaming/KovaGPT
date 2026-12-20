@@ -12,6 +12,7 @@ import {
   targets,
   pinchGroups,
   textSizes,
+  nativeZoom,
   themes,
   pointers,
   methodsFor,
@@ -296,6 +297,12 @@ test("Firefox restores the selected viewport and media after each replacement do
   const { restoreDisplay } = await import("../../scripts/public-qa/display.mjs");
   const calls = [];
   const browserPage = {
+    evaluate: async (predicate) => {
+      assert.match(String(predicate), /document.readyState/);
+
+      calls.push("ready");
+      return "complete";
+    },
     setViewportSize: async (size) => calls.push(size),
     emulateMedia: async (media) => calls.push(media),
   };
@@ -303,11 +310,18 @@ test("Firefox restores the selected viewport and media after each replacement do
   for (const name of ["chromium", "webkit"])
     await restoreDisplay(browserPage, name, viewport, "dark", "reduce");
   assert.deepEqual(calls, []);
+  await assert.rejects(
+    () =>
+      restoreDisplay({ evaluate: async () => "loading" }, "firefox", viewport, "dark", "reduce"),
+    /still loading/,
+  );
   await restoreDisplay(browserPage, "firefox", viewport, "dark", "reduce");
   await restoreDisplay(browserPage, "firefox", viewport, "light", "no-preference");
   assert.deepEqual(calls, [
+    "ready",
     viewport,
     { colorScheme: "dark", reducedMotion: "reduce" },
+    "ready",
     viewport,
     { colorScheme: "light", reducedMotion: "no-preference" },
   ]);
@@ -319,4 +333,52 @@ test("Ready sign-in providers reach full contrast on their first enabled frame",
   assert.ok(rule);
   assert.doesNotMatch(rule, /transition\s*:[^;]*(?:opacity|\ball\b)/);
   assert.match(css, /button\[data-provider-state="available"\]:enabled\s*\{\s*opacity:\s*1;/);
+});
+
+test("Native Chromium zoom covers all desktop sizes, themes, motion and color settings", () => {
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const job = jobs["native-zoom"];
+  assert.ok(jobs["interaction-coverage"].needs.includes("native-zoom"));
+  assert.equal(job.strategy["fail-fast"], false);
+  assert.deepEqual(
+    job.strategy.matrix.profile,
+    Object.keys(profiles).filter((k) => k.startsWith("desktop")),
+  );
+  assert.deepEqual(job.strategy.matrix.theme, themes);
+  assert.deepEqual(job.strategy.matrix.mode, [
+    "chromium_standard",
+    "chromium_reduced",
+    "forced_standard",
+    "forced_reduced",
+  ]);
+  assert.deepEqual(
+    nativeZoom.map((n) => Math.round(100 * n)),
+    [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500],
+  );
+  assert.equal(
+    4 * themes.length * 4 * routes.length * nativeZoom.length * textSizes.length,
+    108800,
+  );
+  assert.ok(job.steps.some((step) => step.run?.includes("s.expected!==50")));
+});
+
+test("The shared browser preview rejects truncated transfers and stale files of equal size", async () => {
+  const { compareAsset } = await import("../../scripts/public-qa/assets.mjs");
+  const expected = Buffer.from("body {}");
+  const check = (text, length) =>
+    compareAsset(
+      "/assets/site.css",
+      new Response(text, { headers: { "content-length": String(length) } }),
+      expected,
+    );
+  await check(expected, expected.length);
+  await assert.rejects(check(expected, expected.length + 18), /advertised/);
+  await assert.rejects(check("body", expected.length), /differs/);
+  await assert.rejects(check("html {}", expected.length), /differs/);
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  assert.ok(
+    jobs["interaction-build"].steps.some((s) =>
+      s.run?.includes("node scripts/public-qa/assets.mjs"),
+    ),
+  );
 });

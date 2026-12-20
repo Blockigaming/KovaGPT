@@ -6,6 +6,7 @@ on:
       - ".github/workflows/public-50-interactions.yml"
       - "tests/e2e/public-control-audit.mjs"
       - "tests/e2e/public-platform-audit.mjs"
+      - "tests/e2e/public-zoom-audit.mjs"
       - "src/components/HelpSupportForm.tsx"
       - "src/components/public/**"
       - "src/components/auth/AuthDialog.tsx"
@@ -324,6 +325,14 @@ jobs:
           node --test tests/unit/public-interaction-coverage.test.mjs
           node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
+      - name: Verify every compiled browser asset against its served bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/azure/local-preview.mjs --duration-ms=600000 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          node scripts/public-qa/assets.mjs
       - name: Package the built preview and compiled fixture registry once
         run: |
           echo "$KOVA_BUILD_SHA" > preview.sha
@@ -495,6 +504,62 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+  native-zoom:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode: [chromium_standard, chromium_reduced, forced_standard, forced_reduced]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Check native Chromium zoom from 25 to 500 percent on every page
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=1 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   page-behavior:
     needs: interaction-build
     runs-on: ubuntu-24.04
@@ -566,6 +631,7 @@ jobs:
       - forced_reduced_pinch_a
       - forced_reduced_pinch_b
       - platform-review
+      - native-zoom
       - page-behavior
       - complete-coverage
     if: ${{ !cancelled() }}
