@@ -116,8 +116,8 @@ test("browser CI uses the Node preview without changing the production preset", 
   assert.match(verifyJob, /^    timeout-minutes: 95$/m);
   assert.match(publicJob, /^    timeout-minutes: 90$/m);
   assert.match(publicJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 45/);
-  assert.match(releaseE2eJob, /^    timeout-minutes: 105$/m);
-  assert.match(releaseE2eJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 60/);
+  assert.match(releaseE2eJob, /^    timeout-minutes: 135$/m);
+  assert.match(releaseE2eJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 90/);
   assert.match(releaseE2eJob, /shard: \[1, 2, 3, 4, 5, 6, 7, 8\]/);
   for (const job of [publicJob, browserJob, releaseE2eJob]) {
     assert.match(job, /run: npm run build\n        timeout-minutes: 10/);

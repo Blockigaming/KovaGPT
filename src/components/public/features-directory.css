@@ -316,21 +316,17 @@
 }
 @keyframes kova-feature-chapter-next {
   from {
-    opacity: 0.75;
     transform: translateX(16px);
   }
   to {
-    opacity: 1;
     transform: translateX(0);
   }
 }
 @keyframes kova-feature-chapter-prev {
   from {
-    opacity: 0.75;
     transform: translateX(-16px);
   }
   to {
-    opacity: 1;
     transform: translateX(0);
   }
 }
@@ -396,23 +392,20 @@
     clip-path: inset(0);
   }
 }
+/* Moving text retains its full contrast throughout the reveal. */
 @keyframes kova-features-copy-reveal {
   from {
-    opacity: 0.72;
     transform: translateY(36px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
 @keyframes kova-features-card-reveal {
   from {
-    opacity: 0.68;
     transform: translateY(24px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }

@@ -125,7 +125,8 @@ async function inventory(page) {
         hiddenInDetails ||
         !e.getClientRects().length ||
         style.visibility === "hidden" ||
-        e.closest("[inert]")
+        e.closest("[inert],[aria-hidden=true]") ||
+        e.matches("[data-radix-focus-guard]")
       )
         continue;
       const tag = e.localName;
@@ -166,6 +167,7 @@ async function inventory(page) {
       const key = base + ":" + nth;
       rows.push({
         key,
+        directoryRow: e.matches(".kova-help-faq-toggle,.country-option"),
         index,
         kind,
         label,
@@ -229,7 +231,7 @@ async function publicContext(browser, browserName, theme) {
     acceptDownloads: false,
   });
   await context.addInitScript((t) => {
-    localStorage.setItem("kova-theme-mode", t);
+    if (location.origin === "http://127.0.0.1:4189") localStorage.setItem("kova-theme-mode", t);
   }, theme);
   await context.route("**/*", async (r) => {
     const req = r.request(),
@@ -244,11 +246,118 @@ async function publicContext(browser, browserName, theme) {
   });
   return context;
 }
+// Exercise long directories in place. Replaying the entire page for every row
+// both loses pagination and spends most of the preview lifetime in navigation.
+async function auditDirectory(page, path, data, save) {
+  const help = path === "/help";
+  const rows = page.locator(help ? ".kova-help-faq-toggle" : ".country-option");
+  await expect(rows.first()).toBeVisible();
+  if (help) {
+    const more = page.getByRole("button", { name: "Show more answers", exact: true });
+    const total = Number(
+      (await page.locator(".kova-help-answers-header span").last().innerText()).replace(/\D/g, ""),
+    );
+    expect(total).toBeGreaterThan(0);
+    while ((await rows.count()) < total) {
+      const count = await rows.count();
+      if (touch) await more.tap();
+      else await more.click();
+      await expect.poll(() => rows.count()).toBeGreaterThan(count);
+      data.actions.push({
+        key: "Show more answers after " + count,
+        kind: "pagination",
+        completed: true,
+      });
+    }
+    await expect(rows).toHaveCount(total);
+    await expect(more).toBeHidden();
+  }
+  const labels = await rows.evaluateAll((nodes) => nodes.map((el) => el.innerText));
+  expect(new Set(labels).size).toBe(labels.length);
+  for (const method of ["pointer", "keyboard"]) {
+    for (const [index, key] of labels.entries()) {
+      const el = rows.nth(index);
+      const record = { key, method, kind: help ? "answer" : "country" };
+      data.actions.push(record);
+      await el.focus();
+      await expect(el).toBeFocused();
+      if (!touch && method === "pointer") await el.hover();
+      const press = () =>
+        method === "keyboard" ? el.press("Enter") : touch ? el.tap() : el.click();
+      await press();
+      if (help) {
+        const panel = page.locator('[id="' + (await el.getAttribute("aria-controls")) + '"]');
+        await expect(el).toHaveAttribute("aria-expanded", "true");
+        await expect(panel).toBeVisible();
+        await expect(panel).not.toHaveText("");
+        await press();
+        await expect(el).toHaveAttribute("aria-expanded", "false");
+        await expect(panel).toBeHidden();
+      } else {
+        const name = await el.locator("span").first().innerText();
+        await expect(el).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".countries-result h2")).toHaveText(name);
+        await expect(page.locator(".country-option[aria-pressed=true]")).toHaveCount(1);
+        await press();
+        await expect(el).toHaveAttribute("aria-pressed", "true");
+      }
+      record.completed = true;
+      if (index % 25 === 0) save();
+    }
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+}
+async function modelReader(page, hash, method) {
+  const reader = page.locator(".models-reader");
+  await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
+  await expect(reader.locator("h1")).toBeVisible();
+  const slider = reader.getByRole("slider", { name: "Response effort" });
+  for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
+    const button = reader
+      .locator(".models-effort-labels")
+      .getByRole("button", { name: label, exact: true });
+    if (method === "keyboard") await button.press("Enter");
+    else if (touch) await button.tap();
+    else await button.click();
+    await expect(slider).toHaveAttribute("aria-valuetext", label);
+    await expect(reader.locator(".models-config-content")).toHaveAttribute(
+      "data-configuration",
+      label,
+    );
+    await expect(reader.locator("[data-try-selection]")).toContainText(label);
+  }
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Ultra");
+  const more = reader.locator("[data-model-article]");
+  await expect(more).toHaveCount(6);
+  for (let n = 0; n < 6; n++) {
+    const other = more.nth(n);
+    const id = await other.getAttribute("data-model-article");
+    await expect(other).toHaveAttribute("href", "#" + id);
+    if (method === "keyboard") await other.press("Enter");
+    else if (touch) await other.tap();
+    else await other.click();
+    await expect(reader).toHaveAttribute("data-active-model", id);
+    await page.goBack();
+    await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
+  }
+  await reader.locator(".models-back").click();
+  await expect(page.locator(".models-card")).toHaveCount(7);
+}
+
 for (const [i, route] of routes.entries()) {
   if (i % 10 !== shard) continue;
   for (const theme of ["light", "dark"]) {
     test("Controls " + (i + 1) + " " + route + " " + theme, async ({ browser, browserName }) => {
-      test.setTimeout(1200000);
+      test.setTimeout(2400000);
       const ctx = await publicContext(browser, browserName, theme);
       const page = await ctx.newPage();
       page.setDefaultTimeout(4500);
@@ -281,6 +390,8 @@ for (const [i, route] of routes.entries()) {
       const discover = async (chain) => {
         const list = await inventory(page);
         for (const row of list) {
+          if (row.directoryRow && (path === "/help" || path === "/resources/supported-countries"))
+            continue;
           if (row.disabled) {
             if (!data.disabled.includes(row.key)) data.disabled.push(row.key);
             continue;
@@ -324,6 +435,14 @@ for (const [i, route] of routes.entries()) {
         if (path === "/")
           await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
         await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        if (path === "/academy") {
+          await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
+        }
+        if (path === "/status")
+          await expect(page.locator(".kova-status-summary")).toHaveAttribute(
+            "data-state",
+            /^(responding|unverified)$/,
+          );
         if (i === 12) {
           const panel = page.locator("details.pricing-detailed-comparison");
           await panel.locator("summary").click();
@@ -331,7 +450,16 @@ for (const [i, route] of routes.entries()) {
         }
       };
       const locate = async (key) => {
-        const row = (await inventory(page)).find((r) => r.key === key && !r.disabled);
+        let row;
+        await expect
+          .poll(
+            async () => {
+              row = (await inventory(page)).find((r) => r.key === key && !r.disabled);
+              return !!row;
+            },
+            { timeout: 3000, message: "Replay " + key },
+          )
+          .toBe(true);
         if (!row) throw Error("Control missing on replay " + key);
         return { row, el: page.locator(selector).nth(row.index) };
       };
@@ -341,6 +469,15 @@ for (const [i, route] of routes.entries()) {
           await el.hover();
           return "hover";
         }
+        if (["/getting-started", "/use-cases"].includes(path) && row.label === "Try again")
+          await page.evaluate(() => {
+            Object.defineProperty(navigator.clipboard, "writeText", {
+              configurable: true,
+              value: async (text) => {
+                document.documentElement.dataset.retryCopy = text;
+              },
+            });
+          });
         const href = row.href === null ? null : new URL(row.href, page.url());
         if (record) {
           if (row.tabIndex >= 0) {
@@ -353,6 +490,12 @@ for (const [i, route] of routes.entries()) {
             record.hover = true;
             await discover([...step.chain, { key: step.key, hoverOnly: true }]);
           }
+        }
+        if (row.kind === "region") {
+          await expect(el).toBeFocused();
+          await expect(el).toHaveAccessibleName(row.label);
+          await el.press("ArrowRight");
+          return "focus-region";
         }
         if (row.readOnly) {
           await expect(el).not.toBeEditable();
@@ -402,7 +545,11 @@ for (const [i, route] of routes.entries()) {
             protectedPath.test(href.pathname) ||
             (await el.evaluate((e) => e.hasAttribute("download"))))
         ) {
-          if (!["https:", "mailto:", "tel:", "http:"].includes(href.protocol))
+          const native =
+            path === "/download" &&
+            row.label === "Open installed native app" &&
+            row.href === "kovagpt://open";
+          if (!native && !["https:", "mailto:", "tel:", "http:"].includes(href.protocol))
             throw Error("Unsupported URL " + href.protocol);
           await el.evaluate((e) =>
             e.addEventListener(
@@ -460,6 +607,11 @@ for (const [i, route] of routes.entries()) {
         await expect.poll(() => new URL(page.url()).pathname).toBe(path);
 
         await reset();
+        if (path === "/help" || path === "/resources/supported-countries") {
+          await auditDirectory(page, path, data, save);
+          await reset();
+        }
+        const directoryCount = data.actions.length;
         const initial = await discover([]);
         expect(initial.length).toBeGreaterThan(0);
         const visited = new Set();
@@ -490,6 +642,9 @@ for (const [i, route] of routes.entries()) {
             await replay(step.chain);
             const { el, row } = await locate(step.key);
             expect(row.state).toEqual(step.state);
+            // A portal or expanded list can move a control's ordinal. Keep the original
+            // node for state checks so a new sibling cannot impersonate the toggle.
+            const control = await el.elementHandle();
             const before = await signature(page);
             const expanded = await el.getAttribute("aria-expanded");
             const pressed = await el.getAttribute("aria-pressed");
@@ -497,9 +652,48 @@ for (const [i, route] of routes.entries()) {
             const open =
               row.tag === "summary" ? await el.evaluate((e) => e.parentElement.open) : null;
             const action = { key: step.key, value: step.value, method: step.method };
-            record.kind = await activate(step, record);
+            const rail = page.locator(".academy-rail");
+            const moving =
+              path === "/academy" && ["Next articles", "Previous articles"].includes(row.label);
+            const left = moving ? await rail.evaluate((e) => e.scrollLeft) : null;
+            const invalid =
+              row.type === "submit" &&
+              (await el.evaluate(
+                (e) => !!e.form && !e.form.noValidate && !!e.form.querySelector(":invalid"),
+              ));
+            const refresh = path === "/status" && row.label === "Check again";
+            const login =
+              (path === "/" && /^Get Kova (Plus|Pro)$/.test(row.label)) ||
+              (path === "/features/reasoning" && row.label === "Send prompt to KovaGPT");
+            const retryCopy =
+              ["/getting-started", "/use-cases"].includes(path) && row.label === "Try again";
+            if (refresh) {
+              const [response, kind] = await Promise.all([
+                page.waitForResponse((r) => new URL(r.url()).pathname === "/api/health"),
+                activate(step, record),
+              ]);
+              expect(response.ok()).toBe(true);
+              await expect(page.locator(".kova-status-summary")).toHaveAttribute(
+                "data-state",
+                /^(responding|unverified)$/,
+              );
+              record.kind = kind;
+            } else record.kind = await activate(step, record);
             const dest = ctx.pages().find((p) => p !== page && !p.isClosed()) || page;
-            if (record.kind === "link") {
+            if (login) {
+              await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+              await ready(page);
+              const next = new URL(page.url()).searchParams.get("return_to");
+              if (path === "/") expect(next).toContain("plan=");
+              else expect(next).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+              record.destination = page.url();
+            } else if (path === "/" && row.href === "#public-sign-in-email") {
+              await expect(page.getByRole("textbox", { name: "Email address" })).toBeFocused();
+              record.destination = page.url();
+            } else if (path === "/academy" && row.href === "#academy-principles") {
+              await expect(page.locator("#academy-principles")).toBeInViewport();
+              record.destination = page.url();
+            } else if (record.kind === "link") {
               const target = new URL(row.href, origin + path);
               await expect
                 .poll(() => dest.url(), { timeout: 6000 })
@@ -514,13 +708,19 @@ for (const [i, route] of routes.entries()) {
               record.destination = final.href;
               if (final.href !== target.href) {
                 record.expected = target.href;
-                if (
+                if (target.pathname === "/settings/general") {
+                  expect(final.pathname + final.search).toBe("/?settings=general");
+                  await expect(dest.locator("[data-kova-account-entry]")).toBeVisible();
+                  await expect(dest.locator('[data-settings-open="true"]')).toHaveCount(0);
+                } else if (
                   !["/auth", "/login"].includes(final.pathname) ||
                   !Array.from(final.searchParams.values()).some((v) => v.includes(target.pathname))
                 )
                   issue(step.key, "Unexpected destination " + final.href);
               }
-              if (target.hash && final.pathname === target.pathname)
+              if (path === "/modes" && target.hash && final.pathname === path) {
+                await modelReader(dest, target.hash, step.method);
+              } else if (target.hash && final.pathname === target.pathname)
                 await expect
                   .poll(() =>
                     dest.evaluate(
@@ -556,11 +756,24 @@ for (const [i, route] of routes.entries()) {
                     "aria-checked",
                     String(row.kind === "radio" || row.state[3] !== "true"),
                   );
-                if (expanded !== null && (await el.count()))
-                  await expect(el).toHaveAttribute("aria-expanded", String(expanded !== "true"));
-                if (pressed === "false" && (await el.count()))
-                  await expect(el).toHaveAttribute("aria-pressed", "true");
-                if (selected === "false" && (await el.count()))
+                if (expanded !== null) {
+                  if (path === "/use-cases" && ["Show all", "Show less"].includes(row.label)) {
+                    await expect(
+                      page.getByRole("button", {
+                        name: expanded === "true" ? "Show all" : "Show less",
+                        exact: true,
+                      }),
+                    ).toHaveAttribute("aria-expanded", String(expanded !== "true"));
+                  } else
+                    await expect
+                      .poll(() => control.getAttribute("aria-expanded"))
+                      .toBe(String(expanded !== "true"));
+                }
+                if (pressed === "false")
+                  await expect.poll(() => control.getAttribute("aria-pressed")).toBe("true");
+                if (row.kind === "option" && path === "/help") {
+                  await expect(page.locator("#support-topic")).toContainText(row.label);
+                } else if (selected === "false" && (await el.count()))
                   await expect(el).toHaveAttribute("aria-selected", "true");
                 if (
                   path === "/features/library" &&
@@ -570,7 +783,28 @@ for (const [i, route] of routes.entries()) {
                     new RegExp("is-" + row.label.split(" ")[0].toLowerCase()),
                   );
                 }
-                if (
+                if (invalid) {
+                  const field = await control.evaluateHandle((e) =>
+                    e.form.querySelector(":invalid"),
+                  );
+                  expect(
+                    await field.evaluate((e) => !e.validity.valid && !!e.validationMessage),
+                  ).toBe(true);
+                  await expect
+                    .poll(() => field.evaluate((e) => e === document.activeElement))
+                    .toBe(true);
+                  record.validation = true;
+                } else if (retryCopy) {
+                  await expect(page.locator("html")).toHaveAttribute("data-retry-copy", /.+/);
+                  await expect(
+                    page.getByText("Copied to clipboard", { exact: true }).first(),
+                  ).toBeVisible();
+                } else if (moving) {
+                  await expect
+                    .poll(async () => Math.sign((await rail.evaluate((e) => e.scrollLeft)) - left))
+                    .toBe(row.label === "Next articles" ? 1 : -1);
+                } else if (
+                  !refresh &&
                   record.kind === "control" &&
                   row.type !== "radio" &&
                   row.kind !== "radio" &&
@@ -609,7 +843,7 @@ for (const [i, route] of routes.entries()) {
           }
         }
         data.done =
-          data.actions.length === keys.size &&
+          data.actions.length === keys.size + directoryCount &&
           keys.size > 0 &&
           data.actions.every((r) => r.completed);
         expect(data.issues).toEqual([]);

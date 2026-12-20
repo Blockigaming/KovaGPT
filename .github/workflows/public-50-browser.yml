@@ -141,7 +141,9 @@ jobs:
                   await test.step(profile+" "+motion+" text "+percent+"%",async()=>{
                     await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},percent===100 ? 0 : baseSize*percent/100);
                     await page.evaluate(()=>document.fonts.ready.then(()=>true));
-                    expect.soft(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(baseSize*percent/100,1);
+                    // Wait for the applied size before checking overflow or contrast.
+                    await expect.poll(()=>page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(baseSize*percent/100,1);
+                    await page.evaluate(()=>document.fonts.ready.then(()=>true));
                     await check();
                     const result=await page.evaluate(async()=>{
                       const audit=await (window as any).axe.run(document,{runOnly:["color-contrast"]});
@@ -266,7 +268,7 @@ jobs:
           NODE
   interactive:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     strategy:
@@ -302,6 +304,7 @@ jobs:
           import base from "./playwright.public-design.config";
           export default {
             ...base, testMatch:"**/public-control-audit.mjs", fullyParallel:true, workers:2,
+            webServer:{...base.webServer,command:"node scripts/azure/local-preview.mjs --duration-ms=5400000"},
             use:{...base.use,browserName:process.env.ENGINE,trace:"off",screenshot:"only-on-failure"}
           };
           CONFIG

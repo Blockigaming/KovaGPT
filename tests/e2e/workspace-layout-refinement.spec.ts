@@ -6,6 +6,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`workspace page cascade preserves widths and responsive gutters in ${theme}`, async ({
     page,
   }, info) => {
+    // Four independent navigations, hydration checks and screenshots share this deadline.
+    test.setTimeout(120_000);
     await coreFixture(page, theme);
     const width = page.viewportSize()!.width;
     // Projects fills the available workspace. The other directories retain their
