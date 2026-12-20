@@ -136,7 +136,7 @@ jobs:
                 await check();
                 await page.addScriptTag({path:process.env.RUNNER_TEMP+"/contrast/node_modules/axe-core/axe.min.js"});
                 const baseSize=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
-                const scale=await page.addStyleTag({content:""});
+                const scale=await page.addStyleTag({content:"/* public text scaling */"});
                 for(const percent of [100,125,150,200]){
                   await test.step(profile+" "+motion+" text "+percent+"%",async()=>{
                     await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},percent===100 ? 0 : baseSize*percent/100);
