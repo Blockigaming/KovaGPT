@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 60000,
   expect: { timeout: 10000 },
   webServer: {
-    command: "npm run preview -- --host 127.0.0.1 --port 4189",
+    command: "node scripts/azure/local-preview.mjs --duration-ms=1800000",
     url: "http://127.0.0.1:4189",
     timeout: 120000,
   },
