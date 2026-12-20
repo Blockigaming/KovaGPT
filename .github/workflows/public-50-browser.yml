@@ -5,6 +5,8 @@ on:
       - ".github/workflows/public-50-browser.yml"
       - ".github/workflows/public-50-interactions.yml"
       - "tests/e2e/public-control-audit.mjs"
+      - "src/components/HelpSupportForm.tsx"
+      - "src/routes/contact-support.*"
       - "scripts/public-qa/**"
       - "tests/unit/public-interaction-coverage.test.mjs"
       - "playwright.public-controls.config.mjs"
@@ -20,6 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   review:
+    needs: interaction-build
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     container:
@@ -67,7 +70,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
       - name: Run all 50 routes in both themes
         shell: bash
         run: |
@@ -192,7 +203,7 @@ jobs:
           fs.writeFileSync("coverage.json",JSON.stringify({sha:process.env.KOVA_BUILD_SHA,key:[process.env.ENGINE,process.env.PROFILE,process.env.MOTION].join("-"),cases}));
           NODE
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: results-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
           path: |
@@ -209,7 +220,7 @@ jobs:
 
   complete-coverage:
     needs: review
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -365,6 +376,7 @@ jobs:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.targets }}
   page-behavior:
+    needs: interaction-build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container:
@@ -391,7 +403,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
       - name: Run the complete existing page-specific suite including delayed startup and signed-in fixtures
         shell: bash
         run: |
@@ -399,7 +419,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME=behavior.json npx playwright test --config "playwright.public-$SUITE.config.ts" --fully-parallel --workers=2 --shard="$PART/12" --reporter=list,json
           node -e 'const s=require("./behavior.json").stats; if(!s.expected || s.skipped || s.flaky || s.unexpected) process.exit(1)'
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: behavior-${{ matrix.suite }}-${{ matrix.part }}
           path: |

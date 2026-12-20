@@ -28,7 +28,9 @@ const titles = [
   ),
   ...themes.flatMap((t) =>
     tiers.flatMap((tier) =>
-      ["direct", "resume"].map((m) => "Account fixture " + t + " " + tier + " " + m),
+      ["direct", "resume"].flatMap((m) =>
+        ["pointer", "keyboard"].map((method) => ["Account fixture", t, tier, m, method].join(" ")),
+      ),
     ),
   ),
 ];

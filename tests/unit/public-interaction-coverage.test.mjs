@@ -171,17 +171,17 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
     sha,
     config,
     cases,
-    tests: 117,
+    tests: 129,
     destinations: results.length,
     visits: results.filter((x) => !x.manual).length,
   };
   verifyReceipt(good, sha, config);
   for (const patch of [
-    { tests: 116 },
+    { tests: 128 },
     { visits: 0 },
     { sha: "wrong" },
     { cases: [cases[1], ...cases.slice(1)] },
   ])
     assert.throws(() => verifyReceipt({ ...good, ...patch }, sha, config));
-  assert.throws(() => verifyPlaywright({ stats: { expected: 117, skipped: 1 } }));
+  assert.throws(() => verifyPlaywright({ stats: { expected: 129, skipped: 1 } }));
 });

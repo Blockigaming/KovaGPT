@@ -44,7 +44,12 @@ const { paths: destinationList, unlinked } = register(
 if (!sha) throw Error("Missing audit revision");
 
 async function verifyEnvironment(page, theme) {
-  await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+  // Forced colors override the computed color-scheme to "light dark".
+  // Check the app's own selection independently of the browser override.
+  await expect
+    .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+    .toBe(theme === "dark");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", forced ? "light dark" : theme);
   await expect(page.locator("html")).toHaveCSS("font-size", (16 * text) / 100 + "px");
   expect(page.viewportSize()).toEqual({ width, height });
   const actual = await page.evaluate(() => ({
@@ -1493,67 +1498,66 @@ for (const theme of themes)
 // paths below use separate browser storage. No model or billing service runs.
 for (const theme of themes)
   for (const tier of tiers)
-    for (const resume of [false, true]) {
-      test(
-        "Account fixture " + [theme, tier, resume ? "resume" : "direct"].join(" "),
-        async ({ browser, browserName }) => {
-          const context = await publicContext(browser, browserName, theme);
-          try {
-            const page = await context.newPage();
-            const requests = [];
-            const signIn = async () => {
-              await installAuthenticatedFixture(page, { tier, preserveStorageOnReload: true });
-              await page.addInitScript(
-                (value) => localStorage.setItem("kova-theme-mode", value),
-                theme,
-              );
-            };
-            if (!resume) await signIn();
-            await page.route("**/api/chat", async (route) => {
-              requests.push(route.request().postDataJSON());
-              await route.fulfill({
-                status: 200,
-                contentType: "text/event-stream",
-                body: 'data: {"choices":[{"delta":{"content":"Thinking launch fixture response"}}]}\n\ndata: [DONE]\n\n',
+    for (const resume of [false, true])
+      for (const method of ["pointer", "keyboard"]) {
+        test(
+          "Account fixture " + [theme, tier, resume ? "resume" : "direct", method].join(" "),
+          async ({ browser, browserName }) => {
+            const context = await publicContext(browser, browserName, theme);
+            try {
+              const page = await context.newPage();
+              const requests = [];
+              const signIn = async () => {
+                await installAuthenticatedFixture(page, { tier, preserveStorageOnReload: true });
+                await page.addInitScript(
+                  (value) => localStorage.setItem("kova-theme-mode", value),
+                  theme,
+                );
+              };
+              if (!resume) await signIn();
+              await page.route("**/api/chat", async (route) => {
+                requests.push(route.request().postDataJSON());
+                await route.fulfill({
+                  status: 200,
+                  contentType: "text/event-stream",
+                  body: 'data: {"choices":[{"delta":{"content":"Thinking launch fixture response"}}]}\n\ndata: [DONE]\n\n',
+                });
               });
-            });
-            await page.route("**/api/title", (route) =>
-              route.fulfill({ json: { title: "Thinking launch" } }),
-            );
-            await page.goto("/features/reasoning");
-            await ready(page);
-            await verifyEnvironment(page, theme);
-            const prompt = "Compare two ways to plan this project.";
-            await page.locator(".public-thinking .public-try-composer textarea").fill(prompt);
-            await choose(
-              page.getByRole("button", { name: "Send prompt to KovaGPT" }),
-              resume ? "keyboard" : "pointer",
-            );
-            if (resume) {
-              await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
-              expect(requests).toHaveLength(0);
-              const path = new URL(page.url()).searchParams.get("return_to");
-              expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
-              await signIn();
-              await page.goto(path);
+              await page.route("**/api/title", (route) =>
+                route.fulfill({ json: { title: "Thinking launch" } }),
+              );
+              await page.goto("/features/reasoning");
+              await ready(page);
+              await verifyEnvironment(page, theme);
+              const prompt = "Compare two ways to plan this project.";
+              await page.locator(".public-thinking .public-try-composer textarea").fill(prompt);
+              await choose(page.getByRole("button", { name: "Send prompt to KovaGPT" }), method);
+              if (resume) {
+                await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+                expect(requests).toHaveLength(0);
+                const path = new URL(page.url()).searchParams.get("return_to");
+                expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+                await signIn();
+                await page.goto(path);
+              }
+              await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
+              expect(requests[0].mode).toBe("thinking");
+              if (tier === "free") expect(requests[0].hostedModel).toBe("kova-argon-4.6");
+              expect(JSON.stringify(requests[0])).toContain(prompt);
+              await expect(
+                page.getByText("Thinking launch fixture response", { exact: true }),
+              ).toBeVisible();
+              await page.reload();
+              await ready(page);
+              expect(requests).toHaveLength(1);
+              expect(
+                await page.evaluate(() =>
+                  sessionStorage.getItem("kova-public-thinking-auth:v2:guest"),
+                ),
+              ).toBe(null);
+            } finally {
+              await context.close();
             }
-            await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
-            expect(requests[0].mode).toBe("thinking");
-            expect(JSON.stringify(requests[0])).toContain(prompt);
-            await expect(
-              page.getByText("Thinking launch fixture response", { exact: true }),
-            ).toBeVisible();
-            await page.reload();
-            await ready(page);
-            expect(requests).toHaveLength(1);
-            expect(
-              await page.evaluate(() =>
-                sessionStorage.getItem("kova-public-thinking-auth:v2:guest"),
-              ),
-            ).toBe(null);
-          } finally {
-            await context.close();
-          }
-        },
-      );
-    }
+          },
+        );
+      }
