@@ -40,7 +40,7 @@ export const CHART_TYPES = [
   "range",
 ] as const;
 /** Extended families, each with its own data shape; they render in ChatChartExtra. */
-export const EXTRA_CHART_TYPES = [
+const EXTRA_RENDERERS = [
   "grouped-bar",
   "diverging-bar",
   "dot",
@@ -90,7 +90,7 @@ export const EXTRA_CHART_TYPES = [
   "combo",
   ...SPECIALTY_CHART_TYPES,
 ] as const;
-export type ExtraChartType = (typeof EXTRA_CHART_TYPES)[number];
+export type ExtraChartType = (typeof EXTRA_RENDERERS)[number];
 export const CATALOG_CHART_TYPES = [
   "scene",
   "unit",
@@ -118,12 +118,16 @@ export const CATALOG_CHART_TYPES = [
   "movement-map",
   "volume-rendering",
 ] as const;
+// List each chart name once, but keep alternate renderers for unnumbered specialty data.
+export const EXTRA_CHART_TYPES = EXTRA_RENDERERS.filter(
+  (type) => !(CATALOG_CHART_TYPES as readonly string[]).includes(type),
+);
 export type CatalogChartType = (typeof CATALOG_CHART_TYPES)[number];
 export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType | CatalogChartType;
 export const isCatalogChartType = (type: string): type is CatalogChartType =>
   (CATALOG_CHART_TYPES as readonly string[]).includes(type);
 export const isExtraChartType = (type: string): type is ExtraChartType =>
-  (EXTRA_CHART_TYPES as readonly string[]).includes(type);
+  (EXTRA_RENDERERS as readonly string[]).includes(type);
 
 const num = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
@@ -429,7 +433,9 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       (CHART_TYPES as readonly string[]).includes(String(object.type)) ||
       isExtraChartType(String(object.type)) ||
       isCatalogChartType(String(object.type));
-    const entry = getVisualization(named ?? (knownType ? undefined : object.type));
+    const entry = getVisualization(
+      named ?? (knownType || chartVariant(object.type) ? undefined : object.type),
+    );
     if (named !== undefined && !entry) return null;
     if (entry) {
       if (entry.status === "requires-specialized-runtime") return null;

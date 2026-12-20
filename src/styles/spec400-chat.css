@@ -2223,7 +2223,9 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   }
 }
 @media (min-width: 1024px) {
-  .kova-startup-sidebar,
+  .kova-startup-sidebar {
+    display: flex;
+  }
   .kova-startup-shell .kova-startup-tray {
     display: flex;
   }
