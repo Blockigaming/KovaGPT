@@ -899,12 +899,33 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     const log: string[] = [];
     (window as unknown as { __kovaLayoutLog: string[] }).__kovaLayoutLog = log;
     const wide = matchMedia("(width >= 64rem)");
+    // When the page grows past the window, name the boxes that reach lowest,
+    // since a scroll bar that appears can narrow the page under the layout.
+    const lowest = () =>
+      [...document.querySelectorAll("body *")]
+        .filter((node) => {
+          if (/^(fixed|sticky)$/.test(getComputedStyle(node).position)) return false;
+          // A box inside a scrolling or clipping parent does not lengthen the page.
+          for (let up = node.parentElement; up && up !== document.body; up = up.parentElement)
+            if (getComputedStyle(up).overflowY !== "visible") return false;
+          return true;
+        })
+        .map((node) => ({ node, bottom: node.getBoundingClientRect().bottom }))
+        .filter(({ bottom }) => bottom > innerHeight + 1)
+        .sort((a, b) => b.bottom - a.bottom)
+        .slice(0, 3)
+        .map(
+          ({ node, bottom }) =>
+            `${node.tagName.toLowerCase()}.${[...node.classList].slice(0, 3).join(".")}@${Math.round(bottom)}`,
+        )
+        .join(" ");
     const note = (why: string) => {
       // The page's root element does not exist yet when this first runs.
       const root = document.documentElement;
+      const tall = root && root.scrollHeight > innerHeight ? ` reaching ${lowest()}` : "";
       if (log.length < 20)
         log.push(
-          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} page ${root?.clientWidth ?? 0}x${root?.scrollHeight ?? 0} wide ${wide.matches ? "on" : "off"}`,
+          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} page ${root?.clientWidth ?? 0}x${root?.scrollHeight ?? 0} wide ${wide.matches ? "on" : "off"}${tall}`,
         );
     };
     note("start");
@@ -1309,6 +1330,9 @@ async function tabThrough(page: Page) {
         // Firefox keeps the last control as activeElement after Tab moves focus
         // out to the browser, but the document no longer has focus.
         if (!node || node === document.body || (watchFocus && !document.hasFocus())) return null;
+        // Radix puts an invisible focus guard at each end of the page while a
+        // menu or dialog is open. It is not a control, so it is not a stop.
+        if (node.hasAttribute("data-radix-focus-guard")) return "guard" as const;
         const shown = () => {
           const box = node.getBoundingClientRect();
           return (
@@ -1411,6 +1435,7 @@ async function tabThrough(page: Page) {
       },
       { watchFocus: start.hasFocus, inDialog: start.inDialog },
     );
+    if (focus === "guard") continue;
     if (!focus) {
       if (step > 0) break; // Focus left the page: one full pass is done.
       continue;
