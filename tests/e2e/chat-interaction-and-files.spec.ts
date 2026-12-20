@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { png } from "../helpers/image-fixture.mjs";
 import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
@@ -9,11 +10,14 @@ const widget = (id: string, title: string, mode: string, options: object) =>
   fence("kova-interactive", { version: 1, type: "widget", id, title, mode, ...options });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`inline tools and generated files work in ${theme} mode`, async ({ page }, info) => {
-    test.skip(!["desktop-1440x900", "phone-390x844"].includes(info.project.name));
-    const desktop = info.project.name.startsWith("desktop");
-    const imageSrc =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nP8AAAAASUVORK5CYII=";
+  test(`inline tools and generated files work in ${theme} mode`, async ({
+    page,
+    browserName,
+    hasTouch,
+  }) => {
+    const viewport = page.viewportSize()!;
+    const desktop = viewport.width >= 1024;
+    const imageSrc = `data:image/png;base64,${png(8, 8, false, () => [30, 64, 175]).toString("base64")}`;
     const images = [
       { src: imageSrc, alt: "First sample" },
       { src: imageSrc, alt: "Second sample" },
@@ -138,6 +142,15 @@ for (const theme of ["light", "dark"] as const) {
         0,
       );
       await input.fill("Create a practice qu");
+      // At 390px high there is no room for a complete suggestion row.
+      // Verify the draft survives resizing and suggestions return when space allows.
+      if (viewport.height === 390) {
+        const list = page.locator(".kova-home-autocomplete");
+        await expect(list).toHaveAttribute("aria-hidden", "true");
+        await expect(list.getByRole("button")).toHaveCount(0);
+        await page.setViewportSize({ ...viewport, height: 900 });
+        await expect(input).toHaveValue("Create a practice qu");
+      }
       const suggestions = page.getByRole("list", { name: "Prompt suggestions" });
       const suggestion = suggestions.getByRole("button", { name: "Create a practice quiz" });
       await expect(suggestion).toBeVisible();
@@ -145,13 +158,18 @@ for (const theme of ["light", "dark"] as const) {
       await suggestion.click();
       await expect(input).toHaveValue("Create a practice quiz");
       await expect(input).toBeFocused();
+      if (viewport.height === 390) await page.setViewportSize(viewport);
     }
+    // Automatic file previews depend on space left after the sidebar opens.
+    const workspace = page.locator(".spec400-chat-workspace");
+    const autoPreview = await workspace.evaluate((element) => element.clientWidth >= 1000);
+    if (viewport.width >= 1440) expect(autoPreview).toBe(true);
     await input.fill("Create a tax estimator in Elixir");
     await page.getByRole("button", { name: "Send message", exact: true }).click();
     const pane = page.locator("#result-pane");
     const file = page.getByRole("button", { name: /Open tax-estimator-in-elixir\.exs in preview/ });
     await expect(file).toBeVisible();
-    if (desktop) {
+    if (autoPreview) {
       await expect(pane).toBeVisible();
       await expect
         .poll(async () => {
@@ -161,6 +179,14 @@ for (const theme of ["light", "dark"] as const) {
         .toBeLessThanOrEqual(1);
       await expect(page.getByRole("button", { name: "Share chat" })).toBeHidden();
     } else {
+      // Let the streamed widgets above the file finish laying out before the
+      // single click, especially when the landscape viewport is only 390px tall.
+      await expect(page.getByText("KovaGPT response complete", { exact: true })).toBeAttached();
+      await expect(
+        page.getByRole("img", { name: "Interactive 3-D plot: volume-3d" }),
+      ).toBeVisible();
+      await file.scrollIntoViewIfNeeded();
+      await expect(file).toBeInViewport();
       await file.click();
     }
     await expect(pane.getByText('IO.puts("Hello from Elixir")')).toBeVisible();
@@ -202,7 +228,7 @@ for (const theme of ["light", "dark"] as const) {
     const bounds = (await plot.boundingBox())!;
     const x = Math.round(bounds.x + bounds.width * 0.42);
     const y = Math.round(bounds.y + bounds.height * 0.5);
-    if (desktop) {
+    if (!hasTouch || browserName !== "chromium") {
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.mouse.move(x + 64, y + 20, { steps: 4 });
@@ -237,10 +263,16 @@ for (const theme of ["light", "dark"] as const) {
     await quiz.getByRole("button", { name: "Check answer" }).click();
     await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
     const deferred = page.getByRole("region", { name: "Deferred feedback" });
+    // The quiz uses native lazy loading. Small viewports must reach the image
+    // before the browser can report its decoding error.
+    await deferred.scrollIntoViewIfNeeded();
     await expect(deferred.getByText("Broken sample · Image unavailable")).toBeVisible();
     await deferred.getByRole("spinbutton").fill("7");
     await deferred.getByRole("button", { name: "Next question", exact: true }).click();
-    await expect(deferred.getByRole("img", { name: "Second sample" })).toBeVisible();
+    const nextImage = deferred.getByRole("img", { name: "Second sample" });
+    await expect(nextImage).toBeVisible();
+    await nextImage.scrollIntoViewIfNeeded();
+    await expect(nextImage).toHaveJSProperty("naturalWidth", 8);
     await deferred.getByRole("button", { name: "Previous question", exact: true }).click();
     await expect(deferred.getByText("The sum is seven.")).toBeHidden();
     await deferred.getByRole("button", { name: "Back to current question" }).click();
@@ -271,7 +303,13 @@ for (const theme of ["light", "dark"] as const) {
     await expect(box.locator("pre code")).toBeVisible();
     const { width, height } = (await copy.boundingBox())!;
     expect(width).toBe(height);
-    if (!desktop) expect(width).toBeGreaterThanOrEqual(44);
-    await expect(page.getByText("Original", { exact: true })).toBeHidden();
+    if (hasTouch || !desktop) expect(width).toBeGreaterThanOrEqual(44);
+    // Each collapsed chart contains an "Original" palette option. All visible
+    // matches still indicate a stray label, even when there are several.
+    const original = page.getByText("Original", { exact: true });
+    await expect(original.filter({ visible: true })).toHaveCount(0);
+    await expect(
+      page.locator('[aria-label^="Chat branch: Original."], img[alt="Original"]'),
+    ).toHaveCount(0);
   });
 }
