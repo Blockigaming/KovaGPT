@@ -143,7 +143,11 @@ export const SURFACES: Surface[] = [
         .filter({ visible: true });
       if (!(await start.count())) await (await sidebarControl(page, "New chat")).click();
       await start.first().click();
-      await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+      // The button asks which context to use before the chat starts. The
+      // composer behind that dialog showed only while its code was loading.
+      await expect(
+        page.getByRole("dialog", { name: "Start a temporary chat", exact: true }),
+      ).toBeVisible();
     },
   },
   {
@@ -1310,7 +1314,7 @@ async function tabThrough(page: Page) {
           if (!box.width && !box.height) {
             let up: Element | null = node;
             while (up && getComputedStyle(up).display !== "none") up = up.parentElement;
-            hiddenBy = `, hidden by ${up ? `${up.tagName.toLowerCase()}.${[...up.classList].slice(0, 3).join(".")}` : "nothing"}, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, ${document.styleSheets.length} style sheets`;
+            hiddenBy = `, hidden by ${up ? `${up.tagName.toLowerCase()}.${[...up.classList].slice(0, 3).join(".")}` : "nothing"}, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, ${document.documentElement.clientWidth}px page, ${document.styleSheets.length} style sheets`;
           }
           return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}${hiddenBy}`;
         })();
@@ -1559,7 +1563,11 @@ for (const surface of SURFACES) {
                 const headings = [...document.querySelectorAll("h1")]
                   .map((heading) => (heading.textContent ?? "").trim())
                   .join(" / ");
-                return `${location.pathname}${location.search} with heading "${headings}"`;
+                // Which layout the page was in: the window, the width the page
+                // gets beside a scroll bar, and whether the wide layout applies.
+                const root = document.documentElement;
+                const layout = `${innerWidth}px window, ${root.clientWidth}px page, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, page ${root.scrollHeight > root.clientHeight ? "scrolls" : "does not scroll"}`;
+                return `${location.pathname}${location.search} with heading "${headings}" (${layout})`;
               })
               .catch(() => "a page that could not be read");
             const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
