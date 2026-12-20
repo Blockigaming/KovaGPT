@@ -15,9 +15,15 @@ for (const theme of ["dark", "light"] as const) {
       item_type: "image",
       source: "images",
     };
-    await page.route("**/api/library/items**", (route) =>
-      route.fulfill({ json: { items: [reviewItems[0], photo], cursor: null, hasMore: false } }),
-    );
+    const filters: string[] = [];
+    await page.route("**/api/library/items**", (route) => {
+      const { operation, filter } = route.request().postDataJSON();
+      if (operation !== "list") return route.fallback();
+      filters.push(filter);
+      return route.fulfill({
+        json: { items: [reviewItems[0], photo], cursor: null, hasMore: false },
+      });
+    });
     await page.goto("/images?old=bookmark#history");
     await waitForKovaHydration(page);
     await expect.poll(() => new URL(page.url()).pathname).toBe("/");
@@ -42,13 +48,16 @@ for (const theme of ["dark", "light"] as const) {
     await expect.poll(() => new URL(page.url()).pathname).toBe("/library");
     const note = page.getByRole("button", { name: "Actions for Release notes", exact: true }),
       pic = page.getByRole("button", { name: "Actions for Winter lake", exact: true });
+    await expect.poll(() => filters.at(-1)).toBe("all");
     await expect(note).toBeVisible();
     await expect(pic).toBeVisible();
     await page.keyboard.press("Control+Shift+i");
     await page.getByRole("button", { name: "Images", exact: true }).click();
+    await expect.poll(() => filters.at(-1)).toBe("images");
     await expect(pic).toBeVisible();
     await expect(note).toHaveCount(0);
     await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect.poll(() => filters.at(-1)).toBe("all");
     await expect(note).toBeVisible();
     await expect(pic).toBeVisible();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/library");

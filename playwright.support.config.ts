@@ -11,7 +11,13 @@ export default defineConfig({
     url: "http://127.0.0.1:4189",
     timeout: 120000,
   },
-  use: { baseURL: "http://127.0.0.1:4189", trace: "retain-on-failure" },
+  use: {
+    baseURL: "http://127.0.0.1:4189",
+    // The authenticated fixture routes API calls through Playwright. A worker
+    // claiming a WebKit tab mid-test can bypass those routes on navigation.
+    serviceWorkers: "block",
+    trace: "retain-on-failure",
+  },
   projects: (["chromium", "webkit", "firefox"] as const).flatMap((browserName) =>
     [320, 390, 430, 768, 820, 1024, 1440]
       .flatMap((width) =>
