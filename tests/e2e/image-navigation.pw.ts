@@ -42,9 +42,18 @@ for (const theme of ["dark", "light"] as const) {
     await waitForKovaHydration(page);
     await expect(page.locator('a[href="/images"]')).toHaveCount(0);
     await expect(page.getByText("New image", { exact: true })).toHaveCount(0);
-    const link = page.getByRole("link", { name: "Open Library", exact: true }).first();
+    // Chat history and project placeholders above the target resize independently
+    // after hydration. Check the loaded rows before scrolling to Recent images.
+    await expect(page.getByText("No recent chats yet.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No projects yet.", { exact: true })).toBeVisible();
+    await expect(page.getByText("No images yet.", { exact: true })).toBeVisible();
+    const link = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Recent images", exact: true }) })
+      .getByRole("link", { name: "Open Library", exact: true });
     await expect(link).toHaveAttribute("href", "/library");
-    await link.click();
+    if (test.info().project.use.hasTouch) await link.tap();
+    else await link.click();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/library");
     const note = page.getByRole("button", { name: "Actions for Release notes", exact: true }),
       pic = page.getByRole("button", { name: "Actions for Winter lake", exact: true });
