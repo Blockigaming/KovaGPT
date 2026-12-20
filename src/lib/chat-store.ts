@@ -75,6 +75,7 @@ export type Attachment =
   | {
       kind: "library_file";
       libraryItemId: string;
+      libraryContentGeneration?: string;
       name: string;
       fileType?: string | null;
       size?: number | null;
@@ -86,6 +87,9 @@ export function storedMessageAttachments(items: PendingAttachment[]): Attachment
       ? {
           kind: "library_file" as const,
           libraryItemId: a.libraryItemId || "",
+          ...(a.libraryContentGeneration && {
+            libraryContentGeneration: a.libraryContentGeneration,
+          }),
           name: a.name,
           fileType: a.fileType ?? null,
           size: a.size ?? null,
@@ -131,6 +135,7 @@ export function pendingMessageAttachments(items: Message["attachments"]): Pendin
             name: attachment.name,
             size: attachment.size ?? undefined,
             libraryItemId: attachment.libraryItemId,
+            libraryContentGeneration: attachment.libraryContentGeneration,
             fileType: attachment.fileType,
             sourceProject: attachment.sourceProject,
             status: COMPLETE,

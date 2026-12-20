@@ -169,3 +169,26 @@ test("a known client rejection releases only its own call; an uncertain server f
     reasoningTokens: 0,
   });
 });
+
+test("verified unused planning input can cover final envelopes inside the same total reservation", () => {
+  const b = budget({
+    planningMessages: [{ role: "system", content: "Planning instructions ".repeat(200) }],
+    tokenLimit: 6000,
+  });
+  const originalReservation = b.reservedTokens;
+  b.startPlanning();
+  const mandatory = [
+    ...finalMessages,
+    { role: "assistant", content: "Required tool envelope ".repeat(250) },
+  ];
+  assert.equal(b.boundFinalMessages(mandatory), null);
+  assert.equal(b.reportPlanning({ usage: {} }), true);
+  assert.equal(b.boundFinalMessages(mandatory), null, "Unknown usage cannot free a reservation");
+  assert.equal(b.reportPlanning({ usage: { prompt_tokens: 100, completion_tokens: 120 } }), true);
+  const bounded = b.boundFinalMessages(mandatory);
+  assert.ok(bounded);
+  assert.deepEqual(bounded, mandatory);
+  b.startFinal(bounded);
+  assert.equal(b.reservedTokens, originalReservation);
+  assert.ok(b.usage().inputTokens + b.usage().outputTokens <= originalReservation);
+});

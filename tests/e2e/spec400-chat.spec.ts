@@ -254,11 +254,9 @@ test("conversation composer keeps drafts and mobile Enter inserts a newline", as
   const attach = dock.getByRole("button", { name: "Attach", exact: true });
   await attach.click();
   const menu = page.getByRole("dialog", { name: "Attach files and tools" });
-  await menu.getByRole("button", { name: "Connect plugins", exact: true }).click();
-  const plugins = menu.getByRole("searchbox", { name: "Search plugins" });
-  await expect(plugins).toBeVisible();
-  await plugins.fill("GitHub");
-  await expect(plugins).toHaveValue("GitHub");
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("searchbox", { name: "Search plugins" })).toHaveCount(0);
+  await expect(input).toHaveValue("First line\n");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await attach.click();
@@ -462,13 +460,20 @@ for (const surface of ["empty", "conversation"] as const) {
               items[0].parentElement!.clientWidth >= first.width * 3 + 16 - 0.5
                 ? website.top === first.top && website.left > second.left
                 : website.top > first.top && website.left === first.left,
-            sameSize: [first, second, website].every(
-              (card) => Math.abs(card.width - first.width) < 0.5 && card.height === 53,
+            sameWidth: [first, second, website].every(
+              (card) => Math.abs(card.width - first.width) < 0.5,
             ),
+            readableFilePreviews:
+              first.height >= 144 && second.height >= 144 && website.height === 53,
           };
         }),
       )
-      .toEqual({ aligned: true, websiteFitsExpectedRow: true, sameSize: true });
+      .toEqual({
+        aligned: true,
+        websiteFitsExpectedRow: true,
+        sameWidth: true,
+        readableFilePreviews: true,
+      });
     await tray
       .getByRole("button", { name: "Remove Long filename for the second reference file.txt" })
       .click();
@@ -511,7 +516,7 @@ for (const surface of ["empty", "conversation"] as const) {
               ? website.top === photo.top && website.left > file.left
               : website.top ===
                   file.bottom + parseFloat(getComputedStyle(items[0]).marginBlockEnd) &&
-                website.left === file.left,
+                website.left === (file.bottom >= photo.bottom ? photo.left : file.left),
             sameWidth: file.width === website.width,
             bothFit,
           };
@@ -542,12 +547,15 @@ for (const surface of ["empty", "conversation"] as const) {
           const nextRow = rest[cardsBesidePhoto - 1];
           const rowGap = parseFloat(getComputedStyle(items[0]).marginBlockEnd);
           return {
-            stacked: nextRow.top === first.bottom + rowGap && nextRow.left === first.left,
-            photoBesideBothRows: nextRow.top < photo.bottom && nextRow.left >= photo.right + 8,
+            stacked: nextRow.top === first.bottom + rowGap,
+            flowsPastPhoto:
+              first.bottom >= photo.bottom
+                ? nextRow.left === photo.left
+                : nextRow.top < photo.bottom && nextRow.left >= photo.right + 8,
           };
         }),
       )
-      .toEqual({ stacked: true, photoBesideBothRows: true });
+      .toEqual({ stacked: true, flowsPastPhoto: true });
     await tray.getByRole("button", { name: "Remove Review notes.txt" }).click();
     await pasteAttachment("Second photo.png", "image/png", photo);
     await expect(

@@ -246,7 +246,10 @@ for (const { width, height, textSize } of typographyCases) {
       await expect(chart.getByRole("button")).toHaveCount(0);
       await expect(chart.getByRole("combobox")).toHaveCount(0);
       await expect(chart.getByRole("table")).toHaveCount(1);
-      await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(chart).toHaveCSS(
+        "background-color",
+        /^rgb\((243, 243, 243|48, 48, 48|33, 33, 33)\)$/,
+      );
       await expect(chart).toHaveCSS("border-top-width", "0px");
 
       const openImage = page.getByRole("button", { name: "View full size" });

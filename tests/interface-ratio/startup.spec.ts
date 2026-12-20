@@ -69,7 +69,9 @@ for (const theme of ["dark", "light"] as const) {
       checkOpeningLayout(await frame(pending), page.viewportSize()!, await appShell(page));
     } else {
       await expect(pending).toBeHidden();
-      await expect(page.locator("dialog[data-kova-entry-pending]")).toBeHidden();
+      await expect(
+        page.locator("dialog[data-kova-entry-pending][data-kova-auth-pending]"),
+      ).toBeVisible();
     }
   });
 
@@ -271,7 +273,6 @@ test("dark: recommendations and tools open from a clear phone chat", async ({ pa
   for (const [name, label] of [
     ["Choose project", "Choose project"],
     ["Files", "Choose files"],
-    ["Plugins", "Choose plugins"],
   ]) {
     const trigger = resources.getByRole("button", { name, exact: true });
     await trigger.click();

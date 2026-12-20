@@ -1152,3 +1152,8 @@ html[data-kova-density="compact"]
   flex: 0 0 auto;
   padding-inline: clamp(10px, 4vw, 18px);
 }
+.spec400-schedules .kova-task-filters .spec400-count {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
+}

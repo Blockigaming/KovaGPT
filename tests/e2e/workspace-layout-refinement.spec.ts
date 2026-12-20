@@ -42,7 +42,8 @@ for (const theme of ["light", "dark"] as const) {
     ]) {
       await page.goto(route.path);
       await waitForKovaHydration(page);
-      const surface = page.locator(route.selector);
+      // The account placeholder shares the page classes and can detach during measurement.
+      const surface = page.locator(`${route.selector}:not([data-kova-loading-destination] *)`);
       await expect(surface).toBeVisible();
       const geometry = await surface.evaluate((element) => {
         const style = getComputedStyle(element);

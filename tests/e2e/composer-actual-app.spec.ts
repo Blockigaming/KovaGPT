@@ -385,6 +385,10 @@ test("v11 shared controls preserve chat data and return focus", async ({ page },
   ).toBeEnabled();
   await projectDialog.getByRole("button", { name: "Move to project", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Chat moved", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open project chat" })).toHaveAttribute(
+    "href",
+    /\/projects\/[^/]+\/chat\/cccccccc-cccc-4ccc-8ccc-cccccccccccc$/,
+  );
   expect(copied).toHaveLength(1);
   expect(copied[0]).toContain("Draft a release checklist.");
   expect(copied[0]).not.toContain("Keep this unsent draft");
@@ -418,7 +422,11 @@ test("v11 shared controls preserve chat data and return focus", async ({ page },
   expect(retained.draft).toBe("Keep this unsent draft");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(input).toHaveValue("Keep this unsent draft");
-  await expect(page.getByText("Draft a release checklist.", { exact: true })).toBeVisible();
+  // Done dismisses the move receipt. The original no longer belongs in ordinary history.
+  await expect(page.getByRole("dialog", { name: "Chat moved" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Open chat Composer review chat", exact: true }),
+  ).toHaveCount(0);
 
   await page.goto("/");
   await waitForKovaHydration(page);

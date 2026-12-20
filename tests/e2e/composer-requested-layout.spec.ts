@@ -19,10 +19,7 @@ async function start(page: Parameters<typeof fixture>[0], empty = false) {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
 }
 
-async function openResource(
-  page: Parameters<typeof fixture>[0],
-  name: "Choose project" | "Files" | "Plugins",
-) {
+async function openResource(page: Parameters<typeof fixture>[0], name: "Choose project" | "Files") {
   const trigger = await composerResourceTrigger(page, name);
   const inAttachMenu = await trigger.evaluate(
     (element) => !!element.closest(".spec400-attach-menu"),
@@ -176,7 +173,7 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 
-test("requested: empty project, plugin and file pickers contain no sample records", async ({
+test("requested: project and file pickers contain no sample records or plugin picker", async ({
   page,
 }) => {
   await start(page, true);
@@ -201,11 +198,9 @@ test("requested: empty project, plugin and file pickers contain no sample record
   await expect(files.locator(".kova-composer-library button")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(files).toBeHidden();
-  await openResource(page, "Plugins");
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins).toContainText("No connected plugins.");
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(0);
-  await expect(plugins).not.toContainText("Recommended plugins");
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  const menu = await openComposerAddMenu(page);
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
 });
 
 test("opening Choose project uses the prefetched list", async ({ page }) => {
@@ -370,48 +365,30 @@ test("selected project stays removable through resource row and keyboard changes
   await expect(removeProject).toHaveCount(0);
 });
 
-test("requested: connected plugin rows come only from current account status", async ({ page }) => {
+test("requested: connection requests submit from ordinary text without choosing a plugin", async ({
+  page,
+}) => {
   await fixture(page, "dark", true);
-  await page.route("**/api/google/status", (route) =>
-    route.fulfill({
-      json: {
-        configured: true,
-        connected: true,
-        state: "connected",
-        has: { gmail: true, gmailWrite: false, drive: true, calendar: false, calendarWrite: false },
-      },
-    }),
-  );
-  await page.route("**/api/integrations/accounts", (route) =>
-    route.fulfill({
-      json: {
-        configuredProviders: [{ id: "notion" }],
-        accounts: [
-          {
-            id: "fixture-notion",
-            user_id: owner,
-            provider_id: "notion",
-            status: "connected",
-            granted_scopes: [],
-            token_expires_at: null,
-            deleted_at: null,
-          },
-        ],
-      },
-    }),
-  );
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/api/chat", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"The connected search request reached the planner."}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
   await page.goto("/");
   await waitForKovaHydration(page);
-  await openResource(page, "Plugins");
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(3);
-  for (const name of ["Gmail", "Google Drive", "Notion"])
-    await expect(plugins.locator(".kova-composer-plugin").filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected plugins" })).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  await input.fill("Find the release pull requests in GitHub.");
+  await page.getByTestId("send-button").click();
   await expect(
-    plugins.locator(".kova-composer-plugin").filter({ hasText: "Google Calendar" }),
-  ).toHaveCount(0);
-  await plugins.getByRole("button", { name: "Gmail", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Remove plugin Gmail" })).toBeVisible();
+    page.getByText("The connected search request reached the planner.", { exact: true }),
+  ).toBeVisible();
+  expect(sent?.connectorIds).toEqual([]);
+  expect(JSON.stringify(sent?.messages)).toContain("Find the release pull requests in GitHub.");
 });
 
 test("requested: drawing supports history, discard, PNG attachments and Excalidraw file exchange", async ({
@@ -497,7 +474,7 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
     buffer: scene,
   });
   await expect(
-    page.getByRole("button", { name: `Inspect ${sceneFile}.extracted.txt`, exact: true }),
+    page.getByRole("button", { name: `Inspect ${sceneFile}`, exact: true }),
   ).toBeVisible();
 });
 

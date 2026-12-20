@@ -488,3 +488,24 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
     }
   }
 });
+
+test("guest navigation does not post to authenticated server functions", async ({ page }) => {
+  const denied: string[] = [];
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (
+      path.startsWith("/_serverFn/") &&
+      response.request().method() === "POST" &&
+      response.status() === 401
+    )
+      denied.push(path);
+  });
+  for (const path of ["/", "/pricing", "/connections/etoro"]) {
+    await page.goto(path);
+    await waitForKovaHydration(page);
+    await expect(page.locator("main").first()).toBeVisible();
+    // Let the one-second operational event batch flush while the page is open.
+    await page.waitForTimeout(1500);
+  }
+  expect(denied).toEqual([]);
+});
