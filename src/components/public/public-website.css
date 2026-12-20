@@ -145,6 +145,7 @@
 }
 .public-auth-legal a {
   display: inline-block;
+  line-height: max(24px, 1.6em);
   max-inline-size: 100%;
 }
 .public-auth-legal a,
@@ -160,7 +161,8 @@
 .public-auth-switch {
   color: #a5a5a5;
   font-size: 12px;
-  margin: 12px 0 0;
+  /* Leave clearance for the switch button’s 13px negative block margin. */
+  margin: 18px 0 0;
 }
 /* The toggle sits inside a sentence. It stays a real 44px touch target, but
    negative block margins keep it from stretching the text line, so selecting
@@ -1023,9 +1025,6 @@
   .public-website .public-desktop-availability {
     font-size: clamp(11px, 3.3vw, 13px);
     text-align: center;
-  }
-  .public-website .public-auth-legal a {
-    display: inline;
   }
 }
 

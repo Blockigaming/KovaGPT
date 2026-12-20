@@ -28,7 +28,7 @@ jobs:
   review:
     needs: interaction-build
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 180
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     strategy:
@@ -91,14 +91,15 @@ jobs:
           cat > public-50.config.ts <<'CONFIG'
           import base from "./playwright.public-design.config";
           export default {
-            ...base, testMatch: "public-50.spec.ts", workers: 2,
+            ...base, testMatch: "public-50.spec.ts", workers: 2, timeout: 480000,
             use: {...base.use, browserName: process.env.ENGINE, screenshot: "only-on-failure"},
-            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=1800000"}
+            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=10800000"}
           };
           CONFIG
           cat > tests/e2e/public-50.spec.ts <<'SPEC'
           import {test, expect, devices} from "@playwright/test";
           import {readFileSync,writeFileSync} from "node:fs";
+          import {auditFrame} from "../../scripts/public-qa/render.mjs";
           import {restoreDisplay} from "../../scripts/public-qa/display.mjs";
           import {waitForKovaHydration} from "./hydration";
           const source = readFileSync("tests/e2e/public-destination-review.spec.ts","utf8");
@@ -120,7 +121,7 @@ jobs:
           for (const route of routes) for(const theme of ["light","dark"] as const) {
             test(route+" "+theme, async ({browser,browserName},info)=>{
               expect(browserName).toBe(process.env.ENGINE);
-              const receipt={title:info.title,status:"passed",sizes:[] as number[],forced:0,reflows:0};
+              const receipt={title:info.title,status:"passed",sizes:[] as number[],frames:[] as object[],forced:0,reflows:0};
               const touch = !profile.startsWith("desktop");
               const iphone = browserName==="webkit" && /^(phone|wide)/.test(profile);
               const context = await browser.newContext({
@@ -172,15 +173,16 @@ jobs:
                     await expect.poll(()=>page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(baseSize*percent/100,1);
                     await page.evaluate(()=>document.fonts.ready.then(()=>true));
                     await check();
-                    const result=await page.evaluate(async()=>{
-                      const audit=await (window as any).axe.run(document,{runOnly:["color-contrast"]});
-                      return audit.violations.flatMap((v:any)=>v.nodes.map((n:any)=>[n.target,n.failureSummary]));
-                    });
-                    expect.soft(result).toEqual([]);
+                    const {image,manual,checks,violations}=await auditFrame(page,width,height);
+                    expect.soft(violations).toEqual([]);
+                    receipt.frames.push({percent,image,manual,checks});
                     if(browserName==="chromium"){
                       await page.emulateMedia({forcedColors:"active"});
                       expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
                       await check();
+                      const forced=await auditFrame(page,width,height);
+                      expect.soft(forced.violations).toEqual([]);
+                      receipt.frames.push({percent,forced:true,image:forced.image,manual:forced.manual,checks:forced.checks});
                       await page.emulateMedia({forcedColors:"none"});
                       receipt.forced++;
                     }
@@ -194,6 +196,9 @@ jobs:
                       await page.setViewportSize({width:Math.floor(width/factor),height:Math.floor(height/factor)});
                       if(factor===2){await check();await scale.evaluate(el=>{el.textContent=""});}
                       await check();
+                      const reflow=await auditFrame(page,Math.floor(width/factor),Math.floor(height/factor));
+                      expect.soft(reflow.violations).toEqual([]);
+                      receipt.frames.push({factor,image:reflow.image,manual:reflow.manual,checks:reflow.checks});
                       receipt.reflows++;
                     });
                   }
@@ -263,6 +268,7 @@ jobs:
           function validate(names){
             assert.deepEqual([...names].sort(),expected.map(k=>"results-"+k).sort());
           }
+          let manualFrames=0;
           function verify(report,key){
             assert.equal(report.key,key);
             assert.equal(report.sha,process.env.SOURCE);
@@ -272,15 +278,25 @@ jobs:
               assert.deepEqual(c.sizes,[100,125,150,200]);
               assert.equal(c.forced,key.startsWith("chromium-")?4:0);
               assert.equal(c.reflows,key.includes("-desktop")?5:0);
+              const expectedFrames=c.sizes.flatMap(n=>c.forced?[n,"forced-"+n]:[n]);
+              if(c.reflows) expectedFrames.push(...[1.25,1.5,2,3,4].map(n=>"reflow-"+n));
+              assert.deepEqual(c.frames.map(x=>x.factor?"reflow-"+x.factor:x.forced?"forced-"+x.percent:x.percent),expectedFrames);
+              for(const frame of c.frames){
+                assert.match(frame.image.sha256,/^[a-f0-9]{64}$/);
+                assert.ok(frame.image.max-frame.image.min>=20 && frame.image.width>0 && frame.image.height>0);
+                assert.ok(frame.checks.length>0 && Array.isArray(frame.manual));
+                if(frame.manual.length) manualFrames++;
+              }
             }
           }
           const names=expected.map(k=>"results-"+k);
           validate(names);
           assert.throws(()=>validate(names.slice(1)));
           assert.throws(()=>validate([...names.slice(1),names[1]]));
-          const sample={key:expected[0],sha:process.env.SOURCE,cases:titles.map(title=>({title,status:"passed",sizes:[100,125,150,200],forced:4,reflows:0}))};
+          const frames=[100,125,150,200].flatMap(percent=>[false,true].map(forced=>({percent,forced,image:{sha256:"a".repeat(64),min:1,max:90,width:320,height:700},checks:["contrast"],manual:[]})));
+          const sample={key:expected[0],sha:process.env.SOURCE,cases:titles.map(title=>({title,status:"passed",sizes:[100,125,150,200],frames,forced:4,reflows:0}))};
           verify(sample,sample.key);
-          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{forced:0},{reflows:1}]){
+          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{frames:[]},{frames:frames.slice(1)},{forced:0},{reflows:1}]){
             const bad=structuredClone(sample);
             Object.assign(bad.cases[0],change);
             assert.throws(()=>verify(bad,sample.key));
@@ -288,9 +304,10 @@ jobs:
           assert.throws(()=>verify({...sample,sha:"wrong"},sample.key));
           assert.throws(()=>verify(sample,expected[1]));
           if(process.env.SELF_TEST!=="1"){
+            manualFrames=0;
             validate(fs.readdirSync("reports"));
             for(const key of expected) verify(JSON.parse(fs.readFileSync("reports/results-"+key+"/coverage.json","utf8")),key);
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases and 43,200 text-size checks for "+process.env.SOURCE+"\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases, 43,200 text-size checks and 64,800 viewport frames for "+process.env.SOURCE+". "+manualFrames+" frames have inconclusive accessibility checks. Review the manual targets in coverage.json before approval.\n");
           }
           NODE
   interaction-build:
@@ -445,6 +462,113 @@ jobs:
     with:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  native-browser:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          - { os: macos-15, device: Mac }
+          - { os: macos-15, device: iPhone }
+          - { os: macos-15, device: iPad }
+          - { os: ubuntu-24.04, device: Android }
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      NATIVE_TARGET: ${{ matrix.host.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Exercise built pages in Safari on macOS or iOS simulators and Chrome on the Android emulator
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: native-${{ matrix.host.device }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  screen-reader:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 210
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        host:
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: chrome }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: msedge }
+          - { os: windows-2025, reader: nvda, engine: firefox, channel: "" }
+          - { os: ubuntu-26.04, reader: orca, engine: firefox, channel: "" }
+        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_CHANNEL: ${{ matrix.host.channel }}
+      KOVA_READER: ${{ matrix.host.reader }}
+      ENGINE: ${{ matrix.host.engine }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install the pinned screen reader tools and matching reader
+        working-directory: scripts/public-qa/readers
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/@guidepup/setup/bin/guidepup setup --ci
+          node node_modules/@guidepup/setup/bin/guidepup install "$KOVA_READER"
+      - if: matrix.host.engine == 'firefox'
+        run: npx playwright install firefox
+      - name: Require screen reader speech on every page in both themes and motion modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          desktop=()
+          if [[ "$KOVA_READER" == orca ]]; then
+            desktop=(xvfb-run -a -s "-screen 0 2304x1536x24" dbus-run-session --)
+          fi
+          PLAYWRIGHT_JSON_OUTPUT_NAME=reader.json "${desktop[@]}" npx playwright test --config scripts/public-qa/readers/playwright.config.mjs --workers=1 --reporter=list,json
+          node -e 'const s=require("./reader.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: reader-${{ matrix.host.reader }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}
+          path: |
+            reader.json
+            scripts/public-qa/readers/test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   platform-review:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}
@@ -631,6 +755,8 @@ jobs:
       - forced_reduced_pinch_a
       - forced_reduced_pinch_b
       - platform-review
+      - screen-reader
+      - native-browser
       - native-zoom
       - page-behavior
       - complete-coverage

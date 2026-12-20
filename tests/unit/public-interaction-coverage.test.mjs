@@ -424,3 +424,85 @@ test("Require a genuine Firefox reload with an OK document and no retries", asyn
   await assert.rejects(reloadDocument(page, "firefox"), /response 503/);
   assert.equal(count, 3);
 });
+
+test("Reader jobs require all screens and actual speech from each supported hosted pairing", async () => {
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const readers = jobs["screen-reader"];
+  assert.ok(jobs["interaction-coverage"].needs.includes("screen-reader"));
+  assert.equal(readers.needs, "interaction-build");
+  assert.equal(readers.strategy["fail-fast"], false);
+  assert.match(
+    readers.strategy.matrix.profile,
+    /fromJSON\(needs.interaction-build.outputs.profiles\)/,
+  );
+  assert.deepEqual(
+    readers.strategy.matrix.host
+      .map((h) => [h.os, h.reader, h.channel || h.engine].join("/"))
+      .sort(),
+    [
+      "ubuntu-26.04/orca/firefox",
+      "windows-2025/nvda/chrome",
+      "windows-2025/nvda/firefox",
+      "windows-2025/nvda/msedge",
+    ],
+  );
+  assert.ok(
+    readers.steps.some((step) =>
+      step.run?.includes("s.expected!==200 || s.skipped || s.flaky || s.unexpected"),
+    ),
+  );
+  const { verifySpeech } = await import("../../scripts/public-qa/readers/speech.mjs");
+  verifySpeech(["heading level 1", "Question", "what's next"], "Question what’s next");
+  verifySpeech(["Search support edit"], "Search support");
+  for (const bad of [[], [""], ["heading"], ["Search contacts"], [null]])
+    assert.throws(() => verifySpeech(bad, "Search support"));
+  assert.throws(() => verifySpeech(["link"], ""));
+});
+
+test("Rendered evidence rejects incorrect dimensions, blank frames and missing checks", async () => {
+  const { inspectFrame } = await import("../../scripts/public-qa/render.mjs");
+  const { default: sharp } = await import("sharp");
+  const solid = sharp({ create: { width: 320, height: 700, channels: 3, background: "black" } });
+  const blank = await solid.clone().png().toBuffer();
+  await assert.rejects(inspectFrame(blank, 320, 700), /uniform/);
+  const bar = await sharp({ create: { width: 100, height: 38, channels: 3, background: "white" } })
+    .png()
+    .toBuffer();
+  const pixels = await solid
+    .composite([{ input: bar }])
+    .png()
+    .toBuffer();
+  await assert.rejects(inspectFrame(pixels, 375, 700));
+  await assert.rejects(inspectFrame(pixels, 320, 812));
+  const shot = await inspectFrame(pixels, 320, 700);
+  assert.equal(shot.sha256, createHash("sha256").update(pixels).digest("hex"));
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const audit = jobs.review.steps.find((s) => s.run?.includes("public-50.spec.ts")).run;
+  assert.match(audit, /frames.push\(\{percent,image,manual,checks\}\)/);
+  assert.match(audit, /forced=await auditFrame/);
+  assert.match(audit, /reflow=await auditFrame/);
+  const gate = jobs["complete-coverage"].steps.at(-1).run;
+  assert.ok(gate.includes("expectedFrames") && gate.includes("frames:[]"));
+});
+
+test("Native tests keep simulator identities distinct and never fall back to a physical device", async () => {
+  const { safariTarget } = await import("../../scripts/public-qa/native-browser.mjs");
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const native = jobs["native-browser"];
+  assert.ok(jobs["interaction-coverage"].needs.includes("native-browser"));
+  assert.equal(native.strategy["fail-fast"], false);
+  assert.deepEqual(
+    native.strategy.matrix.host.map((h) => h.device),
+    ["Mac", "iPhone", "iPad", "Android"],
+  );
+  assert.deepEqual(safariTarget("Mac"), { browserName: "safari", platformName: "mac" });
+  const udid = "11111111-2222-3333-4444-555555555555";
+  for (const target of ["iPad", "iPhone"]) {
+    const caps = safariTarget(target, udid);
+    assert.equal(caps["safari:useSimulator"], true);
+    assert.equal(caps["safari:deviceType"], target);
+    assert.equal(caps["safari:deviceUDID"], udid);
+    assert.throws(() => safariTarget(target));
+  }
+  assert.throws(() => safariTarget("Other", udid));
+});

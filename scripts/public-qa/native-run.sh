@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Ephemeral GitHub-hosted runners only. Never attach to a developer's device.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+tar -xzf preview.tgz
+test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+node scripts/azure/local-preview.mjs --duration-ms=7200000 > preview.log 2>&1 &
+preview=$!
+cleanup() {
+  if [[ -n "${driver_pid:-}" ]]; then kill "$driver_pid" || true; fi
+  if [[ -n "${emulator_pid:-}" ]]; then kill "$emulator_pid" || true; fi
+  if [[ -n "${SIM_UDID:-}" ]]; then xcrun simctl shutdown "$SIM_UDID" || true; fi
+  kill "$preview" || true
+}
+trap cleanup EXIT
+wait_http() {
+  for _ in {1..90}; do
+    if curl -fsS --max-time 5 "$1" >/dev/null 2>&1; then return; fi
+    sleep 1
+  done
+  echo "Server did not start at $1" >&2
+  return 1
+}
+wait_http http://127.0.0.1:4189/terms
+
+case "$NATIVE_TARGET" in
+  Mac|iPhone|iPad)
+    if [[ "$NATIVE_TARGET" != Mac ]]; then
+      SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
+import json, os, sys
+devices=json.load(sys.stdin)["devices"]
+for runtime in sorted(devices,reverse=True):
+    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
+        continue
+    for d in devices[runtime]:
+        if d["name"].startswith(os.environ["NATIVE_TARGET"]):
+            print(d["udid"])
+            sys.exit(0)
+sys.exit("No matching iOS simulator")
+')"
+      export SIM_UDID
+      xcrun simctl bootstatus "$SIM_UDID" -b
+    fi
+    sudo /usr/bin/safaridriver --enable
+    /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &
+    driver_pid=$!
+    wait_http http://127.0.0.1:4445/status
+    ;;
+  Android)
+    export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+    image="system-images;android-34;google_apis;x86_64"
+    sdkmanager --install "$image" "emulator" "platform-tools"
+    avdmanager create avd -n kova-public --device pixel_6 -k "$image" <<<no
+    adb start-server
+    emulator -avd kova-public -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect > driver.log 2>&1 &
+    emulator_pid=$!
+    timeout 360 adb wait-for-device
+    for _ in {1..150}; do
+      if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+      sleep 2
+    done
+    test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+    adb shell pm path com.android.chrome | grep -q 'package:'
+    adb reverse tcp:4189 tcp:4189
+    ;;
+  *) exit 1 ;;
+esac
+node scripts/public-qa/native-browser.mjs
