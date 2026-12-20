@@ -135,7 +135,7 @@ export async function loadFreshChatAttachment(
         throw new Error("This saved image is unavailable. Open Library to choose it again.");
       // Guest bytes stay local and use the same bounded raster conversion as durable images.
       const bytes = await readChatImage(image, () => !signal.aborted);
-      return imageAttachment(bytes, name, signal);
+      return imageAttachment(bytes, attachmentName(item.title, name), signal);
     }
     return textAttachment(name, item.content_text, item.file_type);
   }
@@ -151,7 +151,7 @@ export async function loadFreshChatAttachment(
       signal,
       () => !signal.aborted,
     );
-    return imageAttachment(bytes, name, signal);
+    return imageAttachment(bytes, attachmentName(item.title, name), signal);
   }
   signal.throwIfAborted();
   const size =
