@@ -79,3 +79,34 @@ for (const theme of ["dark", "light"] as const) {
     }
   });
 }
+
+for (const theme of ["dark", "light"] as const) {
+  test(
+    "Image feature and prompt handoffs from Academy, tools and review pages " + theme,
+    async ({ page }) => {
+      await fixture(page, theme, false);
+      for (const path of [
+        "/ai-image-generator",
+        "/academy/image-generation",
+        "/review/media-photo-edit",
+        "/review/media-video",
+        "/imagine/template/imagine-photo-edit",
+        "/imagine",
+      ]) {
+        await page.goto(path);
+        await waitForKovaHydration(page);
+        await expect(page.locator('a[href="/images"]')).toHaveCount(0);
+        if (path !== "/imagine") {
+          await expect(page.getByRole("main")).not.toContainText(/the current images page/i);
+          const link = page.getByRole("link", { name: "Open chat", exact: true }).first();
+          await expect(link).toHaveAttribute("href", "/");
+          await link.click();
+        }
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+        await expect(
+          page.getByRole("button", { name: "Continue with email", exact: true }),
+        ).toBeVisible();
+      }
+    },
+  );
+}

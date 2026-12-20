@@ -282,3 +282,16 @@ test("release route manifest is generated from all route files and one sitemap s
     assert.match(robots, new RegExp(`^Allow: \/apps\/${path}$`, "mu"));
   }
 });
+
+test("the Images bookmark only redirects and help sends users to chat", () => {
+  const source = read("src/routes/images.tsx");
+  assert.match(source, /throw redirect\(\{ to: "\/", replace: true \}\)/);
+  assert.doesNotMatch(source, /component:|ImageWorkspace|https:\/\/kovagpt\.com\/images/);
+  const answer = read("src/lib/help-center-data.ts").match(
+    /"Choose Create Image in chat,[^"]+"/,
+  )?.[0];
+  assert.ok(answer);
+  const translations = read("src/lib/localization-help-labels.ts");
+  assert.equal(translations.split(answer).length - 1, 7);
+  assert.doesNotMatch(translations, /Open Images, describe/);
+});
