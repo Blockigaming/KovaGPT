@@ -839,6 +839,15 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* The app's workspaces fill the window and scroll inside themselves, so the
+   page itself never scrolls while one is shown. Otherwise a scroll bar that
+   appears for a moment while a page loads narrows it: WebKit, Safari's
+   engine, with scroll bars always shown measured 1016px in a 1024px window
+   and switched to the phone layout, with its top bar, until the page settled. */
+html:has(> body :is(.kova-app-shell, .kova-assistant)) {
+  overflow: hidden;
+}
+
 /* Consistent card shadow */
 .card,
 [data-slot="card"],
