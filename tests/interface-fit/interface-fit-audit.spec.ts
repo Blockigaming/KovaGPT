@@ -146,7 +146,6 @@ if (scope === "public") {
       const launch = header.getByRole("link", { name: "Open KovaGPT" });
       const explore = header.getByRole("link", { name: "Explore KovaGPT" });
       const viewport = page.viewportSize()!;
-      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
       await page.evaluate(() => document.fonts.ready);
       for (const contrast of ["more", "no-preference"] as const) {
         for (const reducedMotion of ["reduce", "no-preference"] as const) {
@@ -159,7 +158,14 @@ if (scope === "public") {
             };
             await page.setViewportSize(size);
 
-            const phone = size.width < 768 || (size.width < 1024 && size.height <= 500 && coarse);
+            // WebKit may reserve scrollbar width inside a 768px viewport.
+            // Check the layout breakpoint the engine actually has available.
+            const phone = await page.evaluate(
+              () =>
+                !matchMedia("(min-width: 768px)").matches ||
+                (matchMedia("(max-width: 1023px) and (max-height: 500px)").matches &&
+                  matchMedia("(pointer: coarse)").matches),
+            );
             await expect(home).toBeVisible();
             await expect(launch).toBeVisible();
             if (phone) {
