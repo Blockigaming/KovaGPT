@@ -17,10 +17,11 @@ export default defineConfig({
           "**/interface-fit/interactive-forms-ui.spec.ts",
           "**/e2e/sidebar-touch-selection.spec.ts",
           "**/e2e/chat-interaction-and-files.spec.ts",
+          "**/e2e/workspace-layout-refinement.spec.ts",
         ]
       : "**/interface-fit/interface-fit-audit.spec.ts",
   timeout: 60_000,
-  // The full nine-size audit has 666 checks, including controlled loading and
+  // The nine-size audit includes controlled loading and
   // retry scenarios. Allow slower CI engines to finish without relaxing any
   // individual test deadline or retrying failed assertions.
   globalTimeout: 1_500_000,
