@@ -1,6 +1,6 @@
 import { expect, test, devices } from "@playwright/test";
 import { configuration, routes, themes } from "../../scripts/public-qa/matrix.mjs";
-import { restoreDisplay } from "../../scripts/public-qa/display.mjs";
+import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
 
 const { KOVA_PLATFORM, KOVA_CHANNEL, TARGET, MODE } = process.env;
 const engine = MODE.split("_")[0];
@@ -94,10 +94,7 @@ for (const [i, route] of routes.entries())
           expect(response?.ok()).toBe(true);
           await verify();
           if (path === "/contact-support") {
-            const reloaded = await page.reload({
-              waitUntil: "domcontentloaded",
-              timeout: 60000,
-            });
+            const reloaded = await reloadDocument(page, browserName, 60000);
             expect(reloaded?.ok()).toBe(true);
             await verify();
             const box = page.getByRole("searchbox", { name: "Search support" });

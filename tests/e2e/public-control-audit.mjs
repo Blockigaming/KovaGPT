@@ -1,4 +1,4 @@
-import { restoreDisplay } from "../../scripts/public-qa/display.mjs";
+import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
 import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -1344,7 +1344,7 @@ for (const input of pointers)
           page = await freshPage();
           try {
             await reset();
-            await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+            await reloadDocument(page, browserName, 30000);
             await ready(page, theme);
             await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
             if (path === "/")
@@ -1927,8 +1927,27 @@ for (const theme of themes)
                 expect(requests).toHaveLength(0);
                 const path = new URL(page.url()).searchParams.get("return_to");
                 expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+                // Wait for the signed-out page before installing the next-document
+                // account fixture. Let PublicLogin follow return_to itself.
+                await ready(page, theme);
+                await expect(page.locator("#public-sign-in-email")).toBeVisible({ timeout: 30000 });
+                expect(new URL(page.url()).pathname).toBe("/login");
                 await signIn();
-                await page.goto(path, { waitUntil: "domcontentloaded", timeout: 30000 });
+                const [handoff] = await Promise.all([
+                  page.waitForRequest(
+                    (r) =>
+                      r.isNavigationRequest() &&
+                      r.frame() === page.mainFrame() &&
+                      r.url() === new URL(path, origin).href,
+                    { timeout: 30000 },
+                  ),
+                  page.evaluate(() => window.location.reload()),
+                ]);
+                expect(handoff.method()).toBe("GET");
+                await page.waitForURL((url) => url.origin === origin && url.pathname !== "/login", {
+                  timeout: 30000,
+                  waitUntil: "domcontentloaded",
+                });
                 await ready(page, theme);
               }
               await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
@@ -1938,7 +1957,7 @@ for (const theme of themes)
               await expect(
                 page.getByText("Thinking launch fixture response", { exact: true }),
               ).toBeVisible();
-              await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+              await reloadDocument(page, browserName, 30000);
               await ready(page, theme);
               expect(requests).toHaveLength(1);
               expect(

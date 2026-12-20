@@ -382,3 +382,45 @@ test("The shared browser preview rejects truncated transfers and stale files of 
     ),
   );
 });
+
+test("Require a genuine Firefox reload with an OK document and no retries", async () => {
+  const { reloadDocument } = await import("../../scripts/public-qa/display.mjs");
+  let method,
+    armed,
+    status = 200,
+    kind = "reload",
+    count = 0;
+  const response = { ok: () => status === 200, status: () => status };
+  const page = {
+    reload: async () => {
+      method = "automation";
+      return response;
+    },
+    waitForLoadState: async (state) => assert.equal(state, "load"),
+    waitForNavigation: async (options) => {
+      assert.equal(options.waitUntil, "domcontentloaded");
+      armed = true;
+      return response;
+    },
+    evaluate: async (fn) => {
+      if (String(fn).includes("location.reload")) {
+        assert.ok(armed);
+        armed = false;
+        method = "document";
+        count++;
+      }
+      if (String(fn).includes("getEntriesByType")) return kind;
+    },
+  };
+  for (const engine of ["chromium", "webkit"]) {
+    assert.equal(await reloadDocument(page, engine), response);
+    assert.equal(method, "automation");
+  }
+  assert.equal(await reloadDocument(page, "firefox"), response);
+  assert.equal(method, "document");
+  kind = "navigate";
+  await assert.rejects(reloadDocument(page, "firefox"), /Expected a Firefox reload/);
+  status = 503;
+  await assert.rejects(reloadDocument(page, "firefox"), /response 503/);
+  assert.equal(count, 3);
+});
