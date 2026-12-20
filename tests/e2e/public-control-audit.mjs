@@ -73,11 +73,51 @@ async function verifyEnvironment(page, theme) {
   if (config.browserName === "chromium") expect(actual.screen).toEqual([screenWidth, screenHeight]);
   return actual;
 }
+// A mobile pinch scales the visual viewport without changing the layout
+// viewport. Verify actual magnification and keyboard focus at each stop.
+// Chromium exposes this through CDP. Do not infer it from a CSS transform.
+async function checkPinch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { width } = page.viewportSize();
+  const levels = [];
+  try {
+    for (const factor of [1.25, 1.5, 2, 3, 4]) {
+      await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: factor });
+      await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeCloseTo(factor, 2);
+      const before = await page.evaluateHandle(() => document.activeElement);
+      await page.keyboard.press("Tab");
+      const state = await page.evaluate(
+        (prev) => ({
+          width: visualViewport.width,
+          scale: visualViewport.scale,
+          focus:
+            document.hasFocus() &&
+            document.activeElement !== prev &&
+            document.activeElement !== document.body,
+        }),
+        before,
+      );
+      await before.dispose();
+      expect(state.focus).toBe(true);
+      expect(Math.abs(state.width * state.scale - width)).toBeLessThan(2);
+      expect(state.scale).toBeCloseTo(factor, 2);
+      levels.push(factor * 100);
+    }
+    return levels;
+  } finally {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeCloseTo(1, 2);
+    await cdp.detach();
+  }
+}
+
 async function ready(page) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready", {
     timeout: 30000,
   });
   await expect(page.locator("body")).not.toHaveText("");
+  // Both fallback screens can be hydrated documents with HTTP status 200.
+  await expect(page.locator("#route-error-title, #not-found-title")).toHaveCount(0);
   await expect(
     page.getByText(/^(?:404|page not found|something went wrong|application error)$/i).first(),
   ).not.toBeVisible();
@@ -1049,6 +1089,14 @@ for (const [i, route] of routes.entries()) {
         await expect.poll(() => new URL(page.url()).pathname).toBe(path);
         await verifyEnvironment(page, theme);
         data.reloaded = true;
+        data.pinch = [];
+        if (touch && browserName === "chromium") {
+          // Reload closes disclosures, including the second Pricing state.
+          if (route === "/pricing#compare-plans") await reset();
+          data.pinch = await checkPinch(page);
+          await page.close();
+          page = await freshPage();
+        }
 
         await reset();
         if (path === "/help" || path === "/resources/supported-countries") {

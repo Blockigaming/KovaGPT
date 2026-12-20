@@ -101,6 +101,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     theme: "light",
     browserName: "chromium",
     reloaded: true,
+    pinch: [125, 150, 200, 300, 400],
     environment: { dark: false, reduce: false, forced: false, iphone: false, dpr: 2 },
     keyboard: ["toggle"],
     inputs: ["keydown", "touchstart"],
@@ -123,6 +124,8 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { keyboard: [] },
     { inputs: ["keydown"] },
     { reloaded: false },
+    { pinch: [125, 150, 200, 300] },
+    { pinch: [125, 150, 200, 300, 300] },
     { actions: actions.slice(1) },
     { actions: [actions[1], actions[1]] },
     { actions: [actions[0], { ...actions[1], completed: false }] },
@@ -162,6 +165,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
       route,
       theme,
       actions: 1,
+      pinchZooms: 5,
       actionIds: "a".repeat(64),
       handoffs: 0,
       disabled: 0,
@@ -178,6 +182,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   verifyReceipt(good, sha, config);
   for (const patch of [
     { tests: 128 },
+    { cases: [{ ...cases[0], pinchZooms: 4 }, ...cases.slice(1)] },
     { visits: 0 },
     { sha: "wrong" },
     { cases: [cases[1], ...cases.slice(1)] },

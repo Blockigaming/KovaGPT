@@ -141,6 +141,7 @@ jobs:
                 if(route==="/") await expect(page.locator("#public-home-title")).toBeVisible({timeout:60000});
                 await page.evaluate(()=>document.fonts.ready.then(()=>true));
                 await expect(page.locator("body")).not.toHaveText("");
+                await expect(page.locator("#route-error-title, #not-found-title")).toHaveCount(0);
                 await expect(page.locator("html")).toHaveCSS("color-scheme",theme);
                 expect(new URL(page.url()).pathname).toBe(path);
                 if(route.endsWith("#compare-plans")){

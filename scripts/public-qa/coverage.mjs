@@ -78,6 +78,10 @@ export function verifyPage(r, sha, config, route, theme) {
   assert.equal(r.environment.forced, config.forced);
   assert.ok(Math.abs(r.environment.dpr - config.dpr) < 0.005);
   assert.equal(r.reloaded, true);
+  assert.deepEqual(
+    r.pinch,
+    config.touch && config.browserName === "chromium" ? [125, 150, 200, 300, 400] : [],
+  );
   assert.ok(r.keyboard.length > 0);
   for (const event of ["keydown", config.touch ? "touchstart" : "mousedown"])
     assert.ok(r.inputs.includes(event));
@@ -144,6 +148,7 @@ function collect(sha, config) {
     return {
       route,
       theme,
+      pinchZooms: r.pinch.length,
       actions: r.actions.length,
       disabled: r.disabled.length,
       handoffs: r.actions.filter((a) => a.manual).length,
@@ -175,6 +180,7 @@ export function verifyReceipt(r, sha, config) {
   );
   for (const c of r.cases) {
     assert.ok(Number.isSafeInteger(c.actions) && c.actions > 0);
+    assert.equal(c.pinchZooms, config.touch && config.browserName === "chromium" ? 5 : 0);
     assert.match(c.actionIds, /^[0-9a-f]{64}$/);
     for (const n of [c.handoffs, c.disabled]) assert.ok(Number.isSafeInteger(n) && n >= 0);
   }
@@ -199,6 +205,7 @@ function reconcile(sha) {
     registered: 0,
     visits: 0,
     fixtureTests: 0,
+    pinchZooms: 0,
   };
   try {
     verifyKeys(readdirSync("evidence"));
@@ -215,7 +222,7 @@ function reconcile(sha) {
       totals.visits += r.visits;
       totals.fixtureTests += r.tests - r.cases.length - 1;
       for (const row of r.cases)
-        for (const k of ["actions", "handoffs", "disabled"]) totals[k] += row[k];
+        for (const k of ["actions", "handoffs", "disabled", "pinchZooms"]) totals[k] += row[k];
       for (const x of r.manual) manual.add(x);
       for (const x of r.blocked) blocked.add(x);
     } catch (e) {
@@ -241,6 +248,8 @@ function reconcile(sha) {
     " recorded actions include " +
     totals.handoffs +
     " handoffs. " +
+    totals.pinchZooms +
+    " mobile visual zoom and focus checks. " +
     totals.visits +
     " actual local visits out of " +
     totals.registered +
@@ -257,7 +266,8 @@ function reconcile(sha) {
   );
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + "\n");
   console.log(message);
-  if (errors.length || totals.states !== 121600) process.exitCode = 1;
+  if (errors.length || totals.states !== 121600 || totals.pinchZooms !== 112000)
+    process.exitCode = 1;
 }
 if (import.meta.main) {
   const sha = process.env.KOVA_BUILD_SHA;
