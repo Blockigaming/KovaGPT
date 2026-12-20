@@ -2,6 +2,7 @@ import { confirmChatDeletionIfDrawer, revealContinueWorking, revealSidebar } fro
 import { test, expect, type Page } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { functionNames } from "./actual-app-fixture";
+import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { waitForKovaHydration } from "./hydration";
 async function contained(page: Page) {
   expect(
@@ -64,23 +65,31 @@ test("Library removes secondary panels and equalizes toolbar controls", async ({
 test("Scheduled task editor is compact and consistently rounded", async ({ page }) => {
   await page.route("**/_serverFn/**", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    if ((functionNames.get(id) ?? "").startsWith("isScheduledTasksEligible_"))
+    if ((resolveFixtureFunctionName(id) ?? "").startsWith("isScheduledTasksEligible_"))
       return route.fulfill({
         json: { result: { eligible: true, executionAvailable: true }, context: {} },
       });
     return route.fallback();
   });
   await visit(page, "/scheduled-tasks");
-  const search = page.getByPlaceholder("Search tasks");
-  const filter = page.getByRole("tablist", { name: "Task filters" });
+  // The inert loading toolbar has the same placeholder. Wait for the interactive
+  // controls before measuring, including when eligibility resolves after hydration.
+  const create = page.getByRole("button", { name: "New scheduled task", exact: true });
+  const search = page.getByRole("textbox", { name: "Search scheduled tasks", exact: true });
+  const filter = page.getByRole("tablist", { name: "Task filters", exact: true });
+  await expect(create).toBeEnabled();
   await expect(search).toBeVisible();
-  expect(
-    Math.abs((await search.boundingBox())!.height - (await filter.boundingBox())!.height),
-  ).toBeLessThanOrEqual(1);
-  await page
-    .getByRole("button", { name: /new task|create task|new scheduled task/i })
-    .first()
-    .click();
+  await expect(search).toBeEditable();
+  await expect(filter).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [input, tabs] = await Promise.all([search.boundingBox(), filter.boundingBox()]);
+      return input && tabs && input.height > 0 && tabs.height > 0
+        ? Math.abs(input.height - tabs.height)
+        : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  await create.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByText(/Saved chat or uploaded context|Connected sources and event filters/),
