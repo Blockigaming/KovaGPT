@@ -63,6 +63,19 @@ const SETTINGS_SECTIONS = [
 // real person.
 const reviewerEmail = "reviewer@example.com";
 const accountPage = `/auth?email=${encodeURIComponent(reviewerEmail)}`;
+
+// In WebKit a filled password has come back empty, most likely because the
+// site hides the form while it checks the account again on window focus.
+// Type the password until the field keeps it.
+async function typePassword(page: Page, value: string) {
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(async () => {
+    await password.fill(value);
+    await expect(password).toHaveValue(value, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return password;
+}
+
 const sharedChatPath = `/share/${"1234abcd".repeat(8)}`;
 // A recovery link carries a session in its address. This one belongs to the
 // synthetic review account and expires in 2100, so the page accepts it.
@@ -446,7 +459,7 @@ export const SURFACES: Surface[] = [
     path: accountPage,
     states: ["signed-out"],
     open: async (page) => {
-      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await typePassword(page, "review password 1");
       await page.getByRole("button", { name: "Show password", exact: true }).click();
       await expect(page.getByRole("button", { name: "Hide password", exact: true })).toBeVisible();
     },
@@ -456,8 +469,7 @@ export const SURFACES: Surface[] = [
     path: accountPage,
     states: ["signed-out"],
     open: async (page) => {
-      const password = page.getByLabel("Password", { exact: true });
-      await password.fill("short");
+      const password = await typePassword(page, "short");
       await password.blur();
       await expect(password).toHaveAttribute("aria-invalid", "true");
     },
@@ -507,7 +519,7 @@ export const SURFACES: Surface[] = [
       await answer(page, "**/api/auth/login", 401, {
         error: "That email and password could not be verified.",
       });
-      await page.getByLabel("Password", { exact: true }).fill("review password 1");
+      await typePassword(page, "review password 1");
       await page.getByRole("button", { name: "Log in", exact: true }).click();
       await expect(page.getByText("could not be verified")).toBeVisible();
     },
@@ -881,6 +893,22 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     },
     { mode, contrast, owner },
   );
+  // Note each time the window size or the wide layout changes, so a control
+  // that shows for a moment can be traced to what changed under it.
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    (window as unknown as { __kovaLayoutLog: string[] }).__kovaLayoutLog = log;
+    const wide = matchMedia("(width >= 64rem)");
+    const note = (why: string) => {
+      if (log.length < 20)
+        log.push(
+          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} wide ${wide.matches ? "on" : "off"}`,
+        );
+    };
+    note("start");
+    wide.addEventListener("change", () => note("layout"));
+    addEventListener("resize", () => note("resize"));
+  });
 }
 
 type Finding = { check: string; detail: string };
@@ -1293,8 +1321,9 @@ async function tabThrough(page: Page) {
         // WebKit can scroll a newly focused control into view a frame or two
         // after the Tab, and Firefox on a busy test machine has taken longer
         // (the same Cancel button passed on its own). Judge where the page
-        // settles, as a person sees it: about half a second.
-        for (let frame = 0; frame < 30 && !shown(); frame += 1)
+        // settles, as a person sees it: up to a second, since Firefox at 400%
+        // zoom was still short of that Cancel button after half a second.
+        for (let frame = 0; frame < 60 && !shown(); frame += 1)
           await new Promise((resolve) => requestAnimationFrame(resolve));
         // Judge before the steps below move focus away and back.
         const inView = shown();
@@ -1314,7 +1343,7 @@ async function tabThrough(page: Page) {
           if (!box.width && !box.height) {
             let up: Element | null = node;
             while (up && getComputedStyle(up).display !== "none") up = up.parentElement;
-            hiddenBy = `, hidden by ${up ? `${up.tagName.toLowerCase()}.${[...up.classList].slice(0, 3).join(".")}` : "nothing"}, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, ${document.documentElement.clientWidth}px page, ${document.styleSheets.length} style sheets`;
+            hiddenBy = `, hidden by ${up ? `${up.tagName.toLowerCase()}.${[...up.classList].slice(0, 3).join(".")}` : "nothing"}, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, ${document.documentElement.clientWidth}px page, ${document.styleSheets.length} style sheets, layout changes: ${((window as unknown as { __kovaLayoutLog?: string[] }).__kovaLayoutLog ?? []).join("; ")}`;
           }
           return `at ${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)} in ${innerWidth}x${innerHeight}${scrolled}${hiddenBy}`;
         })();
@@ -1567,7 +1596,10 @@ for (const surface of SURFACES) {
                 // gets beside a scroll bar, and whether the wide layout applies.
                 const root = document.documentElement;
                 const layout = `${innerWidth}px window, ${root.clientWidth}px page, desktop layout ${matchMedia("(width >= 64rem)").matches ? "on" : "off"}, page ${root.scrollHeight > root.clientHeight ? "scrolls" : "does not scroll"}`;
-                return `${location.pathname}${location.search} with heading "${headings}" (${layout})`;
+                const changes = (
+                  (window as unknown as { __kovaLayoutLog?: string[] }).__kovaLayoutLog ?? []
+                ).join("; ");
+                return `${location.pathname}${location.search} with heading "${headings}" (${layout}; layout changes: ${changes})`;
               })
               .catch(() => "a page that could not be read");
             const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
