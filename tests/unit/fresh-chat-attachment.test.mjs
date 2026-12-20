@@ -320,3 +320,17 @@ test("a FileReader failure rejects with a bounded public message and releases ha
   assert.equal(f.readers[0].onload, null);
   assert.equal(f.readers[0].onabort, null);
 });
+
+test("a drawing keeps its visible Library title instead of a storage UUID", async () => {
+  const f = fixture({
+    item: {
+      ...row,
+      item_type: "image",
+      file_type: "image/png",
+      title: "Drawing-example.png",
+      file_name: id + ".png",
+    },
+  });
+  await f.load(context, owner, new AbortController().signal);
+  assert.equal(f.calls[2][3], "Drawing-example.png");
+});
