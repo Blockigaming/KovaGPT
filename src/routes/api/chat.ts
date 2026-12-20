@@ -1982,7 +1982,9 @@ export const Route = createFileRoute("/api/chat")({
                       : (visualizationInstructionsForRequest(lastText) ||
                           (useRichResponseCatalog
                             ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
-                            : COMPACT_CHART_INSTRUCTION)) +
+                            : selfContainedTurn && callerTier === "free"
+                              ? "\nAnswer this simple request directly in ordinary text. Do not add a kova-chart.\n"
+                              : COMPACT_CHART_INSTRUCTION)) +
                         GENERATIVE_UI_INSTRUCTIONS +
                         "\n\n" +
                         (useRichInteractiveCatalog
