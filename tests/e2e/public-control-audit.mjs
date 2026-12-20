@@ -922,8 +922,12 @@ for (const [i, route] of routes.entries()) {
         // Bound accumulated history and retained documents. Each independent
         // action still replays its full path, including Back and Forward.
         let count = 0;
+        let readerVisited = false;
         for (const step of queue) {
-          if (count && count % 20 === 0) {
+          // Reusing a tab after repeated model history traversals can crash
+          // WebKit on the next navigation. Keep every traversal in its own replay.
+          if (readerVisited || (count && count % 20 === 0)) {
+            readerVisited = false;
             await page.close();
             page = await freshPage();
           }
@@ -1023,6 +1027,7 @@ for (const [i, route] of routes.entries()) {
               if (path === "/modes" && row.modelArticle) {
                 expect(final.pathname).toBe(path);
                 expect(target.hash).toBe("#" + row.modelArticle);
+                readerVisited = dest === page;
                 await modelReader(dest, target.hash, step.method);
               } else if (target.hash && final.pathname === target.pathname)
                 await expect
