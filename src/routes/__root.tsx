@@ -39,6 +39,7 @@ import { installInputModality } from "@/lib/input-modality.mjs";
 import { PlatformRuntime } from "@/components/PlatformRuntime";
 import { DrawerNavigationFocus } from "@/components/DrawerNavigationFocus";
 import { AppAccountGate } from "@/components/AppAccountGate";
+import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
 import { HomeChatStartup } from "@/components/HomeChatStartup";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 
@@ -54,6 +55,13 @@ const EARLY_THEME_BOOTSTRAP = String.raw`(() => {
   try {
     if (/\bKovaGPTApp\//.test(navigator.userAgent))
       document.documentElement.setAttribute("data-kova-surface", "app");
+  } catch {}
+  // Device-only navigation preference applies before an SSR sidebar can paint.
+  // Hydrated startup surfaces switch to useSidebarPreference's current state.
+  try {
+    const sidebar = localStorage.getItem("kova-sidebar-open");
+    if (sidebar !== null && sidebar !== "1")
+      document.documentElement.setAttribute("data-kova-startup-sidebar", "closed");
   } catch {}
   let mode = "dark";
   try {
@@ -464,10 +472,15 @@ function DestinationOutlet() {
 function RootComponent() {
   useKeyboardViewport();
   const { queryClient } = Route.useRouteContext();
-  const home = useRouterState({ select: (state) => state.location.pathname === "/" });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const home = pathname === "/";
   return (
-    <ClerkProvider phonePendingSurface={home ? <HomeChatStartup /> : undefined}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <ClerkProvider
+        phonePendingSurface={home ? <HomeChatStartup /> : undefined}
+        pendingSurface={home ? undefined : <RouteLoading pathname={pathname} />}
+        blockWhileCheckingAccount={requiresAppAccount(pathname)}
+      >
         <NativeIOSAccount />
         <a
           href="#main-content"
@@ -483,8 +496,8 @@ function RootComponent() {
         <DestinationOutlet />
         <Toaster />
         <MissingPageNotice />
-      </QueryClientProvider>
-    </ClerkProvider>
+      </ClerkProvider>
+    </QueryClientProvider>
   );
 }
 

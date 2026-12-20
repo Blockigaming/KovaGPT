@@ -648,7 +648,7 @@ test("the Features chapter row shows no scrollbar strip on narrow screens", asyn
   await page.goto("/features");
   await waitForKovaHydration(page);
   const row = page.getByRole("group", { name: "Choose a chapter" });
-  await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeVisible();
   const [scrollWidth, clientWidth, gap] = await row.evaluate((node) => [
     node.scrollWidth,
     node.clientWidth,

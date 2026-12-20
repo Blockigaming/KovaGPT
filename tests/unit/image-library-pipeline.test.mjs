@@ -124,7 +124,7 @@ test("Images and Library routes retain the durable image-pipeline wiring", async
 
   assert.match(library, /getLibraryImageUrl\(\{ data: \{ id \} \}\)/);
   assert.match(library, /resolveLibraryImageUrl/);
-  assert.match(library, /<LibraryImageDownloadAction item=\{item\} \/>/);
+  assert.match(library, /startSelectedLibraryDownload\(owner, entry, signal, current\)/);
   assert.match(library, /<LibraryImageMedia item=\{item\}/);
   assert.match(library, /onError=\{image\.retry\}/);
   assert.doesNotMatch(library, /src=\{item\.file_url!?\}/);

@@ -670,6 +670,10 @@
 
 [data-public-shell]:has(.public-overview) .kova-public-header {
   border-bottom: 0;
+  /* Available before the overview route chunk: pending and ready navigation
+     share the same surface as well as the same geometry. */
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(130%);
 }
 
 [data-public-shell]:has(.public-overview) .kova-footer-group-toggle svg {

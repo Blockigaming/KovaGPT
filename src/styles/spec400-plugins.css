@@ -851,7 +851,7 @@
   align-items: center;
   gap: 14px;
   padding: 18px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--kova-radius-card);
   background: color-mix(in srgb, var(--primary) 5%, var(--surface-app));
 }
@@ -875,7 +875,7 @@
 }
 .kova-directory-build a,
 .kova-directory-workspace a[data-slot="button"],
-.kova-directory-workspace button,
+.kova-directory-workspace button:not(.kova-directory-choice),
 .kova-directory-access button {
   border-radius: var(--kova-radius-button);
 }
@@ -940,8 +940,12 @@
 .kova-directory-choice {
   display: grid;
   justify-items: start;
+  align-content: start;
   gap: 10px;
   width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: left;
   color: var(--foreground);
 }
