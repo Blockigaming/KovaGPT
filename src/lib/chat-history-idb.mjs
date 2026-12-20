@@ -20,12 +20,29 @@ async function open() {
         "ownerId",
       );
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error("chat_history_device_unavailable"));
-    request.onblocked = () => {
-      request.onsuccess = () => request.result.close();
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
       reject(new Error("chat_history_device_unavailable"));
     };
+    // Some browsers leave a blocked open request pending. Abandon that
+    // attempt, close a late connection, and let the owner retry normally.
+    const timeout = setTimeout(fail, 5000);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (settled) {
+        db.close();
+        return;
+      }
+      settled = true;
+      clearTimeout(timeout);
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    request.onerror = fail;
+    request.onblocked = fail;
   });
 }
 function completion(tx) {

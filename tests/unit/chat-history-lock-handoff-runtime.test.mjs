@@ -256,7 +256,7 @@ test("persistent initialization failures surface a warning only after bounded re
   h.context.createChatHistoryController = () => ({
     initialize: async () => {
       attempts++;
-      throw new Error("chat_history_device_unavailable");
+      if (attempts <= 4) throw new Error("chat_history_device_unavailable");
     },
   });
   const owned = h.acquire({ name: "kova-chat-history:owner-a" });
@@ -271,6 +271,12 @@ test("persistent initialization failures surface a warning only after bounded re
   assert.equal(attempts, 4);
   assert.equal(h.view.writable, false);
   assert.deepEqual(h.events, ["connecting", "device_error"]);
+  const recovery = [...h.retryTimers.values()][0];
+  assert.equal(recovery.delay, 15000);
+  recovery.callback();
+  await flush();
+  assert.equal(attempts, 5);
+  assert.equal(h.view.writable, true);
   assert.equal(h.retryTimers.size, 0);
   h.lifetime.abort();
   await owned;
@@ -314,10 +320,14 @@ test("a failed writer can reopen on send without another retry ladder", async ()
   await h.view.retryInitialization();
   assert.equal(attempts, 5);
   assert.equal(h.view.writable, false);
-  assert.equal(h.retryTimers.size, 0);
+  assert.deepEqual(
+    [...h.retryTimers.values()].map((t) => t.delay),
+    [15000],
+  );
   await h.view.retryInitialization();
   assert.equal(attempts, 6);
   assert.equal(h.view.writable, true);
+  assert.equal(h.retryTimers.size, 0);
   assert.equal(h.view.retryInitialization, undefined);
   h.lifetime.abort();
   await owned;

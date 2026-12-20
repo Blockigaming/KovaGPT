@@ -615,6 +615,67 @@ test("this browser can capture the microphone for Live Voice", async ({ page }, 
 
 for (const theme of ["light", "dark"] as const) {
   test.describe(`${theme}: Live Voice`, () => {
+    test("chat storage recovery restores Voice controls at accessible reflow sizes", async ({
+      page,
+    }) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page);
+      await page.addInitScript(() => {
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (name, ...args) {
+          if (name === "kovagpt-chat-history-v1" && !sessionStorage.getItem("allowHistory"))
+            throw new DOMException("Storage interrupted", "InvalidStateError");
+          return open.call(this, name, ...args);
+        };
+      });
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
+      await expect(retry).toBeVisible({ timeout: 15000 });
+      const size = page.viewportSize()!;
+      // Browser zoom reduces the available CSS viewport. Exercise equivalent
+      // layout widths down to the WCAG reflow floor, without scaling the DOM.
+      for (const contrast of ["more", "no-preference"] as const) {
+        for (const reducedMotion of ["no-preference", "reduce"] as const) {
+          await page.emulateMedia({ contrast, reducedMotion });
+          for (const zoom of [0.8, 1.25, 1.5, 2, 4, 1]) {
+            await page.setViewportSize({
+              width: Math.max(320, Math.round(size.width / zoom)),
+              height: Math.max(256, Math.round(size.height / zoom)),
+            });
+            await noHorizontalOverflow(page);
+            await expect(retry).toBeEnabled();
+            const rect = await retry.boundingBox();
+            expect(rect!.x).toBeGreaterThanOrEqual(-1);
+            expect(rect!.x + rect!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+          }
+        }
+      }
+      await page.evaluate(() => sessionStorage.setItem("allowHistory", "1"));
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      const saved = await page.evaluate(
+        (id) =>
+          new Promise<boolean>((resolve, reject) => {
+            const request = indexedDB.open("kovagpt-chat-history-v1");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result;
+              const read = db.transaction("meta").objectStore("meta").get(id);
+              read.onerror = () => reject(read.error);
+              read.onsuccess = () => resolve(read.result?.ownerId === id);
+              db.close();
+            };
+          }),
+        owner,
+      );
+      expect(saved).toBe(true);
+      await voice.start();
+      await noHorizontalOverflow(page);
+      await page.getByRole("button", { name: "Stop voice", exact: true }).click();
+      await expect(page.getByTestId("voice-button")).toHaveAttribute("aria-label", "Voice");
+    });
+
     test("simple questions are answered directly with no filler, and it listens again", async ({
       page,
     }, info) => {

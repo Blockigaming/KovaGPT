@@ -117,3 +117,36 @@ test("newer edits prevent replay of a stale autosave", async () => {
   const local = h.controller.getState().records.chat.local;
   assert.equal(local.messages[0].content, "new draft");
 });
+
+test("manual retry recovers an autosave after a native IndexedDB connection failure", async () => {
+  let closed = false;
+  const h = harness(async () => {
+    if (closed) throw new DOMException("Connection closing", "InvalidStateError");
+  });
+  await h.controller.initialize();
+  closed = true;
+  h.controller.markDirty();
+  assert.equal(await h.controller.write([chat("keep me")], false, true), false);
+  assert.equal(h.statuses.at(-1).phase, "device_error");
+  closed = false;
+  await h.controller.retry();
+  assert.equal(h.controller.dirty, false);
+  assert.equal(h.controller.getState().records.chat.local.messages[0].content, "keep me");
+  assert.ok(h.statuses.some((s) => s.deviceSaved && s.phase === "pending"));
+});
+
+test("startup acknowledges durable recovery only after a successful device commit", async () => {
+  let blocked = true;
+  const { controller, statuses } = harness(async () => {
+    if (blocked) throw new DOMException("Interrupted", "InvalidStateError");
+  });
+  await assert.rejects(controller.initialize(), /Interrupted/);
+  assert.equal(
+    statuses.some((s) => s.deviceSaved),
+    false,
+  );
+  assert.ok(!controller.getState());
+  blocked = false;
+  await controller.initialize();
+  assert.equal(statuses.at(-1).deviceSaved, true);
+});
