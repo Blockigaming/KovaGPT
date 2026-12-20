@@ -19,7 +19,8 @@ const bundled = await build({
       import {parseChartSpec} from "./src/components/chat-chart-utils";
       import {VISUALIZATION_CATALOG} from "./src/lib/visualization-catalog.mjs";
       import {visualizationFixture} from "./tests/fixtures/visualization-catalog-fixtures.mjs";
-      const ids = ${JSON.stringify(ids)};
+      const offset = location.hash.slice(1);
+      const ids = offset === "" ? ${JSON.stringify(ids)} : VISUALIZATION_CATALOG.slice(Number(offset),Number(offset)+20).map(entry=>entry.id);
       const specs = ids.map(id => {
         const entry = VISUALIZATION_CATALOG.find(item => item.id === id);
         const input = visualizationFixture(entry);
@@ -40,7 +41,7 @@ const bundled = await build({
       });
       createRoot(document.getElementById("root")).render(
         <main className="gallery">
-          <header className="gallery-heading"><h1>Visualization component review</h1><p>Illustrative data · actual KovaGPT components · ${ids.length} selected cases</p></header>
+          <header className="gallery-heading"><h1>Visualization component review</h1><p>Illustrative data · actual KovaGPT components · {ids.length} selected cases</p></header>
           {specs.map(({entry,spec}) => <section id={"chart-"+entry.id} className="gallery-case" key={entry.id}>
             <p className="gallery-intro">{entry.id}. {entry.name} — {entry.renderer}</p>
             <ChatChart spec={spec} scope={"gallery:"+entry.id} />
@@ -88,7 +89,7 @@ type Observation = {
   chartIds: number[];
 };
 
-async function boot(page: Page, theme: "dark" | "light", failImagery = false) {
+async function boot(page: Page, theme: "dark" | "light", failImagery = false, offset?: number) {
   const errors: string[] = [];
   const imageryNetwork: string[] = [];
   page.on("pageerror", (error) => {
@@ -126,9 +127,16 @@ async function boot(page: Page, theme: "dark" | "light", failImagery = false) {
     });
   });
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-  await page.goto("https://kova-chart-gallery.test/", { waitUntil: "domcontentloaded" });
+  await page.goto("https://kova-chart-gallery.test/" + (offset === undefined ? "" : "#" + offset), {
+    waitUntil: "domcontentloaded",
+  });
   await page.addStyleTag({ content: css + harnessCss });
   await page.addScriptTag({ content: script });
+  if (offset !== undefined) {
+    await expect(page.locator(".gallery-case figure")).toHaveCount(20);
+    await page.evaluate(() => document.fonts.ready);
+    return { errors, imageryNetwork };
+  }
   await expect(page.locator(".gallery-case")).toHaveCount(ids.length);
   await expect(page.locator("#chart-2 .recharts-bar-rectangle")).toHaveCount(3);
   await expect(
@@ -292,3 +300,43 @@ test("strip plot tooltip stays within a narrow phone after resize", async ({ pag
     .poll(() => plot.evaluate((e) => e.scrollWidth - e.clientWidth))
     .toBeLessThanOrEqual(1);
 });
+
+// Batch the catalog so layout checks never require 340 simultaneous renderers.
+for (const theme of ["light", "dark"] as const) {
+  for (let offset = 0; offset < 340; offset += 20) {
+    test(`${theme} catalog ${offset + 1}–${offset + 20} fits phone through desktop`, async ({
+      page,
+    }) => {
+      test.setTimeout(90000);
+      const { errors } = await boot(page, theme, true, offset);
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        await expect
+          .poll(
+            () =>
+              page
+                .locator(".gallery-case")
+                .evaluateAll((elements) =>
+                  elements
+                    .filter(
+                      (el) =>
+                        el.scrollWidth > el.clientWidth + 1 ||
+                        el.clientHeight < 60 ||
+                        !el.querySelector("figure"),
+                    )
+                    .map((el) => el.id),
+                ),
+            { message: `Clipped or missing charts at ${width}px`, timeout: 5000 },
+          )
+          .toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+}
