@@ -83,15 +83,18 @@ function VoiceTiming() {
       return;
     const update = () => {
       const t = latencyTracker.currentTurn();
-      const ms = (n?: number) => (n === undefined ? "–" : Math.round(n) + " ms");
+      const metric = (label: string, n?: number) =>
+        n === undefined ? null : label + " " + Math.round(n) + " ms";
       const generated = t.opening !== undefined ? t.continuationScheduled : t.firstSubstantive;
       setLine(
         [
-          t.endpoint === undefined ? "Speech end unknown" : "Transcript " + ms(t.endpoint),
-          "Text " + ms(t.firstSegment),
-          "Audio data " + ms(t.firstAudioBytes),
-          "Generated playback estimate " + ms(generated),
-        ].join(" · "),
+          metric("Transcript", t.endpoint),
+          metric("Text", t.firstSegment),
+          metric("Audio data", t.firstAudioBytes),
+          metric("Generated playback estimate", generated),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       );
     };
     update();
@@ -988,7 +991,7 @@ export function ComposerVoiceDialog({
       openingLearner.enabled()
     ) {
       const voiceId = scope.voiceId;
-      const recorded = plan.starters.filter((entry) => ackCache.hasStarter(voiceId, entry));
+      const recorded = plan.starters.filter((entry) => ackCache.starterReady(voiceId, entry));
       const entry = pickFresh(recorded, openingLearner.recent(voiceId));
       if (entry) {
         openingId = entry.id;

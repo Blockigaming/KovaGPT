@@ -29,6 +29,7 @@ export function createAckCache(options?: {
   ): Promise<{ bytes: Uint8Array; durationMs: number; text: string } | null>;
   server(voice: { voiceId?: string; modelId: string; fingerprint: string }): void;
   hasStarter(voiceId: string, entry: { id: string; text: string }): boolean;
+  starterReady(voiceId: string, entry: { id: string; text: string }): boolean;
   getStarter(
     voiceId: string,
     entry: { id: string; text: string },

@@ -40,7 +40,11 @@ test("only verified recordings of an opening count, and prefetch fetches only th
   assert.equal(cache.hasStarter("jessica", recorded), true);
   assert.equal(cache.hasStarter("jessica", missing), false);
   assert.equal(cache.hasStarter("jessica", { id: recorded.id, text: "Something else," }), false);
-  await cache.prefetchStarters("jessica", RESPONSE_STARTERS);
+  const warming = cache.prefetchStarters("jessica", RESPONSE_STARTERS);
+  assert.equal(cache.starterReady("jessica", recorded), false, "pending clips cannot delay a turn");
+  await warming;
+  assert.equal(cache.starterReady("jessica", recorded), true);
+  assert.equal(cache.starterReady("jessica", missing), false);
   const starterUrls = urls.filter((url) => url.includes("/starter-"));
   assert.deepEqual(starterUrls, [`/voice-acks/jessica/${recorded.id}.mp3`]);
   const clip = await cache.getStarter("jessica", recorded);
@@ -59,6 +63,7 @@ test("a recording whose bytes do not match its manifest is never played", async 
   });
   await cache.warm("jessica");
   assert.equal(await cache.getStarter("jessica", entry), null);
+  assert.equal(cache.starterReady("jessica", entry), false);
 });
 
 test("a suppressed turn never plays a waiting clip", () => {
@@ -128,6 +133,7 @@ test("changing tier or provider prevents stale starter downloads, prompts and re
   assert.ok(await cache.getStarter(voiceId, entry));
   cache.server({ voiceId, modelId: "eleven_flash_v2_5", fingerprint: "a".repeat(64) });
   assert.equal(await cache.getStarter(voiceId, entry), null);
+  assert.equal(cache.starterReady(voiceId, entry), false);
   assert.equal(requests, 1);
 });
 

@@ -150,3 +150,15 @@ test("startup acknowledges durable recovery only after a successful device commi
   await controller.initialize();
   assert.equal(statuses.at(-1).deviceSaved, true);
 });
+
+test("failed initialization exposes only its stage and clears it on recovery", async () => {
+  let fail = true;
+  const { controller } = harness(async () => {
+    if (fail) throw new Error("private draft");
+  });
+  await assert.rejects(controller.initialize(), /private draft/);
+  assert.equal(controller.initializationStage, "write");
+  fail = false;
+  await controller.initialize();
+  assert.equal(controller.initializationStage, null);
+});

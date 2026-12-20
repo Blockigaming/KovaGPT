@@ -351,7 +351,7 @@ export function ChatHistorySyncRuntime() {
               const delay = singleAttempt ? undefined : retryDelays[attempt];
               if (delay === undefined) {
                 view.retryInitialization = () => initializeWriter(true);
-                event("device_error");
+                event("device_error", writer.initializationStage);
                 // Manual retry preempts this timer. Keep the lock and never
                 // enable edits until the owner's snapshot is durable.
                 recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
@@ -549,6 +549,13 @@ export function ChatHistorySyncStatus() {
       <p role="status" aria-live="polite" className="font-medium text-foreground/80">
         {labels[labelPhase] ?? "Chat sync is pending"}
       </p>
+      {labelPhase === "device_error" &&
+        state.error &&
+        ["read", "restore", "import", "archives", "write", "publish"].includes(state.error) &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("voiceTiming") === "1" && (
+          <small>Chat history stopped at {state.error}</small>
+        )}
       {state.migration > 0 && (
         <div className="mt-2 space-y-2">
           <p>

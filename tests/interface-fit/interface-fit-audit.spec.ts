@@ -129,6 +129,63 @@ if (scope === "public") {
     });
   }
 } else {
+  for (const theme of ["light", "dark"] as const) {
+    test(`signed-out header keeps sign-in accessible without Explore on phones in ${theme}`, async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      // Keep this layout test independent of external OAuth configuration.
+      await page.route("**/auth/v1/settings", (route) =>
+        route.fulfill({ json: { external: { google: false, github: false, email: true } } }),
+      );
+      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      const header = page.locator(".public-website-header");
+      const home = header.getByRole("link", { name: "KovaGPT home" });
+      const launch = header.getByRole("link", { name: "Open KovaGPT" });
+      const explore = header.getByRole("link", { name: "Explore KovaGPT" });
+      const viewport = page.viewportSize()!;
+      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+      await page.evaluate(() => document.fonts.ready);
+      for (const contrast of ["more", "no-preference"] as const) {
+        for (const reducedMotion of ["reduce", "no-preference"] as const) {
+          await page.emulateMedia({ contrast, reducedMotion });
+          // Simulate browser zoom through the available CSS viewport down to 320px.
+          for (const zoom of [0.8, 1.25, 1.5, 2, 4, 1]) {
+            const size = {
+              width: Math.max(320, Math.round(viewport.width / zoom)),
+              height: Math.max(256, Math.round(viewport.height / zoom)),
+            };
+            await page.setViewportSize(size);
+
+            const phone = size.width < 768 || (size.width < 1024 && size.height <= 500 && coarse);
+            await expect(home).toBeVisible();
+            await expect(launch).toBeVisible();
+            if (phone) {
+              await expect(header.locator(".public-phone-discover")).toBeHidden();
+              await expect(explore).toHaveCount(0);
+            } else {
+              await expect(explore).toBeVisible();
+              await expect(explore).toHaveAttribute("href", "/overview");
+            }
+
+            const brand = (await home.boundingBox())!;
+            const action = (await launch.boundingBox())!;
+            expect(brand.x + brand.width).toBeLessThanOrEqual(action.x + 1);
+            expect(action.x + action.width).toBeLessThanOrEqual(size.width + 1);
+            expect(
+              Math.abs(brand.y + brand.height / 2 - action.y - action.height / 2),
+            ).toBeLessThan(2);
+          }
+        }
+      }
+      await launch.click();
+      await expect(page.locator("#public-sign-in-email")).toBeFocused();
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("every response action fits without horizontal toolbar scrolling", async ({
     page,
   }, info) => {

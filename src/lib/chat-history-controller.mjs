@@ -119,11 +119,16 @@ export function createChatHistoryController({
       () => false,
     );
   }
+  // A fixed stage name lets the opt-in timing view distinguish a bad stored
+  // snapshot from an IndexedDB failure without reporting any record contents.
+  let initializationStage = null;
   async function initialize() {
     return queue(async () => {
+      initializationStage = "read";
       summary("connecting");
       const stored = await loadDevice(ownerId);
       if (!alive()) return;
+      initializationStage = "restore";
       if (
         stored &&
         (stored.ownerId !== ownerId ||
@@ -135,6 +140,7 @@ export function createChatHistoryController({
       let next;
       if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
       else {
+        initializationStage = "import";
         const legacy = getLegacy();
         next = await seedChatHistory(
           createChatHistoryState(ownerId, stored?.localEpoch),
@@ -142,8 +148,11 @@ export function createChatHistoryController({
           legacy.archived,
         );
       }
+      initializationStage = "archives";
       next = await normalizeArchives(next);
+      initializationStage = "write";
       await commitDevice(null, next, { signal });
+      initializationStage = "publish";
       if (!alive()) return;
       state = next;
       changed({
@@ -153,6 +162,7 @@ export function createChatHistoryController({
         dirty,
       });
       summary("connecting", null, !dirty);
+      initializationStage = null;
     });
   }
   function markDirty() {
@@ -341,6 +351,9 @@ export function createChatHistoryController({
     markDirty,
     pump,
     getState: () => state,
+    get initializationStage() {
+      return initializationStage;
+    },
     get retryDelay() {
       return Math.max(0, retryAt - now(), nextPullAt - now(), localRetryAt - now());
     },

@@ -177,6 +177,7 @@ export function createAckCache({
   // They are not offered again on this page, since every pick would fall back
   // to synthesizing the whole first sentence. A download lost to the network
   // is not remembered, so the next turn tries it again.
+  const readyStarters = new Set();
   const unusableStarters = new Set();
   const openingBanks = new Map();
   const openingRoot = (voiceId) => {
@@ -352,6 +353,10 @@ export function createAckCache({
         !unusableStarters.has(starterUrl(voiceId, entry)),
       );
     },
+    // The manifest alone does not guarantee that the audio is ready.
+    starterReady(voiceId, entry) {
+      return this.hasStarter(voiceId, entry) && readyStarters.has(starterUrl(voiceId, entry));
+    },
     async getStarter(voiceId, entry) {
       if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return null;
       if (
@@ -395,6 +400,7 @@ export function createAckCache({
             .map((byte) => byte.toString(16).padStart(2, "0"))
             .join("");
           if (hash !== meta.sha256) return unusable();
+          readyStarters.add(url);
           return {
             bytes,
             durationMs: meta.durationMs,
