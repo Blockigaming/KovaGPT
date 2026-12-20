@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 const read = (path) => readFileSync(path, "utf8");
 const inventory = JSON.parse(read("docs/page-parity/source-inventory.json"));
@@ -86,7 +86,7 @@ test("route manifest includes reusable public, publishing, developer, assistant 
       routes.records.some(({ canonicalPath }) => canonicalPath === pattern),
       pattern,
     );
-  assert.equal(routes.reviewedPublicRouteCount, 608);
+  assert.equal(routes.reviewedPublicRouteCount, 607);
 });
 
 test("Maps is noindex and renders the dedicated provider-backed experience", () => {
@@ -169,7 +169,7 @@ test("public catch-all rejects every reserved application and security namespace
   assert.match(catchAll, /await import\("@\/lib\/public-content-expanded"\)/u);
 });
 
-test("all 608 reconciled public routes are reviewed and the sitemap retains 165 substantive routes", async () => {
+test("all 607 current public routes are reviewed and the sitemap retains 164 substantive routes", async () => {
   const review = JSON.parse(read("docs/page-parity/indexable-content-review.json"));
   const developer = JSON.parse(read("docs/release-reconciliation/developer-contract-report.json"));
   assert.equal(review.reviewedRouteCount, 608);
@@ -192,9 +192,15 @@ test("all 608 reconciled public routes are reviewed and the sitemap retains 165 
   );
   const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES } =
     await import("../../src/lib/seo-policy.mjs");
-  assert.equal(PUBLIC_REVIEW_PATHS.length, 608);
-  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 165);
+  assert.equal(PUBLIC_REVIEW_PATHS.length, 607);
+  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 164);
+  // The archived review predates the retirement of the standalone Images page.
+  assert.deepEqual(
+    new Set(PUBLIC_REVIEW_PATHS),
+    new Set(review.records.map(({ route }) => route).filter((route) => route !== "/images")),
+  );
   const indexed = new Set(PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path));
+  assert.equal(indexed.has("/images"), false);
   for (const { route } of developer.records) assert.equal(indexed.has(route), false, route);
   for (const unavailableProgram of [
     "/economic-research-exchange",
@@ -210,11 +216,18 @@ test("all 608 reconciled public routes are reviewed and the sitemap retains 165 
 
 test("release route manifest is generated from all route files and one sitemap source", async () => {
   const manifest = JSON.parse(read("docs/release-reconciliation/canonical-route-manifest.json"));
-  assert.equal(manifest.routeFileCount, 174);
-  assert.equal(manifest.records.length, 174);
-  assert.equal(manifest.sitemapCount, 165);
-  assert.equal(manifest.reviewedPublicRouteCount, 608);
-  assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, 174);
+  const routeFiles = readdirSync("src/routes", { recursive: true })
+    .filter((file) => /\.tsx?$/u.test(file))
+    .map((file) => "src/routes/" + file);
+  assert.deepEqual(
+    new Set(manifest.records.map(({ routeFile }) => routeFile)),
+    new Set(routeFiles),
+  );
+  assert.equal(manifest.routeFileCount, routeFiles.length);
+  assert.equal(manifest.records.length, routeFiles.length);
+  assert.equal(manifest.sitemapCount, 164);
+  assert.equal(manifest.reviewedPublicRouteCount, 607);
+  assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, routeFiles.length);
   const { PUBLIC_SITEMAP_ENTRIES } = await import("../../src/lib/seo-policy.mjs");
   const associatedSitemapPaths = new Set(
     manifest.records.flatMap((record) => [
