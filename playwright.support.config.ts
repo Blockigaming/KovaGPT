@@ -1,0 +1,32 @@
+import { defineConfig } from "@playwright/test";
+export default defineConfig({
+  testDir: "./tests/e2e",
+  testMatch: ["support-focus.spec.ts", "ui-finish.spec.ts"],
+  grep: /Support search and Library images|old Images links/,
+  workers: 2,
+  timeout: 60000,
+  expect: { timeout: 10000 },
+  webServer: {
+    command: "npm run preview -- --host 127.0.0.1 --port 4189",
+    url: "http://127.0.0.1:4189",
+    timeout: 120000,
+  },
+  use: { baseURL: "http://127.0.0.1:4189", trace: "retain-on-failure" },
+  projects: (["chromium", "webkit", "firefox"] as const).flatMap((browserName) =>
+    [320, 390, 430, 768, 820, 1024, 1440]
+      .flatMap((width) =>
+        [1, 2].map((zoom) => ({
+          name: browserName + "-" + width + "-" + zoom,
+          use: {
+            browserName,
+            viewport: { width: Math.round(width / zoom), height: Math.round(900 / zoom) },
+            deviceScaleFactor: zoom,
+            hasTouch: width <= 1024,
+            isMobile: browserName !== "firefox" && width <= 1024,
+            contrast: zoom === 2 ? ("more" as const) : ("no-preference" as const),
+          },
+        })),
+      )
+      .filter((p) => p.use.viewport.width >= 320),
+  ),
+});

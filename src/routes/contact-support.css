@@ -277,7 +277,9 @@
   box-shadow: none;
 }
 
-[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] .kova-support-search:focus {
+[data-public-shell]
+  main[data-ui-reference="chatgpt-support-collections"]
+  .kova-support-search:focus {
   background-color: color-mix(in srgb, var(--foreground) 8%, var(--background)) !important;
   color: var(--foreground);
   caret-color: currentColor;

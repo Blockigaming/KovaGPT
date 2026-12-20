@@ -31,7 +31,8 @@ for (const state of states) {
     await waitForKovaHydration(page);
     if (state.name === "settings") {
       await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-    } else if (state.route === "/") {
+    } else if (state.route === "/" || state.route === "/images") {
+      await expect.poll(() => new URL(page.url()).pathname).toBe("/");
       await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
       if (state.saved) await expect(page.getByText("A practical release checklist:")).toBeVisible();
       else await expect(page.locator(".kova-greeting h1")).toBeVisible();

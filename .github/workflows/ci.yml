@@ -262,6 +262,10 @@ jobs:
         run: npm run build
         timeout-minutes: 10
 
+      - name: Support focus and image navigation across browsers
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: npx playwright test -c playwright.support.config.ts
+
       - name: Accessibility checks
         if: needs.verify-source.outputs.run_ci == 'true'
         env:

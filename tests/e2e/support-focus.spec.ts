@@ -32,9 +32,13 @@ for (const theme of ["light", "dark"] as const) {
     await input.press("Tab");
     await page.keyboard.press("Shift+Tab");
     await check();
-    await page.locator(".kova-support-popular button").first().click();
-    await check();
-    await expect(input).not.toHaveValue("");
+    if ((page.viewportSize()?.width ?? 1024) >= 768) {
+      await page.locator(".kova-support-popular button").first().click();
+      await check();
+      await expect(input).not.toHaveValue("");
+    } else {
+      await expect(page.locator(".kova-support-popular")).toBeHidden();
+    }
     await page.goto("/library");
     await waitForKovaHydration(page);
     for (const name of ["Images", "All"]) {
