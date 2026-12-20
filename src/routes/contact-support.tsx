@@ -18,7 +18,8 @@ import {
   Settings,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { PublicShell } from "@/components/public/PublicShell";
 import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
@@ -132,12 +133,34 @@ function searchScore(faq: HelpFaq, query: string) {
   );
 }
 
+// Resolving a returning user's session can remount the public route. Only
+// hand off the active search during that commit, never across navigations,
+// sign-out or an account switch.
+const initialSearch = new WeakMap<Document, string>();
+
 function ContactSupportPage() {
+  const { isLoaded } = useUser();
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<number | null>(null);
   const [limit, setLimit] = useState(12);
   const searchRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const input = searchRef.current;
+    if (!input) return;
+    const pending = initialSearch.get(document);
+    if (pending !== undefined) {
+      initialSearch.delete(document);
+      setQuery(pending);
+      input.focus({ preventScroll: true });
+    }
+    if (isLoaded) return;
+    return () => {
+      if (document.activeElement !== input) return;
+      initialSearch.set(document, input.value);
+      queueMicrotask(() => initialSearch.delete(document));
+    };
+  }, [isLoaded]);
   useEffect(() => {
     if (topic === null) return;
     if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -168,9 +191,21 @@ function ContactSupportPage() {
     setTopic(null);
     setLimit(12);
   };
+  const focusSearch = () => {
+    const input = searchRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    // On short touch screens WebKit can keep focus on the input while a
+    // button below it is tapped. Reveal it after the results change height.
+    requestAnimationFrame(() => {
+      if (document.activeElement === input) {
+        input.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    });
+  };
   const reset = () => {
     updateQuery("");
-    searchRef.current?.focus();
+    focusSearch();
   };
 
   return (
@@ -233,7 +268,7 @@ function ContactSupportPage() {
                   type="button"
                   onClick={() => {
                     updateQuery(question);
-                    searchRef.current?.focus();
+                    focusSearch();
                   }}
                   className="inline-flex items-center rounded-full px-2 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >

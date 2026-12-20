@@ -15,17 +15,19 @@ export default defineConfig({
   projects: (["chromium", "webkit", "firefox"] as const).flatMap((browserName) =>
     [320, 390, 430, 768, 820, 1024, 1440]
       .flatMap((width) =>
-        [1, 2].map((zoom) => ({
-          name: browserName + "-" + width + "-" + zoom,
-          use: {
-            browserName,
-            viewport: { width: Math.round(width / zoom), height: Math.round(900 / zoom) },
-            deviceScaleFactor: zoom,
-            hasTouch: width <= 1024,
-            isMobile: browserName !== "firefox" && width <= 1024,
-            contrast: zoom === 2 ? ("more" as const) : ("no-preference" as const),
-          },
-        })),
+        (width === 1440 ? [0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4] : [1, 2]).map(
+          (zoom) => ({
+            name: browserName + "-" + width + "-" + zoom,
+            use: {
+              browserName,
+              viewport: { width: Math.round(width / zoom), height: Math.round(900 / zoom) },
+              deviceScaleFactor: zoom,
+              hasTouch: width <= 1024,
+              isMobile: browserName !== "firefox" && width <= 1024,
+              contrast: zoom === 2 ? ("more" as const) : ("no-preference" as const),
+            },
+          }),
+        ),
       )
       .filter((p) => p.use.viewport.width >= 320),
   ),

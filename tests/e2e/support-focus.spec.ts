@@ -11,8 +11,15 @@ for (const theme of ["light", "dark"] as const) {
     const check = async () => {
       await expect(input).toBeFocused();
       await expect(input).toBeInViewport();
-      await expect(page.locator(".kova-support-search-field")).toHaveCSS("outline-style", "solid");
-      await expect(page.locator(".kova-support-search-field")).toHaveCSS("outline-width", "2px");
+      const field = page.locator(".kova-support-search-field");
+      await expect(field).toHaveCSS("outline-style", "solid");
+      // WebKit snaps a 2 CSS pixel outline to whole device pixels at fractional zoom.
+      const { width, scale } = await field.evaluate((element) => ({
+        width: parseFloat(getComputedStyle(element).outlineWidth),
+        scale: window.devicePixelRatio,
+      }));
+      expect(Math.round(width * scale)).toBeGreaterThanOrEqual(Math.max(1, Math.floor(2 * scale)));
+      expect(Math.round(width * scale)).toBeLessThanOrEqual(Math.ceil(2 * scale));
     };
     await input.hover();
     if (info.project.use.hasTouch) await input.tap();
