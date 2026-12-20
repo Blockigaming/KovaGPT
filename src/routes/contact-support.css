@@ -276,3 +276,11 @@
 [data-ui-reference="chatgpt-support-collections"] .kova-support-topic:hover:not(:focus-visible) {
   box-shadow: none;
 }
+
+[data-public-shell] main[data-ui-reference="chatgpt-support-collections"] .kova-support-search:focus {
+  background-color: color-mix(in srgb, var(--foreground) 8%, var(--background)) !important;
+  color: var(--foreground);
+  caret-color: currentColor;
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px;
+}

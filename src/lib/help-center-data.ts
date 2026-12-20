@@ -321,7 +321,7 @@ const rows: Row[] = [
   [
     "Files & images",
     "How do I generate an image?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
   ],
   [
     "Files & images",

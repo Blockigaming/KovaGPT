@@ -18,12 +18,12 @@ const states = [
   { name: "projects", route: "/projects", saved: false },
   { name: "connections", route: "/apps", saved: false },
   { name: "settings", route: "/?settings=profile", saved: false },
-  { name: "images", route: "/images", saved: false },
+  { name: "home", route: "/images", saved: false },
   { name: "tasks", route: "/scheduled-tasks", saved: false },
 ];
 
 for (const state of states) {
-  test(`measure ${state.name}`, async ({ page }, info) => {
+  test(`measure ${state.name} at ${state.route}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await fixture(page, "dark", true, state.saved, "plus");

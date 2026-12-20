@@ -211,7 +211,7 @@ function ContactSupportPage() {
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
               placeholder="Search for answers..."
-              className="kova-support-search h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden sm:h-16"
+              className="kova-support-search h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden sm:h-16"
             />
             {query && (
               <button

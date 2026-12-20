@@ -3,7 +3,7 @@ import {
   validCustomImageSize,
   type ImageShape,
 } from "@/lib/multimodal/image-size-policy.mjs";
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import "@/styles/images-collection.css";
 import { imageApiRequest } from "@/lib/image-api-client";
 import ImageEditControls, { type ImageEditSelection } from "@/components/ImageEditControls";
@@ -58,6 +58,9 @@ import { MAPS_RELEASE_APPROVED } from "@/lib/maps-release-gate";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/images")({
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
+  },
   component: ImagesPage,
   head: () => ({
     meta: [

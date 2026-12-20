@@ -59,7 +59,7 @@ function Page() {
         "Watercolor illustration of a mountain range for a blog header",
       ]}
       ctas={[
-        { label: "Generate an Image", to: "/images" },
+        { label: "Open chat", to: "/" },
         { label: "See Pricing", to: "/pricing" },
       ]}
       faq={faq}

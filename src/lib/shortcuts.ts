@@ -12,7 +12,6 @@ export type ShortcutId =
   | "open-projects"
   | "open-library"
   | "open-settings"
-  | "generate-image"
   | "toggle-sidebar"
   | "focus-input";
 
@@ -49,12 +48,6 @@ export const DEFAULT_SHORTCUTS: Shortcut[] = [
     label: "Open Settings",
     description: "Open the Settings dialog",
     combo: "Mod+,",
-  },
-  {
-    id: "generate-image",
-    label: "Generate image",
-    description: "Open image generator",
-    combo: "Mod+Shift+I",
   },
   {
     id: "toggle-sidebar",

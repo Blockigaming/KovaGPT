@@ -58,7 +58,7 @@ const featureRows = [
     "Create images",
     "Turn a visual idea into an image when your account has an available image allowance.",
     "Describe the picture",
-    "Choose Create Image in the composer or open Images. Describe the subject, style, framing, and any text to include. Use the size options supported by the selected image model.",
+    "Choose Create Image in the composer. Describe the subject, style, framing, and any text to include. Use the size options supported by the selected image model.",
     [
       "Choose an aspect ratio",
       "Be precise about text and placement",
@@ -66,7 +66,7 @@ const featureRows = [
     ],
     "Know the limits",
     "Image generation requires sign-in, a configured provider, and remaining plan allowance. It is separate from attaching an existing image for discussion. Generated text and fine details may need correction.",
-    "/images",
+    "/",
   ],
   [
     "files",

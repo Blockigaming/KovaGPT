@@ -498,7 +498,7 @@ const topics: readonly AcademyTopic[] = [
       "Do not present synthetic evidence as real",
       "Follow disclosure rules for the intended use",
     ],
-    action: { label: "Open Images", to: "/images" },
+    action: { label: "Open chat", to: "/" },
   },
   {
     slug: "managers",
