@@ -1,58 +1,19 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-const routes = [
-  "/contact-support",
-  "/help",
-  "/status",
-  "/privacy",
-  "/terms",
-  "/refund",
-  "/legal",
-  "/",
-  "/about",
-  "/overview",
-  "/features",
-  "/pricing",
-  "/pricing#compare-plans",
-  "/download",
-  "/getting-started",
-  "/use-cases",
-  "/changelog",
-  "/resources/faq",
-  "/resources/supported-countries",
-  "/resources/supported-languages",
-  "/contact",
-  "/academy",
-  "/features/chat",
-  "/modes",
-  "/features/search",
-  "/gpts",
-  "/features/reasoning",
-  "/features/images",
-  "/features/files",
-  "/features/projects",
-  "/features/library",
-  "/features/memory",
-  "/features/personalization",
-  "/features/security",
-  "/features/mobile",
-  "/connections/github",
-  "/connections/google-drive",
-  "/connections/gmail",
-  "/connections/google-calendar",
-  "/connections/notion",
-  "/connections/linear",
-  "/connections/microsoft-teams",
-  "/connections/sharepoint",
-  "/connections/outlook",
-  "/connections/outlook-calendar",
-  "/connections/onedrive",
-  "/connections/slack",
-  "/connections/android-health-connect",
-  "/connections/apple-health",
-  "/connections/etoro",
-];
+import {
+  routes,
+  themes,
+  tiers,
+  register,
+  manualPath,
+  selected,
+} from "../../scripts/public-qa/matrix.mjs";
+import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
+import { installAuthenticatedFixture } from "./authenticated-fixture.ts";
+const config = selected();
+const { width, height, touch, iphone, screenWidth, screenHeight, dpr, motion, forced, text } =
+  config;
 const origin = "http://127.0.0.1:4189";
 const selector = [
   "a[href]",
@@ -73,27 +34,40 @@ const selector = [
   "[contenteditable=true]",
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
-const shard = Number(process.env.PART);
-const width = Number(process.env.WIDTH);
-const touch = width < 1024;
-const height = { 390: 844, 820: 1180, 1440: 900 }[width];
 const sha = process.env.KOVA_BUILD_SHA;
 const dir = "public-interactions";
 mkdirSync(dir, { recursive: true });
 const digest = (s) => createHash("sha256").update(s).digest("hex");
-const reviewRows = readFileSync("docs/public-destination-review.md", "utf8")
-  .split(/\r?\n/)
-  .filter((line) => /^- \[[ xX]\]/.test(line));
-const destinationList = [
-  ...new Set(
-    reviewRows.flatMap((line) => [...line.matchAll(/\x60(\/[^\s\x60]*)\x60/g)].map((m) => m[1])),
-  ),
-];
-const unlinked = reviewRows.filter((line) => !/\x60\//.test(line));
-if (!Number.isInteger(shard) || shard < 0 || shard > 9 || !height || !sha)
-  throw Error("Missing audit configuration");
-const protectedPath =
-  /^\/(?:api|oauth|auth\/callback|logout|signout|sign-out|billing\/checkout)(?:\/|$)/i;
+const { paths: destinationList, unlinked } = register(
+  readFileSync("docs/public-destination-review.md", "utf8"),
+);
+if (!sha) throw Error("Missing audit revision");
+
+async function verifyEnvironment(page, theme) {
+  await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+  await expect(page.locator("html")).toHaveCSS("font-size", (16 * text) / 100 + "px");
+  expect(page.viewportSize()).toEqual({ width, height });
+  const actual = await page.evaluate(() => ({
+    dark: matchMedia("(prefers-color-scheme: dark)").matches,
+    reduce: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    forced: matchMedia("(forced-colors: active)").matches,
+    touch: navigator.maxTouchPoints > 0,
+    dpr: devicePixelRatio,
+    screen: [screen.width, screen.height],
+    iphone: /iPhone/.test(navigator.userAgent),
+  }));
+  expect(actual.dpr).toBeCloseTo(dpr, 2);
+  expect(actual).toMatchObject({
+    dark: theme === "dark",
+    reduce: motion === "reduced",
+    forced,
+    iphone,
+  });
+  // Firefox reports the emulated viewport as screen and maxTouchPoints=0
+  // even when touch input is enabled. Verify delivery with a trusted event.
+  if (config.browserName === "chromium") expect(actual.screen).toEqual([screenWidth, screenHeight]);
+  return actual;
+}
 async function ready(page) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready", {
     timeout: 30000,
@@ -170,8 +144,10 @@ async function inventory(page) {
       const key = base + ":" + nth;
       rows.push({
         key,
+        footer: !!e.closest(".kova-footer-nav a"),
         chapter: e.matches('button[aria-controls="overview-product-gallery"]'),
         output: e.matches(".kova-response-output-content"),
+        supportAnswer: e.matches(".kova-support-answer > summary"),
         supportTopic: e.id === "support-topic",
         modelArticle: e.getAttribute("data-model-article"),
         directoryRow: e.matches(".kova-help-faq-toggle,.country-option"),
@@ -228,7 +204,13 @@ async function signature(page) {
   );
 }
 async function publicContext(browser, browserName, theme) {
+  expect(browserName).toBe(config.browserName);
   const context = await browser.newContext({
+    ...(iphone ? devices["iPhone 13"] : {}),
+    screen: { width: screenWidth, height: screenHeight },
+    deviceScaleFactor: dpr,
+    reducedMotion: motion === "reduced" ? "reduce" : "no-preference",
+    ...(forced ? { forcedColors: "active" } : {}),
     baseURL: origin,
     viewport: { width, height },
     hasTouch: touch,
@@ -237,9 +219,23 @@ async function publicContext(browser, browserName, theme) {
     serviceWorkers: "block",
     acceptDownloads: false,
   });
-  await context.addInitScript((t) => {
-    if (location.origin === "http://127.0.0.1:4189") localStorage.setItem("kova-theme-mode", t);
-  }, theme);
+  // Every navigation and popup gets the same scale, including reloads and replay.
+  await context.addInitScript(
+    ({ theme, text, origin }) => {
+      if (location.origin !== origin) return;
+      localStorage.setItem("kova-theme-mode", theme);
+      if (text === 100) return;
+      const scale = () =>
+        document.documentElement.style.setProperty(
+          "font-size",
+          (16 * text) / 100 + "px",
+          "important",
+        );
+      if (document.documentElement) scale();
+      else document.addEventListener("DOMContentLoaded", scale, { once: true });
+    },
+    { theme, text, origin },
+  );
   await context.route("**/*", async (r) => {
     const req = r.request(),
       u = new URL(req.url());
@@ -518,14 +514,150 @@ async function modelReader(page, hash, method) {
   await expect(page.locator(".models-card")).toHaveCount(7);
 }
 
+const choose = (el, method) =>
+  method === "keyboard" ? el.press("Enter") : touch ? el.tap() : el.click();
+
+async function libraryCombinations(page, data) {
+  const library = page.locator(".library-sample");
+  for (const method of ["keyboard", "pointer"])
+    for (const layout of ["Grid", "List"]) {
+      const view = library.getByRole("button", { name: layout + " view" });
+      await choose(view, method);
+      await expect(view).toHaveAttribute("aria-pressed", "true");
+      for (const [category, kind] of Object.entries({
+        All: null,
+        Chats: "Conversation",
+        Images: "Image",
+        Files: "File",
+        Text: "Text",
+      })) {
+        const filter = library.getByRole("button", { name: category, exact: true });
+        await choose(filter, method);
+        await expect(filter).toHaveAttribute("aria-pressed", "true");
+        const items = library.locator(".library-items.is-" + layout.toLowerCase() + " article");
+        await expect(items).toHaveCount(5);
+        await expect(items.locator("p")).toHaveText(
+          kind ? Array(5).fill(kind) : ["Conversation", "Image", "File", "Text", "Conversation"],
+        );
+        data.actions.push({
+          key: layout + "/" + category,
+          method,
+          kind: "library",
+          completed: true,
+        });
+      }
+    }
+}
+
+// A repeated "Show more" has the same accessible name on every page of
+// results. Traverse each topic in place, including every last partial page.
+async function supportDirectory(page, data, save) {
+  const topics = page.locator(".kova-support-topic");
+  await expect(topics).toHaveCount(9);
+  const search = page.getByRole("searchbox", { name: "Search support" });
+  const checkFocus = async () => {
+    await expect(search).toBeFocused();
+    await expect(search).toBeInViewport();
+    await expect(search).toBeVisible();
+    const field = page.locator(".kova-support-search-field");
+    await expect(field).toHaveCSS("outline-style", "solid");
+    await expect(field).toHaveCSS("outline-width", "2px");
+    expect(
+      await field.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return (
+          css.outlineColor !== getComputedStyle(document.body).backgroundColor &&
+          css.outlineColor !== "rgba(0, 0, 0, 0)"
+        );
+      }),
+    ).toBe(true);
+  };
+  for (const method of ["pointer", "keyboard"]) {
+    if (method === "pointer") await choose(search, method);
+    else {
+      await search.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+    }
+    await checkFocus();
+    await search.fill("billing");
+    await checkFocus();
+    const result = page.locator(".kova-support-answer summary").first();
+    await choose(result, method);
+    await expect(page.locator(".kova-support-answer[open]").first()).toBeVisible();
+    await choose(result, method);
+    await search.fill("noresultsqzx987");
+    await checkFocus();
+    await expect(page.locator(".kova-support-empty")).toBeVisible();
+    await choose(page.getByRole("button", { name: "Browse all topics" }), method);
+    await expect(search).toHaveValue("");
+    await checkFocus();
+    data.actions.push({
+      key: "Search, no results and clear",
+      method,
+      kind: "search-focus",
+      completed: true,
+    });
+    const questions = new Set();
+    for (let i = 0; i < 9; i++) {
+      const topic = topics.nth(i);
+      const name = await topic.locator("span").nth(0).innerText();
+      await choose(topic, method);
+      await expect(page.locator("#support-topics-heading")).toHaveText(name);
+      const total = Number(
+        (await page.locator(".kova-support-results [role=status]").innerText()).replace(/\D/g, ""),
+      );
+      expect(total).toBeGreaterThan(0);
+      const answers = page.locator(".kova-support-answer");
+      const more = page.getByRole("button", { name: "Show more answers" });
+      while ((await answers.count()) < total) {
+        const count = await answers.count();
+        await choose(more, method);
+        await expect(answers).toHaveCount(Math.min(total, count + 12));
+      }
+      await expect(answers).toHaveCount(total);
+      await expect(more).toBeHidden();
+      for (let j = 0; j < total; j++) {
+        const answer = answers.nth(j),
+          summary = answer.locator("summary"),
+          body = answer.locator("p");
+        const key = await summary.innerText();
+        questions.add(key);
+        await choose(summary, method);
+        await expect(body).toBeVisible();
+        await expect(body).not.toHaveText("");
+        await choose(summary, method);
+        await expect(body).toBeHidden();
+        data.actions.push({ key, method, kind: "support-answer", completed: true });
+      }
+      await choose(page.getByRole("button", { name: "All topics", exact: true }), method);
+      await expect(topics).toHaveCount(9);
+      save();
+    }
+    expect(questions.size).toBeGreaterThanOrEqual(1000);
+  }
+}
+
 for (const [i, route] of routes.entries()) {
-  if (i % 10 !== shard) continue;
-  for (const theme of ["light", "dark"]) {
+  for (const theme of themes) {
     test("Controls " + (i + 1) + " " + route + " " + theme, async ({ browser, browserName }) => {
       test.setTimeout(2400000);
       const ctx = await publicContext(browser, browserName, theme);
       let page;
       const blocked = new Set();
+      const inputEvents = new Set();
+      await ctx.exposeBinding("recordPublicInput", (_, type) => {
+        inputEvents.add(type);
+      });
+      await ctx.addInitScript(() => {
+        for (const type of ["touchstart", "mousedown", "keydown"])
+          document.addEventListener(
+            type,
+            (e) => {
+              if (e.isTrusted) void window.recordPublicInput(type);
+            },
+            { capture: true, once: true },
+          );
+      });
       ctx.on("requestfailed", (request) => {
         const url = new URL(request.url());
         if (url.origin !== origin || !["GET", "HEAD"].includes(request.method()))
@@ -537,7 +669,7 @@ for (const [i, route] of routes.entries()) {
         sha,
         route,
         theme,
-        width,
+        config,
         browserName,
         actions: [],
         disabled: [],
@@ -555,6 +687,7 @@ for (const [i, route] of routes.entries()) {
         const list = await inventory(page);
         for (const row of list) {
           if (path === "/overview" && row.chapter) continue;
+          if (path === "/contact-support" && row.supportAnswer) continue;
           if (row.directoryRow && (path === "/help" || path === "/resources/supported-countries"))
             continue;
           if (row.disabled) {
@@ -578,7 +711,20 @@ for (const [i, route] of routes.entries()) {
                 "radio",
                 "option",
               ].includes(row.kind) ||
-              ["submit", "button", "checkbox", "radio"].includes(row.type));
+              [
+                "submit",
+                "button",
+                "checkbox",
+                "radio",
+                "text",
+                "search",
+                "email",
+                "textarea",
+                "url",
+                "tel",
+                "number",
+                "password",
+              ].includes(row.type));
           const methods =
             row.type === "range"
               ? ["keyboard"]
@@ -605,7 +751,7 @@ for (const [i, route] of routes.entries()) {
         await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
         if (path === "/")
           await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
-        await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+        data.environment = await verifyEnvironment(page, theme);
         if (path === "/academy") {
           await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
           await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
@@ -615,7 +761,7 @@ for (const [i, route] of routes.entries()) {
             "data-state",
             /^(responding|unverified)$/,
           );
-        if (i === 12) {
+        if (route === "/pricing#compare-plans") {
           const panel = page.locator("details.pricing-detailed-comparison");
           await panel.locator("summary").click();
           await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
@@ -776,14 +922,25 @@ for (const [i, route] of routes.entries()) {
             await el.fill("");
             return "clear";
           }
-          await el.fill(value);
+          if (step.method === "pointer") {
+            if (touch) await el.tap();
+            else await el.click();
+            await expect(el).toBeFocused();
+          }
+          if (
+            step.method === "keyboard" &&
+            ["search", "text", "email", "textarea"].includes(row.type)
+          ) {
+            await el.fill("");
+            await el.pressSequentially(value);
+          } else await el.fill(value);
           if (row.tag === "textarea" || row.tag === "input") await expect(el).toHaveValue(value);
           return "field";
         }
         if (
           href &&
           (href.origin !== origin ||
-            protectedPath.test(href.pathname) ||
+            manualPath(href.pathname) ||
             (await el.evaluate((e) => e.hasAttribute("download"))))
         ) {
           const native =
@@ -885,6 +1042,8 @@ for (const [i, route] of routes.entries()) {
         await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
         await ready(page);
         await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+        await verifyEnvironment(page, theme);
+        data.reloaded = true;
 
         await reset();
         if (path === "/help" || path === "/resources/supported-countries") {
@@ -896,7 +1055,17 @@ for (const [i, route] of routes.entries()) {
           await auditQuiz(page, data, save);
           await reset();
         }
+        if (path === "/contact-support") {
+          await supportDirectory(page, data, save);
+          await reset();
+        }
+        if (path === "/features/library") {
+          await libraryCombinations(page, data);
+          await reset();
+        }
         const directoryCount = data.actions.length;
+        data.specialActions = directoryCount;
+        data.footer = await page.locator(".kova-public-footer").count();
         const initial = await discover([]);
         expect(initial.length).toBeGreaterThan(0);
         if (path === "/modes")
@@ -944,6 +1113,10 @@ for (const [i, route] of routes.entries()) {
             await replay(step.chain);
             const { el, row } = await locate(step.key);
             expect(row.state).toEqual(step.state);
+            if (row.footer) {
+              record.footer = true;
+              record.href = row.href;
+            }
             // A portal or expanded list can move a control's ordinal. Keep the original
             // node for state checks so a new sibling cannot impersonate the toggle.
             const control = await el.elementHandle();
@@ -1159,7 +1332,24 @@ for (const [i, route] of routes.entries()) {
             issue(step.key, err.message);
           } finally {
             for (const popup of ctx.pages()) if (popup !== page) await popup.close();
-            save();
+            if (count % 10 === 0) save();
+          }
+        }
+        data.inputs = [...inputEvents];
+        expect(data.inputs).toContain(touch ? "touchstart" : "mousedown");
+        expect(data.inputs).toContain("keydown");
+        data.discovered = keys.size;
+        data.actionIds = digest([...keys].sort().join("\n"));
+        // A disappearing group must not silently reduce the action count.
+        const footerLinks = PUBLIC_WEBSITE_FOOTER.flatMap((group) =>
+          group.links.map((link) => link.to),
+        );
+        if (data.footer) {
+          for (const method of ["pointer", "keyboard"]) {
+            const visited = data.actions
+              .filter((a) => a.method === method && a.footer && a.kind === "link" && a.completed)
+              .map((a) => a.href);
+            expect(visited.sort()).toEqual([...footerLinks].sort());
           }
         }
         data.done =
@@ -1176,8 +1366,8 @@ for (const [i, route] of routes.entries()) {
   }
 }
 
-test("Independent destination register " + shard, async ({ browser, browserName }) => {
-  test.setTimeout(900000);
+test("Independent destination register", async ({ browser, browserName }) => {
+  test.setTimeout(1800000);
   expect(destinationList.length).toBeGreaterThanOrEqual(161);
   const results = [],
     failures = [];
@@ -1185,23 +1375,22 @@ test("Independent destination register " + shard, async ({ browser, browserName 
   const save = () =>
     writeFileSync(
       dir + "/destinations.json",
-      JSON.stringify({ sha, browserName, width, shard, unlinked, results, failures }),
+      JSON.stringify({ sha, browserName, config, unlinked, results, failures }),
     );
-  for (const theme of ["light", "dark"]) {
+  for (const theme of themes) {
     const ctx = await publicContext(browser, browserName, theme);
     const page = await ctx.newPage();
     page.on("pageerror", (error) =>
       failures.push([page.url(), theme, error.message.slice(0, 420)]),
     );
     try {
-      for (const [index, path] of destinationList.entries()) {
-        if (index % 10 !== shard) continue;
+      for (const path of destinationList) {
         const entry = { path, theme };
         results.push(entry);
         try {
           const u = new URL(path, origin);
           expect(u.origin).toBe(origin);
-          if (protectedPath.test(u.pathname) || path.includes("...")) {
+          if (manualPath(path)) {
             entry.manual = true;
             continue;
           }
@@ -1214,7 +1403,7 @@ test("Independent destination register " + shard, async ({ browser, browserName 
           await ready(page);
           if (u.pathname === "/")
             await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
-          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          await verifyEnvironment(page, theme);
           entry.final = page.url();
           expect(new URL(entry.final).origin).toBe(origin);
           if (u.hash)
@@ -1232,6 +1421,139 @@ test("Independent destination register " + shard, async ({ browser, browserName 
       await ctx.close();
     }
   }
-  expect(results.length).toBe(2 * destinationList.filter((_, i) => i % 10 === shard).length);
+  expect(results.length).toBe(2 * destinationList.length);
   expect(failures).toEqual([]);
 });
+
+// Exercise submit, refusal, retry, acknowledgement, reset and ambiguous delivery
+// against a browser-local endpoint. Nothing is sent to a live mailbox.
+for (const theme of themes)
+  for (const method of ["pointer", "keyboard"]) {
+    test("Support request fixture " + theme + " " + method, async ({ browser, browserName }) => {
+      const ctx = await publicContext(browser, browserName, theme);
+      try {
+        const page = await ctx.newPage();
+        const calls = [];
+        await page.route(origin + "/api/public/help-submit", async (route) => {
+          const req = route.request();
+          calls.push({ method: req.method(), ...req.postDataJSON() });
+          const status = [400, 429, 200, 503][calls.length - 1] ?? 500;
+          await route.fulfill({ status, json: { success: status === 200 } });
+        });
+        await page.goto("/help");
+        await ready(page);
+        await verifyEnvironment(page, theme);
+        const email = page.locator("#support-email"),
+          message = page.locator("#support-message");
+        const send = page.locator('#support-form button[type="submit"]');
+        await email.fill("bad");
+        await choose(send, method);
+        await expect(email).toBeFocused();
+        await expect(page.locator("#support-email-error")).toBeVisible();
+        await email.fill("qa@example.invalid");
+        await choose(send, method);
+        await expect(message).toBeFocused();
+        expect(calls).toEqual([]);
+        const content = "Local browser test of the support form.";
+        await message.fill(content);
+        for (const expected of ["Support did not accept", "Too many support requests"]) {
+          await choose(send, method);
+          await expect(page.locator('#support-form [role="alert"]')).toContainText(expected);
+          await expect(message).toHaveValue(content);
+        }
+        await choose(send, method);
+        await expect(page.locator('#support-form [role="status"]')).toContainText(
+          "Request accepted",
+        );
+        await choose(page.getByRole("button", { name: "Send another message" }), method);
+        await expect(message).toHaveValue("");
+        await message.fill(content);
+        await choose(send, method);
+        await expect(page.locator('#support-form [role="alert"]')).toContainText(
+          "no automatic retry",
+        );
+        await expect(send).toBeDisabled();
+        await expect(message).toHaveValue(content);
+        expect(calls).toHaveLength(4);
+        for (const call of calls)
+          expect(call).toMatchObject({
+            method: "POST",
+            email: "qa@example.invalid",
+            message: content,
+            variant: "help",
+          });
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+
+// Test every supported fixture tier at the public-to-account handoff. The
+// ordinary signed-out control traversal and the direct and resumed session
+// paths below use separate browser storage. No model or billing service runs.
+for (const theme of themes)
+  for (const tier of tiers)
+    for (const resume of [false, true]) {
+      test(
+        "Account fixture " + [theme, tier, resume ? "resume" : "direct"].join(" "),
+        async ({ browser, browserName }) => {
+          const context = await publicContext(browser, browserName, theme);
+          try {
+            const page = await context.newPage();
+            const requests = [];
+            const signIn = async () => {
+              await installAuthenticatedFixture(page, { tier, preserveStorageOnReload: true });
+              await page.addInitScript(
+                (value) => localStorage.setItem("kova-theme-mode", value),
+                theme,
+              );
+            };
+            if (!resume) await signIn();
+            await page.route("**/api/chat", async (route) => {
+              requests.push(route.request().postDataJSON());
+              await route.fulfill({
+                status: 200,
+                contentType: "text/event-stream",
+                body: 'data: {"choices":[{"delta":{"content":"Thinking launch fixture response"}}]}\n\ndata: [DONE]\n\n',
+              });
+            });
+            await page.route("**/api/title", (route) =>
+              route.fulfill({ json: { title: "Thinking launch" } }),
+            );
+            await page.goto("/features/reasoning");
+            await ready(page);
+            await verifyEnvironment(page, theme);
+            const prompt = "Compare two ways to plan this project.";
+            await page.locator(".public-thinking .public-try-composer textarea").fill(prompt);
+            await choose(
+              page.getByRole("button", { name: "Send prompt to KovaGPT" }),
+              resume ? "keyboard" : "pointer",
+            );
+            if (resume) {
+              await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+              expect(requests).toHaveLength(0);
+              const path = new URL(page.url()).searchParams.get("return_to");
+              expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+              await signIn();
+              await page.goto(path);
+            }
+            await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
+            expect(requests[0].mode).toBe("thinking");
+            expect(JSON.stringify(requests[0])).toContain(prompt);
+            await expect(
+              page.getByText("Thinking launch fixture response", { exact: true }),
+            ).toBeVisible();
+            await page.reload();
+            await ready(page);
+            expect(requests).toHaveLength(1);
+            expect(
+              await page.evaluate(() =>
+                sessionStorage.getItem("kova-public-thinking-auth:v2:guest"),
+              ),
+            ).toBe(null);
+          } finally {
+            await context.close();
+          }
+        },
+      );
+    }

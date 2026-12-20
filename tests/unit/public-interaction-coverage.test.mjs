@@ -1,0 +1,187 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { load } from "js-yaml";
+import {
+  allConfigurations,
+  configuration,
+  modes,
+  profiles,
+  routes,
+  targets,
+  textSizes,
+  themes,
+  register,
+  manualPath,
+} from "../../scripts/public-qa/matrix.mjs";
+import {
+  verifyKeys,
+  verifyPage,
+  verifyDestinations,
+  verifyReceipt,
+  verifyPlaywright,
+} from "../../scripts/public-qa/coverage.mjs";
+
+const read = (file) => readFileSync(file, "utf8");
+const configs = allConfigurations();
+const sha = "1".repeat(40);
+const config = configs[0];
+
+test("Every numbered approval has an exact route and both themes", () => {
+  const lines = read("docs/public-page-approvals.md").split(/\r?\n/);
+  const entries = lines.filter((line) => /^\| 0(?:[0-4]\d|50)\s/.test(line));
+  assert.equal(entries.length, 50);
+  for (const [i, line] of entries.entries()) {
+    assert.equal(Number(line.split("|")[1].trim().slice(0, 3)), i + 1);
+    const route = i < 25 ? line.split("|")[2].trim() : line.split("\x60")[1];
+    assert.equal(routes[i], route + (i === 12 ? "#compare-plans" : ""));
+  }
+  assert.deepEqual(themes, ["light", "dark"]);
+  assert.equal(new Set(routes).size, 50);
+});
+
+test("The actual workflows schedule the full independent product and gate every mode", () => {
+  const main = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const called = load(read(".github/workflows/public-50-interactions.yml")).jobs.interactive;
+  const gate = main["interaction-coverage"];
+  assert.deepEqual(textSizes, [100, 125, 150, 200]);
+  assert.deepEqual(called.strategy.matrix.text, textSizes);
+  assert.equal(called.strategy["fail-fast"], false);
+  assert.match(called.strategy.matrix.target, /fromJSON\(inputs.targets\)/);
+  assert.equal(Object.keys(profiles).length, 18);
+  assert.equal(targets.length, 38);
+  assert.equal(modes.length, 8);
+  assert.equal(configs.length, 1216);
+  assert.ok(targets.length * textSizes.length <= 256);
+  const expected = [];
+  for (const engine of ["chromium", "firefox", "webkit", "forced"])
+    for (const motion of ["standard", "reduced"]) {
+      const mode = engine + "_" + motion;
+      assert.equal(main[mode].uses, "./.github/workflows/public-50-interactions.yml");
+      assert.equal(main[mode].with.mode, mode);
+      assert.ok(gate.needs.includes(mode));
+      for (const [profile, [w, h]] of Object.entries(profiles)) {
+        const desktop = profile.startsWith("desktop");
+        for (const zoom of desktop ? [100, 125, 150, 200, 300, 400] : [100])
+          for (const text of [100, 125, 150, 200]) {
+            const row = configuration(mode, profile + "-" + zoom, text);
+            assert.equal(row.width, Math.floor((w * 100) / zoom));
+            assert.equal(row.height, Math.floor((h * 100) / zoom));
+            assert.equal(row.touch, !desktop);
+            assert.equal(row.forced, engine === "forced");
+            assert.equal(row.motion, motion);
+            assert.equal(row.browserName, engine === "forced" ? "chromium" : engine);
+            assert.equal(row.iphone, engine === "webkit" && /^(phone|wide)/.test(profile));
+            expected.push("controls-" + mode + "-" + profile + "-" + zoom + "-" + text);
+          }
+      }
+    }
+  verifyKeys(expected);
+  assert.throws(() => verifyKeys(expected.slice(1)));
+  assert.throws(() => verifyKeys([...expected.slice(1), expected[1]]));
+  assert.throws(() => configuration("webkit_standard", "phone320-400", 100));
+  assert.throws(() => configuration("chromium_standard", "phone320-100", 99));
+});
+
+test("Page evidence rejects dropped actions, duplicates, and stale browser settings", () => {
+  const actions = ["pointer", "keyboard"].map((method) => ({
+    key: "toggle",
+    method,
+    state: [],
+    value: null,
+    completed: true,
+    kind: "control",
+  }));
+  const ids = actions.map((a) => JSON.stringify([a.key, a.value, a.state, a.method])).sort();
+  const good = {
+    sha,
+    config,
+    route: "/terms",
+    theme: "light",
+    browserName: "chromium",
+    reloaded: true,
+    environment: { dark: false, reduce: false, forced: false, iphone: false, dpr: 2 },
+    keyboard: ["toggle"],
+    inputs: ["keydown", "touchstart"],
+    issues: [],
+    done: true,
+    discovered: 2,
+    specialActions: 0,
+    actionIds: createHash("sha256").update(ids.join("\n")).digest("hex"),
+    actions,
+  };
+  const check = (value) => verifyPage(value, sha, config, "/terms", "light");
+  check(good);
+  for (const patch of [
+    { sha: "old" },
+    { config: configs[1] },
+    { theme: "dark" },
+    { environment: { ...good.environment, reduce: true } },
+    { issues: ["blocked"] },
+    { done: false },
+    { keyboard: [] },
+    { inputs: ["keydown"] },
+    { reloaded: false },
+    { actions: actions.slice(1) },
+    { actions: [actions[1], actions[1]] },
+    { actions: [actions[0], { ...actions[1], completed: false }] },
+    { actionIds: "wrong" },
+  ]) {
+    assert.throws(() => check({ ...good, ...patch }));
+  }
+});
+
+test("Destination entries must reconcile exactly and cannot masquerade as manual", () => {
+  const { paths } = register(read("docs/public-destination-review.md"));
+  const results = themes.flatMap((theme) =>
+    paths.map((path) =>
+      manualPath(path)
+        ? { theme, path, manual: true }
+        : { theme, path, http: 200, final: new URL(path, "http://127.0.0.1:4189").href },
+    ),
+  );
+  const check = (items) =>
+    verifyDestinations(
+      { sha, browserName: config.browserName, config, failures: [], results: items },
+      sha,
+      config,
+    );
+  check(results);
+  assert.throws(() => check(results.slice(1)));
+  assert.throws(() => check([results[1], ...results.slice(1)]));
+  for (const patch of [
+    { manual: true },
+    { http: 404 },
+    { final: "https://example.invalid/" },
+    { final: "http://127.0.0.1:4189/elsewhere" },
+  ])
+    assert.throws(() => check([{ ...results[0], ...patch }, ...results.slice(1)]));
+  const cases = routes.flatMap((route) =>
+    themes.map((theme) => ({
+      route,
+      theme,
+      actions: 1,
+      actionIds: "a".repeat(64),
+      handoffs: 0,
+      disabled: 0,
+    })),
+  );
+  const good = {
+    sha,
+    config,
+    cases,
+    tests: 117,
+    destinations: results.length,
+    visits: results.filter((x) => !x.manual).length,
+  };
+  verifyReceipt(good, sha, config);
+  for (const patch of [
+    { tests: 116 },
+    { visits: 0 },
+    { sha: "wrong" },
+    { cases: [cases[1], ...cases.slice(1)] },
+  ])
+    assert.throws(() => verifyReceipt({ ...good, ...patch }, sha, config));
+  assert.throws(() => verifyPlaywright({ stats: { expected: 117, skipped: 1 } }));
+});

@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
+import {
+  allConfigurations,
+  register,
+  manualPath,
+  routes,
+  themes,
+  tiers,
+  selected,
+} from "./matrix.mjs";
+
+const { paths, unlinked } = register(readFileSync("docs/public-destination-review.md", "utf8"));
+const pages = routes.flatMap((route, i) =>
+  themes.map((theme) => ({
+    route,
+    theme,
+    file: i + 1 + "-" + theme + ".json",
+    title: "Controls " + (i + 1) + " " + route + " " + theme,
+  })),
+);
+const titles = [
+  ...pages.map((p) => p.title),
+  "Independent destination register",
+  ...themes.flatMap((t) =>
+    ["pointer", "keyboard"].map((m) => "Support request fixture " + t + " " + m),
+  ),
+  ...themes.flatMap((t) =>
+    tiers.flatMap((tier) =>
+      ["direct", "resume"].map((m) => "Account fixture " + t + " " + tier + " " + m),
+    ),
+  ),
+];
+const destinationKeys = themes.flatMap((theme) => paths.map((path) => theme + ":" + path));
+function exact(actual, expected) {
+  assert.equal(actual.length, expected.length);
+  assert.deepEqual([...actual].sort(), [...expected].sort());
+}
+
+export function verifyPlaywright(report) {
+  const { stats } = report;
+  assert.equal(stats.expected, titles.length);
+  for (const key of ["skipped", "flaky", "unexpected"]) assert.equal(stats[key], 0);
+  assert.deepEqual(report.errors, []);
+  const specs = report.suites.flatMap((s) => s.specs);
+  exact(
+    specs.map((s) => s.title),
+    titles,
+  );
+  for (const spec of specs) {
+    assert.equal(spec.tests.length, 1);
+    const test = spec.tests[0];
+    assert.equal(test.expectedStatus, "passed");
+    assert.equal(test.status, "expected");
+    assert.deepEqual(
+      test.results.map((r) => r.status),
+      ["passed"],
+    );
+  }
+}
+
+function identity(report, sha, config) {
+  assert.equal(report.sha, sha);
+  assert.deepEqual(report.config, config);
+  assert.equal(report.browserName, config.browserName);
+}
+
+export function verifyPage(r, sha, config, route, theme) {
+  identity(r, sha, config);
+  assert.equal(r.route, route);
+  assert.equal(r.theme, theme);
+  assert.equal(r.environment.dark, theme === "dark");
+  assert.equal(r.environment.reduce, config.motion === "reduced");
+  assert.equal(r.environment.iphone, config.iphone);
+  assert.equal(r.environment.forced, config.forced);
+  assert.ok(Math.abs(r.environment.dpr - config.dpr) < 0.005);
+  assert.equal(r.reloaded, true);
+  assert.ok(r.keyboard.length > 0);
+  for (const event of ["keydown", config.touch ? "touchstart" : "mousedown"])
+    assert.ok(r.inputs.includes(event));
+  assert.deepEqual(r.issues, []);
+  assert.equal(r.done, true);
+  assert.ok(r.discovered > 0 && Number.isInteger(r.specialActions) && r.specialActions >= 0);
+  assert.equal(r.actions.length, r.discovered + r.specialActions);
+  assert.ok(r.actions.every((a) => a.completed === true && a.kind));
+  const ids = r.actions
+    .slice(r.specialActions)
+    .map((a) => JSON.stringify([a.key, a.value, a.state, a.method]));
+  assert.equal(new Set(ids).size, r.discovered);
+  assert.equal(createHash("sha256").update(ids.sort().join("\n")).digest("hex"), r.actionIds);
+  for (const method of ["pointer", "keyboard"]) {
+    const items = r.actions.filter((a) => a.method === method);
+    assert.ok(items.length);
+    const count = (kind) => items.filter((a) => a.kind === kind).length;
+    if (route === "/overview") {
+      assert.equal(count("quiz"), 6);
+      assert.equal(count("gallery"), 11);
+    }
+    if (route === "/features/library") assert.equal(count("library"), 10);
+    if (route === "/contact-support") assert.ok(count("support-answer") >= 1000);
+    if (route === "/help") assert.ok(count("answer") >= 1000);
+  }
+}
+
+export function verifyDestinations(d, sha, config) {
+  identity(d, sha, config);
+  assert.deepEqual(d.failures, []);
+  exact(
+    d.results.map((x) => x.theme + ":" + x.path),
+    destinationKeys,
+  );
+  for (const x of d.results) {
+    assert.equal(!!x.manual, manualPath(x.path));
+    if (x.manual) continue;
+    assert.ok(x.http >= 200 && x.http < 300);
+    const url = new URL(x.final);
+    assert.equal(url.origin, "http://127.0.0.1:4189");
+    assert.equal(!!x.redirectReview, x.final !== new URL(x.path, url.origin).href);
+  }
+}
+
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+function collect(sha, config) {
+  verifyPlaywright(read("control-results.json"));
+  const dir = "public-interactions/";
+  exact(readdirSync(dir), [...pages.map((p) => p.file), "destinations.json"]);
+  const d = read(dir + "destinations.json");
+  verifyDestinations(d, sha, config);
+  const manual = new Set(unlinked),
+    blocked = new Set();
+  for (const x of d.results)
+    if (x.manual || x.redirectReview) manual.add(x.path + " -> " + (x.final || "manual"));
+  const cases = pages.map(({ route, theme, file }) => {
+    const r = read(dir + file);
+    verifyPage(r, sha, config, route, theme);
+    for (const a of r.actions) {
+      if (a.expected) manual.add(route + " -> " + a.expected + " -> " + a.destination);
+      if (a.manual) manual.add(route + " -> " + a.destination);
+    }
+    for (const b of r.blocked) blocked.add(route + " " + b);
+    return {
+      route,
+      theme,
+      actions: r.actions.length,
+      disabled: r.disabled.length,
+      handoffs: r.actions.filter((a) => a.manual).length,
+      actionIds: r.actionIds,
+    };
+  });
+  const receipt = {
+    sha,
+    config,
+    cases,
+    tests: titles.length,
+    destinations: d.results.length,
+    visits: d.results.filter((x) => !x.manual).length,
+    manual: [...manual],
+    blocked: [...blocked],
+  };
+  writeFileSync("receipt.json", JSON.stringify(receipt));
+}
+
+export function verifyReceipt(r, sha, config) {
+  assert.equal(r.sha, sha);
+  assert.deepEqual(r.config, config);
+  assert.equal(r.tests, titles.length);
+  assert.equal(r.destinations, destinationKeys.length);
+  assert.equal(r.visits, 2 * paths.filter((path) => !manualPath(path)).length);
+  exact(
+    r.cases.map((c) => c.route + " " + c.theme),
+    pages.map((p) => p.route + " " + p.theme),
+  );
+  for (const c of r.cases) {
+    assert.ok(Number.isSafeInteger(c.actions) && c.actions > 0);
+    assert.match(c.actionIds, /^[0-9a-f]{64}$/);
+    for (const n of [c.handoffs, c.disabled]) assert.ok(Number.isSafeInteger(n) && n >= 0);
+  }
+}
+export function verifyKeys(names) {
+  exact(
+    names,
+    allConfigurations().map((c) => "controls-" + c.key),
+  );
+}
+function reconcile(sha) {
+  const configs = allConfigurations();
+  const errors = [],
+    manual = new Set(unlinked),
+    blocked = new Set();
+  const totals = {
+    configurations: 0,
+    states: 0,
+    actions: 0,
+    handoffs: 0,
+    disabled: 0,
+    registered: 0,
+    visits: 0,
+    fixtureTests: 0,
+  };
+  try {
+    verifyKeys(readdirSync("evidence"));
+  } catch {
+    errors.push("Missing or unexpected artifacts");
+  }
+  for (const c of configs) {
+    try {
+      const r = read("evidence/controls-" + c.key + "/receipt.json");
+      verifyReceipt(r, sha, c);
+      totals.configurations++;
+      totals.states += r.cases.length;
+      totals.registered += r.destinations;
+      totals.visits += r.visits;
+      totals.fixtureTests += r.tests - r.cases.length - 1;
+      for (const row of r.cases)
+        for (const k of ["actions", "handoffs", "disabled"]) totals[k] += row[k];
+      for (const x of r.manual) manual.add(x);
+      for (const x of r.blocked) blocked.add(x);
+    } catch (e) {
+      errors.push(c.key + " " + e.message.slice(0, 200));
+    }
+  }
+  const jobs = JSON.parse(process.env.JOB_RESULTS);
+  for (const [job, { result }] of Object.entries(jobs))
+    if (result !== "success") errors.push(job + " " + result);
+  const message =
+    "Verified " +
+    totals.configurations +
+    "/" +
+    configs.length +
+    " configurations and " +
+    totals.states +
+    "/" +
+    configs.length * pages.length +
+    " page states at " +
+    sha +
+    ". " +
+    totals.actions +
+    " recorded actions include " +
+    totals.handoffs +
+    " handoffs. " +
+    totals.visits +
+    " actual local visits out of " +
+    totals.registered +
+    " destination entries. " +
+    errors.length +
+    " coverage errors. Manual and external review remains separate. Batch 3 is on hold.";
+  writeFileSync(
+    "interaction-summary.json",
+    JSON.stringify(
+      { sha, totals, errors, manual: [...manual], blockedRequests: [...blocked], batch3: "hold" },
+      null,
+      2,
+    ),
+  );
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + "\n");
+  console.log(message);
+  if (errors.length || totals.states !== 121600) process.exitCode = 1;
+}
+if (import.meta.main) {
+  const sha = process.env.KOVA_BUILD_SHA;
+  assert.match(sha, /^[0-9a-f]{40}$/);
+  if (process.argv[2] === "collect") collect(sha, selected());
+  else if (process.argv[2] === "reconcile") reconcile(sha);
+  else throw Error("Expected collect or reconcile");
+}

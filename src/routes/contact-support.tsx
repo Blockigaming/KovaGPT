@@ -198,7 +198,7 @@ function ContactSupportPage() {
           </div>
           <h1 className="kova-support-heading mb-4">How can we help?</h1>
           <p className="text-muted-foreground">Search for answers or explore help with KovaGPT.</p>
-          <div className="relative mx-auto mt-8 max-w-2xl">
+          <div className="kova-support-search-field relative mx-auto mt-8 max-w-2xl rounded-full">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
@@ -211,7 +211,7 @@ function ContactSupportPage() {
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
               placeholder="Search for answers..."
-              className="kova-support-search h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden sm:h-16"
+              className="kova-support-search h-14 w-full appearance-none rounded-full border border-border bg-muted/50 pl-14 pr-14 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden sm:h-16"
             />
             {query && (
               <button

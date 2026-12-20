@@ -1,0 +1,74 @@
+name: Public 001-050 interaction matrix
+on:
+  workflow_call:
+    inputs:
+      mode:
+        required: true
+        type: string
+      targets:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  interactive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+        text: [100, 125, 150, 200]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+      TEXT_SIZE: ${{ matrix.text }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Exercise every page, register entry and fixture
+        shell: bash
+        timeout-minutes: 310
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=control-results.json npx playwright test --config playwright.public-controls.config.mjs --reporter=list,json
+          node scripts/public-qa/coverage.mjs collect
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: controls-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          path: receipt.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+      - name: Retain per-action evidence, including interrupted replays
+        if: ${{ !cancelled() }}
+        run: tar -czf details.tgz public-interactions control-results.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: details-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          path: |
+            details.tgz
+            test-results/**/*.png
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
