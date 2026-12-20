@@ -1682,3 +1682,643 @@ for (const surface of SURFACES) {
     }
   }
 }
+
+// Every control on every main page, used once with its result checked: each
+// button, link, menu item, toggle, field and list, and the controls inside each
+// menu or dialog it opens, two levels deep. Fixture runs only, on the
+// synthetic review account; nothing here touches the deployed site.
+
+// Screens with a layout of their own: a phone held both ways, both tablets,
+// three desktop widths and the smallest zoomed window. The other sizes share
+// these layouts and keep their look and keyboard checks above.
+const INTERACTION_SCREENS = new Set([
+  "phone-390",
+  "phone-landscape",
+  "tablet-768",
+  "tablet-1024",
+  "laptop-1280",
+  "desktop-1920",
+  "zoom-400",
+]);
+const MAX_CONTROLS = 300;
+
+type ControlInfo = {
+  key: string;
+  role: string;
+  name: string;
+  kind: "link" | "text" | "toggle" | "select" | "range" | "file" | "button";
+  href: string;
+  external: boolean;
+  newTab: boolean;
+  inputType: string;
+};
+type PageState = {
+  url: string;
+  overlays: string[];
+  exists: boolean;
+  attrs: string;
+  value: string;
+  text: number;
+  toasts: string;
+};
+type ControlUse = { result: string; problem?: string; opened?: string };
+
+// Marks and lists the usable controls on the page, or inside one opened
+// menu or dialog. The shared navigation is listed only on the home page.
+async function listControls(
+  page: Page,
+  within: string | null,
+  skipShell: boolean,
+): Promise<ControlInfo[]> {
+  return page.evaluate(
+    ({ within, skipShell }) => {
+      const root = within
+        ? document.querySelector(`[data-kova-scope="${CSS.escape(within)}"]`)
+        : document.body;
+      if (!root) return [];
+      const visible = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          style.visibility !== "hidden" &&
+          style.clip !== "rect(0px, 0px, 0px, 0px)" &&
+          !/inset\(50%/.test(style.clipPath) &&
+          !node.closest("[aria-hidden='true'], [inert], [hidden]")
+        );
+      };
+      const nameOf = (node: Element) => {
+        const labelledBy = (node.getAttribute("aria-labelledby") ?? "")
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+          .join(" ")
+          .trim();
+        const label = (node as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? "";
+        return (
+          node.getAttribute("aria-label")?.trim() ||
+          labelledBy ||
+          (node.matches("input, textarea, select") ? label : "") ||
+          (node.textContent ?? "").trim() ||
+          node.getAttribute("title")?.trim() ||
+          node.getAttribute("placeholder")?.trim() ||
+          node.querySelector("img[alt]")?.getAttribute("alt")?.trim() ||
+          label ||
+          ""
+        )
+          .replace(/\s+/g, " ")
+          .slice(0, 80);
+      };
+      const controls = [
+        ...root.querySelectorAll<HTMLElement>(
+          "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=switch], [role=checkbox], [role=radio], [role=option], [role=combobox], [role=slider], [contenteditable='true']",
+        ),
+      ].filter(
+        (node) =>
+          visible(node) &&
+          !node.matches(":disabled, [aria-disabled='true'], [data-radix-focus-guard]") &&
+          // A control inside another listed control is reached through it.
+          !node.parentElement?.closest(
+            "a[href], button, [role=button], [role=menuitem], [role=option], summary",
+          ) &&
+          !(
+            skipShell &&
+            node.closest("#kova-primary-navigation, .kova-sidebar, .kova-topbar, .kova-rail")
+          ),
+      );
+      const seen = new Map<string, number>();
+      return controls.map((node) => {
+        const tag = node.tagName.toLowerCase();
+        const type = (node.getAttribute("type") ?? "").toLowerCase();
+        const role =
+          node.getAttribute("role") ||
+          (tag === "a"
+            ? "link"
+            : tag === "select"
+              ? "combobox"
+              : tag === "textarea"
+                ? "textbox"
+                : tag === "input"
+                  ? ["checkbox", "radio", "range"].includes(type)
+                    ? type === "range"
+                      ? "slider"
+                      : type
+                    : ["submit", "button", "reset"].includes(type)
+                      ? "button"
+                      : type === "file"
+                        ? "file"
+                        : "textbox"
+                  : tag === "summary"
+                    ? "summary"
+                    : node.isContentEditable
+                      ? "textbox"
+                      : "button");
+        const name = nameOf(node);
+        const base = `${role}|${name}`;
+        const count = seen.get(base) ?? 0;
+        seen.set(base, count + 1);
+        const key = `${within ?? "page"}>${base}|${count}`;
+        node.setAttribute("data-kova-control", key);
+        const href = tag === "a" ? ((node as HTMLAnchorElement).href ?? "") : "";
+        let external = false;
+        try {
+          external = Boolean(href) && new URL(href).origin !== location.origin;
+        } catch {
+          external = true;
+        }
+        const kind: ControlInfo["kind"] =
+          tag === "a" && role === "link"
+            ? "link"
+            : role === "file"
+              ? "file"
+              : role === "slider"
+                ? "range"
+                : tag === "select"
+                  ? "select"
+                  : role === "textbox" || (role === "combobox" && tag === "input")
+                    ? "text"
+                    : ["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"].includes(
+                          role,
+                        )
+                      ? "toggle"
+                      : "button";
+        return {
+          key,
+          role,
+          name,
+          kind,
+          href,
+          external,
+          newTab: tag === "a" && (node as HTMLAnchorElement).target === "_blank",
+          inputType: type,
+        };
+      });
+    },
+    { within, skipShell },
+  );
+}
+
+// What a person could see change: the address, opened menus and dialogs, the
+// control's own state, its value, the page's text and any message shown.
+async function pageState(page: Page, key: string): Promise<PageState> {
+  return page.evaluate((key) => {
+    const visible = (node: Element) => {
+      const box = node.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.height > 0 &&
+        getComputedStyle(node).visibility !== "hidden" &&
+        !node.closest("[aria-hidden='true'], [hidden]")
+      );
+    };
+    const control = document.querySelector<HTMLElement>(`[data-kova-control="${CSS.escape(key)}"]`);
+    const overlays = [
+      ...document.querySelectorAll(
+        "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+      ),
+    ]
+      .filter(visible)
+      .filter((node) => !node.parentElement?.closest("[data-radix-popper-content-wrapper]"))
+      .map((node) => {
+        const name =
+          node.getAttribute("aria-label") ||
+          (node.getAttribute("aria-labelledby") ?? "")
+            .split(/\s+/)
+            .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+            .join(" ")
+            .trim() ||
+          node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
+          "";
+        const role =
+          node.getAttribute("role") ||
+          node.querySelector("[role=menu], [role=listbox], [role=dialog]")?.getAttribute("role") ||
+          "popover";
+        return `${role} "${name.replace(/\s+/g, " ").slice(0, 60)}"`;
+      });
+    const attrs = control
+      ? [
+          "aria-expanded",
+          "aria-pressed",
+          "aria-checked",
+          "aria-selected",
+          "aria-current",
+          "data-state",
+          "open",
+        ]
+          .map((name) => `${name}=${control.getAttribute(name)}`)
+          .concat(`checked=${(control as HTMLInputElement).checked ?? ""}`)
+          .join(" ")
+      : "";
+    return {
+      url: location.pathname + location.search + location.hash,
+      overlays,
+      exists: Boolean(control),
+      attrs,
+      value:
+        control && "value" in control
+          ? String((control as HTMLInputElement).value)
+          : (control?.textContent ?? ""),
+      text: document.body.innerText.length,
+      toasts: [...document.querySelectorAll("[data-sonner-toast]")]
+        .map((toast) => (toast.textContent ?? "").trim())
+        .join(" | ")
+        .slice(0, 160),
+    };
+  }, key);
+}
+
+async function waitForQuiet(page: Page) {
+  await page.waitForTimeout(250);
+  await page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]),
+    )
+    .catch(() => undefined);
+}
+
+// A value each kind of field takes, so typing into it can be checked.
+function sampleFor(inputType: string) {
+  switch (inputType) {
+    case "email":
+      return reviewerEmail;
+    case "number":
+      return "3";
+    case "url":
+      return "https://example.com/review";
+    case "tel":
+      return "5555550123";
+    case "date":
+      return "2026-12-31";
+    case "time":
+      return "09:30";
+    case "datetime-local":
+      return "2026-12-31T09:30";
+    case "month":
+      return "2026-12";
+    case "week":
+      return "2026-W52";
+    case "color":
+      return "#336699";
+    default:
+      return "Review text";
+  }
+}
+
+// Uses one control the way a person would and says what happened.
+async function useControl(page: Page, control: ControlInfo): Promise<ControlUse> {
+  const target = page.locator(`[data-kova-control=${JSON.stringify(control.key)}]`).first();
+  if (control.kind === "link") {
+    if (/^(mailto|tel|sms):/.test(control.href))
+      return { result: `opens ${control.href.split(":")[0]} to ${control.href.slice(0, 80)}` };
+    if (control.external) {
+      if (!/^https:\/\//.test(control.href))
+        return { result: "link", problem: `links to ${control.href.slice(0, 100)}, not https` };
+      return { result: `links to ${new URL(control.href).host}${new URL(control.href).pathname}` };
+    }
+    const url = new URL(control.href);
+    if (control.newTab) {
+      const response = await page.request.get(control.href).catch(() => null);
+      const status = response?.status() ?? 0;
+      return status >= 200 && status < 400
+        ? { result: `opens ${url.pathname} in a new tab` }
+        : { result: "link", problem: `new tab link to ${url.pathname} answers HTTP ${status}` };
+    }
+  }
+  const before = await pageState(page, control.key);
+  const extra: string[] = [];
+  const chooser = page.waitForEvent("filechooser", { timeout: 1000 }).then(
+    () => extra.push("opens a file chooser"),
+    () => undefined,
+  );
+  const popup = page.waitForEvent("popup", { timeout: 1000 }).then(
+    async (opened) => {
+      extra.push(`opens a new tab at ${new URL(opened.url()).pathname || opened.url()}`);
+      await opened.close().catch(() => undefined);
+    },
+    () => undefined,
+  );
+  const download = page.waitForEvent("download", { timeout: 1000 }).then(
+    (file) => extra.push(`downloads ${file.suggestedFilename()}`),
+    () => undefined,
+  );
+  try {
+    switch (control.kind) {
+      case "text": {
+        const value = sampleFor(control.inputType);
+        await target.fill(value, { timeout: 5_000 });
+        const typed = await target
+          .evaluate((node) =>
+            "value" in node ? String((node as HTMLInputElement).value) : (node.textContent ?? ""),
+          )
+          .catch(() => "");
+        return typed.includes(value) || (control.inputType === "number" && typed === value)
+          ? { result: "accepts typing" }
+          : { result: "field", problem: `typed "${value}" but the field shows "${typed}"` };
+      }
+      case "select": {
+        const options = await target.evaluate((node) =>
+          [...(node as HTMLSelectElement).options]
+            .filter((option) => !option.disabled)
+            .map((option) => option.value),
+        );
+        const current = await target.inputValue();
+        const next = options.find((value) => value !== current);
+        if (next === undefined) return { result: "list with one choice" };
+        await target.selectOption(next, { timeout: 5_000 });
+        const chosen = await target.inputValue();
+        return chosen === next
+          ? { result: `changes to "${next}"` }
+          : { result: "list", problem: `chose "${next}" but the list shows "${chosen}"` };
+      }
+      case "range": {
+        await target.focus();
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowRight");
+        break;
+      }
+      case "file":
+        return { result: "file field (opened through its button)" };
+      default:
+        await target.click({ timeout: 5_000 });
+    }
+  } catch (error) {
+    const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
+    return { result: "not usable", problem: `could not be used: ${reason.slice(0, 160)}` };
+  }
+  await waitForQuiet(page);
+  await Promise.all([chooser, popup, download]);
+  const after = await pageState(page, control.key);
+  const opened = after.overlays.filter((overlay) => !before.overlays.includes(overlay));
+  const closed = before.overlays.filter((overlay) => !after.overlays.includes(overlay));
+  const changes = [...extra];
+  if (after.url !== before.url) {
+    const heading = await page
+      .locator("h1")
+      .first()
+      .textContent({ timeout: 3_000 })
+      .catch(() => "");
+    if (/couldn.t load|doesn.t exist|not found|404/i.test(heading ?? ""))
+      return {
+        result: `goes to ${after.url}`,
+        problem: `goes to ${after.url}, which shows "${heading}"`,
+      };
+    changes.push(`goes to ${after.url}`);
+  }
+  if (opened.length) changes.push(`opens ${opened.join(", ")}`);
+  if (closed.length) changes.push(`closes ${closed.join(", ")}`);
+  if (after.attrs !== before.attrs && after.exists) changes.push("changes its own state");
+  if (after.value !== before.value && after.exists && control.kind !== "button")
+    changes.push("changes its value");
+  if (after.toasts && after.toasts !== before.toasts)
+    changes.push(`shows "${after.toasts.slice(0, 80)}"`);
+  if (!after.exists && !changes.length) changes.push("removes itself from the page");
+  if (!changes.length && after.text !== before.text) changes.push("changes the page");
+  if (!changes.length)
+    return { result: "nothing happened", problem: "using it changed nothing a person could see" };
+  return { result: changes.join("; "), opened: opened[0] };
+}
+
+// Opens the path of menus and dialogs a nested control lives in, from a fresh
+// page, and marks the last one so its controls can be listed.
+async function reachScope(page: Page, path: string, openers: string[], skipShell: boolean) {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await settle(page);
+  let scope: string | null = null;
+  for (const opener of openers) {
+    const controls = await listControls(page, scope, skipShell);
+    const control = controls.find((item) => item.key === opener);
+    if (!control) return null;
+    const before = await pageState(page, opener);
+    await page
+      .locator(`[data-kova-control=${JSON.stringify(opener)}]`)
+      .first()
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
+    await waitForQuiet(page);
+    const after = await pageState(page, opener);
+    const opened = after.overlays.find((overlay) => !before.overlays.includes(overlay));
+    if (!opened) return null;
+    scope = opener;
+    await page.evaluate(
+      ({ opened, scope }) => {
+        const visible = (node: Element) => {
+          const box = node.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && !node.closest("[aria-hidden='true'], [hidden]");
+        };
+        const match = [
+          ...document.querySelectorAll(
+            "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+          ),
+        ]
+          .filter(visible)
+          .reverse()
+          .find((node) => {
+            const name = (
+              node.getAttribute("aria-label") ||
+              (node.getAttribute("aria-labelledby") ?? "")
+                .split(/\s+/)
+                .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+                .join(" ")
+                .trim() ||
+              node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
+              ""
+            )
+              .replace(/\s+/g, " ")
+              .slice(0, 60);
+            return opened.includes(`"${name}"`);
+          });
+        match?.setAttribute("data-kova-scope", scope);
+      },
+      { opened, scope },
+    );
+  }
+  return scope;
+}
+
+const INTERACTION_SURFACES = SURFACES.filter((surface) => !surface.open && !surface.loading);
+
+// Controls that delete, sign out or reset change the page the rest are found
+// on, so they go after the others in their group.
+const changesWhatFollows = (control: ControlInfo) =>
+  /\b(delete|remove|archive|clear|reset|log ?out|sign ?out|disconnect|revoke|leave)\b/i.test(
+    control.name,
+  );
+const inUseOrder = (controls: ControlInfo[]) => [
+  ...controls.filter((control) => !changesWhatFollows(control)),
+  ...controls.filter(changesWhatFollows),
+];
+
+for (const surface of INTERACTION_SURFACES) {
+  for (const state of surface.states) {
+    if (live) continue;
+    // What a control does doesn't depend on the colors, which the checks above
+    // cover in every theme and contrast mode, so one theme is used here.
+    test(`every control | ${surface.name} | ${state} | dark | standard`, async ({ page }, info) => {
+      const screen = String((info.project.metadata as { screen?: string }).screen ?? "");
+      test.skip(!INTERACTION_SCREENS.has(screen), "This screen shares a checked layout.");
+      test.setTimeout(30 * 60_000);
+      const problems = watchProblems(page);
+      await prepare(page, state, "dark", "standard");
+      await surface.serve?.(page);
+      // The shared navigation is used on the home page; elsewhere only the
+      // page's own controls are.
+      const skipShell = surface.path !== "/";
+      const findings: Finding[] = [];
+      const lines: string[] = [];
+      // Each entry is the chain of controls that opens the menu or dialog a
+      // control sits in, with that control last. Controls inside something
+      // just opened go first, while it is still open.
+      const queue: string[][] = [];
+      const done = new Set<string>();
+      // Controls that appear or are enabled later, like Send once a message is
+      // typed, join the queue when they are first seen.
+      const known = new Set<string>();
+      let used = 0;
+      // The page as it first settled: its address (the app may add to it) and
+      // any dialog it opens with, like Settings.
+      let start: PageState | null = null;
+      const atStart = async () => {
+        const now = await pageState(page, "");
+        return Boolean(
+          start && now.url === start.url && now.overlays.join("\n") === start.overlays.join("\n"),
+        );
+      };
+      // Lists the controls where a chain of openers leads, opening the page
+      // again only when the last control left it somewhere else.
+      const visit = async (openers: string[]) => {
+        const scope = openers.at(-1) ?? null;
+        if (scope) {
+          const stillOpen = await page
+            .evaluate((scope) => {
+              const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
+              if (!node || node.closest("[aria-hidden='true']")) return false;
+              const box = node.getBoundingClientRect();
+              return box.width > 0 && box.height > 0;
+            }, scope)
+            .catch(() => false);
+          if (!stillOpen && (await reachScope(page, surface.path, openers, skipShell)) === null) {
+            findings.push({
+              check: "coverage",
+              detail: `could not open again: ${openers.map((key) => key.split(">").at(-1)!.split("|")[1]).join(" > ")}`,
+            });
+            return [];
+          }
+        } else if (!(await atStart().catch(() => false))) {
+          // Most menus and dialogs close with Escape; a reload covers the rest.
+          await page.keyboard.press("Escape").catch(() => undefined);
+          await waitForQuiet(page);
+          if (!(await atStart().catch(() => false)))
+            await reachScope(page, surface.path, [], skipShell);
+        }
+        return listControls(page, scope, skipShell);
+      };
+      await reachScope(page, surface.path, [], skipShell);
+      start = await pageState(page, "");
+      for (const control of inUseOrder(await listControls(page, null, skipShell))) {
+        known.add(control.key);
+        queue.push([control.key]);
+      }
+      while (queue.length && used < MAX_CONTROLS) {
+        const chain = queue.shift()!;
+        const key = chain.at(-1)!;
+        if (done.has(key)) continue;
+        done.add(key);
+        const controls = await visit(chain.slice(0, -1));
+        for (const item of controls)
+          if (!known.has(item.key)) {
+            known.add(item.key);
+            queue.push([...chain.slice(0, -1), item.key]);
+          }
+        const control = controls.find((item) => item.key === key);
+        if (!control) {
+          findings.push({
+            check: "coverage",
+            detail: `${key.split(">").at(-1)!.split("|").slice(0, 2).join(" ")} was gone when its turn came`,
+          });
+          continue;
+        }
+        const errorsBefore = problems.length;
+        const outcome = await useControl(page, control);
+        used += 1;
+        const where = chain
+          .slice(0, -1)
+          .map((opener) => opener.split(">").at(-1)!.split("|")[1])
+          .join(" > ");
+        const label = `${where ? `${where} > ` : ""}${control.role} "${control.name}"`;
+        lines.push(`${label} | ${outcome.result}`);
+        if (outcome.problem)
+          findings.push({ check: "interaction", detail: `${label}: ${outcome.problem}` });
+        for (const detail of problems.slice(errorsBefore))
+          if (!surface.expectedError?.test(detail))
+            findings.push({ check: "errors", detail: `${label}: ${detail}` });
+        // Two levels down: the controls inside what this one opened.
+        if (outcome.opened && chain.length < 3) {
+          const marked = await page
+            .evaluate(
+              ({ opened, key }) => {
+                const name = (node: Element) =>
+                  (
+                    node.getAttribute("aria-label") ||
+                    (node.getAttribute("aria-labelledby") ?? "")
+                      .split(/\s+/)
+                      .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+                      .join(" ")
+                      .trim() ||
+                    node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
+                    ""
+                  )
+                    .replace(/\s+/g, " ")
+                    .slice(0, 60);
+                const match = [
+                  ...document.querySelectorAll(
+                    "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+                  ),
+                ]
+                  .reverse()
+                  .find((node) => {
+                    const box = node.getBoundingClientRect();
+                    return (
+                      box.width > 0 &&
+                      box.height > 0 &&
+                      !node.closest("[aria-hidden='true']") &&
+                      opened.includes(`"${name(node)}"`)
+                    );
+                  });
+                match?.setAttribute("data-kova-scope", key);
+                return Boolean(match);
+              },
+              { opened: outcome.opened, key },
+            )
+            .catch(() => false);
+          if (marked) {
+            const nested = inUseOrder(await listControls(page, key, skipShell)).filter(
+              (item) => !known.has(item.key),
+            );
+            for (const item of nested) known.add(item.key);
+            queue.unshift(...nested.map((item) => [...chain, item.key]));
+          }
+        }
+      }
+      if (queue.length)
+        findings.push({
+          check: "coverage",
+          detail: `${queue.length} more controls past the limit of ${MAX_CONTROLS} were not used`,
+        });
+      for (const line of lines)
+        console.log(`[controls] ${info.project.name} | ${surface.name} | ${state} | ${line}`);
+      console.log(
+        `[controls-summary] ${info.project.name} | ${surface.name} | ${state} | ${lines.length} controls used, ${findings.length} problems`,
+      );
+      report(info, findings);
+    });
+  }
+}
