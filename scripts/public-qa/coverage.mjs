@@ -77,10 +77,17 @@ export function verifyPage(r, sha, config, route, theme) {
   assert.equal(r.environment.iphone, config.iphone);
   assert.equal(r.environment.forced, config.forced);
   assert.ok(Math.abs(r.environment.dpr - config.dpr) < 0.005);
+  if (config.pinch > 100) {
+    assert.ok(Math.abs(r.environment.scale - config.pinch / 100) < 0.005);
+    for (const action of r.actions.slice(r.specialActions))
+      assert.ok(Math.abs(action.scale - config.pinch / 100) < 0.005);
+  }
   assert.equal(r.reloaded, true);
   assert.deepEqual(
     r.pinch,
-    config.touch && config.browserName === "chromium" ? [125, 150, 200, 300, 400] : [],
+    config.touch && config.pinch === 100 && config.browserName === "chromium"
+      ? [125, 150, 200, 300, 400]
+      : [],
   );
   assert.ok(r.keyboard.length > 0);
   for (const event of ["keydown", config.touch ? "touchstart" : "mousedown"])
@@ -180,7 +187,10 @@ export function verifyReceipt(r, sha, config) {
   );
   for (const c of r.cases) {
     assert.ok(Number.isSafeInteger(c.actions) && c.actions > 0);
-    assert.equal(c.pinchZooms, config.touch && config.browserName === "chromium" ? 5 : 0);
+    assert.equal(
+      c.pinchZooms,
+      config.touch && config.pinch === 100 && config.browserName === "chromium" ? 5 : 0,
+    );
     assert.match(c.actionIds, /^[0-9a-f]{64}$/);
     for (const n of [c.handoffs, c.disabled]) assert.ok(Number.isSafeInteger(n) && n >= 0);
   }
@@ -266,7 +276,7 @@ function reconcile(sha) {
   );
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + "\n");
   console.log(message);
-  if (errors.length || totals.states !== 121600 || totals.pinchZooms !== 112000)
+  if (errors.length || totals.states !== 233600 || totals.pinchZooms !== 112000)
     process.exitCode = 1;
 }
 if (import.meta.main) {

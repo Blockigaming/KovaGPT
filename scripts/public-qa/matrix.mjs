@@ -84,8 +84,19 @@ export const targets = Object.keys(profiles).flatMap((profile) =>
     (zoom) => profile + "-" + zoom,
   ),
 );
+// Only Chromium implements an independent mobile visual viewport scale
+// through Playwright's CDP bridge. Keep mobile layout and DPR unchanged.
+export const pinchTargets = Object.keys(profiles)
+  .filter((profile) => !profile.startsWith("desktop"))
+  .flatMap((profile) => [125, 150, 200, 300, 400].map((zoom) => profile + "-" + zoom));
+export const pinchGroups = { pinch_a: pinchTargets.slice(0, 35), pinch_b: pinchTargets.slice(35) };
+export const canPinch = (mode) => /^(chromium|forced)_/.test(mode);
 export function configuration(mode, target, text) {
-  if (!modes.includes(mode) || !targets.includes(target) || !textSizes.includes(text))
+  if (
+    !modes.includes(mode) ||
+    !(targets.includes(target) || (canPinch(mode) && pinchTargets.includes(target))) ||
+    !textSizes.includes(text)
+  )
     throw Error("Unknown interaction configuration " + [mode, target, text].join("/"));
   const [engine, motion] = mode.split("_");
   const [profile, scale] = target.split("-");
@@ -95,6 +106,7 @@ export function configuration(mode, target, text) {
   const browserName = forced ? "chromium" : engine;
   const touch = !profile.startsWith("desktop");
   const iphone = browserName === "webkit" && /^(phone|wide)/.test(profile);
+  const reflow = touch ? 100 : zoom;
   return {
     key: [mode, target, text].join("-"),
     browserName,
@@ -103,8 +115,9 @@ export function configuration(mode, target, text) {
     forced,
     text,
     zoom,
-    width: Math.floor((screenWidth * 100) / zoom),
-    height: Math.floor((screenHeight * 100) / zoom),
+    pinch: touch ? zoom : 100,
+    width: Math.floor((screenWidth * 100) / reflow),
+    height: Math.floor((screenHeight * 100) / reflow),
     screenWidth,
     screenHeight,
     touch,
@@ -114,7 +127,9 @@ export function configuration(mode, target, text) {
 }
 export function allConfigurations() {
   return modes.flatMap((mode) =>
-    targets.flatMap((target) => textSizes.map((size) => configuration(mode, target, size))),
+    (canPinch(mode) ? targets.concat(pinchTargets) : targets).flatMap((target) =>
+      textSizes.map((size) => configuration(mode, target, size)),
+    ),
   );
 }
 export function selected(env = process.env) {

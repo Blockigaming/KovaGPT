@@ -18,7 +18,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
@@ -57,7 +57,7 @@ jobs:
           path: receipt.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 30
+          retention-days: 45
       - name: Retain per-action evidence, including interrupted replays
         if: ${{ !cancelled() }}
         run: tar -czf details.tgz public-interactions control-results.json

@@ -43,6 +43,60 @@ const { paths: destinationList, unlinked } = register(
 );
 if (!sha) throw Error("Missing audit revision");
 
+const pinch = config.pinch / 100;
+async function magnify(page) {
+  if (pinch === 1) return;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: pinch });
+    await expect.poll(() => page.evaluate(() => visualViewport.scale)).toBeCloseTo(pinch, 2);
+    expect(
+      Math.abs((await page.evaluate(() => visualViewport.width)) * pinch - width),
+    ).toBeLessThan(2);
+  } finally {
+    await cdp.detach();
+  }
+}
+// Touch input is relative to the visual viewport. Hit testing uses layout
+// coordinates. Do not dispatch synthetic clicks or bypass a covering control.
+async function tap(el) {
+  if (pinch === 1) return el.tap();
+  await expect(el).toBeVisible();
+  await expect(el).toBeEnabled();
+  const page = el.page();
+  let point;
+  await expect
+    .poll(
+      async () => {
+        point = await el.evaluate(async (e, factor) => {
+          e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          const v = visualViewport;
+          if (!e.isConnected || Math.abs(v.scale - factor) > 0.005) return null;
+          for (const r of e.getClientRects()) {
+            const l = Math.max(r.left, v.offsetLeft),
+              t = Math.max(r.top, v.offsetTop);
+            const w = Math.min(r.right, v.offsetLeft + v.width) - l;
+            const h = Math.min(r.bottom, v.offsetTop + v.height) - t;
+            if (w <= 0 || h <= 0) continue;
+            for (const fraction of [0.5, 0.25, 0.75]) {
+              const x = l + w / 2,
+                y = t + h * fraction;
+              if (e.contains(document.elementFromPoint(x, y)))
+                return { x: x - v.offsetLeft, y: y - v.offsetTop };
+            }
+          }
+          return null;
+        }, pinch);
+        return !!point;
+      },
+      { message: "No unobstructed magnified touch target for " + el },
+    )
+    .toBe(true);
+  await page.touchscreen.tap(point.x, point.y);
+}
 async function verifyEnvironment(page, theme) {
   // Forced colors override the computed color-scheme to "light dark".
   // Check the app's own selection independently of the browser override.
@@ -58,9 +112,11 @@ async function verifyEnvironment(page, theme) {
     forced: matchMedia("(forced-colors: active)").matches,
     touch: navigator.maxTouchPoints > 0,
     dpr: devicePixelRatio,
+    scale: visualViewport.scale,
     screen: [screen.width, screen.height],
     iphone: /iPhone/.test(navigator.userAgent),
   }));
+  if (pinch !== 1) expect(actual.scale).toBeCloseTo(pinch, 2);
   expect(actual.dpr).toBeCloseTo(dpr, 2);
   expect(actual).toMatchObject({
     dark: theme === "dark",
@@ -116,6 +172,7 @@ async function ready(page) {
     timeout: 30000,
   });
   await expect(page.locator("body")).not.toHaveText("");
+  await magnify(page);
   // Both fallback screens can be hydrated documents with HTTP status 200.
   await expect(page.locator("#route-error-title, #not-found-title")).toHaveCount(0);
   await expect(
@@ -308,7 +365,7 @@ async function auditDirectory(page, path, data, save) {
     expect(total).toBeGreaterThan(0);
     while ((await rows.count()) < total) {
       const count = await rows.count();
-      if (touch) await more.tap();
+      if (touch) await tap(more);
       else await more.click();
       await expect.poll(() => rows.count()).toBeGreaterThan(count);
       data.actions.push({
@@ -331,7 +388,7 @@ async function auditDirectory(page, path, data, save) {
       await expect(el).toBeFocused();
       if (!touch && method === "pointer") await el.hover();
       const press = () =>
-        method === "keyboard" ? el.press("Enter") : touch ? el.tap() : el.click();
+        method === "keyboard" ? el.press("Enter") : touch ? tap(el) : el.click();
       await press();
       if (help) {
         const panel = page.locator('[id="' + (await el.getAttribute("aria-controls")) + '"]');
@@ -378,7 +435,7 @@ async function auditGallery(page, data, save) {
       await button.focus();
       await expect(button).toBeFocused();
       if (method === "keyboard") await button.press("Enter");
-      else if (touch) await button.tap();
+      else if (touch) await tap(button);
       else {
         await button.hover();
         await button.click();
@@ -419,7 +476,7 @@ async function auditQuiz(page, data, save) {
       await el.focus();
       await expect(el).toBeFocused();
       if (method === "keyboard") await el.press(radio ? "Space" : "Enter");
-      else if (touch) await el.tap();
+      else if (touch) await tap(el);
       else {
         await el.hover();
         await el.click();
@@ -470,7 +527,7 @@ async function auditSupportTopics(page, trigger, method, record) {
   const options = page.getByRole("listbox").getByRole("option");
   const open = async () => {
     if (method === "keyboard") await trigger.press("Enter");
-    else if (touch) await trigger.tap();
+    else if (touch) await tap(trigger);
     else await trigger.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(input).toBeFocused();
@@ -507,7 +564,7 @@ async function auditSupportTopics(page, trigger, method, record) {
       await expect(options).toHaveCount(1);
       await expect(options.first()).toHaveAttribute("aria-selected", "true");
       await input.press("Enter");
-    } else if (touch) await option.tap();
+    } else if (touch) await tap(option);
     else {
       await option.hover();
       await option.click();
@@ -529,7 +586,7 @@ async function modelReader(page, hash, method) {
       .locator(".models-effort-labels")
       .getByRole("button", { name: label, exact: true });
     if (method === "keyboard") await button.press("Enter");
-    else if (touch) await button.tap();
+    else if (touch) await tap(button);
     else await button.click();
     await expect(slider).toHaveAttribute("aria-valuetext", label);
     await expect(reader.locator(".models-config-content")).toHaveAttribute(
@@ -549,18 +606,18 @@ async function modelReader(page, hash, method) {
     const id = await other.getAttribute("data-model-article");
     await expect(other).toHaveAttribute("href", "#" + id);
     if (method === "keyboard") await other.press("Enter");
-    else if (touch) await other.tap();
+    else if (touch) await tap(other);
     else await other.click();
     await expect(reader).toHaveAttribute("data-active-model", id);
     await page.goBack();
     await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
   }
-  await reader.locator(".models-back").click();
+  await choose(reader.locator(".models-back"), method);
   await expect(page.locator(".models-card")).toHaveCount(7);
 }
 
 const choose = (el, method) =>
-  method === "keyboard" ? el.press("Enter") : touch ? el.tap() : el.click();
+  method === "keyboard" ? el.press("Enter") : touch ? tap(el) : el.click();
 
 async function libraryCombinations(page, data) {
   const library = page.locator(".library-sample");
@@ -808,7 +865,7 @@ for (const [i, route] of routes.entries()) {
           );
         if (route === "/pricing#compare-plans") {
           const panel = page.locator("details.pricing-detailed-comparison");
-          await panel.locator("summary").click();
+          await choose(panel.locator("summary"), "pointer");
           await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
         }
       };
@@ -889,7 +946,7 @@ for (const [i, route] of routes.entries()) {
             step.method === "keyboard"
               ? target.press("Enter")
               : touch
-                ? target.tap()
+                ? tap(target)
                 : target.click();
           const trigger = page.getByRole("combobox", { name: row.label, exact: true });
           const options = page.getByRole("listbox").getByRole("option");
@@ -968,7 +1025,7 @@ for (const [i, route] of routes.entries()) {
             return "clear";
           }
           if (step.method === "pointer") {
-            if (touch) await el.tap();
+            if (touch) await tap(el);
             else await el.click();
             await expect(el).toBeFocused();
           }
@@ -1012,7 +1069,7 @@ for (const [i, route] of routes.entries()) {
                 ? "Space"
                 : "Enter",
             );
-          else if (touch) await el.tap();
+          else if (touch) await tap(el);
           else await el.click();
           await expect(el).toHaveAttribute("data-audit-click", "yes");
           if (record) {
@@ -1028,7 +1085,7 @@ for (const [i, route] of routes.entries()) {
               ? "Space"
               : "Enter",
           );
-        else if (touch) await el.tap();
+        else if (touch) await tap(el);
         else await el.click();
         if (copyButton) {
           const text = await copyButton.evaluate(
@@ -1086,11 +1143,14 @@ for (const [i, route] of routes.entries()) {
         await reset();
         await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
         await ready(page);
+        await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
+        if (path === "/")
+          await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
         await expect.poll(() => new URL(page.url()).pathname).toBe(path);
         await verifyEnvironment(page, theme);
         data.reloaded = true;
         data.pinch = [];
-        if (touch && browserName === "chromium") {
+        if (touch && browserName === "chromium" && pinch === 1) {
           // Reload closes disclosures, including the second Pricing state.
           if (route === "/pricing#compare-plans") await reset();
           data.pinch = await checkPinch(page);
@@ -1160,6 +1220,10 @@ for (const [i, route] of routes.entries()) {
           try {
             await replay(step.chain);
             const { el, row } = await locate(step.key);
+            if (pinch !== 1) {
+              record.scale = await page.evaluate(() => visualViewport.scale);
+              expect(record.scale).toBeCloseTo(pinch, 2);
+            }
             expect(row.state).toEqual(step.state);
             if (row.footer) {
               record.footer = true;
@@ -1581,6 +1645,7 @@ for (const theme of themes)
                 expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
                 await signIn();
                 await page.goto(path);
+                await magnify(page);
               }
               await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
               expect(requests[0].mode).toBe("thinking");

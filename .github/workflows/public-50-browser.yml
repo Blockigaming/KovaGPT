@@ -290,6 +290,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
+      pinch_a: ${{ steps.plan.outputs.pinch_a }}
+      pinch_b: ${{ steps.plan.outputs.pinch_b }}
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -310,7 +312,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/unit/public-interaction-coverage.test.mjs
-          node --input-type=module -e 'import {targets} from "./scripts/public-qa/matrix.mjs"; console.log("targets="+JSON.stringify(targets))' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import {targets,pinchGroups} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Package the built preview and compiled fixture registry once
         run: |
@@ -323,11 +325,11 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           overwrite: true
-          retention-days: 30
+          retention-days: 45
 
-  # Each of eight matrices has 38 viewport/reflow targets x 4 text sizes.
-  # A job exercises all 50 page states in both themes. Limit all eight
-  # matrices together to 16 concurrent jobs on standard Linux runners.
+  # Eight 38-target matrices and eight 35-target magnified touch matrices.
+  # Four text sizes each, one job at a time per matrix. A job checks all
+  # 50 states in both themes using the exact same preview and test suite.
   chromium_standard:
     needs: interaction-build
     uses: ./.github/workflows/public-50-interactions.yml
@@ -376,6 +378,54 @@ jobs:
     with:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.targets }}
+  chromium_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chromium_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chromium_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chromium_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  forced_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  forced_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  forced_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  forced_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
   page-behavior:
     needs: interaction-build
     runs-on: ubuntu-24.04
@@ -438,6 +488,14 @@ jobs:
       - webkit_reduced
       - forced_standard
       - forced_reduced
+      - chromium_standard_pinch_a
+      - chromium_standard_pinch_b
+      - chromium_reduced_pinch_a
+      - chromium_reduced_pinch_b
+      - forced_standard_pinch_a
+      - forced_standard_pinch_b
+      - forced_reduced_pinch_a
+      - forced_reduced_pinch_b
       - page-behavior
       - complete-coverage
     if: ${{ !cancelled() }}
@@ -463,7 +521,7 @@ jobs:
         with:
           pattern: controls-*
           path: evidence
-      - name: Reconcile all 121600 page states and list outstanding handoffs
+      - name: Reconcile all 233600 page states and list outstanding handoffs
         if: ${{ !cancelled() }}
         run: node scripts/public-qa/coverage.mjs reconcile
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -473,4 +531,4 @@ jobs:
           path: interaction-summary.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 30
+          retention-days: 45

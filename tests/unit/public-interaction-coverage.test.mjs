@@ -10,6 +10,7 @@ import {
   profiles,
   routes,
   targets,
+  pinchGroups,
   textSizes,
   themes,
   register,
@@ -52,7 +53,18 @@ test("The actual workflows schedule the full independent product and gate every 
   assert.equal(Object.keys(profiles).length, 18);
   assert.equal(targets.length, 38);
   assert.equal(modes.length, 8);
-  assert.equal(configs.length, 1216);
+  assert.equal(configs.length, 2336);
+  assert.equal(called.strategy["max-parallel"], 1);
+  const groups = Object.values(pinchGroups);
+  assert.deepEqual(
+    groups.map((g) => g.length),
+    [35, 35],
+  );
+  const touchOnly = Object.keys(profiles).filter((name) => !name.startsWith("desktop"));
+  assert.deepEqual(
+    groups.flat().sort(),
+    touchOnly.flatMap((name) => [125, 150, 200, 300, 400].map((z) => name + "-" + z)).sort(),
+  );
   assert.ok(targets.length * textSizes.length <= 256);
   const expected = [];
   for (const engine of ["chromium", "firefox", "webkit", "forced"])
@@ -61,13 +73,22 @@ test("The actual workflows schedule the full independent product and gate every 
       assert.equal(main[mode].uses, "./.github/workflows/public-50-interactions.yml");
       assert.equal(main[mode].with.mode, mode);
       assert.ok(gate.needs.includes(mode));
+      const mobileZoom = engine === "chromium" || engine === "forced";
+      for (const key of ["targets", ...(mobileZoom ? ["pinch_a", "pinch_b"] : [])]) {
+        const job = key === "targets" ? mode : mode + "_" + key;
+        assert.equal(main[job].uses, main[mode].uses);
+        assert.equal(main[job].with.mode, mode);
+        assert.equal(main[job].with.targets, "${{ needs.interaction-build.outputs." + key + " }}");
+        assert.ok(gate.needs.includes(job));
+      }
       for (const [profile, [w, h]] of Object.entries(profiles)) {
         const desktop = profile.startsWith("desktop");
-        for (const zoom of desktop ? [100, 125, 150, 200, 300, 400] : [100])
+        for (const zoom of desktop || mobileZoom ? [100, 125, 150, 200, 300, 400] : [100])
           for (const text of [100, 125, 150, 200]) {
             const row = configuration(mode, profile + "-" + zoom, text);
-            assert.equal(row.width, Math.floor((w * 100) / zoom));
-            assert.equal(row.height, Math.floor((h * 100) / zoom));
+            assert.equal(row.width, desktop ? Math.floor((w * 100) / zoom) : w);
+            assert.equal(row.pinch, desktop ? 100 : zoom);
+            assert.equal(row.height, desktop ? Math.floor((h * 100) / zoom) : h);
             assert.equal(row.touch, !desktop);
             assert.equal(row.forced, engine === "forced");
             assert.equal(row.motion, motion);
@@ -114,6 +135,22 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
   };
   const check = (value) => verifyPage(value, sha, config, "/terms", "light");
   check(good);
+  const mag = configuration("chromium_standard", "phone320-400", 100);
+  const scaled = {
+    ...good,
+    config: mag,
+    environment: { ...good.environment, scale: 4 },
+    pinch: [],
+    actions: good.actions.map((a) => ({ ...a, scale: 4 })),
+  };
+  const verifyScaled = (value) => verifyPage(value, sha, mag, "/terms", "light");
+  verifyScaled(scaled);
+  assert.throws(() =>
+    verifyScaled({ ...scaled, environment: { ...scaled.environment, scale: 1 } }),
+  );
+  assert.throws(() =>
+    verifyScaled({ ...scaled, actions: [scaled.actions[0], { ...scaled.actions[1], scale: 2 }] }),
+  );
   for (const patch of [
     { sha: "old" },
     { config: configs[1] },
