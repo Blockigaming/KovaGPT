@@ -5,7 +5,10 @@ on:
       - ".github/workflows/public-50-browser.yml"
       - ".github/workflows/public-50-interactions.yml"
       - "tests/e2e/public-control-audit.mjs"
+      - "tests/e2e/public-platform-audit.mjs"
       - "src/components/HelpSupportForm.tsx"
+      - "src/components/public/**"
+      - "src/components/auth/AuthDialog.tsx"
       - "src/routes/contact-support.*"
       - "scripts/public-qa/**"
       - "tests/unit/public-interaction-coverage.test.mjs"
@@ -95,6 +98,7 @@ jobs:
           cat > tests/e2e/public-50.spec.ts <<'SPEC'
           import {test, expect, devices} from "@playwright/test";
           import {readFileSync,writeFileSync} from "node:fs";
+          import {restoreDisplay} from "../../scripts/public-qa/display.mjs";
           import {waitForKovaHydration} from "./hydration";
           const source = readFileSync("tests/e2e/public-destination-review.spec.ts","utf8");
           const routes = ["batchOne","typographyRoutes"].flatMap(name =>
@@ -137,7 +141,12 @@ jobs:
                 const path=route.split("#")[0];
                 const response=await page.goto(path);
                 expect(response?.ok()).toBe(true);
+                await restoreDisplay(page,browserName,{width,height},theme,motion);
                 await waitForKovaHydration(page);
+                const actual=await page.evaluate(()=>({dpr:devicePixelRatio,dark:matchMedia("(prefers-color-scheme: dark)").matches,reduce:matchMedia("(prefers-reduced-motion: reduce)").matches}));
+                expect(actual.dpr).toBeCloseTo(iphone?3:touch?2:1,2);
+                expect(actual.dark).toBe(theme==="dark");
+                expect(actual.reduce).toBe(motion==="reduce");
                 if(route==="/") await expect(page.locator("#public-home-title")).toBeVisible({timeout:60000});
                 await page.evaluate(()=>document.fonts.ready.then(()=>true));
                 await expect(page.locator("body")).not.toHaveText("");
@@ -289,6 +298,7 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     outputs:
+      profiles: ${{ steps.plan.outputs.profiles }}
       targets: ${{ steps.plan.outputs.targets }}
       pinch_a: ${{ steps.plan.outputs.pinch_a }}
       pinch_b: ${{ steps.plan.outputs.pinch_b }}
@@ -312,12 +322,12 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/unit/public-interaction-coverage.test.mjs
-          node --input-type=module -e 'import {targets,pinchGroups} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Package the built preview and compiled fixture registry once
         run: |
           echo "$KOVA_BUILD_SHA" > preview.sha
-          tar -czf preview.tgz preview.sha dist .nitro/vite/services/ssr/assets
+          tar -chzf preview.tgz preview.sha dist .nitro/vite/services/ssr/assets
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: public-preview-${{ env.KOVA_BUILD_SHA }}
@@ -426,6 +436,65 @@ jobs:
     with:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  platform-review:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        host:
+          - { os: ubuntu-24.04, system: linux, engine: firefox, channel: "" }
+          - { os: windows-2025, system: win32, engine: chromium, channel: msedge }
+          - { os: windows-2025, system: win32, engine: chromium, channel: chrome }
+          - { os: windows-2025, system: win32, engine: firefox, channel: "" }
+          - { os: macos-15, system: darwin, engine: webkit, channel: "" }
+          - { os: macos-15, system: darwin, engine: chromium, channel: chrome }
+          - { os: macos-15, system: darwin, engine: firefox, channel: "" }
+        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_PLATFORM: ${{ matrix.host.system }}
+      KOVA_CHANNEL: ${{ matrix.host.channel }}
+      MODE: ${{ matrix.host.engine }}_standard
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install matching Playwright engine
+        if: matrix.host.channel == ''
+        run: npx playwright install --with-deps ${{ matrix.host.engine }}
+      - name: Exercise all page states under both themes and motion settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=platform.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./platform.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: platform-${{ matrix.host.system }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}
+          path: |
+            platform.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   page-behavior:
     needs: interaction-build
     runs-on: ubuntu-24.04
@@ -496,6 +565,7 @@ jobs:
       - forced_standard_pinch_b
       - forced_reduced_pinch_a
       - forced_reduced_pinch_b
+      - platform-review
       - page-behavior
       - complete-coverage
     if: ${{ !cancelled() }}
@@ -521,7 +591,7 @@ jobs:
         with:
           pattern: controls-*
           path: evidence
-      - name: Reconcile all 233600 page states and list outstanding handoffs
+      - name: Reconcile all 467200 page and input reviews and list outstanding handoffs
         if: ${{ !cancelled() }}
         run: node scripts/public-qa/coverage.mjs reconcile
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

@@ -7,29 +7,36 @@ import {
   manualPath,
   routes,
   themes,
+  pointers,
+  methodsFor,
   tiers,
   selected,
 } from "./matrix.mjs";
 
 const { paths, unlinked } = register(readFileSync("docs/public-destination-review.md", "utf8"));
 const pages = routes.flatMap((route, i) =>
-  themes.map((theme) => ({
-    route,
-    theme,
-    file: i + 1 + "-" + theme + ".json",
-    title: "Controls " + (i + 1) + " " + route + " " + theme,
-  })),
+  themes.flatMap((theme) =>
+    pointers.map((input) => ({
+      route,
+      theme,
+      input,
+      file: i + 1 + "-" + theme + "-" + input + ".json",
+      title: "Controls " + (i + 1) + " " + route + " " + theme + " " + input,
+    })),
+  ),
 );
 const titles = [
   ...pages.map((p) => p.title),
   "Independent destination register",
   ...themes.flatMap((t) =>
-    ["pointer", "keyboard"].map((m) => "Support request fixture " + t + " " + m),
+    [...pointers, "keyboard"].map((m) => "Support request fixture " + t + " " + m),
   ),
   ...themes.flatMap((t) =>
     tiers.flatMap((tier) =>
       ["direct", "resume"].flatMap((m) =>
-        ["pointer", "keyboard"].map((method) => ["Account fixture", t, tier, m, method].join(" ")),
+        [...pointers, "keyboard"].map((method) =>
+          ["Account fixture", t, tier, m, method].join(" "),
+        ),
       ),
     ),
   ),
@@ -68,7 +75,9 @@ function identity(report, sha, config) {
   assert.equal(report.browserName, config.browserName);
 }
 
-export function verifyPage(r, sha, config, route, theme) {
+export function verifyPage(r, sha, config, route, theme, input) {
+  assert.ok(pointers.includes(input));
+  assert.equal(r.input, input);
   identity(r, sha, config);
   assert.equal(r.route, route);
   assert.equal(r.theme, theme);
@@ -76,6 +85,9 @@ export function verifyPage(r, sha, config, route, theme) {
   assert.equal(r.environment.reduce, config.motion === "reduced");
   assert.equal(r.environment.iphone, config.iphone);
   assert.equal(r.environment.forced, config.forced);
+  if (config.browserName === "firefox") {
+    assert.deepEqual(r.environment.screen, [config.width, config.height]);
+  }
   assert.ok(Math.abs(r.environment.dpr - config.dpr) < 0.005);
   if (config.pinch > 100) {
     assert.ok(Math.abs(r.environment.scale - config.pinch / 100) < 0.005);
@@ -85,12 +97,20 @@ export function verifyPage(r, sha, config, route, theme) {
   assert.equal(r.reloaded, true);
   assert.deepEqual(
     r.pinch,
-    config.touch && config.pinch === 100 && config.browserName === "chromium"
+    input === "touch" && config.touch && config.pinch === 100 && config.browserName === "chromium"
       ? [125, 150, 200, 300, 400]
       : [],
   );
   assert.ok(r.keyboard.length > 0);
-  for (const event of ["keydown", config.touch ? "touchstart" : "mousedown"])
+  assert.ok(r.reverseKeyboard.length > 0);
+  assert.equal(r.navigationChecked, true);
+  assert.ok(r.accessibilityTreeSize > 0);
+  assert.ok(r.actions.every((a) => [input, "keyboard"].includes(a.method)));
+  for (const event of [
+    "keydown",
+    input === "touch" ? "touchstart" : "mousedown",
+    "pointer-" + input,
+  ])
     assert.ok(r.inputs.includes(event));
   assert.deepEqual(r.issues, []);
   assert.equal(r.done, true);
@@ -102,7 +122,7 @@ export function verifyPage(r, sha, config, route, theme) {
     .map((a) => JSON.stringify([a.key, a.value, a.state, a.method]));
   assert.equal(new Set(ids).size, r.discovered);
   assert.equal(createHash("sha256").update(ids.sort().join("\n")).digest("hex"), r.actionIds);
-  for (const method of ["pointer", "keyboard"]) {
+  for (const method of methodsFor(config, input)) {
     const items = r.actions.filter((a) => a.method === method);
     assert.ok(items.length);
     const count = (kind) => items.filter((a) => a.kind === kind).length;
@@ -144,9 +164,9 @@ function collect(sha, config) {
     blocked = new Set();
   for (const x of d.results)
     if (x.manual || x.redirectReview) manual.add(x.path + " -> " + (x.final || "manual"));
-  const cases = pages.map(({ route, theme, file }) => {
+  const cases = pages.map(({ route, theme, file, input }) => {
     const r = read(dir + file);
-    verifyPage(r, sha, config, route, theme);
+    verifyPage(r, sha, config, route, theme, input);
     for (const a of r.actions) {
       if (a.expected) manual.add(route + " -> " + a.expected + " -> " + a.destination);
       if (a.manual) manual.add(route + " -> " + a.destination);
@@ -155,6 +175,7 @@ function collect(sha, config) {
     return {
       route,
       theme,
+      input,
       pinchZooms: r.pinch.length,
       actions: r.actions.length,
       disabled: r.disabled.length,
@@ -182,14 +203,19 @@ export function verifyReceipt(r, sha, config) {
   assert.equal(r.destinations, destinationKeys.length);
   assert.equal(r.visits, 2 * paths.filter((path) => !manualPath(path)).length);
   exact(
-    r.cases.map((c) => c.route + " " + c.theme),
-    pages.map((p) => p.route + " " + p.theme),
+    r.cases.map((c) => c.route + " " + c.theme + " " + c.input),
+    pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
     assert.ok(Number.isSafeInteger(c.actions) && c.actions > 0);
     assert.equal(
       c.pinchZooms,
-      config.touch && config.pinch === 100 && config.browserName === "chromium" ? 5 : 0,
+      c.input === "touch" &&
+        config.touch &&
+        config.pinch === 100 &&
+        config.browserName === "chromium"
+        ? 5
+        : 0,
     );
     assert.match(c.actionIds, /^[0-9a-f]{64}$/);
     for (const n of [c.handoffs, c.disabled]) assert.ok(Number.isSafeInteger(n) && n >= 0);
@@ -251,7 +277,7 @@ function reconcile(sha) {
     totals.states +
     "/" +
     configs.length * pages.length +
-    " page states at " +
+    " page and input reviews at " +
     sha +
     ". " +
     totals.actions +
@@ -276,7 +302,7 @@ function reconcile(sha) {
   );
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + "\n");
   console.log(message);
-  if (errors.length || totals.states !== 233600 || totals.pinchZooms !== 112000)
+  if (errors.length || totals.states !== 467200 || totals.pinchZooms !== 112000)
     process.exitCode = 1;
 }
 if (import.meta.main) {

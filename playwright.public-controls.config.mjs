@@ -1,9 +1,13 @@
 import { defineConfig } from "@playwright/test";
 import { selected } from "./scripts/public-qa/matrix.mjs";
 const { browserName } = selected();
+const platform = process.env.KOVA_PLATFORM;
+const channel = process.env.KOVA_CHANNEL;
+if (channel && (!platform || browserName !== "chromium" || !["chrome", "msedge"].includes(channel)))
+  throw Error("Invalid native browser selection");
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "**/public-control-audit.mjs",
+  testMatch: platform ? "**/public-platform-audit.mjs" : "**/public-control-audit.mjs",
   retries: 0,
   forbidOnly: true,
   fullyParallel: true,
@@ -11,6 +15,7 @@ export default defineConfig({
   timeout: 45 * 60_000,
   use: {
     browserName,
+    ...(channel ? { channel } : {}),
     baseURL: "http://127.0.0.1:4189",
     trace: "off",
     screenshot: "only-on-failure",

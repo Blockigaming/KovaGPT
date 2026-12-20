@@ -1,3 +1,4 @@
+import { restoreDisplay } from "../../scripts/public-qa/display.mjs";
 import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -8,12 +9,16 @@ import {
   register,
   manualPath,
   selected,
+  pointers,
+  methodsFor,
+  primaryPointer,
 } from "../../scripts/public-qa/matrix.mjs";
 import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
 import { installAuthenticatedFixture } from "./authenticated-fixture.ts";
 const config = selected();
 const { width, height, touch, iphone, screenWidth, screenHeight, dpr, motion, forced, text } =
   config;
+const primary = primaryPointer(config);
 const origin = "http://127.0.0.1:4189";
 const selector = [
   "a[href]",
@@ -59,44 +64,164 @@ async function magnify(page) {
 }
 // Touch input is relative to the visual viewport. Hit testing uses layout
 // coordinates. Do not dispatch synthetic clicks or bypass a covering control.
-async function tap(el) {
-  if (pinch === 1) return el.tap();
+async function pointFor(el, fractionX = 0.5) {
   await expect(el).toBeVisible();
   await expect(el).toBeEnabled();
-  const page = el.page();
   let point;
   await expect
     .poll(
       async () => {
-        point = await el.evaluate(async (e, factor) => {
-          e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          );
-          const v = visualViewport;
-          if (!e.isConnected || Math.abs(v.scale - factor) > 0.005) return null;
-          for (const r of e.getClientRects()) {
-            const l = Math.max(r.left, v.offsetLeft),
-              t = Math.max(r.top, v.offsetTop);
-            const w = Math.min(r.right, v.offsetLeft + v.width) - l;
-            const h = Math.min(r.bottom, v.offsetTop + v.height) - t;
-            if (w <= 0 || h <= 0) continue;
-            for (const fraction of [0.5, 0.25, 0.75]) {
-              const x = l + w / 2,
-                y = t + h * fraction;
-              if (e.contains(document.elementFromPoint(x, y)))
-                return { x: x - v.offsetLeft, y: y - v.offsetTop };
+        point = await el.evaluate(
+          async (e, { factor, fractionX }) => {
+            e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            const v = visualViewport;
+            if (!e.isConnected || Math.abs(v.scale - factor) > 0.005) return null;
+            for (const r of e.getClientRects()) {
+              const l = Math.max(r.left, v.offsetLeft),
+                t = Math.max(r.top, v.offsetTop);
+              const w = Math.min(r.right, v.offsetLeft + v.width) - l;
+              const h = Math.min(r.bottom, v.offsetTop + v.height) - t;
+              if (w <= 0 || h <= 0) continue;
+              for (const fraction of [0.5, 0.25, 0.75]) {
+                const x = l + w * fractionX,
+                  y = t + h * fraction;
+                if (e.contains(document.elementFromPoint(x, y)))
+                  return { x: x - v.offsetLeft, y: y - v.offsetTop };
+              }
             }
-          }
-          return null;
-        }, pinch);
+            return null;
+          },
+          { factor: pinch, fractionX },
+        );
         return !!point;
       },
       { message: "No unobstructed magnified touch target for " + el },
     )
     .toBe(true);
-  await page.touchscreen.tap(point.x, point.y);
+  return point;
 }
+async function pointerAction(el, method) {
+  if (!pointers.includes(method)) throw Error("Unexpected pointing device " + method);
+  if (pinch === 1) return method === "touch" ? el.tap() : el.click();
+  const { x, y } = await pointFor(el);
+  const page = el.page();
+  if (method === "touch") await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+async function hover(el) {
+  if (pinch === 1) return el.hover();
+  const { x, y } = await pointFor(el);
+  await el.page().mouse.move(x, y);
+}
+async function exerciseTrack(el, method) {
+  const page = el.page();
+  const value = () => el.evaluate((e) => e.valueAsNumber);
+  const minimum = await el.evaluate((e) => Number(e.min));
+  await el.press("Home");
+  await expect.poll(value).toBe(minimum);
+  const high = await pointFor(el, 0.92);
+  if (method === "touch") await page.touchscreen.tap(high.x, high.y);
+  else await page.mouse.click(high.x, high.y);
+  await expect.poll(value).toBeGreaterThan(minimum);
+  const atHigh = await value();
+  const low = await pointFor(el, 0.08);
+  if (method === "mouse") {
+    await page.mouse.move(high.x, high.y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(low.x, low.y, { steps: 10 });
+    } finally {
+      await page.mouse.up();
+    }
+  } else if (config.browserName === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const send = (type, point) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+      await send("touchStart", high);
+      for (let i = 1; i <= 8; i++)
+        await send("touchMove", { x: high.x + ((low.x - high.x) * i) / 8, y: low.y });
+      await send("touchEnd");
+    } finally {
+      await cdp.detach();
+    }
+  } else await page.touchscreen.tap(low.x, low.y);
+  await expect.poll(value).toBeLessThan(atHigh);
+  expect(await el.evaluate((e) => e.validity.valid)).toBe(true);
+}
+async function auditNavigation(page, input, data) {
+  const main = page.locator("main").first();
+  const tree = await main.ariaSnapshot();
+  expect(tree.trim().length).toBeGreaterThan(0);
+  data.accessibilityTreeSize = tree.length;
+  const toggle = page.locator('button[aria-controls="public-mobile-navigation"]');
+  const drawer = page.locator("#public-mobile-navigation");
+  if (await toggle.isVisible()) {
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await choose(toggle, input);
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("link").first()).toBeVisible();
+    await toggle.focus();
+    await page.keyboard.press("Tab");
+    await expect(drawer.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await toggle.press("Space");
+    await expect(drawer).toBeVisible();
+    await choose(toggle, input);
+    await expect(drawer).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    data.actions.push({
+      key: "Navigation toggle, Tab, Escape, focus return and Space",
+      method: input,
+      kind: "navigation",
+      completed: true,
+    });
+  } else await expect(drawer).toBeHidden();
+  data.navigationChecked = true;
+}
+async function auditSearchKeys(page, path, data) {
+  const branch = {
+    "/resources/supported-countries": ["Canada", ".country-option"],
+    "/resources/supported-languages": ["English", ".lang-option"],
+    "/features": ["Chat"],
+    "/resources/faq": ["Kova"],
+    "/legal": ["Privacy"],
+  }[path];
+  if (!branch) return;
+  const [term, option] = branch;
+  const field = page.locator("main input[type=search]").first();
+  await expect(field).toBeVisible();
+  await field.fill(term);
+  await expect(field).toHaveValue(term);
+  if (option) {
+    const result = page.locator(option).first();
+    await expect(result).toBeVisible();
+    await field.press("ArrowDown");
+    await expect(result).toBeFocused();
+    await result.press("Enter");
+    await expect(result).toHaveAttribute("aria-pressed", "true");
+  }
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await field.fill("no-match-9c182ee7");
+  if (option) await expect(page.locator(option)).toHaveCount(0);
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  if (option) await expect(page.locator(option).first()).toBeVisible();
+  data.actions.push({
+    key: "Search, select, escape, empty search, restore",
+    method: "keyboard",
+    kind: "search-keys",
+    completed: true,
+  });
+}
+
 async function verifyEnvironment(page, theme) {
   // Forced colors override the computed color-scheme to "light dark".
   // Check the app's own selection independently of the browser override.
@@ -127,6 +252,7 @@ async function verifyEnvironment(page, theme) {
   // Firefox reports the emulated viewport as screen and maxTouchPoints=0
   // even when touch input is enabled. Verify delivery with a trusted event.
   if (config.browserName === "chromium") expect(actual.screen).toEqual([screenWidth, screenHeight]);
+  if (config.browserName === "firefox") expect(actual.screen).toEqual([width, height]);
   return actual;
 }
 // A mobile pinch scales the visual viewport without changing the layout
@@ -167,7 +293,14 @@ async function checkPinch(page) {
   }
 }
 
-async function ready(page) {
+async function ready(page, theme) {
+  await restoreDisplay(
+    page,
+    config.browserName,
+    { width, height },
+    theme,
+    motion === "reduced" ? "reduce" : "no-preference",
+  );
   await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready", {
     timeout: 30000,
   });
@@ -305,7 +438,7 @@ async function signature(page) {
     ),
   );
 }
-async function publicContext(browser, browserName, theme) {
+async function publicContext(browser, browserName, theme, input = primary) {
   expect(browserName).toBe(config.browserName);
   const context = await browser.newContext({
     ...(iphone ? devices["iPhone 13"] : {}),
@@ -315,7 +448,7 @@ async function publicContext(browser, browserName, theme) {
     ...(forced ? { forcedColors: "active" } : {}),
     baseURL: origin,
     viewport: { width, height },
-    hasTouch: touch,
+    hasTouch: input === "touch",
     ...(browserName === "firefox" ? {} : { isMobile: touch }),
     colorScheme: theme,
     serviceWorkers: "block",
@@ -353,7 +486,7 @@ async function publicContext(browser, browserName, theme) {
 }
 // Exercise long directories in place. Replaying the entire page for every row
 // both loses pagination and spends most of the preview lifetime in navigation.
-async function auditDirectory(page, path, data, save) {
+async function auditDirectory(page, path, data, save, input) {
   const help = path === "/help";
   const rows = page.locator(help ? ".kova-help-faq-toggle" : ".country-option");
   await expect(rows.first()).toBeVisible();
@@ -365,11 +498,11 @@ async function auditDirectory(page, path, data, save) {
     expect(total).toBeGreaterThan(0);
     while ((await rows.count()) < total) {
       const count = await rows.count();
-      if (touch) await tap(more);
-      else await more.click();
+      await choose(more, input);
       await expect.poll(() => rows.count()).toBeGreaterThan(count);
       data.actions.push({
         key: "Show more answers after " + count,
+        method: input,
         kind: "pagination",
         completed: true,
       });
@@ -379,16 +512,15 @@ async function auditDirectory(page, path, data, save) {
   }
   const labels = await rows.evaluateAll((nodes) => nodes.map((el) => el.innerText));
   expect(new Set(labels).size).toBe(labels.length);
-  for (const method of ["pointer", "keyboard"]) {
+  for (const method of methodsFor(config, input)) {
     for (const [index, key] of labels.entries()) {
       const el = rows.nth(index);
       const record = { key, method, kind: help ? "answer" : "country" };
       data.actions.push(record);
       await el.focus();
       await expect(el).toBeFocused();
-      if (!touch && method === "pointer") await el.hover();
-      const press = () =>
-        method === "keyboard" ? el.press("Enter") : touch ? tap(el) : el.click();
+      if (method === "mouse") await hover(el);
+      const press = () => (method === "keyboard" ? el.press("Enter") : pointerAction(el, method));
       await press();
       if (help) {
         const panel = page.locator('[id="' + (await el.getAttribute("aria-controls")) + '"]');
@@ -420,7 +552,7 @@ async function auditDirectory(page, path, data, save) {
 }
 // Exercise the gallery in sequence. Replaying a click from a new document
 // loses the previous scroll position and can leave Previous disabled.
-async function auditGallery(page, data, save) {
+async function auditGallery(page, data, save, input) {
   const chapters = page.locator(".public-gallery-chapters button");
   const next = page.getByRole("button", { name: "Next", exact: true });
   const previous = page.getByRole("button", { name: "Previous", exact: true });
@@ -428,17 +560,16 @@ async function auditGallery(page, data, save) {
   await expect(chapters).toHaveCount(4);
   await expect(cards).toHaveCount(4);
   await expect(previous).toBeDisabled();
-  for (const method of ["pointer", "keyboard"]) {
+  for (const method of methodsFor(config, input)) {
     const choose = async (button, index) => {
       const action = { key: await button.innerText(), method, kind: "gallery", chapter: index + 1 };
       data.actions.push(action);
       await button.focus();
       await expect(button).toBeFocused();
       if (method === "keyboard") await button.press("Enter");
-      else if (touch) await tap(button);
       else {
-        await button.hover();
-        await button.click();
+        if (method === "mouse") await hover(button);
+        await pointerAction(button, method);
       }
       await expect(chapters.nth(index)).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".public-gallery-counter")).toHaveText(index + 1 + " / 4");
@@ -467,19 +598,18 @@ async function auditGallery(page, data, save) {
 
 // The same Check answer button appears on both questions. Reach the score
 // and restart states for every answer pair, including both incorrect choices.
-async function auditQuiz(page, data, save) {
+async function auditQuiz(page, data, save, input) {
   const quiz = page.locator('[data-overview-demo="research"]');
   const disclosure = page.locator('[data-product="research"] .overview-demo-disclosure > summary');
   const button = (name) => quiz.getByRole("button", { name, exact: true });
-  for (const method of ["pointer", "keyboard"]) {
+  for (const method of methodsFor(config, input)) {
     const press = async (el, radio = false) => {
       await el.focus();
       await expect(el).toBeFocused();
       if (method === "keyboard") await el.press(radio ? "Space" : "Enter");
-      else if (touch) await tap(el);
       else {
-        await el.hover();
-        await el.click();
+        if (method === "mouse") await hover(el);
+        await pointerAction(el, method);
       }
     };
     await press(disclosure);
@@ -527,8 +657,7 @@ async function auditSupportTopics(page, trigger, method, record) {
   const options = page.getByRole("listbox").getByRole("option");
   const open = async () => {
     if (method === "keyboard") await trigger.press("Enter");
-    else if (touch) await tap(trigger);
-    else await trigger.click();
+    else await pointerAction(trigger, method);
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(input).toBeFocused();
     await expect(options).toHaveCount(11);
@@ -564,10 +693,9 @@ async function auditSupportTopics(page, trigger, method, record) {
       await expect(options).toHaveCount(1);
       await expect(options.first()).toHaveAttribute("aria-selected", "true");
       await input.press("Enter");
-    } else if (touch) await tap(option);
-    else {
-      await option.hover();
-      await option.click();
+    } else {
+      if (method === "mouse") await hover(option);
+      await pointerAction(option, method);
     }
     await closed();
     await expect(trigger).toHaveText(label);
@@ -586,8 +714,7 @@ async function modelReader(page, hash, method) {
       .locator(".models-effort-labels")
       .getByRole("button", { name: label, exact: true });
     if (method === "keyboard") await button.press("Enter");
-    else if (touch) await tap(button);
-    else await button.click();
+    else await pointerAction(button, method);
     await expect(slider).toHaveAttribute("aria-valuetext", label);
     await expect(reader.locator(".models-config-content")).toHaveAttribute(
       "data-configuration",
@@ -595,6 +722,7 @@ async function modelReader(page, hash, method) {
     );
     await expect(reader.locator("[data-try-selection]")).toContainText(label);
   }
+  if (method !== "keyboard") await exerciseTrack(slider, method);
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
   await slider.press("End");
@@ -606,8 +734,7 @@ async function modelReader(page, hash, method) {
     const id = await other.getAttribute("data-model-article");
     await expect(other).toHaveAttribute("href", "#" + id);
     if (method === "keyboard") await other.press("Enter");
-    else if (touch) await tap(other);
-    else await other.click();
+    else await pointerAction(other, method);
     await expect(reader).toHaveAttribute("data-active-model", id);
     await page.goBack();
     await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
@@ -617,11 +744,11 @@ async function modelReader(page, hash, method) {
 }
 
 const choose = (el, method) =>
-  method === "keyboard" ? el.press("Enter") : touch ? tap(el) : el.click();
+  method === "keyboard" ? el.press("Enter") : pointerAction(el, method);
 
-async function libraryCombinations(page, data) {
+async function libraryCombinations(page, data, input) {
   const library = page.locator(".library-sample");
-  for (const method of ["keyboard", "pointer"])
+  for (const method of methodsFor(config, input))
     for (const layout of ["Grid", "List"]) {
       const view = library.getByRole("button", { name: layout + " view" });
       await choose(view, method);
@@ -653,7 +780,7 @@ async function libraryCombinations(page, data) {
 
 // A repeated "Show more" has the same accessible name on every page of
 // results. Traverse each topic in place, including every last partial page.
-async function supportDirectory(page, data, save) {
+async function supportDirectory(page, data, save, input) {
   const topics = page.locator(".kova-support-topic");
   await expect(topics).toHaveCount(9);
   const search = page.getByRole("searchbox", { name: "Search support" });
@@ -674,8 +801,8 @@ async function supportDirectory(page, data, save) {
       }),
     ).toBe(true);
   };
-  for (const method of ["pointer", "keyboard"]) {
-    if (method === "pointer") await choose(search, method);
+  for (const method of methodsFor(config, input)) {
+    if (method !== "keyboard") await choose(search, method);
     else {
       await search.press("Tab");
       await page.keyboard.press("Shift+Tab");
@@ -739,743 +866,861 @@ async function supportDirectory(page, data, save) {
   }
 }
 
-for (const [i, route] of routes.entries()) {
-  for (const theme of themes) {
-    test("Controls " + (i + 1) + " " + route + " " + theme, async ({ browser, browserName }) => {
-      test.setTimeout(2400000);
-      const ctx = await publicContext(browser, browserName, theme);
-      let page;
-      const blocked = new Set();
-      const inputEvents = new Set();
-      await ctx.exposeBinding("recordPublicInput", (_, type) => {
-        inputEvents.add(type);
-      });
-      await ctx.addInitScript(() => {
-        for (const type of ["touchstart", "mousedown", "keydown"])
-          document.addEventListener(
-            type,
-            (e) => {
-              if (e.isTrusted) void window.recordPublicInput(type);
-            },
-            { capture: true, once: true },
-          );
-      });
-      ctx.on("requestfailed", (request) => {
-        const url = new URL(request.url());
-        if (url.origin !== origin || !["GET", "HEAD"].includes(request.method()))
-          blocked.add(request.method() + " " + url.origin + url.pathname);
-      });
-      const path = route.split("#")[0];
-      const file = dir + "/" + (i + 1) + "-" + theme + ".json";
-      const data = {
-        sha,
-        route,
-        theme,
-        config,
-        browserName,
-        actions: [],
-        disabled: [],
-        issues: [],
-        keyboard: [],
-        done: false,
-      };
-      const save = () => writeFileSync(file, JSON.stringify({ ...data, blocked: [...blocked] }));
-      const issue = (key, reason) => {
-        data.issues.push({ key, reason: String(reason).slice(0, 600) });
-      };
-      const queue = [],
-        keys = new Set();
-      const discover = async (chain) => {
-        const list = await inventory(page);
-        for (const row of list) {
-          if (path === "/overview" && row.chapter) continue;
-          if (path === "/contact-support" && row.supportAnswer) continue;
-          if (row.directoryRow && (path === "/help" || path === "/resources/supported-countries"))
-            continue;
-          if (row.disabled) {
-            if (!data.disabled.includes(row.key)) data.disabled.push(row.key);
-            continue;
-          }
-          const values =
-            row.options || (row.type === "range" ? ["Home", "End", "ArrowLeft"] : [null]);
-          const keyAction =
-            row.tabIndex >= 0 &&
-            !row.keyboard &&
-            (row.href !== null ||
-              [
-                "button",
-                "summary",
-                "link",
-                "tab",
-                "menuitem",
-                "switch",
-                "checkbox",
-                "radio",
-                "option",
-              ].includes(row.kind) ||
-              [
-                "submit",
-                "button",
-                "checkbox",
-                "radio",
-                "text",
-                "search",
-                "email",
-                "textarea",
-                "url",
-                "tel",
-                "number",
-                "password",
-              ].includes(row.type));
-          const methods =
-            row.type === "range"
-              ? ["keyboard"]
-              : keyAction
-                ? ["pointer", "keyboard"]
-                : [row.keyboard ? "keyboard" : "pointer"];
-          for (const value of values)
-            for (const method of methods) {
-              const id = JSON.stringify([row.key, value, row.state, method]);
-              if (keys.has(id)) continue;
-              keys.add(id);
-              queue.push({ key: row.key, value, chain, state: row.state, method });
-            }
-        }
-        return list;
-      };
-      const reset = async () => {
-        // Reloading Academy after tabbing through its cards restores the rail
-        // at the end. Start independent replays with a fresh navigation.
-        if (path === "/academy" && page.url() !== "about:blank") await page.goto("about:blank");
-        const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 30000 });
-        expect(res?.ok()).toBe(true);
-        await ready(page);
-        await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
-        if (path === "/")
-          await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
-        data.environment = await verifyEnvironment(page, theme);
-        if (path === "/academy") {
-          await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
-          await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
-        }
-        if (path === "/status")
-          await expect(page.locator(".kova-status-summary")).toHaveAttribute(
-            "data-state",
-            /^(responding|unverified)$/,
-          );
-        if (route === "/pricing#compare-plans") {
-          const panel = page.locator("details.pricing-detailed-comparison");
-          await choose(panel.locator("summary"), "pointer");
-          await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
-        }
-      };
-      const locate = async (key) => {
-        let row;
-        await expect
-          .poll(
-            async () => {
-              row = (await inventory(page)).find((r) => r.key === key && !r.disabled);
-              return !!row;
-            },
-            { timeout: 3000, message: "Replay " + key },
-          )
-          .toBe(true);
-        if (!row) throw Error("Control missing on replay " + key);
-        return { row, el: page.locator(selector).nth(row.index) };
-      };
-      const activate = async (step, record) => {
-        const { el, row } = await locate(step.key);
-        if (step.hoverOnly) {
-          await el.hover();
-          return "hover";
-        }
-        const copyAgain =
-          (["/getting-started", "/use-cases"].includes(path) &&
-            ["Try again", "Copied"].includes(row.label)) ||
-          (path === "/overview" && ["Couldn’t copy. Retry", "Copied"].includes(row.label));
-        // The fallback content loses its tabIndex on success, shifting the
-        // ordinal of the button in the inventory. Keep its original node.
-        const copyButton = copyAgain ? await el.elementHandle() : null;
-        if (copyButton)
-          await page.evaluate((repeat) => {
-            // Simulate a grant after denial. On repeated success retain the
-            // browser implementation and observe the actual new write.
-            const original = navigator.clipboard.writeText.bind(navigator.clipboard);
-            delete document.documentElement.dataset.retryCopy;
-            Object.defineProperty(navigator.clipboard, "writeText", {
-              configurable: true,
-              value: async (text) => {
-                if (repeat) await original(text);
-                document.documentElement.dataset.retryCopy = text;
-              },
-            });
-          }, row.label === "Copied");
-        const href = row.href === null ? null : new URL(row.href, page.url());
-        if (path === "/overview" && ["Apply draft", "Discard changes"].includes(row.label)) {
-          // The timeline lives inside a horizontally scrollable card. Bring
-          // both scroll axes to rest before transferring focus from the editor.
-          await el.evaluate((e) =>
-            e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
-          );
-          await el.scrollIntoViewIfNeeded();
-        }
-        if (record) {
-          if (row.tabIndex >= 0) {
-            await el.focus();
-            await expect(el).toBeFocused({ timeout: 1500 });
-            record.focus = true;
-          }
-          if (!touch && step.method !== "keyboard") {
-            await el.hover();
-            record.hover = true;
-            await discover([...step.chain, { key: step.key, hoverOnly: true }]);
-          }
-        }
-        if (path === "/help" && row.supportTopic) {
-          await auditSupportTopics(page, page.locator("#support-topic"), step.method, record);
-          return "support-topics";
-        }
-        if (row.output) {
-          await el.focus();
-          await expect(el).toBeFocused();
-          await expect(el).not.toHaveAttribute("data-collapsed", "true");
-          return "focus-output";
-        }
-        if (path === "/overview" && row.kind === "combobox") {
-          const choose = async (target) =>
-            step.method === "keyboard"
-              ? target.press("Enter")
-              : touch
-                ? tap(target)
-                : target.click();
-          const trigger = page.getByRole("combobox", { name: row.label, exact: true });
-          const options = page.getByRole("listbox").getByRole("option");
-          for (const name of ["Planned", "In progress", "Done"]) {
-            await choose(trigger);
-            await expect(options).toHaveCount(3);
-            await choose(page.getByRole("option", { name, exact: true }));
-            await expect(trigger).toHaveAttribute("aria-expanded", "false");
-            await expect(trigger).toHaveText(name);
-          }
-          return "milestone-status";
-        }
-        if (row.type === "date") {
-          const date = await el.evaluate((e) => {
-            const value = e.valueAsNumber + (e.max ? -1 : 1) * 86400000;
-            return new Date(value).toISOString().slice(0, 10);
+for (const input of pointers)
+  for (const [i, route] of routes.entries()) {
+    for (const theme of themes) {
+      test(
+        "Controls " + (i + 1) + " " + route + " " + theme + " " + input,
+        async ({ browser, browserName }) => {
+          test.setTimeout(2400000);
+          const ctx = await publicContext(browser, browserName, theme, input);
+          let page;
+          const blocked = new Set();
+          const inputEvents = new Set();
+          await ctx.exposeBinding("recordPublicInput", (_, type) => {
+            inputEvents.add(type);
           });
-          await el.fill(date);
-          await expect(el).toHaveValue(date);
-          expect(await el.evaluate((e) => e.validity.valid)).toBe(true);
-          return "date";
-        }
-        if (row.kind === "region") {
-          await expect(el).toBeFocused();
-          await expect(el).toHaveAccessibleName(row.label);
-          await el.press("ArrowRight");
-          return "focus-region";
-        }
-        if (row.readOnly) {
-          await expect(el).not.toBeEditable();
-          return "read-only";
-        }
-        if (row.type === "file") {
-          await el.setInputFiles({
-            name: "example.txt",
-            mimeType: "text/plain",
-            buffer: Buffer.from("Example"),
+          await ctx.addInitScript(() => {
+            for (const type of ["touchstart", "mousedown", "keydown", "pointerdown"])
+              document.addEventListener(
+                type,
+                (e) => {
+                  if (e.isTrusted)
+                    void window.recordPublicInput(
+                      type === "pointerdown" ? "pointer-" + e.pointerType : type,
+                    );
+                },
+                { capture: true, once: true },
+              );
           });
-          return "fixture-file";
-        }
-        if (row.tag === "select") {
-          // Guided Help prepends an out-of-filter selection and removes it
-          // when another issue is chosen. The option value survives reordering.
-          await el.selectOption({ value: step.value });
-          await expect(el).toHaveValue(step.value);
-          return "selection";
-        }
-        if (row.type === "range") {
-          const [min, max, now, unit] = await el.evaluate((e) => [
-            +e.min,
-            +e.max,
-            e.valueAsNumber,
-            +e.step || 1,
-          ]);
-          await el.press(step.value);
-          await expect(el).toHaveValue(
-            String({ Home: min, End: max, ArrowLeft: Math.max(min, now - unit) }[step.value]),
-          );
-          return "slider";
-        }
-        if (
-          row.tag === "textarea" ||
-          (await el.evaluate((e) => e.isContentEditable)) ||
-          (row.tag === "input" &&
-            ["email", "search", "text", "number", "tel", "url", "password"].includes(row.type))
-        ) {
-          const value =
-            {
-              email: "qa@example.invalid",
-              number: "2",
-              tel: "5550100",
-              url: "https://example.invalid/",
-            }[row.type] || "project";
-          if (step.clear) {
-            await el.fill("");
-            return "clear";
-          }
-          if (step.method === "pointer") {
-            if (touch) await tap(el);
-            else await el.click();
-            await expect(el).toBeFocused();
-          }
-          if (
-            step.method === "keyboard" &&
-            ["search", "text", "email", "textarea"].includes(row.type)
-          ) {
-            await el.fill("");
-            await el.pressSequentially(value);
-          } else await el.fill(value);
-          if (row.tag === "textarea" || row.tag === "input") await expect(el).toHaveValue(value);
-          return "field";
-        }
-        if (
-          href &&
-          (href.origin !== origin ||
-            manualPath(href.pathname) ||
-            (await el.evaluate((e) => e.hasAttribute("download"))))
-        ) {
-          const native =
-            path === "/download" &&
-            row.label === "Open installed native app" &&
-            row.href === "kovagpt://open";
-          if (!native && !["https:", "mailto:", "tel:", "http:"].includes(href.protocol))
-            throw Error("Unsupported URL " + href.protocol);
-          await el.evaluate((e) =>
-            e.addEventListener(
-              "click",
-              (ev) => {
-                ev.preventDefault();
-                ev.stopPropagation();
-                e.dataset.auditClick = "yes";
-              },
-              { once: true, capture: true },
-            ),
-          );
-          if (row.keyboard || step.method === "keyboard")
-            await el.press(
-              ["checkbox", "switch", "radio"].includes(row.kind) ||
-                ["checkbox", "radio"].includes(row.type)
-                ? "Space"
-                : "Enter",
-            );
-          else if (touch) await tap(el);
-          else await el.click();
-          await expect(el).toHaveAttribute("data-audit-click", "yes");
-          if (record) {
-            record.destination = href.href;
-            record.manual = true;
-          }
-          return "handoff-only";
-        }
-        if (row.keyboard || step.method === "keyboard")
-          await el.press(
-            ["checkbox", "switch", "radio"].includes(row.kind) ||
-              ["checkbox", "radio"].includes(row.type)
-              ? "Space"
-              : "Enter",
-          );
-        else if (touch) await tap(el);
-        else await el.click();
-        if (copyButton) {
-          const text = await copyButton.evaluate(
-            (e) =>
-              e.closest(".kova-response-output")?.querySelector(".kova-response-output-inner")
-                ?.textContent ??
-              document.querySelector("#ex-prompt,.gs-prompt-copy blockquote")?.textContent,
-          );
-          expect(text?.trim()).toBeTruthy();
-          await expect(page.locator("html")).toHaveAttribute("data-retry-copy", text);
-          if (path === "/overview")
-            await expect.poll(() => copyButton.getAttribute("aria-label")).toBe("Copied");
-          else
-            await expect(
-              page.getByText("Copied to clipboard", { exact: true }).first(),
-            ).toBeVisible();
-          return "repeat-copy";
-        }
-        if (path === "/overview" && row.label === "Select content") {
-          await expect
-            .poll(() =>
-              page.evaluate(() => {
-                const selected = window.getSelection()?.toString().trim();
-                return (
-                  !!selected &&
-                  document.activeElement.matches(".kova-response-output-content") &&
-                  selected === document.activeElement.innerText.trim()
-                );
-              }),
-            )
-            .toBe(true);
-          return "select-content";
-        }
-        return href ? "link" : "control";
-      };
-      const replay = async (chain) => {
-        await reset();
-        for (const step of chain) {
-          await activate(step);
-          await page.evaluate(
-            () =>
-              new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))),
-          );
-        }
-      };
-      const freshPage = async () => {
-        const tab = await ctx.newPage();
-        tab.setDefaultTimeout(4500);
-        tab.on("pageerror", (err) => issue("page", err.message));
-        tab.on("crash", () => issue("page", "Browser renderer crashed"));
-        return tab;
-      };
-      page = await freshPage();
-      try {
-        await reset();
-        await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
-        await ready(page);
-        await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
-        if (path === "/")
-          await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
-        await expect.poll(() => new URL(page.url()).pathname).toBe(path);
-        await verifyEnvironment(page, theme);
-        data.reloaded = true;
-        data.pinch = [];
-        if (touch && browserName === "chromium" && pinch === 1) {
-          // Reload closes disclosures, including the second Pricing state.
-          if (route === "/pricing#compare-plans") await reset();
-          data.pinch = await checkPinch(page);
-          await page.close();
-          page = await freshPage();
-        }
-
-        await reset();
-        if (path === "/help" || path === "/resources/supported-countries") {
-          await auditDirectory(page, path, data, save);
-          await reset();
-        }
-        if (path === "/overview") {
-          await auditGallery(page, data, save);
-          await auditQuiz(page, data, save);
-          await reset();
-        }
-        if (path === "/contact-support") {
-          await supportDirectory(page, data, save);
-          await reset();
-        }
-        if (path === "/features/library") {
-          await libraryCombinations(page, data);
-          await reset();
-        }
-        const directoryCount = data.actions.length;
-        data.specialActions = directoryCount;
-        data.footer = await page.locator(".kova-public-footer").count();
-        const initial = await discover([]);
-        expect(initial.length).toBeGreaterThan(0);
-        if (path === "/modes")
-          expect(
-            new Set(initial.filter((r) => r.modelArticle).map((r) => r.modelArticle)).size,
-          ).toBe(7);
-        if (path === "/help") expect(initial.filter((r) => r.supportTopic)).toHaveLength(1);
-        const visited = new Set();
-        for (let j = 0; j <= initial.length + 1; j++) {
-          await page.keyboard.press("Tab");
-          const idx = await page.evaluate(
-            (sel) => Array.from(document.querySelectorAll(sel)).indexOf(document.activeElement),
-            selector,
-          );
-          if (idx < 0) continue;
-          if (visited.has(idx)) break;
-          visited.add(idx);
-          data.keyboard.push(initial.find((r) => r.index === idx)?.key || idx);
-        }
-        if (!visited.size) issue("keyboard", "No focusable controls reached by Tab");
-        await reset();
-        save();
-        // Isolate every independent replay. Keep its complete navigation
-        // chain, Back and Forward in one tab, then discard that tab. A crash
-        // is still a failure but cannot invalidate subsequent controls.
-        let count = 0;
-        for (const step of queue) {
-          if (!page.isClosed()) await page.close();
-          page = await freshPage();
-          count++;
-          const record = {
-            key: step.key,
-            value: step.value,
-            state: step.state,
-            method: step.method,
-            via: step.chain.map((x) => x.key),
+          ctx.on("requestfailed", (request) => {
+            const url = new URL(request.url());
+            if (url.origin !== origin || !["GET", "HEAD"].includes(request.method()))
+              blocked.add(request.method() + " " + url.origin + url.pathname);
+          });
+          const path = route.split("#")[0];
+          const file = dir + "/" + (i + 1) + "-" + theme + "-" + input + ".json";
+          const data = {
+            sha,
+            route,
+            theme,
+            input,
+            config,
+            browserName,
+            actions: [],
+            disabled: [],
+            issues: [],
+            keyboard: [],
+            done: false,
           };
-          data.actions.push(record);
-          try {
-            await replay(step.chain);
-            const { el, row } = await locate(step.key);
-            if (pinch !== 1) {
-              record.scale = await page.evaluate(() => visualViewport.scale);
-              expect(record.scale).toBeCloseTo(pinch, 2);
+          const save = () =>
+            writeFileSync(file, JSON.stringify({ ...data, blocked: [...blocked] }));
+          const issue = (key, reason) => {
+            data.issues.push({ key, reason: String(reason).slice(0, 600) });
+          };
+          const queue = [],
+            keys = new Set();
+          const discover = async (chain) => {
+            const list = await inventory(page);
+            for (const row of list) {
+              if (path === "/overview" && row.chapter) continue;
+              if (path === "/contact-support" && row.supportAnswer) continue;
+              if (
+                row.directoryRow &&
+                (path === "/help" || path === "/resources/supported-countries")
+              )
+                continue;
+              if (row.disabled) {
+                if (!data.disabled.includes(row.key)) data.disabled.push(row.key);
+                continue;
+              }
+              const values =
+                row.options ||
+                (row.type === "range"
+                  ? [
+                      "Home",
+                      "End",
+                      "ArrowLeft",
+                      "ArrowRight",
+                      "ArrowUp",
+                      "ArrowDown",
+                      "PageUp",
+                      "PageDown",
+                      "track",
+                    ]
+                  : [null]);
+              const keyAction =
+                row.tabIndex >= 0 &&
+                !row.keyboard &&
+                (row.tag === "select" ||
+                  row.href !== null ||
+                  [
+                    "button",
+                    "summary",
+                    "link",
+                    "tab",
+                    "menuitem",
+                    "switch",
+                    "checkbox",
+                    "radio",
+                    "option",
+                  ].includes(row.kind) ||
+                  [
+                    "submit",
+                    "button",
+                    "checkbox",
+                    "radio",
+                    "text",
+                    "search",
+                    "email",
+                    "textarea",
+                    "url",
+                    "tel",
+                    "number",
+                    "password",
+                  ].includes(row.type));
+              for (const value of values) {
+                const methods =
+                  row.type === "range"
+                    ? value === "track"
+                      ? [input]
+                      : input === primary
+                        ? ["keyboard"]
+                        : []
+                    : keyAction
+                      ? methodsFor(config, input)
+                      : [row.keyboard ? "keyboard" : input];
+                for (const method of methods) {
+                  const id = JSON.stringify([row.key, value, row.state, method]);
+                  if (keys.has(id)) continue;
+                  keys.add(id);
+                  queue.push({ key: row.key, value, chain, state: row.state, method });
+                }
+              }
             }
-            expect(row.state).toEqual(step.state);
-            if (row.footer) {
-              record.footer = true;
-              record.href = row.href;
+            return list;
+          };
+          const reset = async () => {
+            // Reloading Academy after tabbing through its cards restores the rail
+            // at the end. Start independent replays with a fresh navigation.
+            if (path === "/academy" && page.url() !== "about:blank") await page.goto("about:blank");
+            const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 30000 });
+            expect(res?.ok()).toBe(true);
+            await ready(page, theme);
+            await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
+            if (path === "/") {
+              await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
+              await expect(
+                page.locator('.public-sign-in [data-provider-state="pending"]'),
+              ).toHaveCount(0, { timeout: 30000 });
+              const providers = page.locator(
+                '.public-sign-in [data-provider-state="available"]:enabled',
+              );
+              expect(
+                await providers.evaluateAll((nodes) =>
+                  nodes
+                    .filter((el) => getComputedStyle(el).opacity !== "1")
+                    .map((el) => el.textContent),
+                ),
+              ).toEqual([]);
             }
-            // A portal or expanded list can move a control's ordinal. Keep the original
-            // node for state checks so a new sibling cannot impersonate the toggle.
-            const control = await el.elementHandle();
-            const before = await signature(page);
-            const expanded = await el.getAttribute("aria-expanded");
-            const pressed = await el.getAttribute("aria-pressed");
-            const selected = await el.getAttribute("aria-selected");
-            const open =
-              row.tag === "summary" ? await el.evaluate((e) => e.parentElement.open) : null;
-            const action = { key: step.key, value: step.value, method: step.method };
-            const rail = page.locator(".academy-rail");
-            const moving =
-              path === "/academy" && ["Next articles", "Previous articles"].includes(row.label);
-            const left = moving ? await rail.evaluate((e) => e.scrollLeft) : null;
-            const invalid =
-              row.type === "submit" &&
-              (await el.evaluate(
-                (e) => !!e.form && !e.form.noValidate && !!e.form.querySelector(":invalid"),
-              ));
-            const refresh = path === "/status" && row.label === "Check again";
-            const login =
-              (path === "/" && /^Get Kova (Plus|Pro)$/.test(row.label)) ||
-              (path === "/features/reasoning" && row.label === "Send prompt to KovaGPT");
-            const simulationReset = path === "/overview" && row.label === "Reset";
-            if (simulationReset) {
-              const plot = page.locator('[data-overview-demo="simulation"]');
-              await plot.locator("input[type=range]").first().fill("3");
-              await expect(plot.locator("output")).toHaveText("y = 10");
+            data.environment = await verifyEnvironment(page, theme);
+            if (path === "/academy") {
+              await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
+              await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
             }
-            if (refresh) {
-              const [response, kind] = await Promise.all([
-                page.waitForResponse((r) => new URL(r.url()).pathname === "/api/health"),
-                activate(step, record),
-              ]);
-              expect(response.ok()).toBe(true);
+            if (path === "/status")
               await expect(page.locator(".kova-status-summary")).toHaveAttribute(
                 "data-state",
                 /^(responding|unverified)$/,
               );
-              record.kind = kind;
-            } else record.kind = await activate(step, record);
-            const dest = ctx.pages().find((p) => p !== page && !p.isClosed()) || page;
-            if (login) {
-              await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
-              await ready(page);
-              const next = new URL(page.url()).searchParams.get("return_to");
-              if (path === "/") expect(next).toContain("plan=");
-              else expect(next).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
-              record.destination = page.url();
-            } else if (path === "/" && row.href === "#public-sign-in-email") {
-              await expect(page.getByRole("textbox", { name: "Email address" })).toBeFocused();
-              record.destination = page.url();
-            } else if (path === "/academy" && row.href === "#academy-principles") {
-              await expect(page.locator("#academy-principles")).toBeInViewport();
-              record.destination = page.url();
-            } else if (record.kind === "link") {
-              const target = new URL(row.href, origin + path);
+            if (route === "/pricing#compare-plans") {
+              const panel = page.locator("details.pricing-detailed-comparison");
+              await choose(panel.locator("summary"), input);
+              await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
+            }
+          };
+          const locate = async (key) => {
+            let row;
+            await expect
+              .poll(
+                async () => {
+                  row = (await inventory(page)).find((r) => r.key === key && !r.disabled);
+                  return !!row;
+                },
+                { timeout: 3000, message: "Replay " + key },
+              )
+              .toBe(true);
+            if (!row) throw Error("Control missing on replay " + key);
+            return { row, el: page.locator(selector).nth(row.index) };
+          };
+          const activate = async (step, record) => {
+            const { el, row } = await locate(step.key);
+            if (step.hoverOnly) {
+              await hover(el);
+              return "hover";
+            }
+            const copyAgain =
+              (["/getting-started", "/use-cases"].includes(path) &&
+                ["Try again", "Copied"].includes(row.label)) ||
+              (path === "/overview" && ["Couldn’t copy. Retry", "Copied"].includes(row.label));
+            // The fallback content loses its tabIndex on success, shifting the
+            // ordinal of the button in the inventory. Keep its original node.
+            const copyButton = copyAgain ? await el.elementHandle() : null;
+            if (copyButton)
+              await page.evaluate((repeat) => {
+                // Simulate a grant after denial. On repeated success retain the
+                // browser implementation and observe the actual new write.
+                const original = navigator.clipboard.writeText.bind(navigator.clipboard);
+                delete document.documentElement.dataset.retryCopy;
+                Object.defineProperty(navigator.clipboard, "writeText", {
+                  configurable: true,
+                  value: async (text) => {
+                    if (repeat) await original(text);
+                    document.documentElement.dataset.retryCopy = text;
+                  },
+                });
+              }, row.label === "Copied");
+            const href = row.href === null ? null : new URL(row.href, page.url());
+            if (path === "/overview" && ["Apply draft", "Discard changes"].includes(row.label)) {
+              // The timeline lives inside a horizontally scrollable card. Bring
+              // both scroll axes to rest before transferring focus from the editor.
+              await el.evaluate((e) =>
+                e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
+              );
+              await el.scrollIntoViewIfNeeded();
+            }
+            if (record) {
+              if (row.tabIndex >= 0) {
+                await el.focus();
+                await expect(el).toBeFocused({ timeout: 1500 });
+                record.focus = true;
+              }
+              if (step.method === "mouse") {
+                await hover(el);
+                record.hover = true;
+                await discover([...step.chain, { key: step.key, hoverOnly: true }]);
+              }
+            }
+            if (path === "/help" && row.supportTopic) {
+              await auditSupportTopics(page, page.locator("#support-topic"), step.method, record);
+              return "support-topics";
+            }
+            if (row.output) {
+              await el.focus();
+              await expect(el).toBeFocused();
+              await expect(el).not.toHaveAttribute("data-collapsed", "true");
+              return "focus-output";
+            }
+            if (path === "/overview" && row.kind === "combobox") {
+              const choose = async (target) =>
+                step.method === "keyboard"
+                  ? target.press("Enter")
+                  : pointerAction(target, step.method);
+              const trigger = page.getByRole("combobox", { name: row.label, exact: true });
+              const options = page.getByRole("listbox").getByRole("option");
+              for (const name of ["Planned", "In progress", "Done"]) {
+                await choose(trigger);
+                await expect(options).toHaveCount(3);
+                await choose(page.getByRole("option", { name, exact: true }));
+                await expect(trigger).toHaveAttribute("aria-expanded", "false");
+                await expect(trigger).toHaveText(name);
+              }
+              return "milestone-status";
+            }
+            if (row.type === "date") {
+              const date = await el.evaluate((e) => {
+                const value = e.valueAsNumber + (e.max ? -1 : 1) * 86400000;
+                return new Date(value).toISOString().slice(0, 10);
+              });
+              await el.fill(date);
+              await expect(el).toHaveValue(date);
+              expect(await el.evaluate((e) => e.validity.valid)).toBe(true);
+              return "date";
+            }
+            if (row.kind === "region") {
+              await expect(el).toBeFocused();
+              await expect(el).toHaveAccessibleName(row.label);
+              await el.press("ArrowRight");
+              return "focus-region";
+            }
+            if (row.readOnly) {
+              await expect(el).not.toBeEditable();
+              return "read-only";
+            }
+            if (row.type === "file") {
+              await el.setInputFiles({
+                name: "example.txt",
+                mimeType: "text/plain",
+                buffer: Buffer.from("Example"),
+              });
+              return "fixture-file";
+            }
+            if (row.tag === "select") {
+              // Guided Help prepends an out-of-filter selection and removes it
+              // when another issue is chosen. The option value survives reordering.
+              if (step.method === "keyboard") {
+                const options = await el.evaluate((e) =>
+                  Array.from(e.options)
+                    .filter((o) => !o.disabled && !o.closest("optgroup:disabled"))
+                    .map((o) => o.value),
+                );
+                const index = options.indexOf(step.value);
+                expect(index).toBeGreaterThanOrEqual(0);
+                await el.press("Home");
+                for (let n = 0; n < index; n++) await el.press("ArrowDown");
+                await el.press("Enter");
+              } else {
+                await pointerAction(el, step.method);
+                await el.press("Escape");
+                await el.selectOption({ value: step.value });
+              }
+              await expect(el).toHaveValue(step.value);
+              return "selection";
+            }
+            if (row.type === "range") {
+              if (step.value === "track") {
+                await exerciseTrack(el, step.method);
+                return "range-track";
+              }
+              const [min, max, now, unit] = await el.evaluate((e) => [
+                +e.min,
+                +e.max,
+                e.valueAsNumber,
+                +e.step || 1,
+              ]);
+              if (step.value === "PageUp") await el.press("Home");
+              if (step.value === "PageDown") await el.press("End");
+              await el.press(step.value);
+              if (step.value === "PageUp" || step.value === "PageDown") {
+                const after = await el.evaluate((e) => e.valueAsNumber);
+                expect(after).toBeGreaterThanOrEqual(min);
+                expect(after).toBeLessThanOrEqual(max);
+                if (step.value === "PageUp") expect(after).toBeGreaterThan(min);
+                else expect(after).toBeLessThan(max);
+              } else {
+                const decrement = ["ArrowLeft", "ArrowDown"].includes(step.value);
+                const next =
+                  step.value === "Home"
+                    ? min
+                    : step.value === "End"
+                      ? max
+                      : Math.min(max, Math.max(min, now + (decrement ? -unit : unit)));
+                await expect(el).toHaveValue(String(next));
+              }
+              return "slider";
+            }
+            if (
+              row.tag === "textarea" ||
+              (await el.evaluate((e) => e.isContentEditable)) ||
+              (row.tag === "input" &&
+                ["email", "search", "text", "number", "tel", "url", "password"].includes(row.type))
+            ) {
+              const value =
+                {
+                  email: "qa@example.invalid",
+                  number: "2",
+                  tel: "5550100",
+                  url: "https://example.invalid/",
+                }[row.type] || "project";
+              if (step.clear) {
+                await el.fill("");
+                return "clear";
+              }
+              if (step.method !== "keyboard") {
+                await pointerAction(el, step.method);
+                await expect(el).toBeFocused();
+              }
+              if (
+                step.method === "keyboard" &&
+                ["search", "text", "email", "textarea"].includes(row.type)
+              ) {
+                await el.fill("");
+                await el.pressSequentially(value);
+              } else await el.fill(value);
+              if (row.tag === "textarea" || row.tag === "input")
+                await expect(el).toHaveValue(value);
+              return "field";
+            }
+            if (
+              href &&
+              (href.origin !== origin ||
+                manualPath(href.pathname) ||
+                (await el.evaluate((e) => e.hasAttribute("download"))))
+            ) {
+              const native =
+                path === "/download" &&
+                row.label === "Open installed native app" &&
+                row.href === "kovagpt://open";
+              if (!native && !["https:", "mailto:", "tel:", "http:"].includes(href.protocol))
+                throw Error("Unsupported URL " + href.protocol);
+              await el.evaluate((e) =>
+                e.addEventListener(
+                  "click",
+                  (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    e.dataset.auditClick = "yes";
+                  },
+                  { once: true, capture: true },
+                ),
+              );
+              if (row.keyboard || step.method === "keyboard")
+                await el.press(
+                  ["checkbox", "switch", "radio"].includes(row.kind) ||
+                    ["checkbox", "radio"].includes(row.type)
+                    ? "Space"
+                    : "Enter",
+                );
+              else await pointerAction(el, step.method);
+              await expect(el).toHaveAttribute("data-audit-click", "yes");
+              if (record) {
+                record.destination = href.href;
+                record.manual = true;
+              }
+              return "handoff-only";
+            }
+            if (row.keyboard || step.method === "keyboard")
+              await el.press(
+                ["checkbox", "switch", "radio"].includes(row.kind) ||
+                  ["checkbox", "radio"].includes(row.type)
+                  ? "Space"
+                  : "Enter",
+              );
+            else await pointerAction(el, step.method);
+            if (copyButton) {
+              const text = await copyButton.evaluate(
+                (e) =>
+                  e.closest(".kova-response-output")?.querySelector(".kova-response-output-inner")
+                    ?.textContent ??
+                  document.querySelector("#ex-prompt,.gs-prompt-copy blockquote")?.textContent,
+              );
+              expect(text?.trim()).toBeTruthy();
+              await expect(page.locator("html")).toHaveAttribute("data-retry-copy", text);
+              if (path === "/overview")
+                await expect.poll(() => copyButton.getAttribute("aria-label")).toBe("Copied");
+              else
+                await expect(
+                  page.getByText("Copied to clipboard", { exact: true }).first(),
+                ).toBeVisible();
+              return "repeat-copy";
+            }
+            if (path === "/overview" && row.label === "Select content") {
               await expect
-                .poll(() => dest.url(), { timeout: 6000 })
-                .toMatch(/^http:\/\/127\.0\.0\.1:4189\//);
-              await expect
-                .poll(() => dest.url() === target.href || dest.url() !== origin + path, {
-                  timeout: 5000,
-                })
-                .toBe(true);
-              await ready(dest);
-              const final = new URL(dest.url());
-              record.destination = final.href;
-              if (final.href !== target.href) {
-                record.expected = target.href;
-                if (target.pathname === "/settings/general") {
-                  expect(final.pathname + final.search).toBe("/?settings=general");
-                  await expect(dest.locator("[data-kova-account-entry]")).toBeVisible();
-                  await expect(dest.locator('[data-settings-open="true"]')).toHaveCount(0);
-                } else if (
-                  !["/auth", "/login"].includes(final.pathname) ||
-                  !Array.from(final.searchParams.values()).some((v) => v.includes(target.pathname))
+                .poll(() =>
+                  page.evaluate(() => {
+                    const selected = window.getSelection()?.toString().trim();
+                    return (
+                      !!selected &&
+                      document.activeElement.matches(".kova-response-output-content") &&
+                      selected === document.activeElement.innerText.trim()
+                    );
+                  }),
                 )
-                  issue(step.key, "Unexpected destination " + final.href);
-              }
-              if (path === "/modes" && row.modelArticle) {
-                expect(final.pathname).toBe(path);
-                expect(target.hash).toBe("#" + row.modelArticle);
-                await modelReader(dest, target.hash, step.method);
-              } else if (target.hash && final.pathname === target.pathname)
-                await expect
-                  .poll(() =>
-                    dest.evaluate(
-                      (h) => !!document.getElementById(decodeURIComponent(h.slice(1))),
-                      target.hash,
-                    ),
-                  )
-                  .toBe(true);
-              if (dest === page && final.pathname !== path) {
-                await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 });
-                await expect.poll(() => new URL(page.url()).pathname).toBe(path);
-                await page.goForward({ waitUntil: "domcontentloaded", timeout: 15000 });
-                await expect.poll(() => new URL(page.url()).pathname).toBe(final.pathname);
-              }
-            } else if (record.kind !== "handoff-only") {
+                .toBe(true);
+              return "select-content";
+            }
+            return href ? "link" : "control";
+          };
+          const replay = async (chain) => {
+            await reset();
+            for (const step of chain) {
+              await activate(step);
               await page.evaluate(
                 () =>
                   new Promise((r) =>
                     requestAnimationFrame(() => requestAnimationFrame(() => r(true))),
                   ),
               );
-              if (new URL(page.url()).pathname !== path) {
-                await ready(page);
-                record.destination = page.url();
-              } else {
-                if (open !== null)
-                  await expect.poll(() => el.evaluate((e) => e.parentElement.open)).toBe(!open);
-                if (row.type === "checkbox" || row.type === "radio") {
-                  await expect(el).toBeChecked({ checked: row.type === "radio" || !row.state[4] });
+            }
+          };
+          const freshPage = async () => {
+            const tab = await ctx.newPage();
+            tab.setDefaultTimeout(4500);
+            tab.on("pageerror", (err) => issue("page", err.message));
+            tab.on("crash", () => issue("page", "Browser renderer crashed"));
+            return tab;
+          };
+          page = await freshPage();
+          try {
+            await reset();
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+            await ready(page, theme);
+            await expect(page.locator("main").first()).toBeVisible({ timeout: 15000 });
+            if (path === "/")
+              await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
+            await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+            await verifyEnvironment(page, theme);
+            data.reloaded = true;
+            data.pinch = [];
+            if (input === primary && touch && browserName === "chromium" && pinch === 1) {
+              // Reload closes disclosures, including the second Pricing state.
+              if (route === "/pricing#compare-plans") await reset();
+              data.pinch = await checkPinch(page);
+              await page.close();
+              page = await freshPage();
+            }
+
+            await reset();
+            await auditNavigation(page, input, data);
+            await auditSearchKeys(page, path, data);
+            if (path === "/help" || path === "/resources/supported-countries") {
+              await auditDirectory(page, path, data, save, input);
+              await reset();
+            }
+            if (path === "/overview") {
+              await auditGallery(page, data, save, input);
+              await auditQuiz(page, data, save, input);
+              await reset();
+            }
+            if (path === "/contact-support") {
+              await supportDirectory(page, data, save, input);
+              await reset();
+            }
+            if (path === "/features/library") {
+              await libraryCombinations(page, data, input);
+              await reset();
+            }
+            const directoryCount = data.actions.length;
+            data.specialActions = directoryCount;
+            data.footer = await page.locator(".kova-public-footer").count();
+            const initial = await discover([]);
+            expect(initial.length).toBeGreaterThan(0);
+            if (path === "/modes")
+              expect(
+                new Set(initial.filter((r) => r.modelArticle).map((r) => r.modelArticle)).size,
+              ).toBe(7);
+            if (path === "/help") expect(initial.filter((r) => r.supportTopic)).toHaveLength(1);
+            const visited = new Set();
+            for (let j = 0; j <= initial.length + 1; j++) {
+              await page.keyboard.press("Tab");
+              const idx = await page.evaluate(
+                (sel) => Array.from(document.querySelectorAll(sel)).indexOf(document.activeElement),
+                selector,
+              );
+              if (idx < 0) continue;
+              if (visited.has(idx)) break;
+              visited.add(idx);
+              data.keyboard.push(initial.find((r) => r.index === idx)?.key || idx);
+            }
+            if (!visited.size) issue("keyboard", "No focusable controls reached by Tab");
+            const reverse = new Set();
+            for (let j = 0; j <= initial.length + 1; j++) {
+              await page.keyboard.press("Shift+Tab");
+              const idx = await page.evaluate(
+                (sel) => Array.from(document.querySelectorAll(sel)).indexOf(document.activeElement),
+                selector,
+              );
+              if (idx < 0) continue;
+              if (reverse.has(idx)) break;
+              reverse.add(idx);
+            }
+            data.reverseKeyboard = [...reverse].map(
+              (idx) => initial.find((row) => row.index === idx)?.key || idx,
+            );
+            if (!reverse.size) issue("keyboard", "No focusable controls reached by Shift+Tab");
+            await reset();
+            save();
+            // Isolate every independent replay. Keep its complete navigation
+            // chain, Back and Forward in one tab, then discard that tab. A crash
+            // is still a failure but cannot invalidate subsequent controls.
+            let count = 0;
+            for (const step of queue) {
+              if (!page.isClosed()) await page.close();
+              page = await freshPage();
+              count++;
+              const record = {
+                key: step.key,
+                value: step.value,
+                state: step.state,
+                method: step.method,
+                via: step.chain.map((x) => x.key),
+              };
+              data.actions.push(record);
+              try {
+                await replay(step.chain);
+                const { el, row } = await locate(step.key);
+                if (pinch !== 1) {
+                  record.scale = await page.evaluate(() => visualViewport.scale);
+                  expect(record.scale).toBeCloseTo(pinch, 2);
                 }
-                if (row.state[3] !== null && row.state[3] !== "mixed" && (await el.count()))
-                  await expect(el).toHaveAttribute(
-                    "aria-checked",
-                    String(row.kind === "radio" || row.state[3] !== "true"),
-                  );
-                if (
-                  expanded !== null &&
-                  !["milestone-status", "support-topics"].includes(record.kind)
-                ) {
-                  if (path === "/use-cases" && ["Show all", "Show less"].includes(row.label)) {
-                    await expect(
-                      page.getByRole("button", {
-                        name: expanded === "true" ? "Show all" : "Show less",
-                        exact: true,
-                      }),
-                    ).toHaveAttribute("aria-expanded", String(expanded !== "true"));
-                  } else
-                    await expect
-                      .poll(() => control.getAttribute("aria-expanded"))
-                      .toBe(String(expanded !== "true"));
+                expect(row.state).toEqual(step.state);
+                if (row.footer) {
+                  record.footer = true;
+                  record.href = row.href;
                 }
-                if (pressed === "false")
-                  await expect.poll(() => control.getAttribute("aria-pressed")).toBe("true");
-                if (selected === "false" && (await el.count()))
-                  await expect(el).toHaveAttribute("aria-selected", "true");
-                if (
-                  path === "/features/library" &&
-                  (row.label === "Grid view" || row.label === "List view")
-                ) {
-                  await expect(page.locator(".library-items")).toHaveClass(
-                    new RegExp("is-" + row.label.split(" ")[0].toLowerCase()),
-                  );
+                // A portal or expanded list can move a control's ordinal. Keep the original
+                // node for state checks so a new sibling cannot impersonate the toggle.
+                const control = await el.elementHandle();
+                const before = await signature(page);
+                const expanded = await el.getAttribute("aria-expanded");
+                const pressed = await el.getAttribute("aria-pressed");
+                const selected = await el.getAttribute("aria-selected");
+                const open =
+                  row.tag === "summary" ? await el.evaluate((e) => e.parentElement.open) : null;
+                const action = { key: step.key, value: step.value, method: step.method };
+                const rail = page.locator(".academy-rail");
+                const moving =
+                  path === "/academy" && ["Next articles", "Previous articles"].includes(row.label);
+                const left = moving ? await rail.evaluate((e) => e.scrollLeft) : null;
+                const invalid =
+                  row.type === "submit" &&
+                  (await el.evaluate(
+                    (e) => !!e.form && !e.form.noValidate && !!e.form.querySelector(":invalid"),
+                  ));
+                const refresh = path === "/status" && row.label === "Check again";
+                const login =
+                  (path === "/" && /^Get Kova (Plus|Pro)$/.test(row.label)) ||
+                  (path === "/features/reasoning" && row.label === "Send prompt to KovaGPT");
+                const simulationReset = path === "/overview" && row.label === "Reset";
+                if (simulationReset) {
+                  const plot = page.locator('[data-overview-demo="simulation"]');
+                  await plot.locator("input[type=range]").first().fill("3");
+                  await expect(plot.locator("output")).toHaveText("y = 10");
                 }
-                if (invalid) {
-                  const field = await control.evaluateHandle((e) =>
-                    e.form.querySelector(":invalid"),
+                if (refresh) {
+                  const [response, kind] = await Promise.all([
+                    page.waitForResponse((r) => new URL(r.url()).pathname === "/api/health"),
+                    activate(step, record),
+                  ]);
+                  expect(response.ok()).toBe(true);
+                  await expect(page.locator(".kova-status-summary")).toHaveAttribute(
+                    "data-state",
+                    /^(responding|unverified)$/,
                   );
-                  expect(
-                    await field.evaluate((e) => !e.validity.valid && !!e.validationMessage),
-                  ).toBe(true);
+                  record.kind = kind;
+                } else record.kind = await activate(step, record);
+                const dest = ctx.pages().find((p) => p !== page && !p.isClosed()) || page;
+                if (login) {
+                  await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+                  await ready(page, theme);
+                  const next = new URL(page.url()).searchParams.get("return_to");
+                  if (path === "/") expect(next).toContain("plan=");
+                  else expect(next).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
+                  record.destination = page.url();
+                } else if (path === "/" && row.href === "#public-sign-in-email") {
+                  await expect(page.getByRole("textbox", { name: "Email address" })).toBeFocused();
+                  record.destination = page.url();
+                } else if (path === "/academy" && row.href === "#academy-principles") {
+                  await expect(page.locator("#academy-principles")).toBeInViewport();
+                  record.destination = page.url();
+                } else if (record.kind === "link") {
+                  const target = new URL(row.href, origin + path);
                   await expect
-                    .poll(() => field.evaluate((e) => e === document.activeElement))
+                    .poll(() => dest.url(), { timeout: 6000 })
+                    .toMatch(/^http:\/\/127\.0\.0\.1:4189\//);
+                  await expect
+                    .poll(() => dest.url() === target.href || dest.url() !== origin + path, {
+                      timeout: 5000,
+                    })
                     .toBe(true);
-                  record.validation = true;
-                } else if (
-                  path === "/overview" &&
-                  ["Apply draft", "Discard changes"].includes(row.label)
-                ) {
-                  const footer = el.locator("xpath=ancestor::footer[1]");
-                  await expect(footer.getByRole("status")).toHaveText(
-                    row.label === "Apply draft"
-                      ? "Draft applied in this tab."
-                      : "Unapplied changes discarded.",
+                  await ready(dest, theme);
+                  const final = new URL(dest.url());
+                  record.destination = final.href;
+                  if (final.href !== target.href) {
+                    record.expected = target.href;
+                    if (target.pathname === "/settings/general") {
+                      expect(final.pathname + final.search).toBe("/?settings=general");
+                      await expect(dest.locator("[data-kova-account-entry]")).toBeVisible();
+                      await expect(dest.locator('[data-settings-open="true"]')).toHaveCount(0);
+                    } else if (
+                      !["/auth", "/login"].includes(final.pathname) ||
+                      !Array.from(final.searchParams.values()).some((v) =>
+                        v.includes(target.pathname),
+                      )
+                    )
+                      issue(step.key, "Unexpected destination " + final.href);
+                  }
+                  if (path === "/modes" && row.modelArticle) {
+                    expect(final.pathname).toBe(path);
+                    expect(target.hash).toBe("#" + row.modelArticle);
+                    await modelReader(dest, target.hash, step.method);
+                  } else if (target.hash && final.pathname === target.pathname)
+                    await expect
+                      .poll(() =>
+                        dest.evaluate(
+                          (h) => !!document.getElementById(decodeURIComponent(h.slice(1))),
+                          target.hash,
+                        ),
+                      )
+                      .toBe(true);
+                  if (dest === page && final.pathname !== path) {
+                    await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 });
+                    await restoreDisplay(
+                      page,
+                      browserName,
+                      { width, height },
+                      theme,
+                      motion === "reduced" ? "reduce" : "no-preference",
+                    );
+                    await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+                    await page.goForward({ waitUntil: "domcontentloaded", timeout: 15000 });
+                    await restoreDisplay(
+                      page,
+                      browserName,
+                      { width, height },
+                      theme,
+                      motion === "reduced" ? "reduce" : "no-preference",
+                    );
+                    await expect.poll(() => new URL(page.url()).pathname).toBe(final.pathname);
+                  }
+                } else if (record.kind !== "handoff-only") {
+                  await page.evaluate(
+                    () =>
+                      new Promise((r) =>
+                        requestAnimationFrame(() => requestAnimationFrame(() => r(true))),
+                      ),
                   );
-                  await expect(el).toBeDisabled();
-                } else if (simulationReset) {
-                  await expect(page.locator('[data-overview-demo="simulation"] output')).toHaveText(
-                    "y = 7",
-                  );
-                } else if (moving) {
-                  await expect
-                    .poll(async () => Math.sign((await rail.evaluate((e) => e.scrollLeft)) - left))
-                    .toBe(row.label === "Next articles" ? 1 : -1);
-                } else if (
-                  !refresh &&
-                  record.kind === "control" &&
-                  row.type !== "radio" &&
-                  row.kind !== "radio" &&
-                  pressed !== "true" &&
-                  selected !== "true" &&
-                  open === null &&
-                  expanded === null
-                ) {
-                  await expect.poll(() => signature(page), { timeout: 1800 }).not.toBe(before);
+                  if (new URL(page.url()).pathname !== path) {
+                    await ready(page, theme);
+                    record.destination = page.url();
+                  } else {
+                    if (open !== null)
+                      await expect.poll(() => el.evaluate((e) => e.parentElement.open)).toBe(!open);
+                    if (row.type === "checkbox" || row.type === "radio") {
+                      await expect(el).toBeChecked({
+                        checked: row.type === "radio" || !row.state[4],
+                      });
+                    }
+                    if (row.state[3] !== null && row.state[3] !== "mixed" && (await el.count()))
+                      await expect(el).toHaveAttribute(
+                        "aria-checked",
+                        String(row.kind === "radio" || row.state[3] !== "true"),
+                      );
+                    if (
+                      expanded !== null &&
+                      !["milestone-status", "support-topics"].includes(record.kind)
+                    ) {
+                      if (path === "/use-cases" && ["Show all", "Show less"].includes(row.label)) {
+                        await expect(
+                          page.getByRole("button", {
+                            name: expanded === "true" ? "Show all" : "Show less",
+                            exact: true,
+                          }),
+                        ).toHaveAttribute("aria-expanded", String(expanded !== "true"));
+                      } else
+                        await expect
+                          .poll(() => control.getAttribute("aria-expanded"))
+                          .toBe(String(expanded !== "true"));
+                    }
+                    if (pressed === "false")
+                      await expect.poll(() => control.getAttribute("aria-pressed")).toBe("true");
+                    if (selected === "false" && (await el.count()))
+                      await expect(el).toHaveAttribute("aria-selected", "true");
+                    if (
+                      path === "/features/library" &&
+                      (row.label === "Grid view" || row.label === "List view")
+                    ) {
+                      await expect(page.locator(".library-items")).toHaveClass(
+                        new RegExp("is-" + row.label.split(" ")[0].toLowerCase()),
+                      );
+                    }
+                    if (invalid) {
+                      const field = await control.evaluateHandle((e) =>
+                        e.form.querySelector(":invalid"),
+                      );
+                      expect(
+                        await field.evaluate((e) => !e.validity.valid && !!e.validationMessage),
+                      ).toBe(true);
+                      await expect
+                        .poll(() => field.evaluate((e) => e === document.activeElement))
+                        .toBe(true);
+                      record.validation = true;
+                    } else if (
+                      path === "/overview" &&
+                      ["Apply draft", "Discard changes"].includes(row.label)
+                    ) {
+                      const footer = el.locator("xpath=ancestor::footer[1]");
+                      await expect(footer.getByRole("status")).toHaveText(
+                        row.label === "Apply draft"
+                          ? "Draft applied in this tab."
+                          : "Unapplied changes discarded.",
+                      );
+                      await expect(el).toBeDisabled();
+                    } else if (simulationReset) {
+                      await expect(
+                        page.locator('[data-overview-demo="simulation"] output'),
+                      ).toHaveText("y = 7");
+                    } else if (moving) {
+                      await expect
+                        .poll(async () =>
+                          Math.sign((await rail.evaluate((e) => e.scrollLeft)) - left),
+                        )
+                        .toBe(row.label === "Next articles" ? 1 : -1);
+                    } else if (
+                      !refresh &&
+                      record.kind === "control" &&
+                      row.type !== "radio" &&
+                      row.kind !== "radio" &&
+                      pressed !== "true" &&
+                      selected !== "true" &&
+                      open === null &&
+                      expanded === null
+                    ) {
+                      await expect.poll(() => signature(page), { timeout: 1800 }).not.toBe(before);
+                    }
+                    await discover([...step.chain, action]);
+                    if (open !== null) {
+                      await el.press("Enter");
+                      await expect.poll(() => el.evaluate((e) => e.parentElement.open)).toBe(open);
+                    }
+                    if (record.kind === "field") {
+                      await el.fill("");
+                      await discover([...step.chain, action, { ...action, clear: true }]);
+                    }
+                    await expect
+                      .poll(() =>
+                        page.evaluate(
+                          () =>
+                            document.documentElement.scrollWidth -
+                            document.documentElement.clientWidth,
+                        ),
+                      )
+                      .toBeLessThanOrEqual(1);
+                  }
                 }
-                await discover([...step.chain, action]);
-                if (open !== null) {
-                  await el.press("Enter");
-                  await expect.poll(() => el.evaluate((e) => e.parentElement.open)).toBe(open);
-                }
-                if (record.kind === "field") {
-                  await el.fill("");
-                  await discover([...step.chain, action, { ...action, clear: true }]);
-                }
-                await expect
-                  .poll(() =>
-                    page.evaluate(
-                      () =>
-                        document.documentElement.scrollWidth - document.documentElement.clientWidth,
-                    ),
-                  )
-                  .toBeLessThanOrEqual(1);
+                record.completed = true;
+              } catch (err) {
+                issue(step.key, err.message);
+              } finally {
+                for (const popup of ctx.pages()) if (popup !== page) await popup.close();
+                if (count % 10 === 0) save();
               }
             }
-            record.completed = true;
-          } catch (err) {
-            issue(step.key, err.message);
+            data.inputs = [...inputEvents];
+            expect(data.inputs).toContain(input === "touch" ? "touchstart" : "mousedown");
+            expect(data.inputs).toContain("pointer-" + input);
+            expect(data.inputs).toContain("keydown");
+            data.discovered = keys.size;
+            data.actionIds = digest([...keys].sort().join("\n"));
+            // A disappearing group must not silently reduce the action count.
+            const footerLinks = PUBLIC_WEBSITE_FOOTER.flatMap((group) =>
+              group.links.map((link) => link.to),
+            );
+            if (data.footer) {
+              for (const method of methodsFor(config, input)) {
+                const visited = data.actions
+                  .filter(
+                    (a) => a.method === method && a.footer && a.kind === "link" && a.completed,
+                  )
+                  .map((a) => a.href);
+                expect(visited.sort()).toEqual([...footerLinks].sort());
+              }
+            }
+            data.done =
+              data.actions.length === keys.size + directoryCount &&
+              keys.size > 0 &&
+              data.actions.every((r) => r.completed);
+            expect(data.issues).toEqual([]);
+            expect(data.done).toBe(true);
           } finally {
-            for (const popup of ctx.pages()) if (popup !== page) await popup.close();
-            if (count % 10 === 0) save();
+            save();
+            await ctx.close();
           }
-        }
-        data.inputs = [...inputEvents];
-        expect(data.inputs).toContain(touch ? "touchstart" : "mousedown");
-        expect(data.inputs).toContain("keydown");
-        data.discovered = keys.size;
-        data.actionIds = digest([...keys].sort().join("\n"));
-        // A disappearing group must not silently reduce the action count.
-        const footerLinks = PUBLIC_WEBSITE_FOOTER.flatMap((group) =>
-          group.links.map((link) => link.to),
-        );
-        if (data.footer) {
-          for (const method of ["pointer", "keyboard"]) {
-            const visited = data.actions
-              .filter((a) => a.method === method && a.footer && a.kind === "link" && a.completed)
-              .map((a) => a.href);
-            expect(visited.sort()).toEqual([...footerLinks].sort());
-          }
-        }
-        data.done =
-          data.actions.length === keys.size + directoryCount &&
-          keys.size > 0 &&
-          data.actions.every((r) => r.completed);
-        expect(data.issues).toEqual([]);
-        expect(data.done).toBe(true);
-      } finally {
-        save();
-        await ctx.close();
-      }
-    });
+        },
+      );
+    }
   }
-}
 
 test("Independent destination register", async ({ browser, browserName }) => {
   test.setTimeout(1800000);
@@ -1511,7 +1756,7 @@ test("Independent destination register", async ({ browser, browserName }) => {
           });
           entry.http = response?.status();
           expect(response?.ok()).toBe(true);
-          await ready(page);
+          await ready(page, theme);
           if (u.pathname === "/")
             await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
           await verifyEnvironment(page, theme);
@@ -1539,20 +1784,30 @@ test("Independent destination register", async ({ browser, browserName }) => {
 // Exercise submit, refusal, retry, acknowledgement, reset and ambiguous delivery
 // against a browser-local endpoint. Nothing is sent to a live mailbox.
 for (const theme of themes)
-  for (const method of ["pointer", "keyboard"]) {
+  for (const method of [...pointers, "keyboard"]) {
     test("Support request fixture " + theme + " " + method, async ({ browser, browserName }) => {
-      const ctx = await publicContext(browser, browserName, theme);
+      const ctx = await publicContext(
+        browser,
+        browserName,
+        theme,
+        method === "keyboard" ? primary : method,
+      );
       try {
         const page = await ctx.newPage();
         const calls = [];
+        let release;
+        const pending = new Promise((resolve) => {
+          release = resolve;
+        });
         await page.route(origin + "/api/public/help-submit", async (route) => {
           const req = route.request();
           calls.push({ method: req.method(), ...req.postDataJSON() });
+          if (calls.length === 1) await pending;
           const status = [400, 429, 200, 503][calls.length - 1] ?? 500;
           await route.fulfill({ status, json: { success: status === 200 } });
         });
-        await page.goto("/help");
-        await ready(page);
+        await page.goto("/help", { waitUntil: "domcontentloaded", timeout: 30000 });
+        await ready(page, theme);
         await verifyEnvironment(page, theme);
         const email = page.locator("#support-email"),
           message = page.locator("#support-message");
@@ -1569,6 +1824,16 @@ for (const theme of themes)
         await message.fill(content);
         for (const expected of ["Support did not accept", "Too many support requests"]) {
           await choose(send, method);
+          if (expected === "Support did not accept") {
+            try {
+              await expect.poll(() => calls.length).toBe(1);
+              await expect(send).toBeDisabled();
+              await email.press("Enter");
+              expect(calls).toHaveLength(1);
+            } finally {
+              release();
+            }
+          }
           await expect(page.locator('#support-form [role="alert"]')).toContainText(expected);
           await expect(message).toHaveValue(content);
         }
@@ -1605,11 +1870,16 @@ for (const theme of themes)
 for (const theme of themes)
   for (const tier of tiers)
     for (const resume of [false, true])
-      for (const method of ["pointer", "keyboard"]) {
+      for (const method of [...pointers, "keyboard"]) {
         test(
           "Account fixture " + [theme, tier, resume ? "resume" : "direct", method].join(" "),
           async ({ browser, browserName }) => {
-            const context = await publicContext(browser, browserName, theme);
+            const context = await publicContext(
+              browser,
+              browserName,
+              theme,
+              pointers.includes(method) ? method : primary,
+            );
             try {
               const page = await context.newPage();
               const requests = [];
@@ -1632,20 +1902,34 @@ for (const theme of themes)
               await page.route("**/api/title", (route) =>
                 route.fulfill({ json: { title: "Thinking launch" } }),
               );
-              await page.goto("/features/reasoning");
-              await ready(page);
+              await page.goto("/features/reasoning", {
+                waitUntil: "domcontentloaded",
+                timeout: 30000,
+              });
+              await ready(page, theme);
               await verifyEnvironment(page, theme);
               const prompt = "Compare two ways to plan this project.";
-              await page.locator(".public-thinking .public-try-composer textarea").fill(prompt);
-              await choose(page.getByRole("button", { name: "Send prompt to KovaGPT" }), method);
+              const composer = page.locator(".public-thinking .public-try-composer textarea");
+              const send = page.getByRole("button", { name: "Send prompt to KovaGPT" });
+              await composer.fill("   ");
+              await expect(send).toBeDisabled();
+              await composer.fill(prompt);
+              await composer.press("ControlOrMeta+End");
+              await composer.press("Shift+Enter");
+              await expect(composer).toHaveValue(prompt + "\n");
+              expect(requests).toHaveLength(0);
+              await composer.fill(prompt);
+              await expect(send).toBeEnabled();
+              if (method === "keyboard" && resume) await composer.press("Enter");
+              else await choose(send, method);
               if (resume) {
                 await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
                 expect(requests).toHaveLength(0);
                 const path = new URL(page.url()).searchParams.get("return_to");
                 expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
                 await signIn();
-                await page.goto(path);
-                await magnify(page);
+                await page.goto(path, { waitUntil: "domcontentloaded", timeout: 30000 });
+                await ready(page, theme);
               }
               await expect.poll(() => requests.length, { timeout: 30000 }).toBe(1);
               expect(requests[0].mode).toBe("thinking");
@@ -1654,8 +1938,8 @@ for (const theme of themes)
               await expect(
                 page.getByText("Thinking launch fixture response", { exact: true }),
               ).toBeVisible();
-              await page.reload();
-              await ready(page);
+              await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+              await ready(page, theme);
               expect(requests).toHaveLength(1);
               expect(
                 await page.evaluate(() =>

@@ -13,6 +13,9 @@ import {
   pinchGroups,
   textSizes,
   themes,
+  pointers,
+  methodsFor,
+  primaryPointer,
   register,
   manualPath,
 } from "../../scripts/public-qa/matrix.mjs";
@@ -54,6 +57,15 @@ test("The actual workflows schedule the full independent product and gate every 
   assert.equal(targets.length, 38);
   assert.equal(modes.length, 8);
   assert.equal(configs.length, 2336);
+  assert.deepEqual(pointers, ["mouse", "touch"]);
+  for (const config of configs) {
+    assert.deepEqual(pointers.flatMap((i) => methodsFor(config, i)).sort(), [
+      "keyboard",
+      "mouse",
+      "touch",
+    ]);
+    assert.equal(primaryPointer(config), config.touch ? "touch" : "mouse");
+  }
   assert.equal(called.strategy["max-parallel"], 1);
   const groups = Object.values(pinchGroups);
   assert.deepEqual(
@@ -106,7 +118,7 @@ test("The actual workflows schedule the full independent product and gate every 
 });
 
 test("Page evidence rejects dropped actions, duplicates, and stale browser settings", () => {
-  const actions = ["pointer", "keyboard"].map((method) => ({
+  const actions = ["touch", "keyboard"].map((method) => ({
     key: "toggle",
     method,
     state: [],
@@ -125,7 +137,11 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     pinch: [125, 150, 200, 300, 400],
     environment: { dark: false, reduce: false, forced: false, iphone: false, dpr: 2 },
     keyboard: ["toggle"],
-    inputs: ["keydown", "touchstart"],
+    reverseKeyboard: ["toggle"],
+    navigationChecked: true,
+    accessibilityTreeSize: 100,
+    input: "touch",
+    inputs: ["keydown", "touchstart", "pointer-touch"],
     issues: [],
     done: true,
     discovered: 2,
@@ -133,8 +149,20 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     actionIds: createHash("sha256").update(ids.join("\n")).digest("hex"),
     actions,
   };
-  const check = (value) => verifyPage(value, sha, config, "/terms", "light");
+  const check = (value) => verifyPage(value, sha, config, "/terms", "light", "touch");
   check(good);
+  const firefox = configuration("firefox_reduced", "phone320-100", 100);
+  const fox = {
+    ...good,
+    browserName: "firefox",
+    config: firefox,
+    pinch: [],
+    environment: { ...good.environment, reduce: true, screen: [320, 700] },
+  };
+  const checkFox = (report) => verifyPage(report, sha, firefox, "/terms", "light", "touch");
+  checkFox(fox);
+  for (const patch of [{ dpr: 1 }, { screen: [1366, 768] }, { reduce: false }, { dark: true }])
+    assert.throws(() => checkFox({ ...fox, environment: { ...fox.environment, ...patch } }));
   const mag = configuration("chromium_standard", "phone320-400", 100);
   const scaled = {
     ...good,
@@ -143,7 +171,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     pinch: [],
     actions: good.actions.map((a) => ({ ...a, scale: 4 })),
   };
-  const verifyScaled = (value) => verifyPage(value, sha, mag, "/terms", "light");
+  const verifyScaled = (value) => verifyPage(value, sha, mag, "/terms", "light", "touch");
   verifyScaled(scaled);
   assert.throws(() =>
     verifyScaled({ ...scaled, environment: { ...scaled.environment, scale: 1 } }),
@@ -160,6 +188,11 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { done: false },
     { keyboard: [] },
     { inputs: ["keydown"] },
+    { inputs: ["keydown", "mousedown", "pointer-mouse"] },
+    { input: "mouse" },
+    { navigationChecked: false },
+    { reverseKeyboard: [] },
+    { accessibilityTreeSize: 0 },
     { reloaded: false },
     { pinch: [125, 150, 200, 300] },
     { pinch: [125, 150, 200, 300, 300] },
@@ -198,32 +231,92 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   ])
     assert.throws(() => check([{ ...results[0], ...patch }, ...results.slice(1)]));
   const cases = routes.flatMap((route) =>
-    themes.map((theme) => ({
-      route,
-      theme,
-      actions: 1,
-      pinchZooms: 5,
-      actionIds: "a".repeat(64),
-      handoffs: 0,
-      disabled: 0,
-    })),
+    themes.flatMap((theme) =>
+      pointers.map((input) => ({
+        route,
+        input,
+        theme,
+        actions: 1,
+        pinchZooms: input === "touch" ? 5 : 0,
+        actionIds: "a".repeat(64),
+        handoffs: 0,
+        disabled: 0,
+      })),
+    ),
   );
   const good = {
     sha,
     config,
     cases,
-    tests: 129,
+    tests: 243,
     destinations: results.length,
     visits: results.filter((x) => !x.manual).length,
   };
   verifyReceipt(good, sha, config);
   for (const patch of [
-    { tests: 128 },
+    { tests: 242 },
     { cases: [{ ...cases[0], pinchZooms: 4 }, ...cases.slice(1)] },
     { visits: 0 },
     { sha: "wrong" },
     { cases: [cases[1], ...cases.slice(1)] },
   ])
     assert.throws(() => verifyReceipt({ ...good, ...patch }, sha, config));
-  assert.throws(() => verifyPlaywright({ stats: { expected: 129, skipped: 1 } }));
+  assert.throws(() => verifyPlaywright({ stats: { expected: 243, skipped: 1 } }));
+});
+
+test("Hosted Windows, macOS and Linux browser jobs must complete for each screen", () => {
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const deployment = jobs["platform-review"];
+  const hosts = deployment.strategy.matrix.host;
+  assert.deepEqual(hosts.map((h) => h.system + "/" + (h.channel || h.engine)).sort(), [
+    "darwin/chrome",
+    "darwin/firefox",
+    "darwin/webkit",
+    "linux/firefox",
+    "win32/chrome",
+    "win32/firefox",
+    "win32/msedge",
+  ]);
+  assert.equal(deployment.needs, "interaction-build");
+  assert.equal(deployment.strategy["fail-fast"], false);
+  assert.match(
+    deployment.strategy.matrix.profile,
+    /fromJSON\(needs.interaction-build.outputs.profiles\)/,
+  );
+  assert.ok(jobs["interaction-coverage"].needs.includes("platform-review"));
+  assert.equal(hosts.length * Object.keys(profiles).length, 126);
+  assert.ok(deployment.steps.some((step) => step.run?.includes("s.expected!==200")));
+  const old = load(read(".github/workflows/public-destination-review.yml")).jobs[
+    "browser-evidence"
+  ];
+  assert.match(old.if, /ci\/public-001-050-cross-browser/);
+  assert.match(old.if, /public-pages-batch-2-026-050/);
+});
+test("Firefox restores the selected viewport and media after each replacement document", async () => {
+  const { restoreDisplay } = await import("../../scripts/public-qa/display.mjs");
+  const calls = [];
+  const browserPage = {
+    setViewportSize: async (size) => calls.push(size),
+    emulateMedia: async (media) => calls.push(media),
+  };
+  const viewport = { width: 320, height: 700 };
+  for (const name of ["chromium", "webkit"])
+    await restoreDisplay(browserPage, name, viewport, "dark", "reduce");
+  assert.deepEqual(calls, []);
+  await restoreDisplay(browserPage, "firefox", viewport, "dark", "reduce");
+  await restoreDisplay(browserPage, "firefox", viewport, "light", "no-preference");
+  assert.deepEqual(calls, [
+    viewport,
+    { colorScheme: "dark", reducedMotion: "reduce" },
+    viewport,
+    { colorScheme: "light", reducedMotion: "no-preference" },
+  ]);
+});
+
+test("Ready sign-in providers reach full contrast on their first enabled frame", () => {
+  const css = read("src/components/public/public-website.css");
+  const rule = css.match(/\.public-sign-in > button\[data-provider-state\]\s*\{([^}]+)\}/)?.[1];
+  assert.ok(rule);
+  assert.doesNotMatch(rule, /transition\s*:[^;]*(?:opacity|\ball\b)/);
+  assert.match(css, /button\[data-provider-state="available"\]:enabled\s*\{\s*opacity:\s*1;/);
 });

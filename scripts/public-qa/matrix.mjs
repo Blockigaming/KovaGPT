@@ -73,6 +73,12 @@ export const profiles = {
 };
 export const textSizes = [100, 125, 150, 200];
 export const themes = ["light", "dark"];
+export const pointers = ["mouse", "touch"];
+export const primaryPointer = (config) => (config.touch ? "touch" : "mouse");
+// Exercise both pointer types independently. Run the keyboard path once,
+// in the profile's original browser context, including hybrid devices.
+export const methodsFor = (config, input) =>
+  input === primaryPointer(config) ? [input, "keyboard"] : [input];
 export const tiers = ["free", "plus", "pro"];
 export const modes = ["chromium", "firefox", "webkit", "forced"].flatMap((engine) =>
   ["standard", "reduced"].map((motion) => engine + "_" + motion),
