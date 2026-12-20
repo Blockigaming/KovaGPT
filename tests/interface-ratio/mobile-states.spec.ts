@@ -381,7 +381,7 @@ for (const theme of ["light", "dark"] as const) {
           name: "Mobile image.png",
           mimeType: "image/png",
           buffer: Buffer.from(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=",
+            "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NMQEAAAjDsIF/z2ACvlRAU8nks369AwAAAAAAAAAAgMMWocYBP7wfsd0AAAAASUVORK5CYII=",
             "base64",
           ),
         },
@@ -431,6 +431,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       await expect(input).toHaveCSS("overflow-y", "auto");
       const imageChip = page.locator('.spec400-attachment-chip[data-kind="image"]');
+      await expect(imageChip.locator("img")).toHaveJSProperty("naturalWidth", 32);
       await expect(imageChip).toHaveCSS("height", "108px");
       await expect(imageChip).toHaveCSS("width", "108px");
       const removeImage = page.getByLabel("Remove Mobile image.png", { exact: true });
@@ -573,6 +574,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(failed).toContainText("Generation interrupted. Retry the response.");
     await expect(failed.getByRole("button")).toBeDisabled();
     const group = page.locator(".kova-step-group").first();
+    await expect(group).not.toHaveAttribute("open", "");
+    await group.locator("summary").click();
     await expect(group).toHaveAttribute("open", "");
     await expect(group.getByText("Located document")).toBeVisible();
     const emphasis = page.locator(".kova-response-emphasis").first();
@@ -661,6 +664,8 @@ test("a late history notice cannot move an activity disclosure during its press"
   const region = page.locator("[data-chat-notice-region]");
   const group = page.locator(".kova-step-group").first();
   const summary = group.locator("summary");
+  await expect(group).not.toHaveAttribute("open", "");
+  await summary.click();
   await expect(group).toHaveAttribute("open", "");
   await summary.scrollIntoViewIfNeeded();
   const before = (await summary.boundingBox())!;

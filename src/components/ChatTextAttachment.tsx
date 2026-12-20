@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import type { Attachment } from "@/lib/chat-store";
-import { attachmentPreviewWindow, summarizeLocalPaste } from "@/lib/composer-local-attachments.mjs";
-import {
-  AttachmentPreviewAsk,
-  AttachmentPreviewFileInfo,
-  AttachmentPreviewMobileHeader,
-} from "./AttachmentPreviewMobile";
+import { summarizeLocalPaste } from "@/lib/composer-local-attachments.mjs";
+import { AttachmentPreviewAsk } from "./AttachmentPreviewMobile";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { PastedTextCard } from "./PastedTextCard";
+import {
+  FileAttachmentThumbnail,
+  TypedFilePreview,
+  type FilePreviewSource,
+} from "./TypedFilePreview";
 
 export function ChatTextAttachment({
   attachment,
@@ -20,10 +20,30 @@ export function ChatTextAttachment({
   onOpenPane?: () => void;
   onAsk?: (prompt: string) => boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const source = useMemo<FilePreviewSource>(
+    () => ({
+      name: attachment.name,
+      mimeType: attachment.fileType,
+      size: attachment.size,
+      text: attachment.content,
+      textKind:
+        /\.extracted\.txt$/iu.test(attachment.name) ||
+        (attachment.fileType &&
+          !attachment.fileType.startsWith("text/") &&
+          !/json|javascript|xml|csv/iu.test(attachment.fileType))
+          ? "extracted"
+          : "original",
+    }),
+    [attachment.name, attachment.fileType, attachment.size, attachment.content],
+  );
+  const [opened, setOpened] = useState<FilePreviewSource | null>(null);
+  const open = opened === source;
+  const [fullscreen, setFullscreen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const preview = attachmentPreviewWindow(attachment.content, offset);
+  const previewOpen = useRef(open);
+  previewOpen.current = open;
+  const current = useRef(source);
+  current.current = source;
   const title = useMemo(
     () =>
       attachment.name === "pasted-text.txt"
@@ -31,41 +51,35 @@ export function ChatTextAttachment({
         : attachment.name,
     [attachment.name, attachment.content],
   );
-  const downloadText = () => {
-    const url = URL.createObjectURL(new Blob([attachment.content], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = /\.txt$/i.test(attachment.name) ? attachment.name : attachment.name + ".txt";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  const downloadText = (signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (current.current !== source) return;
+    const url = URL.createObjectURL(
+      new Blob([attachment.content], {
+        type: attachment.fileType?.startsWith("text/") ? attachment.fileType : "text/plain",
+      }),
+    );
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = attachment.name.replace(/[\\/\p{Cc}]/gu, "_").slice(0, 240) || "text.txt";
+      signal.throwIfAborted();
+      if (current.current === source) link.click();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    }
   };
-
-  const actions = (
-    <>
-      <button
-        type="button"
-        className="kova-preview-action"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(attachment.content);
-            toast.success("Text copied");
-          } catch {
-            toast.error("Could not copy the text.");
-          }
-        }}
-      >
-        Copy text
-      </button>
-      <button type="button" className="kova-preview-action" onClick={downloadText}>
-        Download text
-      </button>
-    </>
-  );
+  const copyText = async (signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (current.current !== source) return;
+    await navigator.clipboard.writeText(attachment.content);
+    if (!signal.aborted && current.current === source) toast.success("Text copied");
+  };
   const pasted = attachment.pasted === true || attachment.name === "pasted-text.txt";
   const openPreview = () => {
     onOpenPane?.();
-    setOffset(0);
-    setOpen(true);
+    setFullscreen(false);
+    setOpened(source);
   };
   return (
     <>
@@ -86,80 +100,45 @@ export function ChatTextAttachment({
           type="button"
           aria-haspopup="dialog"
           data-attachment-preview-trigger=""
-          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-[var(--kova-radius-panel)] border border-border/70 bg-muted/55 px-3 py-2 text-xs text-foreground hover:bg-muted"
-          onClick={() => {
-            onOpenPane?.();
-            setOffset(0);
-            setOpen(true);
-          }}
+          className="inline-flex min-h-11 max-w-full flex-col items-start gap-2 rounded-xl bg-muted/55 p-2 text-xs text-foreground hover:bg-muted"
+          onClick={openPreview}
         >
-          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="max-w-48 truncate">{title}</span>
+          <FileAttachmentThumbnail source={source} />
+          <span className="max-w-48 truncate px-1">{title}</span>
         </button>
       )}
-      <Dialog attachmentPreview open={open} onOpenChange={setOpen}>
+      <Dialog
+        attachmentPreview={fullscreen ? "fullscreen" : true}
+        open={open}
+        onOpenChange={(next) => setOpened(next ? source : null)}
+      >
         <DialogContent
-          attachmentPreview
-          className="spec400-attachment-preview kova-preview-mobile-file"
+          attachmentPreview={fullscreen ? "fullscreen" : true}
+          className="spec400-attachment-preview kova-typed-attachment-preview"
           closeLabel="Close preview"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            trigger.current?.focus({ preventScroll: true });
+            if (!previewOpen.current) trigger.current?.focus({ preventScroll: true });
           }}
         >
-          <DialogHeader className="kova-preview-mobile-description">
+          <DialogHeader className="sr-only">
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>
-              {pasted
-                ? "Pasted text"
-                : attachment.fileType && !attachment.fileType.startsWith("text/")
-                  ? "Extracted text"
-                  : "Text preview"}
-            </DialogDescription>
+            <DialogDescription>{pasted ? "Pasted text" : "File preview"}</DialogDescription>
           </DialogHeader>
-          <AttachmentPreviewMobileHeader title={title} actions={actions} />
-          <div className="kova-preview-desktop-actions kova-text-viewer-tools">{actions}</div>
-          <div className="kova-preview-file-stage">
-            {attachment.name !== "pasted-text.txt" && (
-              <AttachmentPreviewFileInfo name={attachment.name} size={attachment.size} />
-            )}
-            {preview.total > 0 && (
-              <p className="spec400-preview-range">
-                Characters {preview.start + 1}–{preview.end} of {preview.total.toLocaleString()}
-              </p>
-            )}
-            <pre className="spec400-bounded-preview kova-preview-paginated-text" tabIndex={0}>
-              {preview.text}
-            </pre>
-            {preview.total > 4_000 && (
-              <div className="spec400-preview-pages" role="group" aria-label="Text preview pages">
-                <button
-                  type="button"
-                  className="kova-preview-action"
-                  disabled={preview.start === 0}
-                  onClick={() => setOffset(Math.max(0, preview.start - 4_000))}
-                >
-                  Previous text
-                </button>
-                <button
-                  type="button"
-                  className="kova-preview-action"
-                  disabled={preview.end >= preview.total}
-                  onClick={() => setOffset(preview.end)}
-                >
-                  Next text
-                </button>
-              </div>
-            )}
-            <pre className="kova-preview-continuous-text" tabIndex={0}>
-              {attachment.content}
-            </pre>
-          </div>
+          <TypedFilePreview
+            source={source}
+            scope={attachment.name}
+            onDownload={downloadText}
+            onCopy={copyText}
+            onClose={() => setOpened(null)}
+            fullscreen={fullscreen}
+            onToggleFullscreen={() => setFullscreen((value) => !value)}
+          />
           {onAsk && (
             <AttachmentPreviewAsk
               onAsk={(prompt) => {
                 if (!onAsk(prompt)) return false;
-                setOpen(false);
+                setOpened(null);
                 return true;
               }}
             />

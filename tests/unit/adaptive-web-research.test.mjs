@@ -90,7 +90,10 @@ test("chat preserves authorized research depth and context boundaries", () => {
     chat,
     /!lockdownBlocksNetwork\s*&&\s*\(!customKova \|\| customKova\.allows\("web"\)\)/,
   );
-  assert.match(chat, /!connectorId\s*&&\s*!clientTool\s*&&\s*!currentAttachments\.length/);
+  assert.match(
+    chat,
+    /!connectionIntent\.connectorIds\.length\s*&&\s*!clientTool\s*&&\s*!currentAttachments\.length/,
+  );
   assert.match(chat, /!searchOptOut/);
   assert.match(chat, /Live web research was attempted but returned no usable sources/);
 });

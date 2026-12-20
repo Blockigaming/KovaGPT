@@ -1,0 +1,203 @@
+/* Page 030: a responsive illustrative project workspace, not the signed-in app. */
+[data-public-shell] .public-projects-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .public-projects-showcase .projects-example {
+  width: 100%;
+  max-width: 1000px;
+  margin-top: clamp(28px, 5vw, 64px);
+  text-align: left;
+}
+[data-public-shell] .public-projects-showcase .projects-example-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+[data-public-shell] .public-projects-showcase .projects-folder {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: color-mix(in srgb, #007aff 15%, transparent);
+  color: #007aff;
+}
+.dark [data-public-shell] .public-projects-showcase .projects-folder {
+  background: color-mix(in srgb, #007aff 20%, transparent);
+  color: #66aaff;
+}
+[data-public-shell] .public-projects-showcase .projects-example-intro h2 {
+  margin-block: 4px 8px;
+  font-size: clamp(24px, 3vw, 36px);
+  text-wrap: pretty;
+}
+[data-public-shell] .public-projects-showcase .projects-example-intro p,
+[data-public-shell] .public-projects-showcase .projects-example-summary {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-projects-showcase .projects-example-summary {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+[data-public-shell] .public-projects-showcase .projects-example-options {
+  display: flex;
+  width: min(100%, 420px);
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .public-projects-showcase .projects-example-options button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+[data-public-shell]
+  .public-projects-showcase
+  .projects-example-options
+  button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+  color: var(--foreground);
+  box-shadow: 0 1px 3px #0000000a;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .public-projects-showcase
+    .projects-example-options
+    button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+[data-public-shell] .public-projects-showcase .projects-example-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+[data-public-shell] .public-projects-showcase .projects-example-preview {
+  min-width: 0;
+  min-height: 300px;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  background: var(--muted);
+}
+[data-public-shell] .public-projects-showcase .projects-example-preview > h3 {
+  margin-bottom: 16px;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+[data-public-shell] .public-projects-showcase .projects-example-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-public-shell] .public-projects-showcase .projects-example-list li,
+[data-public-shell] .public-projects-showcase .projects-instruction {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+[data-public-shell] .public-projects-showcase .projects-example-preview svg,
+[data-public-shell] .public-projects-showcase .projects-context-item svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+}
+[data-public-shell] .public-projects-showcase .projects-example-preview strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+[data-public-shell] .public-projects-showcase .projects-example-preview p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-projects-showcase .projects-example-copy {
+  display: grid;
+  gap: 16px;
+}
+[data-public-shell] .public-projects-showcase .projects-example-copy > p:not(.about-kicker),
+[data-public-shell] .public-projects-showcase .projects-plans > p {
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-projects-showcase .projects-example-caption {
+  margin-top: 20px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+[data-public-shell] .public-projects-showcase .projects-context-list {
+  gap: 0;
+  width: 100%;
+}
+[data-public-shell] .public-projects-showcase .projects-context-item {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+[data-public-shell] .public-projects-showcase .projects-context-item:last-child {
+  border-bottom: 0;
+}
+[data-public-shell] .public-projects-showcase .projects-context-item h3 {
+  font-size: 23px;
+  margin-bottom: 6px;
+}
+[data-public-shell] .public-projects-showcase .projects-context-item p {
+  font-size: 16px;
+}
+[data-public-shell] .public-projects-showcase .projects-plans {
+  display: grid;
+  gap: 24px;
+  padding-bottom: var(--about-space);
+}
+[data-public-shell] .public-projects-showcase .projects-faq {
+  padding-bottom: var(--about-space);
+}
+[data-public-shell] .public-projects-showcase .projects-faq h2 {
+  margin-bottom: 24px;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-projects-showcase .projects-example-intro {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+  [data-public-shell] .public-projects-showcase .projects-example-summary {
+    grid-column: 2;
+  }
+  [data-public-shell] .public-projects-showcase .projects-example-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-public-shell] .public-projects-showcase .projects-example-preview {
+    min-height: 0;
+  }
+  [data-public-shell] .public-projects-showcase .projects-folder {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+}

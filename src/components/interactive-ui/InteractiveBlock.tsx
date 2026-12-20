@@ -144,12 +144,12 @@ export function InteractiveBlock({
 
   return (
     <section
-      className="kova-interactive my-3 min-w-0 max-w-full rounded-2xl bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="kova-interactive my-2 min-w-0 max-w-full rounded-2xl bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
       aria-labelledby={headingId}
       data-interactive-type={block.type}
       data-interactive-state={submitted ? "submitted" : locked ? "readonly" : "open"}
     >
-      <header className="mb-3">
+      <header className="mb-2">
         <p className="mb-1 text-xs font-medium text-muted-foreground">
           {INTELLIGENT_INTERFACE_NAME}
         </p>
@@ -261,12 +261,12 @@ function FormBody({
   const [other, setOther] = useState(submittedOther ?? initialOther ?? "");
   const choiceOnly = !hasFields && block.actions.length > 0;
   const choiceClass =
-    "h-auto min-h-11 min-w-0 w-full justify-start gap-3 rounded-xl border-0 bg-muted/40 px-3 py-2.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] aria-pressed:bg-accent aria-pressed:opacity-100 sm:min-h-10";
+    "h-auto min-h-11 min-w-0 w-full justify-start gap-3 rounded-xl border-0 bg-muted/40 px-3 py-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] aria-pressed:bg-accent aria-pressed:opacity-100 sm:min-h-10";
   const letterClass =
     "flex size-7 shrink-0 items-center justify-center rounded-full border border-muted-foreground/60 text-xs font-semibold leading-none";
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-4">
+    <form noValidate onSubmit={handleSubmit} className="space-y-2">
       {block.fields.map((field) => (
         <FieldControl
           key={field.id}
@@ -278,7 +278,7 @@ function FormBody({
           onChange={(v) => set(field.id, v)}
         />
       ))}
-      <div className={choiceOnly ? "grid grid-cols-1 gap-2 pt-1" : "flex flex-wrap gap-2 pt-1"}>
+      <div className={choiceOnly ? "grid grid-cols-1 gap-1" : "flex flex-wrap gap-2"}>
         {hasFields && (
           <Button
             type="submit"

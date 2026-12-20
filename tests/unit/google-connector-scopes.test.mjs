@@ -168,7 +168,8 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
       selectedHostedTool: null,
       scheduleRequest: null,
       explicitBrowser: false,
-      connectorId: undefined,
+      googleConnectorIds: ["gmail"],
+      connectorId: null,
       auth: { userId: "owner" },
       usesExistingContext: true,
       customKova: null,
@@ -181,6 +182,8 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
       ...input,
     });
   assert.equal(enabled({}), true);
+  assert.equal(enabled({ connectorId: "gmail", voiceFast: true, lastText: "Hi" }), true);
+  assert.equal(enabled({ connectorId: "gmail", googleConnectorIds: [] }), false);
   assert.equal(enabled({ lastText: "Hi, find my latest email" }), true);
   for (const lastText of [
     "What is my bank balance?",
@@ -191,10 +194,11 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
   ])
     assert.equal(enabled({ lastText }), true);
   for (const input of [
-    { lastText: "Hi" },
-    { lastText: "  Hello there!  " },
-    { lastText: "Reply exactly: KovaGPT production chat verified." },
-    { lastText: "What is 2 + 2?" },
+    { lastText: "Hi", googleConnectorIds: [] },
+    { lastText: "  Hello there!  ", googleConnectorIds: [] },
+    { googleConnectorIds: [], lastText: "Reply exactly: KovaGPT production chat verified." },
+    { googleConnectorIds: [], lastText: "What is 2 + 2?" },
+    { googleConnectorIds: [] },
     { auth: null },
     { usesExistingContext: false },
     { hasAttachments: true },

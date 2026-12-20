@@ -9,11 +9,11 @@ const compiled = ts.transpileModule(
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
-function fixture() {
+function fixture({ initiallyReady = false } = {}) {
   let next = 0;
   let now = 0;
-  let visible = false;
-  let inert = true;
+  let visible = initiallyReady;
+  let inert = !initiallyReady;
   let accepts = true;
   const frames = new Map();
   const listeners = new Map();
@@ -95,6 +95,13 @@ function fixture() {
     },
   };
 }
+
+test("keyboard handoff focuses an already interactive control before the next paint", () => {
+  const f = fixture({ initiallyReady: true });
+  assert.equal(f.document.activeElement, f.target);
+  assert.equal(f.frames.size, 0);
+  assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
+});
 
 test("keyboard handoff waits for visibility and accepts the document element fallback", () => {
   const f = fixture();

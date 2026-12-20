@@ -2,6 +2,7 @@ import * as authRetry from "../../src/lib/auth-retry-delay.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import vm from "node:vm";
 import ts from "typescript";
 
@@ -72,6 +73,7 @@ function fixture() {
     "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "recovery-dialog" },
     "@/integrations/supabase/client": {},
     "@/lib/oauth-session": {},
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/lib/auth-retry-delay.mjs": authRetry,
     "@/lib/kova-auth-browser": {
       browserKovaAuthEnabled: () => true,

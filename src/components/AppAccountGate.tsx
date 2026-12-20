@@ -9,13 +9,9 @@ export function AppAccountGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { isLoaded, isSignedIn } = useUser();
   if (!requiresAppAccount(pathname) || (isLoaded && isSignedIn)) return children;
-  // The auth authority dialog already owns the visible home startup shell.
-  // Keep the protected subtree neutral until that dialog resolves; otherwise
-  // two copies of the startup composer are mounted during initial auth.
-  if (!isLoaded && pathname === "/")
-    return <div aria-busy="true" className="min-h-dvh bg-background" />;
+  // The account dialog already renders the destination while authentication is pending.
+  if (!isLoaded) return <div aria-busy="true" className="min-h-dvh bg-background" />;
   const fallback = <RouteLoading pathname={pathname} />;
-  if (!isLoaded) return fallback;
   return (
     <Suspense fallback={fallback}>
       <AccountWelcome pending={false} />

@@ -4,6 +4,7 @@ export type GitHubChatContext = {
   repositories: {
     id: number;
     accountId: string;
+    accountLabel?: string;
     installationId: number;
     name: string;
     repositoryVersion: string;
