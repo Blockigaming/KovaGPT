@@ -902,7 +902,7 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     const note = (why: string) => {
       if (log.length < 20)
         log.push(
-          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} wide ${wide.matches ? "on" : "off"}`,
+          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} page ${document.documentElement.clientWidth}x${document.documentElement.scrollHeight} wide ${wide.matches ? "on" : "off"}`,
         );
     };
     note("start");
