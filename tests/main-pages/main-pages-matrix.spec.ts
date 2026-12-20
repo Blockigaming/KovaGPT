@@ -900,9 +900,11 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     (window as unknown as { __kovaLayoutLog: string[] }).__kovaLayoutLog = log;
     const wide = matchMedia("(width >= 64rem)");
     const note = (why: string) => {
+      // The page's root element does not exist yet when this first runs.
+      const root = document.documentElement;
       if (log.length < 20)
         log.push(
-          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} page ${document.documentElement.clientWidth}x${document.documentElement.scrollHeight} wide ${wide.matches ? "on" : "off"}`,
+          `${Math.round(performance.now())}ms ${why} ${innerWidth}x${innerHeight} page ${root?.clientWidth ?? 0}x${root?.scrollHeight ?? 0} wide ${wide.matches ? "on" : "off"}`,
         );
     };
     note("start");
