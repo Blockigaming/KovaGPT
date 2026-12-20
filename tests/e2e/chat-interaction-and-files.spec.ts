@@ -132,8 +132,11 @@ for (const theme of ["light", "dark"] as const) {
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     if (desktop) {
       const tray = page.getByRole("group", { name: "Chat resources" });
-      for (const name of ["Choose project", "Files", "Plugins", "Open desktop app"])
+      for (const name of ["Choose project", "Files", "Open desktop app"])
         await expect(tray.getByRole("button", { name, exact: true })).toBeVisible();
+      await expect(tray.getByRole("button", { name: /^(?:Add |Choose )?plugins?$/i })).toHaveCount(
+        0,
+      );
       await input.fill("Create a practice qu");
       const suggestions = page.getByRole("list", { name: "Prompt suggestions" });
       const suggestion = suggestions.getByRole("button", { name: "Create a practice quiz" });
@@ -165,7 +168,19 @@ for (const theme of ["light", "dark"] as const) {
 
     const chart = page.getByRole("figure", { name: "Interactive chart: Cost comparison" });
     await expect(chart.getByText("Cost comparison", { exact: true })).toBeVisible();
-    await expect(chart).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const surface = await chart.evaluate((element) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--muted)";
+      element.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+    expect(surface).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(chart).toHaveCSS("background-color", surface);
+    await expect(chart).toHaveCSS("border-radius", "16px");
+    await expect(chart).toHaveCSS("border-width", "0px");
+    await expect(chart).toHaveCSS("box-shadow", "none");
     const legend = chart.getByRole("list", { name: "Chart legend" });
     await expect(legend.getByRole("listitem")).toHaveText(["cost", "estimate"]);
     const values = chart.getByRole("table", { name: "Data used in Cost comparison" });
