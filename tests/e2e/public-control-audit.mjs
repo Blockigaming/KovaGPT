@@ -1141,18 +1141,13 @@ for (const [i, route] of routes.entries()) {
         if (!visited.size) issue("keyboard", "No focusable controls reached by Tab");
         await reset();
         save();
-        // Bound accumulated history and retained documents. Each independent
-        // action still replays its full path, including Back and Forward.
+        // Isolate every independent replay. Keep its complete navigation
+        // chain, Back and Forward in one tab, then discard that tab. A crash
+        // is still a failure but cannot invalidate subsequent controls.
         let count = 0;
-        let readerVisited = false;
         for (const step of queue) {
-          // Reusing a tab after repeated model history traversals can crash
-          // WebKit on the next navigation. Keep every traversal in its own replay.
-          if (readerVisited || (count && count % 20 === 0)) {
-            readerVisited = false;
-            await page.close();
-            page = await freshPage();
-          }
+          if (!page.isClosed()) await page.close();
+          page = await freshPage();
           count++;
           const record = {
             key: step.key,
@@ -1253,7 +1248,6 @@ for (const [i, route] of routes.entries()) {
               if (path === "/modes" && row.modelArticle) {
                 expect(final.pathname).toBe(path);
                 expect(target.hash).toBe("#" + row.modelArticle);
-                readerVisited = dest === page;
                 await modelReader(dest, target.hash, step.method);
               } else if (target.hash && final.pathname === target.pathname)
                 await expect
