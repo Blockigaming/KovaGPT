@@ -122,10 +122,9 @@ export const EMPTY_STATES: Record<EmptyStateRoute, GuidedEmptyState> = {
   },
   scheduled_tasks: {
     route: "scheduled_tasks",
-    title: "Scheduled execution unavailable",
-    description:
-      "This deployment has no background runner. Existing tasks can be reviewed, paused, or deleted.",
-    primaryAction: { label: "Review existing tasks", href: "/scheduled-tasks" },
+    title: "Scheduled tasks",
+    description: "Check scheduling availability, manage tasks, and review past runs.",
+    primaryAction: { label: "Open scheduled tasks", href: "/scheduled-tasks" },
   },
   canvas: {
     route: "canvas",

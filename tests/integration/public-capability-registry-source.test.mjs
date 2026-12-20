@@ -127,10 +127,7 @@ test("known limitations and required provider-dependent Voice remain explicit", 
     registry,
     /Offline edits stay on this device until acknowledged; Temporary Chat stays out of history/,
   );
-  assert.match(
-    registry,
-    /Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat/,
-  );
+  assert.match(registry, /Background runs require a healthy scheduler and available usage/);
   assert.match(
     registry,
     /Transcription, speech synthesis, voice conversion, and saved-response Read aloud depend on configured voice access/u,

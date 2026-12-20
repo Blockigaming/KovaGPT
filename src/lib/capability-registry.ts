@@ -1,6 +1,12 @@
 import { MODES, modesForTier, type ModeId, type Tier } from "@/lib/modes";
 import { BILLING_PLANS, type BillingLookupKey } from "@/lib/billing-plans";
 
+// Display only. The database enforces slot limits on creation and resumption.
+export const TASK_SLOT_LIMITS = { free: 2, plus: 5, pro: null } as const satisfies Record<
+  Tier,
+  number | null
+>;
+
 export type CapabilityAvailability =
   "available" | "limited" | "provider-dependent" | "unavailable" | "excluded";
 
@@ -227,7 +233,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       label: "Scheduled tasks",
       availability: "provider-dependent",
       summary:
-        "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.",
+        "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.",
     },
     cloudHistory: {
       label: "Conversation history",
