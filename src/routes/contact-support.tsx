@@ -198,7 +198,7 @@ function ContactSupportPage() {
           </div>
           <h1 className="kova-support-heading mb-4">How can we help?</h1>
           <p className="text-muted-foreground">Search for answers or explore help with KovaGPT.</p>
-          <div className="relative mx-auto mt-8 max-w-2xl">
+          <div className="kova-support-search-field relative mx-auto mt-8 max-w-2xl rounded-full">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"

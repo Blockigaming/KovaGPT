@@ -11,8 +11,8 @@ for (const theme of ["light", "dark"] as const) {
     const check = async () => {
       await expect(input).toBeFocused();
       await expect(input).toBeInViewport();
-      await expect(input).toHaveCSS("outline-style", "solid");
-      await expect(input).toHaveCSS("outline-width", "2px");
+      await expect(page.locator(".kova-support-search-field")).toHaveCSS("outline-style", "solid");
+      await expect(page.locator(".kova-support-search-field")).toHaveCSS("outline-width", "2px");
     };
     await input.hover();
     if (info.project.use.hasTouch) await input.tap();

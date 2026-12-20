@@ -277,12 +277,14 @@
   box-shadow: none;
 }
 
-[data-public-shell]
-  main[data-ui-reference="chatgpt-support-collections"]
-  .kova-support-search:focus {
-  background-color: color-mix(in srgb, var(--foreground) 8%, var(--background)) !important;
+.kova-support-search-field:focus-within {
+  background-color: color-mix(in srgb, var(--foreground) 8%, var(--background));
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.kova-support-search-field .kova-support-search:focus {
+  background-color: transparent;
   color: var(--foreground);
   caret-color: currentColor;
-  outline: 2px solid currentColor !important;
-  outline-offset: 2px;
 }
