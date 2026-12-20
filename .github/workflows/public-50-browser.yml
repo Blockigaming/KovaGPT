@@ -3,9 +3,16 @@ on:
   pull_request:
     paths:
       - ".github/workflows/public-50-browser.yml"
+      - "tests/e2e/public-control-audit.mjs"
+      - "tests/e2e/public-design-capture.spec.ts"
+      - "tests/e2e/public-destination-review.spec.ts"
+      - "docs/public-destination-review.md"
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: public-50-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   review:
     runs-on: ubuntu-24.04
@@ -16,7 +23,27 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        profile: [phone320, phone375, phone390, phone412, phone430, wide320, wide375, wide390, wide412, wide430, tablet768, tablet820, tablet1024, tablet1180, desktop1280, desktop1440, desktop1728, desktop1920]
+        profile:
+          [
+            phone320,
+            phone375,
+            phone390,
+            phone412,
+            phone430,
+            wide320,
+            wide375,
+            wide390,
+            wide412,
+            wide430,
+            tablet768,
+            tablet820,
+            tablet1024,
+            tablet1180,
+            desktop1280,
+            desktop1440,
+            desktop1728,
+            desktop1920,
+          ]
         motion: [standard, reduced]
     env:
       HOME: /root
@@ -237,3 +264,154 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases and 43,200 text-size checks for "+process.env.SOURCE+"\n");
           }
           NODE
+  interactive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        engine: [chromium, firefox, webkit]
+        width: [390, 820, 1440]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PART: ${{ matrix.part }}
+      WIDTH: ${{ matrix.width }}
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Exercise discovered controls and destination register
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > public-controls.config.ts <<'CONFIG'
+          import base from "./playwright.public-design.config";
+          export default {
+            ...base, testMatch:"**/public-control-audit.mjs", fullyParallel:true, workers:2,
+            use:{...base.use,browserName:process.env.ENGINE,trace:"off",screenshot:"only-on-failure"}
+          };
+          CONFIG
+          PLAYWRIGHT_JSON_OUTPUT_NAME=control-results.json npx playwright test --config public-controls.config.ts --reporter=list,json
+          node -e 'const s=require("./control-results.json").stats; if(s.expected!==11 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: controls-${{ matrix.engine }}-${{ matrix.width }}-${{ matrix.part }}
+          path: |
+            public-interactions
+            control-results.json
+            test-results/**/*.png
+          if-no-files-found: error
+          retention-days: 7
+  page-behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        suite: [design, destination]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PART: ${{ matrix.part }}
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Run the complete existing page-specific suite including delayed startup and signed-in fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=behavior.json npx playwright test --config "playwright.public-$SUITE.config.ts" --fully-parallel --workers=2 --shard="$PART/12" --reporter=list,json
+          node -e 'const s=require("./behavior.json").stats; if(!s.expected || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: behavior-${{ matrix.suite }}-${{ matrix.part }}
+          path: |
+            behavior.json
+            artifacts/public-destination-review/**/*.json
+          if-no-files-found: error
+          retention-days: 7
+  interaction-coverage:
+    needs: [interactive, page-behavior]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+      CONTROLS: ${{ needs.interactive.result }}
+      BEHAVIOR: ${{ needs.page-behavior.result }}
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: controls-*
+          path: evidence
+      - name: Reconcile all page states and list outstanding handoffs
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs=require("node:fs");
+          const routes=["/contact-support","/help","/status","/privacy","/terms","/refund","/legal","/","/about","/overview","/features","/pricing","/pricing#compare-plans","/download","/getting-started","/use-cases","/changelog","/resources/faq","/resources/supported-countries","/resources/supported-languages","/contact","/academy","/features/chat","/modes","/features/search","/gpts","/features/reasoning","/features/images","/features/files","/features/projects","/features/library","/features/memory","/features/personalization","/features/security","/features/mobile","/connections/github","/connections/google-drive","/connections/gmail","/connections/google-calendar","/connections/notion","/connections/linear","/connections/microsoft-teams","/connections/sharepoint","/connections/outlook","/connections/outlook-calendar","/connections/onedrive","/connections/slack","/connections/android-health-connect","/connections/apple-health","/connections/etoro"];
+          const missing=[],manual=new Set(),review=new Set(),issues=[];
+          let actions=0,states=0;
+          function read(path){
+            try{return JSON.parse(fs.readFileSync(path,"utf8"))}catch{missing.push(path);return null}
+          }
+          for(const engine of ["chromium","firefox","webkit"])for(const width of [390,820,1440])for(let part=0;part<10;part++){
+            const prefix="evidence/controls-"+engine+"-"+width+"-"+part+"/public-interactions/";
+            const d=read(prefix+"destinations.json");
+            if(!d||d.sha!==process.env.SOURCE||!d.results.length||d.failures.length)issues.push(prefix);
+            for(const x of d?.results||[])if(x.manual||x.redirectReview)manual.add(x.path+" -> "+(x.final||"manual"));
+            for(let i=part;i<50;i+=10)for(const theme of ["light","dark"]){
+              const file=prefix+(i+1)+"-"+theme+".json";
+              const r=read(file);
+              if(!r||!r.done||r.sha!==process.env.SOURCE||r.route!==routes[i]||r.theme!==theme||r.width!==width||r.browserName!==engine||!r.actions.length||r.issues.length||r.actions.some(a=>!a.completed)){issues.push(file)}
+              if(!r)continue;
+              states++;actions+=r.actions.length;
+              for(const a of r.actions)if(a.manual)manual.add(r.route+" -> "+a.destination);
+              for(const b of r.blocked)review.add(r.route+" "+b);
+            }
+          }
+          fs.writeFileSync("interaction-summary.json",JSON.stringify({source:process.env.SOURCE,states,actions,issues,missing,manual:[...manual],blockedRequests:[...review]},null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Page reports "+states+"/900. Recorded actions "+actions+". Incomplete or failing reports "+issues.length+". Handoffs and redirects for review "+manual.size+". Blocked request entries "+review.size+". See interaction-summary.json.\n");
+          if(process.env.CONTROLS!=="success"||process.env.BEHAVIOR!=="success"||missing.length||issues.length||states!==900)process.exit(1);
+          NODE
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: interaction-summary
+          path: interaction-summary.json
+          if-no-files-found: error
+          retention-days: 14
