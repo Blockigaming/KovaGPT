@@ -969,16 +969,13 @@ export function ChatInput({
     return true;
   };
 
+  const conversationFull =
+    messageCount !== undefined && conversationLimitReached(userTier, messageCount);
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
-      const limitMessage = conversationLimitMessage(userTier);
-      setUploadAnnouncement(limitMessage);
-      toast.error(limitMessage);
-      return;
-    }
+    if (conversationFull) return;
     if (
       (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
       !requireFileAccount()
@@ -2058,6 +2055,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !conversationFull &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2536,6 +2534,11 @@ export function ChatInput({
         personalize={homeSuggestions}
         onPick={onChange}
       />
+      {conversationFull && !isStreaming && !activeVoiceMode && (
+        <div className="spec400-conversation-limit" role="status">
+          {conversationLimitMessage(userTier)}
+        </div>
+      )}
       <div
         ref={composerAnchorRef}
         className="spec400-composer"
@@ -2885,7 +2888,11 @@ export function ChatInput({
                     disabled
                       ? "Messaging is unavailable"
                       : (blockedAttachmentMessage ??
-                        (!online ? "Reconnect to send" : "Send message"))
+                        (!online
+                          ? "Reconnect to send"
+                          : conversationFull
+                            ? conversationLimitMessage(userTier)
+                            : "Send message"))
                   }
                 >
                   <ArrowUp aria-hidden="true" />

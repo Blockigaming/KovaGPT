@@ -6,6 +6,26 @@
   margin-inline: auto;
   padding: 0 0 max(12px, env(safe-area-inset-bottom));
 }
+.spec400-conversation-limit {
+  box-sizing: border-box;
+  width: 100%;
+  flex: none;
+  margin: 0 0 8px;
+  padding: 22px 24px;
+  border-radius: var(--kova-radius-composer, 26px);
+  background: var(--composer-background, var(--surface-secondary));
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+@container chat-composer (width < 34rem) {
+  .spec400-conversation-limit {
+    padding: 12px 16px;
+    border-radius: 20px;
+  }
+}
 .spec400-composer {
   --composer-action-inset: 12px;
   --composer-action-size: 36px;

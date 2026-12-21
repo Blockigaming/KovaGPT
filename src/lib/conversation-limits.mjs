@@ -15,8 +15,6 @@ export function conversationLimitReached(tier, messageCount) {
   return Number.isFinite(messageCount) && messageCount >= conversationMessageLimit(tier);
 }
 
-export function conversationLimitMessage(tier) {
-  const limit = conversationMessageLimit(tier);
-  const upgrade = tier === "pro" ? "" : " Upgrade your plan for longer conversations, or";
-  return `This conversation reached its ${limit}-message limit.${upgrade} Start a new chat to keep going.`;
+export function conversationLimitMessage() {
+  return "You've reached the maximum length for this conversation, but you can keep talking by starting a new chat.";
 }

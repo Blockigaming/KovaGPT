@@ -239,3 +239,51 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`full conversation notice fits above the composer in ${theme}`, async ({ page }, info) => {
+    await fixture(page, theme, true, true, "free", {
+      savedMessages: Array.from({ length: 60 }, (_, i) => ({
+        id: "limit-" + i,
+        role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
+        content: "Message " + i,
+      })),
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const notice = page.locator(".spec400-conversation-limit");
+    const composer = page.locator(".spec400-composer:visible");
+    await expect(notice).toHaveText(
+      "You've reached the maximum length for this conversation, but you can keep talking by starting a new chat.",
+    );
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: width < 500 ? 740 : 900 });
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(async () => {
+          const box = await notice.boundingBox(),
+            input = await composer.boundingBox();
+          return (
+            !!box &&
+            !!input &&
+            Math.abs(box.width - input.width) < 2 &&
+            box.y + box.height <= input.y + 1 &&
+            box.x >= 0 &&
+            box.x + box.width <= width + 1
+          );
+        })
+        .toBe(true);
+      expect(
+        await notice.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("limit-" + width + ".png"),
+        animations: "disabled",
+      });
+    }
+    await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Unsent draft");
+    await expect(page.getByTestId("send-button")).toBeDisabled();
+  });
+}
