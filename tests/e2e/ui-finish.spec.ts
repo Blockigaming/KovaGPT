@@ -181,35 +181,18 @@ for (const tier of ["free", "plus", "pro"] as const)
       fullPage: true,
     });
   });
-test("five image shapes and Custom keep exact validated dimensions", async ({ page }) => {
-  await fixture(page, "dark", true);
-  await page.route("**/api/generate-image*", (route) =>
-    route.fulfill({
-      json: {
-        editingEnabled: true,
-        images: [],
-        aspectRatios: ["1:1", "3:2", "2:3", "16:9", "9:16"],
-        customSizesSupported: true,
-      },
-    }),
-  );
+test("old Images links open chat and image creation stays in the composer", async ({ page }) => {
+  await fixture(page, "dark", true, false, "plus");
   await page.goto("/images");
   await waitForKovaHydration(page);
-  const shape = page.getByRole("combobox", { name: "Output image shape" });
-  await shape.click();
-  for (const name of [
-    /Square/,
-    /Landscape/,
-    /Portrait/,
-    /Widescreen/,
-    /Story/,
-    /Custom dimensions/,
-  ])
-    await expect(page.getByRole("option", { name })).toBeVisible();
-  await page.getByRole("option", { name: "Custom dimensions" }).click();
-  await expect(page.getByRole("spinbutton", { name: "Image width" })).toHaveValue("1536");
-  await expect(page.getByRole("spinbutton", { name: "Image height" })).toHaveValue("864");
-  await expect(page.getByRole("button", { name: "Edit an image from Library" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await expect(page.locator('a[href="/images"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Attach", exact: true }).click();
+  await page.getByRole("button", { name: "Create an image", exact: true }).click();
+  const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await prompt.fill("Paint a winter lake");
+  await expect(prompt).toHaveValue("Paint a winter lake");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
 });
 test("Share copies a real link and reports clipboard errors without false success", async ({
   page,

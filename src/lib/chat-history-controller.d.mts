@@ -2,6 +2,7 @@ import type { Conversation } from "./chat-store";
 export type ChatHistoryStatus = {
   ownerId: string | null;
   phase: string;
+  deviceSaved?: boolean;
   error: string | null;
   retryAt?: number;
   pending: number;

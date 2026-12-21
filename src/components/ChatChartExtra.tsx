@@ -300,7 +300,18 @@ function StripPlot({ spec, keys, colors }: Props) {
           tick={AXIS}
         />
         <YAxis type="number" dataKey="y" tick={AXIS} />
-        {TIP}
+        {/* Jitter coordinates are layout details, not data. */}
+        <Tooltip
+          content={({ active, payload }) => {
+            const point = payload?.[0]?.payload;
+            if (!active || !point) return null;
+            return (
+              <div className="max-w-32 rounded-lg bg-popover px-2 py-1 text-xs text-popover-foreground [overflow-wrap:anywhere]">
+                {point.key}: {point.y}
+              </div>
+            );
+          }}
+        />
         {keys.map((key, index) => (
           <Scatter
             key={key}

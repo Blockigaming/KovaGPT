@@ -54,11 +54,11 @@ const styles = [
 const questions = [
   {
     q: "How do I create an image?",
-    a: "Open Images or choose Create Image in the composer. Describe what you want, review the available options, and submit your prompt.",
+    a: "Choose Create Image in the composer. Describe what you want, review the available options, and submit your prompt.",
   },
   {
     q: "Can I choose a different size?",
-    a: "The Images workspace offers supported aspect ratios. Custom sizes depend on the selected image model.",
+    a: "The image tool offers supported aspect ratios. Custom sizes depend on the selected image model.",
   },
   {
     q: "Can I edit an existing image?",
@@ -94,7 +94,7 @@ export function CreateImagesShowcase() {
           <h1 id="create-images-title">Create images</h1>
           <p className="about-lead">Bring your imagination to life, one image at a time.</p>
           <div className="about-actions">
-            <PublicAction to="/images">Create an image</PublicAction>
+            <PublicAction to="/">Create in chat</PublicAction>
             <PublicAction to="/pricing" secondary>
               Compare plans
             </PublicAction>
@@ -191,8 +191,8 @@ export function CreateImagesShowcase() {
                 the image model and available allowance.
               </p>
               <div className="about-actions">
-                <PublicAction to="/images" secondary>
-                  Open Images
+                <PublicAction to="/" secondary>
+                  Open chat
                 </PublicAction>
               </div>
             </article>
@@ -229,9 +229,9 @@ export function CreateImagesShowcase() {
         </section>
         <section className="about-closing" aria-labelledby="image-ready">
           <h2 id="image-ready">What will you create?</h2>
-          <p>Bring your next idea to Images and explore what you can make.</p>
+          <p>Bring your next idea to chat and explore what you can make.</p>
           <div className="about-actions">
-            <PublicAction to="/images">Create an image</PublicAction>
+            <PublicAction to="/">Create in chat</PublicAction>
             <PublicAction to="/help/plans" secondary>
               Plan and usage guidance
             </PublicAction>

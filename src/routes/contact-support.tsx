@@ -18,7 +18,8 @@ import {
   Settings,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { PublicShell } from "@/components/public/PublicShell";
 import { HELP_FAQS, type HelpCategory, type HelpFaq } from "@/lib/help-center-data";
 
@@ -132,12 +133,34 @@ function searchScore(faq: HelpFaq, query: string) {
   );
 }
 
+// Resolving a returning user's session can remount the public route. Only
+// hand off the active search during that commit, never across navigations,
+// sign-out or an account switch.
+const initialSearch = new WeakMap<Document, string>();
+
 function ContactSupportPage() {
+  const { isLoaded } = useUser();
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<number | null>(null);
   const [limit, setLimit] = useState(12);
   const searchRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const input = searchRef.current;
+    if (!input) return;
+    const pending = initialSearch.get(document);
+    if (pending !== undefined) {
+      initialSearch.delete(document);
+      setQuery(pending);
+      input.focus({ preventScroll: true });
+    }
+    if (isLoaded) return;
+    return () => {
+      if (document.activeElement !== input) return;
+      initialSearch.set(document, input.value);
+      queueMicrotask(() => initialSearch.delete(document));
+    };
+  }, [isLoaded]);
   useEffect(() => {
     if (topic === null) return;
     if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -184,7 +207,7 @@ function ContactSupportPage() {
   };
   const focusSearch = () => {
     if (document.activeElement === searchRef.current) revealSearch();
-    else searchRef.current?.focus();
+    else searchRef.current?.focus({ preventScroll: true });
   };
   const reset = () => {
     updateQuery("");

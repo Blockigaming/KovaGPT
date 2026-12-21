@@ -19,7 +19,6 @@ const destinationTitles: Record<string, string> = {
   apps: "Connections",
   "scheduled-tasks": "Scheduled tasks",
   memory: "Memory",
-  images: "Images",
   notifications: "Notifications",
   maps: "Maps",
   settings: "Settings",
@@ -38,7 +37,7 @@ export function RouteLoading({
   const search = requestedSearch ?? (pathname === routerPath ? routerSearch : "");
   const destinationPath = normalizeAppAccessPathname(pathname) ?? pathname;
   const { isLoaded, isSignedIn } = useUser();
-  if (destinationPath === "/") {
+  if (destinationPath === "/" || destinationPath === "/images") {
     return (
       <main id="main-content" aria-busy="true" data-kova-home-route-loading>
         <p role="status" className="sr-only">
