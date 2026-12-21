@@ -1,0 +1,163 @@
+import type { Page, Route } from "@playwright/test";
+import { ACCOUNT_EMAIL_EVENTS } from "../../src/lib/account-email-preferences.mjs";
+import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
+
+// The review account's fake server, beyond what the shared fixture answers:
+// what a quiet, signed-in account with no extras set up gets back, so each
+// control the every-control check uses can work as it does for a person.
+// Fixture runs only; nothing here reaches the deployed site.
+export async function answerAsReviewServer(page: Page) {
+  const now = () => new Date().toISOString();
+  let savedReply: string | null = null;
+  const serverFunctions: Record<string, (route: Route) => unknown> = {
+    // Usage notes the app sends as people use it.
+    submitOperationalEvents: () => ({ accepted: 1 }),
+    // No name or photo saved for the account.
+    readAccountProfile: () => null,
+    saveAccountProfile: (route) => {
+      let input: object | undefined;
+      try {
+        input = (route.request().postDataJSON() as { data?: { profile?: object } } | null)?.data
+          ?.profile;
+      } catch {
+        input = undefined;
+      }
+      return { name: null, photo: null, ...input };
+    },
+    // The first-run questions were answered long ago.
+    getOnboarding: () => ({
+      primary_use: "",
+      response_style: "balanced",
+      completed: true,
+      completed_at: "2026-10-16T10:00:00Z",
+    }),
+    // Storage the review account's two Library files use.
+    getMyStorage: () => ({ bytesUsed: 2_458, libraryCount: 2, tier: "plus", limitBytes: null }),
+    // No team, and no invitations.
+    getTeamWorkspace: () => ({ teams: [], invitations: [] }),
+    // Saving a reply to Library, and removing it again.
+    findResponseBookmark: () => savedReply,
+    saveToLibrary: () => {
+      savedReply = "77777777-7777-4777-8777-777777777777";
+      return { id: savedReply };
+    },
+    deleteLibraryItem: () => {
+      savedReply = null;
+      return { ok: true };
+    },
+  };
+  await page.route("**/_serverFn/**", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    const name = (resolveFixtureFunctionName(id) ?? "").split("_")[0];
+    const answer = serverFunctions[name];
+    if (!answer) return route.fallback();
+    return route.fulfill({ json: { result: await answer(route), context: {} } });
+  });
+
+  let exportJob: Record<string, unknown> | null = null;
+  const addresses: Record<string, (route: Route) => unknown | Promise<unknown>> = {
+    // Nothing waits to sync between devices.
+    "GET /api/work/sync": () => ({
+      savedRecords: [],
+      recentItems: [],
+      nextCursor: 0,
+      currentVersion: 0,
+      hasMore: false,
+    }),
+    // No saved memory yet; turning it off or deleting it succeeds.
+    "GET /api/memory": (route) =>
+      new URL(route.request().url()).searchParams.get("accountSummary") === "1"
+        ? { text: "", version: null, sourceId: null }
+        : { memories: [] },
+    "POST /api/memory": () => ({ ok: true }),
+    "DELETE /api/memory": () => ({ ok: true }),
+    // Push notifications aren't set up on the review server.
+    "GET /api/push": () => ({
+      ready: false,
+      publicKey: null,
+      preferenceRevision: 0,
+      quietHours: null,
+      devices: [],
+    }),
+    // Every account email at its default.
+    "GET /api/account/email-preferences": () => ({
+      preferences: Object.fromEntries(
+        ACCOUNT_EMAIL_EVENTS.map((event) => [event.key, event.defaultEnabled]),
+      ),
+    }),
+    "PATCH /api/account/email-preferences": (route) => ({
+      preferences: {
+        ...Object.fromEntries(
+          ACCOUNT_EMAIL_EVENTS.map((event) => [event.key, event.defaultEnabled]),
+        ),
+        ...(route.request().postDataJSON() as { preferences?: object } | null)?.preferences,
+      },
+    }),
+    // Voice can turn speech into text, as on a plan without spoken replies.
+    "GET /api/voice": () => ({
+      configured: true,
+      stt: true,
+      tts: false,
+      sts: false,
+      conversation: false,
+      voices: [],
+      defaultVoiceId: null,
+    }),
+    // A reply, streamed as the model's answer is.
+    "POST /api/chat": () => ({
+      fulfill: {
+        contentType: "text/event-stream",
+        body: 'data: {"choices":[{"delta":{"content":"Here is a short review reply."}}]}\n\ndata: [DONE]\n\n',
+      },
+    }),
+    // No shared links yet; sharing makes one.
+    "GET /api/chat-share": () => ({ links: [] }),
+    "POST /api/chat-share": () => ({
+      id: "review-share",
+      path: `/share/${"a".repeat(64)}`,
+    }),
+    // The cloud browser asks before visiting any site.
+    "GET /api/work/browser": () => ({
+      rules: { sites: [] },
+      readiness: {
+        available: true,
+        origins: [],
+        siteRulesEnforced: true,
+        publicWeb: true,
+        chatAvailable: true,
+      },
+    }),
+    // An export starts and waits in line, as a new one does.
+    "GET /api/account/export": () => ({ job: exportJob }),
+    "POST /api/account/export": () => {
+      exportJob = {
+        id: "3c1f6a52-8f3e-4c2b-9d7e-2a4b5c6d7e8f",
+        status: "queued",
+        requestedAt: now(),
+        completedAt: null,
+        expiresAt: null,
+        sizeBytes: null,
+        failureCode: null,
+        downloadable: false,
+        cleanupPending: false,
+      };
+      return { fulfill: { status: 202, json: { job: exportJob } } };
+    },
+  };
+  await page.route(
+    (url) => url.pathname.startsWith("/api/"),
+    async (route) => {
+      const url = new URL(route.request().url());
+      const answer = addresses[`${route.request().method()} ${url.pathname}`];
+      // The shared fixture lists exports only for a request with no query.
+      if (!answer || (url.pathname === "/api/account/export" && url.search))
+        return route.fallback();
+      const value = await answer(route);
+      // An answer that needs more than JSON, like a stream or a status,
+      // gives the whole response under "fulfill".
+      return value && typeof value === "object" && "fulfill" in value
+        ? route.fulfill((value as { fulfill: Parameters<Route["fulfill"]>[0] }).fulfill)
+        : route.fulfill({ json: value });
+    },
+  );
+}
