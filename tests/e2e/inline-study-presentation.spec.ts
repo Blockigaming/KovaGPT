@@ -211,8 +211,12 @@ for (const theme of ["light", "dark"] as const) {
         for (const reducedMotion of ["reduce", "no-preference"] as const) {
           await page.emulateMedia({ forcedColors, reducedMotion });
           for (const scale of [1, 1.25, 1.5, 2]) {
-            const geometry = await card.evaluate((el, zoom) => {
+            const geometry = await card.evaluate(async (el, zoom) => {
               el.style.zoom = String(zoom);
+              // Measure painted geometry after Gecko commits zoom and media changes.
+              await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+              );
               const title = el.querySelector("h3")!.getBoundingClientRect();
               const question = el.querySelector("legend")!.getBoundingClientRect();
               return {

@@ -2147,7 +2147,8 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.prose-chat [data-study-choice] {
+/* Keep the first line aligned even under the coarse-pointer label rule. */
+.prose-chat [data-interactive-type] label[data-study-choice] {
   align-items: flex-start;
   line-height: 1.5rem;
   padding-block: 0.5rem;
@@ -2158,7 +2159,7 @@ body {
   margin: 0.25rem 0 0;
 }
 @media (min-width: 640px) {
-  .prose-chat [data-study-choice] {
+  .prose-chat [data-interactive-type] label[data-study-choice] {
     padding-block: 0.25rem;
   }
 }

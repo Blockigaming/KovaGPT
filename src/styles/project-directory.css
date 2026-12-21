@@ -1,3 +1,8 @@
+/* Keep the heading column independent of the description's intrinsic font width. */
+.kova-project-directory .kova-page-identity > div:has(> #projects-title) {
+  flex: 1 1 0%;
+}
+
 .kova-project-directory:has(> .kova-projects-empty) {
   display: flex;
   flex: 1 0 auto;
