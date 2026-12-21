@@ -1988,6 +1988,7 @@ async function pageState(page: Page, key: string): Promise<PageState> {
           "aria-current",
           "aria-valuenow",
           "aria-valuetext",
+          "aria-label",
           "data-state",
           "open",
         ]
@@ -2020,6 +2021,7 @@ async function pageState(page: Page, key: string): Promise<PageState> {
             ? String((field as HTMLInputElement).checked)
             : `${field.value}@${field.selectionStart ?? ""}-${field.selectionEnd ?? ""}`,
         )
+        .concat(`selected ${document.getSelection()?.toString().length ?? 0}`)
         .join("\n"),
       // Where the page and each scrolling list sit, so a button that scrolls,
       // like Next in a row of templates, counts.
@@ -2113,11 +2115,20 @@ async function perform(page: Page, control: ControlInfo) {
       if (next !== undefined) await target.selectOption(next, { timeout: 5_000 });
       return;
     }
-    case "range":
+    case "range": {
+      // A slider already at its top moves down instead.
+      const atTop = await target.evaluate((node) => {
+        const now = Number(node.getAttribute("aria-valuenow") ?? (node as HTMLInputElement).value);
+        const top = Number(
+          node.getAttribute("aria-valuemax") ?? ((node as HTMLInputElement).max || "100"),
+        );
+        return Number.isFinite(now) && Number.isFinite(top) && now >= top;
+      });
       await target.focus();
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press(atTop ? "ArrowLeft" : "ArrowRight");
+      await page.keyboard.press(atTop ? "ArrowLeft" : "ArrowRight");
       return;
+    }
     case "file":
       return;
     default:
@@ -2224,7 +2235,19 @@ async function exerciseControl(
         ? { result: "list", problem: `picking another choice left it on "${current}"` }
         : { result: `changes to "${chosen}"` };
     }
-    await perform(page, control);
+    try {
+      await perform(page, control);
+    } catch (error) {
+      // A message that closes itself can sit over a control for a few
+      // seconds; a person waits for it, and so does the check, once.
+      if (!/sonner|toast/i.test(String(error))) throw error;
+      await page
+        .locator("[data-sonner-toast]")
+        .first()
+        .waitFor({ state: "detached", timeout: 15_000 })
+        .catch(() => undefined);
+      await perform(page, control);
+    }
     // The listener stays on until the page is quiet, since what a control
     // asks for often starts after the click itself.
     await waitForQuiet(page);
@@ -2270,6 +2293,19 @@ async function exerciseControl(
       return { result: "links to the page already shown" };
   }
   if (!changes.length && control.chosen) return { result: "already chosen" };
+  if (
+    !changes.length &&
+    /^select\b/i.test(control.name) &&
+    (await page.evaluate(() => {
+      const field = document.activeElement;
+      return field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
+        ? field.value.length > 0 &&
+            field.selectionStart === 0 &&
+            field.selectionEnd === field.value.length
+        : (document.getSelection()?.toString().length ?? 0) > 0;
+    }))
+  )
+    return { result: "selects the text" };
   if (!changes.length && unfilledForm)
     return { result: "the browser asks for the form's required fields" };
   if (!changes.length && /\breset\b|\bdefaults?\b|\buse theme color\b/i.test(control.name))
@@ -2434,6 +2470,8 @@ for (const surface of INTERACTION_SURFACES) {
       const finale: string[][] = [];
       const known = new Set<string>();
       const done = new Set<string>();
+      // The controls already found in each menu or dialog, by its name.
+      const overlaysSeen = new Map<string, Set<string>>();
       const enqueue = (steps: string[], items: ControlInfo[], first: boolean) => {
         const fresh = items.filter((item) => !known.has(item.key));
         for (const item of fresh) known.add(item.key);
@@ -2510,7 +2548,20 @@ for (const surface of INTERACTION_SURFACES) {
         }
         const control = await findControl(page, key, skipShell);
         if (!control) {
-          findings.push({ check: "coverage", detail: `${label} was gone when its turn came` });
+          // Say what was there instead, so the cause can be found.
+          const there = await listControls(page, scope, skipShell);
+          const now = await pageState(page, "");
+          findings.push({
+            check: "coverage",
+            detail: `${label} was gone when its turn came: ${there.length} controls in its place${
+              there.length
+                ? `, like ${there
+                    .slice(0, 3)
+                    .map((item) => `"${item.name}"`)
+                    .join(", ")}`
+                : ""
+            }, at ${now.url}${now.overlays.length ? ` with ${now.overlays.join(", ")}` : ""}`,
+          });
           continue;
         }
         const errorsBefore = problems.length;
@@ -2557,7 +2608,21 @@ for (const surface of INTERACTION_SURFACES) {
             (await onThisPage()) &&
             (await markScope(page, outcome.opened, key))
           )
-            enqueue(chain, await listControls(page, key, skipShell), true);
+            enqueue(
+              chain,
+              (await listControls(page, key, skipShell)).filter((item) => {
+                // The same menu or dialog reached another way, like Settings
+                // from both Profile and Settings in the account menu, is
+                // only gone through once.
+                const seen = overlaysSeen.get(outcome.opened!) ?? new Set<string>();
+                overlaysSeen.set(outcome.opened!, seen);
+                const id = `${item.role}|${item.name}`;
+                if (seen.has(id)) return false;
+                seen.add(id);
+                return true;
+              }),
+              true,
+            );
           if (control.kind !== "text") await appear();
         }
       }
