@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser-evidence:
-    if: github.head_ref == 'public-pages-batch-2-026-050'
+    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'fix/chat-images-support-focus'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:

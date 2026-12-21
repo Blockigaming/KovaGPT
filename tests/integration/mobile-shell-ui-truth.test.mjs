@@ -72,7 +72,7 @@ test("narrow-phone constraints are scoped to real modal surfaces", async () => {
     read("src/components/ui/dialog.tsx"),
     read("src/components/ui/alert-dialog.tsx"),
     read("src/components/ui/sheet.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/components/CommandPalette.tsx"),
   ]);
 

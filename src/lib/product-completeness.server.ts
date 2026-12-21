@@ -106,13 +106,12 @@ export const EMPTY_STATES: Record<EmptyStateRoute, GuidedEmptyState> = {
     title: "Your Library is empty",
     description: "Upload files, save answers, or generate images to collect reusable assets.",
     primaryAction: { label: "Upload file", action: "upload-file" },
-    secondaryAction: { label: "Generate image", href: "/images" },
   },
   images: {
     route: "images",
     title: "No images yet",
     description: "Generate an image and save it to your Library.",
-    primaryAction: { label: "Generate image", href: "/images" },
+    primaryAction: { label: "Open chat", href: "/" },
   },
   apps: {
     route: "apps",
@@ -229,7 +228,6 @@ export const COMMANDS: CommandDefinition[] = [
   { id: "global_search", label: "Search KovaGPT", action: "open-global-search" },
   { id: "new_project", label: "New project", href: "/projects" },
   { id: "open_library", label: "Open Library", href: "/library" },
-  { id: "generate_image", label: "Generate image", href: "/images" },
   { id: "temporary_chat", label: "Temporary Chat", action: "new-chat:temporary" },
   {
     id: "create_task",

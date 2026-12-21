@@ -7,7 +7,6 @@ import {
   Search,
   SquarePen,
   Settings,
-  Image as ImageIcon,
   FolderOpen,
   Calendar,
   X,
@@ -55,7 +54,6 @@ const fixedActions: PaletteAction[] = [
   },
   { label: "New project", href: "/projects", icon: FolderOpen },
   { label: "Open Library", href: "/library", icon: FolderOpen },
-  { label: "Generate image", href: "/images", icon: ImageIcon },
   {
     label: "Temporary Chat",
     action: "temporary-chat",
@@ -69,7 +67,7 @@ const fixedActions: PaletteAction[] = [
 
 // Routes that are internal or retired stay out of workspace search so results
 // never point at pages we no longer surface in navigation.
-const HIDDEN_PALETTE_ROUTES = new Set(["/apps", "/omega"]);
+const HIDDEN_PALETTE_ROUTES = new Set(["/apps", "/omega", "/images"]);
 
 const quickActions: PaletteAction[] = [
   ...fixedActions,

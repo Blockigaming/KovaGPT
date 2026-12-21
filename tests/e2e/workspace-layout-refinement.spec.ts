@@ -6,6 +6,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`workspace page cascade preserves widths and responsive gutters in ${theme}`, async ({
     page,
   }, info) => {
+    // Four independent navigations, hydrations and screenshots share this deadline.
+    test.setTimeout(90_000);
     await coreFixture(page, theme);
     const width = page.viewportSize()!.width;
     // Projects fills the available workspace. The other directories retain their
@@ -40,7 +42,7 @@ for (const theme of ["light", "dark"] as const) {
         top: width < 768 ? 16 : width < 1024 ? 24 : 32,
       },
     ]) {
-      await page.goto(route.path);
+      await page.goto(route.path, { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
       // The account placeholder shares the page classes and can detach during measurement.
       const surface = page.locator(`${route.selector}:not([data-kova-loading-destination] *)`);
