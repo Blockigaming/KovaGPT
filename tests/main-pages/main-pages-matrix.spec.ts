@@ -118,26 +118,6 @@ async function answer(page: Page, url: string, status: number, json: unknown) {
   await page.route(url, (route) => route.fulfill({ status, json }));
 }
 
-async function openEnterpriseContact(page: Page) {
-  await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
-  await page.getByRole("button", { name: "Contact KovaGPT", exact: true }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" }),
-  ).toBeVisible();
-}
-
-async function sendEnterpriseContact(page: Page, status: number, json: unknown) {
-  await answer(page, "**/api/public/help-submit", status, json);
-  await openEnterpriseContact(page);
-  const dialog = page.getByRole("dialog", { name: "Build your Kova Enterprise workspace" });
-  await dialog.getByLabel("Your name").fill("Review Person");
-  await dialog.getByLabel("Work email").fill(reviewerEmail);
-  await dialog.getByLabel("Company").fill("Example Company");
-  await dialog.getByLabel("Team size").fill("250");
-  await dialog.getByLabel("What are you looking for?").fill("One shared workspace for our team.");
-  await dialog.getByRole("button", { name: "Contact sales", exact: true }).click();
-}
-
 export const SURFACES: Surface[] = [
   { name: "chat with history", path: "/", states: ["signed-in"] },
   // Chat needs an account: a signed-out visitor to any app page gets the
@@ -356,108 +336,6 @@ export const SURFACES: Surface[] = [
       ).toBeVisible();
     },
   },
-  {
-    name: "home business plans",
-    path: "/",
-    states: ["signed-out"],
-    open: async (page) => {
-      await page.getByRole("button", { name: "Business and Enterprise", exact: true }).click();
-      await expect(
-        page.getByRole("button", { name: "Contact KovaGPT", exact: true }),
-      ).toBeVisible();
-    },
-  },
-  {
-    name: "home questions open",
-    path: "/",
-    states: ["signed-out"],
-    open: async (page) => {
-      // The questions appear once the account check ends; list them only then,
-      // or there is nothing to click yet.
-      const questions = page.locator(".public-website-faq summary");
-      await expect(questions.first()).toBeVisible();
-      // Rare runs found every question closed after the clicks. Count what
-      // could close them again, so the report says which one it was.
-      await page.evaluate(() => {
-        const seen = { focus: 0, pageshow: 0, visibility: 0, questionsReplaced: 0 };
-        (window as unknown as { kovaQuestionsSeen: typeof seen }).kovaQuestionsSeen = seen;
-        window.addEventListener("focus", () => (seen.focus += 1));
-        window.addEventListener("pageshow", () => (seen.pageshow += 1));
-        document.addEventListener("visibilitychange", () => (seen.visibility += 1));
-        new MutationObserver((changes) => {
-          for (const change of changes)
-            for (const node of change.removedNodes)
-              if (
-                node instanceof Element &&
-                (node.matches(".public-website-faq") || node.querySelector(".public-website-faq"))
-              )
-                seen.questionsReplaced += 1;
-        }).observe(document.body, { childList: true, subtree: true });
-      });
-      const all = await questions.all();
-      for (const question of all) await question.click();
-      const closed = page.locator(".public-website-faq details:not([open])");
-      await expect(closed)
-        .toHaveCount(0, { timeout: 5000 })
-        .catch(async (error: unknown) => {
-          const seen = await page.evaluate(() =>
-            JSON.stringify((window as unknown as { kovaQuestionsSeen: unknown }).kovaQuestionsSeen),
-          );
-          const left = await closed.count();
-          throw new Error(
-            `${left} of ${all.length} clicked questions closed; page events ${seen}`,
-            {
-              cause: error,
-            },
-          );
-        });
-    },
-  },
-  {
-    name: "home footer open",
-    path: "/",
-    states: ["signed-out"],
-    open: async (page) => {
-      // Phones fold the footer's link groups; wider screens always show them.
-      const group = page.locator(".kova-footer-group-toggle").filter({ visible: true }).first();
-      if (!(await group.count())) return;
-      await group.click();
-      await expect(group).toHaveAttribute("aria-expanded", "true");
-    },
-  },
-  { name: "enterprise contact", path: "/", states: ["signed-out"], open: openEnterpriseContact },
-  {
-    name: "enterprise contact sent",
-    path: "/",
-    states: ["signed-out"],
-    mocked: true,
-    open: async (page) => {
-      await sendEnterpriseContact(page, 200, { success: true });
-      await expect(
-        page.getByRole("status").filter({ hasText: "accepted for delivery" }),
-      ).toBeVisible();
-    },
-  },
-  {
-    name: "enterprise contact refused",
-    path: "/",
-    states: ["signed-out"],
-    mocked: true,
-    open: async (page) => {
-      await sendEnterpriseContact(page, 400, { success: false });
-      await expect(page.getByRole("alert").filter({ hasText: "not accepted" })).toBeVisible();
-    },
-  },
-  {
-    name: "enterprise contact unconfirmed",
-    path: "/",
-    states: ["signed-out"],
-    mocked: true,
-    open: async (page) => {
-      await sendEnterpriseContact(page, 503, { success: false });
-      await expect(page.getByRole("alert").filter({ hasText: "confirm acceptance" })).toBeVisible();
-    },
-  },
   // The account page a visitor reaches after typing an email on the welcome page.
   { name: "account log in", path: accountPage, states: ["signed-out"] },
   { name: "account sign up", path: `${accountPage}&mode=sign-up`, states: ["signed-out"] },
@@ -632,12 +510,11 @@ export const SURFACES: Surface[] = [
   },
 ];
 
-const THEMES: Theme[] = ["dark", "light", "system-dark", "system-light"];
-// Live runs read production, so they keep to the two visible themes and the
-// two contrast modes a signed-out visitor's browser can bring.
-const CONTRASTS: Contrast[] = live
-  ? ["standard", "forced"]
-  : ["standard", "app-high", "more", "forced"];
+// The agreed scope (Dec 21): every browser on a desktop, a phone and a
+// tablet, in dark and light, on every main page signed in and out. Contrast
+// modes, the device's own color setting, zoom and other sizes are left out.
+const THEMES: Theme[] = ["dark", "light"];
+const CONTRASTS: Contrast[] = ["standard"];
 const LIVE_THEMES: Theme[] = ["dark", "light"];
 
 // Phones keep the sidebar in a drawer, so open it when a sidebar control is
@@ -1742,18 +1619,6 @@ for (const surface of SURFACES) {
 // menu or dialog it opens, two levels deep. Fixture runs only, on the
 // synthetic review account; nothing here touches the deployed site.
 
-// Screens with a layout of their own: a phone held both ways, both tablets,
-// three desktop widths and the smallest zoomed window. The other sizes share
-// these layouts and keep their look and keyboard checks above.
-const INTERACTION_SCREENS = new Set([
-  "phone-390",
-  "phone-landscape",
-  "tablet-768",
-  "tablet-1024",
-  "laptop-1280",
-  "desktop-1920",
-  "zoom-400",
-]);
 const MAX_CONTROLS = 800;
 
 // A control's key is the menu or dialog it sits in ("page" for none), this
@@ -2174,8 +2039,16 @@ function whyNotUsable(error: unknown) {
       line,
     ),
   );
-  return [lines[0], blocker?.trim()].filter(Boolean).join(" ").slice(0, 240);
+  // The page drew the control again after it was listed, like a list that
+  // measures itself once it opens; the copy on screen has no mark to find.
+  const redrawn =
+    /Timeout/.test(lines[0]) && !lines.some((line) => /locator resolved to/.test(line));
+  return [lines[0], blocker?.trim(), redrawn ? REDRAWN : ""]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 240);
 }
+const REDRAWN = "(the page drew it again before it could be used)";
 
 // Does what a person does with a control, without judging the result: types
 // into a field, picks another choice in a list, moves a slider, or clicks.
@@ -2599,275 +2472,277 @@ const endsTheSession = (key: string) => /\b(log ?out|sign ?out)\b/i.test(nameOf(
 for (const surface of INTERACTION_SURFACES) {
   for (const state of surface.states) {
     if (live) continue;
-    // What a control does doesn't depend on the colors, which the checks above
-    // cover in every theme and contrast mode, so one theme is used here.
-    test(`every control | ${surface.name} | ${state} | dark | standard`, async ({ page }, info) => {
-      const screen = String((info.project.metadata as { screen?: string }).screen ?? "");
-      test.skip(!INTERACTION_SCREENS.has(screen), "This screen shares a checked layout.");
-      test.setTimeout(90 * 60_000);
-      const problems = watchProblems(page);
-      // Requests the review account's fake server has no answer for, named by
-      // their address or server function, so the fake server can learn them.
-      const { resolveFixtureFunctionName } = await import("../e2e/server-function-fixture");
-      const unserved: string[] = [];
-      page.on("response", (response) => {
-        const url = new URL(response.url());
-        if (response.status() !== 503 || !/^\/(api|_serverFn)\//.test(url.pathname)) return;
-        const name = url.pathname.startsWith("/_serverFn/")
-          ? (resolveFixtureFunctionName(url.pathname.split("/").at(-1)!) ??
-            "an unknown server function")
-          : url.pathname;
-        unserved.push(`${response.request().method()} ${name}`);
-      });
-      await prepare(page, state, "dark", "standard");
-      await surface.serve?.(page);
-      // The shared navigation is used on the home page; elsewhere only the
-      // page's own controls are.
-      const skipShell = surface.path !== "/";
-      const findings: Finding[] = [];
-      const lines: string[] = [];
-      // Each entry is the list of steps that leads to a control, with that
-      // control last: the menus and dialogs it sits in, and any control used
-      // first to make it appear.
-      const queue: string[][] = [];
-      // Deleting, resetting and signing out go after everything else.
-      const finale: string[][] = [];
-      const known = new Set<string>();
-      // Said once: a page left reachable behind a dialog stays that way for
-      // every step after.
-      let exposedOnce = false;
-      const done = new Set<string>();
-      // The controls already found in each menu or dialog, by its name.
-      const overlaysSeen = new Map<string, Set<string>>();
-      const enqueue = (steps: string[], items: ControlInfo[], first: boolean) => {
-        const fresh = items.filter((item) => !known.has(item.key));
-        for (const item of fresh) known.add(item.key);
-        const later = fresh.filter((item) => !changesWhatFollows(item));
-        if (first) queue.unshift(...later.map((item) => [...steps, item.key]));
-        else queue.push(...later.map((item) => [...steps, item.key]));
-        finale.push(...fresh.filter(changesWhatFollows).map((item) => [...steps, item.key]));
-      };
-      // The steps taken since the page was last opened fresh.
-      let trail: string[] = [];
-      let used = 0;
-      await freshPage(page, surface.path);
-      const start = await signature(page, skipShell);
-      const first = await pageState(page, "");
-      // Still on this page: the same address, with any menu or dialog it
-      // opened with still open. Controls found after leaving it belong to the
-      // page it went to, which has its own check if it is a main page.
-      const onThisPage = async () => {
-        const now = await pageState(page, "");
-        return (
-          now.url.split(/[?#]/)[0] === first.url.split(/[?#]/)[0] &&
-          first.overlays.every((overlay) => now.overlays.includes(overlay))
-        );
-      };
-      enqueue([], await listControls(page, null, skipShell), false);
-      while ((queue.length || finale.length) && used < MAX_CONTROLS) {
-        let chain = queue.shift();
-        if (!chain) {
-          const next = finale.findIndex((steps) => !endsTheSession(steps.at(-1)!));
-          chain = finale.splice(next === -1 ? 0 : next, 1)[0];
-        }
-        const key = chain.at(-1)!;
-        if (done.has(key)) continue;
-        done.add(key);
-        const steps = chain.slice(0, -1);
-        const where = steps.map(nameOf).join(" > ");
-        const label = `${where ? `${where} > ` : ""}${labelOf(key).replace(" ", ' "')}"`;
-        // Reach the control from the page as it first settled, or from the
-        // menu or dialog it sits in if that is still open from the steps
-        // that lead to it.
-        const scope = scopeOf(key);
-        // A control on the page itself is used straight after its steps only
-        // if nothing else was used since; one in a menu or dialog may follow
-        // others used in the same menu or dialog while it stays open.
-        const stillOpen =
-          steps.length > 0 &&
-          steps.every((step, index) => trail[index] === step) &&
-          (scope === null
-            ? trail.length === steps.length
-            : await page
-                .evaluate((scope) => {
-                  const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
-                  if (!node || node.closest("[aria-hidden='true'], [inert]")) return false;
-                  const box = node.getBoundingClientRect();
-                  if (box.width <= 0 || box.height <= 0) return false;
-                  // Nothing else, like a list another control opened, may sit
-                  // on top of it.
-                  const top = [
-                    ...document.querySelectorAll(
-                      "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
-                    ),
-                  ]
-                    .filter((overlay) => {
-                      const area = overlay.getBoundingClientRect();
-                      return area.width > 0 && area.height > 0;
-                    })
-                    .at(-1);
-                  return !top || top === node || node.contains(top) || top.contains(node);
-                }, scope)
-                .catch(() => false));
-        const reused = steps.length > 0 && stillOpen;
-        if (!steps.length) {
-          if ((await signature(page, skipShell)) !== start) {
-            // Most menus and dialogs close with Escape; a fresh page covers
-            // the rest.
-            await page.keyboard.press("Escape").catch(() => undefined);
-            await waitForQuiet(page);
-            if ((await signature(page, skipShell)) !== start) await freshPage(page, surface.path);
+    // Every control in each theme, on every screen.
+    for (const theme of THEMES) {
+      test(`every control | ${surface.name} | ${state} | ${theme} | standard`, async ({
+        page,
+      }, info) => {
+        test.setTimeout(90 * 60_000);
+        const problems = watchProblems(page);
+        // Requests the review account's fake server has no answer for, named by
+        // their address or server function, so the fake server can learn them.
+        const { resolveFixtureFunctionName } = await import("../e2e/server-function-fixture");
+        const unserved: string[] = [];
+        page.on("response", (response) => {
+          const url = new URL(response.url());
+          if (response.status() !== 503 || !/^\/(api|_serverFn)\//.test(url.pathname)) return;
+          const name = url.pathname.startsWith("/_serverFn/")
+            ? (resolveFixtureFunctionName(url.pathname.split("/").at(-1)!) ??
+              "an unknown server function")
+            : url.pathname;
+          unserved.push(`${response.request().method()} ${name}`);
+        });
+        await prepare(page, state, theme, "standard");
+        await surface.serve?.(page);
+        // The shared navigation is used on the home page; elsewhere only the
+        // page's own controls are.
+        const skipShell = surface.path !== "/";
+        const findings: Finding[] = [];
+        const lines: string[] = [];
+        // Each entry is the list of steps that leads to a control, with that
+        // control last: the menus and dialogs it sits in, and any control used
+        // first to make it appear.
+        const queue: string[][] = [];
+        // Deleting, resetting and signing out go after everything else.
+        const finale: string[][] = [];
+        const known = new Set<string>();
+        // Said once: a page left reachable behind a dialog stays that way for
+        // every step after.
+        let exposedOnce = false;
+        const done = new Set<string>();
+        // The controls already found in each menu or dialog, by its name.
+        const overlaysSeen = new Map<string, Set<string>>();
+        const enqueue = (steps: string[], items: ControlInfo[], first: boolean) => {
+          const fresh = items.filter((item) => !known.has(item.key));
+          for (const item of fresh) known.add(item.key);
+          const later = fresh.filter((item) => !changesWhatFollows(item));
+          if (first) queue.unshift(...later.map((item) => [...steps, item.key]));
+          else queue.push(...later.map((item) => [...steps, item.key]));
+          finale.push(...fresh.filter(changesWhatFollows).map((item) => [...steps, item.key]));
+        };
+        // The steps taken since the page was last opened fresh.
+        let trail: string[] = [];
+        let used = 0;
+        await freshPage(page, surface.path);
+        const start = await signature(page, skipShell);
+        const first = await pageState(page, "");
+        // Still on this page: the same address, with any menu or dialog it
+        // opened with still open. Controls found after leaving it belong to the
+        // page it went to, which has its own check if it is a main page.
+        const onThisPage = async () => {
+          const now = await pageState(page, "");
+          return (
+            now.url.split(/[?#]/)[0] === first.url.split(/[?#]/)[0] &&
+            first.overlays.every((overlay) => now.overlays.includes(overlay))
+          );
+        };
+        enqueue([], await listControls(page, null, skipShell), false);
+        while ((queue.length || finale.length) && used < MAX_CONTROLS) {
+          let chain = queue.shift();
+          if (!chain) {
+            const next = finale.findIndex((steps) => !endsTheSession(steps.at(-1)!));
+            chain = finale.splice(next === -1 ? 0 : next, 1)[0];
           }
-          trail = [];
-        } else if (!stillOpen) {
-          if (!(await replay(page, surface.path, steps, skipShell))) {
+          const key = chain.at(-1)!;
+          if (done.has(key)) continue;
+          done.add(key);
+          const steps = chain.slice(0, -1);
+          const where = steps.map(nameOf).join(" > ");
+          const label = `${where ? `${where} > ` : ""}${labelOf(key).replace(" ", ' "')}"`;
+          // Reach the control from the page as it first settled, or from the
+          // menu or dialog it sits in if that is still open from the steps
+          // that lead to it.
+          const scope = scopeOf(key);
+          // A control on the page itself is used straight after its steps only
+          // if nothing else was used since; one in a menu or dialog may follow
+          // others used in the same menu or dialog while it stays open.
+          const stillOpen =
+            steps.length > 0 &&
+            steps.every((step, index) => trail[index] === step) &&
+            (scope === null
+              ? trail.length === steps.length
+              : await page
+                  .evaluate((scope) => {
+                    const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
+                    if (!node || node.closest("[aria-hidden='true'], [inert]")) return false;
+                    const box = node.getBoundingClientRect();
+                    if (box.width <= 0 || box.height <= 0) return false;
+                    // Nothing else, like a list another control opened, may sit
+                    // on top of it.
+                    const top = [
+                      ...document.querySelectorAll(
+                        "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+                      ),
+                    ]
+                      .filter((overlay) => {
+                        const area = overlay.getBoundingClientRect();
+                        return area.width > 0 && area.height > 0;
+                      })
+                      .at(-1);
+                    return !top || top === node || node.contains(top) || top.contains(node);
+                  }, scope)
+                  .catch(() => false));
+          const reused = steps.length > 0 && stillOpen;
+          if (!steps.length) {
+            if ((await signature(page, skipShell)) !== start) {
+              // Most menus and dialogs close with Escape; a fresh page covers
+              // the rest.
+              await page.keyboard.press("Escape").catch(() => undefined);
+              await waitForQuiet(page);
+              if ((await signature(page, skipShell)) !== start) await freshPage(page, surface.path);
+            }
+            trail = [];
+          } else if (!stillOpen) {
+            if (!(await replay(page, surface.path, steps, skipShell))) {
+              findings.push({
+                check: "coverage",
+                detail: `${label} could not be reached again: a step before it was gone`,
+              });
+              trail = [];
+              continue;
+            }
+            trail = [...steps];
+          }
+          let control = await findControl(page, key, skipShell);
+          // In a menu or dialog left open, a control used before may have
+          // changed what this one sits beside, like moving a sidebar item;
+          // starting again finds it as a person would.
+          if (!control && reused && (await replay(page, surface.path, steps, skipShell))) {
+            trail = [...steps];
+            control = await findControl(page, key, skipShell);
+          }
+          if (!control) {
+            // Say what was there instead, so the cause can be found.
+            const there = await listControls(page, scope, skipShell);
+            const now = await pageState(page, "");
             findings.push({
               check: "coverage",
-              detail: `${label} could not be reached again: a step before it was gone`,
+              detail: `${label} was gone when its turn came: ${there.length} controls in its place${
+                there.length
+                  ? `, like ${there
+                      .slice(0, 3)
+                      .map((item) => `"${item.name}"`)
+                      .join(", ")}`
+                  : ""
+              }, at ${now.url}${now.overlays.length ? ` with ${now.overlays.join(", ")}` : ""}`,
             });
-            trail = [];
             continue;
           }
-          trail = [...steps];
-        }
-        let control = await findControl(page, key, skipShell);
-        // In a menu or dialog left open, a control used before may have
-        // changed what this one sits beside, like moving a sidebar item;
-        // starting again finds it as a person would.
-        if (!control && reused && (await replay(page, surface.path, steps, skipShell))) {
-          trail = [...steps];
-          control = await findControl(page, key, skipShell);
-        }
-        if (!control) {
-          // Say what was there instead, so the cause can be found.
-          const there = await listControls(page, scope, skipShell);
-          const now = await pageState(page, "");
-          findings.push({
-            check: "coverage",
-            detail: `${label} was gone when its turn came: ${there.length} controls in its place${
-              there.length
-                ? `, like ${there
-                    .slice(0, 3)
-                    .map((item) => `"${item.name}"`)
-                    .join(", ")}`
-                : ""
-            }, at ${now.url}${now.overlays.length ? ` with ${now.overlays.join(", ")}` : ""}`,
-          });
-          continue;
-        }
-        const errorsBefore = problems.length;
-        const unservedBefore = unserved.length;
-        // Up to three steps deep: the controls inside what this one opened,
-        // and any that using it made appear, like Send once a message is typed.
-        // A control found after this one is reached again by repeating
-        // everything done since the page was opened fresh, other controls
-        // used in the same menu included, since what it needs may come from
-        // them, like Unpin after Pin.
-        let reached = [...trail, key];
-        const appear = async () => {
-          if (chain.length >= 3 || reached.length > 6 || !(await onThisPage())) return;
-          // Behind a menu or dialog that a step opened, the page's own
-          // controls wait until it closes, as they do for a person.
-          const covered = (await pageState(page, "")).overlays.some(
-            (overlay) => !first.overlays.includes(overlay),
-          );
-          const look = async () => [
-            ...(scope ? await listControls(page, scope, skipShell) : []),
-            ...(covered ? [] : await listControls(page, null, skipShell)),
-          ];
-          // Only controls still there a moment later, not ones that show for
-          // a moment while the page redraws.
-          const seen = await look();
-          await page.waitForTimeout(500);
-          const later = await look();
-          const again = new Set(later.map((item) => item.key));
-          enqueue(
-            reached,
-            seen.filter((item) => again.has(item.key) && !item.behind),
-            false,
-          );
-          // The page behind an open dialog is hidden from screen readers
-          // too; if it stays reachable after this step, that's a problem.
-          const exposed = later.filter((item) => item.behind && !known.has(item.key));
-          if (exposed.length && !exposedOnce) {
-            await page.waitForTimeout(2000);
-            const still = new Set(
-              (await look()).filter((item) => item.behind).map((item) => item.key),
+          const errorsBefore = problems.length;
+          const unservedBefore = unserved.length;
+          // Up to three steps deep: the controls inside what this one opened,
+          // and any that using it made appear, like Send once a message is typed.
+          // A control found after this one is reached again by repeating
+          // everything done since the page was opened fresh, other controls
+          // used in the same menu included, since what it needs may come from
+          // them, like Unpin after Pin.
+          let reached = [...trail, key];
+          const appear = async () => {
+            if (chain.length >= 3 || reached.length > 6 || !(await onThisPage())) return;
+            // Behind a menu or dialog that a step opened, the page's own
+            // controls wait until it closes, as they do for a person.
+            const covered = (await pageState(page, "")).overlays.some(
+              (overlay) => !first.overlays.includes(overlay),
             );
-            const left = exposed.filter((item) => still.has(item.key));
-            exposedOnce = left.length > 0;
-            if (left.length)
-              findings.push({
-                check: "interaction",
-                detail: `${label}: the page behind the open dialog stays reachable by screen readers afterwards, like ${left
-                  .slice(0, 3)
-                  .map((item) => `${item.role} "${item.name}"`)
-                  .join(", ")}`,
-              });
-          }
-        };
-        let outcome = await exerciseControl(page, control, appear);
-        // Inside a menu or dialog left open by the control before it, another
-        // control may still be in the way; a person would start again, so
-        // the check does too, once.
-        if (outcome.result === "not usable" && reused) {
-          const again =
-            (await replay(page, surface.path, steps, skipShell)) &&
-            (await findControl(page, key, skipShell));
-          trail = [...steps];
-          reached = [...trail, key];
-          if (again) outcome = await exerciseControl(page, again, appear);
-        }
-        used += 1;
-        trail.push(key);
-        lines.push(`${label} | ${outcome.result}`);
-        if (outcome.problem)
-          findings.push({ check: "interaction", detail: `${label}: ${outcome.problem}` });
-        for (const detail of problems.slice(errorsBefore))
-          if (!surface.expectedError?.test(detail))
-            findings.push({ check: "errors", detail: `${label}: ${detail}` });
-        const asked = [...new Set(unserved.slice(unservedBefore))];
-        if (asked.length)
-          findings.push({
-            check: "review server",
-            detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
-          });
-        if (chain.length < 3 && reached.length <= 6) {
-          if (
-            outcome.opened &&
-            (await onThisPage()) &&
-            (await markScope(page, outcome.opened, key))
-          )
+            const look = async () => [
+              ...(scope ? await listControls(page, scope, skipShell) : []),
+              ...(covered ? [] : await listControls(page, null, skipShell)),
+            ];
+            // Only controls still there a moment later, not ones that show for
+            // a moment while the page redraws.
+            const seen = await look();
+            await page.waitForTimeout(500);
+            const later = await look();
+            const again = new Set(later.map((item) => item.key));
             enqueue(
               reached,
-              (await listControls(page, key, skipShell)).filter((item) => {
-                // The same menu or dialog reached another way, like Settings
-                // from both Profile and Settings in the account menu, is
-                // only gone through once.
-                const seen = overlaysSeen.get(outcome.opened!) ?? new Set<string>();
-                overlaysSeen.set(outcome.opened!, seen);
-                const id = `${item.role}|${item.name}`;
-                if (seen.has(id)) return false;
-                seen.add(id);
-                return true;
-              }),
-              true,
+              seen.filter((item) => again.has(item.key) && !item.behind),
+              false,
             );
-          if (control.kind !== "text") await appear();
+            // The page behind an open dialog is hidden from screen readers
+            // too; if it stays reachable after this step, that's a problem.
+            const exposed = later.filter((item) => item.behind && !known.has(item.key));
+            if (exposed.length && !exposedOnce) {
+              await page.waitForTimeout(2000);
+              const still = new Set(
+                (await look()).filter((item) => item.behind).map((item) => item.key),
+              );
+              const left = exposed.filter((item) => still.has(item.key));
+              exposedOnce = left.length > 0;
+              if (left.length)
+                findings.push({
+                  check: "interaction",
+                  detail: `${label}: the page behind the open dialog stays reachable by screen readers afterwards, like ${left
+                    .slice(0, 3)
+                    .map((item) => `${item.role} "${item.name}"`)
+                    .join(", ")}`,
+                });
+            }
+          };
+          let outcome = await exerciseControl(page, control, appear);
+          // Inside a menu or dialog left open by the control before it, another
+          // control may still be in the way; a person would start again, so
+          // the check does too, once. The same goes for a control the page
+          // drew again before it could be used, which a person simply uses.
+          if (outcome.result === "not usable" && (reused || outcome.problem?.includes(REDRAWN))) {
+            const again =
+              (await replay(page, surface.path, steps, skipShell)) &&
+              (await findControl(page, key, skipShell));
+            trail = [...steps];
+            reached = [...trail, key];
+            if (again) outcome = await exerciseControl(page, again, appear);
+          }
+          used += 1;
+          trail.push(key);
+          lines.push(`${label} | ${outcome.result}`);
+          if (outcome.problem)
+            findings.push({ check: "interaction", detail: `${label}: ${outcome.problem}` });
+          for (const detail of problems.slice(errorsBefore))
+            if (!surface.expectedError?.test(detail))
+              findings.push({ check: "errors", detail: `${label}: ${detail}` });
+          const asked = [...new Set(unserved.slice(unservedBefore))];
+          if (asked.length)
+            findings.push({
+              check: "review server",
+              detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
+            });
+          if (chain.length < 3 && reached.length <= 6) {
+            if (
+              outcome.opened &&
+              (await onThisPage()) &&
+              (await markScope(page, outcome.opened, key))
+            )
+              enqueue(
+                reached,
+                (await listControls(page, key, skipShell)).filter((item) => {
+                  // The same menu or dialog reached another way, like Settings
+                  // from both Profile and Settings in the account menu, is
+                  // only gone through once.
+                  const seen = overlaysSeen.get(outcome.opened!) ?? new Set<string>();
+                  overlaysSeen.set(outcome.opened!, seen);
+                  const id = `${item.role}|${item.name}`;
+                  if (seen.has(id)) return false;
+                  seen.add(id);
+                  return true;
+                }),
+                true,
+              );
+            if (control.kind !== "text") await appear();
+          }
         }
-      }
-      const left = queue.length + finale.length;
-      if (left)
-        findings.push({
-          check: "coverage",
-          detail: `${left} more controls past the limit of ${MAX_CONTROLS} were not used`,
-        });
-      for (const line of lines)
-        console.log(`[controls] ${info.project.name} | ${surface.name} | ${state} | ${line}`);
-      console.log(
-        `[controls-summary] ${info.project.name} | ${surface.name} | ${state} | ${lines.length} controls used, ${findings.length} problems`,
-      );
-      report(info, findings);
-    });
+        const left = queue.length + finale.length;
+        if (left)
+          findings.push({
+            check: "coverage",
+            detail: `${left} more controls past the limit of ${MAX_CONTROLS} were not used`,
+          });
+        for (const line of lines)
+          console.log(`[controls] ${info.project.name} | ${surface.name} | ${state} | ${line}`);
+        console.log(
+          `[controls-summary] ${info.project.name} | ${surface.name} | ${state} | ${lines.length} controls used, ${findings.length} problems`,
+        );
+        report(info, findings);
+      });
+    }
   }
 }

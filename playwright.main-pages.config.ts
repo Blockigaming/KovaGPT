@@ -1,10 +1,14 @@
 import { defineConfig, type PlaywrightTestProject } from "@playwright/test";
 
-// Every main app page in every combination: engine x screen x zoom here, and
-// theme x contrast x signed-in state inside the spec. CI runs one engine and one
-// shard per job. KOVA_MAIN_PAGES_TARGET=live reads the deployed site signed out.
+// Every main app page in every combination: engine x device here, and
+// theme x signed-in state inside the spec. CI runs one browser, device and
+// theme per job. KOVA_MAIN_PAGES_TARGET=live reads the deployed site signed out.
+// Every browser a GitHub machine can drive: the three engines, plus Google
+// Chrome and Microsoft Edge as people install them (each the branded build
+// of the Chromium engine).
+const BROWSERS = ["chromium", "chrome", "msedge", "firefox", "webkit"] as const;
 const engine = process.env.KOVA_MAIN_PAGES_ENGINE;
-if (engine && !["chromium", "firefox", "webkit"].includes(engine))
+if (engine && !(BROWSERS as readonly string[]).includes(engine))
   throw new Error(`Unknown main pages engine: ${engine}`);
 const target = process.env.KOVA_MAIN_PAGES_TARGET ?? "fixture";
 if (!["fixture", "live"].includes(target)) throw new Error(`Unknown main pages target: ${target}`);
@@ -13,48 +17,31 @@ if (target === "live" && new URL(liveUrl).protocol !== "https:")
   throw new Error("KOVA_MAIN_PAGES_LIVE_URL must use HTTPS");
 
 type Screen = { name: string; width: number; height: number; touch: boolean; zoom?: number };
-// Real device sizes, from the smallest phone to an ultrawide monitor.
+// The three kinds of device agreed on (Dec 21): a desktop, a phone
+// and a tablet, each at a common real size.
 const screens: Screen[] = [
-  { name: "phone-320", width: 320, height: 568, touch: true },
-  { name: "phone-360", width: 360, height: 740, touch: true },
-  { name: "phone-390", width: 390, height: 844, touch: true },
-  { name: "phone-430", width: 430, height: 932, touch: true },
-  { name: "phone-landscape", width: 844, height: 390, touch: true },
-  { name: "tablet-768", width: 768, height: 1024, touch: true },
-  { name: "tablet-1024", width: 1024, height: 768, touch: true },
-  { name: "laptop-1280", width: 1280, height: 800, touch: false },
-  { name: "desktop-1440", width: 1440, height: 900, touch: false },
-  { name: "desktop-1920", width: 1920, height: 1080, touch: false },
-  { name: "wide-2560", width: 2560, height: 1440, touch: false },
-  { name: "short-desktop", width: 1440, height: 390, touch: false },
-  // Browser zoom on a 1280x800 window: the page gets fewer CSS pixels at a
-  // higher pixel ratio, exactly as Ctrl/Cmd + does.
-  ...[125, 150, 200, 300, 400].map((percent) => ({
-    name: `zoom-${percent}`,
-    width: Math.round((1280 * 100) / percent),
-    height: Math.round((800 * 100) / percent),
-    touch: false,
-    zoom: percent / 100,
-  })),
+  { name: "desktop", width: 1440, height: 900, touch: false },
+  { name: "mobile", width: 390, height: 844, touch: true },
+  { name: "tablet", width: 768, height: 1024, touch: true },
 ];
 
 // Test titles are "page | state | theme | contrast"; this matches the themes
 // whose system color scheme is dark.
 const DARK_THEME_TEST = /\| (?:dark|system-dark) \|/;
 
-const engines = (["chromium", "firefox", "webkit"] as const).filter(
-  (name) => !engine || name === engine,
-);
+const engines = BROWSERS.filter((name) => !engine || name === engine);
 
 export default defineConfig({
   testDir: "./tests/main-pages",
   timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  workers: process.env.CI ? 3 : undefined,
+  // Using every control mostly waits on the page, so those parts can run
+  // more at once on one machine; the workflow says how many.
+  workers: process.env.CI ? Number(process.env.KOVA_MAIN_PAGES_WORKERS ?? 3) : undefined,
   retries: 0,
   // A full fixture shard is long; the per-test deadline above stays strict.
-  globalTimeout: 5_400_000,
+  globalTimeout: 16_800_000,
   outputDir: `test-results/main-pages/${target}-${engine ?? "all"}/results`,
   reporter: [
     ["list"],
@@ -78,10 +65,10 @@ export default defineConfig({
     target === "live"
       ? undefined
       : {
-          // The preview stops itself after this long, so it matches the 180-minute
+          // The preview stops itself after this long, so it matches the 300-minute
           // fixture job; a shorter one left the last tests of a slow shard
           // without a server.
-          command: "node scripts/azure/local-preview.mjs --duration-ms=10800000",
+          command: "node scripts/azure/local-preview.mjs --duration-ms=18000000",
           url: "http://127.0.0.1:4189/api/health",
           timeout: 20_000,
           reuseExistingServer: false,
@@ -100,7 +87,12 @@ export default defineConfig({
                 ? { grep: DARK_THEME_TEST }
                 : { grepInvert: DARK_THEME_TEST }),
             use: {
-              browserName,
+              // Chrome and Edge are the Chromium engine in their branded builds.
+              browserName:
+                browserName === "chrome" || browserName === "msedge" ? "chromium" : browserName,
+              ...(browserName === "chrome" || browserName === "msedge"
+                ? { channel: browserName }
+                : {}),
               viewport: { width: screen.width, height: screen.height },
               // Playwright's own options have no screen size, so it goes to the
               // browser context directly; window.screen then matches the device.

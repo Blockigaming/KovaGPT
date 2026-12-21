@@ -43,9 +43,6 @@ jobs:
       && (github.event_name == 'pull_request' || inputs.target != 'live')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      shards: ${{ steps.shards.outputs.list }}
-      total: ${{ steps.shards.outputs.total }}
     env:
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
@@ -62,19 +59,6 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Pick how many shards the page checks need
-        id: shards
-        env:
-          GREP: ${{ inputs.grep }}
-        run: |
-          set -euo pipefail
-          # A narrowed run is still thousands of checks a browser, so twelve
-          # machines share it; every combination (no focus) spreads over twenty.
-          focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
-          if [[ -n "${GREP:-$focus}" ]]; then total=12; else total=20; fi
-          echo "total=$total" >> "$GITHUB_OUTPUT"
-          echo "list=$(seq -s, 1 "$total" | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
-          echo "Shards per browser: $total"
       - name: Check formatting of the audit files
         run: npx --no-install prettier --check playwright.main-pages.config.ts tests/main-pages .github/workflows/main-pages-audit.yml
       - name: Build the actual Node application
@@ -91,26 +75,31 @@ jobs:
           retention-days: 2
 
   fixture:
-    name: Main pages (${{ matrix.browser }} ${{ matrix.shard }}/${{ needs.build.outputs.total }})
+    name: Main pages (${{ matrix.browser }} ${{ matrix.device }} ${{ matrix.theme }})
     needs: build
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # A full WebKit shard of signed-in and signed-out pages ran past 45 minutes,
-    # and using every control on each page, one fresh page at a time, takes
-    # longer still.
-    timeout-minutes: 180
+    # One machine for each of the 30 setups: a browser on a desktop, a phone
+    # or a tablet, in dark or light. Chrome and Edge are the branded builds
+    # people install; Chromium, Firefox and WebKit (Safari's engine) are the
+    # engines themselves. Using every control on each page,
+    # one fresh page at a time, takes most of its time.
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
-        shard: ${{ fromJSON(needs.build.outputs.shards) }}
+        browser: [chromium, chrome, msedge, firefox, webkit]
+        device: [desktop, mobile, tablet]
+        theme: [dark, light]
     env:
       HOME: /root
       CI: "true"
       KOVA_MAIN_PAGES_TARGET: fixture
       KOVA_MAIN_PAGES_ENGINE: ${{ matrix.browser }}
-      KOVA_MAIN_PAGES_SHARD: ${{ matrix.shard }}
+      KOVA_MAIN_PAGES_SHARD: ${{ matrix.device }}-${{ matrix.theme }}
+      # Using every control mostly waits on the page, so four run at once.
+      KOVA_MAIN_PAGES_WORKERS: "4"
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
     steps:
@@ -137,40 +126,47 @@ jobs:
           GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
-          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/${{ needs.build.outputs.total }}")
+          # Firefox drops an emulated color scheme on each page load, so its
+          # dark setup runs in a Firefox whose own system setting is dark.
+          project="${{ matrix.browser }}-${{ matrix.device }}"
+          if [[ "${{ matrix.browser }}" == firefox && "${{ matrix.theme }}" == dark ]]; then
+            project="$project-dark-system"
+          fi
+          theme="\| ${{ matrix.theme }} \|"
           # A pull request run can narrow itself with tests/main-pages/focus.txt
           # while fixes are in progress. Final verification keeps it empty.
           focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
           GREP="${GREP:-$focus}"
           echo "Focus: ${GREP:-every test}"
-          if [[ -n "${GREP:-}" ]]; then args+=(--grep="$GREP"); fi
+          if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="$theme"; fi
+          args=(--config=playwright.main-pages.config.ts --project="$project" --grep="$pattern")
           npx --no-install playwright test "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: main-pages-fixture-${{ matrix.browser }}-${{ matrix.shard }}
+          name: main-pages-fixture-${{ matrix.browser }}-${{ matrix.device }}-${{ matrix.theme }}
           path: test-results/main-pages/*.json
           if-no-files-found: warn
           retention-days: 7
 
   live:
-    name: Live signed out (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    name: Live signed out (${{ matrix.browser }} ${{ matrix.shard }}/2)
     if: >-
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
       && (github.event_name == 'pull_request' || inputs.target != 'fixture')
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Four shards of one worker each; three run at a time, so the live site
+    # Two shards of one worker each a browser; three run at a time, so the live site
     # still sees ordinary traffic while each shard ends well inside the limit.
     timeout-minutes: 75
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        browser: [chromium, firefox, webkit]
-        shard: [1, 2, 3, 4]
+        browser: [chromium, chrome, msedge, firefox, webkit]
+        shard: [1, 2]
     env:
       HOME: /root
       CI: "true"
@@ -198,7 +194,7 @@ jobs:
         run: |
           set -euo pipefail
           # Read-only page loads, one worker, so the live site sees ordinary traffic.
-          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/4" --workers=1)
+          args=(--config=playwright.main-pages.config.ts --shard="${{ matrix.shard }}/2" --workers=1)
           # A pull request run can narrow itself with tests/main-pages/focus.txt
           # while fixes are in progress. Final verification keeps it empty.
           focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"

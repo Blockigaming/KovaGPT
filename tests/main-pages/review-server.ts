@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { ACCOUNT_EMAIL_EVENTS } from "../../src/lib/account-email-preferences.mjs";
 import { TRUSTED_CONTACT_POLICY_VERSION } from "../../src/lib/trusted-contact-policy.mjs";
+import { owner } from "../e2e/actual-app-fixture";
 import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 
 // The review account's fake server, beyond what the shared fixture answers:
@@ -23,6 +24,10 @@ const silence = Buffer.concat(
 export async function answerAsReviewServer(page: Page) {
   const now = () => new Date().toISOString();
   let savedReply: string | null = null;
+  let family: {
+    group: { id: string; name: string; owner_id: string; created_at: string };
+    invites: Record<string, unknown>[];
+  } | null = null;
   // Server functions send their input in an encoded form; the few fields
   // answered back, like a branch's chat or a saved name, are read by name.
   const field = (route: Route, name: string) =>
@@ -66,8 +71,57 @@ export async function answerAsReviewServer(page: Page) {
     getTeamWorkspace: () => ({ teams: [], invitations: [] }),
     // GitHub isn't connected, so chats can't read from it.
     getGitHubChatReadAccess: () => ({ readable: false }),
-    // No family group yet.
-    getMyFamily: () => ({ group: null, role: null, members: [], invites: [] }),
+    // No family group until one is made; then the account owns it, and
+    // invitations come and go.
+    getMyFamily: () =>
+      family
+        ? {
+            group: family.group,
+            role: "owner",
+            members: [
+              {
+                id: "family-owner",
+                user_id: owner,
+                role: "owner",
+                created_at: family.group.created_at,
+              },
+            ],
+            invites: family.invites,
+          }
+        : { group: null, role: null, members: [], invites: [] },
+    createFamilyGroup: () => {
+      family = {
+        group: {
+          id: "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b",
+          name: "My Family",
+          owner_id: owner,
+          created_at: now(),
+        },
+        invites: [],
+      };
+      return { id: family.group.id };
+    },
+    createFamilyInvite: () => {
+      const token = "f".repeat(48);
+      family?.invites.unshift({
+        id: `family-invite-${(family?.invites.length ?? 0) + 1}`,
+        token,
+        invited_email: null,
+        accepted_at: null,
+        expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        created_at: now(),
+      });
+      return { token };
+    },
+    revokeFamilyInvite: () => {
+      family?.invites.shift();
+      return { ok: true };
+    },
+    removeFamilyMember: () => ({ ok: true }),
+    leaveFamily: () => {
+      family = null;
+      return { ok: true };
+    },
     // Branching a chat records where it branched from.
     createChatBranch: (route) => branch(route),
     activateChatBranch: (route) => branch(route),
@@ -93,6 +147,7 @@ export async function answerAsReviewServer(page: Page) {
   let exportJob: Record<string, unknown> | null = null;
   resets.set(page, () => {
     savedReply = null;
+    family = null;
     exportJob = null;
   });
   const addresses: Record<string, (route: Route) => unknown | Promise<unknown>> = {
