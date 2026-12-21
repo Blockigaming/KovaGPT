@@ -506,8 +506,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Keep all four release checks and allow the largest shard to finish and upload its report.
-    # Keep 60 minutes for the entire release shard after container setup.
+    # Reserve time for setup and report upload on all eight release shards.
     timeout-minutes: 105
     env:
       HOME: /root
@@ -542,7 +541,8 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
-        timeout-minutes: 60
+        # The widest desktop shard ran out at 845/860. Keep per-test deadlines unchanged.
+        timeout-minutes: 80
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

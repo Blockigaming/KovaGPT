@@ -224,12 +224,21 @@ for (const theme of ["light", "dark"] as const) {
   ] as const) {
     test(`${destination.path} keeps its public shell while its real route chunk is held (${theme})`, async ({
       page,
-    }, testInfo) => {
+    }) => {
       await fixture(page, theme, false);
       const runtimeErrors = captureRuntimeErrors(page);
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
-      if (destination.path === "/overview" && testInfo.project.name === "phone") {
+      // Inline and release suites use different project names for the same viewports.
+      if (
+        destination.path === "/overview" &&
+        (await page.evaluate(
+          () =>
+            matchMedia(
+              "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+            ).matches,
+        ))
+      ) {
         const header = page.getByRole("navigation", { name: "Public navigation" });
         await expect(header.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
         await expect(header.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
