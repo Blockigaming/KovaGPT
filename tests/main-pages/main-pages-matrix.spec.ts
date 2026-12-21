@@ -1755,6 +1755,7 @@ type PageState = {
   value: string;
   text: number;
   fields: string;
+  scroll: string;
   toasts: string;
 };
 type ControlUse = { result: string; problem?: string; opened?: string };
@@ -1823,6 +1824,9 @@ async function listControls(
             "a[href], button, [role=button], [role=menuitem], [role=option], summary",
           ) &&
           !(within === null && node.closest("[data-kova-scope]")) &&
+          // A message that closes itself after a few seconds; its close
+          // button is often gone before it can be reached.
+          !node.closest("[data-sonner-toast]") &&
           !(
             skipShell &&
             node.closest(
@@ -2017,6 +2021,13 @@ async function pageState(page: Page, key: string): Promise<PageState> {
             : `${field.value}@${field.selectionStart ?? ""}-${field.selectionEnd ?? ""}`,
         )
         .join("\n"),
+      // Where the page and each scrolling list sit, so a button that scrolls,
+      // like Next in a row of templates, counts.
+      scroll: [...document.querySelectorAll("*")]
+        .filter((node) => node.scrollLeft || node.scrollTop)
+        .map((node) => `${Math.round(node.scrollLeft)},${Math.round(node.scrollTop)}`)
+        .concat(`${Math.round(scrollX)},${Math.round(scrollY)}`)
+        .join(";"),
       toasts: [...document.querySelectorAll("[data-sonner-toast]")]
         .map((toast) => (toast.textContent ?? "").trim())
         .join(" | ")
@@ -2110,6 +2121,9 @@ async function perform(page: Page, control: ControlInfo) {
     case "file":
       return;
     default:
+      // Point at it first, as a person does, so a control that shows on
+      // hover, like Copy beside a message, can take the click.
+      await target.hover({ force: true, timeout: 5_000 }).catch(() => undefined);
       await target.click({ timeout: 5_000 });
   }
 }
@@ -2143,7 +2157,21 @@ async function exerciseControl(
   }
   if (control.kind === "file") return { result: "file field (opened through its button)" };
   if (control.kind === "readonly") return { result: "read-only text" };
+  // Brought into view first, so the scrolling that every click starts with
+  // isn't counted as what the control did.
+  await target.scrollIntoViewIfNeeded({ timeout: 3_000 }).catch(() => undefined);
   const before = await pageState(page, control.key);
+  // A form's send button with a required field left empty, where the
+  // browser itself asks for the field.
+  const unfilledForm = await target
+    .evaluate(
+      (node) =>
+        node instanceof HTMLButtonElement &&
+        node.type === "submit" &&
+        Boolean(node.form) &&
+        !node.form!.checkValidity(),
+    )
+    .catch(() => false);
   const extra: string[] = [];
   const chooser = page.waitForEvent("filechooser", { timeout: 1000 }).then(
     () => extra.push("opens a file chooser"),
@@ -2233,6 +2261,7 @@ async function exerciseControl(
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
   if (!changes.length && after.fields !== before.fields) changes.push("changes a field");
+  if (!changes.length && after.scroll !== before.scroll) changes.push("scrolls");
   if (!changes.length && requests) changes.push(`reloads its data (${requests} requests)`);
   if (!changes.length && control.kind === "link") {
     const here = new URL(page.url());
@@ -2241,6 +2270,10 @@ async function exerciseControl(
       return { result: "links to the page already shown" };
   }
   if (!changes.length && control.chosen) return { result: "already chosen" };
+  if (!changes.length && unfilledForm)
+    return { result: "the browser asks for the form's required fields" };
+  if (!changes.length && /\breset\b|\bdefaults?\b|\buse theme color\b/i.test(control.name))
+    return { result: "already at the default" };
   if (!changes.length)
     return { result: "nothing happened", problem: "using it changed nothing a person could see" };
   return { result: changes.join("; "), opened: opened[0] };
@@ -2331,15 +2364,26 @@ async function freshPage(page: Page, path: string) {
   await settle(page);
 }
 
+// Finds a control by its key, waiting up to three seconds for one that
+// appears a moment after the step before it, like a list of templates that
+// loads after its button is pressed.
+async function findControl(page: Page, key: string, skipShell: boolean) {
+  for (let tries = 0; ; tries += 1) {
+    const control = (await listControls(page, scopeOf(key), skipShell)).find(
+      (item) => item.key === key,
+    );
+    if (control || tries >= 12) return control;
+    await page.waitForTimeout(250);
+  }
+}
+
 // Opens the page fresh and repeats the steps that lead to a control: the
 // menus and dialogs it sits in, and anything used first to make it appear,
 // like typing that enables Send.
 async function replay(page: Page, path: string, steps: string[], skipShell: boolean) {
   await freshPage(page, path);
   for (const step of steps) {
-    const control = (await listControls(page, scopeOf(step), skipShell)).find(
-      (item) => item.key === step,
-    );
+    const control = await findControl(page, step, skipShell);
     if (!control) return false;
     const before = await pageState(page, step);
     try {
@@ -2464,8 +2508,7 @@ for (const surface of INTERACTION_SURFACES) {
           }
           trail = [...steps];
         }
-        const controls = await listControls(page, scope, skipShell);
-        const control = controls.find((item) => item.key === key);
+        const control = await findControl(page, key, skipShell);
         if (!control) {
           findings.push({ check: "coverage", detail: `${label} was gone when its turn came` });
           continue;
@@ -2475,11 +2518,16 @@ for (const surface of INTERACTION_SURFACES) {
         // and any that using it made appear, like Send once a message is typed.
         const appear = async () => {
           if (chain.length >= 3 || !(await onThisPage())) return;
+          // Behind a menu or dialog that a step opened, the page's own
+          // controls wait until it closes, as they do for a person.
+          const covered = (await pageState(page, "")).overlays.some(
+            (overlay) => !first.overlays.includes(overlay),
+          );
           enqueue(
             chain,
             [
               ...(scope ? await listControls(page, scope, skipShell) : []),
-              ...(await listControls(page, null, skipShell)),
+              ...(covered ? [] : await listControls(page, null, skipShell)),
             ],
             false,
           );
@@ -2491,7 +2539,7 @@ for (const surface of INTERACTION_SURFACES) {
         if (outcome.result === "not usable" && reused) {
           const again =
             (await replay(page, surface.path, steps, skipShell)) &&
-            (await listControls(page, scope, skipShell)).find((item) => item.key === key);
+            (await findControl(page, key, skipShell));
           trail = [...steps];
           if (again) outcome = await exerciseControl(page, again, appear);
         }

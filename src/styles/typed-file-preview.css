@@ -96,10 +96,6 @@
   min-width: 48px;
   font-variant-numeric: tabular-nums;
 }
-/* At 100% there is nothing to reset, but the zoom level stays easy to read. */
-.typed-file-preview .typed-file-zoom-reset:disabled {
-  opacity: 1;
-}
 .typed-file-desktop-actions {
   flex-wrap: wrap;
   margin-left: auto;

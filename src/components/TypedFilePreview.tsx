@@ -346,7 +346,6 @@ function TypedFilePreviewContents({
               type="button"
               className="typed-file-zoom-reset"
               aria-label="Reset zoom"
-              disabled={zoom === 100}
               onClick={() => setZoom(100)}
             >
               {zoom}%
