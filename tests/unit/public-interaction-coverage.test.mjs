@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { load } from "js-yaml";
 import {
   mainTargets,
+  modelArticles,
   requiredScenarios,
   transitions,
   groups,
@@ -138,6 +139,19 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
       kind: "link",
     })),
   );
+  for (const method of ["touch", "keyboard"])
+    actions.push({
+      key: "Back to top",
+      method,
+      kind: "link",
+      state: [],
+      value: null,
+      completed: true,
+      focus: true,
+      destination: "http://127.0.0.1:4189/terms#main-content",
+      mainTarget: "#main-content",
+      backToTop: true,
+    });
   actions.push({
     key: "Skip to content",
     method: "keyboard",
@@ -234,6 +248,13 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { pinch: [125, 150, 200, 300] },
     { pinch: [125, 150, 200, 300, 300] },
     { actions: actions.slice(1) },
+    { actions: actions.with(-2, { ...actions.at(-2), skipFocus: true }) },
+    { actions: actions.with(-3, { ...actions.at(-3), backToTop: false }) },
+    { actions: actions.with(-2, { ...actions.at(-2), backToTop: false }) },
+    { actions: actions.with(-2, { ...actions.at(-2), focus: false }) },
+    {
+      actions: actions.with(-3, { ...actions.at(-3), destination: "http://127.0.0.1:4189/terms" }),
+    },
     { actions: [...actions.slice(0, -1), { ...actions.at(-1), skipFocus: false }] },
     { actions: [...actions.slice(0, -1), { ...actions.at(-1), focus: false }] },
     {
@@ -287,6 +308,10 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
         scenarios: requiredScenarios(route, config, input).length,
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
         skipFocus: true,
+        ...(["/privacy", "/terms", "/refund"].includes(route)
+          ? { backToTop: [input, "keyboard"] }
+          : {}),
+        ...(route === "/modes" ? { articleExamples: 42 * methodsFor(config, input).length } : {}),
         pinchZooms: input === "touch" ? 5 : 0,
         actionIds: "a".repeat(64),
         handoffs: 0,
@@ -305,6 +330,12 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   verifyReceipt(good, sha, config);
   for (const patch of [
     { tests: 242 },
+    { cases: cases.map((c) => (c.route === "/privacy" ? { ...c, backToTop: ["keyboard"] } : c)) },
+    {
+      cases: cases.map((c) =>
+        c.route === "/modes" ? { ...c, articleExamples: c.articleExamples - 1 } : c,
+      ),
+    },
     { cases: [{ ...cases[0], skipFocus: false }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: null }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: cases[1].outsideDismissal }, ...cases.slice(1)] },
@@ -872,4 +903,55 @@ test("state 008 requires both directions of the account switch for every input a
   assert.equal(check(switches), 4);
   for (let i = 0; i < switches.length; i++)
     assert.throws(() => check(switches.filter((_, j) => j !== i)));
+});
+
+test("state 024 requires each model's examples and return links for each input", () => {
+  assert.equal(modelArticles.length, 7);
+  const route = "/modes";
+  const reader = {
+    examples: ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"],
+    pricingReturn: true,
+    breadcrumb: true,
+    allModels: true,
+  };
+  for (const input of pointers) {
+    const special = requiredScenarios(route, config, input).map(([method, kind, key]) => ({
+      method,
+      kind,
+      key,
+      completed: true,
+    }));
+    const normal = methodsFor(config, input).flatMap((method) =>
+      mainTargets[route].map((mainTarget) => ({
+        method,
+        mainTarget,
+        completed: true,
+        ...(modelArticles.includes(mainTarget)
+          ? { kind: "link", destination: "http://127.0.0.1:4189/modes" + mainTarget, reader }
+          : {}),
+      })),
+    );
+    const check = (rows) =>
+      verifyPaths(
+        { actions: [...special, ...rows], specialActions: special.length },
+        config,
+        route,
+        input,
+      );
+    assert.equal(check(normal), special.length);
+    for (const [i, article] of normal.entries()) {
+      if (!article.reader) continue;
+      for (const patch of [
+        { reader: undefined },
+        { reader: { ...reader, examples: reader.examples.slice(1) } },
+        { reader: { ...reader, examples: Array(6).fill("Lite") } },
+        { reader: { ...reader, breadcrumb: false } },
+        { reader: { ...reader, pricingReturn: false } },
+        { reader: { ...reader, allModels: false } },
+        { destination: "http://127.0.0.1:4189/modes" },
+      ])
+        assert.throws(() => check(normal.with(i, { ...article, ...patch })));
+      assert.throws(() => check([...normal, article]));
+    }
+  }
 });

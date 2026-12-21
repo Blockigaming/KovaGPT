@@ -507,6 +507,8 @@ async function inventory(page) {
           ? e.labels?.[0]?.querySelector("span:not([aria-hidden])")?.innerText
           : null) ||
         e.labels?.[0]?.innerText ||
+        // WebKit reports empty innerText while the skip link is clipped.
+        (e.matches("a.sr-only[href='#main-content']") ? e.textContent : null) ||
         e.innerText ||
         e.getAttribute("placeholder") ||
         e.querySelector("img")?.alt ||
@@ -561,7 +563,9 @@ async function inventory(page) {
                 .filter((o) => !o.disabled && !o.closest("optgroup:disabled"))
                 .map((o) => o.value)
             : null,
-        keyboard: e.matches(".sr-only,[href='#main-content']"),
+        keyboard: e.matches(".sr-only"),
+        backToTop: e.matches(".legal-endnote a[href='#main-content']"),
+        sectionLink: e.matches(".legal-toc-mobile a[href]"),
         tabIndex: e.tabIndex,
         state: [
           e.getAttribute("aria-expanded"),
@@ -871,10 +875,19 @@ async function auditSupportTopics(page, trigger, method, record) {
   if (record) record.topics = checked;
 }
 
-async function modelReader(page, hash, method) {
+async function modelReader(page, hash, method, theme) {
   const reader = page.locator(".models-reader");
   await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
   await expect(reader.locator("h1")).toBeVisible();
+  await expect(reader.locator("h1")).toBeFocused();
+  const field = reader.locator("form.public-try-composer textarea");
+  const add = reader.getByRole("button", { name: "Insert example prompt", exact: true });
+  const send = reader.locator(".public-try-send");
+  const examples = [];
+  const prompts = new Set();
+  let draft = "";
+  await expect(field).toHaveValue("");
+  await expect(send).toBeDisabled();
   const slider = reader.getByRole("slider", { name: "Response effort" });
   for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
     const button = reader
@@ -888,10 +901,49 @@ async function modelReader(page, hash, method) {
       label,
     );
     await expect(reader.locator("[data-try-selection]")).toContainText(label);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(reader.locator(".models-effort-labels [aria-pressed=true]")).toHaveCount(1);
+    // The directory composer uses a generic prompt. Each article must insert
+    // its own current example without losing earlier text or submitting it.
+    const example = reader.locator(".models-example p");
+    await expect(example).toBeVisible();
+    const prompt = (await example.textContent()).trim();
+    expect(prompt.length).toBeGreaterThan(10);
+    expect(prompts.has(prompt)).toBe(false);
+    prompts.add(prompt);
+    await expect(field).toHaveValue(draft);
+    await choose(add, method);
+    draft = draft ? draft + "\n\n" + prompt : prompt;
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(draft);
+    await expect(send).toBeEnabled();
+    examples.push(label);
   }
+  await field.fill("");
+  await expect(send).toBeDisabled();
   if (method !== "keyboard") await exerciseTrack(slider, method);
   await slider.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+  if (method === "keyboard") {
+    for (const [key, label] of [
+      ["ArrowRight", "Medium"],
+      ["ArrowUp", "High"],
+      ["ArrowLeft", "Medium"],
+      ["ArrowDown", "Lite"],
+    ]) {
+      await slider.press(key);
+      await expect(slider).toHaveAttribute("aria-valuetext", label);
+      await expect(reader.locator(".models-config-content")).toHaveAttribute(
+        "data-configuration",
+        label,
+      );
+    }
+    await slider.press("PageUp");
+    expect(await slider.evaluate((e) => e.valueAsNumber)).toBeGreaterThan(0);
+    await slider.press("End");
+    await slider.press("PageDown");
+    expect(await slider.evaluate((e) => e.valueAsNumber)).toBeLessThan(5);
+  }
   await slider.press("End");
   await expect(slider).toHaveAttribute("aria-valuetext", "Ultra");
   const more = reader.locator("[data-model-article]");
@@ -906,8 +958,31 @@ async function modelReader(page, hash, method) {
     await page.goBack();
     await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
   }
+  const compare = reader.getByRole("link", { name: "Compare plans", exact: true });
+  await expect(compare).toHaveAttribute("href", "/pricing");
+  await choose(compare, method);
+  await page.waitForURL(origin + "/pricing", { waitUntil: "domcontentloaded", timeout: 15000 });
+  await expect(page).toHaveURL(origin + "/pricing");
+  await ready(page, theme);
+  await expect(page.locator("main h1#pricing-title")).toBeVisible();
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(origin + "/modes" + hash);
+  await ready(page, theme);
+  await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
+  const crumb = page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Models", exact: true });
+  await expect(crumb).toHaveAttribute("href", "/modes");
+  await choose(crumb, method);
+  await expect(page.locator(".models-card")).toHaveCount(7);
+  await expect(page.locator(".models-hero h1")).toBeFocused();
+  await choose(page.locator('.models-card a[href="' + hash + '"]'), method);
+  await expect(reader).toHaveAttribute("data-active-model", hash.slice(1));
+  await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
   await choose(reader.locator(".models-back"), method);
   await expect(page.locator(".models-card")).toHaveCount(7);
+  await expect(page.locator(".models-hero h1")).toBeFocused();
+  return { examples, pricingReturn: true, breadcrumb: true, allModels: true };
 }
 
 const choose = (el, method) =>
@@ -1153,8 +1228,11 @@ for (const input of pointers)
                     "password",
                   ].includes(row.type));
               for (const value of values) {
-                const methods =
-                  row.type === "range"
+                // Preserve keyboard replay in both contexts and also exercise
+                // the visible endnote link using the actual pointer.
+                const methods = row.backToTop
+                  ? [input, "keyboard"]
+                  : row.type === "range"
                     ? value === "track"
                       ? [input]
                       : input === primary
@@ -1736,7 +1814,6 @@ for (const input of pointers)
                   record.destination = final.href;
                   if (row.href === "#main-content") {
                     // Resolving the fragment alone does not establish keyboard focus.
-                    expect(step.method).toBe("keyboard");
                     expect(record.focus).toBe(true);
                     expect(final.href).toBe(target.href);
                     await expect(
@@ -1744,7 +1821,24 @@ for (const input of pointers)
                     ).toHaveCount(1);
                     await expect(page.locator("main")).toHaveCount(1);
                     await expect(page.locator("main#main-content")).toBeFocused();
-                    record.skipFocus = true;
+                    if (row.backToTop) {
+                      expect(row.label).toBe("Back to top");
+                      await expect(
+                        page.getByRole("link", { name: "Back to top", exact: true }),
+                      ).toHaveCount(1);
+                      record.backToTop = true;
+                    } else {
+                      expect(row.label).toBe("Skip to content");
+                      expect(step.method).toBe("keyboard");
+                      record.skipFocus = true;
+                    }
+                  }
+                  if (row.sectionLink) {
+                    expect(final.href).toBe(target.href);
+                    await expect(page.locator("details.legal-toc-mobile")).toHaveJSProperty(
+                      "open",
+                      false,
+                    );
                   }
                   if (final.href !== target.href) {
                     record.expected = target.href;
@@ -1763,7 +1857,7 @@ for (const input of pointers)
                   if (path === "/modes" && row.modelArticle) {
                     expect(final.pathname).toBe(path);
                     expect(target.hash).toBe("#" + row.modelArticle);
-                    await modelReader(dest, target.hash, step.method);
+                    record.reader = await modelReader(dest, target.hash, step.method, theme);
                   } else if (target.hash && final.pathname === target.pathname)
                     await expect
                       .poll(() =>

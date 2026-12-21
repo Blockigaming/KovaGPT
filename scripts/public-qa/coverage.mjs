@@ -1,6 +1,6 @@
 import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
 import assert from "node:assert/strict";
-import { mainTargets, requiredScenarios } from "./paths.mjs";
+import { mainTargets, modelArticles, requiredScenarios } from "./paths.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
 import {
@@ -88,6 +88,24 @@ export function verifyPaths(r, config, route, input) {
     for (const target of mainTargets[route])
       assert.ok(actual.has(target), route + " missing " + method + " action " + target);
   }
+  if (route === "/modes") {
+    const articles = normal.filter((a) => a.reader);
+    exact(
+      articles.map((a) => a.method + a.mainTarget),
+      methodsFor(config, input).flatMap((method) => modelArticles.map((hash) => method + hash)),
+    );
+    for (const article of articles) {
+      assert.equal(article.kind, "link");
+      assert.equal(article.completed, true);
+      assert.equal(article.destination, "http://127.0.0.1:4189/modes" + article.mainTarget);
+      assert.deepEqual(article.reader, {
+        examples: ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"],
+        pricingReturn: true,
+        breadcrumb: true,
+        allModels: true,
+      });
+    }
+  }
   const expected = requiredScenarios(route, config, input);
   const kinds = new Set(expected.map(([, kind]) => kind));
   const observed = r.actions
@@ -105,6 +123,8 @@ export function verifyPaths(r, config, route, input) {
   exact(activations("Space"), activations("Enter"));
   return observed.length;
 }
+
+const legalDocuments = new Set(["/privacy", "/terms", "/refund"]);
 
 function verifyDismissal({ route, input, outsideDismissal }, config) {
   assert.deepEqual(
@@ -181,6 +201,18 @@ export function verifyPage(r, sha, config, route, theme, input) {
     skip[0].destination,
     "http://127.0.0.1:4189" + route.split("#")[0] + "#main-content",
   );
+  const back = r.actions.slice(r.specialActions).filter((a) => a.backToTop === true);
+  exact(
+    back.map((a) => a.method),
+    legalDocuments.has(route) ? [input, "keyboard"] : [],
+  );
+  for (const link of back) {
+    assert.notEqual(link.skipFocus, true);
+    assert.equal(link.kind, "link");
+    assert.equal(link.focus, true);
+    assert.equal(link.destination, skip[0].destination);
+    assert.equal(link.mainTarget, "#main-content");
+  }
   const ids = r.actions
     .slice(r.specialActions)
     .map((a) => JSON.stringify([a.key, a.value, a.state, a.method]));
@@ -241,6 +273,17 @@ function collect(sha, config) {
       theme,
       input,
       outsideDismissal: r.outsideDismissal,
+      ...(route === "/modes"
+        ? {
+            articleExamples: r.actions.reduce(
+              (sum, a) => sum + (a.reader?.examples.length ?? 0),
+              0,
+            ),
+          }
+        : {}),
+      ...(legalDocuments.has(route)
+        ? { backToTop: r.actions.filter((a) => a.backToTop).map((a) => a.method) }
+        : {}),
       skipFocus: r.actions.some((a) => a.skipFocus === true),
       pinchZooms: r.pinch.length,
       actions: r.actions.length,
@@ -276,6 +319,12 @@ export function verifyReceipt(r, sha, config) {
   for (const c of r.cases) {
     verifyDismissal(c, config);
     assert.equal(c.skipFocus, true);
+    if (legalDocuments.has(c.route)) exact(c.backToTop, [c.input, "keyboard"]);
+    if (c.route === "/modes")
+      assert.equal(
+        c.articleExamples,
+        modelArticles.length * 6 * methodsFor(config, c.input).length,
+      );
     const scenarios = requiredScenarios(c.route, config, c.input).length;
     assert.equal(c.scenarios, scenarios);
     assert.ok(

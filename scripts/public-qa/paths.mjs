@@ -1,6 +1,16 @@
 import { methodsFor } from "./matrix.mjs";
 import { connectorExamples } from "./examples.mjs";
 
+export const modelArticles = [
+  "#kova-xenon-6.1",
+  "#kova-xenon-5",
+  "#kova-xenon-4.6",
+  "#kova-neon-4.6",
+  "#kova-neon-4.5",
+  "#kova-argon-4.6",
+  "#kova-argon-4.5",
+];
+
 // Pin a minimum set of in-page actions independently of DOM discovery.
 // Header and footer links cannot stand in for a missing page control.
 export const mainTargets = {
@@ -83,7 +93,7 @@ export const mainTargets = {
   ],
   "/academy": ["#academy-principles", "/academy/ai-fundamentals"],
   "/features/chat": ["/", "/help"],
-  "/modes": ["/pricing", "Insert example prompt"],
+  "/modes": ["/pricing", "Insert example prompt", ...modelArticles],
   "/features/search": ["/help", "Insert example prompt"],
   "/gpts": ["/assistants", "/kovas", "/pricing", "/privacy"],
   "/features/reasoning": ["/modes", "/pricing", "Insert example prompt"],
