@@ -151,9 +151,8 @@ for (const theme of ["light", "dark"] as const) {
     });
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(/\/images$/);
-    await expect(page.getByRole("heading", { name: "Image history", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create an image", exact: true })).toBeVisible();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
   });
 
   test(`${theme}: cancelling the memory warning restores keyboard focus`, async ({ page }) => {
@@ -183,11 +182,8 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await coreFixture(page, theme);
-    await page.goto("/images");
+    await page.goto("/?compose=image");
     await waitForKovaHydration(page);
-    const homeUrl = new URL("/", page.url()).href;
-    await page.getByRole("button", { name: "Create an image", exact: true }).click();
-    await expect(page).toHaveURL(homeUrl);
     const imageMode = page.getByRole("button", { name: "Remove Create Image", exact: true });
     await expect(imageMode).toBeVisible();
     const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
@@ -203,7 +199,7 @@ for (const theme of ["light", "dark"] as const) {
     await focusStaysInside(page, modal);
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(homeUrl);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
     await expect(imageMode).toBeVisible();
     await expect(prompt).toHaveValue("Keep this unsaved image idea");
   });

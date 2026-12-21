@@ -262,6 +262,20 @@ jobs:
         run: npm run build
         timeout-minutes: 10
 
+      - name: Support focus and image navigation across browsers
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support.config.ts --shard="$shard/2"
+          done
+
+      - name: Support and image controls on phones, tablets and desktops with reduced motion
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support-devices.config.ts --shard="$shard/2"
+          done
+
       - name: Accessibility checks
         if: needs.verify-source.outputs.run_ci == 'true'
         env:

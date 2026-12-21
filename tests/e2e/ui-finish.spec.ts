@@ -233,6 +233,19 @@ test("five image ratios are available in Settings and the selection reaches chat
   await expect(page.getByText("Synthetic image response", { exact: true })).toBeVisible();
   expect(requestBody).toMatchObject({ clientTool: "image", imageAspectRatio: "16:9" });
 });
+test("old Images links open chat and image creation stays in the composer", async ({ page }) => {
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/images");
+  await waitForKovaHydration(page);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await expect(page.locator('a[href="/images"]')).toHaveCount(0);
+  const menu = await openComposerAddMenu(page);
+  await menu.getByRole("button", { name: "Create an image", exact: true }).click();
+  const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await prompt.fill("Paint a winter lake");
+  await expect(prompt).toHaveValue("Paint a winter lake");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+});
 test("Share copies a real link and reports clipboard errors without false success", async ({
   page,
 }) => {

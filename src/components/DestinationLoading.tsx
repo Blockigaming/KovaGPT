@@ -818,31 +818,6 @@ function ScheduledTasksLoading() {
     </div>
   );
 }
-function ImagesLoading() {
-  return (
-    <main
-      id="main-content"
-      className="kova-images-content w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-24"
-    >
-      <h1 className="kova-page-title text-[30px] leading-tight font-normal sm:text-[36px]">
-        Image history
-      </h1>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Create and edit new images in chat. Previous images from this browser stay here.
-      </p>
-      <div aria-hidden="true" className="kova-loading-bar mt-4 h-9 w-36 rounded-full" />
-      <section className="mt-10">
-        <h2 className="mb-3 text-xl leading-7 font-semibold tracking-normal">Previous images</h2>
-        <div
-          role="status"
-          className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
-        >
-          Loading image history…
-        </div>
-      </section>
-    </main>
-  );
-}
 export function NotificationLoadingRows() {
   return (
     <ul
@@ -995,7 +970,6 @@ export function DestinationLoadingBody({
   }
   if (/^\/projects\/[^/]+$/.test(path)) return <ProjectWorkspaceLoading />;
   if (path === "/apps") return <ConnectionsLoading search={search} />;
-  if (path === "/images") return <ImagesLoading />;
   if (path === "/scheduled-tasks") return <ScheduledTasksLoading />;
   if (path === "/notifications") return <NotificationsLoading />;
   // Never guess another page's content. Uncatalogued routes keep a quiet

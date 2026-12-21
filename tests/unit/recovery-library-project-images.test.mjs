@@ -4,6 +4,10 @@ import test from "node:test";
 import ts from "typescript";
 
 const read = (name) => readFileSync(new URL(`../../src/routes/${name}`, import.meta.url), "utf8");
+const images = readFileSync(
+  new URL("../../src/components/ImageWorkspace.tsx", import.meta.url),
+  "utf8",
+);
 const library = read("library.tsx");
 const project = read("projects.$projectId.tsx");
 const management = readFileSync(
@@ -39,6 +43,80 @@ function dialogContents(source) {
   visit(ast);
   return contents;
 }
+
+function imageFixture(status, editDraftDuringRequest = false) {
+  const state = { prompt: "", error: null, loading: false, history: [] };
+  const source = images.slice(
+    images.indexOf("  async function generate(p:"),
+    images.indexOf("  const applyPreset"),
+  );
+  const javascript = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const dependencies = {
+    isSignedIn: true,
+    userKey: "owner",
+    submittingRef: { current: false },
+    generationRef: { current: 0 },
+    generationControllerRef: { current: null },
+    resultRevealRef: { current: null },
+    captureResultReveal() {},
+    clearResultReveal() {},
+    aspectRatio: "1:1",
+    editSelection: null,
+    IMAGE_GENERATION_UNAVAILABLE:
+      "Image generation is temporarily unavailable. Your prompt is kept here so you can try again later.",
+    setPrompt(value) {
+      state.prompt = typeof value === "function" ? value(state.prompt) : value;
+    },
+    setError(value) {
+      state.error = value;
+    },
+    setLoading(value) {
+      state.loading = value;
+    },
+    setLoginOpen() {},
+    setLimitOpen() {},
+    setLimitMessage() {},
+    setResult() {},
+    setResultPrompt() {},
+    addToHistory(...value) {
+      state.history.push(value);
+    },
+    safeImageUrl: (url) => url,
+    async imageApiRequest() {
+      if (editDraftDuringRequest) state.prompt = "My next prompt";
+      return {
+        response: { ok: status === 200, status },
+        body:
+          status === 200
+            ? { imageUrl: "data:image/png;base64,fixture" }
+            : { error: "Provider not configured" },
+      };
+    },
+  };
+  const generate = new Function(...Object.keys(dependencies), `${javascript}; return generate;`)(
+    ...Object.values(dependencies),
+  );
+  return { state, generate };
+}
+
+test("unavailable image generation keeps the submitted prompt and reports availability truthfully", async () => {
+  const { state, generate } = imageFixture(503);
+  await generate("A watercolor landscape");
+  assert.equal(state.prompt, "A watercolor landscape");
+  assert.match(state.error, /temporarily unavailable.*prompt is kept/);
+  assert.equal(state.loading, false);
+  assert.deepEqual(state.history, []);
+  assert.match(images, /error === IMAGE_GENERATION_UNAVAILABLE\s*\? IMAGE_GENERATION_UNAVAILABLE/);
+});
+
+test("successful image generation does not clear a newer prompt draft", async () => {
+  const { state, generate } = imageFixture(200, true);
+  await generate("First prompt");
+  assert.equal(state.prompt, "My next prompt");
+  assert.equal(state.history.length, 1);
+});
 
 test("Library shared and typed file previews keep bounded, padded scroll surfaces", () => {
   const libraryContents = dialogContents(library);

@@ -3580,7 +3580,7 @@ for (const theme of ["light", "dark"] as const) {
           ["Learning", "/study-assistant"],
           ["Coding", "/code-helper"],
           ["Research", "/research-assistant"],
-          ["Images", "/images"],
+          ["Images", "/"],
         ] as const;
         const status = prompts.getByRole("status");
         await assertStarterPromptSelector(categories);

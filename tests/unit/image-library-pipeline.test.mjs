@@ -109,14 +109,14 @@ test("Library metadata deletion cannot pass a failed private-object removal", as
 
 test("Images and Library routes retain the durable image-pipeline wiring", async () => {
   const [images, library, libraryFunctions, imageFunctions] = await Promise.all([
-    readFile("src/routes/images.tsx", "utf8"),
+    readFile("src/components/ImageWorkspace.tsx", "utf8"),
     readFile("src/routes/library.tsx", "utf8"),
     readFile("src/lib/library.functions.ts", "utf8"),
     readFile("src/lib/library-images.functions.ts", "utf8"),
   ]);
 
   assert.match(images, /useServerFn\(saveImageToLibrary\)/);
-  assert.match(images, /safeImageUrl\(candidate\.imageUrl\)/);
+  assert.match(images, /safeImageUrl\(data\.imageUrl\)/);
   assert.match(images, /const imageUrl = await imageUrlForLibrary\(item\.imageUrl\)/);
   assert.match(images, /prompt: item\.prompt,[\s\S]{0,80}imageUrl,/);
   assert.match(images, /prompt: item\.prompt/);

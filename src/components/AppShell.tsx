@@ -190,9 +190,6 @@ export function AppShell({
         "open-settings": () => {
           window.dispatchEvent(new CustomEvent("kova-open-settings"));
         },
-        "generate-image": () => {
-          navigate({ to: "/", search: { compose: "image" } });
-        },
         "toggle-sidebar": () => {
           if (document.querySelector('.kova-settings-dialog[role="dialog"]')) return;
           setSidebarOpen((v) => !v);

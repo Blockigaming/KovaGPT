@@ -124,7 +124,7 @@ test("tool activity covers multimodal and Canvas operations without secret metad
 });
 
 test("image lightbox delegates modal lifecycle and restores intentional focus", () => {
-  const images = read("src/routes/images.tsx");
+  const images = read("src/components/ImageWorkspace.tsx");
   for (const token of [
     "DialogContent",
     "DialogTitle",
@@ -134,7 +134,7 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
     "onCloseAutoFocus",
     "lightboxInitialFocusRef",
     "lightboxReturnFocusRef",
-    "createImageRef",
+    "lightboxReturnToPromptRef",
     "isConnected",
   ]) {
     assert.match(images, new RegExp(token));
@@ -143,7 +143,6 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
   // Modal detection for result focus must not be mistaken for hand-written modal JSX.
   assert.doesNotMatch(images, /<[^>]+\baria-modal="true"/);
   assert.match(images, /<Dialog\s+open=\{Boolean\(lightbox\)\}/);
-  assert.match(images, /prior\?\.isConnected \? prior : createImageRef\.current/);
   assert.match(images, /<article\s+key=\{h\.id\}/);
   assert.doesNotMatch(images, /<button\s+key=\{h\.id\}/);
   assert.match(images, /group-focus-within:opacity-100/);
@@ -165,12 +164,12 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
 });
 
 test("image history stores image blobs outside localStorage and exposes persistence limits", () => {
-  const images = read("src/routes/images.tsx");
+  const images = read("src/components/ImageWorkspace.tsx");
   const history = read("src/lib/image-history.ts");
 
   assert.match(images, /persistImageHistoryItem\(userKey, item, HISTORY_LIMIT\)/);
   assert.match(images, /loadImageHistory\(userKey, HISTORY_LIMIT\)/);
-  assert.match(images, /This browser keeps your image history across sessions/);
+  assert.match(images, /available for this session only\. Save it to Library/);
   assert.match(images, /Save an image to Library\s+to\s+use it on other devices/);
   assert.doesNotMatch(images, /localStorage\.setItem\(\s*HISTORY_KEY_PREFIX/);
   assert.match(history, /indexedDB\.open\(DATABASE_NAME, DATABASE_VERSION\)/);

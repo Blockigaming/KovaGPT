@@ -372,10 +372,8 @@ if (scope === "public") {
     );
     await page.goto("/images", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
-    const imageAction = page.getByRole("button", { name: "Crear una imagen", exact: true });
-    await expect(imageAction).toBeVisible();
-    await imageAction.click();
-    await expect(page.getByRole("textbox", { name: "Escribe a KovaGPT" })).toBeVisible();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.locator("main")).toBeVisible();
     await page.goto("/library", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     // A person's own title stays as they wrote it.

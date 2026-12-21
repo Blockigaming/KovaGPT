@@ -5,7 +5,7 @@ import postcss from "postcss";
 import ts from "typescript";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const images = read("src/routes/images.tsx");
+const images = read("src/components/ImageWorkspace.tsx");
 const pages = postcss.parse(read("src/styles/core-pages.css"));
 const geometry = postcss.parse(read("src/styles/control-geometry.css"));
 const selector = "[data-image-lightbox] .kova-image-lightbox-primary:focus-visible";
@@ -40,8 +40,8 @@ test("lightbox autofocus remains on the uniquely identified white primary action
   visit(parsed);
   assert.ok(button);
   assert.match(button, /kova-image-lightbox-primary[^"\n]*bg-white[^"\n]*text-black/);
-  assert.match(button, /Copy prompt/);
-  assert.match(button, /copyImagePrompt\(lightbox\.prompt\)/);
+  assert.match(button, /Reuse prompt/);
+  assert.match(button, /setPrompt\(lightbox.prompt\)/);
   assert.match(images, /data-image-lightbox/);
 });
 

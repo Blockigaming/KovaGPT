@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
-const source = readFileSync(new URL("../../src/routes/images.tsx", import.meta.url), "utf8");
+const source = readFileSync(
+  new URL("../../src/components/ImageWorkspace.tsx", import.meta.url),
+  "utf8",
+);
 const body = source.slice(
   source.indexOf("  async function copyGeneratedImage("),
-  source.indexOf("  async function copyImagePrompt("),
+  source.indexOf("  async function generate("),
 );
 const js = ts.transpileModule(body, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },

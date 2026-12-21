@@ -1202,13 +1202,13 @@ for (const theme of ["light", "dark"] as const) {
           links.map((link) => link.getAttribute("href") ?? ""),
         );
         expect(destinations).toEqual([
-          "/images",
+          "/",
           "/pricing",
-          "/images",
+          "/",
           "/library",
           "/pricing",
           "/help/plans",
-          "/images",
+          "/",
           "/help/plans",
         ]);
         for (const [index, requested] of destinations.entries()) {

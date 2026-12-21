@@ -13,7 +13,7 @@ const faq = [
   },
   {
     q: "Can I generate transparent PNGs or logos?",
-    a: "Image generation in chat does not expose output-format or transparency controls. You can describe a transparent background in the prompt, but the provider may render it as visible pixels rather than true alpha transparency. Inspect the downloaded file before using it as a logo or production asset.",
+    a: "The image tool in chat does not expose output-format or transparency controls. You can describe a transparent background in the prompt, but the provider may render it as visible pixels rather than true alpha transparency. Inspect the downloaded file before using it as a logo or production asset.",
   },
   {
     q: "How fast is it?",
@@ -59,7 +59,7 @@ function Page() {
         "Watercolor illustration of a mountain range for a blog header",
       ]}
       ctas={[
-        { label: "Generate an Image", to: "/", composeImage: true },
+        { label: "Open chat", to: "/" },
         { label: "See Pricing", to: "/pricing" },
       ]}
       faq={faq}

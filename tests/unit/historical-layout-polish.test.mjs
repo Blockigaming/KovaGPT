@@ -20,9 +20,12 @@ test("Scheduled Tasks does not render unrelated workspace browsing or errors", (
   assert.match(source, /<Tabs value=\{filter\}/);
 });
 
-test("legacy image history announces loading and routes generation to chat", () => {
-  const source = read("routes/images.tsx");
-  assert.match(source, /role="status"[\s\S]*?Loading image history/);
-  assert.match(source, /navigate\(\{ to: "\/", search: \{ compose: "image" \} \}\)/);
-  assert.doesNotMatch(source, /id="image-generation-error"|\/api\/generate-image/);
+test("image failure remains adjacent to its prompt and linked for assistive reading", () => {
+  const source = read("components/ImageWorkspace.tsx");
+  assert.match(source, /aria-describedby=\{error \? "image-generation-error" : undefined\}/);
+  const alert = source.indexOf('id="image-generation-error"');
+  assert.ok(alert > source.indexOf("</form>"));
+  assert.ok(alert < source.indexOf("{/* Create an image */}"));
+  assert.equal((source.match(/id="image-generation-error"/g) || []).length, 1);
+  assert.match(source, /\{\(loading \|\| result\) && \(/);
 });

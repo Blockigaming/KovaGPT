@@ -27,12 +27,17 @@ test("Azure deployment identity is non-secret, no-store, digest-bound, and verif
   assert.match(smoke, /identity\.sha !== expectedSha/);
 });
 
-test("legacy history has no standalone generation and isolates account changes", () => {
-  const source = read("src/routes/images.tsx");
-  assert.match(source, /kovagpt:v2:image-history:/);
+test("Images starts closed, has no dead attachment control, and isolates generations", () => {
+  const source = read("src/components/ImageWorkspace.tsx");
+  assert.match(source, /useState\(false\);[\s\S]*generationControllerRef/);
+  assert.match(source, /generationControllerRef\.current\?\.abort\(\)/);
   assert.match(source, /generation !== generationRef\.current/);
-  assert.match(source, /historyLoadGuard\.invalidate\(\)/);
-  assert.match(source, /navigate\(\{ to: "\/", search: \{ compose: "image" \} \}\)/);
-  assert.doesNotMatch(source, /\/api\/generate-image|Create variation/);
+  assert.match(source, /kovagpt:v2:image-history:/);
   assert.doesNotMatch(source, /aria-label="Attach"|<Paperclip/);
+  assert.doesNotMatch(source, /Create variation/);
+  assert.match(
+    source,
+    /aria-label=\{[\s\S]*?editSelection \? "Describe the image edit" : "Describe the image to generate"/,
+  );
+  assert.match(source, /nativeEvent\.isComposing/);
 });

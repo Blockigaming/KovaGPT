@@ -41,7 +41,7 @@ test("attachment menu stays focused on attachments and image creation without in
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`legacy Images keeps history and moves creation into chat in ${theme} mode`, async ({
+  test(`legacy Images redirects and creation stays in chat in ${theme} mode`, async ({
     page,
   }) => {
     await fixture(page, theme, true);
@@ -53,11 +53,10 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.goto("/images");
     await waitForKovaHydration(page);
-    await expect(page.getByRole("heading", { name: "Previous images" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Describe the image to generate" })).toHaveCount(
-      0,
-    );
-    await page.getByRole("button", { name: "Create an image", exact: true }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("heading", { name: "Previous images" })).toHaveCount(0);
+    const menu = await openComposerAddMenu(page);
+    await menu.getByRole("button", { name: "Create an image", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove Create Image" })).toBeVisible();
     expect(generationRequests).toEqual([]);
