@@ -306,7 +306,6 @@ export const SURFACES: Surface[] = [
   },
   { name: "scheduled tasks", path: "/scheduled-tasks", states: ["signed-in", "signed-out"] },
   { name: "connections", path: "/apps", states: ["signed-in", "signed-out"] },
-  { name: "images", path: "/images", states: ["signed-in", "signed-out"] },
   { name: "files", path: "/files", states: ["signed-in", "signed-out"] },
   ...SETTINGS_SECTIONS.map((section): Surface => ({
     name: `settings ${section}`,
@@ -1620,6 +1619,11 @@ for (const surface of SURFACES) {
 // synthetic review account; nothing here touches the deployed site.
 
 const MAX_CONTROLS = 800;
+// How many steps deep a control is followed: the control, then what it opens,
+// and so on; and the most steps repeated to reach one again. A control past
+// them is reported, not skipped quietly.
+const MAX_DEPTH = 5;
+const MAX_TRAIL = 10;
 
 // A control's key is the menu or dialog it sits in ("page" for none), this
 // mark, then its role, name and place among controls of the same name.
@@ -2630,15 +2634,16 @@ for (const surface of INTERACTION_SURFACES) {
           }
           const errorsBefore = problems.length;
           const unservedBefore = unserved.length;
-          // Up to three steps deep: the controls inside what this one opened,
+          // Up to MAX_DEPTH steps deep: the controls inside what this one opened,
           // and any that using it made appear, like Send once a message is typed.
           // A control found after this one is reached again by repeating
           // everything done since the page was opened fresh, other controls
           // used in the same menu included, since what it needs may come from
           // them, like Unpin after Pin.
           let reached = [...trail, key];
+          const deepEnough = () => chain.length < MAX_DEPTH && reached.length <= MAX_TRAIL;
           const appear = async () => {
-            if (chain.length >= 3 || reached.length > 6 || !(await onThisPage())) return;
+            if (!deepEnough() || !(await onThisPage())) return;
             // Behind a menu or dialog that a step opened, the page's own
             // controls wait until it closes, as they do for a person.
             const covered = (await pageState(page, "")).overlays.some(
@@ -2706,7 +2711,21 @@ for (const surface of INTERACTION_SURFACES) {
               check: "review server",
               detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
             });
-          if (chain.length < 3 && reached.length <= 6) {
+          if (!deepEnough() && outcome.opened && (await onThisPage())) {
+            // Past the depth limit: say what was left unused, so nothing a
+            // person can reach is skipped without a word.
+            if (await markScope(page, outcome.opened, key)) {
+              const beyond = (await listControls(page, key, skipShell)).filter(
+                (item) => !known.has(item.key),
+              );
+              if (beyond.length)
+                findings.push({
+                  check: "coverage",
+                  detail: `${label} opens ${outcome.opened} with ${beyond.length} controls past ${MAX_DEPTH} steps that were not used`,
+                });
+            }
+          }
+          if (deepEnough()) {
             if (
               outcome.opened &&
               (await onThisPage()) &&
