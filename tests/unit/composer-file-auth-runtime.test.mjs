@@ -156,7 +156,7 @@ function fixture(
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
     "@/components/HelpSupportForm": { HelpSupportForm: "HelpSupportForm" },
-    "lucide-react": {},
+    "lucide-react": { ImagePlus: "ImagePlus" },
     "@/components/ui/ExpandViewIcon": { ExpandViewIcon: "ExpandViewIcon" },
     "@tanstack/react-router": {
       useNavigate: () => () => {
@@ -801,10 +801,15 @@ test("removing a file also blocks a stale Send callback and queued file analysis
   assert.match(text(f.nodes()), /Attach a text file/);
 });
 
-test("image selection toggles off", async () => {
+test("image creation opens the canvas before optional text generation", async () => {
   const f = fixture({}, { isLoaded: true, user: { id: "owner-a" } });
   await f.click("Create an image");
-  await f.click("Create an image");
+  assert.equal(f.drawing().open, true);
+  assert.deepEqual(f.toolChanges, []);
+  f.drawing().onGenerate();
+  await f.flush();
+  assert.equal(f.drawing().open, false);
+  await f.click("Remove Create Image");
   assert.deepEqual(f.toolChanges, ["image", null]);
   await f.click("Send message");
   assert.deepEqual(f.submittedTools, [null]);

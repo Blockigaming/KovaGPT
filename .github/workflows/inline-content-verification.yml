@@ -121,7 +121,7 @@ jobs:
       - run: bash scripts/ci/install-playwright-browsers.sh ${{ matrix.engine }}
       - run: npm run build:azure
       - name: Verify quiz geometry and reply order
-        run: KOVA_QUIZ_ENGINE=${{ matrix.engine }} npx --no-install playwright test -c playwright.inline-content.config.ts --project=desktop tests/e2e/inline-study-presentation.spec.ts tests/e2e/route-loading-continuity.spec.ts tests/e2e/connections-loading-continuity.spec.ts
+        run: KOVA_QUIZ_ENGINE=${{ matrix.engine }} npx --no-install playwright test -c playwright.inline-content.config.ts --project=desktop tests/e2e/inline-study-presentation.spec.ts tests/e2e/drawing-library.spec.ts tests/e2e/route-loading-continuity.spec.ts tests/e2e/connections-loading-continuity.spec.ts
       - name: Verify the complete catalog, file previews and local storage
         if: success() || failure()
         run: >-

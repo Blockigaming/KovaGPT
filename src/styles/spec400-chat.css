@@ -333,6 +333,22 @@
   min-width: 16px;
   font-variant-numeric: tabular-nums;
 }
+.spec400-chat-input
+  .spec400-composer:has(.spec400-selected-tool, .spec400-attachment-chip[data-kind="image"]) {
+  min-height: 0;
+  row-gap: 8px;
+  .spec400-composer-media {
+    margin-bottom: 0;
+  }
+  .spec400-composer-content {
+    row-gap: 8px;
+  }
+
+  .spec400-input-region {
+    min-height: 26px;
+    flex-grow: 0;
+  }
+}
 .spec400-selected-tool {
   display: inline-flex;
   align-self: flex-start;

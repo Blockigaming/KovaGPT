@@ -1941,19 +1941,19 @@ export function ChatInput({
           type="button"
           aria-label="Create an image"
           className="kova-composer-action"
-          disabled={!isLoaded || (Boolean(user) && !onToolSelect) || disabled || isStreaming}
-          aria-pressed={selectedTool === "image"}
+          disabled={!isLoaded || disabled || isStreaming}
+          aria-haspopup="dialog"
           onClick={() => {
             closeActions();
             if (!requireFileAccount(trigger)) return;
-            chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+            setDrawingOpen(true);
           }}
         >
           <span className="kova-composer-image-glyph" aria-hidden="true">
             <ImageIcon />
           </span>
           <span>Create an image</span>
-          <small>Visualize anything</small>
+          <small>Draw or generate from text</small>
         </button>
         {(["docx", "pptx", "xlsx"] as const).map((format) => {
           const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
@@ -2563,6 +2563,19 @@ export function ChatInput({
               ))}
             </ul>
           )}
+          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
+            <button
+              type="button"
+              className="spec400-selected-tool"
+              disabled={disabled || isStreaming}
+              onClick={() => chooseTool(selectedToolOption)}
+              aria-label={`Remove ${selectedToolOption.label}`}
+            >
+              <ActiveToolIcon aria-hidden="true" />
+              {selectedToolOption.label}
+              <X aria-hidden="true" />
+            </button>
+          )}
           <div className="spec400-input-region">
             <textarea
               ref={ref}
@@ -2640,19 +2653,6 @@ export function ChatInput({
                 <X aria-hidden="true" />
               </button>
             </div>
-          )}
-          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
-            <button
-              type="button"
-              className="spec400-selected-tool"
-              disabled={disabled || isStreaming}
-              onClick={() => chooseTool(selectedToolOption)}
-              aria-label={`Remove ${selectedToolOption.label}`}
-            >
-              <ActiveToolIcon aria-hidden="true" />
-              {selectedToolOption.label}
-              <X aria-hidden="true" />
-            </button>
           )}
           <div aria-live="polite" className="sr-only">
             {uploadAnnouncement}
@@ -3593,6 +3593,15 @@ export function ChatInput({
         open={drawingOpen}
         onOpenChange={setDrawingOpen}
         onAttach={addFiles}
+        onGenerate={
+          onToolSelect
+            ? () => {
+                setDrawingOpen(false);
+                if (selectedTool !== "image")
+                  chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+              }
+            : undefined
+        }
         onReturnFocus={() => ref.current?.focus()}
       />
       {signInRequest ? (
