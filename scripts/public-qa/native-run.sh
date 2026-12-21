@@ -42,7 +42,8 @@ case "$NATIVE_TARGET" in
       # The runner can expose newer runtimes than its default Xcode.
       # SafariDriver is a separate process, so select the same toolchain
       # system-wide on this ephemeral host before discovering the simulator.
-      sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+      xcode_contents=/Applications/Xcode_27.2.app/Contents
+      sudo xcode-select --switch "$xcode_contents/Developer"
       xcodebuild -version
       /usr/bin/safaridriver --version
       sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
@@ -63,10 +64,12 @@ sys.exit("No matching "+model+" simulator for "+runtime)
     fi
     sudo /usr/bin/safaridriver --enable
     if [[ "$NATIVE_TARGET" != Mac ]]; then
-      # simctl boot alone left SafariDriver without a session host. Bring
-      # up the Simulator UI for the same UDID before launching mobile Safari.
+      # Xcode 27 hosts the simulator UI in Device Hub, outside Developer.
+      # Select the same booted device that SafariDriver will request.
       xcrun simctl bootstatus "$SIM_UDID" -b
-      open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$SIM_UDID"
+      hub="$xcode_contents/Applications/DeviceHub.app"
+      test -d "$hub"
+      open -a "$hub" "devices://manage/select?id=$SIM_UDID"
       xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
       /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
     else

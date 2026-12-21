@@ -651,7 +651,7 @@ async function publicContext(browser, browserName, theme, input = primary) {
 }
 // Exercise long directories in place. Replaying the entire page for every row
 // both loses pagination and spends most of the preview lifetime in navigation.
-async function auditDirectory(page, path, data, save, input) {
+async function auditDirectory(page, path, data, save, input, reset) {
   const help = path === "/help";
   const rows = page.locator(help ? ".kova-help-faq-toggle" : ".country-option");
   await expect(rows.first()).toBeVisible();
@@ -661,19 +661,36 @@ async function auditDirectory(page, path, data, save, input) {
       (await page.locator(".kova-help-answers-header span").last().innerText()).replace(/\D/g, ""),
     );
     expect(total).toBeGreaterThan(0);
-    while ((await rows.count()) < total) {
-      const count = await rows.count();
-      await choose(more, input);
-      await expect.poll(() => rows.count()).toBeGreaterThan(count);
-      data.actions.push({
-        key: "Show more answers after " + count,
-        method: input,
-        kind: "pagination",
-        completed: true,
-      });
+    // Replay the whole directory from its first page for each activation.
+    const activations = methodsFor(config, input).includes("keyboard")
+      ? [input, "Enter", "Space"]
+      : [input];
+    for (const activation of activations) {
+      if (activation !== input) await reset();
+      await expect(rows).toHaveCount(24);
+      while ((await rows.count()) < total) {
+        const count = await rows.count();
+        await expect(more).toBeVisible();
+        if (activation === input) await choose(more, input);
+        else {
+          await more.focus();
+          await expect(more).toBeFocused();
+          await more.press(activation);
+        }
+        await expect.poll(() => rows.count()).toBeGreaterThan(count);
+        await expect(rows).toHaveCount(Math.min(count + 24, total));
+        data.actions.push({
+          key: "Show more answers after " + count,
+          method: activation === input ? input : "keyboard",
+          activation,
+          kind: "pagination",
+          completed: true,
+        });
+      }
+      await expect(rows).toHaveCount(total);
+      await expect(more).toBeHidden();
+      save();
     }
-    await expect(rows).toHaveCount(total);
-    await expect(more).toBeHidden();
   }
   const labels = await rows.evaluateAll((nodes) => nodes.map((el) => el.innerText));
   expect(new Set(labels).size).toBe(labels.length);
@@ -1636,7 +1653,7 @@ for (const input of pointers)
             }
             await auditSearchKeys(page, path, data);
             if (path === "/help" || path === "/resources/supported-countries") {
-              await auditDirectory(page, path, data, save, input);
+              await auditDirectory(page, path, data, save, input, reset);
               await reset();
             }
             if (path === "/overview") {

@@ -32,6 +32,7 @@ import {
   verifyKeys,
   verifyPaths,
   verifyPage,
+  verifyHelpPagination,
   verifyDestinations,
   verifyReceipt,
   verifyPlaywright,
@@ -1303,5 +1304,48 @@ test("Every hosted reader report must contain all 200 matching speech attachment
       };
       assert.throws(() => verifyReaderReport(report, env));
     }
+  }
+});
+
+test("Xcode 27 opens the booted simulator in the selected Device Hub before Safari", () => {
+  const runner = read("scripts/public-qa/native-run.sh");
+  assert.ok(runner.includes("xcode_contents=/Applications/Xcode_27.2.app/Contents"));
+  const steps = [
+    'sudo xcode-select --switch "$xcode_contents/Developer"',
+    'xcrun simctl bootstatus "$SIM_UDID" -b',
+    'hub="$xcode_contents/Applications/DeviceHub.app"',
+    'test -d "$hub"',
+    'open -a "$hub" "devices://manage/select?id=$SIM_UDID"',
+    'xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari',
+  ];
+  let previous = -1;
+  for (const step of steps) {
+    const index = runner.indexOf(step);
+    assert.ok(index > previous, step);
+    previous = index;
+  }
+  assert.ok(!runner.includes("Simulator.app"));
+});
+
+test("Help requires every pagination step with each pointer and both keyboard keys", () => {
+  const answers = Array.from({ length: 73 }, () => ({ kind: "answer" }));
+  for (const method of ["mouse", "touch", "keyboard"]) {
+    const keys = method === "keyboard" ? ["Enter", "Space"] : [method];
+    const steps = keys.flatMap((activation) =>
+      [24, 48, 72].map((count) => ({
+        kind: "pagination",
+        activation,
+        key: "Show more answers after " + count,
+      })),
+    );
+    const check = (rows) => verifyHelpPagination([...rows, ...answers], method);
+    check(steps);
+    for (const [index, step] of steps.entries()) {
+      assert.throws(() => check(steps.filter((_, i) => i !== index)));
+      assert.throws(() => check([...steps, step]));
+      assert.throws(() => check(steps.with(index, { ...step, activation: "wrong" })));
+    }
+    const full = steps.filter((a) => a.key !== "Show more answers after 72");
+    verifyHelpPagination([...full, ...answers.slice(0, 72)], method);
   }
 });

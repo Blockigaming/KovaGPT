@@ -133,6 +133,19 @@ function verifyDismissal({ route, input, outsideDismissal }, config) {
   );
 }
 
+export function verifyHelpPagination(items, method) {
+  const answers = items.filter((a) => a.kind === "answer").length;
+  const expected = [];
+  for (const activation of method === "keyboard" ? ["Enter", "Space"] : [method])
+    for (let count = 24; count < answers; count += 24)
+      expected.push([activation, "Show more answers after " + count]);
+  const steps = items.filter((a) => a.kind === "pagination");
+  assert.deepEqual(
+    steps.map((a) => [a.activation, a.key]),
+    expected,
+  );
+}
+
 export function verifyPage(r, sha, config, route, theme, input) {
   verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
@@ -228,7 +241,10 @@ export function verifyPage(r, sha, config, route, theme, input) {
     }
     if (route === "/features/library") assert.equal(count("library"), 10);
     if (route === "/contact-support") assert.ok(count("support-answer") >= 1000);
-    if (route === "/help") assert.ok(count("answer") >= 1000);
+    if (route === "/help") {
+      assert.ok(count("answer") >= 1000);
+      verifyHelpPagination(items, method);
+    }
   }
 }
 
