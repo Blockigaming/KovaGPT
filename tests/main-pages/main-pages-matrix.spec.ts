@@ -1,4 +1,11 @@
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+  type TestInfo,
+} from "@playwright/test";
 import { waitForKovaHydration } from "../e2e/hydration";
 
 // Every main page people use in the app, in every theme, contrast mode and
@@ -1700,7 +1707,22 @@ const INTERACTION_SCREENS = new Set([
   "desktop-1920",
   "zoom-400",
 ]);
-const MAX_CONTROLS = 300;
+const MAX_CONTROLS = 500;
+
+// A control's key is the menu or dialog it sits in ("page" for none), this
+// mark, then its role, name and place among controls of the same name.
+const SCOPE_MARK = "\u241f";
+const scopeOf = (key: string) => {
+  const scope = key.slice(0, key.lastIndexOf(SCOPE_MARK));
+  return scope === "page" ? null : scope;
+};
+const nameOf = (key: string) => key.slice(key.lastIndexOf(SCOPE_MARK) + 1).split("|")[1] ?? "";
+const labelOf = (key: string) =>
+  key
+    .slice(key.lastIndexOf(SCOPE_MARK) + 1)
+    .split("|")
+    .slice(0, 2)
+    .join(" ");
 
 type ControlInfo = {
   key: string;
@@ -1711,6 +1733,12 @@ type ControlInfo = {
   external: boolean;
   newTab: boolean;
   inputType: string;
+  // Its pressed, checked, selected and open states and its value, so a
+  // change anywhere on the page can be told from the page as it started.
+  state: string;
+  // Already the chosen tab, option, view or page, so using it again may
+  // rightly change nothing.
+  chosen: boolean;
 };
 type PageState = {
   url: string;
@@ -1725,13 +1753,15 @@ type ControlUse = { result: string; problem?: string; opened?: string };
 
 // Marks and lists the usable controls on the page, or inside one opened
 // menu or dialog. The shared navigation is listed only on the home page.
+// Controls inside a menu or dialog that another control opened are listed
+// with that menu or dialog, not with the page.
 async function listControls(
   page: Page,
   within: string | null,
   skipShell: boolean,
 ): Promise<ControlInfo[]> {
   return page.evaluate(
-    ({ within, skipShell }) => {
+    ({ within, skipShell, mark }) => {
       const root = within
         ? document.querySelector(`[data-kova-scope="${CSS.escape(within)}"]`)
         : document.body;
@@ -1781,9 +1811,12 @@ async function listControls(
           !node.parentElement?.closest(
             "a[href], button, [role=button], [role=menuitem], [role=option], summary",
           ) &&
+          !(within === null && node.closest("[data-kova-scope]")) &&
           !(
             skipShell &&
-            node.closest("#kova-primary-navigation, .kova-sidebar, .kova-topbar, .kova-rail")
+            node.closest(
+              "#kova-primary-navigation, .kova-sidebar, .kova-sidebar-rail, [data-kova-core-rail], [data-kova-core-sidebar], .kova-topbar",
+            )
           ),
       );
       const seen = new Map<string, number>();
@@ -1817,16 +1850,17 @@ async function listControls(
         const base = `${role}|${name}`;
         const count = seen.get(base) ?? 0;
         seen.set(base, count + 1);
-        const key = `${within ?? "page"}>${base}|${count}`;
+        const key = `${within ?? "page"}${mark}${base}|${count}`;
         node.setAttribute("data-kova-control", key);
         const href = tag === "a" ? ((node as HTMLAnchorElement).href ?? "") : "";
-        let external = false;
-        try {
-          external = Boolean(href) && new URL(href).origin !== location.origin;
-        } catch {
-          external = true;
-        }
-        const kind: ControlInfo["kind"] =
+        const external = (() => {
+          try {
+            return Boolean(href) && new URL(href).origin !== location.origin;
+          } catch {
+            return true;
+          }
+        })();
+        const kind =
           tag === "a" && role === "link"
             ? "link"
             : role === "file"
@@ -1842,19 +1876,45 @@ async function listControls(
                         )
                       ? "toggle"
                       : "button";
+        const attr = (name: string) => node.getAttribute(name) ?? "";
+        const checked = (node as HTMLInputElement).checked === true;
+        const value =
+          "value" in node
+            ? String((node as HTMLInputElement).value)
+            : node.isContentEditable
+              ? (node.textContent ?? "")
+              : "";
+        const current = attr("aria-current");
         return {
           key,
           role,
           name,
-          kind,
+          kind: kind as "link" | "text" | "toggle" | "select" | "range" | "file" | "button",
           href,
           external,
           newTab: tag === "a" && (node as HTMLAnchorElement).target === "_blank",
           inputType: type,
+          state: [
+            attr("aria-expanded"),
+            attr("aria-pressed"),
+            attr("aria-checked"),
+            attr("aria-selected"),
+            current,
+            attr("data-state"),
+            checked,
+            value,
+          ].join(","),
+          chosen:
+            attr("aria-pressed") === "true" ||
+            attr("aria-selected") === "true" ||
+            attr("aria-checked") === "true" ||
+            (current !== "" && current !== "false") ||
+            ["on", "active", "checked"].includes(attr("data-state")) ||
+            checked,
         };
       });
     },
-    { within, skipShell },
+    { within, skipShell, mark: SCOPE_MARK },
   );
 }
 
@@ -1972,8 +2032,59 @@ function sampleFor(inputType: string) {
   }
 }
 
-// Uses one control the way a person would and says what happened.
-async function useControl(page: Page, control: ControlInfo): Promise<ControlUse> {
+// The first line of a failed action, and the line of its log that says what
+// stood in the way, such as another element taking the click.
+function whyNotUsable(error: unknown) {
+  const lines = String(error instanceof Error ? error.message : error).split("\n");
+  const blocker = lines.find((line) =>
+    /intercepts pointer events|not visible|not stable|outside of the viewport|not enabled|detached/.test(
+      line,
+    ),
+  );
+  return [lines[0], blocker?.trim()].filter(Boolean).join(" ").slice(0, 240);
+}
+
+// Does what a person does with a control, without judging the result: types
+// into a field, picks another choice in a list, moves a slider, or clicks.
+async function perform(page: Page, control: ControlInfo) {
+  const target = page.locator(`[data-kova-control=${JSON.stringify(control.key)}]`).first();
+  switch (control.kind) {
+    case "text":
+      await target.fill(sampleFor(control.inputType), { timeout: 5_000 });
+      return;
+    case "select": {
+      const current = await target.inputValue();
+      const next = await target.evaluate(
+        (node, current) =>
+          [...(node as HTMLSelectElement).options].find(
+            (option) => !option.disabled && option.value !== current,
+          )?.value,
+        current,
+      );
+      if (next !== undefined) await target.selectOption(next, { timeout: 5_000 });
+      return;
+    }
+    case "range":
+      await target.focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      return;
+    case "file":
+      return;
+    default:
+      await target.click({ timeout: 5_000 });
+  }
+}
+
+// Uses one control the way a person would and says what happened. A field
+// gets its first value back afterwards, so the next control sees the page as
+// it was.
+async function exerciseControl(
+  page: Page,
+  control: ControlInfo,
+  // Runs while a field still holds the typed text, to find what typing shows.
+  whileTyped?: () => Promise<void>,
+): Promise<ControlUse> {
   const target = page.locator(`[data-kova-control=${JSON.stringify(control.key)}]`).first();
   if (control.kind === "link") {
     if (/^(mailto|tel|sms):/.test(control.href))
@@ -1992,6 +2103,7 @@ async function useControl(page: Page, control: ControlInfo): Promise<ControlUse>
         : { result: "link", problem: `new tab link to ${url.pathname} answers HTTP ${status}` };
     }
   }
+  if (control.kind === "file") return { result: "file field (opened through its button)" };
   const before = await pageState(page, control.key);
   const extra: string[] = [];
   const chooser = page.waitForEvent("filechooser", { timeout: 1000 }).then(
@@ -2009,49 +2121,47 @@ async function useControl(page: Page, control: ControlInfo): Promise<ControlUse>
     (file) => extra.push(`downloads ${file.suggestedFilename()}`),
     () => undefined,
   );
+  // Data the control asked the app for, like a list it reloads.
+  let requests = 0;
+  const onRequest = (request: Request) => {
+    if (["fetch", "xhr", "document"].includes(request.resourceType())) requests += 1;
+  };
+  page.on("request", onRequest);
   try {
-    switch (control.kind) {
-      case "text": {
-        const value = sampleFor(control.inputType);
-        await target.fill(value, { timeout: 5_000 });
-        const typed = await target
-          .evaluate((node) =>
-            "value" in node ? String((node as HTMLInputElement).value) : (node.textContent ?? ""),
-          )
-          .catch(() => "");
-        return typed.includes(value) || (control.inputType === "number" && typed === value)
-          ? { result: "accepts typing" }
-          : { result: "field", problem: `typed "${value}" but the field shows "${typed}"` };
-      }
-      case "select": {
-        const options = await target.evaluate((node) =>
-          [...(node as HTMLSelectElement).options]
-            .filter((option) => !option.disabled)
-            .map((option) => option.value),
-        );
-        const current = await target.inputValue();
-        const next = options.find((value) => value !== current);
-        if (next === undefined) return { result: "list with one choice" };
-        await target.selectOption(next, { timeout: 5_000 });
-        const chosen = await target.inputValue();
-        return chosen === next
-          ? { result: `changes to "${next}"` }
-          : { result: "list", problem: `chose "${next}" but the list shows "${chosen}"` };
-      }
-      case "range": {
-        await target.focus();
-        await page.keyboard.press("ArrowRight");
-        await page.keyboard.press("ArrowRight");
-        break;
-      }
-      case "file":
-        return { result: "file field (opened through its button)" };
-      default:
-        await target.click({ timeout: 5_000 });
+    if (control.kind === "text") {
+      const value = sampleFor(control.inputType);
+      await target.fill(value, { timeout: 5_000 });
+      const typed = await target
+        .evaluate((node) =>
+          "value" in node ? String((node as HTMLInputElement).value) : (node.textContent ?? ""),
+        )
+        .catch(() => "");
+      await waitForQuiet(page);
+      await whileTyped?.();
+      await target.fill(before.value, { timeout: 5_000 }).catch(() => undefined);
+      await waitForQuiet(page);
+      return typed.includes(value) || (control.inputType === "number" && typed === value)
+        ? { result: "accepts typing" }
+        : { result: "field", problem: `typed "${value}" but the field shows "${typed}"` };
     }
+    if (control.kind === "select") {
+      const current = await target.inputValue();
+      const choices = await target.evaluate(
+        (node) =>
+          [...(node as HTMLSelectElement).options].filter((option) => !option.disabled).length,
+      );
+      if (choices < 2) return { result: "list with one choice" };
+      await perform(page, control);
+      const chosen = await target.inputValue();
+      return chosen === current
+        ? { result: "list", problem: `picking another choice left it on "${current}"` }
+        : { result: `changes to "${chosen}"` };
+    }
+    await perform(page, control);
   } catch (error) {
-    const reason = String(error instanceof Error ? error.message : error).split("\n")[0];
-    return { result: "not usable", problem: `could not be used: ${reason.slice(0, 160)}` };
+    return { result: "not usable", problem: `could not be used: ${whyNotUsable(error)}` };
+  } finally {
+    page.off("request", onRequest);
   }
   await waitForQuiet(page);
   await Promise.all([chooser, popup, download]);
@@ -2081,81 +2191,137 @@ async function useControl(page: Page, control: ControlInfo): Promise<ControlUse>
     changes.push(`shows "${after.toasts.slice(0, 80)}"`);
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
+  if (!changes.length && requests) changes.push(`reloads its data (${requests} requests)`);
+  if (!changes.length && control.kind === "link") {
+    const here = new URL(page.url());
+    const there = new URL(control.href);
+    if (here.pathname === there.pathname && here.search === there.search)
+      return { result: "links to the page already shown" };
+  }
+  if (!changes.length && control.chosen) return { result: "already chosen" };
   if (!changes.length)
     return { result: "nothing happened", problem: "using it changed nothing a person could see" };
   return { result: changes.join("; "), opened: opened[0] };
 }
 
-// Opens the path of menus and dialogs a nested control lives in, from a fresh
-// page, and marks the last one so its controls can be listed.
-async function reachScope(page: Page, path: string, openers: string[], skipShell: boolean) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
-  await waitForKovaHydration(page);
-  await settle(page);
-  let scope: string | null = null;
-  for (const opener of openers) {
-    const controls = await listControls(page, scope, skipShell);
-    const control = controls.find((item) => item.key === opener);
-    if (!control) return null;
-    const before = await pageState(page, opener);
-    await page
-      .locator(`[data-kova-control=${JSON.stringify(opener)}]`)
-      .first()
-      .click({ timeout: 5_000 })
-      .catch(() => undefined);
-    await waitForQuiet(page);
-    const after = await pageState(page, opener);
-    const opened = after.overlays.find((overlay) => !before.overlays.includes(overlay));
-    if (!opened) return null;
-    scope = opener;
-    await page.evaluate(
-      ({ opened, scope }) => {
-        const visible = (node: Element) => {
-          const box = node.getBoundingClientRect();
-          return box.width > 0 && box.height > 0 && !node.closest("[aria-hidden='true'], [hidden]");
-        };
+// Marks the menu or dialog that a control just opened, so the controls in it
+// can be listed with it.
+async function markScope(page: Page, opened: string, key: string) {
+  return page
+    .evaluate(
+      ({ opened, key }) => {
+        const name = (node: Element) =>
+          (
+            node.getAttribute("aria-label") ||
+            (node.getAttribute("aria-labelledby") ?? "")
+              .split(/\s+/)
+              .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+              .join(" ")
+              .trim() ||
+            node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
+            ""
+          )
+            .replace(/\s+/g, " ")
+            .slice(0, 60);
         const match = [
           ...document.querySelectorAll(
             "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
           ),
         ]
-          .filter(visible)
           .reverse()
           .find((node) => {
-            const name = (
-              node.getAttribute("aria-label") ||
-              (node.getAttribute("aria-labelledby") ?? "")
-                .split(/\s+/)
-                .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
-                .join(" ")
-                .trim() ||
-              node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
-              ""
-            )
-              .replace(/\s+/g, " ")
-              .slice(0, 60);
-            return opened.includes(`"${name}"`);
+            const box = node.getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              box.height > 0 &&
+              !node.closest("[aria-hidden='true'], [hidden]") &&
+              !node.hasAttribute("data-kova-scope") &&
+              opened.includes(`"${name(node)}"`)
+            );
           });
-        match?.setAttribute("data-kova-scope", scope);
+        match?.setAttribute("data-kova-scope", key);
+        return Boolean(match);
       },
-      { opened, scope },
+      { opened, key },
+    )
+    .catch(() => false);
+}
+
+// The page's address, its open menus and dialogs and the state of every
+// control on it, to tell whether it is still as it first settled.
+async function signature(page: Page, skipShell: boolean) {
+  const controls = await listControls(page, null, skipShell);
+  const state = await pageState(page, "");
+  return [
+    state.url,
+    ...state.overlays,
+    ...controls.map((item) => `${item.key}=${item.state}`),
+  ].join("\n");
+}
+
+// Opens the page as it first loads for this account: what earlier controls
+// saved in the browser, like a theme, a filter or a deleted item, is cleared
+// and the review account's data is set up again.
+async function freshPage(page: Page, path: string) {
+  await page
+    .evaluate(async () => {
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+      } catch {
+        /* The page may not allow storage. */
+      }
+      const databases = (await indexedDB.databases?.().catch(() => [])) ?? [];
+      await Promise.all(
+        databases.map(
+          (database) =>
+            new Promise((resolve) => {
+              if (!database.name) return resolve(undefined);
+              const request = indexedDB.deleteDatabase(database.name);
+              request.onsuccess = request.onerror = request.onblocked = () => resolve(undefined);
+            }),
+        ),
+      );
+    })
+    .catch(() => undefined);
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await settle(page);
+}
+
+// Opens the page fresh and repeats the steps that lead to a control: the
+// menus and dialogs it sits in, and anything used first to make it appear,
+// like typing that enables Send.
+async function replay(page: Page, path: string, steps: string[], skipShell: boolean) {
+  await freshPage(page, path);
+  for (const step of steps) {
+    const control = (await listControls(page, scopeOf(step), skipShell)).find(
+      (item) => item.key === step,
     );
+    if (!control) return false;
+    const before = await pageState(page, step);
+    try {
+      await perform(page, control);
+    } catch {
+      return false;
+    }
+    await waitForQuiet(page);
+    const after = await pageState(page, step);
+    const opened = after.overlays.find((overlay) => !before.overlays.includes(overlay));
+    if (opened) await markScope(page, opened, step);
   }
-  return scope;
+  return true;
 }
 
 const INTERACTION_SURFACES = SURFACES.filter((surface) => !surface.open && !surface.loading);
 
-// Controls that delete, sign out or reset change the page the rest are found
-// on, so they go after the others in their group.
+// Controls that delete, sign out or reset change what the others are found
+// on, so they are used after all the others, and signing out comes last.
 const changesWhatFollows = (control: ControlInfo) =>
   /\b(delete|remove|archive|clear|reset|log ?out|sign ?out|disconnect|revoke|leave)\b/i.test(
     control.name,
   );
-const inUseOrder = (controls: ControlInfo[]) => [
-  ...controls.filter((control) => !changesWhatFollows(control)),
-  ...controls.filter(changesWhatFollows),
-];
+const endsTheSession = (key: string) => /\b(log ?out|sign ?out)\b/i.test(nameOf(key));
 
 for (const surface of INTERACTION_SURFACES) {
   for (const state of surface.states) {
@@ -2165,7 +2331,7 @@ for (const surface of INTERACTION_SURFACES) {
     test(`every control | ${surface.name} | ${state} | dark | standard`, async ({ page }, info) => {
       const screen = String((info.project.metadata as { screen?: string }).screen ?? "");
       test.skip(!INTERACTION_SCREENS.has(screen), "This screen shares a checked layout.");
-      test.setTimeout(30 * 60_000);
+      test.setTimeout(45 * 60_000);
       const problems = watchProblems(page);
       await prepare(page, state, "dark", "standard");
       await surface.serve?.(page);
@@ -2174,144 +2340,116 @@ for (const surface of INTERACTION_SURFACES) {
       const skipShell = surface.path !== "/";
       const findings: Finding[] = [];
       const lines: string[] = [];
-      // Each entry is the chain of controls that opens the menu or dialog a
-      // control sits in, with that control last. Controls inside something
-      // just opened go first, while it is still open.
+      // Each entry is the list of steps that leads to a control, with that
+      // control last: the menus and dialogs it sits in, and any control used
+      // first to make it appear.
       const queue: string[][] = [];
-      const done = new Set<string>();
-      // Controls that appear or are enabled later, like Send once a message is
-      // typed, join the queue when they are first seen.
+      // Deleting, resetting and signing out go after everything else.
+      const finale: string[][] = [];
       const known = new Set<string>();
+      const done = new Set<string>();
+      const enqueue = (steps: string[], items: ControlInfo[], first: boolean) => {
+        const fresh = items.filter((item) => !known.has(item.key));
+        for (const item of fresh) known.add(item.key);
+        const later = fresh.filter((item) => !changesWhatFollows(item));
+        if (first) queue.unshift(...later.map((item) => [...steps, item.key]));
+        else queue.push(...later.map((item) => [...steps, item.key]));
+        finale.push(...fresh.filter(changesWhatFollows).map((item) => [...steps, item.key]));
+      };
+      // The steps taken since the page was last opened fresh.
+      let trail: string[] = [];
       let used = 0;
-      // The page as it first settled: its address (the app may add to it) and
-      // any dialog it opens with, like Settings.
-      let start: PageState | null = null;
-      const atStart = async () => {
-        const now = await pageState(page, "");
-        return Boolean(
-          start && now.url === start.url && now.overlays.join("\n") === start.overlays.join("\n"),
-        );
-      };
-      // Lists the controls where a chain of openers leads, opening the page
-      // again only when the last control left it somewhere else.
-      const visit = async (openers: string[]) => {
-        const scope = openers.at(-1) ?? null;
-        if (scope) {
-          const stillOpen = await page
-            .evaluate((scope) => {
-              const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
-              if (!node || node.closest("[aria-hidden='true']")) return false;
-              const box = node.getBoundingClientRect();
-              return box.width > 0 && box.height > 0;
-            }, scope)
-            .catch(() => false);
-          if (!stillOpen && (await reachScope(page, surface.path, openers, skipShell)) === null) {
-            findings.push({
-              check: "coverage",
-              detail: `could not open again: ${openers.map((key) => key.split(">").at(-1)!.split("|")[1]).join(" > ")}`,
-            });
-            return [];
-          }
-        } else if (!(await atStart().catch(() => false))) {
-          // Most menus and dialogs close with Escape; a reload covers the rest.
-          await page.keyboard.press("Escape").catch(() => undefined);
-          await waitForQuiet(page);
-          if (!(await atStart().catch(() => false)))
-            await reachScope(page, surface.path, [], skipShell);
+      await freshPage(page, surface.path);
+      const start = await signature(page, skipShell);
+      enqueue([], await listControls(page, null, skipShell), false);
+      while ((queue.length || finale.length) && used < MAX_CONTROLS) {
+        let chain = queue.shift();
+        if (!chain) {
+          const next = finale.findIndex((steps) => !endsTheSession(steps.at(-1)!));
+          chain = finale.splice(next === -1 ? 0 : next, 1)[0];
         }
-        return listControls(page, scope, skipShell);
-      };
-      await reachScope(page, surface.path, [], skipShell);
-      start = await pageState(page, "");
-      for (const control of inUseOrder(await listControls(page, null, skipShell))) {
-        known.add(control.key);
-        queue.push([control.key]);
-      }
-      while (queue.length && used < MAX_CONTROLS) {
-        const chain = queue.shift()!;
         const key = chain.at(-1)!;
         if (done.has(key)) continue;
         done.add(key);
-        const controls = await visit(chain.slice(0, -1));
-        for (const item of controls)
-          if (!known.has(item.key)) {
-            known.add(item.key);
-            queue.push([...chain.slice(0, -1), item.key]);
+        const steps = chain.slice(0, -1);
+        const where = steps.map(nameOf).join(" > ");
+        const label = `${where ? `${where} > ` : ""}${labelOf(key).replace(" ", ' "')}"`;
+        // Reach the control from the page as it first settled, or from the
+        // menu or dialog it sits in if that is still open from the steps
+        // that lead to it.
+        const scope = scopeOf(key);
+        const stillOpen =
+          steps.length > 0 &&
+          steps.every((step, index) => trail[index] === step) &&
+          (scope === null ||
+            (await page
+              .evaluate((scope) => {
+                const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
+                if (!node || node.closest("[aria-hidden='true']")) return false;
+                const box = node.getBoundingClientRect();
+                return box.width > 0 && box.height > 0;
+              }, scope)
+              .catch(() => false)));
+        if (!steps.length) {
+          if ((await signature(page, skipShell)) !== start) {
+            // Most menus and dialogs close with Escape; a fresh page covers
+            // the rest.
+            await page.keyboard.press("Escape").catch(() => undefined);
+            await waitForQuiet(page);
+            if ((await signature(page, skipShell)) !== start) await freshPage(page, surface.path);
           }
+          trail = [];
+        } else if (!stillOpen) {
+          if (!(await replay(page, surface.path, steps, skipShell))) {
+            findings.push({
+              check: "coverage",
+              detail: `${label} could not be reached again: a step before it was gone`,
+            });
+            trail = [];
+            continue;
+          }
+          trail = [...steps];
+        }
+        const controls = await listControls(page, scope, skipShell);
         const control = controls.find((item) => item.key === key);
         if (!control) {
-          findings.push({
-            check: "coverage",
-            detail: `${key.split(">").at(-1)!.split("|").slice(0, 2).join(" ")} was gone when its turn came`,
-          });
+          findings.push({ check: "coverage", detail: `${label} was gone when its turn came` });
           continue;
         }
         const errorsBefore = problems.length;
-        const outcome = await useControl(page, control);
+        // Up to three steps deep: the controls inside what this one opened,
+        // and any that using it made appear, like Send once a message is typed.
+        const appear = async () => {
+          if (chain.length >= 3) return;
+          enqueue(
+            chain,
+            [
+              ...(scope ? await listControls(page, scope, skipShell) : []),
+              ...(await listControls(page, null, skipShell)),
+            ],
+            false,
+          );
+        };
+        const outcome = await exerciseControl(page, control, appear);
         used += 1;
-        const where = chain
-          .slice(0, -1)
-          .map((opener) => opener.split(">").at(-1)!.split("|")[1])
-          .join(" > ");
-        const label = `${where ? `${where} > ` : ""}${control.role} "${control.name}"`;
+        trail.push(key);
         lines.push(`${label} | ${outcome.result}`);
         if (outcome.problem)
           findings.push({ check: "interaction", detail: `${label}: ${outcome.problem}` });
         for (const detail of problems.slice(errorsBefore))
           if (!surface.expectedError?.test(detail))
             findings.push({ check: "errors", detail: `${label}: ${detail}` });
-        // Two levels down: the controls inside what this one opened.
-        if (outcome.opened && chain.length < 3) {
-          const marked = await page
-            .evaluate(
-              ({ opened, key }) => {
-                const name = (node: Element) =>
-                  (
-                    node.getAttribute("aria-label") ||
-                    (node.getAttribute("aria-labelledby") ?? "")
-                      .split(/\s+/)
-                      .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
-                      .join(" ")
-                      .trim() ||
-                    node.querySelector("h1, h2, h3, [role=heading]")?.textContent?.trim() ||
-                    ""
-                  )
-                    .replace(/\s+/g, " ")
-                    .slice(0, 60);
-                const match = [
-                  ...document.querySelectorAll(
-                    "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
-                  ),
-                ]
-                  .reverse()
-                  .find((node) => {
-                    const box = node.getBoundingClientRect();
-                    return (
-                      box.width > 0 &&
-                      box.height > 0 &&
-                      !node.closest("[aria-hidden='true']") &&
-                      opened.includes(`"${name(node)}"`)
-                    );
-                  });
-                match?.setAttribute("data-kova-scope", key);
-                return Boolean(match);
-              },
-              { opened: outcome.opened, key },
-            )
-            .catch(() => false);
-          if (marked) {
-            const nested = inUseOrder(await listControls(page, key, skipShell)).filter(
-              (item) => !known.has(item.key),
-            );
-            for (const item of nested) known.add(item.key);
-            queue.unshift(...nested.map((item) => [...chain, item.key]));
-          }
+        if (chain.length < 3) {
+          if (outcome.opened && (await markScope(page, outcome.opened, key)))
+            enqueue(chain, await listControls(page, key, skipShell), true);
+          if (control.kind !== "text") await appear();
         }
       }
-      if (queue.length)
+      const left = queue.length + finale.length;
+      if (left)
         findings.push({
           check: "coverage",
-          detail: `${queue.length} more controls past the limit of ${MAX_CONTROLS} were not used`,
+          detail: `${left} more controls past the limit of ${MAX_CONTROLS} were not used`,
         });
       for (const line of lines)
         console.log(`[controls] ${info.project.name} | ${surface.name} | ${state} | ${line}`);

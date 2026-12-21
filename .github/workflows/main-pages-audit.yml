@@ -96,8 +96,10 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # A full WebKit shard of signed-in and signed-out pages ran past 45 minutes.
-    timeout-minutes: 60
+    # A full WebKit shard of signed-in and signed-out pages ran past 45 minutes,
+    # and using every control on each page, one fresh page at a time, takes
+    # longer still.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
