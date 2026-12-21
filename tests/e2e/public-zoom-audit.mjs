@@ -1,3 +1,4 @@
+import { zoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
 import { chromium, expect, test } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -196,19 +197,30 @@ for (const [i, route] of routes.entries()) {
               )
               .toBeLessThanOrEqual(1);
             const menu = page.locator('button[aria-controls="public-mobile-navigation"]');
-            if (await menu.isVisible()) {
-              await menu.click();
+            // A missing mobile toggle must not silently remove every menu check.
+            if (path !== "/" && measured.width < 1024) await expect(menu).toBeVisible();
+            const mobile = await menu.isVisible();
+            if (mobile) {
+              const drawer = page.locator("#public-mobile-navigation");
+              await expect(menu).toHaveAttribute("aria-expanded", "false");
+              await expect(drawer).toBeHidden();
+              await zoomClick(menu);
               await expect(menu).toHaveAttribute("aria-expanded", "true");
+              await expect(drawer).toBeVisible();
               await page.keyboard.press("Escape");
               await expect(menu).toBeFocused();
               await expect(menu).toHaveAttribute("aria-expanded", "false");
+              await expect(drawer).toBeHidden();
             }
             if (path === "/contact-support") {
               const box = page.getByRole("searchbox", { name: "Search support" });
-              await box.click();
+              await zoomClick(box);
+              await expect(box).toBeFocused();
               await box.fill("billing");
               await expect(page.locator(".kova-support-answer").first()).toBeVisible();
-              await page.getByRole("button", { name: "Clear search", exact: true }).first().click();
+              await zoomClick(
+                page.getByRole("button", { name: "Clear search", exact: true }).first(),
+              );
               await expect(box).toHaveValue("");
               await expect(box).toBeFocused();
             }
@@ -223,16 +235,21 @@ for (const [i, route] of routes.entries()) {
                 'a[href]:visible:not([tabindex="-1"]),button:enabled:visible:not([tabindex="-1"]),input:enabled:visible:not([tabindex="-1"]),summary:visible:not([tabindex="-1"])',
               )
               .first();
+            const header = page.locator(".kova-public-header");
+            const headerTop = async () => header.evaluate((el) => el.getBoundingClientRect().top);
             await first.focus();
             await expect(first).toBeFocused();
+            if (path !== "/") await expect(first).toHaveCSS("position", "fixed");
             await page.keyboard.press("Tab");
             await expect(first).not.toBeFocused();
             await expect
               .poll(() => page.evaluate(() => document.activeElement !== document.body))
               .toBe(true);
+            const before = path === "/" ? null : await headerTop();
             await page.keyboard.press("Shift+Tab");
             await expect(first).toBeFocused();
-            rows.push({ factor, actual, percent, ...measured });
+            if (before !== null) expect(await headerTop()).toBeCloseTo(before, 1);
+            rows.push({ factor, actual, percent, mobile, ...measured });
           }
         }
         expect(rows).toHaveLength(nativeZoom.length * textSizes.length);

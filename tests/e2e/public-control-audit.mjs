@@ -304,6 +304,7 @@ async function auditNavigation(page, input, data) {
       ).toEqual(links);
     }
   } else await expect(page.locator(".public-website-header .public-website-brand")).toBeVisible();
+  data.skipToMenu = null;
   data.outsideDismissal = null;
   if (await toggle.isVisible()) {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -328,6 +329,18 @@ async function auditNavigation(page, input, data) {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(toggle).toBeFocused();
+    // Switching from the focused skip link to a pointer must not shift the header.
+    const skip = page.locator('a.sr-only[href="#main-content"]');
+    await skip.focus();
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS("position", "fixed");
+    await choose(toggle, input);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(toggle).toBeFocused();
+    data.skipToMenu = input;
     await toggle.press("Space");
     await expect(drawer).toBeVisible();
     await choose(toggle, input);

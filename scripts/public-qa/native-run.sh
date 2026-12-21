@@ -7,19 +7,36 @@ test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
 node scripts/azure/local-preview.mjs --duration-ms=7200000 > preview.log 2>&1 &
 preview=$!
 cleanup() {
-  if [[ -n "${driver_pid:-}" ]]; then kill "$driver_pid" || true; fi
+  if [[ -n "${driver_pid:-}" ]]; then
+    kill "$driver_pid" || true
+    # Allow SafariDriver to flush any discovery diagnostics before copying them.
+    if [[ -n "${SIM_UDID:-}" ]]; then
+      for _ in {1..5}; do
+        if ! kill -0 "$driver_pid" 2>/dev/null; then break; fi
+        sleep 1
+      done
+    fi
+  fi
   if [[ -n "${emulator_pid:-}" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
     kill "$emulator_pid" || true
   fi
   if [[ -n "${SIM_UDID:-}" ]]; then
     # Preserve diagnostics only when discovery failed before the first test.
     if [[ -n "${driver_pid:-}" && ! -e "native-evidence/$NATIVE_TARGET.jsonl" ]]; then
-      for log in "$HOME/Library/Logs/com.apple.WebDriver/"*"$driver_pid"*; do
-        if [[ -f "$log" ]]; then
-          mkdir -p native-evidence/discovery
-          cp "$log" native-evidence/discovery/
-        fi
-      done
+      # On Xcode 27 the launcher PID may not occur in any log filename.
+      # Record the selected simulator even when no session log was produced.
+      mkdir -p native-evidence/discovery
+      {
+        printf 'head=%s target=%s udid=%s driver_pid=%s\n' "$KOVA_BUILD_SHA" "$NATIVE_TARGET" "$SIM_UDID" "$driver_pid"
+        xcode-select -p
+        /usr/bin/safaridriver --version
+        xcrun simctl list devices booted | grep -F "$SIM_UDID" || echo "Selected simulator not booted"
+        xcrun simctl spawn "$SIM_UDID" launchctl list | grep -Ei 'mobilesafari|webinspectord' || echo "No matching simulator services listed"
+      } > native-evidence/discovery/host.txt 2>&1 || echo "Could not capture simulator metadata" >&2
+      if [[ -d "$HOME/Library/Logs/com.apple.WebDriver" ]]; then
+        find "$HOME/Library/Logs/com.apple.WebDriver" -type f -newer driver-start \
+          -exec cp {} native-evidence/discovery/ \; || echo "Could not collect WebDriver logs" >&2
+      fi
     fi
     xcrun simctl shutdown "$SIM_UDID" || true
   fi
@@ -71,6 +88,7 @@ sys.exit("No matching "+model+" simulator for "+runtime)
       test -d "$hub"
       open -a "$hub" "devices://manage/select?id=$SIM_UDID"
       xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+      touch driver-start
       /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
     else
       /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &

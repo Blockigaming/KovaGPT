@@ -1418,3 +1418,17 @@ html:has([data-public-motion="none"]) {
   top: auto;
   max-height: none;
 }
+
+/* Forced colors replace a control's background immediately. Keep its text
+   and background in sync when entering and leaving the system palette. */
+[data-public-shell] :is(a, button, summary, [role="button"], [role="tab"]) {
+  transition-property:
+    transform, translate, scale, rotate, opacity, box-shadow, border-color, text-decoration-color !important;
+}
+
+/* The focus utility resets positioning to static. Keep the skip link out of
+   flow so blurring it cannot move the menu between mouse down and mouse up. */
+body:has([data-public-shell]) a.sr-only[href="#main-content"]:focus {
+  position: fixed;
+  max-inline-size: calc(100% - 5rem);
+}

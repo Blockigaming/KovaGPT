@@ -177,6 +177,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     keyboard: ["toggle"],
     reverseKeyboard: ["toggle"],
     navigationChecked: true,
+    skipToMenu: "touch",
     outsideDismissal: { trusted: true, pointer: "touch", footer: true },
     footer: 1,
     footerMode: "links",
@@ -235,6 +236,9 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { inputs: ["keydown", "mousedown", "pointer-mouse"] },
     { input: "mouse" },
     { navigationChecked: false },
+    { skipToMenu: undefined },
+    { skipToMenu: null },
+    { skipToMenu: "mouse" },
     { outsideDismissal: undefined },
     { outsideDismissal: null },
     { outsideDismissal: { ...good.outsideDismissal, footer: false } },
@@ -307,6 +311,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           mainTargets[route].length * methodsFor(config, input).length +
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
+        skipToMenu: route === "/" ? null : input,
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
         skipFocus: true,
         ...(["/privacy", "/terms", "/refund"].includes(route)
@@ -337,6 +342,8 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
         c.route === "/modes" ? { ...c, articleExamples: c.articleExamples - 1 } : c,
       ),
     },
+    { cases: [{ ...cases[0], skipToMenu: null }, ...cases.slice(1)] },
+    { cases: [{ ...cases[0], skipToMenu: cases[1].skipToMenu }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], skipFocus: false }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: null }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: cases[1].outsideDismissal }, ...cases.slice(1)] },
@@ -1348,4 +1355,35 @@ test("Help requires every pagination step with each pointer and both keyboard ke
     const full = steps.filter((a) => a.key !== "Show more answers after 72");
     verifyHelpPagination([...full, ...answers.slice(0, 72)], method);
   }
+});
+
+test("Public control labels and fills switch contrast palettes together", () => {
+  const css = read("src/components/public/public-foundation.css");
+  const selector = '[data-public-shell] :is(a, button, summary, [role="button"], [role="tab"])';
+  assert.ok(css.includes(selector));
+  const rule = css.split(selector).at(-1).split("}")[0];
+  const transitions = rule
+    .match(/transition-property:([^;]+)!important/)[1]
+    .split(",")
+    .map((name) => name.trim());
+  for (const name of ["all", "color", "background", "background-color"])
+    assert.ok(!transitions.includes(name));
+  for (const name of ["opacity", "transform"]) assert.ok(transitions.includes(name));
+});
+
+test("Native zoom requires trusted mouse events on the intended target", () => {
+  const audit = read("tests/e2e/public-zoom-audit.mjs");
+  assert.match(audit, /measured.width < 1024\) await expect\(menu\).toBeVisible/);
+  assert.match(audit, /await zoomClick\(menu\)/);
+  assert.match(audit, /await expect\(drawer\).toBeVisible/);
+  assert.match(audit, /await expect\(drawer\).toBeHidden/);
+  assert.match(audit, /await expect\(box\).toBeFocused/);
+  const css = read("src/components/public/public-foundation.css");
+  assert.match(css, /a\.sr-only\[href="#main-content"\]:focus\s*\{\s*position: fixed/);
+  assert.match(audit, /expect\(await headerTop\(\)\).toBeCloseTo\(before/);
+  const helper = read("scripts/public-qa/zoom-pointer.mjs");
+  assert.match(helper, /await locator\.click\(\)/);
+  assert.match(helper, /event\.isTrusted/);
+  assert.match(helper, /event\.composedPath\(\).includes\(el\)/);
+  assert.doesNotMatch(helper, /dispatchEvent|force: true/);
 });

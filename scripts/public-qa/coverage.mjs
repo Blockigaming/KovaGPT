@@ -126,7 +126,8 @@ export function verifyPaths(r, config, route, input) {
 
 const legalDocuments = new Set(["/privacy", "/terms", "/refund"]);
 
-function verifyDismissal({ route, input, outsideDismissal }, config) {
+function verifyNavigation({ route, input, outsideDismissal, skipToMenu }, config) {
+  assert.equal(skipToMenu, route !== "/" && config.width < 1024 ? input : null);
   assert.deepEqual(
     outsideDismissal,
     route !== "/" && config.width < 1024 ? { trusted: true, pointer: input, footer: true } : null,
@@ -176,7 +177,7 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.ok(r.keyboard.length > 0);
   assert.ok(r.reverseKeyboard.length > 0);
   assert.equal(r.navigationChecked, true);
-  verifyDismissal(r, config);
+  verifyNavigation(r, config);
   assert.equal(r.footer, 1);
   assert.ok(["links", "accordion"].includes(r.footerMode));
   const switches = r.actions.filter((a) => a.kind === "footer-switch");
@@ -289,6 +290,7 @@ function collect(sha, config) {
       theme,
       input,
       outsideDismissal: r.outsideDismissal,
+      skipToMenu: r.skipToMenu,
       ...(route === "/modes"
         ? {
             articleExamples: r.actions.reduce(
@@ -333,7 +335,7 @@ export function verifyReceipt(r, sha, config) {
     pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
-    verifyDismissal(c, config);
+    verifyNavigation(c, config);
     assert.equal(c.skipFocus, true);
     if (legalDocuments.has(c.route)) exact(c.backToTop, [c.input, "keyboard"]);
     if (c.route === "/modes")
