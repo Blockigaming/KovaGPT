@@ -56,15 +56,17 @@ wait_http http://127.0.0.1:4189/terms
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
     if [[ "$NATIVE_TARGET" != Mac ]]; then
-      # The runner can expose newer runtimes than its default Xcode.
-      # SafariDriver is a separate process, so select the same toolchain
-      # system-wide on this ephemeral host before discovering the simulator.
-      xcode_contents=/Applications/Xcode_27.2.app/Contents
+      # SafariDriver 27.0.1 cannot discover Safari in a 27.2 simulator even
+      # when the device, MobileSafari and webinspectord are all running.
+      # Match the installed host SafariDriver to Xcode and iOS 27.0 exactly.
+      xcode_contents=/Applications/Xcode_27.0.app/Contents
       sudo xcode-select --switch "$xcode_contents/Developer"
       xcodebuild -version
-      /usr/bin/safaridriver --version
+      driver_version="$(/usr/bin/safaridriver --version)"
+      echo "$driver_version"
+      [[ "$driver_version" == "Included with Safari 27.0"* ]]
       sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-      [[ "$sdk" == 27.2 ]]
+      [[ "$sdk" == 27.0 ]]
       SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
 import json,os,sys
 devices=json.load(sys.stdin)["devices"]

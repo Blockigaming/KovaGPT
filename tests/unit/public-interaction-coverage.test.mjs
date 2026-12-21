@@ -1401,7 +1401,11 @@ test("Every hosted reader report must contain all 200 matching speech attachment
 
 test("Xcode 27 opens the booted simulator in the selected Device Hub before Safari", () => {
   const runner = read("scripts/public-qa/native-run.sh");
-  assert.ok(runner.includes("xcode_contents=/Applications/Xcode_27.2.app/Contents"));
+  assert.ok(runner.includes("xcode_contents=/Applications/Xcode_27.0.app/Contents"));
+  assert.ok(runner.includes('driver_version="$(/usr/bin/safaridriver --version)"'));
+  assert.ok(runner.includes('[[ "$driver_version" == "Included with Safari 27.0"* ]]'));
+  assert.ok(runner.includes('[[ "$sdk" == 27.0 ]]'));
+  assert.ok(!runner.includes("Xcode_27.2"));
   const steps = [
     'sudo xcode-select --switch "$xcode_contents/Developer"',
     'xcrun simctl bootstatus "$SIM_UDID" -b',
