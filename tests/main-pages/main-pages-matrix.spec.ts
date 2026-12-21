@@ -893,6 +893,27 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
         (url) => url.pathname === "/auth/v1/logout" && url.searchParams.get("scope") === "others",
         (route) => route.fulfill({ status: 204, body: "" }),
       );
+      // Setting up an authenticator app shows a code to scan; finishing it
+      // needs a real app's code, which the review never sends.
+      await page.route(
+        (url) => /^\/auth\/v1\/factors(\/[^/]+)?$/.test(url.pathname),
+        (route) => {
+          const factor = {
+            id: "review-authenticator",
+            type: "totp",
+            friendly_name: "Review authenticator",
+            totp: {
+              qr_code:
+                "data:image/svg+xml;utf-8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='white'/></svg>",
+              secret: "JBSWY3DPEHPK3PXP",
+              uri: "otpauth://totp/KovaGPT:review?secret=JBSWY3DPEHPK3PXP&issuer=KovaGPT",
+            },
+          };
+          return route.request().method() === "DELETE"
+            ? route.fulfill({ json: { id: factor.id } })
+            : route.fulfill({ json: factor });
+        },
+      );
     } else await app.fixture(page, base, false);
   }
   await page.addInitScript(
@@ -1740,6 +1761,8 @@ type ControlInfo = {
   external: boolean;
   newTab: boolean;
   inputType: string;
+  // The most characters the field takes, or 0 for no limit.
+  maxLength: number;
   // Its pressed, checked, selected and open states and its value, so a
   // change anywhere on the page can be told from the page as it started.
   state: string;
@@ -1916,7 +1939,14 @@ async function listControls(
           href,
           external,
           newTab: tag === "a" && (node as HTMLAnchorElement).target === "_blank",
-          inputType: type,
+          // A text field that asks for digits takes a number like a number
+          // field does.
+          inputType:
+            node.getAttribute("inputmode") === "numeric" && !["number", "tel"].includes(type)
+              ? "number"
+              : type,
+          maxLength:
+            (node as HTMLInputElement).maxLength > 0 ? (node as HTMLInputElement).maxLength : 0,
           state: [
             attr("aria-expanded"),
             attr("aria-pressed"),
@@ -2056,7 +2086,10 @@ async function waitForQuiet(page: Page) {
 }
 
 // A value each kind of field takes, so typing into it can be checked.
-function sampleFor(inputType: string) {
+// Within the field's own length limit, as a person typing would be stopped.
+const sampleFor = (control: ControlInfo) =>
+  sampleForType(control.inputType).slice(0, control.maxLength || undefined);
+function sampleForType(inputType: string) {
   switch (inputType) {
     case "email":
       return reviewerEmail;
@@ -2101,7 +2134,7 @@ async function perform(page: Page, control: ControlInfo) {
   const target = page.locator(`[data-kova-control=${JSON.stringify(control.key)}]`).first();
   switch (control.kind) {
     case "text":
-      await target.fill(sampleFor(control.inputType), { timeout: 5_000 });
+      await target.fill(sampleFor(control), { timeout: 5_000 });
       return;
     case "select": {
       const current = await target.inputValue();
@@ -2190,7 +2223,12 @@ async function exerciseControl(
   );
   const popup = page.waitForEvent("popup", { timeout: 1000 }).then(
     async (opened) => {
-      extra.push(`opens a new tab at ${new URL(opened.url()).pathname || opened.url()}`);
+      // A new tab may still show a blank address while it starts loading.
+      await opened.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => undefined);
+      const address = opened.url();
+      extra.push(
+        `opens a new tab at ${URL.canParse(address) ? new URL(address).pathname : address || "a blank page"}`,
+      );
       await opened.close().catch(() => undefined);
     },
     () => undefined,
@@ -2207,7 +2245,7 @@ async function exerciseControl(
   page.on("request", onRequest);
   try {
     if (control.kind === "text") {
-      const value = sampleFor(control.inputType);
+      const value = sampleFor(control);
       await target.fill(value, { timeout: 5_000 });
       const typed = await target
         .evaluate((node) =>
