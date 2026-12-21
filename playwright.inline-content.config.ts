@@ -36,7 +36,18 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: "desktop",
+      use: {
+        browserName:
+          process.env.KOVA_QUIZ_ENGINE === "webkit"
+            ? "webkit"
+            : process.env.KOVA_QUIZ_ENGINE === "firefox"
+              ? "firefox"
+              : "chromium",
+        viewport: { width: 1440, height: 900 },
+      },
+    },
     { name: "tablet", use: { viewport: { width: 768, height: 1024 }, hasTouch: true } },
     {
       name: "phone",

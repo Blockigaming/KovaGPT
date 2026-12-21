@@ -71,6 +71,7 @@ import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 import type { Message } from "@/lib/chat-store";
+import { widgetIntro } from "./widget-intro";
 import { extractCharts } from "./chat-chart-utils";
 import { extractEmailFromMessage, openEmailCompose } from "./message-action-utils";
 import {
@@ -569,6 +570,7 @@ function ChatMessageInner({
     () => (isUser || streaming ? [] : splitGenerativeContent(cleanedResponse)),
     [cleanedResponse, isUser, streaming],
   );
+  const intro = useMemo(() => widgetIntro(canvasParts), [canvasParts]);
   const hasWidget = canvasParts.some((part) => part.kind === "widget");
   // Steps recorded with their position show between the paragraphs they happened around.
   const replySegments = useMemo(
@@ -1039,6 +1041,7 @@ function ChatMessageInner({
               {!isUser && message.voiceAcknowledgment && (
                 <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
               )}
+              {intro && <p data-widget-intro>{intro}</p>}
               {message.pendingImage && !message.content ? (
                 <ChatLoadingIndicator label="Generating image" />
               ) : waitingForFirstToken && !replySegments ? (

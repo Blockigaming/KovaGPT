@@ -340,3 +340,28 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+if (process.env.KOVA_CATALOG_ACTIONS === "1") {
+  for (const theme of ["light", "dark"] as const)
+    for (let offset = 0; offset < 340; offset += 20) {
+      test(`${theme} catalog actions ${offset + 1}–${offset + 20}`, async ({ page }) => {
+        test.setTimeout(180000);
+        const { errors } = await boot(page, theme, true, offset);
+        for (const panel of await page.locator(".gallery-case").all()) {
+          const summary = panel.locator(".kova-chart-options > summary");
+          await summary.click();
+          const [download] = await Promise.all([
+            page.waitForEvent("download", { timeout: 10000 }),
+            panel.getByRole("button", { name: "Export CSV", exact: true }).click(),
+          ]);
+          expect(await download.failure()).toBeNull();
+          expect(download.suggestedFilename()).toMatch(/\.csv$/i);
+          const bytes = await readFile((await download.path())!);
+          expect(bytes.length).toBeGreaterThan(0);
+          await summary.click();
+          await expect(panel.locator(".kova-chart-options")).not.toHaveAttribute("open", "");
+        }
+        expect(errors).toEqual([]);
+      });
+    }
+}

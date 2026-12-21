@@ -117,3 +117,115 @@ for (const theme of ["light", "dark"] as const) {
     ).toBeLessThanOrEqual(1);
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`widget-only guidance and authored text order (${theme})`, async ({ page }, info) => {
+    test.setTimeout(120000);
+    const quiz = [
+      "```kova-interactive",
+      JSON.stringify({
+        version: 1,
+        type: "quiz",
+        id: "history",
+        title: "American History",
+        cards: [
+          {
+            front:
+              "Which 1803 purchase from France greatly expanded the territory of the United States?",
+            options: [
+              "The Oregon Country",
+              "The Louisiana Purchase",
+              "The Gadsden Purchase",
+              "The Florida Purchase",
+            ].map((label, i) => ({ label, value: "opt" + i })),
+            answer: "opt1",
+            back: "The Louisiana Purchase nearly doubled the size of the United States.",
+            hint: "Think of New Orleans.",
+          },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    const plot = [
+      "```kova-chart",
+      JSON.stringify({
+        type: "bar",
+        title: "Survey results",
+        xKey: "name",
+        keys: ["value"],
+        data: [
+          { name: "A", value: 3 },
+          { name: "B", value: 6 },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    await fixture(page, theme, true, true, "plus", {
+      savedMessages: [
+        { id: "prompt", role: "user", content: "Make a quiz and chart." },
+        { id: "bare-plot", role: "assistant", content: plot },
+        {
+          id: "mixed-reply",
+          role: "assistant",
+          content: [
+            "First compare the groups.",
+            plot,
+            "Now try the quiz.",
+            quiz,
+            "Review your answer.",
+          ].join("\n\n"),
+        },
+        { id: "bare-quiz", role: "assistant", content: quiz },
+      ],
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const mixed = page.locator('[data-message-id="mixed-reply"]');
+    await expect(mixed.locator("[data-widget-intro]")).toHaveCount(0);
+    await expect(page.locator('[data-message-id="bare-plot"] [data-widget-intro]')).toContainText(
+      "2 rows",
+    );
+    const sequence = [
+      mixed.getByText("First compare the groups.", { exact: true }),
+      mixed.locator(".kova-chart-workbench"),
+      mixed.getByText("Now try the quiz.", { exact: true }),
+      mixed.locator('[data-interactive-type="quiz"]'),
+      mixed.getByText("Review your answer.", { exact: true }),
+    ];
+    for (const item of sequence) await expect(item).toBeVisible();
+    const ys = await Promise.all(
+      sequence.map((item) => item.evaluate((e) => e.getBoundingClientRect().top)),
+    );
+    expect(ys.every((y, i) => !i || y > ys[i - 1])).toBe(true);
+    const response = page.locator('[data-message-id="bare-quiz"]');
+    await expect(response.locator("[data-widget-intro]")).toContainText("Try this question");
+    const card = response.locator('[data-interactive-type="quiz"]');
+    await expect(card).toBeVisible();
+    await response.screenshot({ path: info.outputPath("american-history.png") });
+    for (const width of [
+      320, 360, 375, 390, 412, 430, 568, 667, 768, 820, 844, 1024, 1180, 1280, 1366, 1440, 1728,
+      1920,
+    ]) {
+      await page.setViewportSize({ width, height: 920 });
+      for (const forcedColors of ["none", "active"] as const)
+        for (const reducedMotion of ["reduce", "no-preference"] as const) {
+          await page.emulateMedia({ forcedColors, reducedMotion });
+          const geometry = await card.evaluate((el) => {
+            const title = el.querySelector("h3")!.getBoundingClientRect();
+            const question = el.querySelector("legend")!.getBoundingClientRect();
+            return {
+              top: title.top - el.getBoundingClientRect().top,
+              align: Array.from(el.querySelectorAll("input"), (input) =>
+                Math.abs(input.getBoundingClientRect().left - question.left),
+              ),
+              overflow: el.scrollWidth - el.clientWidth,
+            };
+          });
+          expect(geometry.top).toBeLessThanOrEqual(21);
+          expect(geometry.align).toHaveLength(4);
+          expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
+          expect(geometry.overflow).toBeLessThanOrEqual(1);
+        }
+    }
+  });
+}

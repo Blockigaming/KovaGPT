@@ -2127,3 +2127,13 @@ body {
   outline-offset: -2px !important;
   box-shadow: none !important;
 }
+
+/* Markdown heading/paragraph rhythm must not add padding inside native controls. */
+.prose-chat [data-interactive-type] > h3,
+.prose-chat [data-interactive-type] > header > h3,
+.prose-chat [data-interactive-type] p[aria-live="polite"] {
+  margin-block: 0;
+}
+.prose-chat [data-interactive-type] legend {
+  padding-inline: 0;
+}
