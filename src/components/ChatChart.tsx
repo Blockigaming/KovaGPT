@@ -388,7 +388,7 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
           <div
             className="h-56 w-full min-w-0 sm:h-72"
             role="img"
-            aria-label={`${type} chart with ${spec.data.length} data points`}
+            aria-label={`${type} chart with ${spec.data.length} data point${spec.data.length === 1 ? "" : "s"}`}
           >
             <ResponsiveContainer width="100%" height="100%">
               {intervals ? (

@@ -50,7 +50,9 @@ function chatHistoryPresentation(
   const waiting = ["connecting", "saving_device", "syncing", "pending"].includes(next.phase);
   const recoveryPhase = recoverable
     ? next.phase
-    : previous.ownerId === next.ownerId && waiting
+    : previous.ownerId === next.ownerId &&
+        waiting &&
+        !(next.deviceSaved && previous.recoveryPhase === "device_error")
       ? previous.recoveryPhase
       : undefined;
   return { ...next, recoveryPhase };
@@ -334,8 +336,11 @@ export function ChatHistorySyncRuntime() {
       });
       const writer = controller;
       let initializing = false;
+      let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+      writerSignal.addEventListener("abort", () => clearTimeout(recoveryTimer), { once: true });
       const initializeWriter = async () => {
         if (writerSignal.aborted || initializing) return;
+        clearTimeout(recoveryTimer);
         initializing = true;
         try {
           // Safari can transiently reject IndexedDB initialization after navigation
@@ -350,6 +355,9 @@ export function ChatHistorySyncRuntime() {
               const delay = retryDelays[attempt];
               if (delay === undefined) {
                 event("device_error");
+                // Manual retry preempts this timer. Keep the lock and never
+                // enable edits until the owner's snapshot is durable.
+                recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
                 return;
               }
               await new Promise<void>((resolve) => {
