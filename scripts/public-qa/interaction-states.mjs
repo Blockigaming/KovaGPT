@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
-import { groups, transitions, archives, faqTopics, mainTargets } from "./paths.mjs";
+import { groups, transitions, triples, archives, faqTopics, mainTargets } from "./paths.mjs";
+import { checkContrast } from "./zoom-contrast.mjs";
+import { overviewHandoffs } from "./handoffs.mjs";
 import { connectorExamples } from "./examples.mjs";
 
 const languages = [
@@ -168,7 +170,7 @@ async function preview(page, route, selector, index, label) {
   }
 }
 
-async function switches(page, route, method, choose, record) {
+export async function switches(page, route, method, choose, record) {
   for (const [selector, names] of groups[route] ?? []) {
     const buttons = page.locator(selector).locator("button[aria-pressed]");
     await expect(buttons).toHaveCount(names.length);
@@ -186,16 +188,37 @@ async function switches(page, route, method, choose, record) {
     }
     let from = start[0];
     await preview(page, route, selector, from, names[from]);
-    for (const to of transitions(names.length, from)) {
+    const select = async (to) => {
       const button = buttons.nth(to);
       if (method === "keyboard" && from === to) await button.press("Space");
       else await choose(button, method);
       await expect.poll(active).toEqual([to]);
       await preview(page, route, selector, to, names[to]);
+    };
+    const scanned = new Set();
+    for (const to of transitions(names.length, from)) {
+      await select(to);
       record("transition", JSON.stringify([selector, names[from], names[to]]));
+      if (!scanned.has(to)) {
+        const contrast = await checkContrast(page, "selection", selector);
+        await expect.poll(active).toEqual([to]);
+        record("selection-contrast", JSON.stringify([selector, names[to]]), { contrast });
+        scanned.add(to);
+      }
       from = to;
     }
     expect(from).toBe(start[0]);
+    const history = [];
+    for (const to of triples(names.length, from)) {
+      await select(to);
+      history.push(names[to]);
+      if (history.length === 3) {
+        record("triple", JSON.stringify([selector, ...history]));
+        history.shift();
+      }
+      from = to;
+    }
+    expect(history).toEqual([names[start[0]], names[start[0]]]);
   }
 }
 
@@ -303,10 +326,12 @@ async function install(page, method, choose, record) {
 
 export async function auditScenarios(page, route, config, input, data, choose, pointFor) {
   for (const method of methodsFor(config, input)) {
-    const record = (kind, key) => data.actions.push({ kind, key, method, completed: true });
+    const record = (kind, key, details) =>
+      data.actions.push({ kind, key, method, completed: true, ...details });
     await switches(page, route, method, choose, record);
     if (route === "/") await accountEntry(page, method, choose, record);
     if (route === "/overview" && method === "keyboard") await milestoneKeys(page, record);
+    if (route === "/overview") await overviewHandoffs(page, method, choose, record);
     if (route === "/legal") await policySearch(page, method, choose, record);
     if (route === "/changelog") await archive(page, method, choose, record);
     if (route === "/resources/faq") await faq(page, method, choose, record);

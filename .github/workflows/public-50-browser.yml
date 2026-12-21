@@ -786,6 +786,7 @@ jobs:
           sparse-checkout: |
             docs/public-destination-review.md
             scripts/public-qa
+            src/lib/public-website-footer.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:

@@ -9,6 +9,25 @@ const origin = "http://127.0.0.1:4189";
 const reader = guidepup[KOVA_READER];
 const [width, height] = profiles[PROFILE];
 let started = false;
+async function readControl(page, key, evidence, prefix, first) {
+  await reader.clearSpokenPhraseLog();
+  await reader.press(key);
+  const focus = page.locator(":focus");
+  await expect(focus).toBeVisible();
+  if (first)
+    await expect
+      .poll(() => focus.evaluate((element, original) => element === original, first))
+      .toBe(key === "Shift+Tab");
+  const speech = [...(await reader.spokenPhraseLog())];
+  evidence[prefix + "Speech"] = speech;
+  const line = (await focus.ariaSnapshot()).split("\n")[0];
+  const match = line.match(/^- [\w-]+ "(.+?)"(?:$|:| \[)/u);
+  expect(match, "Expected a named focused control, found " + line).toBeTruthy();
+  evidence[prefix + "Name"] = match[1];
+  await expect(focus).toHaveAccessibleName(match[1]);
+  verifySpeech(speech, match[1]);
+}
+
 test.beforeAll(async () => {
   expect(process.platform).toBe(KOVA_READER === "nvda" ? "win32" : "linux");
   expect(reader.default()).toBe(true);
@@ -90,17 +109,16 @@ for (const [index, route] of routes.entries())
             evidence.headingSpeech = [...(await reader.spokenPhraseLog())];
             verifySpeech(evidence.headingSpeech, evidence.heading);
             await reader.press("Control+Home", { capture: false });
-            await reader.clearSpokenPhraseLog();
-            await reader.press("Tab");
-            const focus = page.locator(":focus");
-            await expect(focus).toBeVisible();
-            evidence.focusSpeech = [...(await reader.spokenPhraseLog())];
-            const line = (await focus.ariaSnapshot()).split("\n")[0];
-            const match = line.match(/^- [\w-]+ "(.+?)"(?:$|:| \[)/u);
-            expect(match, "Expected a named focused control, found " + line).toBeTruthy();
-            evidence.focusName = match[1];
-            await expect(focus).toHaveAccessibleName(evidence.focusName);
-            verifySpeech(evidence.focusSpeech, evidence.focusName);
+            await readControl(page, "Tab", evidence, "focus");
+            const first = await page.locator(":focus").elementHandle();
+            try {
+              await readControl(page, "Tab", evidence, "next", first);
+              expect(evidence.nextName).not.toBe(evidence.focusName);
+              await readControl(page, "Shift+Tab", evidence, "reverse", first);
+              expect(evidence.reverseName).toBe(evidence.focusName);
+            } finally {
+              await first.dispose();
+            }
             expect(new URL(page.url()).pathname).toBe(path);
             expect(errors).toEqual([]);
           } finally {

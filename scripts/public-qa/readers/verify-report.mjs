@@ -43,6 +43,10 @@ export function verifyReaderReport(report, env = process.env) {
       assert.equal(evidence[key], value, spec.title + " " + key);
     verifySpeech(evidence.headingSpeech, evidence.heading);
     verifySpeech(evidence.focusSpeech, evidence.focusName);
+    assert.notEqual(evidence.nextName, evidence.focusName);
+    verifySpeech(evidence.nextSpeech, evidence.nextName);
+    assert.equal(evidence.reverseName, evidence.focusName);
+    verifySpeech(evidence.reverseSpeech, evidence.reverseName);
     expected.delete(spec.title);
   }
   assert.deepEqual([...expected.keys()], [], "Missing screen reader evidence");

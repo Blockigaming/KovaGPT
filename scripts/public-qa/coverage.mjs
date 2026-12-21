@@ -1,6 +1,7 @@
 import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
 import assert from "node:assert/strict";
 import { mainTargets, modelArticles, requiredScenarios } from "./paths.mjs";
+import { verifyHandoff } from "./handoffs.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
 import {
@@ -165,6 +166,27 @@ export function verifyHelpPagination(items, method) {
   );
 }
 
+// Preserve every inconclusive measurement in the detailed report and
+// propagate its count to the final receipt. An empty scope is not a pass.
+export function contrastEvidence(actions) {
+  const counts = { scans: 0, measured: 0, inconclusive: 0, empty: 0 };
+  const add = (scan, state) => {
+    assert.equal(scan?.state, state, "Missing " + state + " contrast evidence");
+    assert.ok(Number.isSafeInteger(scan.passes) && scan.passes >= 0);
+    assert.ok(Array.isArray(scan.manual));
+    counts.scans++;
+    counts.measured += scan.passes;
+    counts.inconclusive += scan.manual.length;
+    if (!scan.passes && !scan.manual.length) counts.empty++;
+  };
+  for (const action of actions) {
+    if (action.kind === "selection-contrast") add(action.contrast, "selection");
+    if (action.focus) add(action.focusContrast, "focus");
+    if (action.hover) add(action.hoverContrast, "hover");
+  }
+  return counts;
+}
+
 export function verifyPage(r, sha, config, route, theme, input) {
   verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
@@ -224,6 +246,24 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.ok(r.discovered > 0 && Number.isInteger(r.specialActions) && r.specialActions >= 0);
   assert.equal(r.actions.length, r.discovered + r.specialActions);
   assert.ok(r.actions.every((a) => a.completed === true && a.kind));
+  contrastEvidence(r.actions);
+  for (const a of r.actions.slice(0, r.specialActions)) {
+    if (a.kind !== "example-handoff") continue;
+    const [product, target] = JSON.parse(a.key);
+    assert.equal(a.manual, true);
+    verifyHandoff(a.handoff, a.destination, a.method);
+    assert.equal(a.handoff.download, product === "create");
+    if (a.handoff.download) assert.ok(Number.isSafeInteger(a.sampleBytes) && a.sampleBytes > 4);
+    else assert.equal(a.destination, target);
+  }
+  for (const a of r.actions.slice(r.specialActions)) {
+    if (a.method === "mouse") assert.equal(a.hover, true);
+    if (a.kind === "handoff-only" || a.manual || a.handoff) {
+      assert.equal(a.kind, "handoff-only");
+      assert.equal(a.manual, true);
+      verifyHandoff(a.handoff, a.destination, a.method);
+    }
+  }
   const skip = r.actions.slice(r.specialActions).filter((a) => a.skipFocus === true);
   assert.equal(skip.length, 1, route + " must transfer keyboard focus to main");
   assert.equal(skip[0].method, "keyboard");
@@ -254,6 +294,16 @@ export function verifyPage(r, sha, config, route, theme, input) {
     const items = r.actions.filter((a) => a.method === method);
     assert.ok(items.length);
     const count = (kind) => items.filter((a) => a.kind === kind).length;
+    for (const target of mainTargets[route]) {
+      if (!["kovagpt://open", "mailto:support@kovagpt.com", "/api/health"].includes(target))
+        continue;
+      const url = new URL(target, "http://127.0.0.1:4189").href;
+      assert.ok(
+        items.some(
+          (a) => a.mainTarget === target && a.kind === "handoff-only" && a.destination === url,
+        ),
+      );
+    }
     if (route === "/overview") {
       assert.equal(count("quiz"), 6);
       assert.equal(count("gallery"), 11);
@@ -327,6 +377,7 @@ function collect(sha, config) {
       scenarios: verifyPaths(r, config, route, input),
       disabled: r.disabled.length,
       handoffs: r.actions.filter((a) => a.manual).length,
+      contrast: contrastEvidence(r.actions),
       actionIds: r.actionIds,
     };
   });
@@ -362,7 +413,20 @@ export function verifyReceipt(r, sha, config) {
         c.articleExamples,
         modelArticles.length * 6 * methodsFor(config, c.input).length,
       );
-    const scenarios = requiredScenarios(c.route, config, c.input).length;
+    const required = requiredScenarios(c.route, config, c.input);
+    const scenarios = required.length;
+    const minimumHandoffs =
+      required.filter(([, kind]) => kind === "example-handoff").length +
+      (["/status", "/contact", "/download"].includes(c.route)
+        ? methodsFor(config, c.input).length
+        : 0);
+    assert.ok(c.handoffs >= minimumHandoffs && c.handoffs <= c.actions);
+    for (const key of ["scans", "measured", "inconclusive", "empty"])
+      assert.ok(Number.isSafeInteger(c.contrast[key]) && c.contrast[key] >= 0);
+    // Every page has a focused skip link in addition to the selection scans.
+    assert.ok(c.contrast.scans > required.filter(([, k]) => k === "selection-contrast").length);
+    assert.ok(c.contrast.empty <= c.contrast.scans);
+    assert.ok(c.contrast.measured + c.contrast.inconclusive + c.contrast.empty >= c.contrast.scans);
     assert.equal(c.scenarios, scenarios);
     assert.ok(
       Number.isSafeInteger(c.actions) &&
@@ -403,6 +467,7 @@ function reconcile(sha) {
     visits: 0,
     fixtureTests: 0,
     pinchZooms: 0,
+    contrast: { scans: 0, measured: 0, inconclusive: 0, empty: 0 },
   };
   try {
     verifyKeys(readdirSync("evidence"));
@@ -418,9 +483,11 @@ function reconcile(sha) {
       totals.registered += r.destinations;
       totals.visits += r.visits;
       totals.fixtureTests += r.tests - r.cases.length - 1;
-      for (const row of r.cases)
+      for (const row of r.cases) {
         for (const k of ["actions", "scenarios", "handoffs", "disabled", "pinchZooms"])
           totals[k] += row[k];
+        for (const k of Object.keys(totals.contrast)) totals.contrast[k] += row.contrast[k];
+      }
       for (const x of r.manual) manual.add(x);
       for (const x of r.blocked) blocked.add(x);
     } catch (e) {
@@ -447,7 +514,13 @@ function reconcile(sha) {
     totals.scenarios +
     " required scenario steps and " +
     totals.handoffs +
-    " handoffs. " +
+    " intercepted handoffs. Interaction contrast measured " +
+    totals.contrast.measured +
+    " nodes, with " +
+    totals.contrast.inconclusive +
+    " inconclusive nodes and " +
+    totals.contrast.empty +
+    " scans without applicable text. " +
     totals.pinchZooms +
     " mobile visual zoom and focus checks. " +
     totals.visits +

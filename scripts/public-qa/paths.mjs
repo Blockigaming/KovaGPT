@@ -1,5 +1,6 @@
 import { methodsFor } from "./matrix.mjs";
 import { connectorExamples } from "./examples.mjs";
+import { overviewTargets } from "./handoffs.mjs";
 
 export const modelArticles = [
   "#kova-xenon-6.1",
@@ -113,15 +114,26 @@ export const mainTargets = {
 // Each ordered pair occurs exactly once, including pressing an active choice.
 // Start and end at the original selection so the next input starts clean.
 export function transitions(size, start = 0) {
+  return walk(size, start, 1);
+}
+
+// Each vertex encodes the last two choices. Its outgoing edges are all
+// possible third choices. Include the initial two actual presses in the run.
+export function triples(size, start = 0) {
+  return [start, start, ...walk(size, start, 2)];
+}
+
+function walk(size, start, memory) {
   if (!Number.isInteger(size) || size < 1 || !Number.isInteger(start) || start < 0 || start >= size)
     throw Error("Invalid selection bounds");
-  const next = Array(size).fill(0),
-    stack = [start],
+  const vertices = size ** memory;
+  const next = Array(vertices).fill(0),
+    stack = [memory === 1 ? start : start * size + start],
     trail = [];
   while (stack.length) {
     const current = stack.at(-1);
-    if (next[current] === size) trail.push(stack.pop());
-    else stack.push(next[current]++);
+    if (next[current] === size) trail.push(stack.pop() % size);
+    else stack.push((current * size + next[current]++) % vertices);
   }
   return trail.reverse().slice(1);
 }
@@ -212,14 +224,21 @@ export function requiredScenarios(route, config, input) {
   for (const method of methodsFor(config, input)) {
     const add = (kind, key) => required.push([method, kind, key]);
     for (const [selector, names] of groups[route] ?? [])
-      for (const from of names)
-        for (const to of names) add("transition", JSON.stringify([selector, from, to]));
+      for (const from of names) {
+        add("selection-contrast", JSON.stringify([selector, from]));
+        for (const to of names) {
+          add("transition", JSON.stringify([selector, from, to]));
+          for (const last of names) add("triple", JSON.stringify([selector, from, to, last]));
+        }
+      }
     if (route === "/") {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }
     if (route === "/overview" && method === "keyboard")
       for (const index of [1, 2, 3]) add("milestone-keys", String(index));
+    if (route === "/overview")
+      for (const target of overviewTargets) add("example-handoff", JSON.stringify(target));
     if (route === "/legal")
       for (const key of ["match", "clear", "empty", "restore"]) add("policy-search", key);
     if (route === "/changelog")

@@ -6,7 +6,6 @@ import { routes, themes } from "./matrix.mjs";
 import { inspectFrame } from "./render.mjs";
 
 const origin = "http://127.0.0.1:4189";
-const output = "native-evidence";
 const menu = 'button[aria-controls="public-mobile-navigation"]';
 const search = 'input[aria-label="Search support"]';
 const email = "#public-sign-in-email";
@@ -229,6 +228,14 @@ async function android() {
   assert.equal(devices.length, 1);
   const device = devices[0];
   assert.match(device.serial(), /^emulator-\d+$/);
+  return androidDriver(device, {
+    browser: "Chrome",
+    serial: device.serial(),
+    model: device.model(),
+  });
+}
+
+export async function androidDriver(device, identity) {
   device.setDefaultTimeout(60000);
   const context = await device.launchBrowser({
     pkg: "com.android.chrome",
@@ -243,11 +250,7 @@ async function android() {
   );
   const page = context.pages()[0] || (await context.newPage());
   return {
-    ...playwrightDriver(page, {
-      browser: "Chrome",
-      serial: device.serial(),
-      model: device.model(),
-    }),
+    ...playwrightDriver(page, identity),
     close: async () => {
       try {
         await context.close();
@@ -436,7 +439,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   return state;
 }
 
-export async function runNative(driver, target, sha) {
+export async function runNative(driver, target, sha, output = "native-evidence") {
   mkdirSync(output, { recursive: true });
   const file = output + "/" + target + ".jsonl";
   writeFileSync(file, "");

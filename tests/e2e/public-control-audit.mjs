@@ -1,3 +1,4 @@
+import { captureHandoff } from "../../scripts/public-qa/handoffs.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { auditScenarios } from "../../scripts/public-qa/interaction-states.mjs";
 import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
@@ -1637,29 +1638,21 @@ for (const input of pointers)
                 row.href === "kovagpt://open";
               if (!native && !["https:", "mailto:", "tel:", "http:"].includes(href.protocol))
                 throw Error("Unsupported URL " + href.protocol);
-              await el.evaluate((e) =>
-                e.addEventListener(
-                  "click",
-                  (ev) => {
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    e.dataset.auditClick = "yes";
-                  },
-                  { once: true, capture: true },
-                ),
-              );
-              if (row.keyboard || step.method === "keyboard")
-                await el.press(
-                  ["checkbox", "switch", "radio"].includes(row.kind) ||
-                    ["checkbox", "radio"].includes(row.type)
-                    ? "Space"
-                    : "Enter",
-                );
-              else await pointerAction(el, step.method);
+              const intent = await captureHandoff(el, href.href, step.method, async () => {
+                if (row.keyboard || step.method === "keyboard")
+                  await el.press(
+                    ["checkbox", "switch", "radio"].includes(row.kind) ||
+                      ["checkbox", "radio"].includes(row.type)
+                      ? "Space"
+                      : "Enter",
+                  );
+                else await pointerAction(el, step.method);
+              });
               await expect(el).toHaveAttribute("data-audit-click", "yes");
               if (record) {
                 record.destination = href.href;
                 record.manual = true;
+                record.handoff = intent;
               }
               return "handoff-only";
             }

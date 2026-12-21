@@ -8,9 +8,11 @@ import {
   modelArticles,
   requiredScenarios,
   transitions,
+  triples,
   groups,
 } from "../../scripts/public-qa/paths.mjs";
 import { connectorExamples } from "../../scripts/public-qa/examples.mjs";
+import { verifyHandoff } from "../../scripts/public-qa/handoffs.mjs";
 import {
   allConfigurations,
   configuration,
@@ -31,6 +33,7 @@ import {
 import {
   verifyKeys,
   verifyPaths,
+  contrastEvidence,
   verifyPage,
   verifyHelpPagination,
   verifyDestinations,
@@ -60,6 +63,14 @@ test("The actual workflows schedule the full independent product and gate every 
   const main = load(read(".github/workflows/public-50-browser.yml")).jobs;
   const called = load(read(".github/workflows/public-50-interactions.yml")).jobs.interactive;
   const gate = main["interaction-coverage"];
+  const checkout = gate.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  const files = checkout.with["sparse-checkout"].trim().split("\n");
+  for (const path of [
+    "docs/public-destination-review.md",
+    "scripts/public-qa",
+    "src/lib/public-website-footer.mjs",
+  ])
+    assert.ok(files.includes(path), "The final verifier requires " + path);
   assert.deepEqual(textSizes, [100, 125, 150, 200]);
   assert.deepEqual(called.strategy.matrix.text, textSizes);
   assert.equal(called.strategy["fail-fast"], false);
@@ -149,6 +160,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
       value: null,
       completed: true,
       focus: true,
+      focusContrast: { state: "focus", passes: 1, manual: [] },
       destination: "http://127.0.0.1:4189/terms#main-content",
       mainTarget: "#main-content",
       backToTop: true,
@@ -162,6 +174,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     completed: true,
     destination: "http://127.0.0.1:4189/terms#main-content",
     focus: true,
+    focusContrast: { state: "focus", passes: 1, manual: [] },
     skipFocus: true,
   });
   const ids = actions.map((a) => JSON.stringify([a.key, a.value, a.state, a.method])).sort();
@@ -200,6 +213,9 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
   };
   const check = (value) => verifyPage(value, sha, config, "/terms", "light", "touch");
   check(good);
+  assert.throws(() =>
+    check({ ...good, actions: actions.map((a) => ({ ...a, focusContrast: undefined })) }),
+  );
   const firefox = configuration("firefox_reduced", "phone320-100", 100);
   const fox = {
     ...good,
@@ -323,6 +339,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           mainTargets[route].length * methodsFor(config, input).length +
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
+        contrast: { scans: 100, measured: 98, inconclusive: 1, empty: 1 },
         skipToMenu: route === "/" ? null : input,
         drawerExit:
           route === "/"
@@ -348,7 +365,12 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
         ...(route === "/modes" ? { articleExamples: 42 * methodsFor(config, input).length } : {}),
         pinchZooms: input === "touch" ? 5 : 0,
         actionIds: "a".repeat(64),
-        handoffs: 0,
+        handoffs:
+          (route === "/overview"
+            ? 5
+            : ["/status", "/contact", "/download"].includes(route)
+              ? 1
+              : 0) * methodsFor(config, input).length,
         disabled: 0,
       })),
     ),
@@ -363,6 +385,14 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   };
   verifyReceipt(good, sha, config);
   for (const patch of [
+    { cases: cases.map((c) => (c.route === "/overview" ? { ...c, handoffs: c.handoffs - 1 } : c)) },
+    { cases: cases.map((c) => (c.route === "/download" ? { ...c, handoffs: 0 } : c)) },
+    {
+      cases: cases.map((c) =>
+        c.route === "/features/images" ? { ...c, contrast: { ...c.contrast, scans: 1 } } : c,
+      ),
+    },
+    { cases: cases.map((c) => (c.route === "/overview" ? { ...c, contrast: undefined } : c)) },
     { tests: 242 },
     { cases: cases.map((c) => (c.route === "/privacy" ? { ...c, backToTop: ["keyboard"] } : c)) },
     {
@@ -729,10 +759,20 @@ test("Page-specific actions and example changes cannot disappear with the DOM", 
         }
         assert.equal(from, first);
         assert.equal(edges.size, n * n);
+        const sequence = triples(n, first);
+        assert.equal(sequence.length, n ** 3 + 2);
+        assert.deepEqual(sequence.slice(0, 2), [first, first]);
+        assert.deepEqual(sequence.slice(-2), [first, first]);
+        const all = new Set(sequence.slice(2).map((_, i) => sequence.slice(i, i + 3).join("/")));
+        for (let a = 0; a < n; a++)
+          for (let b = 0; b < n; b++)
+            for (let c = 0; c < n; c++) assert.ok(all.has([a, b, c].join("/")));
       }
     }
   assert.throws(() => transitions(0));
   assert.throws(() => transitions(3, 3));
+  assert.throws(() => triples(0));
+  assert.throws(() => triples(3, 3));
 });
 test("A footer duplicate, stale preview, one missing input or an untested Space key cannot satisfy evidence", () => {
   const route = "/connections/github";
@@ -742,7 +782,9 @@ test("A footer duplicate, stale preview, one missing input or an untested Space 
     key,
     completed: true,
   }));
-  assert.equal(shots.length, 18);
+  assert.equal(shots.filter((a) => a.kind === "transition").length, 18);
+  assert.equal(shots.filter((a) => a.kind === "triple").length, 54);
+  assert.equal(shots.filter((a) => a.kind === "selection-contrast").length, 6);
   const links = ["touch", "keyboard"].flatMap((method) =>
     mainTargets[route].map((mainTarget) => ({ method, mainTarget, completed: true })),
   );
@@ -756,7 +798,7 @@ test("A footer duplicate, stale preview, one missing input or an untested Space 
   const actions = [...shots, ...links, ...buttons];
   const check = (rows) =>
     verifyPaths({ actions: rows, specialActions: shots.length }, config, route, "touch");
-  assert.equal(check(actions), 18);
+  assert.equal(check(actions), 78);
   for (let i = 0; i < actions.length; i++) {
     assert.throws(() =>
       check(actions.map((row, n) => (i === n ? { ...row, completed: false } : row))),
@@ -1301,6 +1343,10 @@ test("Every hosted reader report must contain all 200 matching speech attachment
             headingSpeech: ["Sample", "heading"],
             focusName: "Example",
             focusSpeech: ["Example link"],
+            nextName: "Second",
+            nextSpeech: ["Second link"],
+            reverseName: "Example",
+            reverseSpeech: ["Example link"],
           };
           const attachment = {
             name: "speech",
@@ -1339,6 +1385,10 @@ test("Every hosted reader report must contain all 200 matching speech attachment
       { system: "unknown" },
       { headingSpeech: [] },
       { focusSpeech: ["Wrong label"] },
+      { nextSpeech: [] },
+      { nextName: "Example", nextSpeech: ["Example link"] },
+      { reverseName: "Second", reverseSpeech: ["Second link"] },
+      { reverseSpeech: ["Wrong label"] },
     ]) {
       attachments[0] = {
         ...original,
@@ -1421,4 +1471,121 @@ test("Native zoom requires trusted mouse events on the intended target", () => {
   assert.match(helper, /event\.isTrusted/);
   assert.match(helper, /event\.composedPath\(\).includes\(el\)/);
   assert.doesNotMatch(helper, /dispatchEvent|force: true/);
+});
+
+test("Selection, hover and focus receipts distinguish manual and empty contrast scans", () => {
+  const actions = [
+    {
+      kind: "selection-contrast",
+      contrast: { state: "selection", passes: 3, manual: [[".badge"]] },
+    },
+    { hover: true, hoverContrast: { state: "hover", passes: 0, manual: [] } },
+    { focus: true, focusContrast: { state: "focus", passes: 1, manual: [] } },
+  ];
+  assert.deepEqual(contrastEvidence(actions), { scans: 3, measured: 4, inconclusive: 1, empty: 1 });
+  for (const [index, key] of ["contrast", "hoverContrast", "focusContrast"].entries()) {
+    for (const patch of [
+      undefined,
+      { state: "wrong", passes: 1, manual: [] },
+      { ...actions[index][key], passes: -1 },
+      { ...actions[index][key], manual: null },
+    ]) {
+      const copy = structuredClone(actions);
+      copy[index][key] = patch;
+      assert.throws(() => contrastEvidence(copy));
+    }
+  }
+});
+
+test("Handoffs require trusted activation, the same reviewed destination and blocked navigation", () => {
+  const destination = "https://kovagpt.com/privacy";
+  const intent = {
+    href: destination,
+    input: "mouse",
+    target: "_blank",
+    rel: ["noopener", "noreferrer"],
+    download: false,
+    blocked: true,
+    trusted: true,
+    onTarget: true,
+  };
+  verifyHandoff(intent, destination, "mouse");
+  for (const patch of [
+    { input: "keyboard" },
+    { target: "_self" },
+    { rel: ["noopener"] },
+    { download: true },
+    { blocked: false },
+    { trusted: false },
+    { onTarget: false },
+    { href: "https://kovagpt.com/developers/docs" },
+  ])
+    assert.throws(() => verifyHandoff({ ...intent, ...patch }, destination, "mouse"));
+  for (const href of [
+    "http://kovagpt.com/privacy",
+    "https://kovagpt.com.example.invalid/privacy",
+    "https://user@kovagpt.com/privacy",
+    "mailto:support@kovagpt.com?bcc=x",
+    "kovagpt://other",
+    "http://127.0.0.1:4189/terms",
+  ])
+    assert.throws(() => verifyHandoff({ ...intent, href }, href, "mouse"));
+  for (const href of [
+    "mailto:support@kovagpt.com",
+    "kovagpt://open",
+    "http://127.0.0.1:4189/api/health",
+    "http://127.0.0.1:4189/assets/origami-AB12.jpg",
+  ])
+    verifyHandoff(
+      { ...intent, href, input: "touch", download: href.endsWith(".jpg") },
+      href,
+      "touch",
+    );
+});
+
+test("USB phone preflight rejects CI, simulators, networked devices and stale previews", async () => {
+  const { verifyLabPhone } = await import("../../scripts/public-qa/physical-android.mjs");
+  const env = { KOVA_BUILD_SHA: sha, KOVA_TEST_PHONE: "AB1234" };
+  const phone = {
+    serial: "AB1234",
+    transport: "usb:1-2",
+    qemu: "",
+    bootQemu: "0",
+    model: "Test phone",
+    hardware: "mobile",
+    android: "15",
+    airplane: "1",
+    wifi: "0",
+  };
+  assert.deepEqual(verifyLabPhone(env, sha, phone), {
+    browser: "Chrome",
+    transport: "USB",
+    model: "Test phone",
+    android: "15",
+    labPhone: true,
+  });
+  for (const change of [
+    { CI: "true" },
+    { GITHUB_ACTIONS: "true" },
+    { KOVA_TEST_PHONE: undefined },
+    { KOVA_TEST_PHONE: "different" },
+  ])
+    assert.throws(() => verifyLabPhone({ ...env, ...change }, sha, phone));
+  assert.throws(() => verifyLabPhone(env, "0".repeat(40), phone));
+  for (const change of [
+    { transport: "local" },
+    { qemu: "1" },
+    { bootQemu: "1" },
+    { hardware: "ranchu" },
+    { model: "sdk_gphone64" },
+    { wifi: "1" },
+    { airplane: "0" },
+  ])
+    assert.throws(() => verifyLabPhone(env, sha, { ...phone, ...change }));
+  assert.throws(() =>
+    verifyLabPhone({ ...env, KOVA_TEST_PHONE: "emulator-5554" }, sha, {
+      ...phone,
+      serial: "emulator-5554",
+    }),
+  );
 });
