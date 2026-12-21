@@ -64,6 +64,8 @@ export async function answerAsReviewServer(page: Page) {
     getMyStorage: () => ({ bytesUsed: 2_458, libraryCount: 2, tier: "plus", limitBytes: null }),
     // No team, and no invitations.
     getTeamWorkspace: () => ({ teams: [], invitations: [] }),
+    // GitHub isn't connected, so chats can't read from it.
+    getGitHubChatReadAccess: () => ({ readable: false }),
     // No family group yet.
     getMyFamily: () => ({ group: null, role: null, members: [], invites: [] }),
     // Branching a chat records where it branched from.
