@@ -25,6 +25,79 @@ export function safariTarget(target, udid) {
     "safari:deviceUDID": udid,
   };
 }
+// Use a single native finger press in iOS simulators. SafariDriver can
+// acknowledge an element click even if the intended target receives no input.
+// Never call element.click(), focus() or dispatchEvent() to stand in for it.
+export async function simulatorTap(evaluate, perform, selector) {
+  await evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) throw Error("Missing tap target: " + s);
+    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  }, selector);
+  const point = (s) => {
+    const el = document.querySelector(s);
+    const box = el.getBoundingClientRect();
+    const x = Math.floor(box.left + box.width / 2);
+    const y = Math.floor(box.top + box.height / 2);
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, reachable: !!hit && el.contains(hit), hit: hit?.localName ?? null };
+  };
+  const first = await evaluate(point, selector);
+  await sleep(100);
+  const center = await evaluate(point, selector);
+  assert.deepEqual(center, first, "Moving tap target: " + selector);
+  assert.ok(center.reachable, "Obstructed tap target: " + selector + " " + JSON.stringify(center));
+  await evaluate((s) => {
+    const target = document.querySelector(s);
+    const events = [];
+    window.__kovaNativeTap = events;
+    const capture = (e) => {
+      if (!e.isTrusted) return;
+      events.push({
+        type: e.type,
+        pointer: e.pointerType || "",
+        onTarget: e.composedPath().includes(target),
+        tag: e.target.localName,
+        x: Math.round(e.clientX),
+        y: Math.round(e.clientY),
+      });
+    };
+    for (const type of ["pointerdown", "click"])
+      document.addEventListener(type, capture, { once: true, capture: true });
+  }, selector);
+  await perform({
+    actions: [
+      {
+        type: "pointer",
+        id: "finger",
+        parameters: { pointerType: "touch" },
+        actions: [
+          { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
+          { type: "pointerDown", button: 0 },
+          { type: "pause", duration: 90 },
+          { type: "pointerUp", button: 0 },
+        ],
+      },
+    ],
+  });
+  let events;
+  const deadline = Date.now() + 5000;
+  do {
+    events = await evaluate(() => window.__kovaNativeTap);
+    if (events?.length === 2) break;
+    await sleep(100);
+  } while (Date.now() < deadline);
+  assert.ok(
+    events?.length === 2 &&
+      events[0].pointer === "touch" &&
+      events[0].type === "pointerdown" &&
+      events[1].type === "click" &&
+      events.every((e) => e.onTarget),
+    "No trusted tap on " + selector + ": " + JSON.stringify({ center, events }),
+  );
+  return { selector, center, events };
+}
+
 async function safari(target) {
   assert.equal(process.platform, "darwin");
   async function send(path, data) {
@@ -45,6 +118,8 @@ async function safari(target) {
   });
   assert.ok(sessionId);
   const call = (path, data) => send("/session/" + sessionId + path, data);
+  const evaluate = (fn, ...args) =>
+    call("/execute/sync", { script: "return (" + fn.toString() + ")(...arguments)", args });
   const element = async (selector) => {
     const el = await call("/element", { using: "css selector", value: selector });
     assert.ok(el[key]);
@@ -58,9 +133,11 @@ async function safari(target) {
       platform: capabilities.platformName,
     },
     go: (url) => call("/url", { url }),
-    evaluate: (fn, ...args) =>
-      call("/execute/sync", { script: "return (" + fn.toString() + ")(...arguments)", args }),
-    click: async (selector) => call((await element(selector)) + "/click", {}),
+    evaluate,
+    click: async (selector) =>
+      target === "Mac"
+        ? call((await element(selector)) + "/click", {})
+        : simulatorTap(evaluate, (payload) => call("/actions", payload), selector),
     type: async (selector, text) => call((await element(selector)) + "/value", { text }),
     screenshot: async () => Buffer.from(await call("/screenshot"), "base64"),
     close: () => call("", null),
@@ -142,11 +219,19 @@ export function renderedPageReady({ path, theme }, doc = document) {
 }
 
 export async function checkRoute(driver, route, theme) {
+  const taps = [];
+  const click = async (selector) => {
+    const receipt = await driver.click(selector);
+    if (driver.identity.requested?.["safari:useSimulator"]) {
+      assert.equal(receipt?.selector, selector);
+      taps.push(receipt);
+    }
+  };
   const path = route.split("#")[0];
   await driver.go(origin + path);
   await wait(driver, renderedPageReady, { path, theme });
   if (route.includes("#compare-plans")) {
-    await driver.click(panel + " > summary");
+    await click(panel + " > summary");
     await wait(
       driver,
       () =>
@@ -191,8 +276,9 @@ export async function checkRoute(driver, route, theme) {
   assert.ok(width >= state.width - 1 && height >= state.height - 1, "Incomplete native viewport");
   state.image = await inspectFrame(pixels, width, height);
   state.actions = [];
+  state.taps = taps;
   if (await driver.evaluate((s) => !!document.querySelector(s)?.getClientRects().length, menu)) {
-    await driver.click(menu);
+    await click(menu);
     await wait(
       driver,
       (s) =>
@@ -200,7 +286,7 @@ export async function checkRoute(driver, route, theme) {
         !!document.querySelector("#public-mobile-navigation")?.getClientRects().length,
       menu,
     );
-    await driver.click(menu);
+    await click(menu);
     await wait(
       driver,
       (s) =>
@@ -211,14 +297,15 @@ export async function checkRoute(driver, route, theme) {
     state.actions.push("open and close navigation");
   }
   if (path === "/contact-support") {
-    await driver.click(search);
+    await click(search);
     await wait(driver, (s) => document.activeElement === document.querySelector(s), search);
     await driver.type(search, "billing");
+    await wait(driver, (s) => document.querySelector(s).value === "billing", search);
     await wait(
       driver,
       () => !!document.querySelector(".kova-support-answer")?.getClientRects().length,
     );
-    await driver.click('button[aria-label="Clear search"]');
+    await click('button[aria-label="Clear search"]');
     await wait(
       driver,
       (s) =>
@@ -229,12 +316,12 @@ export async function checkRoute(driver, route, theme) {
     state.actions.push("search, clear and return focus");
   }
   if (path === "/") {
-    await driver.click(".public-home-launch");
+    await click(".public-home-launch");
     await wait(driver, (s) => document.activeElement === document.querySelector(s), email);
     state.actions.push("focus sign-in email");
   }
   if (route.includes("#compare-plans")) {
-    await driver.click(panel + " > summary");
+    await click(panel + " > summary");
     await wait(driver, (s) => !document.querySelector(s).open, panel);
     state.actions.push("open and close comparison");
   }

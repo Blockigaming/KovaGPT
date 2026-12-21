@@ -8,7 +8,9 @@ node scripts/azure/local-preview.mjs --duration-ms=7200000 > preview.log 2>&1 &
 preview=$!
 cleanup() {
   if [[ -n "${driver_pid:-}" ]]; then kill "$driver_pid" || true; fi
-  if [[ -n "${emulator_pid:-}" ]]; then kill "$emulator_pid" || true; fi
+  if [[ -n "${emulator_pid:-}" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
+    kill "$emulator_pid" || true
+  fi
   if [[ -n "${SIM_UDID:-}" ]]; then xcrun simctl shutdown "$SIM_UDID" || true; fi
   kill "$preview" || true
 }
@@ -49,13 +51,32 @@ sys.exit("No matching iOS simulator")
   Android)
     export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
     if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+    # Give both SDK tools the same private home, including the AVD descriptor.
+    # Linux defaults can differ between avdmanager and the emulator.
+    ANDROID_USER_HOME="$(mktemp -d "${RUNNER_TEMP:?}/kova-android.XXXXXXXX")"
+    export ANDROID_USER_HOME
+    export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+    export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+    mkdir -p "$ANDROID_AVD_HOME"
     image="system-images;android-34;google_apis;x86_64"
     sdkmanager --install "$image" "emulator" "platform-tools"
-    avdmanager create avd -n kova-public --device pixel_6 -k "$image" <<<no
+    avdmanager create avd -n kova-public --device pixel_6 -k "$image" \
+      --path "$ANDROID_AVD_HOME/kova-public.avd" <<<no
+    test -s "$ANDROID_AVD_HOME/kova-public.ini"
+    emulator -list-avds | tee driver.log | grep -Fx kova-public
     adb start-server
-    emulator -avd kova-public -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect > driver.log 2>&1 &
+    emulator -avd kova-public -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader >> driver.log 2>&1 &
     emulator_pid=$!
-    timeout 360 adb wait-for-device
+    # Detect a failed launch immediately and keep the driver's error in the job log.
+    for _ in {1..180}; do
+      if ! kill -0 "$emulator_pid" 2>/dev/null; then
+        tail -80 driver.log >&2
+        exit 1
+      fi
+      if [[ "$(adb -e get-state 2>/dev/null || true)" == device ]]; then break; fi
+      sleep 2
+    done
+    timeout 10 adb -e wait-for-device
     for _ in {1..150}; do
       if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
       sleep 2

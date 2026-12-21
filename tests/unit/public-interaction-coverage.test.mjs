@@ -733,3 +733,74 @@ test("WebKit compatibility clicks advance only once and genuine input still work
   previous().onClick({ ...click, detail: 0 });
   assert.equal(chapter(), second);
 });
+
+test("iOS simulator uses native touch and rejects intercepted or untrusted activation", async () => {
+  const { simulatorTap } = await import("../../scripts/public-qa/native-browser.mjs");
+  const selector = "#support";
+  const run = async ({ covered = false, wrong = false, mouse = false, trusted = true } = {}) => {
+    const listeners = {};
+    const target = {
+      scrollIntoView(options) {
+        assert.equal(options.block, "center");
+      },
+      getBoundingClientRect: () => ({ left: 4, top: 8, width: 51, height: 40 }),
+      contains: (node) => node === target,
+      localName: "input",
+    };
+    const doc = {
+      querySelector: (s) => (s === selector ? target : null),
+      elementFromPoint: () => (covered ? {} : target),
+      addEventListener: (type, listener) => {
+        listeners[type] = listener;
+      },
+    };
+    const win = {};
+    const evaluate = (fn, ...args) =>
+      Function(
+        "document",
+        "window",
+        "args",
+        "return (" + fn.toString() + ")(...args)",
+      )(doc, win, args);
+    return simulatorTap(
+      evaluate,
+      async ({ actions }) => {
+        assert.equal(actions.length, 1);
+        const [finger] = actions;
+        assert.equal(finger.parameters.pointerType, "touch");
+        assert.deepEqual(
+          finger.actions.map((a) => a.type),
+          ["pointerMove", "pointerDown", "pause", "pointerUp"],
+        );
+        assert.deepEqual(finger.actions[0], {
+          type: "pointerMove",
+          duration: 0,
+          origin: "viewport",
+          x: 29,
+          y: 28,
+        });
+        for (const type of ["pointerdown", "click"]) {
+          listeners[type]({
+            type,
+            pointerType: mouse ? "mouse" : "touch",
+            isTrusted: trusted,
+            target,
+            composedPath: () => (wrong ? [] : [target]),
+            clientX: 29,
+            clientY: 28,
+          });
+        }
+        if (!trusted) {
+          assert.deepEqual(win.__kovaNativeTap, []);
+          throw Error("untrusted events ignored");
+        }
+      },
+      selector,
+    );
+  };
+  assert.equal((await run()).events.length, 2);
+  await assert.rejects(run({ covered: true }), /Obstructed tap/);
+  await assert.rejects(run({ wrong: true }), /No trusted tap/);
+  await assert.rejects(run({ mouse: true }), /No trusted tap/);
+  await assert.rejects(run({ trusted: false }), /untrusted events ignored/);
+});

@@ -974,6 +974,14 @@
     font-size: clamp(13px, 3.8vw, 15px);
     color: #d4d4d4;
   }
+  /* Keep the photo in place while allowing taller legal links and clearance
+     around the account toggle. Split the space around the availability line. */
+  .public-website .public-website-hero {
+    row-gap: 14px;
+  }
+  .public-website .public-desktop-availability {
+    margin-block-start: 15px;
+  }
   .public-website .public-website-hero-left {
     text-align: center;
   }

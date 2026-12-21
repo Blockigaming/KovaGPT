@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const entry = fileURLToPath(new URL("../../dist/server/index.mjs", import.meta.url));
-const guard = fileURLToPath(
-  new URL("../../tests/fixtures/azure-local-network-guard.mjs", import.meta.url),
-);
+// Node resolves --import as an ESM specifier. A Windows drive letter is
+// otherwise interpreted as a URL scheme, and # in a path becomes a fragment.
+const guard = new URL("../../tests/fixtures/azure-local-network-guard.mjs", import.meta.url).href;
 // Broad route audits need a longer preview than the small Azure smoke suite.
 // Keep the default and a hard upper bound; this never reaches the app's env.
 const durationArgument = process.argv.slice(2).find((arg) => arg.startsWith("--duration-ms="));
