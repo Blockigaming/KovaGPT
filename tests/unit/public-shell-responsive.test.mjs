@@ -44,6 +44,19 @@ function fixture(initialPath = "/features", frame = (callback) => callback()) {
           if (listeners.get(name) === handler) listeners.delete(name);
         },
       },
+      window: {
+        matchMedia(query) {
+          assert.equal(query, "(min-width: 64rem)");
+          return {
+            matches: false,
+            addEventListener: (name, listener) => listeners.set(name, listener),
+            removeEventListener: (name, listener) => {
+              if (listeners.get(name) === listener) listeners.delete(name);
+            },
+          };
+        },
+      },
+      Node: class {},
       requestAnimationFrame: frame,
     },
   );
@@ -288,4 +301,17 @@ test("Escape returns focus before the next input and never reclaims it on a late
   f.header();
   for (const callback of frames) callback();
   assert.equal(f.focusCount(), 1, "a later frame must not steal the next focus");
+});
+
+test("a desktop breakpoint closes the drawer permanently without moving focus", () => {
+  const f = fixture();
+  f.attachToggle(f.header()).props.onClick();
+  assert.equal(f.attachToggle(f.header()).props["aria-expanded"], true);
+  const change = f.listeners.get("change");
+  assert.equal(typeof change, "function");
+  change({ matches: true });
+  assert.equal(f.attachToggle(f.header()).props["aria-expanded"], false);
+  for (const event of ["focusin", "keydown", "pointerdown", "change"])
+    assert.equal(f.listeners.has(event), false);
+  assert.equal(f.focusCount(), 0);
 });

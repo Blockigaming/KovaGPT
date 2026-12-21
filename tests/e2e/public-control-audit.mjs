@@ -266,6 +266,86 @@ async function dismissOutside(page, toggle, drawer, input) {
   return receipt;
 }
 
+// Use a disposable page. Resizing can change screen metrics and reset pinch
+// zoom, so the remaining checks start again in the original browser context.
+async function auditDrawerExit(page, input) {
+  const narrow = width < 1024 ? width : 820;
+  if (width !== narrow) await page.setViewportSize({ width: narrow, height });
+  const toggle = page.locator('button[aria-controls="public-mobile-navigation"]');
+  const drawer = page.locator("#public-mobile-navigation");
+  await expect(toggle).toBeVisible();
+  await toggle.press("Enter");
+  await expect(drawer).toBeVisible();
+  const last = drawer.getByRole("link").last();
+  await last.focus();
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(drawer).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const outside = await page.evaluate(() => {
+    const active = document.activeElement;
+    return !!active && active !== document.body && !active.closest(".kova-public-header");
+  });
+  expect(outside).toBe(true);
+
+  // Escape now belongs to the search field. The old menu listener used to
+  // return focus to the toggle even when a search cleared successfully.
+  const path = new URL(page.url()).pathname;
+  let searchEscape = false;
+  if (
+    [
+      "/legal",
+      "/features",
+      "/resources/faq",
+      "/resources/supported-languages",
+      "/resources/supported-countries",
+    ].includes(path)
+  ) {
+    const search = page.locator("main input[type=search]").first();
+    await search.fill("test");
+    await expect(search).toHaveValue("test");
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    searchEscape = true;
+  }
+
+  await choose(toggle, input);
+  await expect(drawer).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.setViewportSize({ width: 1024, height });
+  // Desktop WebKit can exclude the scrollbar from its media query width.
+  // Check the still-open compact layout there, then use exactly 1024 CSS px.
+  const gutter = await page.evaluate(() =>
+    matchMedia("(min-width: 1024px)").matches
+      ? 0
+      : innerWidth - document.documentElement.clientWidth,
+  );
+  if (gutter) {
+    expect(gutter).toBeGreaterThan(0);
+    await expect(toggle).toBeVisible();
+    await expect(drawer).toBeVisible();
+    await expect(page.locator(".kova-public-desktop-links")).toBeHidden();
+    await page.setViewportSize({ width: 1024 + gutter, height });
+  }
+  expect(await page.evaluate(() => matchMedia("(width: 1024px)").matches)).toBe(true);
+  await expect(page.locator(".kova-public-desktop-links")).toBeVisible();
+  await expect(toggle).toBeHidden();
+  await expect(drawer).toHaveCount(0);
+  const desktop = page.viewportSize().width - gutter;
+  await page.setViewportSize({ width: narrow, height });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(drawer).toHaveCount(0);
+  return {
+    tab: outside,
+    searchEscape,
+    reopen: input,
+    desktop,
+    restored: page.viewportSize().width,
+  };
+}
+
 async function auditNavigation(page, input, data) {
   const main = page.locator("main").first();
   const tree = await main.ariaSnapshot();
@@ -1662,6 +1742,13 @@ for (const input of pointers)
               page = await freshPage();
             }
 
+            data.drawerExit = null;
+            if (path !== "/") {
+              await reset();
+              data.drawerExit = await auditDrawerExit(page, input);
+              await page.close();
+              page = await freshPage();
+            }
             await reset();
             await auditNavigation(page, input, data);
             if (requiredScenarios(route, config, input).length) {

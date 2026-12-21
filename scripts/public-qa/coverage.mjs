@@ -126,7 +126,25 @@ export function verifyPaths(r, config, route, input) {
 
 const legalDocuments = new Set(["/privacy", "/terms", "/refund"]);
 
-function verifyNavigation({ route, input, outsideDismissal, skipToMenu }, config) {
+function verifyNavigation({ route, input, outsideDismissal, skipToMenu, drawerExit }, config) {
+  assert.deepEqual(
+    drawerExit,
+    route === "/"
+      ? null
+      : {
+          tab: true,
+          searchEscape: [
+            "/legal",
+            "/features",
+            "/resources/faq",
+            "/resources/supported-languages",
+            "/resources/supported-countries",
+          ].includes(route),
+          reopen: input,
+          desktop: 1024,
+          restored: config.width < 1024 ? config.width : 820,
+        },
+  );
   assert.equal(skipToMenu, route !== "/" && config.width < 1024 ? input : null);
   assert.deepEqual(
     outsideDismissal,
@@ -291,6 +309,7 @@ function collect(sha, config) {
       input,
       outsideDismissal: r.outsideDismissal,
       skipToMenu: r.skipToMenu,
+      drawerExit: r.drawerExit,
       ...(route === "/modes"
         ? {
             articleExamples: r.actions.reduce(

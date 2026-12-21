@@ -178,6 +178,13 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     reverseKeyboard: ["toggle"],
     navigationChecked: true,
     skipToMenu: "touch",
+    drawerExit: {
+      tab: true,
+      searchEscape: false,
+      reopen: "touch",
+      desktop: 1024,
+      restored: config.width,
+    },
     outsideDismissal: { trusted: true, pointer: "touch", footer: true },
     footer: 1,
     footerMode: "links",
@@ -236,6 +243,11 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { inputs: ["keydown", "mousedown", "pointer-mouse"] },
     { input: "mouse" },
     { navigationChecked: false },
+    { drawerExit: null },
+    { drawerExit: { ...good.drawerExit, tab: false } },
+    { drawerExit: { ...good.drawerExit, reopen: "mouse" } },
+    { drawerExit: { ...good.drawerExit, desktop: 1023 } },
+    { drawerExit: { ...good.drawerExit, restored: 1024 } },
     { skipToMenu: undefined },
     { skipToMenu: null },
     { skipToMenu: "mouse" },
@@ -312,6 +324,22 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
         skipToMenu: route === "/" ? null : input,
+        drawerExit:
+          route === "/"
+            ? null
+            : {
+                tab: true,
+                searchEscape: [
+                  "/legal",
+                  "/features",
+                  "/resources/faq",
+                  "/resources/supported-languages",
+                  "/resources/supported-countries",
+                ].includes(route),
+                reopen: input,
+                desktop: 1024,
+                restored: config.width,
+              },
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
         skipFocus: true,
         ...(["/privacy", "/terms", "/refund"].includes(route)
@@ -342,6 +370,13 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
         c.route === "/modes" ? { ...c, articleExamples: c.articleExamples - 1 } : c,
       ),
     },
+    { cases: [{ ...cases[0], drawerExit: undefined }, ...cases.slice(1)] },
+    {
+      cases: cases.map((c) =>
+        c.route === "/legal" ? { ...c, drawerExit: { ...c.drawerExit, searchEscape: false } } : c,
+      ),
+    },
+    { cases: cases.map((c) => (c.route === "/" ? { ...c, drawerExit: cases[0].drawerExit } : c)) },
     { cases: [{ ...cases[0], skipToMenu: null }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], skipToMenu: cases[1].skipToMenu }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], skipFocus: false }, ...cases.slice(1)] },

@@ -118,16 +118,27 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
       // The toggle stays mounted. Deferring focus can steal the user's next Tab.
       menuButtonRef.current?.focus();
     };
-    const handleOutsidePointer = (event: PointerEvent) => {
+    const handleOutside = (event: PointerEvent | FocusEvent) => {
       const header = headerRef.current;
       if (header && event.target instanceof Node && !header.contains(event.target)) setOpen(false);
     };
 
+    // Match lg:hidden. CSS alone leaves a hidden drawer listening for Escape
+    // and reopens it when the viewport narrows again.
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    if (desktop.matches) setOpen(false);
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("pointerdown", handleOutsidePointer);
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("focusin", handleOutside);
     return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
       document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("pointerdown", handleOutsidePointer);
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("focusin", handleOutside);
     };
   }, [open]);
 

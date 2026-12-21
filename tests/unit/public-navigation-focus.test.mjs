@@ -90,6 +90,7 @@ function fixture(pathname = "/features") {
     },
   };
   const window = {
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     queueMicrotask(callback) {
       assert.equal(this, window);
       tasks.push(callback);
