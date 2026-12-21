@@ -2105,6 +2105,11 @@ function LibraryPage() {
                   }
                   setFavorites(next);
                   writeFavorites(favoritesKey, next);
+                  toast.success(
+                    selected.length === 1
+                      ? "Added to favorites."
+                      : `Added ${selected.length} items to favorites.`,
+                  );
                 }}
               >
                 Favorite

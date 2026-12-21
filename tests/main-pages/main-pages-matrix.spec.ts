@@ -885,8 +885,15 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     const app = await import("../e2e/actual-app-fixture");
     expect([app.owner, core.reviewProject.id, app.chatA]).toEqual([owner, reviewProjectId, chatA]);
     const base = mode === "light" ? "light" : "dark";
-    if (state === "signed-in") await core.coreFixture(page, base, "plus");
-    else await app.fixture(page, base, false);
+    if (state === "signed-in") {
+      await core.coreFixture(page, base, "plus");
+      // The review account has no other devices; signing them out succeeds
+      // with nothing to do, as it would for a person with one device.
+      await page.route(
+        (url) => url.pathname === "/auth/v1/logout" && url.searchParams.get("scope") === "others",
+        (route) => route.fulfill({ status: 204, body: "" }),
+      );
+    } else await app.fixture(page, base, false);
   }
   await page.addInitScript(
     ({ mode, contrast, owner }) => {
@@ -1728,7 +1735,7 @@ type ControlInfo = {
   key: string;
   role: string;
   name: string;
-  kind: "link" | "text" | "toggle" | "select" | "range" | "file" | "button";
+  kind: "link" | "text" | "readonly" | "toggle" | "select" | "range" | "file" | "button";
   href: string;
   external: boolean;
   newTab: boolean;
@@ -1747,6 +1754,7 @@ type PageState = {
   attrs: string;
   value: string;
   text: number;
+  fields: string;
   toasts: string;
 };
 type ControlUse = { result: string; problem?: string; opened?: string };
@@ -1775,6 +1783,9 @@ async function listControls(
           style.visibility !== "hidden" &&
           style.clip !== "rect(0px, 0px, 0px, 0px)" &&
           !/inset\(50%/.test(style.clipPath) &&
+          // Shown only to the keyboard or once something else happens, like
+          // Expand input once a draft runs to a second line.
+          !(style.pointerEvents === "none" && Number(style.opacity) === 0) &&
           !node.closest("[aria-hidden='true'], [inert], [hidden]")
         );
       };
@@ -1869,13 +1880,20 @@ async function listControls(
                 ? "range"
                 : tag === "select"
                   ? "select"
-                  : role === "textbox" || (role === "combobox" && tag === "input")
-                    ? "text"
-                    : ["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"].includes(
-                          role,
-                        )
-                      ? "toggle"
-                      : "button";
+                  : (node as HTMLInputElement).readOnly === true ||
+                      node.getAttribute("aria-readonly") === "true"
+                    ? "readonly"
+                    : role === "textbox" || (role === "combobox" && tag === "input")
+                      ? "text"
+                      : [
+                            "checkbox",
+                            "radio",
+                            "switch",
+                            "menuitemcheckbox",
+                            "menuitemradio",
+                          ].includes(role)
+                        ? "toggle"
+                        : "button";
         const attr = (name: string) => node.getAttribute(name) ?? "";
         const checked = (node as HTMLInputElement).checked === true;
         const value =
@@ -1889,7 +1907,8 @@ async function listControls(
           key,
           role,
           name,
-          kind: kind as "link" | "text" | "toggle" | "select" | "range" | "file" | "button",
+          kind: kind as
+            "link" | "text" | "readonly" | "toggle" | "select" | "range" | "file" | "button",
           href,
           external,
           newTab: tag === "a" && (node as HTMLAnchorElement).target === "_blank",
@@ -1899,6 +1918,7 @@ async function listControls(
             attr("aria-pressed"),
             attr("aria-checked"),
             attr("aria-selected"),
+            attr("aria-valuenow"),
             current,
             attr("data-state"),
             checked,
@@ -1962,6 +1982,8 @@ async function pageState(page: Page, key: string): Promise<PageState> {
           "aria-checked",
           "aria-selected",
           "aria-current",
+          "aria-valuenow",
+          "aria-valuetext",
           "data-state",
           "open",
         ]
@@ -1978,7 +2000,23 @@ async function pageState(page: Page, key: string): Promise<PageState> {
         control && "value" in control
           ? String((control as HTMLInputElement).value)
           : (control?.textContent ?? ""),
-      text: document.body.innerText.length,
+      // A short fingerprint of the page's words, so a change of the same
+      // length, like 240px becoming 242px, still counts.
+      text: [...document.body.innerText].reduce(
+        (hash, letter) => (hash * 31 + letter.charCodeAt(0)) | 0,
+        0,
+      ),
+      // What the page's fields hold and which text in them is selected, so
+      // a button that fills or selects a field counts.
+      fields: [
+        ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"),
+      ]
+        .map((field) =>
+          ["checkbox", "radio"].includes(field.type)
+            ? String((field as HTMLInputElement).checked)
+            : `${field.value}@${field.selectionStart ?? ""}-${field.selectionEnd ?? ""}`,
+        )
+        .join("\n"),
       toasts: [...document.querySelectorAll("[data-sonner-toast]")]
         .map((toast) => (toast.textContent ?? "").trim())
         .join(" | ")
@@ -2104,6 +2142,7 @@ async function exerciseControl(
     }
   }
   if (control.kind === "file") return { result: "file field (opened through its button)" };
+  if (control.kind === "readonly") return { result: "read-only text" };
   const before = await pageState(page, control.key);
   const extra: string[] = [];
   const chooser = page.waitForEvent("filechooser", { timeout: 1000 }).then(
@@ -2158,13 +2197,15 @@ async function exerciseControl(
         : { result: `changes to "${chosen}"` };
     }
     await perform(page, control);
+    // The listener stays on until the page is quiet, since what a control
+    // asks for often starts after the click itself.
+    await waitForQuiet(page);
+    await Promise.all([chooser, popup, download]);
   } catch (error) {
     return { result: "not usable", problem: `could not be used: ${whyNotUsable(error)}` };
   } finally {
     page.off("request", onRequest);
   }
-  await waitForQuiet(page);
-  await Promise.all([chooser, popup, download]);
   const after = await pageState(page, control.key);
   const opened = after.overlays.filter((overlay) => !before.overlays.includes(overlay));
   const closed = before.overlays.filter((overlay) => !after.overlays.includes(overlay));
@@ -2191,6 +2232,7 @@ async function exerciseControl(
     changes.push(`shows "${after.toasts.slice(0, 80)}"`);
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
+  if (!changes.length && after.fields !== before.fields) changes.push("changes a field");
   if (!changes.length && requests) changes.push(`reloads its data (${requests} requests)`);
   if (!changes.length && control.kind === "link") {
     const here = new URL(page.url());
@@ -2361,6 +2403,17 @@ for (const surface of INTERACTION_SURFACES) {
       let used = 0;
       await freshPage(page, surface.path);
       const start = await signature(page, skipShell);
+      const first = await pageState(page, "");
+      // Still on this page: the same address, with any menu or dialog it
+      // opened with still open. Controls found after leaving it belong to the
+      // page it went to, which has its own check if it is a main page.
+      const onThisPage = async () => {
+        const now = await pageState(page, "");
+        return (
+          now.url.split(/[?#]/)[0] === first.url.split(/[?#]/)[0] &&
+          first.overlays.every((overlay) => now.overlays.includes(overlay))
+        );
+      };
       enqueue([], await listControls(page, null, skipShell), false);
       while ((queue.length || finale.length) && used < MAX_CONTROLS) {
         let chain = queue.shift();
@@ -2390,6 +2443,7 @@ for (const surface of INTERACTION_SURFACES) {
                 return box.width > 0 && box.height > 0;
               }, scope)
               .catch(() => false)));
+        const reused = steps.length > 0 && stillOpen;
         if (!steps.length) {
           if ((await signature(page, skipShell)) !== start) {
             // Most menus and dialogs close with Escape; a fresh page covers
@@ -2420,7 +2474,7 @@ for (const surface of INTERACTION_SURFACES) {
         // Up to three steps deep: the controls inside what this one opened,
         // and any that using it made appear, like Send once a message is typed.
         const appear = async () => {
-          if (chain.length >= 3) return;
+          if (chain.length >= 3 || !(await onThisPage())) return;
           enqueue(
             chain,
             [
@@ -2430,7 +2484,17 @@ for (const surface of INTERACTION_SURFACES) {
             false,
           );
         };
-        const outcome = await exerciseControl(page, control, appear);
+        let outcome = await exerciseControl(page, control, appear);
+        // Inside a menu or dialog left open by the control before it, another
+        // control may still be in the way; a person would start again, so
+        // the check does too, once.
+        if (outcome.result === "not usable" && reused) {
+          const again =
+            (await replay(page, surface.path, steps, skipShell)) &&
+            (await listControls(page, scope, skipShell)).find((item) => item.key === key);
+          trail = [...steps];
+          if (again) outcome = await exerciseControl(page, again, appear);
+        }
         used += 1;
         trail.push(key);
         lines.push(`${label} | ${outcome.result}`);
@@ -2440,7 +2504,11 @@ for (const surface of INTERACTION_SURFACES) {
           if (!surface.expectedError?.test(detail))
             findings.push({ check: "errors", detail: `${label}: ${detail}` });
         if (chain.length < 3) {
-          if (outcome.opened && (await markScope(page, outcome.opened, key)))
+          if (
+            outcome.opened &&
+            (await onThisPage()) &&
+            (await markScope(page, outcome.opened, key))
+          )
             enqueue(chain, await listControls(page, key, skipShell), true);
           if (control.kind !== "text") await appear();
         }
