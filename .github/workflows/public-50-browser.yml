@@ -471,8 +471,10 @@ jobs:
       matrix:
         host:
           - { os: macos-15, device: Mac }
-          - { os: macos-15, device: iPhone }
-          - { os: macos-15, device: iPad }
+          # Match SafariDriver to a current iOS WebKit. The 26.2 simulator
+          # lost touch releases during W3C pointerUp (WebKit bug 319610).
+          - { os: xcode-27, device: iPhone }
+          - { os: xcode-27, device: iPad }
           - { os: ubuntu-24.04, device: Android }
     env:
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

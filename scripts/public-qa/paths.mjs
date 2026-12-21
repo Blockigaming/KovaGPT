@@ -218,6 +218,8 @@ export function requiredScenarios(route, config, input) {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }
+    if (route === "/legal")
+      for (const key of ["match", "clear", "empty", "restore"]) add("policy-search", key);
     if (route === "/changelog")
       for (const [category, total] of Object.entries(archives))
         for (let n = 1; n <= Math.ceil(total / 9); n++) add("archive", category + "/" + n);

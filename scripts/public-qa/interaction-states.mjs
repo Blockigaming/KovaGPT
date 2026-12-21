@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
-import { groups, transitions, archives, faqTopics } from "./paths.mjs";
+import { groups, transitions, archives, faqTopics, mainTargets } from "./paths.mjs";
 import { connectorExamples } from "./examples.mjs";
 
 const languages = [
@@ -306,6 +306,7 @@ export async function auditScenarios(page, route, config, input, data, choose, p
     const record = (kind, key) => data.actions.push({ kind, key, method, completed: true });
     await switches(page, route, method, choose, record);
     if (route === "/") await accountEntry(page, method, choose, record);
+    if (route === "/legal") await policySearch(page, method, choose, record);
     if (route === "/changelog") await archive(page, method, choose, record);
     if (route === "/resources/faq") await faq(page, method, choose, record);
     if (route === "/features/images") await clipboard(page, method, choose, record);
@@ -315,6 +316,59 @@ export async function auditScenarios(page, route, config, input, data, choose, p
     if (route.startsWith("/pricing")) await comparison(page, route, method, choose, record);
     if (route === "/features") await chapters(page, method, choose, record, pointFor, config);
   }
+}
+
+async function policySearch(page, method, choose, record) {
+  const directory = page.locator("main.kova-legal-directory");
+  const field = directory.getByRole("searchbox", { name: "Search policies" });
+  const clear = directory.getByRole("button", { name: "Clear policy search", exact: true });
+  const empty = directory.getByRole("heading", { name: "No matching policies" });
+  const reset = directory.getByRole("button", { name: "Clear search", exact: true });
+  const status = directory.getByRole("status");
+  const links = directory.locator(".kova-legal-directory-link");
+  const results = async (expected) => {
+    await expect(status).toHaveAttribute("aria-live", "polite");
+    await expect(status).toHaveText(
+      expected.length + (expected.length === 1 ? " result" : " results"),
+    );
+    await expect
+      .poll(() => links.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href")).sort()))
+      .toEqual([...expected].sort());
+  };
+  const query = async (value) => {
+    if (method === "keyboard") await field.pressSequentially(value);
+    else {
+      await choose(field, method);
+      await expect(field).toBeFocused();
+      await field.fill(value);
+    }
+    await expect(field).toHaveValue(value);
+    await expect(clear).toBeVisible();
+  };
+  const restored = async (button, key) => {
+    await choose(button, method);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    await expect(clear).toHaveCount(0);
+    await expect(empty).toHaveCount(0);
+    await expect(reset).toHaveCount(0);
+    await results(mainTargets["/legal"]);
+    record("policy-search", key);
+  };
+  await results(mainTargets["/legal"]);
+  // Both terms must match across title and description, regardless of case or spacing.
+  await query("ReFuNd  billing");
+  await results(["/refund"]);
+  await expect(links).toBeVisible();
+  await expect(empty).toHaveCount(0);
+  record("policy-search", "match");
+  await restored(clear, "clear");
+  await query("unmatched-policy-9c182ee7");
+  await results([]);
+  await expect(empty).toBeVisible();
+  await expect(reset).toBeVisible();
+  record("policy-search", "empty");
+  await restored(reset, "restore");
 }
 
 // Both modes share one form. Keep the draft local and never submit it.

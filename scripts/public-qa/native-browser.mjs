@@ -29,6 +29,45 @@ export function safariTarget(target, udid) {
 // acknowledge an element click even if the intended target receives no input.
 // Never call element.click(), focus() or dispatchEvent() to stand in for it.
 export async function simulatorTap(evaluate, perform, selector) {
+  return verifiedTap(
+    evaluate,
+    (center) =>
+      perform({
+        actions: [
+          {
+            type: "pointer",
+            id: "finger",
+            parameters: { pointerType: "touch" },
+            actions: [
+              { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
+              { type: "pointerDown", button: 0 },
+              { type: "pause", duration: 90 },
+              { type: "pointerUp", button: 0 },
+            ],
+          },
+        ],
+      }),
+    selector,
+  );
+}
+
+// Android Chrome runs with its own viewport and touch capabilities. Inject
+// input through the browser without overriding the device's touch settings.
+async function chromeTap(page, point) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: point.x, y: point.y }],
+    });
+    await sleep(90);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+async function verifiedTap(evaluate, press, selector) {
   await evaluate((s) => {
     const el = document.querySelector(s);
     if (!el) throw Error("Missing tap target: " + s);
@@ -55,6 +94,7 @@ export async function simulatorTap(evaluate, perform, selector) {
       if (!e.isTrusted) return;
       events.push({
         type: e.type,
+        trusted: e.isTrusted,
         pointer: e.pointerType || "",
         onTarget: e.composedPath().includes(target),
         tag: e.target.localName,
@@ -65,21 +105,7 @@ export async function simulatorTap(evaluate, perform, selector) {
     for (const type of ["pointerdown", "click"])
       document.addEventListener(type, capture, { once: true, capture: true });
   }, selector);
-  await perform({
-    actions: [
-      {
-        type: "pointer",
-        id: "finger",
-        parameters: { pointerType: "touch" },
-        actions: [
-          { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
-          { type: "pointerDown", button: 0 },
-          { type: "pause", duration: 90 },
-          { type: "pointerUp", button: 0 },
-        ],
-      },
-    ],
-  });
+  await press(center);
   let events;
   const deadline = Date.now() + 5000;
   do {
@@ -145,13 +171,31 @@ async function safari(target) {
 }
 
 export function playwrightDriver(page, identity) {
+  const evaluate = (fn, arg) => page.evaluate(fn, arg);
   return {
     identity,
     go: async (url) => {
       const r = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
       assert.ok(r?.ok());
     },
-    evaluate: (fn, ...args) => page.evaluate(fn, args[0]),
+    evaluate,
+    // A layout pass after hydration can start additional font downloads.
+    // Wait for their completion before measuring, then recheck readiness.
+    async settleLayout() {
+      await page.waitForLoadState("load", { timeout: 30000 });
+      await page.waitForFunction(
+        async () => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          await frame();
+          await document.fonts.ready;
+          await frame();
+          return document.fonts.status === "loaded";
+        },
+        undefined,
+        { timeout: 30000 },
+      );
+    },
+    tap: (selector) => verifiedTap(evaluate, (point) => chromeTap(page, point), selector),
     click: (selector) => page.locator(selector).first().click({ timeout: 15000 }),
     type: (selector, text) => page.locator(selector).first().pressSequentially(text),
     screenshot: () => page.screenshot({ type: "png", timeout: 15000 }),
@@ -218,11 +262,41 @@ export function renderedPageReady({ path, theme }, doc = document) {
   );
 }
 
-export async function checkRoute(driver, route, theme) {
+// The Pixel phone must exercise its navigation even if a regression hides
+// the toggle. State 008 has a sign-in launcher instead of the site header.
+export function verifyAndroidTaps(route, state) {
+  assert.match(state.agent, /Android.*Chrome\//);
+  assert.ok(state.touch > 0 && state.width > 0 && state.width < 1024);
+  const compare = panel + " > summary";
+  const expected = route === "/" ? [".public-home-launch"] : [menu, menu];
+  if (route === "/contact-support") expected.push(search, 'button[aria-label="Clear search"]');
+  if (route === "/pricing#compare-plans") {
+    expected.unshift(compare);
+    expected.push(compare);
+  }
+  assert.deepEqual(
+    state.taps.map((t) => t.selector),
+    expected,
+    "Incomplete Android touch path for " + route,
+  );
+  for (const { events, selector } of state.taps) {
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ["pointerdown", "click"],
+    );
+    assert.equal(events[0].pointer, "touch", selector);
+    assert.ok(
+      events.every((e) => e.trusted === true && e.onTarget === true),
+      selector,
+    );
+  }
+}
+
+export async function checkRoute(driver, route, theme, { androidTouch = false } = {}) {
   const taps = [];
   const click = async (selector) => {
-    const receipt = await driver.click(selector);
-    if (driver.identity.requested?.["safari:useSimulator"]) {
+    const receipt = androidTouch ? await driver.tap(selector) : await driver.click(selector);
+    if (androidTouch || driver.identity.requested?.["safari:useSimulator"]) {
       assert.equal(receipt?.selector, selector);
       taps.push(receipt);
     }
@@ -236,6 +310,13 @@ export async function checkRoute(driver, route, theme) {
       driver,
       () =>
         !!document.querySelector("details[open] .pricing-detail-feature")?.getClientRects().length,
+    );
+  }
+  if (driver.settleLayout) {
+    await driver.settleLayout();
+    assert.ok(
+      await driver.evaluate(renderedPageReady, { path, theme }),
+      "Page changed before measurement",
     );
   }
   const state = await driver.evaluate(() => ({
@@ -325,6 +406,7 @@ export async function checkRoute(driver, route, theme) {
     await wait(driver, (s) => !document.querySelector(s).open, panel);
     state.actions.push("open and close comparison");
   }
+  if (androidTouch) verifyAndroidTaps(route, state);
   return state;
 }
 
@@ -345,6 +427,10 @@ export async function runNative(driver, target, sha) {
           if (target === "Android") assert.match(row.state.agent, /Android.*Chrome\//);
           else assert.match(row.state.agent, /Version\/.+Safari\//);
           if (target !== "Mac") assert.ok(row.state.touch > 0);
+          if (target === "Android") {
+            row.touchState = await checkRoute(driver, route, theme, { androidTouch: true });
+            assert.deepEqual(row.touchState.actions, row.state.actions);
+          }
           passed.add(theme + " " + route);
         } catch (error) {
           row.failure = error.message;

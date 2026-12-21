@@ -588,6 +588,7 @@ test("Native tests keep simulator identities distinct and never fall back to a p
   assert.deepEqual(safariTarget("Mac"), { browserName: "safari", platformName: "mac" });
   const udid = "11111111-2222-3333-4444-555555555555";
   for (const target of ["iPad", "iPhone"]) {
+    assert.equal(native.strategy.matrix.host.find((h) => h.device === target).os, "xcode-27");
     const caps = safariTarget(target, udid);
     assert.equal(caps["safari:useSimulator"], true);
     assert.equal(caps["safari:deviceType"], target);
@@ -803,7 +804,13 @@ test("WebKit compatibility clicks advance only once and genuine input still work
 test("iOS simulator uses native touch and rejects intercepted or untrusted activation", async () => {
   const { simulatorTap } = await import("../../scripts/public-qa/native-browser.mjs");
   const selector = "#support";
-  const run = async ({ covered = false, wrong = false, mouse = false, trusted = true } = {}) => {
+  const run = async ({
+    covered = false,
+    wrong = false,
+    mouse = false,
+    trusted = true,
+    lostRelease = false,
+  } = {}) => {
     const listeners = {};
     const target = {
       scrollIntoView(options) {
@@ -846,6 +853,7 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
           y: 28,
         });
         for (const type of ["pointerdown", "click"]) {
+          if (lostRelease && type === "click") break;
           listeners[type]({
             type,
             pointerType: mouse ? "mouse" : "touch",
@@ -869,6 +877,8 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
   await assert.rejects(run({ wrong: true }), /No trusted tap/);
   await assert.rejects(run({ mouse: true }), /No trusted tap/);
   await assert.rejects(run({ trusted: false }), /untrusted events ignored/);
+  // The iPad simulator recorded only pointerdown in states 001 and 008.
+  await assert.rejects(run({ lostRelease: true }), /No trusted tap.*pointerdown/);
 });
 
 test("state 008 requires both directions of the account switch for every input and configuration", () => {
@@ -954,4 +964,133 @@ test("state 024 requires each model's examples and return links for each input",
       assert.throws(() => check([...normal, article]));
     }
   }
+});
+
+test("Android Chrome requires trusted taps on every expected phone control in order", async () => {
+  const { verifyAndroidTaps } = await import("../../scripts/public-qa/native-browser.mjs");
+  const menu = 'button[aria-controls="public-mobile-navigation"]';
+  const comparison = "details.pricing-detailed-comparison > summary";
+  const tap = (selector) => ({
+    selector,
+    events: ["pointerdown", "click"].map((type) => ({
+      type,
+      pointer: "touch",
+      trusted: true,
+      onTarget: true,
+    })),
+  });
+  let count = 0;
+  for (const [i, route] of routes.entries()) {
+    const selectors = {
+      1: [menu, menu, 'input[aria-label="Search support"]', 'button[aria-label="Clear search"]'],
+      8: [".public-home-launch"],
+      13: [comparison, menu, menu, comparison],
+    }[i + 1] ?? [menu, menu];
+    const state = { agent: "Android Chrome/130", width: 412, touch: 5, taps: selectors.map(tap) };
+    const verify = (changes) => verifyAndroidTaps(route, { ...state, ...changes });
+    verify();
+    count += state.taps.length;
+    for (let j = 0; j < state.taps.length; j++) {
+      assert.throws(() => verify({ taps: state.taps.filter((_, k) => k !== j) }));
+    }
+    assert.throws(() => verify({ taps: [...state.taps, tap(menu)] }));
+    assert.throws(() => verify({ taps: [tap("#wrong"), ...state.taps.slice(1)] }));
+    for (const change of [
+      { pointer: "mouse" },
+      { trusted: false },
+      { onTarget: false },
+      { type: "click" },
+    ]) {
+      const taps = structuredClone(state.taps);
+      Object.assign(taps[0].events[0], change);
+      assert.throws(() => verify({ taps }));
+    }
+    const missingClick = structuredClone(state.taps);
+    missingClick[0].events.pop();
+    assert.throws(() => verify({ taps: missingClick }));
+  }
+  assert.equal(count, 103);
+});
+
+test("state 007 requires both policy search clear paths with mouse, touch and keyboard", () => {
+  const route = "/legal";
+  const keys = ["match", "clear", "empty", "restore"];
+  for (const c of configs) {
+    const required = pointers
+      .flatMap((input) => requiredScenarios(route, c, input))
+      .filter(([, kind]) => kind === "policy-search");
+    assert.deepEqual(
+      required.map(([method, , key]) => method + " " + key).sort(),
+      ["keyboard", "mouse", "touch"]
+        .flatMap((method) => keys.map((key) => method + " " + key))
+        .sort(),
+    );
+  }
+  for (const input of pointers) {
+    const normal = methodsFor(config, input).flatMap((method) =>
+      mainTargets[route].map((mainTarget) => ({ mainTarget, method, completed: true })),
+    );
+    const special = requiredScenarios(route, config, input).map(([method, kind, key]) => ({
+      method,
+      kind,
+      key,
+      completed: true,
+    }));
+    const verify = (rows) =>
+      verifyPaths(
+        { actions: [...rows, ...normal], specialActions: rows.length },
+        config,
+        route,
+        input,
+      );
+    assert.equal(verify(special), special.length);
+    assert.throws(() => verify([]));
+    for (let i = 0; i < special.length; i++)
+      assert.throws(() => verify(special.filter((_, j) => i !== j)));
+  }
+});
+
+test("Android waits for fonts started by layout and still rejects lost readiness", async () => {
+  const { checkRoute, playwrightDriver, renderedPageReady } =
+    await import("../../scripts/public-qa/native-browser.mjs");
+  const log = [];
+  const fonts = {
+    status: "loaded",
+    get ready() {
+      assert.equal(this.status, "loading");
+      log.push("fonts");
+      return Promise.resolve().then(() => {
+        this.status = "loaded";
+      });
+    },
+  };
+  const frame = (resolve) => {
+    if (log.at(-1) === "load") fonts.status = "loading";
+    log.push("frame");
+    resolve();
+  };
+  const driver = playwrightDriver(
+    {
+      goto: async () => ({ ok: () => true }),
+      evaluate: (fn) => {
+        assert.equal(fn, renderedPageReady);
+        log.push("ready");
+        return log.length === 1;
+      },
+      waitForLoadState: async (state) => {
+        log.push(state);
+      },
+      waitForFunction: async (fn) => {
+        const probe = Function(
+          "document",
+          "requestAnimationFrame",
+          "return (" + fn.toString() + ")()",
+        );
+        assert.equal(await probe({ fonts }, frame), true);
+      },
+    },
+    { browser: "Chrome" },
+  );
+  await assert.rejects(checkRoute(driver, "/privacy", "dark"), /Page changed before measurement/);
+  assert.deepEqual(log, ["ready", "load", "frame", "fonts", "frame", "ready"]);
 });
