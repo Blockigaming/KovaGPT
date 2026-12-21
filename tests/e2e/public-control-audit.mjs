@@ -1734,6 +1734,18 @@ for (const input of pointers)
                   await ready(dest, theme);
                   const final = new URL(dest.url());
                   record.destination = final.href;
+                  if (row.href === "#main-content") {
+                    // Resolving the fragment alone does not establish keyboard focus.
+                    expect(step.method).toBe("keyboard");
+                    expect(record.focus).toBe(true);
+                    expect(final.href).toBe(target.href);
+                    await expect(
+                      page.getByRole("link", { name: "Skip to content", exact: true }),
+                    ).toHaveCount(1);
+                    await expect(page.locator("main")).toHaveCount(1);
+                    await expect(page.locator("main#main-content")).toBeFocused();
+                    record.skipFocus = true;
+                  }
                   if (final.href !== target.href) {
                     record.expected = target.href;
                     if (target.pathname === "/settings/general") {

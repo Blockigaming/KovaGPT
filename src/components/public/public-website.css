@@ -974,13 +974,36 @@
     font-size: clamp(13px, 3.8vw, 15px);
     color: #d4d4d4;
   }
-  /* Keep the photo in place while allowing taller legal links and clearance
-     around the account toggle. Split the space around the availability line. */
-  .public-website .public-website-hero {
-    row-gap: 14px;
+  /* Pad the two legal links away from each other so the text stays on
+     compact lines and each link still has at least 24px of touch height. */
+  .public-website .public-sign-in .public-auth-legal {
+    margin-block-start: 6px;
+    line-height: 1.5;
+  }
+  .public-website .public-auth-legal a {
+    line-height: max(21px, 1.6em);
+    min-height: 24px;
+  }
+  .public-website .public-auth-legal a:first-child {
+    padding-block-start: 3px;
+  }
+  .public-website .public-auth-legal a:last-child {
+    padding-block-end: 3px;
+  }
+  /* Start the full 44px switch below Privacy Policy. Keep the hover
+     background centered on the label with extra touch space below it. */
+  .public-website .public-auth-switch {
+    margin-block-start: 1px;
+  }
+  .public-website .public-auth-switch button {
+    margin-block-start: 0;
+    padding-block-end: 8px;
+  }
+  .public-website .public-auth-switch button::before {
+    inset-block: 7px 15px;
   }
   .public-website .public-desktop-availability {
-    margin-block-start: 15px;
+    margin-block-start: 19px;
   }
   .public-website .public-website-hero-left {
     text-align: center;

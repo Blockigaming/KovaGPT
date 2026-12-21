@@ -172,6 +172,15 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.ok(r.discovered > 0 && Number.isInteger(r.specialActions) && r.specialActions >= 0);
   assert.equal(r.actions.length, r.discovered + r.specialActions);
   assert.ok(r.actions.every((a) => a.completed === true && a.kind));
+  const skip = r.actions.slice(r.specialActions).filter((a) => a.skipFocus === true);
+  assert.equal(skip.length, 1, route + " must transfer keyboard focus to main");
+  assert.equal(skip[0].method, "keyboard");
+  assert.equal(skip[0].kind, "link");
+  assert.equal(skip[0].focus, true);
+  assert.equal(
+    skip[0].destination,
+    "http://127.0.0.1:4189" + route.split("#")[0] + "#main-content",
+  );
   const ids = r.actions
     .slice(r.specialActions)
     .map((a) => JSON.stringify([a.key, a.value, a.state, a.method]));
@@ -232,6 +241,7 @@ function collect(sha, config) {
       theme,
       input,
       outsideDismissal: r.outsideDismissal,
+      skipFocus: r.actions.some((a) => a.skipFocus === true),
       pinchZooms: r.pinch.length,
       actions: r.actions.length,
       scenarios: verifyPaths(r, config, route, input),
@@ -265,6 +275,7 @@ export function verifyReceipt(r, sha, config) {
   );
   for (const c of r.cases) {
     verifyDismissal(c, config);
+    assert.equal(c.skipFocus, true);
     const scenarios = requiredScenarios(c.route, config, c.input).length;
     assert.equal(c.scenarios, scenarios);
     assert.ok(

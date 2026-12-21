@@ -204,6 +204,10 @@ export function requiredScenarios(route, config, input) {
     for (const [selector, names] of groups[route] ?? [])
       for (const from of names)
         for (const to of names) add("transition", JSON.stringify([selector, from, to]));
+    if (route === "/") {
+      add("account-mode", "Create an account");
+      add("account-mode", "Log in");
+    }
     if (route === "/changelog")
       for (const [category, total] of Object.entries(archives))
         for (let n = 1; n <= Math.ceil(total / 9); n++) add("archive", category + "/" + n);

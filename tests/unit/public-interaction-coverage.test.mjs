@@ -138,6 +138,17 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
       kind: "link",
     })),
   );
+  actions.push({
+    key: "Skip to content",
+    method: "keyboard",
+    kind: "link",
+    state: [],
+    value: null,
+    completed: true,
+    destination: "http://127.0.0.1:4189/terms#main-content",
+    focus: true,
+    skipFocus: true,
+  });
   const ids = actions.map((a) => JSON.stringify([a.key, a.value, a.state, a.method])).sort();
   const good = {
     sha,
@@ -223,6 +234,14 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { pinch: [125, 150, 200, 300] },
     { pinch: [125, 150, 200, 300, 300] },
     { actions: actions.slice(1) },
+    { actions: [...actions.slice(0, -1), { ...actions.at(-1), skipFocus: false }] },
+    { actions: [...actions.slice(0, -1), { ...actions.at(-1), focus: false }] },
+    {
+      actions: [
+        ...actions.slice(0, -1),
+        { ...actions.at(-1), destination: "http://127.0.0.1:4189/help#main-content" },
+      ],
+    },
     { actions: [actions[1], actions[1], ...actions.slice(2)] },
     { actions: [actions[0], { ...actions[1], completed: false }, ...actions.slice(2)] },
     { actionIds: "wrong" },
@@ -267,6 +286,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
+        skipFocus: true,
         pinchZooms: input === "touch" ? 5 : 0,
         actionIds: "a".repeat(64),
         handoffs: 0,
@@ -285,6 +305,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   verifyReceipt(good, sha, config);
   for (const patch of [
     { tests: 242 },
+    { cases: [{ ...cases[0], skipFocus: false }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: null }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], outsideDismissal: cases[1].outsideDismissal }, ...cases.slice(1)] },
     {
@@ -817,4 +838,38 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
   await assert.rejects(run({ wrong: true }), /No trusted tap/);
   await assert.rejects(run({ mouse: true }), /No trusted tap/);
   await assert.rejects(run({ trusted: false }), /untrusted events ignored/);
+});
+
+test("state 008 requires both directions of the account switch for every input and configuration", () => {
+  for (const c of configs) {
+    const rows = pointers
+      .flatMap((input) => requiredScenarios("/", c, input))
+      .filter(([, kind]) => kind === "account-mode");
+    assert.deepEqual(
+      rows.map(([method, , label]) => method + " " + label).sort(),
+      ["mouse", "keyboard", "touch"]
+        .flatMap((method) => [method + " Create an account", method + " Log in"])
+        .sort(),
+    );
+  }
+  const methods = methodsFor(config, "touch");
+  const targets = methods.flatMap((method) =>
+    mainTargets["/"].map((mainTarget) => ({ method, mainTarget, completed: true })),
+  );
+  const switches = requiredScenarios("/", config, "touch").map(([method, kind, key]) => ({
+    method,
+    kind,
+    key,
+    completed: true,
+  }));
+  const check = (rows) =>
+    verifyPaths(
+      { actions: [...rows, ...targets], specialActions: rows.length },
+      config,
+      "/",
+      "touch",
+    );
+  assert.equal(check(switches), 4);
+  for (let i = 0; i < switches.length; i++)
+    assert.throws(() => check(switches.filter((_, j) => j !== i)));
 });

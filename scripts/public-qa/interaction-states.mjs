@@ -305,6 +305,7 @@ export async function auditScenarios(page, route, config, input, data, choose, p
   for (const method of methodsFor(config, input)) {
     const record = (kind, key) => data.actions.push({ kind, key, method, completed: true });
     await switches(page, route, method, choose, record);
+    if (route === "/") await accountEntry(page, method, choose, record);
     if (route === "/changelog") await archive(page, method, choose, record);
     if (route === "/resources/faq") await faq(page, method, choose, record);
     if (route === "/features/images") await clipboard(page, method, choose, record);
@@ -313,6 +314,49 @@ export async function auditScenarios(page, route, config, input, data, choose, p
       await composer(page, method, choose, record);
     if (route.startsWith("/pricing")) await comparison(page, route, method, choose, record);
     if (route === "/features") await chapters(page, method, choose, record, pointFor, config);
+  }
+}
+
+// Both modes share one form. Keep the draft local and never submit it.
+async function accountEntry(page, method, choose, record) {
+  const card = page.locator(".public-sign-in");
+  const email = card.getByRole("textbox", { name: "Email address" });
+  const url = page.url();
+  const draft = "page008-" + method + "@example.invalid";
+  await email.fill(draft);
+  for (const [label, next] of [
+    ["Create an account", "Log in"],
+    ["Log in", "Create an account"],
+  ]) {
+    const button = card.getByRole("button", { name: label, exact: true });
+    await expect(button).toBeVisible();
+    const controls = card.locator(".public-auth-legal a, .public-auth-switch button");
+    await expect(controls).toHaveCount(3);
+    const boxes = await controls.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { top, bottom, left, right, width, height } = node.getBoundingClientRect();
+        return { top, bottom, left, right, width, height };
+      }),
+    );
+    for (const [index, box] of boxes.entries()) {
+      const min = index === 2 ? 44 : 24;
+      expect(box.height).toBeGreaterThanOrEqual(min);
+      expect(box.width).toBeGreaterThanOrEqual(min);
+      for (const other of boxes.slice(0, index)) {
+        expect(
+          box.top >= other.bottom ||
+            box.bottom <= other.top ||
+            box.left >= other.right ||
+            box.right <= other.left,
+          "Overlapping legal links or account switch: " + JSON.stringify(boxes),
+        ).toBe(true);
+      }
+    }
+    await choose(button, method);
+    await expect(card.getByRole("button", { name: next, exact: true })).toBeVisible();
+    await expect(email).toHaveValue(draft);
+    expect(page.url()).toBe(url);
+    record("account-mode", label);
   }
 }
 

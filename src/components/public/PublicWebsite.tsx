@@ -1,6 +1,6 @@
 import "./public-website.css";
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NovaLogo } from "@/components/NovaLogo";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -104,6 +104,17 @@ export function PublicWebsiteHome({
   pending?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    // A skip link activated during startup targets the temporary loading main.
+    // Restore its destination on mount unless the user already moved focus.
+    if (
+      window.location.pathname === "/" &&
+      window.location.hash === "#main-content" &&
+      document.activeElement === document.body
+    ) {
+      document.getElementById("main-content")?.focus();
+    }
+  }, []);
   return (
     <PublicWebsiteLayout>
       <main id="main-content" tabIndex={-1} aria-busy={pending || undefined}>
