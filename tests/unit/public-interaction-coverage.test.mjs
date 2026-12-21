@@ -1593,3 +1593,32 @@ test("USB phone preflight rejects CI, simulators, networked devices and stale pr
     }),
   );
 });
+
+test("Google Chrome must repeat every standard and reduced Chromium control sweep", () => {
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const chrome = configs.filter((c) => c.browserName === "chromium" && !c.forced);
+  assert.equal(chrome.length, 864);
+  assert.equal(chrome.length * routes.length * themes.length * pointers.length, 172800);
+  for (const motion of ["standard", "reduced"])
+    for (const suffix of ["", "_pinch_a", "_pinch_b"]) {
+      const name = "chrome_" + motion + suffix;
+      const original = jobs["chromium_" + motion + suffix];
+      assert.equal(jobs[name].uses, original.uses);
+      assert.deepEqual(jobs[name].with, { ...original.with, chrome: true });
+      assert.ok(jobs["interaction-coverage"].needs.includes(name));
+    }
+});
+
+test("About artwork has sufficient real source pixels", async () => {
+  const { default: sharp } = await import("sharp");
+  for (const name of ["vision", "future", "structure"]) {
+    const img = sharp("public/images/about/" + name + ".webp");
+    const { width, height } = await img.metadata();
+    assert.ok(width >= 1400 && height >= 230, name);
+    const stats = await img.stats();
+    assert.ok(
+      stats.channels.some((channel) => channel.stdev > 12),
+      name,
+    );
+  }
+});

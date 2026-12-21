@@ -40,8 +40,8 @@ export function AboutPage() {
             className="about-editorial-art about-vision-art"
             src="/images/about/vision.webp"
             alt="Watercolor mountain forms in soft blue, gold and rose."
-            width={512}
-            height={580}
+            width={1448}
+            height={1086}
             decoding="async"
           />
         </section>
@@ -56,8 +56,8 @@ export function AboutPage() {
             className="about-statement-art"
             src="/images/about/future.webp"
             alt="Luminous rose and gold forms flowing into blue shadows."
-            width={503}
-            height={77}
+            width={1536}
+            height={236}
             loading="lazy"
             decoding="async"
           />
@@ -147,8 +147,8 @@ export function AboutPage() {
             className="about-editorial-art about-structure-art"
             src="/images/about/structure.webp"
             alt="A sweeping abstract blue wave with a luminous golden center."
-            width={221}
-            height={96}
+            width={1536}
+            height={760}
             loading="lazy"
             decoding="async"
           />

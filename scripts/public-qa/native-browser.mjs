@@ -320,6 +320,88 @@ export function verifyMobileTaps(route, state) {
   }
 }
 
+// Exercise visible native disclosures and record actual browser activation of
+// links. Prevent navigation before it reaches the app or an external target.
+export async function nativeControls(driver, parent = null) {
+  const targets = await driver.evaluate(
+    (scope) =>
+      [...document.querySelectorAll("main a[href], main details > summary")]
+        .filter((el) => {
+          const owner = (el.localName === "summary" ? el.parentElement : el).parentElement.closest(
+            "details",
+          );
+          return scope ? owner === document.querySelector(scope).parentElement : !owner;
+        })
+        .filter(
+          (el) =>
+            el.getClientRects().length &&
+            getComputedStyle(el).visibility === "visible" &&
+            !el.closest('[inert], [aria-disabled="true"]'),
+        )
+        .map((el, index) => {
+          el.dataset.qaNative =
+            (scope ? document.querySelector(scope).dataset.qaNative + "-" : "") + index;
+          return {
+            selector: '[data-qa-native="' + el.dataset.qaNative + '"]',
+            href: el.localName === "a" ? el.href : null,
+            open: el.parentElement.open === true,
+          };
+        }),
+    parent,
+  );
+  const results = [];
+  for (const target of targets) {
+    const { selector, href, open } = target;
+    await driver.evaluate(
+      (s) =>
+        document
+          .querySelector(s)
+          .scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
+      selector,
+    );
+    if (href !== null) {
+      const before = await driver.evaluate((s) => {
+        const anchor = document.querySelector(s);
+        window.__qaLink = null;
+        document.addEventListener(
+          "click",
+          (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            window.__qaLink = {
+              trusted: event.isTrusted,
+              intercepted: event.defaultPrevented,
+              onTarget: event.composedPath().includes(anchor),
+              href: anchor.href,
+            };
+          },
+          { capture: true, once: true },
+        );
+        return location.href;
+      }, selector);
+      await driver.click(selector);
+      const result = await driver.evaluate(() => ({ url: location.href, link: window.__qaLink }));
+      assert.equal(result.url, before);
+      assert.deepEqual(result.link, { trusted: true, intercepted: true, onTarget: true, href });
+      results.push(result.link);
+    } else {
+      if (open) results.push(...(await nativeControls(driver, selector)));
+      for (const expected of [!open, open]) {
+        await driver.click(selector);
+        await wait(
+          driver,
+          ({ selector, expected }) =>
+            document.querySelector(selector)?.parentElement.open === expected,
+          { selector, expected },
+        );
+        if (!open && expected) results.push(...(await nativeControls(driver, selector)));
+      }
+      results.push({ selector, restored: true, open });
+    }
+  }
+  return results;
+}
+
 export async function checkRoute(driver, route, theme, { androidTouch = false } = {}) {
   const taps = [];
   const click = async (selector) => {
@@ -436,6 +518,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   }
   if (androidTouch) verifyAndroidTaps(route, state);
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
+  if (driver.identity.requested) state.nativeControls = await nativeControls(driver);
   return state;
 }
 

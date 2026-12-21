@@ -2,6 +2,9 @@ name: Public 001-050 interaction matrix
 on:
   workflow_call:
     inputs:
+      chrome:
+        type: boolean
+        default: false
       mode:
         required: true
         type: string
@@ -23,6 +26,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -42,6 +46,11 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install branded Google Chrome
+        if: inputs.chrome
+        run: |
+          npx playwright install chrome
+          google-chrome --version | grep '^Google Chrome '
       - name: Exercise every page, register entry and fixture
         shell: bash
         timeout-minutes: 310
@@ -55,7 +64,7 @@ jobs:
           node scripts/public-qa/coverage.mjs collect
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: controls-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          name: ${{ inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
           path: receipt.json
           if-no-files-found: error
           overwrite: true
@@ -66,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: details-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          name: ${{ inputs.chrome && 'chrome-' || '' }}details-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
           path: |
             details.tgz
             test-results/**/*.png

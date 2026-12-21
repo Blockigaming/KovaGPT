@@ -9,6 +9,8 @@ on:
       - "tests/e2e/public-zoom-audit.mjs"
       - "src/components/HelpSupportForm.tsx"
       - "src/components/public/**"
+      - "public/images/**"
+      - "public/artwork/**"
       - "src/components/auth/AuthDialog.tsx"
       - "src/routes/contact-support.*"
       - "scripts/public-qa/**"
@@ -367,6 +369,48 @@ jobs:
   # Eight 38-target matrices and eight 35-target magnified touch matrices.
   # Four text sizes each, one job at a time per matrix. A job checks all
   # 50 states in both themes using the exact same preview and test suite.
+  chrome_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chrome_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chrome_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chrome_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chrome_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chrome_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
   chromium_standard:
     needs: interaction-build
     uses: ./.github/workflows/public-50-interactions.yml
@@ -750,6 +794,12 @@ jobs:
           retention-days: 7
   interaction-coverage:
     needs:
+      - chrome_standard
+      - chrome_reduced
+      - chrome_standard_pinch_a
+      - chrome_standard_pinch_b
+      - chrome_reduced_pinch_a
+      - chrome_reduced_pinch_b
       - chromium_standard
       - chromium_reduced
       - firefox_standard
@@ -796,7 +846,11 @@ jobs:
         with:
           pattern: controls-*
           path: evidence
-      - name: Reconcile all 467200 page and input reviews and list outstanding handoffs
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: chrome-controls-*
+          path: chrome-evidence
+      - name: Reconcile Chrome plus all 467200 page and input reviews and list outstanding handoffs
         if: ${{ !cancelled() }}
         run: node scripts/public-qa/coverage.mjs reconcile
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

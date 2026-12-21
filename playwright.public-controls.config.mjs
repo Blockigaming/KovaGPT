@@ -2,8 +2,15 @@ import { defineConfig } from "@playwright/test";
 import { selected } from "./scripts/public-qa/matrix.mjs";
 const { browserName } = selected();
 const platform = process.env.KOVA_PLATFORM;
-const channel = process.env.KOVA_CHANNEL;
-if (channel && (!platform || browserName !== "chromium" || !["chrome", "msedge"].includes(channel)))
+const fullChrome = process.env.KOVA_FULL_CHROME === "true";
+if (fullChrome && (platform || browserName !== "chromium" || process.env.KOVA_NATIVE_ZOOM))
+  throw Error("Chrome control sweep requires the full Chromium suite");
+const channel = fullChrome ? "chrome" : process.env.KOVA_CHANNEL;
+if (
+  !fullChrome &&
+  channel &&
+  (!platform || browserName !== "chromium" || !["chrome", "msedge"].includes(channel))
+)
   throw Error("Invalid native browser selection");
 export default defineConfig({
   testDir: "./tests/e2e",

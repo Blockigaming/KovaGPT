@@ -382,6 +382,7 @@ function collect(sha, config) {
     };
   });
   const receipt = {
+    channel: process.env.KOVA_FULL_CHROME === "true" ? "chrome" : "engine",
     sha,
     config,
     cases,
@@ -494,6 +495,28 @@ function reconcile(sha) {
       errors.push(c.key + " " + e.message.slice(0, 200));
     }
   }
+  const chrome = configs.filter((c) => c.browserName === "chromium" && !c.forced);
+  totals.chromeStates = 0;
+  try {
+    exact(
+      readdirSync("chrome-evidence"),
+      chrome.map((c) => "chrome-controls-" + c.key),
+    );
+  } catch {
+    errors.push("Missing or unexpected Chrome artifacts");
+  }
+  for (const c of chrome) {
+    try {
+      const r = read("chrome-evidence/chrome-controls-" + c.key + "/receipt.json");
+      assert.equal(r.channel, "chrome");
+      verifyReceipt(r, sha, c);
+      totals.chromeStates += r.cases.length;
+    } catch (e) {
+      errors.push("Chrome " + c.key + " " + e.message.slice(0, 200));
+    }
+  }
+  assert.equal(chrome.length, 864);
+  if (totals.chromeStates !== 172800) errors.push("Incomplete Chrome reviews");
   const jobs = JSON.parse(process.env.JOB_RESULTS);
   for (const [job, { result }] of Object.entries(jobs))
     if (result !== "success") errors.push(job + " " + result);
@@ -506,7 +529,9 @@ function reconcile(sha) {
     totals.states +
     "/" +
     configs.length * pages.length +
-    " page and input reviews at " +
+    " engine reviews plus " +
+    totals.chromeStates +
+    "/172800 Google Chrome reviews at " +
     sha +
     ". " +
     totals.actions +

@@ -1,3 +1,4 @@
+import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { captureHandoff } from "../../scripts/public-qa/handoffs.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { auditScenarios } from "../../scripts/public-qa/interaction-states.mjs";
@@ -1407,6 +1408,7 @@ for (const input of pointers)
               ).toEqual([]);
             }
             data.environment = await verifyEnvironment(page, theme);
+            if (!data.artwork) data.artwork = await page.evaluate(inspectArtwork);
             if (path === "/academy") {
               await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
               await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
