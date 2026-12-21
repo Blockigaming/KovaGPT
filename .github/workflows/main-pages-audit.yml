@@ -98,8 +98,10 @@ jobs:
       KOVA_MAIN_PAGES_TARGET: fixture
       KOVA_MAIN_PAGES_ENGINE: ${{ matrix.browser }}
       KOVA_MAIN_PAGES_SHARD: ${{ matrix.device }}-${{ matrix.theme }}
-      # Using every control mostly waits on the page, so four run at once.
-      KOVA_MAIN_PAGES_WORKERS: "4"
+      # Using every control mostly waits on the page, so several run at once:
+      # three, or two in WebKit, whose four at once starved the machine until
+      # it lost touch with GitHub and stopped.
+      KOVA_MAIN_PAGES_WORKERS: ${{ matrix.browser == 'webkit' && '2' || '3' }}
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
     steps:
@@ -140,7 +142,8 @@ jobs:
           echo "Focus: ${GREP:-every test}"
           if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="$theme"; fi
           args=(--config=playwright.main-pages.config.ts --project="$project" --grep="$pattern")
-          npx --no-install playwright test "${args[@]}"
+          # At a lower priority, so the machine's link to GitHub stays responsive.
+          nice -n 10 npx --no-install playwright test "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
