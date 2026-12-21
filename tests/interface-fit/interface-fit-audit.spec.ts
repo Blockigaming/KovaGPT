@@ -372,8 +372,8 @@ if (scope === "public") {
     );
     await page.goto("/images", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
-    // The style name is an interface label, so it is translated too.
-    await expect(page.locator('[aria-label="Usar estilo Acuarela"]')).toHaveCount(1);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.locator("main")).toBeVisible();
     await page.goto("/library", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     // A person's own title stays as they wrote it.

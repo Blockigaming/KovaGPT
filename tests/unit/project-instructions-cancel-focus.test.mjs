@@ -102,12 +102,10 @@ test("project detail puts identity before a compact primary action row", () => {
   assert.match(detail, /aria-label="More project actions"/);
   assert.match(detail, /aria-label="New chat in project"/);
   assert.match(detail, /isOwner && !archived \? "Share project" : "People"/);
-  assert.match(
-    detail,
-    /<DropdownMenuItem onSelect=\{\(\) => openProjectSearch\(projectMoreRef.current\)\}>\s*<Search[^>]*\/>\s*Search this project/,
-  );
+  assert.match(detail, /onClick=\{\(event\) => openProjectSearch\(event.currentTarget\)\}/);
+  assert.match(detail, /<Eye aria-hidden="true" \/>\s*Preview/);
+  assert.doesNotMatch(detail, /<DropdownMenuItem[^>]*>\s*<Clock/);
   assert.match(detail, /setTab\("members"\)/);
-  assert.match(detail, /setTab\("timers"\)/);
   assert.match(detail, /void toggleArchive\(\)/);
   assert.ok(
     ts.isJsxElement(main.parent) &&

@@ -225,13 +225,15 @@
   opacity: 0.7;
 }
 .kova-activity-group {
-  margin: 0;
+  margin: 4px 0 10px;
+  min-width: 0;
 }
 .kova-activity-group-summary {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
+  gap: 8px;
+  min-height: 32px;
+  max-width: 100%;
   color: var(--muted-foreground);
   font-size: 14px;
   cursor: pointer;
@@ -242,6 +244,7 @@
 }
 .kova-activity-group-summary::after {
   content: "›";
+  flex: none;
   transition: transform 160ms ease;
 }
 .kova-activity-group[open] > .kova-activity-group-summary::after {
@@ -255,6 +258,11 @@
   outline-offset: 2px;
   border-radius: 6px;
 }
+.kova-activity-group > .kova-activity-list {
+  margin: 8px 0 4px 7px;
+  padding: 4px 0 4px 22px;
+  border-inline-start: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+}
 @media (prefers-reduced-motion: reduce) {
   .kova-activity-group-summary::after {
     transition: none;
@@ -267,17 +275,12 @@
   color: var(--muted-foreground);
   font-size: 0.9rem;
 }
-.kova-live-thinking > summary {
+.kova-live-thinking-heading {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  cursor: pointer;
-  list-style: none;
 }
-.kova-live-thinking > summary::-webkit-details-marker {
-  display: none;
-}
-.kova-live-thinking > summary > span:nth-child(2) {
+.kova-live-thinking-heading > span:nth-child(2) {
   background: linear-gradient(
     90deg,
     var(--muted-foreground) 30%,
@@ -311,7 +314,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kova-live-thinking > summary > span:nth-child(2),
+  .kova-live-thinking-heading > span:nth-child(2),
   .kova-live-thinking-dot {
     animation: none;
     color: inherit;
@@ -366,9 +369,8 @@
 }
 .kova-step-group-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .kova-step-group-chevron {
   width: 14px;
@@ -406,6 +408,9 @@
 }
 .kova-step-group-list .kova-activity-row {
   padding: 4px 0;
+}
+.kova-step-group-list .kova-activity-row[data-nested] {
+  padding-inline-start: 24px;
 }
 .kova-step-group[data-running] > summary .kova-step-group-text {
   background: linear-gradient(

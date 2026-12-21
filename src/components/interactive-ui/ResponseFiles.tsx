@@ -32,10 +32,7 @@ export function ResponseFiles({ block }: { block: FileBundleBlock }) {
   }
 
   return (
-    <section
-      aria-labelledby={id}
-      className="my-3 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
-    >
+    <section aria-labelledby={id} className="my-2 min-w-0 rounded-2xl border-0 bg-card p-4 sm:p-5">
       <h3 id={id} className="text-base font-semibold">
         {block.title}
       </h3>

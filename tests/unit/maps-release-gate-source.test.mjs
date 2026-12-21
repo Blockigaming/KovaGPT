@@ -5,7 +5,7 @@ import test from "node:test";
 
 const expectedSidebarCallers = [
   "src/components/AppShell.tsx",
-  "src/routes/images.tsx",
+  "src/components/ImageWorkspace.tsx",
   "src/routes/index.tsx",
 ];
 

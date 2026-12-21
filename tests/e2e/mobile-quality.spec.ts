@@ -134,8 +134,9 @@ test("the single phone composer and drawer retain every workspace destination an
   {
     const resources = page.getByRole("group", { name: "Chat resources", exact: true });
     await expect(resources).toBeVisible();
-    for (const name of ["Choose project", "Files", "Plugins"])
+    for (const name of ["Choose project", "Files"])
       await expect(resources.getByRole("button", { name, exact: true })).toBeInViewport();
+    await expect(resources.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
     const box = (await page.locator(".spec400-composer:visible").boundingBox())!;
     expect(viewport.height - box.y - box.height).toBeLessThanOrEqual(24);
   }
@@ -178,6 +179,7 @@ test("mobile public header exposes the app and opens its menu without moving the
   const navigation = page.getByRole("navigation", { name: "Public navigation", exact: true });
   await expect(navigation.getByRole("link", { name: "Open app" })).toBeInViewport();
   const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
   const initialY = (await main.boundingBox())!.y;
   await navigation.getByRole("button", { name: "Open navigation" }).tap();
   const menu = page.getByRole("navigation", { name: "Mobile public navigation" });

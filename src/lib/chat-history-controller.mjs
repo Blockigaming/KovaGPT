@@ -47,13 +47,19 @@ export function createChatHistoryController({
     operations = result.catch(() => {});
     return result;
   };
-  const summary = (phase, error = null) => {
+  const transientDeviceError = (error) =>
+    error?.message === "chat_history_device_unavailable" ||
+    ["InvalidStateError", "TransactionInactiveError", "UnknownError", "AbortError"].includes(
+      error?.name,
+    );
+  const summary = (phase, error = null, deviceSaved = false) => {
     if (!alive()) return;
     const rows = Object.values(state?.records ?? {});
     status({
       ownerId,
       retryAt,
       phase,
+      deviceSaved,
       error,
       pending: rows.filter((r) => r.dirty).length,
       migration: rows.filter((r) => r.migration).length,
@@ -78,7 +84,7 @@ export function createChatHistoryController({
       } catch (error) {
         // Retry actual device I/O, never validation, quota or account failures.
         const delay = delays[attempt];
-        const transient = error?.message === "chat_history_device_unavailable";
+        const transient = transientDeviceError(error);
         if (!alive() || delay === undefined || !transient) throw error;
         await new Promise((resolve) => {
           const finish = () => {
@@ -126,18 +132,20 @@ export function createChatHistoryController({
           !Number.isSafeInteger(stored.cursor))
       )
         throw new Error("chat_history_device_unavailable");
-      if (stored && !stored.cleared) state = await restoreChatHistoryState(stored, ownerId);
+      let next;
+      if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
       else {
         const legacy = getLegacy();
-        state = await seedChatHistory(
+        next = await seedChatHistory(
           createChatHistoryState(ownerId, stored?.localEpoch),
           legacy.active,
           legacy.archived,
         );
       }
-      state = await normalizeArchives(state);
-      await commitDevice(null, state, { signal });
+      next = await normalizeArchives(next);
+      await commitDevice(null, next, { signal });
       if (!alive()) return;
+      state = next;
       changed({
         active: visibleChatHistory(state),
         archived: visibleChatHistory(state, true),
@@ -158,7 +166,7 @@ export function createChatHistoryController({
     for (const item of items)
       if (next.records[item.id]) inputs.set(item, next.records[item.id].localHash);
     if (generation === dirtyGeneration) dirty = false;
-    summary("pending");
+    summary("pending", null, !dirty);
   }
   async function write(items, archived, automatic = false) {
     const generation = dirtyGeneration;
@@ -180,7 +188,7 @@ export function createChatHistoryController({
         try {
           await commitLocal(next);
         } catch (error) {
-          if (alive() && automatic && error?.message === "chat_history_device_unavailable") {
+          if (alive() && automatic && transientDeviceError(error)) {
             pendingLocal = { next, items, generation, previous: state };
             localRetryAt = now() + 3000;
           }

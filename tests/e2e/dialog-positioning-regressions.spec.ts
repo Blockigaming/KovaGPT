@@ -151,10 +151,8 @@ for (const theme of ["light", "dark"] as const) {
     });
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(/\/images$/);
-    await expect(
-      page.getByRole("textbox", { name: "Describe the image to generate" }),
-    ).toBeVisible();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
   });
 
   test(`${theme}: Settings preserves a private image draft in its contained dialog`, async ({
@@ -164,7 +162,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/images");
     await waitForKovaHydration(page);
     const prompt = page.getByRole("textbox", {
-      name: "Describe the image to generate",
+      name: "Message KovaGPT",
     });
     await prompt.fill("Keep this unsaved image idea");
     await openCurrentSettings(page);
@@ -178,7 +176,7 @@ for (const theme of ["light", "dark"] as const) {
     await focusStaysInside(page, modal);
     await close.click();
     await expect(modal).toBeHidden();
-    await expect(page).toHaveURL(/\/images(?:[?#]|$)/);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
     await expect(prompt).toHaveValue("Keep this unsaved image idea");
   });
 

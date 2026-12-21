@@ -65,3 +65,51 @@ test("summaries read like a sentence", () => {
   );
   assert.equal(groupFailed([step("x", "y", 0, { status: "failed" })]), true);
 });
+
+test("provider names distinguish similar services and cover the connection directory", () => {
+  const names = [
+    ["onedrive_search", "OneDrive"],
+    ["drive_search", "Google Drive"],
+    ["outlook_calendar_search", "Outlook Calendar"],
+    ["calendar_list_events", "Google Calendar"],
+    ["teams_search", "Microsoft Teams"],
+    ["sharepoint_search", "SharePoint"],
+    ["tana_search_items", "Tana"],
+    ["ibkr_read_flex_positions", "Interactive Brokers"],
+    ["hyperframes_list_renders", "HyperFrames by HeyGen"],
+    ["etoro_read_portfolio_summary", "eToro"],
+    ["health_connect_read", "Android Health Connect"],
+    ["healthkit_read", "Apple Health"],
+    ["granola_search_notes", "Granola"],
+    ["meltwater_list_saved_searches", "Meltwater"],
+    ["mixpanel_list_cohorts", "Mixpanel"],
+    ["oura_read", "Oura"],
+    ["plaid_read", "Plaid"],
+    ["vercel_list_deployments", "Vercel"],
+    ["webull_list_accounts", "Webull"],
+    ["wix_read_site_properties", "Wix"],
+    ["excalidraw_export", "Excalidraw"],
+  ];
+  for (const [tool, name] of names)
+    assert.equal(summarizeActivityGroup([step(tool, "Read data", 0)]), `Used ${name}`);
+});
+
+test("failed and queued work never turns into a successful summary", () => {
+  assert.equal(
+    summarizeActivityGroup([
+      step("image_generation", "Image unavailable", 0, { status: "failed" }),
+    ]),
+    "1 step needs attention",
+  );
+  assert.equal(
+    summarizeActivityGroup([step("gmail_search", "Read Gmail", 0, { status: "queued" })]),
+    "Queued: Read Gmail",
+  );
+  assert.equal(
+    summarizeActivityGroup([
+      step("github_read", "Read GitHub", 0),
+      step("gmail_search", "Read Gmail", 0, { status: "failed" }),
+    ]),
+    "Used GitHub and 1 step needs attention",
+  );
+});

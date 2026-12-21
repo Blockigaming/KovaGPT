@@ -204,7 +204,23 @@ export function copyChatImage(src: string, allowed: () => boolean): Promise<void
 }
 
 export async function chatImageFile(src: string, allowed: () => boolean): Promise<File> {
-  let blob = await readChatImage(src, allowed);
+  return chatImageBlobFile(
+    await readChatImage(src, allowed),
+    allowed,
+    `kova-image-${chatImageFingerprint(src)}`,
+  );
+}
+
+/** Prepare already authorized Library bytes with the same bounded image attachment policy. */
+export async function chatImageBlobFile(
+  source: Blob,
+  allowed: () => boolean,
+  name = "kova-image",
+): Promise<File> {
+  current(allowed);
+  if (!RASTER_TYPES.has(source.type) || !source.size || source.size > MAX_IMAGE_BYTES)
+    throw new Error("This image format or size is not supported.");
+  let blob = source;
   if (blob.size > MAX_ATTACHMENT_BYTES) {
     const canvas = await imageCanvas(blob, 2048);
     blob = await pngBlob(canvas);
@@ -225,7 +241,11 @@ export async function chatImageFile(src: string, allowed: () => boolean): Promis
   if (blob.size > MAX_ATTACHMENT_BYTES)
     throw new Error("Could not fit this image into a chat attachment.");
   const extension = blob.type === "image/jpeg" ? "jpg" : blob.type.slice(6);
-  return new File([blob], `kova-image-${chatImageFingerprint(src)}.${extension}`, {
+  const basename = name
+    .replace(/\.[a-z0-9]+$/iu, "")
+    .replace(/[\\/\p{Cc}]/gu, "_")
+    .slice(0, 200);
+  return new File([blob], `${basename || "kova-image"}.${extension}`, {
     type: blob.type,
   });
 }
