@@ -506,8 +506,8 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Allow the largest release shard to finish and leave time to upload its complete report.
-    timeout-minutes: 120
+    # Keep 90 minutes for tests and 45 for setup, build, and report upload.
+    timeout-minutes: 135
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
