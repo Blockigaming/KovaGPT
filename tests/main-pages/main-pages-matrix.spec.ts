@@ -1735,7 +1735,7 @@ const INTERACTION_SCREENS = new Set([
   "desktop-1920",
   "zoom-400",
 ]);
-const MAX_CONTROLS = 500;
+const MAX_CONTROLS = 800;
 
 // A control's key is the menu or dialog it sits in ("page" for none), this
 // mark, then its role, name and place among controls of the same name.
@@ -2503,8 +2503,21 @@ for (const surface of INTERACTION_SURFACES) {
     test(`every control | ${surface.name} | ${state} | dark | standard`, async ({ page }, info) => {
       const screen = String((info.project.metadata as { screen?: string }).screen ?? "");
       test.skip(!INTERACTION_SCREENS.has(screen), "This screen shares a checked layout.");
-      test.setTimeout(45 * 60_000);
+      test.setTimeout(90 * 60_000);
       const problems = watchProblems(page);
+      // Requests the review account's fake server has no answer for, named by
+      // their address or server function, so the fake server can learn them.
+      const { resolveFixtureFunctionName } = await import("../e2e/server-function-fixture");
+      const unserved: string[] = [];
+      page.on("response", (response) => {
+        const url = new URL(response.url());
+        if (response.status() !== 503 || !/^\/(api|_serverFn)\//.test(url.pathname)) return;
+        const name = url.pathname.startsWith("/_serverFn/")
+          ? (resolveFixtureFunctionName(url.pathname.split("/").at(-1)!) ??
+            "an unknown server function")
+          : url.pathname;
+        unserved.push(`${response.request().method()} ${name}`);
+      });
       await prepare(page, state, "dark", "standard");
       await surface.serve?.(page);
       // The shared navigation is used on the home page; elsewhere only the
@@ -2639,6 +2652,7 @@ for (const surface of INTERACTION_SURFACES) {
           continue;
         }
         const errorsBefore = problems.length;
+        const unservedBefore = unserved.length;
         // Up to three steps deep: the controls inside what this one opened,
         // and any that using it made appear, like Send once a message is typed.
         const appear = async () => {
@@ -2676,6 +2690,12 @@ for (const surface of INTERACTION_SURFACES) {
         for (const detail of problems.slice(errorsBefore))
           if (!surface.expectedError?.test(detail))
             findings.push({ check: "errors", detail: `${label}: ${detail}` });
+        const asked = [...new Set(unserved.slice(unservedBefore))];
+        if (asked.length)
+          findings.push({
+            check: "review server",
+            detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
+          });
         if (chain.length < 3) {
           if (
             outcome.opened &&
