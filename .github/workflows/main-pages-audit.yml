@@ -214,7 +214,9 @@ jobs:
   summary:
     name: Every finding, grouped
     needs: [fixture, live]
-    if: always()
+    # Not on a cancelled run: a summary still waiting for a machine there holds
+    # the run group, and the newer run behind it can't start.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout exact candidate without persisted credentials
