@@ -2135,7 +2135,8 @@ function whyNotUsable(error: unknown) {
 
 // Does what a person does with a control, without judging the result: types
 // into a field, picks another choice in a list, moves a slider, or clicks.
-async function perform(page: Page, control: ControlInfo) {
+// Says "rescrolled" when it had to scroll the control further to click it.
+async function perform(page: Page, control: ControlInfo): Promise<"rescrolled" | void> {
   const target = page.locator(`[data-kova-control=${JSON.stringify(control.key)}]`).first();
   switch (control.kind) {
     case "text":
@@ -2173,7 +2174,24 @@ async function perform(page: Page, control: ControlInfo) {
       // Point at it first, as a person does, so a control that shows on
       // hover, like Copy beside a message, can take the click.
       await target.hover({ force: true, timeout: 5_000 }).catch(() => undefined);
-      await target.click({ timeout: 5_000 });
+      try {
+        await target.click({ timeout: 5_000 });
+      } catch (error) {
+        // Something fixed in place, like the message box, can cover a control
+        // scrolled only just into view; a person scrolls it further, so the
+        // check tries it at the middle and the top of its list too.
+        if (!/intercepts pointer events/.test(String(error))) throw error;
+        for (const block of ["center", "start"] as const) {
+          await target.evaluate((node, block) => node.scrollIntoView({ block }), block);
+          await target.hover({ force: true, timeout: 2_000 }).catch(() => undefined);
+          const clicked = await target
+            .click({ timeout: 2_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (clicked) return "rescrolled";
+        }
+        throw error;
+      }
   }
 }
 
@@ -2248,6 +2266,8 @@ async function exerciseControl(
     if (["fetch", "xhr", "document"].includes(request.resourceType())) requests += 1;
   };
   page.on("request", onRequest);
+  // Scrolling the check did itself to reach the control isn't its result.
+  let rescrolled: boolean;
   try {
     if (control.kind === "text") {
       const value = sampleFor(control);
@@ -2279,7 +2299,7 @@ async function exerciseControl(
         : { result: `changes to "${chosen}"` };
     }
     try {
-      await perform(page, control);
+      rescrolled = (await perform(page, control)) === "rescrolled";
     } catch (error) {
       // A message that closes itself can sit over a control for a few
       // seconds; a person waits for it, and so does the check, once.
@@ -2289,7 +2309,7 @@ async function exerciseControl(
         .first()
         .waitFor({ state: "detached", timeout: 15_000 })
         .catch(() => undefined);
-      await perform(page, control);
+      rescrolled = (await perform(page, control)) === "rescrolled";
     }
     // The listener stays on until the page is quiet, since what a control
     // asks for often starts after the click itself.
@@ -2339,7 +2359,7 @@ async function exerciseControl(
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
   if (!changes.length && after.fields !== before.fields) changes.push("changes a field");
-  if (!changes.length && after.scroll !== before.scroll) changes.push("scrolls");
+  if (!changes.length && after.scroll !== before.scroll && !rescrolled) changes.push("scrolls");
   if (!changes.length && requests) changes.push(`reloads its data (${requests} requests)`);
   if (!changes.length && control.kind === "link") {
     const here = new URL(page.url());
