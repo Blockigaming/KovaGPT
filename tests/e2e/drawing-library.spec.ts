@@ -23,13 +23,21 @@ for (const width of [375, 768, 1440]) {
         await page.goto("/");
         await waitForKovaHydration(page);
         const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+        // Hydration can complete while the guest composer is still mounted.
+        // Never put a private draft into a different account's composer.
+        await expect(page.locator(".spec400-chat-input")).toHaveAttribute("data-signed-in", "true");
+        await expect(input).toBeEnabled();
         await input.fill("Review this drawing");
+        await expect(input).toHaveValue("Review this drawing");
         const menu = await openComposerAddMenu(page);
         const create = menu.getByRole("button", { name: "Create an image", exact: true });
         if (width < 1024) await create.tap();
         else await create.click();
         const canvas = page.getByLabel("Drawing canvas");
         await expect(canvas).toBeVisible();
+        await expect(page.locator("textarea.spec400-composer-input")).toHaveValue(
+          "Review this drawing",
+        );
         const generate = page.getByRole("button", { name: "Generate from text", exact: true });
         await expect(generate).toBeVisible();
         if (width < 1024) await canvas.tap();

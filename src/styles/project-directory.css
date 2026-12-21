@@ -1,6 +1,10 @@
-/* Keep the heading column independent of the description's intrinsic font width. */
-.kova-project-directory .kova-page-identity > div:has(> #projects-title) {
-  flex: 1 1 0%;
+/* Reserve the established desktop title measure without stretching the
+   description or letting font swaps resize the heading at sign-in. */
+@media (min-width: 1024px) {
+  .kova-project-directory .kova-page-identity > div:has(> #projects-title) {
+    inline-size: 22.1rem;
+    max-inline-size: 100%;
+  }
 }
 
 .kova-project-directory:has(> .kova-projects-empty) {

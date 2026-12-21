@@ -89,10 +89,18 @@ for (const theme of ["light", "dark"] as const) {
       expect(choice.width).toBeGreaterThan(44);
     }
     await expect(quiz.getByText("Two pairs contain four items.")).toHaveCount(0);
-    await quiz.getByRole("radio", { name: "Three", exact: true }).check();
+    await expect(quiz).toHaveAccessibleName("Practice with pairs");
+    const group = quiz.getByRole("group", { name: "How many items are in two pairs?" });
+    const three = group.getByRole("radio", { name: "Three", exact: true });
+    await three.focus();
+    await three.press("Space");
+    await expect(three).toBeChecked();
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const incorrect = quiz.getByText("Incorrect", { exact: true });
     await expect(incorrect).toBeVisible();
+    await expect(quiz.getByRole("status").filter({ hasText: "Incorrect" })).toContainText(
+      "Two pairs contain four items.",
+    );
     const red = await renderedColor(incorrect);
     expect(red[0]).toBeGreaterThan(red[1] + 40);
     expect(red[0]).toBeGreaterThan(red[2] + 30);
@@ -104,6 +112,9 @@ for (const theme of ["light", "dark"] as const) {
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const correct = quiz.getByText("Correct", { exact: true });
     await expect(correct).toBeVisible();
+    await expect(quiz.getByRole("status").filter({ hasText: "Correct" })).toContainText(
+      "Adding two and two gives four.",
+    );
     const green = await renderedColor(correct);
     expect(green[1]).toBeGreaterThan(green[0] + 20);
     expect(green[1]).toBeGreaterThan(green[2] + 10);
@@ -257,6 +268,7 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     const notice = page.locator(".spec400-conversation-limit");
     const composer = page.locator(".spec400-composer:visible");
+    await expect(notice).toHaveRole("status");
     await expect(notice).toHaveText(
       "You've reached the maximum length for this conversation, but you can keep talking by starting a new chat.",
     );
