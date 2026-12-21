@@ -904,6 +904,8 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
           value: {
             writeText: async (text: string) => {
               copied = text;
+              const counter = window as unknown as { __kovaCopies?: number };
+              counter.__kovaCopies = (counter.__kovaCopies ?? 0) + 1;
             },
             readText: async () => copied,
             write: async () => undefined,
@@ -1795,6 +1797,8 @@ type PageState = {
   value: string;
   text: number;
   fields: string;
+  // How many times the page has copied something.
+  copies: number;
   scroll: string;
   toasts: string;
   // Error messages shown, each in full.
@@ -2076,6 +2080,7 @@ async function pageState(page: Page, key: string): Promise<PageState> {
         )
         .concat(`selected ${document.getSelection()?.toString().length ?? 0}`)
         .join("\n"),
+      copies: (window as unknown as { __kovaCopies?: number }).__kovaCopies ?? 0,
       // Where the page and each scrolling list sit, so a button that scrolls,
       // like Next in a row of templates, counts.
       scroll: [...document.querySelectorAll("*")]
@@ -2383,6 +2388,7 @@ async function exerciseControl(
       : { result: changes.join("; "), problem: `shows an error: "${error}"`, opened: opened[0] };
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
+  if (after.copies > before.copies) changes.push("copies to the clipboard");
   if (!changes.length && after.fields !== before.fields) changes.push("changes a field");
   if (!changes.length && after.scroll !== before.scroll && !rescrolled) changes.push("scrolls");
   if (!changes.length && requests) changes.push(`reloads its data (${requests} requests)`);
@@ -2518,6 +2524,7 @@ async function freshPage(page: Page, path: string) {
       );
     })
     .catch(() => undefined);
+  (await import("./review-server")).resetReviewServer(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   await settle(page);
@@ -2731,8 +2738,13 @@ for (const surface of INTERACTION_SURFACES) {
         const unservedBefore = unserved.length;
         // Up to three steps deep: the controls inside what this one opened,
         // and any that using it made appear, like Send once a message is typed.
+        // A control found after this one is reached again by repeating
+        // everything done since the page was opened fresh, other controls
+        // used in the same menu included, since what it needs may come from
+        // them, like Unpin after Pin.
+        let reached = [...trail, key];
         const appear = async () => {
-          if (chain.length >= 3 || !(await onThisPage())) return;
+          if (chain.length >= 3 || reached.length > 6 || !(await onThisPage())) return;
           // Behind a menu or dialog that a step opened, the page's own
           // controls wait until it closes, as they do for a person.
           const covered = (await pageState(page, "")).overlays.some(
@@ -2748,7 +2760,7 @@ for (const surface of INTERACTION_SURFACES) {
           await page.waitForTimeout(500);
           const again = new Set((await look()).map((item) => item.key));
           enqueue(
-            chain,
+            reached,
             seen.filter((item) => again.has(item.key)),
             false,
           );
@@ -2762,6 +2774,7 @@ for (const surface of INTERACTION_SURFACES) {
             (await replay(page, surface.path, steps, skipShell)) &&
             (await findControl(page, key, skipShell));
           trail = [...steps];
+          reached = [...trail, key];
           if (again) outcome = await exerciseControl(page, again, appear);
         }
         used += 1;
@@ -2778,14 +2791,14 @@ for (const surface of INTERACTION_SURFACES) {
             check: "review server",
             detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
           });
-        if (chain.length < 3) {
+        if (chain.length < 3 && reached.length <= 6) {
           if (
             outcome.opened &&
             (await onThisPage()) &&
             (await markScope(page, outcome.opened, key))
           )
             enqueue(
-              chain,
+              reached,
               (await listControls(page, key, skipShell)).filter((item) => {
                 // The same menu or dialog reached another way, like Settings
                 // from both Profile and Settings in the account menu, is

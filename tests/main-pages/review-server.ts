@@ -6,6 +6,19 @@ import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 // what a quiet, signed-in account with no extras set up gets back, so each
 // control the every-control check uses can work as it does for a person.
 // Fixture runs only; nothing here reaches the deployed site.
+// What a fresh page should find again: nothing saved from an earlier control.
+const resets = new WeakMap<Page, () => void>();
+export function resetReviewServer(page: Page) {
+  resets.get(page)?.();
+}
+
+// A quarter second of silence as MP3, for Read aloud to play.
+const silence = Buffer.concat(
+  Array.from({ length: 10 }, () =>
+    Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(413)]),
+  ),
+);
+
 export async function answerAsReviewServer(page: Page) {
   const now = () => new Date().toISOString();
   let savedReply: string | null = null;
@@ -73,6 +86,10 @@ export async function answerAsReviewServer(page: Page) {
   });
 
   let exportJob: Record<string, unknown> | null = null;
+  resets.set(page, () => {
+    savedReply = null;
+    exportJob = null;
+  });
   const addresses: Record<string, (route: Route) => unknown | Promise<unknown>> = {
     // Nothing waits to sync between devices.
     "GET /api/work/sync": () => ({
@@ -128,6 +145,14 @@ export async function answerAsReviewServer(page: Page) {
         body: 'data: {"choices":[{"delta":{"content":"Here is a short review reply."}}]}\n\ndata: [DONE]\n\n',
       },
     }),
+    // A title for a new chat, from its first messages.
+    "POST /api/title": () => ({ title: "Review chat" }),
+    // Read aloud plays the reply.
+    "POST /api/speech": () => ({ fulfill: { contentType: "audio/mpeg", body: silence } }),
+    // The account isn't scheduled for deletion.
+    "GET /api/account": () => ({ state: "active", scheduledAt: null, recoverUntil: null }),
+    // No connected accounts, and none set up on the review server.
+    "GET /api/integrations/accounts": () => ({ configuredProviders: [], accounts: [] }),
     // No shared links yet; sharing makes one.
     "GET /api/chat-share": () => ({ links: [] }),
     "POST /api/chat-share": () => ({
