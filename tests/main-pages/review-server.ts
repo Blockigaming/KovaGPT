@@ -9,21 +9,36 @@ import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 export async function answerAsReviewServer(page: Page) {
   const now = () => new Date().toISOString();
   let savedReply: string | null = null;
+  // Server functions send their input in an encoded form; the few fields
+  // answered back, like a branch's chat or a saved name, are read by name.
+  const field = (route: Route, name: string) =>
+    new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`).exec(route.request().postData() ?? "")?.[1] ?? null;
+  let branches = 0;
+  const branch = (route: Route) => {
+    branches += 1;
+    const chatId = field(route, "chatId") ?? "11111111-1111-4111-8111-111111111111";
+    return {
+      id: `88888888-8888-4888-8888-${String(branches).padStart(12, "0")}`,
+      chatId,
+      conversationId: field(route, "conversationId") ?? chatId,
+      parentBranchId: field(route, "parentBranchId"),
+      branchFromParentMessageId: null,
+      branchFromMessageId: field(route, "branchFromMessageId"),
+      branchFromMessageIndex: null,
+      messageIds: [],
+      label: field(route, "label"),
+      active: true,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+  };
   const serverFunctions: Record<string, (route: Route) => unknown> = {
     // Usage notes the app sends as people use it.
     submitOperationalEvents: () => ({ accepted: 1 }),
     // No name or photo saved for the account.
     readAccountProfile: () => null,
-    saveAccountProfile: (route) => {
-      let input: object | undefined;
-      try {
-        input = (route.request().postDataJSON() as { data?: { profile?: object } } | null)?.data
-          ?.profile;
-      } catch {
-        input = undefined;
-      }
-      return { name: null, photo: null, ...input };
-    },
+    // A saved name comes back as saved; a photo isn't kept in the review.
+    saveAccountProfile: (route) => ({ name: field(route, "name"), photo: null }),
     // The first-run questions were answered long ago.
     getOnboarding: () => ({
       primary_use: "",
@@ -35,6 +50,9 @@ export async function answerAsReviewServer(page: Page) {
     getMyStorage: () => ({ bytesUsed: 2_458, libraryCount: 2, tier: "plus", limitBytes: null }),
     // No team, and no invitations.
     getTeamWorkspace: () => ({ teams: [], invitations: [] }),
+    // Branching a chat records where it branched from.
+    createChatBranch: (route) => branch(route),
+    activateChatBranch: (route) => branch(route),
     // Saving a reply to Library, and removing it again.
     findResponseBookmark: () => savedReply,
     saveToLibrary: () => {

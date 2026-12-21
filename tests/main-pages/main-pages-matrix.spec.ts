@@ -1829,7 +1829,11 @@ async function listControls(
           // Shown only to the keyboard or once something else happens, like
           // Expand input once a draft runs to a second line.
           !(style.pointerEvents === "none" && Number(style.opacity) === 0) &&
-          !node.closest("[aria-hidden='true'], [inert], [hidden]")
+          !node.closest("[aria-hidden='true'], [inert], [hidden]") &&
+          // Content the browser lays out but doesn't show, like a closed
+          // disclosure's menu, which can still report a size.
+          (typeof node.checkVisibility !== "function" ||
+            node.checkVisibility({ visibilityProperty: true }))
         );
       };
       const nameOf = (node: Element) => {
@@ -2365,6 +2369,10 @@ async function exerciseControl(
   // Where it says the review has no service for the step, the review
   // account's fake server is what needs work, so it is named apart.
   const error = after.errors.find((message) => !before.errors.includes(message));
+  // A message that tells the person what to do first, like "Select some text
+  // in the response first", is the control working as meant without it.
+  if (error && /^(Select|Choose|Enter|Type|Add|Pick) .* first\b/.test(error))
+    return { result: `asks the person to act first: "${error}"`, opened: opened[0] };
   if (error)
     return /not connected in the local review/.test(error)
       ? {
@@ -2463,20 +2471,51 @@ async function signature(page: Page, skipShell: boolean) {
 }
 
 // Opens the page as it first loads for this account: what earlier controls
-// saved in the browser's storage, like a theme, a filter or a dismissed
-// notice, is cleared and the review account's data is set up again. Saved
-// databases are left alone: in WebKit a deletion can wait on the page just
-// left and hold up the next page's start, and the review account's chats
-// come from its fake server anyway.
+// saved in the browser, like a theme, a filter, a pinned chat or a deleted
+// item, is cleared and the review account's data is set up again. Saved
+// databases are emptied rather than deleted: in WebKit a deletion waits on
+// the page just left and can hold up the next page's start, while emptying
+// one waits on nothing.
 async function freshPage(page: Page, path: string) {
   await page
-    .evaluate(() => {
+    .evaluate(async () => {
       try {
         localStorage.clear();
         sessionStorage.clear();
       } catch {
         /* The page may not allow storage. */
       }
+      const databases = (await indexedDB.databases?.().catch(() => [])) ?? [];
+      const empty = (name: string) =>
+        new Promise<void>((resolve) => {
+          const opening = indexedDB.open(name);
+          opening.onerror = opening.onblocked = () => resolve();
+          opening.onsuccess = () => {
+            const database = opening.result;
+            const stores = [...database.objectStoreNames];
+            if (!stores.length) {
+              database.close();
+              return resolve();
+            }
+            const clearing = database.transaction(stores, "readwrite");
+            for (const store of stores) clearing.objectStore(store).clear();
+            clearing.oncomplete =
+              clearing.onerror =
+              clearing.onabort =
+                () => {
+                  database.close();
+                  resolve();
+                };
+          };
+        });
+      // Each database gets two seconds, so a busy one can't hold up the check.
+      await Promise.all(
+        databases
+          .filter((database) => database.name)
+          .map((database) =>
+            Promise.race([empty(database.name!), new Promise((done) => setTimeout(done, 2_000))]),
+          ),
+      );
     })
     .catch(() => undefined);
   await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -2699,12 +2738,18 @@ for (const surface of INTERACTION_SURFACES) {
           const covered = (await pageState(page, "")).overlays.some(
             (overlay) => !first.overlays.includes(overlay),
           );
+          const look = async () => [
+            ...(scope ? await listControls(page, scope, skipShell) : []),
+            ...(covered ? [] : await listControls(page, null, skipShell)),
+          ];
+          // Only controls still there a moment later, not ones that show for
+          // a moment while the page redraws.
+          const seen = await look();
+          await page.waitForTimeout(500);
+          const again = new Set((await look()).map((item) => item.key));
           enqueue(
             chain,
-            [
-              ...(scope ? await listControls(page, scope, skipShell) : []),
-              ...(covered ? [] : await listControls(page, null, skipShell)),
-            ],
+            seen.filter((item) => again.has(item.key)),
             false,
           );
         };
