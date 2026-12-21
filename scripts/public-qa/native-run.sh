@@ -28,20 +28,29 @@ wait_http http://127.0.0.1:4189/terms
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
     if [[ "$NATIVE_TARGET" != Mac ]]; then
+      # The runner can expose newer runtimes than its default Xcode.
+      # SafariDriver is a separate process, so select the same toolchain
+      # system-wide on this ephemeral host before discovering the simulator.
+      sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+      xcodebuild -version
+      /usr/bin/safaridriver --version
+      sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+      [[ "$sdk" == 27.2 ]]
       SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
-import json, os, sys
+import json,os,sys
 devices=json.load(sys.stdin)["devices"]
-for runtime in sorted(devices,reverse=True):
-    if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
-        continue
-    for d in devices[runtime]:
-        if d["name"].startswith(os.environ["NATIVE_TARGET"]):
-            print(d["udid"])
-            sys.exit(0)
-sys.exit("No matching iOS simulator")
-')"
+runtime="com.apple.CoreSimulator.SimRuntime.iOS-"+sys.argv[1].replace(".", "-")
+# Do not depend on the order of iPhone Duo and iPad mini entries.
+model={"iPhone":"iPhone 17","iPad":"iPad Air 11-inch (M4)"}[os.environ["NATIVE_TARGET"]]
+for d in devices.get(runtime, []):
+    if d["name"] == model and d.get("isAvailable", True):
+        print(d["udid"])
+        sys.exit(0)
+sys.exit("No matching "+model+" simulator for "+runtime)
+' "$sdk")"
       export SIM_UDID
       xcrun simctl bootstatus "$SIM_UDID" -b
+      xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
     fi
     sudo /usr/bin/safaridriver --enable
     /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &

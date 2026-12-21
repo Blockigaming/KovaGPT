@@ -124,6 +124,28 @@ async function verifiedTap(evaluate, press, selector) {
   return { selector, center, events };
 }
 
+// A booted device can take time to appear in SafariDriver. Only wait for
+// discovery of the exact simulator. Never retry a page action or change hosts.
+export async function openSafariSession(send, requested, pause = sleep) {
+  const payload = { capabilities: { alwaysMatch: requested } };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send("/session", payload);
+    } catch (error) {
+      if (
+        !requested["safari:useSimulator"] ||
+        !requested["safari:deviceUDID"] ||
+        !error.message.includes(
+          "Could not find any session hosts that match the requested capabilities",
+        ) ||
+        attempt >= 12
+      )
+        throw error;
+      await pause(5000);
+    }
+  }
+}
+
 async function safari(target) {
   assert.equal(process.platform, "darwin");
   async function send(path, data) {
@@ -139,9 +161,7 @@ async function safari(target) {
     return value;
   }
   const requested = safariTarget(target, process.env.SIM_UDID);
-  const { sessionId, capabilities } = await send("/session", {
-    capabilities: { alwaysMatch: requested },
-  });
+  const { sessionId, capabilities } = await openSafariSession(send, requested);
   assert.ok(sessionId);
   const call = (path, data) => send("/session/" + sessionId + path, data);
   const evaluate = (fn, ...args) =>
@@ -267,8 +287,13 @@ export function renderedPageReady({ path, theme }, doc = document) {
 export function verifyAndroidTaps(route, state) {
   assert.match(state.agent, /Android.*Chrome\//);
   assert.ok(state.touch > 0 && state.width > 0 && state.width < 1024);
+  verifyMobileTaps(route, state);
+}
+
+export function verifyMobileTaps(route, state) {
+  assert.ok(state.width > 0);
   const compare = panel + " > summary";
-  const expected = route === "/" ? [".public-home-launch"] : [menu, menu];
+  const expected = route === "/" ? [".public-home-launch"] : state.width < 1024 ? [menu, menu] : [];
   if (route === "/contact-support") expected.push(search, 'button[aria-label="Clear search"]');
   if (route === "/pricing#compare-plans") {
     expected.unshift(compare);
@@ -277,7 +302,7 @@ export function verifyAndroidTaps(route, state) {
   assert.deepEqual(
     state.taps.map((t) => t.selector),
     expected,
-    "Incomplete Android touch path for " + route,
+    "Incomplete mobile touch path for " + route,
   );
   for (const { events, selector } of state.taps) {
     assert.deepEqual(
@@ -407,6 +432,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
     state.actions.push("open and close comparison");
   }
   if (androidTouch) verifyAndroidTaps(route, state);
+  else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
   return state;
 }
 

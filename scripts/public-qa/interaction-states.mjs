@@ -306,6 +306,7 @@ export async function auditScenarios(page, route, config, input, data, choose, p
     const record = (kind, key) => data.actions.push({ kind, key, method, completed: true });
     await switches(page, route, method, choose, record);
     if (route === "/") await accountEntry(page, method, choose, record);
+    if (route === "/overview" && method === "keyboard") await milestoneKeys(page, record);
     if (route === "/legal") await policySearch(page, method, choose, record);
     if (route === "/changelog") await archive(page, method, choose, record);
     if (route === "/resources/faq") await faq(page, method, choose, record);
@@ -316,6 +317,58 @@ export async function auditScenarios(page, route, config, input, data, choose, p
     if (route.startsWith("/pricing")) await comparison(page, route, method, choose, record);
     if (route === "/features") await chapters(page, method, choose, record, pointFor, config);
   }
+}
+
+// Drive keys through the active element. Pressing a locator directly would
+// refocus it and conceal a scroll-induced loss of keyboard focus.
+async function milestoneKeys(page, record) {
+  const disclosure = page.locator('[data-product="workspace"] details.overview-demo-disclosure');
+  const summary = disclosure.locator("summary");
+  await expect(disclosure).toHaveJSProperty("open", false);
+  await summary.press("Enter");
+  await expect(disclosure).toHaveJSProperty("open", true);
+  const timeline = disclosure.locator('[data-overview-demo="timeline"]');
+  const list = page.getByRole("listbox");
+  const labels = ["Planned", "In progress", "Done"];
+  await expect(timeline.getByRole("combobox")).toHaveCount(3);
+  for (const [i, initial] of ["Done", "In progress", "Planned"].entries()) {
+    const trigger = timeline.getByRole("combobox", {
+      name: "Status for milestone " + (i + 1),
+      exact: true,
+    });
+    await expect(trigger).toHaveText(initial);
+    await trigger.focus();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(list.getByRole("option")).toHaveText(labels);
+    await expect(list.getByRole("option", { name: initial, exact: true })).toBeFocused();
+    for (const [key, index] of [
+      ["End", 2],
+      ["Home", 0],
+      ["End", 2],
+      ["ArrowUp", 1],
+      ["ArrowDown", 2],
+    ]) {
+      await page.keyboard.press(key);
+      await expect(list.getByRole("option").nth(index)).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveText(initial);
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("option", { name: initial, exact: true })).toBeFocused();
+    const next = initial === "Done" ? 0 : 2;
+    await page.keyboard.press(next === 0 ? "Home" : "End");
+    await expect(list.getByRole("option").nth(next)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(list).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveText(labels[next]);
+    record("milestone-keys", String(i + 1));
+  }
+  await summary.press("Enter");
+  await expect(disclosure).toHaveJSProperty("open", false);
 }
 
 async function policySearch(page, method, choose, record) {

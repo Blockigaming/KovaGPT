@@ -218,6 +218,8 @@ export function requiredScenarios(route, config, input) {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }
+    if (route === "/overview" && method === "keyboard")
+      for (const index of [1, 2, 3]) add("milestone-keys", String(index));
     if (route === "/legal")
       for (const key of ["match", "clear", "empty", "restore"]) add("policy-search", key);
     if (route === "/changelog")

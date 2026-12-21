@@ -1094,3 +1094,129 @@ test("Android waits for fonts started by layout and still rejects lost readiness
   await assert.rejects(checkRoute(driver, "/privacy", "dark"), /Page changed before measurement/);
   assert.deepEqual(log, ["ready", "load", "frame", "fonts", "frame", "ready"]);
 });
+
+test("SafariDriver discovery waits only for the requested booted simulator", async () => {
+  const { openSafariSession, safariTarget } =
+    await import("../../scripts/public-qa/native-browser.mjs");
+  const missing = new Error(
+    "Could not create a session: Could not find any session hosts that match the requested capabilities.",
+  );
+  for (const device of ["iPhone", "iPad"]) {
+    const caps = safariTarget(device, "11111111-2222-3333-4444-555555555555");
+    const requests = [];
+    const pauses = [];
+    const response = await openSafariSession(
+      async (path, request) => {
+        requests.push([path, structuredClone(request)]);
+        if (requests.length === 1) throw missing;
+        return { sessionId: "found" };
+      },
+      caps,
+      (ms) => pauses.push(ms),
+    );
+    assert.equal(response.sessionId, "found");
+    assert.deepEqual(pauses, [5000]);
+    assert.deepEqual(
+      requests,
+      Array(2).fill(["/session", { capabilities: { alwaysMatch: caps } }]),
+    );
+    let attempts = 0;
+    await assert.rejects(
+      openSafariSession(
+        async () => {
+          attempts++;
+          throw missing;
+        },
+        caps,
+        () => {},
+      ),
+      missing,
+    );
+    assert.equal(attempts, 13);
+    await assert.rejects(
+      openSafariSession(
+        async () => {
+          throw Error("invalid capability");
+        },
+        caps,
+        () => assert.fail(),
+      ),
+      /invalid capability/,
+    );
+  }
+  await assert.rejects(
+    openSafariSession(
+      async () => {
+        throw missing;
+      },
+      safariTarget("Mac"),
+      () => assert.fail(),
+    ),
+    missing,
+  );
+});
+
+test("A missing mobile navigation toggle fails simulator evidence at every compact width", async () => {
+  const { verifyMobileTaps } = await import("../../scripts/public-qa/native-browser.mjs");
+  const tap = (selector) => ({
+    selector,
+    events: ["pointerdown", "click"].map((type) => ({
+      type,
+      pointer: "touch",
+      trusted: true,
+      onTarget: true,
+    })),
+  });
+  const menu = tap('button[aria-controls="public-mobile-navigation"]');
+  for (const width of [320, 390, 744, 820, 1023, 1024, 1032])
+    for (const route of routes) {
+      const taps = route === "/" ? [tap(".public-home-launch")] : width < 1024 ? [menu, menu] : [];
+      if (route === "/contact-support")
+        taps.push(
+          tap('input[aria-label="Search support"]'),
+          tap('button[aria-label="Clear search"]'),
+        );
+      if (route === "/pricing#compare-plans") {
+        const summary = tap("details.pricing-detailed-comparison > summary");
+        taps.unshift(summary);
+        taps.push(summary);
+      }
+      verifyMobileTaps(route, { width, taps });
+      for (let i = 0; i < taps.length; i++)
+        assert.throws(() =>
+          verifyMobileTaps(route, { width, taps: taps.filter((_, j) => i !== j) }),
+        );
+    }
+});
+
+test("State 010 requires actual keyboard navigation in all three milestone selectors", () => {
+  const route = "/overview";
+  for (const c of configs) {
+    assert.deepEqual(
+      pointers
+        .flatMap((input) => requiredScenarios(route, c, input))
+        .filter(([, kind]) => kind === "milestone-keys"),
+      ["1", "2", "3"].map((key) => ["keyboard", "milestone-keys", key]),
+    );
+  }
+  const input = primaryPointer(config);
+  const special = requiredScenarios(route, config, input).map(([method, kind, key]) => ({
+    method,
+    kind,
+    key,
+    completed: true,
+  }));
+  const actions = methodsFor(config, input).flatMap((method) =>
+    mainTargets[route].map((mainTarget) => ({ method, mainTarget, completed: true })),
+  );
+  const verify = (rows) =>
+    verifyPaths(
+      { actions: [...rows, ...actions], specialActions: rows.length },
+      config,
+      route,
+      input,
+    );
+  assert.equal(verify(special), special.length);
+  for (let i = 0; i < special.length; i++)
+    assert.throws(() => verify(special.filter((_, j) => i !== j)));
+});
