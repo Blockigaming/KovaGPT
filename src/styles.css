@@ -2147,3 +2147,18 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.prose-chat [data-study-choice] {
+  align-items: flex-start;
+  line-height: 1.5rem;
+  padding-block: 0.5rem;
+}
+.prose-chat [data-study-choice] > input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0.25rem 0 0;
+}
+@media (min-width: 640px) {
+  .prose-chat [data-study-choice] {
+    padding-block: 0.25rem;
+  }
+}

@@ -217,6 +217,12 @@ for (const theme of ["light", "dark"] as const) {
               const question = el.querySelector("legend")!.getBoundingClientRect();
               return {
                 top: title.top - el.getBoundingClientRect().top,
+                firstLine: Array.from(
+                  el.querySelectorAll("input"),
+                  (input) =>
+                    input.getBoundingClientRect().top -
+                    input.closest("label")!.getBoundingClientRect().top,
+                ),
                 align: Array.from(el.querySelectorAll("input"), (input) =>
                   Math.abs(input.getBoundingClientRect().left - question.left),
                 ),
@@ -225,6 +231,7 @@ for (const theme of ["light", "dark"] as const) {
             }, scale);
             expect(geometry.top).toBeLessThanOrEqual(21 * scale);
             expect(geometry.align).toHaveLength(4);
+            expect(Math.max(...geometry.firstLine)).toBeLessThanOrEqual(13 * scale);
             expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
             expect(geometry.overflow).toBeLessThanOrEqual(1);
           }

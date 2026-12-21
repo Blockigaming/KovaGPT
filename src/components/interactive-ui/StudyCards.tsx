@@ -242,7 +242,8 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                 question.options.map((option) => (
                   <label
                     key={option.value}
-                    className="flex min-h-11 items-center gap-2 rounded-lg pe-2 hover:bg-accent sm:min-h-9"
+                    data-study-choice=""
+                    className="flex min-h-11 gap-2 rounded-lg pe-2 hover:bg-accent sm:min-h-9"
                   >
                     <input
                       type={question.kind === "multiple" ? "checkbox" : "radio"}
