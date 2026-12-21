@@ -1,3 +1,4 @@
+import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { auditScenarios } from "../../scripts/public-qa/interaction-states.mjs";
 import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
 import { verifyPaths } from "../../scripts/public-qa/coverage.mjs";
@@ -1475,10 +1476,12 @@ for (const input of pointers)
                 await el.focus();
                 await expect(el).toBeFocused({ timeout: 1500 });
                 record.focus = true;
+                record.focusContrast = await checkContrast(page, "focus", await el.elementHandle());
               }
               if (step.method === "mouse") {
                 await hover(el);
                 record.hover = true;
+                record.hoverContrast = await checkContrast(page, "hover", await el.elementHandle());
                 await discover([...step.chain, { key: step.key, hoverOnly: true }]);
               }
             }

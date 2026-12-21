@@ -1,3 +1,4 @@
+import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { zoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
 import { chromium, expect, test } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -199,6 +200,7 @@ for (const [i, route] of routes.entries()) {
                 { message: route + " zoom " + factor + " text " + percent, timeout: 2000 },
               )
               .toBeLessThanOrEqual(1);
+            const contrast = [await checkContrast(page, "page")];
             const menu = page.locator('button[aria-controls="public-mobile-navigation"]');
             // A missing mobile toggle must not silently remove every menu check.
             if (path !== "/" && measured.width < 1024) await expect(menu).toBeVisible();
@@ -210,6 +212,7 @@ for (const [i, route] of routes.entries()) {
               await zoomClick(menu);
               await expect(menu).toHaveAttribute("aria-expanded", "true");
               await expect(drawer).toBeVisible();
+              contrast.push(await checkContrast(page, "open menu", "#public-mobile-navigation"));
               await page.keyboard.press("Escape");
               await expect(menu).toBeFocused();
               await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -219,8 +222,10 @@ for (const [i, route] of routes.entries()) {
               const box = page.getByRole("searchbox", { name: "Search support" });
               await zoomClick(box);
               await expect(box).toBeFocused();
+              contrast.push(await checkContrast(page, "focused search", await box.elementHandle()));
               await box.fill("billing");
               await expect(page.locator(".kova-support-answer").first()).toBeVisible();
+              contrast.push(await checkContrast(page, "search results"));
               await zoomClick(
                 page.getByRole("button", { name: "Clear search", exact: true }).first(),
               );
@@ -230,6 +235,7 @@ for (const [i, route] of routes.entries()) {
             if (route.includes("#compare-plans")) {
               await comparison.press("Enter");
               await expect(page.locator(".pricing-detail-feature").first()).toBeHidden();
+              contrast.push(await checkContrast(page, "collapsed comparison"));
               await comparison.press("Space");
               await expect(page.locator(".pricing-detail-feature").first()).toBeVisible();
             }
@@ -252,7 +258,8 @@ for (const [i, route] of routes.entries()) {
             await page.keyboard.press("Shift+Tab");
             await expect(first).toBeFocused();
             if (before !== null) expect(await headerTop()).toBeCloseTo(before, 1);
-            rows.push({ factor, actual, percent, mobile, ...measured });
+            contrast.push(await checkContrast(page, "keyboard focus", await first.elementHandle()));
+            rows.push({ factor, actual, percent, mobile, contrast, ...measured });
           }
         }
         expect(rows).toHaveLength(nativeZoom.length * textSizes.length);

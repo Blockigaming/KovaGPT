@@ -49,6 +49,8 @@ jobs:
           set -euo pipefail
           tar -xzf preview.tgz
           test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
           PLAYWRIGHT_JSON_OUTPUT_NAME=control-results.json npx playwright test --config playwright.public-controls.config.mjs --reporter=list,json
           node scripts/public-qa/coverage.mjs collect
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

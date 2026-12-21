@@ -340,6 +340,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/unit/public-interaction-coverage.test.mjs
+          node --test tests/unit/public-zoom-contrast.test.mjs
           node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Verify every compiled browser asset against its served bytes
@@ -681,6 +682,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
           PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=1 --reporter=list,json
           node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

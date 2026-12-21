@@ -1803,3 +1803,10 @@ html:not(.dark)
     border: 1px solid ButtonText;
   }
 }
+
+/* A system palette change replaces fills immediately. Keep foreground and
+   background synchronized while entering and leaving forced colors. */
+.public-website[data-kova-account-entry] :is(a, button, summary, input, [role="button"]) {
+  transition-property:
+    transform, translate, scale, rotate, opacity, box-shadow, border-color !important;
+}
