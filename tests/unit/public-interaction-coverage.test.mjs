@@ -4,6 +4,13 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { load } from "js-yaml";
 import {
+  mainTargets,
+  requiredScenarios,
+  transitions,
+  groups,
+} from "../../scripts/public-qa/paths.mjs";
+import { connectorExamples } from "../../scripts/public-qa/examples.mjs";
+import {
   allConfigurations,
   configuration,
   modes,
@@ -22,6 +29,7 @@ import {
 } from "../../scripts/public-qa/matrix.mjs";
 import {
   verifyKeys,
+  verifyPaths,
   verifyPage,
   verifyDestinations,
   verifyReceipt,
@@ -119,14 +127,17 @@ test("The actual workflows schedule the full independent product and gate every 
 });
 
 test("Page evidence rejects dropped actions, duplicates, and stale browser settings", () => {
-  const actions = ["touch", "keyboard"].map((method) => ({
-    key: "toggle",
-    method,
-    state: [],
-    value: null,
-    completed: true,
-    kind: "control",
-  }));
+  const actions = ["touch", "keyboard"].flatMap((method) =>
+    mainTargets["/terms"].map((key) => ({
+      key,
+      mainTarget: key,
+      method,
+      state: [],
+      value: null,
+      completed: true,
+      kind: "link",
+    })),
+  );
   const ids = actions.map((a) => JSON.stringify([a.key, a.value, a.state, a.method])).sort();
   const good = {
     sha,
@@ -140,12 +151,14 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     keyboard: ["toggle"],
     reverseKeyboard: ["toggle"],
     navigationChecked: true,
+    footer: 1,
+    footerMode: "links",
     accessibilityTreeSize: 100,
     input: "touch",
     inputs: ["keydown", "touchstart", "pointer-touch"],
     issues: [],
     done: true,
-    discovered: 2,
+    discovered: actions.length,
     specialActions: 0,
     actionIds: createHash("sha256").update(ids.join("\n")).digest("hex"),
     actions,
@@ -178,7 +191,10 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     verifyScaled({ ...scaled, environment: { ...scaled.environment, scale: 1 } }),
   );
   assert.throws(() =>
-    verifyScaled({ ...scaled, actions: [scaled.actions[0], { ...scaled.actions[1], scale: 2 }] }),
+    verifyScaled({
+      ...scaled,
+      actions: [scaled.actions[0], { ...scaled.actions[1], scale: 2 }, ...scaled.actions.slice(2)],
+    }),
   );
   for (const patch of [
     { sha: "old" },
@@ -192,14 +208,17 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { inputs: ["keydown", "mousedown", "pointer-mouse"] },
     { input: "mouse" },
     { navigationChecked: false },
+    { footer: 0 },
+    { footerMode: "accordion" },
+    { footerMode: undefined },
     { reverseKeyboard: [] },
     { accessibilityTreeSize: 0 },
     { reloaded: false },
     { pinch: [125, 150, 200, 300] },
     { pinch: [125, 150, 200, 300, 300] },
     { actions: actions.slice(1) },
-    { actions: [actions[1], actions[1]] },
-    { actions: [actions[0], { ...actions[1], completed: false }] },
+    { actions: [actions[1], actions[1], ...actions.slice(2)] },
+    { actions: [actions[0], { ...actions[1], completed: false }, ...actions.slice(2)] },
     { actionIds: "wrong" },
   ]) {
     assert.throws(() => check({ ...good, ...patch }));
@@ -237,7 +256,10 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
         route,
         input,
         theme,
-        actions: 1,
+        actions:
+          mainTargets[route].length * methodsFor(config, input).length +
+          requiredScenarios(route, config, input).length,
+        scenarios: requiredScenarios(route, config, input).length,
         pinchZooms: input === "touch" ? 5 : 0,
         actionIds: "a".repeat(64),
         handoffs: 0,
@@ -256,6 +278,8 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   verifyReceipt(good, sha, config);
   for (const patch of [
     { tests: 242 },
+    { cases: [{ ...cases[0], scenarios: 1 }, ...cases.slice(1)] },
+    { cases: [{ ...cases[0], actions: 1 }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], pinchZooms: 4 }, ...cases.slice(1)] },
     { visits: 0 },
     { sha: "wrong" },
@@ -563,4 +587,149 @@ test("The GitHub demo follows a light high-contrast canvas, including inline sta
     /\.gh-window :is\(\.gh-row, \.gh-source, code, span\)\s*\{\s*color:\s*CanvasText !important/,
   );
   assert.doesNotMatch(code, /forced-color-adjust:\s*none/);
+});
+
+test("Page-specific actions and example changes cannot disappear with the DOM", () => {
+  assert.deepEqual(Object.keys(mainTargets), routes);
+  assert.deepEqual(Object.keys(connectorExamples), routes.slice(35));
+  for (const route of routes) {
+    assert.ok(mainTargets[route].length);
+    assert.equal(new Set(mainTargets[route]).size, mainTargets[route].length);
+  }
+  for (const [route, examples] of Object.entries(connectorExamples)) {
+    assert.equal(Object.keys(examples).length, 3);
+    const samples = Object.values(examples).flat();
+    assert.equal(samples.length, 9);
+    assert.equal(new Set(samples.map(([question]) => question)).size, 9, route);
+    assert.ok(samples.every(([q, a]) => q.length > 5 && a.length > 5));
+  }
+  for (const list of Object.values(groups))
+    for (const [, names] of list) {
+      const n = names.length;
+      assert.equal(new Set(names).size, n);
+      for (let first = 0; first < n; first++) {
+        const edges = new Set();
+        let from = first;
+        const path = transitions(n, first);
+        assert.equal(path.length, n * n);
+        for (const to of path) {
+          assert.ok(Number.isInteger(to) && to >= 0 && to < n);
+          edges.add(from + ":" + to);
+          from = to;
+        }
+        assert.equal(from, first);
+        assert.equal(edges.size, n * n);
+      }
+    }
+  assert.throws(() => transitions(0));
+  assert.throws(() => transitions(3, 3));
+});
+test("A footer duplicate, stale preview, one missing input or an untested Space key cannot satisfy evidence", () => {
+  const route = "/connections/github";
+  const shots = requiredScenarios(route, config, "touch").map(([method, kind, key]) => ({
+    method,
+    kind,
+    key,
+    completed: true,
+  }));
+  assert.equal(shots.length, 18);
+  const links = ["touch", "keyboard"].flatMap((method) =>
+    mainTargets[route].map((mainTarget) => ({ method, mainTarget, completed: true })),
+  );
+  const buttons = ["Enter", "Space"].map((activation) => ({
+    key: "button",
+    state: ["false"],
+    activation,
+    method: "keyboard",
+    completed: true,
+  }));
+  const actions = [...shots, ...links, ...buttons];
+  const check = (rows) =>
+    verifyPaths({ actions: rows, specialActions: shots.length }, config, route, "touch");
+  assert.equal(check(actions), 18);
+  for (let i = 0; i < actions.length; i++) {
+    assert.throws(() =>
+      check(actions.map((row, n) => (i === n ? { ...row, completed: false } : row))),
+    );
+  }
+  assert.throws(() => check([shots[1], ...actions.slice(1)]));
+  assert.throws(() =>
+    check(
+      actions.map((a) =>
+        a.mainTarget === "/apps" ? { ...a, mainTarget: undefined, footer: true } : a,
+      ),
+    ),
+  );
+  assert.throws(() =>
+    check(actions.map((a) => (a.activation === "Space" ? { ...a, state: ["true"] } : a))),
+  );
+  assert.ok(
+    requiredScenarios("/features", config, "touch").some(
+      ([, kind, key]) => kind === "chapters" && key === "gesture",
+    ),
+  );
+  assert.ok(
+    requiredScenarios(
+      "/features",
+      configuration("firefox_reduced", "phone375-100", 125),
+      "mouse",
+    ).some(([, kind, key]) => kind === "chapters" && key === "gesture"),
+  );
+});
+
+test("WebKit compatibility clicks advance only once and genuine input still works", async () => {
+  const { createHookHarness, elements, loadUiModule, text } =
+    await import("../helpers/ui-state-harness.mjs");
+  const hooks = createHookHarness();
+  const { FeaturesDirectory } = loadUiModule("src/components/public/FeaturesDirectory.tsx", {
+    react: hooks.react,
+    "@tanstack/react-router": { Link: "Link" },
+    "lucide-react": { ChevronLeft: "Left", ChevronRight: "Right", Search: "Search", X: "X" },
+    "@/lib/public-website-catalog.mjs": { PUBLIC_WEBSITE_PAGE_BY_PATH: new Map() },
+    "./PublicShell": { PublicShell: "PublicShell" },
+    "./PublicSections": { PublicAction: "PublicAction" },
+    "./about-page.css": {},
+    "./features-directory.css": {},
+  });
+  const render = () => hooks.render(FeaturesDirectory, { item: { related: [] } });
+  const chapter = () => text(elements(render(), (n) => n.props.id === "features-statement")[0]);
+  const node = { disabled: false };
+  const next = () => elements(render(), (n) => n.props["aria-label"] === "Next chapter")[0].props;
+  const touch = {
+    pointerType: "touch",
+    isPrimary: true,
+    pointerId: 0,
+    currentTarget: node,
+    clientX: 50,
+    clientY: 50,
+  };
+  const click = { currentTarget: node, detail: 1, nativeEvent: { pointerType: "mouse" } };
+  const second = "Make the unfamiliar feel clearer.";
+  const third = "Give your ideas somewhere to grow.";
+  next().onPointerDown(touch);
+  next().onPointerUp(touch);
+  assert.equal(chapter(), second);
+  next().onClick(click);
+  assert.equal(chapter(), second);
+  next().onPointerDown({ ...touch, pointerId: 1 });
+  next().onPointerCancel();
+  next().onPointerUp({ ...touch, pointerId: 1 });
+  assert.equal(chapter(), second);
+  next().onPointerDown(touch);
+  next().onPointerUp({ ...touch, clientX: 75 });
+  assert.equal(chapter(), second);
+  next().onPointerDown(touch);
+  next().onPointerUp(touch);
+  assert.equal(chapter(), third);
+  // No compatibility click arrived. A real mouse press must work immediately.
+  next().onPointerDown({ ...touch, pointerType: "mouse", pointerId: 1 });
+  next().onClick(click);
+  assert.equal(chapter(), "Bring your work together.");
+  const previous = () =>
+    elements(render(), (n) => n.props["aria-label"] === "Previous chapter")[0].props;
+  previous().onPointerDown(touch);
+  previous().onPointerUp(touch);
+  assert.equal(chapter(), third);
+  previous().onClick({ ...click, detail: 0 });
+  assert.equal(chapter(), second);
 });

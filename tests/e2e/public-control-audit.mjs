@@ -1,3 +1,6 @@
+import { auditScenarios } from "../../scripts/public-qa/interaction-states.mjs";
+import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
+import { verifyPaths } from "../../scripts/public-qa/coverage.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
 import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -152,6 +155,58 @@ async function exerciseTrack(el, method) {
   await expect.poll(value).toBeLessThan(atHigh);
   expect(await el.evaluate((e) => e.validity.valid)).toBe(true);
 }
+async function auditFooter(page, input, data) {
+  const nav = page.locator(".kova-public-footer .kova-footer-nav");
+  await expect(nav).toBeVisible();
+  const sections = nav.locator(":scope > div");
+  const buttons = nav.locator("button.kova-footer-group-toggle");
+  const n = PUBLIC_WEBSITE_FOOTER.length;
+  await expect(sections).toHaveCount(n);
+  await expect(buttons).toHaveCount(n);
+  await expect(buttons).toHaveText(PUBLIC_WEBSITE_FOOTER.map((g) => g.label));
+  const collapsed = await page.evaluate(
+    () =>
+      matchMedia(
+        "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
+      ).matches,
+  );
+  const visible = async () =>
+    nav.evaluate((el) =>
+      [...el.querySelectorAll("ul")].flatMap((list, index) =>
+        list.getClientRects().length && getComputedStyle(list).visibility === "visible"
+          ? [index]
+          : [],
+      ),
+    );
+  if (!collapsed) {
+    await expect(buttons.first()).toBeHidden();
+    expect(await visible()).toEqual(PUBLIC_WEBSITE_FOOTER.map((_, i) => i));
+    data.footerMode = "links";
+    return;
+  }
+  data.footerMode = "accordion";
+  await expect(buttons.first()).toBeVisible();
+  expect(await visible()).toEqual([]);
+  for (const method of methodsFor(config, input)) {
+    const press = async (index, open) => {
+      const button = buttons.nth(index);
+      await choose(button, method);
+      await expect(button).toHaveAttribute("aria-expanded", String(open));
+      await expect.poll(visible).toEqual(open ? [index] : []);
+      await expect(nav.locator("button[aria-expanded=true]")).toHaveCount(open ? 1 : 0);
+    };
+    let from = 0;
+    await press(from, true);
+    for (const to of transitions(n)) {
+      await press(to, from !== to);
+      data.actions.push({ kind: "footer-switch", key: from + "/" + to, completed: true, method });
+      if (from === to) await press(to, true);
+      from = to;
+    }
+    await press(from, false);
+  }
+}
+
 async function auditNavigation(page, input, data) {
   const main = page.locator("main").first();
   const tree = await main.ariaSnapshot();
@@ -159,6 +214,37 @@ async function auditNavigation(page, input, data) {
   data.accessibilityTreeSize = tree.length;
   const toggle = page.locator('button[aria-controls="public-mobile-navigation"]');
   const drawer = page.locator("#public-mobile-navigation");
+  const links = [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/business",
+    "/pricing",
+    "/download",
+    "/review",
+  ];
+  const header = page.locator(".kova-public-header");
+  if (new URL(page.url()).pathname !== "/") {
+    await expect(header).toBeVisible();
+    await expect
+      .poll(() =>
+        header.evaluate(
+          (node) =>
+            getComputedStyle(node).position !== "sticky" ||
+            node.getBoundingClientRect().height * 3 <=
+              (window.visualViewport?.height || innerHeight),
+        ),
+      )
+      .toBe(true);
+    if (!(await toggle.isVisible())) {
+      await expect(header.locator(".kova-public-desktop-links")).toBeVisible();
+      expect(
+        await header
+          .locator(".kova-public-desktop-links a")
+          .evaluateAll((nodes) => nodes.map((e) => e.getAttribute("href"))),
+      ).toEqual(links);
+    }
+  } else await expect(page.locator(".public-website-header .public-website-brand")).toBeVisible();
   if (await toggle.isVisible()) {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await choose(toggle, input);
@@ -167,6 +253,18 @@ async function auditNavigation(page, input, data) {
     await toggle.focus();
     await page.keyboard.press("Tab");
     await expect(drawer.locator(":focus")).toHaveCount(1);
+    const destinations = drawer.getByRole("link");
+    expect(
+      await destinations.evaluateAll((nodes) => nodes.map((e) => e.getAttribute("href"))),
+    ).toEqual([...links, "/"]);
+    for (let n = 0; n <= links.length; n++) {
+      if (n) await page.keyboard.press("Tab");
+      await expect(destinations.nth(n)).toBeFocused();
+    }
+    for (let n = links.length - 1; n >= 0; n--) {
+      await page.keyboard.press("Shift+Tab");
+      await expect(destinations.nth(n)).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(toggle).toBeFocused();
@@ -182,6 +280,7 @@ async function auditNavigation(page, input, data) {
       completed: true,
     });
   } else await expect(drawer).toBeHidden();
+  await auditFooter(page, input, data);
   data.navigationChecked = true;
 }
 async function auditSearchKeys(page, path, data) {
@@ -380,6 +479,7 @@ async function inventory(page) {
       rows.push({
         key,
         footer: !!e.closest(".kova-footer-nav a"),
+        main: !!e.closest("main"),
         chapter: e.matches('button[aria-controls="overview-product-gallery"]'),
         output: e.matches(".kova-response-output-content"),
         supportAnswer: e.matches(".kova-support-answer > summary"),
@@ -530,6 +630,12 @@ async function auditDirectory(page, path, data, save, input) {
         await press();
         await expect(el).toHaveAttribute("aria-expanded", "false");
         await expect(panel).toBeHidden();
+        if (method === "keyboard") {
+          await el.press("Space");
+          await expect(panel).toBeVisible();
+          await el.press("Space");
+          await expect(panel).toBeHidden();
+        }
       } else {
         const name = await el.locator("span").first().innerText();
         await expect(el).toHaveAttribute("aria-pressed", "true");
@@ -856,6 +962,12 @@ async function supportDirectory(page, data, save, input) {
         await expect(body).not.toHaveText("");
         await choose(summary, method);
         await expect(body).toBeHidden();
+        if (method === "keyboard") {
+          await summary.press("Space");
+          await expect(body).toBeVisible();
+          await summary.press("Space");
+          await expect(body).toBeHidden();
+        }
         data.actions.push({ key, method, kind: "support-answer", completed: true });
       }
       await choose(page.getByRole("button", { name: "All topics", exact: true }), method);
@@ -991,10 +1103,24 @@ for (const input of pointers)
                       ? methodsFor(config, input)
                       : [row.keyboard ? "keyboard" : input];
                 for (const method of methods) {
-                  const id = JSON.stringify([row.key, value, row.state, method]);
-                  if (keys.has(id)) continue;
-                  keys.add(id);
-                  queue.push({ key: row.key, value, chain, state: row.state, method });
+                  // Native buttons and summaries support both Enter and Space.
+                  // Preserve a separate replay chain for each activation.
+                  const bothKeys =
+                    method === "keyboard" &&
+                    value === null &&
+                    ((row.tag === "button" && row.kind === "button") || row.tag === "summary");
+                  for (const activation of bothKeys ? [value, "Space"] : [value]) {
+                    const id = JSON.stringify([row.key, activation, row.state, method]);
+                    if (keys.has(id)) continue;
+                    keys.add(id);
+                    queue.push({
+                      key: row.key,
+                      value: activation,
+                      chain,
+                      state: row.state,
+                      method,
+                    });
+                  }
                 }
               }
             }
@@ -1282,7 +1408,8 @@ for (const input of pointers)
             }
             if (row.keyboard || step.method === "keyboard")
               await el.press(
-                ["checkbox", "switch", "radio"].includes(row.kind) ||
+                step.value === "Space" ||
+                  ["checkbox", "switch", "radio"].includes(row.kind) ||
                   ["checkbox", "radio"].includes(row.type)
                   ? "Space"
                   : "Enter",
@@ -1363,6 +1490,11 @@ for (const input of pointers)
 
             await reset();
             await auditNavigation(page, input, data);
+            if (requiredScenarios(route, config, input).length) {
+              await auditScenarios(page, route, config, input, data, choose, pointFor);
+              save();
+              await reset();
+            }
             await auditSearchKeys(page, path, data);
             if (path === "/help" || path === "/resources/supported-countries") {
               await auditDirectory(page, path, data, save, input);
@@ -1384,6 +1516,7 @@ for (const input of pointers)
             const directoryCount = data.actions.length;
             data.specialActions = directoryCount;
             data.footer = await page.locator(".kova-public-footer").count();
+            expect(data.footer).toBe(1);
             const initial = await discover([]);
             expect(initial.length).toBeGreaterThan(0);
             if (path === "/modes")
@@ -1445,6 +1578,12 @@ for (const input of pointers)
                   expect(record.scale).toBeCloseTo(pinch, 2);
                 }
                 expect(row.state).toEqual(step.state);
+                if (row.main) record.mainTarget = row.href ?? row.label;
+                if (
+                  step.method === "keyboard" &&
+                  ((row.tag === "button" && row.kind === "button") || row.tag === "summary")
+                )
+                  record.activation = step.value === "Space" ? "Space" : "Enter";
                 if (row.footer) {
                   record.footer = true;
                   record.href = row.href;
@@ -1452,6 +1591,19 @@ for (const input of pointers)
                 // A portal or expanded list can move a control's ordinal. Keep the original
                 // node for state checks so a new sibling cannot impersonate the toggle.
                 const control = await el.elementHandle();
+                // Clicking the current page is idempotent. The archive audit checks
+                // that separately. Start its replay one page away, so this action
+                // must also make a real transition and restore the requested page.
+                const pageNumber = path === "/changelog" && /^Page [0-9]+$/.test(row.label);
+                if (pageNumber && (await el.getAttribute("aria-current")) === "page") {
+                  const other = page.getByRole("button", {
+                    name: row.label === "Page 1" ? "Page 2" : "Page 1",
+                    exact: true,
+                  });
+                  await choose(other, step.method);
+                  await expect(other).toHaveAttribute("aria-current", "page");
+                  await expect(el).not.toHaveAttribute("aria-current", "page");
+                }
                 const before = await signature(page);
                 const expanded = await el.getAttribute("aria-expanded");
                 const pressed = await el.getAttribute("aria-pressed");
@@ -1490,6 +1642,10 @@ for (const input of pointers)
                   );
                   record.kind = kind;
                 } else record.kind = await activate(step, record);
+                if (pageNumber)
+                  await expect(
+                    page.getByRole("button", { name: row.label, exact: true }),
+                  ).toHaveAttribute("aria-current", "page");
                 const dest = ctx.pages().find((p) => p !== page && !p.isClosed()) || page;
                 if (login) {
                   await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
@@ -1707,6 +1863,7 @@ for (const input of pointers)
                 expect(visited.sort()).toEqual([...footerLinks].sort());
               }
             }
+            verifyPaths(data, config, route, input);
             data.done =
               data.actions.length === keys.size + directoryCount &&
               keys.size > 0 &&

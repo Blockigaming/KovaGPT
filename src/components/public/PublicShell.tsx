@@ -293,7 +293,7 @@ export function PublicShell({
     window.addEventListener("resize", onScroll);
     root.addEventListener("pointermove", onPointerMove, { passive: true });
     return () => {
-      observer?.disconnect();
+      if (observer) observer.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
@@ -305,20 +305,26 @@ export function PublicShell({
     const shell = shellRef.current;
     const header = shell?.querySelector("header");
     if (!shell || !header) return;
-    const update = () =>
-      shell.style.setProperty(
-        "--kova-public-header-height",
-        `${header.getBoundingClientRect().height}px`,
-      );
+    // Pinch zoom and the on-screen keyboard can shrink the visible area
+    // without resizing the layout viewport. Leave room to reach controls.
+    const viewport = window.visualViewport;
+    const update = () => {
+      const height = header.getBoundingClientRect().height;
+      const available = viewport?.height || window.innerHeight;
+      const scrolls = height * 3 > available;
+      header.toggleAttribute("data-scroll-with-page", scrolls);
+      shell.style.setProperty("--kova-public-header-height", scrolls ? "0px" : `${height}px`);
+    };
     update();
-    // Account for menu opening, wrapped navigation, text zoom and safe areas.
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(update);
-      observer.observe(header);
-      return () => observer.disconnect();
-    }
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (observer) observer.observe(header);
+    viewport?.addEventListener("resize", update);
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    return () => {
+      if (observer) observer.disconnect();
+      viewport?.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
+    };
   }, [isIOSApp]);
   if (isIOSApp) {
     return (

@@ -1,0 +1,228 @@
+import { methodsFor } from "./matrix.mjs";
+import { connectorExamples } from "./examples.mjs";
+
+// Pin a minimum set of in-page actions independently of DOM discovery.
+// Header and footer links cannot stand in for a missing page control.
+export const mainTargets = {
+  "/contact-support": ["/help", "/status", "/help#support-form"],
+  "/help": ["/contact-support", "#support-form"],
+  "/status": ["/api/health", "/contact-support"],
+  "/privacy": [
+    "#data",
+    "#usage",
+    "#providers",
+    "#voice",
+    "#storage",
+    "#connected-apps",
+    "#local-history",
+    "#human-access",
+    "#payments",
+    "#security",
+    "#retention",
+    "#sale",
+    "#children",
+    "#changes",
+    "#contact",
+  ],
+  "/terms": [
+    "#use",
+    "#eligibility",
+    "#accuracy",
+    "#advice",
+    "#content",
+    "#providers",
+    "#prohibited",
+    "#subscriptions",
+    "#account-security",
+    "#changes",
+    "#contact",
+  ],
+  "/refund": ["#refunds", "#payments", "#cancel-subscription"],
+  "/legal": [
+    "/terms",
+    "/privacy",
+    "/refund",
+    "/legal/cookies",
+    "/legal/acceptable-use",
+    "/legal/billing",
+    "/legal/data-processing",
+    "/legal/intellectual-property",
+    "/legal/third-party-services",
+  ],
+  "/": ["/terms", "/privacy"],
+  "/about": ["/mission", "/charter", "/overview"],
+  "/overview": [
+    "/features",
+    "/features/chat",
+    "/features/reasoning",
+    "/features/images",
+    "/features/files",
+  ],
+  "/features": [
+    "#feature-directory",
+    "/features/chat",
+    "/features/reasoning",
+    "/features/files",
+    "/features/library",
+    "/features/personalization",
+  ],
+  "/pricing": ["Individual", "Business & Enterprise"],
+  "/pricing#compare-plans": ["Individual", "Business & Enterprise", "Find a feature"],
+  "/download": ["#platforms", "kovagpt://open", "/help"],
+  "/getting-started": ["#guide", "/contact-support", "/help"],
+  "/use-cases": ["#directory", "Search use cases"],
+  "/changelog": ["/changelog/introducing-kovagpt"],
+  "/resources/faq": ["/help", "/contact-support"],
+  "/resources/supported-countries": ["/help", "/pricing", "/terms"],
+  "/resources/supported-languages": ["/resources/faq", "/use-cases", "/contact-support"],
+  "/contact": [
+    "/business/enterprise",
+    "/company/press",
+    "/security/vulnerability-reporting",
+    "mailto:support@kovagpt.com",
+  ],
+  "/academy": ["#academy-principles", "/academy/ai-fundamentals"],
+  "/features/chat": ["/", "/help"],
+  "/modes": ["/pricing", "Insert example prompt"],
+  "/features/search": ["/help", "Insert example prompt"],
+  "/gpts": ["/assistants", "/kovas", "/pricing", "/privacy"],
+  "/features/reasoning": ["/modes", "/pricing", "Insert example prompt"],
+  "/features/images": ["/images", "/library", "/pricing"],
+  "/features/files": ["/files", "/projects", "/library"],
+  "/features/projects": ["/projects", "/help/projects", "/features/files"],
+  "/features/library": ["/library", "/features/files"],
+  "/features/memory": ["/memory", "/help"],
+  "/features/personalization": ["/settings/general", "/help"],
+  "/features/security": ["/security", "/help"],
+  "/features/mobile": ["/download", "/help"],
+  ...Object.fromEntries(
+    Object.keys(connectorExamples).map((route) => [route, ["/apps", "/help/connections"]]),
+  ),
+};
+
+// Each ordered pair occurs exactly once, including pressing an active choice.
+// Start and end at the original selection so the next input starts clean.
+export function transitions(size, start = 0) {
+  if (!Number.isInteger(size) || size < 1 || !Number.isInteger(start) || start < 0 || start >= size)
+    throw Error("Invalid selection bounds");
+  const next = Array(size).fill(0),
+    stack = [start],
+    trail = [];
+  while (stack.length) {
+    const current = stack.at(-1);
+    if (next[current] === size) trail.push(stack.pop());
+    else stack.push(next[current]++);
+  }
+  return trail.reverse().slice(1);
+}
+
+export const groups = {
+  "/download": [[".download-platforms", ["Mac", "Windows", "iPhone & iPad", "Android"]]],
+  "/getting-started": [
+    [
+      ".gs-steps",
+      [
+        "Start a chat",
+        "Choose a mode",
+        "Save your work",
+        "Create images",
+        "Check your usage",
+        "Get help",
+      ],
+    ],
+    [".gs-categories", ["Writing", "Learning", "Coding", "Research", "Images"]],
+  ],
+  "/use-cases": [[".demo .tabs", ["Writing", "Learning", "Coding", "Research", "Planning"]]],
+  "/resources/supported-languages": [
+    [
+      ".lang-list",
+      [
+        "English",
+        "Spanish",
+        "French",
+        "German",
+        "Portuguese (Brazil)",
+        "Japanese",
+        "Korean",
+        "Arabic",
+      ],
+    ],
+  ],
+  "/features/reasoning": [
+    [".thinking-options", ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]],
+  ],
+  "/features/images": [
+    [
+      ".create-images-grid",
+      ["Cinematic", "3D illustration", "Watercolor", "Interior design", "Comic book"],
+    ],
+  ],
+  "/features/files": [[".files-example-options", ["Document", "Spreadsheet", "Presentation"]]],
+  "/features/projects": [[".projects-example-options", ["Chats", "Files", "Instructions"]]],
+  "/features/memory": [[".memory-options", ["Memory on", "Memory off", "Temporary chat"]]],
+  "/features/personalization": [
+    [".personalization-options", ["Concise", "Detailed", "Step by step"]],
+  ],
+  "/features/security": [[".security-controls-options", ["Sign-in", "Sessions", "Apps"]]],
+  "/features/mobile": [[".mobile-web-options", ["Chat", "Files", "Voice"]]],
+  ...Object.fromEntries(
+    Object.entries(connectorExamples).map(([route, choices]) => [
+      route,
+      [["main [role=group]", Object.keys(choices)]],
+    ]),
+  ),
+};
+
+export const archives = {
+  All: 100,
+  Company: 9,
+  Product: 23,
+  Models: 11,
+  Privacy: 10,
+  Security: 4,
+  Design: 8,
+  Engineering: 3,
+  Research: 4,
+  Learning: 6,
+  Connections: 2,
+  Safety: 2,
+  Guides: 18,
+};
+export const faqTopics = [
+  "Getting started",
+  "Plans & billing",
+  "Features & models",
+  "Privacy & security",
+  "Help & troubleshooting",
+  "All questions",
+];
+
+export function requiredScenarios(route, config, input) {
+  const required = [];
+  for (const method of methodsFor(config, input)) {
+    const add = (kind, key) => required.push([method, kind, key]);
+    for (const [selector, names] of groups[route] ?? [])
+      for (const from of names)
+        for (const to of names) add("transition", JSON.stringify([selector, from, to]));
+    if (route === "/changelog")
+      for (const [category, total] of Object.entries(archives))
+        for (let n = 1; n <= Math.ceil(total / 9); n++) add("archive", category + "/" + n);
+    if (route === "/resources/faq") for (const category of faqTopics) add("faq-filters", category);
+    if (route === "/download")
+      for (const outcome of ["dismissed", "error", "accepted", "installed"])
+        add("install-fixture", outcome);
+    if (route.startsWith("/pricing"))
+      for (const key of ["all", "changes", "search", "empty", "clear", "restore"])
+        add("comparison", key);
+    if (["/modes", "/features/search", "/features/reasoning"].includes(route))
+      add("composer", "edit");
+    if (route === "/features") {
+      for (const key of ["forward", "backward", "browse", "filters"]) add("chapters", key);
+      if (method === "mouse" || (method === "touch" && config.browserName === "chromium"))
+        add("chapters", "gesture");
+    }
+    if (route === "/features/images")
+      for (const name of groups[route][0][1]) add("clipboard-fixture", name);
+  }
+  return required;
+}

@@ -1408,3 +1408,11 @@ html:has([data-public-motion="none"]) {
     text-underline-offset: 0.2em;
   }
 }
+
+/* A tall header must scroll out of view at high zoom. Keep the drawer
+   positioned against the header and reachable on short screens. */
+[data-public-shell] .kova-public-header[data-scroll-with-page] {
+  position: relative;
+  top: auto;
+  max-height: none;
+}

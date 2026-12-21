@@ -95,7 +95,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
     x: number;
     y: number;
   } | null>(null);
-  const lastTouch = useRef<{ target: HTMLButtonElement; time: number } | null>(null);
+  const handledTouch = useRef<HTMLButtonElement | null>(null);
 
   const selectChapter = (index: number) => {
     setStory((current) => {
@@ -108,7 +108,11 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   // Activate an unmoved touch press directly, without duplicating native clicks.
   const arrowEvents = (delta: number) => ({
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      if (!event.isPrimary) return;
+      // WebKit can label the compatibility click after a touch as a mouse
+      // click. A real mouse press has its own pointerdown, even on a hybrid.
+      handledTouch.current = null;
+      if (event.pointerType !== "touch") return;
       arrowPress.current = {
         target: event.currentTarget,
         id: event.pointerId,
@@ -130,18 +134,13 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
       )
         return;
-      lastTouch.current = { target: event.currentTarget, time: performance.now() };
+      handledTouch.current = event.currentTarget;
       selectChapter(story.index + delta);
     },
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      const touch = lastTouch.current;
-      if (
-        event.detail !== 0 &&
-        touch?.target === event.currentTarget &&
-        performance.now() - touch.time < 500 &&
-        (!("pointerType" in event.nativeEvent) || event.nativeEvent.pointerType === "touch")
-      )
-        return;
+      const duplicate = event.detail !== 0 && handledTouch.current === event.currentTarget;
+      handledTouch.current = null;
+      if (duplicate) return;
       selectChapter(story.index + delta);
     },
   });

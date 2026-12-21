@@ -1,4 +1,6 @@
+import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
 import assert from "node:assert/strict";
+import { mainTargets, requiredScenarios } from "./paths.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
 import {
@@ -75,7 +77,37 @@ function identity(report, sha, config) {
   assert.equal(report.browserName, config.browserName);
 }
 
+// A matching count and action hash alone do not prove discovery was complete.
+// Check the independently pinned page actions and all directed transitions.
+export function verifyPaths(r, config, route, input) {
+  const normal = r.actions.slice(r.specialActions);
+  for (const method of methodsFor(config, input)) {
+    const actual = new Set(
+      normal.filter((a) => a.completed && a.method === method).map((a) => a.mainTarget),
+    );
+    for (const target of mainTargets[route])
+      assert.ok(actual.has(target), route + " missing " + method + " action " + target);
+  }
+  const expected = requiredScenarios(route, config, input);
+  const kinds = new Set(expected.map(([, kind]) => kind));
+  const observed = r.actions
+    .slice(0, r.specialActions)
+    .filter((a) => kinds.has(a.kind) && a.completed)
+    .map((a) => [a.method, a.kind, a.key]);
+  exact(
+    observed.map((row) => JSON.stringify(row)),
+    expected.map((row) => JSON.stringify(row)),
+  );
+  const activations = (key) =>
+    normal
+      .filter((a) => a.activation === key && a.completed && a.method === "keyboard")
+      .map((a) => JSON.stringify([a.key, a.state]));
+  exact(activations("Space"), activations("Enter"));
+  return observed.length;
+}
+
 export function verifyPage(r, sha, config, route, theme, input) {
+  verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
   assert.equal(r.input, input);
   identity(r, sha, config);
@@ -104,6 +136,21 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.ok(r.keyboard.length > 0);
   assert.ok(r.reverseKeyboard.length > 0);
   assert.equal(r.navigationChecked, true);
+  assert.equal(r.footer, 1);
+  assert.ok(["links", "accordion"].includes(r.footerMode));
+  const switches = r.actions.filter((a) => a.kind === "footer-switch");
+  const required =
+    r.footerMode === "links"
+      ? []
+      : methodsFor(config, input).flatMap((method) =>
+          PUBLIC_WEBSITE_FOOTER.flatMap((_, from) =>
+            PUBLIC_WEBSITE_FOOTER.map((_, to) => method + " " + from + "/" + to),
+          ),
+        );
+  exact(
+    switches.map((a) => a.method + " " + a.key),
+    required,
+  );
   assert.ok(r.accessibilityTreeSize > 0);
   assert.ok(r.actions.every((a) => [input, "keyboard"].includes(a.method)));
   for (const event of [
@@ -178,6 +225,7 @@ function collect(sha, config) {
       input,
       pinchZooms: r.pinch.length,
       actions: r.actions.length,
+      scenarios: verifyPaths(r, config, route, input),
       disabled: r.disabled.length,
       handoffs: r.actions.filter((a) => a.manual).length,
       actionIds: r.actionIds,
@@ -207,7 +255,12 @@ export function verifyReceipt(r, sha, config) {
     pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
-    assert.ok(Number.isSafeInteger(c.actions) && c.actions > 0);
+    const scenarios = requiredScenarios(c.route, config, c.input).length;
+    assert.equal(c.scenarios, scenarios);
+    assert.ok(
+      Number.isSafeInteger(c.actions) &&
+        c.actions >= scenarios + mainTargets[c.route].length * methodsFor(config, c.input).length,
+    );
     assert.equal(
       c.pinchZooms,
       c.input === "touch" &&
@@ -236,6 +289,7 @@ function reconcile(sha) {
     configurations: 0,
     states: 0,
     actions: 0,
+    scenarios: 0,
     handoffs: 0,
     disabled: 0,
     registered: 0,
@@ -258,7 +312,8 @@ function reconcile(sha) {
       totals.visits += r.visits;
       totals.fixtureTests += r.tests - r.cases.length - 1;
       for (const row of r.cases)
-        for (const k of ["actions", "handoffs", "disabled", "pinchZooms"]) totals[k] += row[k];
+        for (const k of ["actions", "scenarios", "handoffs", "disabled", "pinchZooms"])
+          totals[k] += row[k];
       for (const x of r.manual) manual.add(x);
       for (const x of r.blocked) blocked.add(x);
     } catch (e) {
@@ -282,6 +337,8 @@ function reconcile(sha) {
     ". " +
     totals.actions +
     " recorded actions include " +
+    totals.scenarios +
+    " required scenario steps and " +
     totals.handoffs +
     " handoffs. " +
     totals.pinchZooms +
