@@ -35,7 +35,9 @@ export function widgetIntro(parts: GenerativeContentPart[]): string | null {
         } else if (block.type === "flashcards") {
           intro ??= "Try recalling each answer before you reveal it.";
         } else if (block.type === "form") {
-          intro ??= "I need a little more information to continue.";
+          intro ??= block.fields.length
+            ? "Complete the fields below to continue."
+            : "Choose a response to continue.";
         } else {
           intro ??= `Explore “${block.title}” below.`;
         }

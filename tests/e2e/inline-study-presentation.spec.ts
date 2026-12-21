@@ -210,21 +210,24 @@ for (const theme of ["light", "dark"] as const) {
       for (const forcedColors of ["none", "active"] as const)
         for (const reducedMotion of ["reduce", "no-preference"] as const) {
           await page.emulateMedia({ forcedColors, reducedMotion });
-          const geometry = await card.evaluate((el) => {
-            const title = el.querySelector("h3")!.getBoundingClientRect();
-            const question = el.querySelector("legend")!.getBoundingClientRect();
-            return {
-              top: title.top - el.getBoundingClientRect().top,
-              align: Array.from(el.querySelectorAll("input"), (input) =>
-                Math.abs(input.getBoundingClientRect().left - question.left),
-              ),
-              overflow: el.scrollWidth - el.clientWidth,
-            };
-          });
-          expect(geometry.top).toBeLessThanOrEqual(21);
-          expect(geometry.align).toHaveLength(4);
-          expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
-          expect(geometry.overflow).toBeLessThanOrEqual(1);
+          for (const scale of [1, 1.25, 1.5, 2]) {
+            const geometry = await card.evaluate((el, zoom) => {
+              el.style.zoom = String(zoom);
+              const title = el.querySelector("h3")!.getBoundingClientRect();
+              const question = el.querySelector("legend")!.getBoundingClientRect();
+              return {
+                top: title.top - el.getBoundingClientRect().top,
+                align: Array.from(el.querySelectorAll("input"), (input) =>
+                  Math.abs(input.getBoundingClientRect().left - question.left),
+                ),
+                overflow: el.scrollWidth - el.clientWidth,
+              };
+            }, scale);
+            expect(geometry.top).toBeLessThanOrEqual(21 * scale);
+            expect(geometry.align).toHaveLength(4);
+            expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
+            expect(geometry.overflow).toBeLessThanOrEqual(1);
+          }
         }
     }
   });

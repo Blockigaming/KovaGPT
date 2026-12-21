@@ -2137,3 +2137,13 @@ body {
 .prose-chat [data-interactive-type] legend {
   padding-inline: 0;
 }
+.prose-chat [data-interactive-type="quiz"] input[type="radio"]:not(:checked) {
+  border-color: var(--muted-foreground);
+}
+.prose-chat [data-interactive-type="quiz"] button {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
