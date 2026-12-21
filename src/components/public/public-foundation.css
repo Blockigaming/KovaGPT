@@ -1372,7 +1372,9 @@ html:has([data-public-motion="none"]) {
   [data-public-shell] .kova-public-header[data-compact-launch="true"] #public-mobile-navigation {
     position: absolute;
     inset: 100% max(4px, env(safe-area-inset-right)) auto max(4px, env(safe-area-inset-left));
-    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 8px);
+    /* Keep a full tap target outside tall menus. On touch screens an 8px
+       strip can redirect a tap on the page to a nearby drawer link. */
+    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 48px);
     padding: 6px 6px 12px;
     border: 0;
     border-radius: 22px;

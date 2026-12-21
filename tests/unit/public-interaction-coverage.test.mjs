@@ -151,6 +151,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     keyboard: ["toggle"],
     reverseKeyboard: ["toggle"],
     navigationChecked: true,
+    outsideDismissal: { trusted: true, pointer: "touch", footer: true },
     footer: 1,
     footerMode: "links",
     accessibilityTreeSize: 100,
@@ -208,6 +209,11 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     { inputs: ["keydown", "mousedown", "pointer-mouse"] },
     { input: "mouse" },
     { navigationChecked: false },
+    { outsideDismissal: undefined },
+    { outsideDismissal: null },
+    { outsideDismissal: { ...good.outsideDismissal, footer: false } },
+    { outsideDismissal: { ...good.outsideDismissal, trusted: false } },
+    { outsideDismissal: { ...good.outsideDismissal, pointer: "mouse" } },
     { footer: 0 },
     { footerMode: "accordion" },
     { footerMode: undefined },
@@ -260,6 +266,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           mainTargets[route].length * methodsFor(config, input).length +
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
+        outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
         pinchZooms: input === "touch" ? 5 : 0,
         actionIds: "a".repeat(64),
         handoffs: 0,
@@ -278,6 +285,13 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
   verifyReceipt(good, sha, config);
   for (const patch of [
     { tests: 242 },
+    { cases: [{ ...cases[0], outsideDismissal: null }, ...cases.slice(1)] },
+    { cases: [{ ...cases[0], outsideDismissal: cases[1].outsideDismissal }, ...cases.slice(1)] },
+    {
+      cases: cases.map((c) =>
+        c.route === "/" ? { ...c, outsideDismissal: cases[0].outsideDismissal } : c,
+      ),
+    },
     { cases: [{ ...cases[0], scenarios: 1 }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], actions: 1 }, ...cases.slice(1)] },
     { cases: [{ ...cases[0], pinchZooms: 4 }, ...cases.slice(1)] },

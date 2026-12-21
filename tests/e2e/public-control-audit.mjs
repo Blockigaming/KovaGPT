@@ -207,6 +207,65 @@ async function auditFooter(page, input, data) {
   }
 }
 
+// Taps in a narrow strip below the drawer can be retargeted to its last link.
+// Use the real pointer on the exposed page and check where the event landed.
+async function dismissOutside(page, toggle, drawer, input) {
+  const url = page.url();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(toggle).toBeFocused();
+  // A pinned menu must leave space for a finger below it. A short screen
+  // instead lets the entire header scroll away with the document.
+  await expect
+    .poll(() =>
+      drawer.evaluate(
+        (el) =>
+          getComputedStyle(el.closest("header")).position !== "sticky" ||
+          innerHeight - el.getBoundingClientRect().bottom >= 44,
+      ),
+    )
+    .toBe(true);
+  const { x, y } = await page.locator(".kova-footer-copyright").evaluate(async (el) => {
+    el.scrollIntoView({ block: "end", inline: "center", behavior: "instant" });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const view = visualViewport;
+    const x = Math.floor(view.width / 2);
+    const y = Math.floor(view.height - 5);
+    const hit = document.elementFromPoint(x + view.offsetLeft, y + view.offsetTop);
+    if (
+      !hit?.closest(".kova-public-footer") ||
+      hit.closest("a,button,input,select,textarea,summary,[role=button]")
+    )
+      throw Error("Footer tap point is obstructed");
+    window.__kovaDismissal = null;
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        window.__kovaDismissal = {
+          trusted: event.isTrusted,
+          pointer: event.pointerType,
+          footer: !!event.target.closest(".kova-public-footer"),
+        };
+      },
+      { capture: true, once: true },
+    );
+    return { x, y };
+  });
+  await expect(drawer).toBeVisible();
+  if (input === "touch") await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  const receipt = await page.evaluate(() => window.__kovaDismissal);
+  expect(receipt).toEqual({ trusted: true, pointer: input, footer: true });
+  await expect(drawer).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(page.url()).toBe(url);
+  return receipt;
+}
+
 async function auditNavigation(page, input, data) {
   const main = page.locator("main").first();
   const tree = await main.ariaSnapshot();
@@ -245,6 +304,7 @@ async function auditNavigation(page, input, data) {
       ).toEqual(links);
     }
   } else await expect(page.locator(".public-website-header .public-website-brand")).toBeVisible();
+  data.outsideDismissal = null;
   if (await toggle.isVisible()) {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await choose(toggle, input);
@@ -273,6 +333,7 @@ async function auditNavigation(page, input, data) {
     await choose(toggle, input);
     await expect(drawer).toBeHidden();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    data.outsideDismissal = await dismissOutside(page, toggle, drawer, input);
     data.actions.push({
       key: "Navigation toggle, Tab, Escape, focus return and Space",
       method: input,

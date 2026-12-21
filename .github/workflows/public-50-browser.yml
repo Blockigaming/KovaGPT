@@ -609,7 +609,13 @@ jobs:
           name: public-preview-${{ env.KOVA_BUILD_SHA }}
       - name: Install matching Playwright engine
         if: matrix.host.channel == ''
-        run: npx playwright install --with-deps ${{ matrix.host.engine }}
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            bash scripts/ci/install-playwright-browsers.sh "${{ matrix.host.engine }}"
+          else
+            npx playwright install --with-deps "${{ matrix.host.engine }}"
+          fi
       - name: Exercise all page states under both themes and motion settings
         shell: bash
         run: |

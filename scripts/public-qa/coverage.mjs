@@ -106,6 +106,13 @@ export function verifyPaths(r, config, route, input) {
   return observed.length;
 }
 
+function verifyDismissal({ route, input, outsideDismissal }, config) {
+  assert.deepEqual(
+    outsideDismissal,
+    route !== "/" && config.width < 1024 ? { trusted: true, pointer: input, footer: true } : null,
+  );
+}
+
 export function verifyPage(r, sha, config, route, theme, input) {
   verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
@@ -136,6 +143,7 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.ok(r.keyboard.length > 0);
   assert.ok(r.reverseKeyboard.length > 0);
   assert.equal(r.navigationChecked, true);
+  verifyDismissal(r, config);
   assert.equal(r.footer, 1);
   assert.ok(["links", "accordion"].includes(r.footerMode));
   const switches = r.actions.filter((a) => a.kind === "footer-switch");
@@ -223,6 +231,7 @@ function collect(sha, config) {
       route,
       theme,
       input,
+      outsideDismissal: r.outsideDismissal,
       pinchZooms: r.pinch.length,
       actions: r.actions.length,
       scenarios: verifyPaths(r, config, route, input),
@@ -255,6 +264,7 @@ export function verifyReceipt(r, sha, config) {
     pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
+    verifyDismissal(c, config);
     const scenarios = requiredScenarios(c.route, config, c.input).length;
     assert.equal(c.scenarios, scenarios);
     assert.ok(
