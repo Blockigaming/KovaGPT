@@ -1220,3 +1220,88 @@ test("State 010 requires actual keyboard navigation in all three milestone selec
   for (let i = 0; i < special.length; i++)
     assert.throws(() => verify(special.filter((_, j) => i !== j)));
 });
+
+test("Every hosted reader report must contain all 200 matching speech attachments at the upload path", async () => {
+  const { verifyReaderReport } = await import("../../scripts/public-qa/readers/verify-report.mjs");
+  const job = load(read(".github/workflows/public-50-browser.yml")).jobs["screen-reader"];
+  const command = job.steps.find((s) =>
+    s.run?.includes("scripts/public-qa/readers/playwright.config.mjs"),
+  ).run;
+  assert.match(command, /PLAYWRIGHT_JSON_OUTPUT_FILE=reader\.json /);
+  assert.match(command, /node scripts\/public-qa\/readers\/verify-report\.mjs/);
+  assert.ok(job.steps.some((s) => s.with?.path?.split("\n").includes("reader.json")));
+  for (const { reader, channel, engine } of job.strategy.matrix.host) {
+    const profile = "phone412",
+      browser = channel || engine;
+    const env = {
+      KOVA_BUILD_SHA: sha,
+      PROFILE: profile,
+      ENGINE: engine,
+      KOVA_CHANNEL: channel,
+      KOVA_READER: reader,
+    };
+    const specs = [];
+    for (const [index, route] of routes.entries())
+      for (const theme of themes)
+        for (const motion of ["reduce", "no-preference"]) {
+          const title = [reader, browser, profile, index + 1, route, theme, motion].join(" ");
+          const record = {
+            sha,
+            reader,
+            profile,
+            system: reader === "nvda" ? "win32" : "linux",
+            route,
+            theme,
+            motion,
+            browser,
+            heading: "Sample heading",
+            headingSpeech: ["Sample", "heading"],
+            focusName: "Example",
+            focusSpeech: ["Example link"],
+          };
+          const attachment = {
+            name: "speech",
+            contentType: "application/json",
+            body: Buffer.from(JSON.stringify(record)).toString("base64"),
+          };
+          specs.push({
+            title,
+            tests: [
+              {
+                status: "expected",
+                expectedStatus: "passed",
+                results: [{ status: "passed", attachments: [attachment] }],
+              },
+            ],
+          });
+        }
+    const report = {
+      stats: { expected: 200, skipped: 0, flaky: 0, unexpected: 0 },
+      errors: [],
+      suites: [{ specs }],
+    };
+    verifyReaderReport(report, env);
+    const check = (replacement) =>
+      verifyReaderReport({ ...report, suites: [{ specs: replacement }] }, env);
+    assert.throws(() => check(specs.slice(1)));
+    assert.throws(() => check([specs[1], ...specs.slice(1)]));
+    const attachments = specs[0].tests[0].results[0].attachments;
+    const original = attachments.pop();
+    assert.throws(() => verifyReaderReport(report, env));
+    const data = JSON.parse(Buffer.from(original.body, "base64").toString());
+    for (const change of [
+      { sha: "old" },
+      { route: "/other" },
+      { profile: "tablet820" },
+      { system: "unknown" },
+      { headingSpeech: [] },
+      { focusSpeech: ["Wrong label"] },
+    ]) {
+      attachments[0] = {
+        ...original,
+        body: Buffer.from(JSON.stringify({ ...data, ...change })).toString("base64"),
+      };
+      assert.throws(() => verifyReaderReport(report, env));
+    }
+  }
+});

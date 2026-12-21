@@ -11,7 +11,18 @@ cleanup() {
   if [[ -n "${emulator_pid:-}" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
     kill "$emulator_pid" || true
   fi
-  if [[ -n "${SIM_UDID:-}" ]]; then xcrun simctl shutdown "$SIM_UDID" || true; fi
+  if [[ -n "${SIM_UDID:-}" ]]; then
+    # Preserve diagnostics only when discovery failed before the first test.
+    if [[ -n "${driver_pid:-}" && ! -e "native-evidence/$NATIVE_TARGET.jsonl" ]]; then
+      for log in "$HOME/Library/Logs/com.apple.WebDriver/"*"$driver_pid"*; do
+        if [[ -f "$log" ]]; then
+          mkdir -p native-evidence/discovery
+          cp "$log" native-evidence/discovery/
+        fi
+      done
+    fi
+    xcrun simctl shutdown "$SIM_UDID" || true
+  fi
   kill "$preview" || true
 }
 trap cleanup EXIT
@@ -49,11 +60,18 @@ for d in devices.get(runtime, []):
 sys.exit("No matching "+model+" simulator for "+runtime)
 ' "$sdk")"
       export SIM_UDID
-      xcrun simctl bootstatus "$SIM_UDID" -b
-      xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
     fi
     sudo /usr/bin/safaridriver --enable
-    /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &
+    if [[ "$NATIVE_TARGET" != Mac ]]; then
+      # simctl boot alone left SafariDriver without a session host. Bring
+      # up the Simulator UI for the same UDID before launching mobile Safari.
+      xcrun simctl bootstatus "$SIM_UDID" -b
+      open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$SIM_UDID"
+      xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+      /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
+    else
+      /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &
+    fi
     driver_pid=$!
     wait_http http://127.0.0.1:4445/status
     ;;

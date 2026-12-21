@@ -559,8 +559,9 @@ jobs:
           if [[ "$KOVA_READER" == orca ]]; then
             desktop=(xvfb-run -a -s "-screen 0 2304x1536x24" dbus-run-session --)
           fi
-          PLAYWRIGHT_JSON_OUTPUT_NAME=reader.json "${desktop[@]}" npx playwright test --config scripts/public-qa/readers/playwright.config.mjs --workers=1 --reporter=list,json
+          PLAYWRIGHT_JSON_OUTPUT_FILE=reader.json "${desktop[@]}" npx playwright test --config scripts/public-qa/readers/playwright.config.mjs --workers=1 --reporter=list,json
           node -e 'const s=require("./reader.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/readers/verify-report.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
