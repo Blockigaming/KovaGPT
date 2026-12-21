@@ -32,17 +32,22 @@ export async function answerAsReviewServer(page: Page) {
   } | null = null;
   // Server functions send their input encoded by seroval; the few fields
   // answered back, like a branch's chat or a saved name, are read by name.
-  const field = (route: Route, name: string) => {
+  const input = (route: Route): Record<string, unknown> => {
     try {
       const sent = fromJSON(JSON.parse(route.request().postData() ?? "")) as {
         data?: Record<string, unknown>;
       } | null;
-      const value = sent?.data?.[name];
-      return typeof value === "string" ? value : null;
+      return sent?.data && typeof sent.data === "object" ? sent.data : {};
     } catch {
-      return null;
+      return {};
     }
   };
+  const field = (route: Route, name: string) => {
+    const value = input(route)[name];
+    return typeof value === "string" ? value : null;
+  };
+  // The connector the account sends in for the directory, once saved.
+  let submission: Record<string, unknown> | null = null;
   // Project comments posted during the review, newest last, as the server
   // keeps them; and the project's shared notes.
   let comments: Record<string, unknown>[] = [];
@@ -196,8 +201,55 @@ export async function answerAsReviewServer(page: Page) {
       updated_at: now(),
       content_generation: field(route, "generation"),
     }),
-    // No connectors sent in for the directory, and no review queue.
-    listConnectorSubmissions: () => ({ own: [], queue: [], reviewer: false }),
+    // The connectors the account has sent in for the directory, and no
+    // review queue.
+    listConnectorSubmissions: () => ({
+      own: submission ? [submission] : [],
+      queue: [],
+      reviewer: false,
+    }),
+    // A public repository with a readable manifest, as the check finds it.
+    checkConnectorSource: () => ({ label: "Manifest verified", reference: "a".repeat(40) }),
+    // A draft is saved, and sending it in marks it for review.
+    saveConnectorSubmission: (route) => {
+      const sent = input(route);
+      submission = {
+        id: sent.id,
+        status: "draft",
+        revision: Math.max(0, Number(sent.revision ?? -1) + 1),
+        details: sent.details,
+        review_note: null,
+        updated_at: now(),
+      };
+      return submission;
+    },
+    submitConnectorForReview: () => {
+      submission = submission && { ...submission, status: "submitted", updated_at: now() };
+      return submission;
+    },
+    // A chat's own rules are kept as written.
+    saveChatCustomRules: (route) => {
+      const sent = input(route);
+      return {
+        id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        chatId: sent.chatId,
+        instructions: typeof sent.instructions === "string" ? sent.instructions : "",
+        enabled: sent.enabled !== false,
+        updatedAt: now(),
+      };
+    },
+    // No files pinned to the chat.
+    resolvePinnedContext: (route) => ({
+      items: [],
+      usedChars: 0,
+      totalBudget: Number(input(route).totalChars ?? 0) || 0,
+      truncatedCount: 0,
+      skippedCount: 0,
+      truncated: false,
+    }),
+    // A project chat's messages are saved, and the chat can be deleted.
+    saveProjectChat: () => ({ ok: true }),
+    deleteProjectChat: () => ({ ok: true }),
   };
   await page.route("**/_serverFn/**", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
@@ -214,6 +266,7 @@ export async function answerAsReviewServer(page: Page) {
     exportJob = null;
     comments = [];
     note = { project_id: reviewProject.id, content: "", revision: 0 };
+    submission = null;
   });
   // Shared project notes and comments, as the database's collaboration
   // function answers them; anything else it is asked goes on as before.

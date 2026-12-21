@@ -40,6 +40,9 @@ type Surface = {
   loading?: boolean;
   // A console error the page logs on purpose in this state, like a refused sign-in.
   expectedError?: RegExp;
+  // A message a control shows on purpose here, like a sign-in the review's
+  // made-up account can't pass. It is noted with the control, not reported.
+  expectedProblem?: RegExp;
 };
 
 const SETTINGS_SECTIONS = [
@@ -116,6 +119,31 @@ function serveRecoveryAccount(page: Page) {
 
 async function answer(page: Page, url: string, status: number, json: unknown) {
   await page.route(url, (route) => route.fulfill({ status, json }));
+}
+
+// The sign-in service as a visitor with no account meets it: a sign-in link,
+// a reset link and a new account are sent by email, and a password is refused.
+// Fixture runs only: the deployed site keeps its own sign-in service.
+async function answerAsSignInService(page: Page) {
+  if (live) return;
+  await answer(page, "**/auth/v1/otp**", 200, {});
+  await answer(page, "**/auth/v1/recover**", 200, {});
+  await answer(page, "**/auth/v1/token**", 400, {
+    error: "invalid_grant",
+    error_description: "Invalid login credentials",
+  });
+  await answer(page, "**/auth/v1/signup**", 200, {
+    id: "0f1e2d3c-4b5a-4968-8776-655443322110",
+    aud: "authenticated",
+    role: "",
+    email: reviewerEmail,
+    confirmation_sent_at: "2026-10-16T10:00:00Z",
+    created_at: "2026-10-16T10:00:00Z",
+    updated_at: "2026-10-16T10:00:00Z",
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    identities: [],
+  });
 }
 
 export const SURFACES: Surface[] = [
@@ -336,8 +364,22 @@ export const SURFACES: Surface[] = [
     },
   },
   // The account page a visitor reaches after typing an email on the welcome page.
-  { name: "account log in", path: accountPage, states: ["signed-out"] },
-  { name: "account sign up", path: `${accountPage}&mode=sign-up`, states: ["signed-out"] },
+  {
+    name: "account log in",
+    path: accountPage,
+    states: ["signed-out"],
+    serve: answerAsSignInService,
+    // The review's email has no account, so its password is refused, as it
+    // would be for anyone who isn't signed up.
+    expectedProblem: /^shows an error: "That email and password could not be verified\."$/,
+    expectedError: /\[KovaAuth\] Password authentication was rejected/,
+  },
+  {
+    name: "account sign up",
+    path: `${accountPage}&mode=sign-up`,
+    states: ["signed-out"],
+    serve: answerAsSignInService,
+  },
   {
     name: "account password shown",
     path: accountPage,
@@ -2700,7 +2742,7 @@ for (const surface of INTERACTION_SURFACES) {
           used += 1;
           trail.push(key);
           lines.push(`${label} | ${outcome.result}`);
-          if (outcome.problem)
+          if (outcome.problem && !surface.expectedProblem?.test(outcome.problem))
             findings.push({ check: "interaction", detail: `${label}: ${outcome.problem}` });
           for (const detail of problems.slice(errorsBefore))
             if (!surface.expectedError?.test(detail))
