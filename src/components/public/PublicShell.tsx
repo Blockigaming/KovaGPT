@@ -115,7 +115,8 @@ export function PublicHeader({ fullWidth = false }: { fullWidth?: boolean } = {}
       if (event.key !== "Escape") return;
       event.preventDefault();
       setOpen(false);
-      requestAnimationFrame(() => menuButtonRef.current?.focus());
+      // The toggle stays mounted. Deferring focus can steal the user's next Tab.
+      menuButtonRef.current?.focus();
     };
     const handleOutsidePointer = (event: PointerEvent) => {
       const header = headerRef.current;

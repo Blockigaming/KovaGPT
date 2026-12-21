@@ -169,11 +169,14 @@ for (const [i, route] of routes.entries()) {
             .toBeLessThan(2);
           for (const percent of textSizes) {
             const size = (base.font * percent) / 100;
-            await page.evaluate(async (size) => {
+            const immediateFont = await page.evaluate(async (size) => {
               document.documentElement.style.setProperty("font-size", size + "px", "important");
+              const immediate = parseFloat(getComputedStyle(document.documentElement).fontSize);
               await document.fonts.ready;
               await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              return immediate;
             }, size);
+            if (motion === "reduced") expect(immediateFont).toBeCloseTo(size, 1);
             const measured = await page.evaluate(() => ({
               width: innerWidth,
               height: innerHeight,

@@ -333,6 +333,11 @@ async function auditNavigation(page, input, data) {
     const skip = page.locator('a.sr-only[href="#main-content"]');
     await skip.focus();
     await expect(skip).toBeFocused();
+    // A pending Escape callback must not reclaim focus from the next control.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(skip).toBeFocused();
     await expect(skip).toHaveCSS("position", "fixed");
     await choose(toggle, input);
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
