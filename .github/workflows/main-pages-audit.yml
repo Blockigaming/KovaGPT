@@ -75,16 +75,18 @@ jobs:
           retention-days: 2
 
   fixture:
-    name: Main pages (${{ matrix.browser }} ${{ matrix.device }} ${{ matrix.theme }})
+    name: Main pages (${{ matrix.browser }} ${{ matrix.device }} ${{ matrix.theme }} ${{ matrix.part }}/2)
     needs: build
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # One machine for each of the 30 setups: a browser on a desktop, a phone
+    # Two machines for each of the 30 setups: a browser on a desktop, a phone
     # or a tablet, in dark or light. Chrome and Edge are the branded builds
     # people install; Chromium, Firefox and WebKit (Safari's engine) are the
-    # engines themselves. Using every control on each page,
-    # one fresh page at a time, takes most of its time.
+    # engines themselves. Using every control on each page, one fresh page at
+    # a time, takes most of the time: a whole setup on one machine took nearly
+    # five hours, past the test run's own limit. Part 1 uses every control in
+    # the 20 Settings sections; part 2 runs everything else.
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -92,12 +94,13 @@ jobs:
         browser: [chromium, chrome, msedge, firefox, webkit]
         device: [desktop, mobile, tablet]
         theme: [dark, light]
+        part: [1, 2]
     env:
       HOME: /root
       CI: "true"
       KOVA_MAIN_PAGES_TARGET: fixture
       KOVA_MAIN_PAGES_ENGINE: ${{ matrix.browser }}
-      KOVA_MAIN_PAGES_SHARD: ${{ matrix.device }}-${{ matrix.theme }}
+      KOVA_MAIN_PAGES_SHARD: ${{ matrix.device }}-${{ matrix.theme }}-${{ matrix.part }}
       # Using every control mostly waits on the page, so several run at once:
       # three, or two in WebKit, whose four at once starved the machine until
       # it lost touch with GitHub and stopped.
@@ -140,15 +143,19 @@ jobs:
           focus="$(grep -v '^#' tests/main-pages/focus.txt 2>/dev/null | tr -d '\n' || true)"
           GREP="${GREP:-$focus}"
           echo "Focus: ${GREP:-every test}"
-          if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="$theme"; fi
-          args=(--config=playwright.main-pages.config.ts --project="$project" --grep="$pattern")
+          if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="(?=.*${theme})"; fi
+          # The Settings sections' every-control tests are part 1; the rest part 2.
+          settings="every control \| settings "
+          if [[ "${{ matrix.part }}" == 1 ]]; then part="(?=.*${settings})"; else part="(?!.*${settings})"; fi
+          pattern="^${part}${pattern}"
+          args=(--config=playwright.main-pages.config.ts --project="$project" --grep="$pattern" --pass-with-no-tests)
           # At a lower priority, so the machine's link to GitHub stays responsive.
           nice -n 10 npx --no-install playwright test "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: main-pages-fixture-${{ matrix.browser }}-${{ matrix.device }}-${{ matrix.theme }}
+          name: main-pages-fixture-${{ matrix.browser }}-${{ matrix.device }}-${{ matrix.theme }}-${{ matrix.part }}
           path: test-results/main-pages/*.json
           if-no-files-found: warn
           retention-days: 7
