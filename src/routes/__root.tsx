@@ -42,6 +42,7 @@ import { AppAccountGate } from "@/components/AppAccountGate";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
 import { HomeChatStartup } from "@/components/HomeChatStartup";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
+import { ModalBackgroundGuard } from "@/components/ModalBackgroundGuard";
 
 const HYDRATION_READY_EVENT = "kova:hydrated";
 
@@ -494,6 +495,7 @@ function RootComponent() {
         <RootThemeManager />
         <PlatformRuntime />
         <DestinationOutlet />
+        <ModalBackgroundGuard />
         <Toaster />
         <MissingPageNotice />
       </ClerkProvider>
