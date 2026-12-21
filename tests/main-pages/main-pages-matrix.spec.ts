@@ -893,6 +893,56 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
         (url) => url.pathname === "/auth/v1/logout" && url.searchParams.get("scope") === "others",
         (route) => route.fulfill({ status: 204, body: "" }),
       );
+      // Reads and records the review server answers as a quiet account would:
+      // no profile photo or name saved, onboarding done, nothing to sync,
+      // and usage notes taken.
+      const { resolveFixtureFunctionName } = await import("../e2e/server-function-fixture");
+      const answers: Record<string, unknown> = {
+        submitOperationalEvents: { accepted: 1 },
+        readAccountProfile: null,
+        getOnboarding: {
+          primary_use: "",
+          response_style: "balanced",
+          completed: true,
+          completed_at: "2026-10-16T10:00:00Z",
+        },
+      };
+      await page.route("**/_serverFn/**", (route) => {
+        const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+        const name = (resolveFixtureFunctionName(id) ?? "").split("_")[0];
+        return name in answers
+          ? route.fulfill({ json: { result: answers[name], context: {} } })
+          : route.fallback();
+      });
+      await page.route(
+        (url) => url.pathname === "/api/work/sync",
+        (route) =>
+          route.request().method() === "GET"
+            ? route.fulfill({
+                json: {
+                  savedRecords: [],
+                  recentItems: [],
+                  nextCursor: 0,
+                  currentVersion: 0,
+                  hasMore: false,
+                },
+              })
+            : route.fallback(),
+      );
+      // A browser that lets the page copy, as one does after a click.
+      await page.addInitScript(() => {
+        let copied = "";
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text: string) => {
+              copied = text;
+            },
+            readText: async () => copied,
+            write: async () => undefined,
+          },
+        });
+      });
       // Setting up an authenticator app shows a code to scan; finishing it
       // needs a real app's code, which the review never sends.
       await page.route(

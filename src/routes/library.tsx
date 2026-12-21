@@ -1325,6 +1325,15 @@ function LibraryPage() {
       if (ownerIdRef.current === owner) toast.error("The link could not be copied. Try again.");
     }
   };
+  // Whether a loaded item has something a new chat can take: a saved Library
+  // record, a guest item, or text. An empty chat has none of these, so it
+  // offers no question box rather than one that always fails.
+  const canReuseInChat = (item: LibItem) =>
+    Boolean(
+      (libraryItemDetailSearch(item) && isSignedIn && userKey) ||
+      (!isSignedIn && item.id.startsWith("guest-")) ||
+      item.content_text?.trim(),
+    );
   const reuseInChat = (item: LibItem, question?: string) => {
     if (!principalReady || libraryCleared || principalRef.current !== principal) return false;
     const detailIdentity = libraryItemDetailSearch(item);
@@ -2452,10 +2461,12 @@ function LibraryPage() {
                         : undefined
                     }
                   />
-                  <AttachmentPreviewAsk
-                    placeholder="Ask about this file"
-                    onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
-                  />
+                  {canReuseInChat(typedPreviewItem) && (
+                    <AttachmentPreviewAsk
+                      placeholder="Ask about this file"
+                      onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
+                    />
+                  )}
                 </>
               ) : visiblePreviewItem ? (
                 <>
@@ -2493,14 +2504,15 @@ function LibraryPage() {
                           <LinkIcon aria-hidden="true" className="h-4 w-4" /> Copy link
                         </Button>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-
-                        onClick={() => reuseInChat(visiblePreviewItem)}
-                      >
-                        Use in chat
-                      </Button>
+                      {canReuseInChat(visiblePreviewItem) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => reuseInChat(visiblePreviewItem)}
+                        >
+                          Use in chat
+                        </Button>
+                      )}
                     </div>
                   </header>
                   <div className="spec400-inspector-body">
