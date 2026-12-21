@@ -1780,6 +1780,8 @@ type PageState = {
   fields: string;
   scroll: string;
   toasts: string;
+  // Error messages shown, each in full.
+  errors: string[];
 };
 type ControlUse = { result: string; problem?: string; opened?: string };
 
@@ -2064,6 +2066,9 @@ async function pageState(page: Page, key: string): Promise<PageState> {
         .map((toast) => (toast.textContent ?? "").trim())
         .join(" | ")
         .slice(0, 160),
+      errors: [...document.querySelectorAll("[data-sonner-toast][data-type='error']")].map(
+        (toast) => (toast.textContent ?? "").trim().slice(0, 120),
+      ),
     };
   }, key);
 }
@@ -2319,6 +2324,18 @@ async function exerciseControl(
     changes.push("changes its value");
   if (after.toasts && after.toasts !== before.toasts)
     changes.push(`shows "${after.toasts.slice(0, 80)}"`);
+  // An error message is a finding even though something visibly happened.
+  // Where it says the review has no service for the step, the review
+  // account's fake server is what needs work, so it is named apart.
+  const error = after.errors.find((message) => !before.errors.includes(message));
+  if (error)
+    return /not connected in the local review/.test(error)
+      ? {
+          result: changes.join("; "),
+          problem: `needs the review server: shows "${error}"`,
+          opened: opened[0],
+        }
+      : { result: changes.join("; "), problem: `shows an error: "${error}"`, opened: opened[0] };
   if (!after.exists && !changes.length) changes.push("removes itself from the page");
   if (!changes.length && after.text !== before.text) changes.push("changes the page");
   if (!changes.length && after.fields !== before.fields) changes.push("changes a field");
@@ -2565,9 +2582,22 @@ for (const surface of INTERACTION_SURFACES) {
             : await page
                 .evaluate((scope) => {
                   const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
-                  if (!node || node.closest("[aria-hidden='true']")) return false;
+                  if (!node || node.closest("[aria-hidden='true'], [inert]")) return false;
                   const box = node.getBoundingClientRect();
-                  return box.width > 0 && box.height > 0;
+                  if (box.width <= 0 || box.height <= 0) return false;
+                  // Nothing else, like a list another control opened, may sit
+                  // on top of it.
+                  const top = [
+                    ...document.querySelectorAll(
+                      "[role=dialog], [role=alertdialog], dialog[open], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]",
+                    ),
+                  ]
+                    .filter((overlay) => {
+                      const area = overlay.getBoundingClientRect();
+                      return area.width > 0 && area.height > 0;
+                    })
+                    .at(-1);
+                  return !top || top === node || node.contains(top) || top.contains(node);
                 }, scope)
                 .catch(() => false));
         const reused = steps.length > 0 && stillOpen;
@@ -2591,7 +2621,14 @@ for (const surface of INTERACTION_SURFACES) {
           }
           trail = [...steps];
         }
-        const control = await findControl(page, key, skipShell);
+        let control = await findControl(page, key, skipShell);
+        // In a menu or dialog left open, a control used before may have
+        // changed what this one sits beside, like moving a sidebar item;
+        // starting again finds it as a person would.
+        if (!control && reused && (await replay(page, surface.path, steps, skipShell))) {
+          trail = [...steps];
+          control = await findControl(page, key, skipShell);
+        }
         if (!control) {
           // Say what was there instead, so the cause can be found.
           const there = await listControls(page, scope, skipShell);
