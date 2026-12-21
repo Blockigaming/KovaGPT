@@ -2426,28 +2426,20 @@ async function signature(page: Page, skipShell: boolean) {
 }
 
 // Opens the page as it first loads for this account: what earlier controls
-// saved in the browser, like a theme, a filter or a deleted item, is cleared
-// and the review account's data is set up again.
+// saved in the browser's storage, like a theme, a filter or a dismissed
+// notice, is cleared and the review account's data is set up again. Saved
+// databases are left alone: in WebKit a deletion can wait on the page just
+// left and hold up the next page's start, and the review account's chats
+// come from its fake server anyway.
 async function freshPage(page: Page, path: string) {
   await page
-    .evaluate(async () => {
+    .evaluate(() => {
       try {
         localStorage.clear();
         sessionStorage.clear();
       } catch {
         /* The page may not allow storage. */
       }
-      const databases = (await indexedDB.databases?.().catch(() => [])) ?? [];
-      await Promise.all(
-        databases.map(
-          (database) =>
-            new Promise((resolve) => {
-              if (!database.name) return resolve(undefined);
-              const request = indexedDB.deleteDatabase(database.name);
-              request.onsuccess = request.onerror = request.onblocked = () => resolve(undefined);
-            }),
-        ),
-      );
     })
     .catch(() => undefined);
   await page.goto(path, { waitUntil: "domcontentloaded" });
