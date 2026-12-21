@@ -4,7 +4,10 @@ import test from "node:test";
 import ts from "typescript";
 
 const read = (name) => readFileSync(new URL(`../../src/routes/${name}`, import.meta.url), "utf8");
-const images = read("images.tsx");
+const images = readFileSync(
+  new URL("../../src/components/ImageWorkspace.tsx", import.meta.url),
+  "utf8",
+);
 const library = read("library.tsx");
 const project = read("projects.$projectId.tsx");
 const management = readFileSync(
