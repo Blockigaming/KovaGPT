@@ -2428,6 +2428,9 @@ async function replay(page: Page, path: string, steps: string[], skipShell: bool
       return false;
     }
     await waitForQuiet(page);
+    // As long as a control's own use waits for a file chooser, a new tab or
+    // a download, so the next step meets the page as it did the first time.
+    await page.waitForTimeout(1_000);
     const after = await pageState(page, step);
     const opened = after.overlays.find((overlay) => !before.overlays.includes(overlay));
     if (opened) await markScope(page, opened, step);
@@ -2513,18 +2516,22 @@ for (const surface of INTERACTION_SURFACES) {
         // menu or dialog it sits in if that is still open from the steps
         // that lead to it.
         const scope = scopeOf(key);
+        // A control on the page itself is used straight after its steps only
+        // if nothing else was used since; one in a menu or dialog may follow
+        // others used in the same menu or dialog while it stays open.
         const stillOpen =
           steps.length > 0 &&
           steps.every((step, index) => trail[index] === step) &&
-          (scope === null ||
-            (await page
-              .evaluate((scope) => {
-                const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
-                if (!node || node.closest("[aria-hidden='true']")) return false;
-                const box = node.getBoundingClientRect();
-                return box.width > 0 && box.height > 0;
-              }, scope)
-              .catch(() => false)));
+          (scope === null
+            ? trail.length === steps.length
+            : await page
+                .evaluate((scope) => {
+                  const node = document.querySelector(`[data-kova-scope="${CSS.escape(scope)}"]`);
+                  if (!node || node.closest("[aria-hidden='true']")) return false;
+                  const box = node.getBoundingClientRect();
+                  return box.width > 0 && box.height > 0;
+                }, scope)
+                .catch(() => false));
         const reused = steps.length > 0 && stillOpen;
         if (!steps.length) {
           if ((await signature(page, skipShell)) !== start) {
