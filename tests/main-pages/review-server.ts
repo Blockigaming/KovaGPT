@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { ACCOUNT_EMAIL_EVENTS } from "../../src/lib/account-email-preferences.mjs";
+import { TRUSTED_CONTACT_POLICY_VERSION } from "../../src/lib/trusted-contact-policy.mjs";
 import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 
 // The review account's fake server, beyond what the shared fixture answers:
@@ -63,6 +64,8 @@ export async function answerAsReviewServer(page: Page) {
     getMyStorage: () => ({ bytesUsed: 2_458, libraryCount: 2, tier: "plus", limitBytes: null }),
     // No team, and no invitations.
     getTeamWorkspace: () => ({ teams: [], invitations: [] }),
+    // No family group yet.
+    getMyFamily: () => ({ group: null, role: null, members: [], invites: [] }),
     // Branching a chat records where it branched from.
     createChatBranch: (route) => branch(route),
     activateChatBranch: (route) => branch(route),
@@ -153,6 +156,18 @@ export async function answerAsReviewServer(page: Page) {
     "GET /api/account": () => ({ state: "active", scheduledAt: null, recoverUntil: null }),
     // No connected accounts, and none set up on the review server.
     "GET /api/integrations/accounts": () => ({ configuredProviders: [], accounts: [] }),
+    // No trusted contacts, with the feature off as it is in the site's
+    // settings.
+    "GET /api/trusted-contacts": (route) => ({
+      enabled: false,
+      policyVersion: TRUSTED_CONTACT_POLICY_VERSION,
+      active: [],
+      history: [],
+      blocked: [],
+      blockPage: Number(new URL(route.request().url()).searchParams.get("blockPage") ?? 0),
+      moreBlocked: false,
+      notificationDelivery: "in_app_only",
+    }),
     // No shared links yet; sharing makes one.
     "GET /api/chat-share": () => ({ links: [] }),
     "POST /api/chat-share": () => ({
@@ -185,6 +200,11 @@ export async function answerAsReviewServer(page: Page) {
         cleanupPending: false,
       };
       return { fulfill: { status: 202, json: { job: exportJob } } };
+    },
+    // Canceling a queued export marks it canceled.
+    "DELETE /api/account/export": () => {
+      exportJob = exportJob && { ...exportJob, status: "canceled" };
+      return { job: exportJob };
     },
   };
   await page.route(

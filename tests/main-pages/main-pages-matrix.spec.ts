@@ -1788,6 +1788,9 @@ type ControlInfo = {
   // Already the chosen tab, option, view or page, so using it again may
   // rightly change nothing.
   chosen: boolean;
+  // On the page behind an open modal dialog, which a person can't reach
+  // until the dialog closes.
+  behind: boolean;
 };
 type PageState = {
   url: string;
@@ -1884,6 +1887,20 @@ async function listControls(
             )
           ),
       );
+      // A modal dialog blocks the page behind it: Radix turns off pointer
+      // events on the body while one is open, and marks the rest hidden.
+      const modal = [
+        ...document.querySelectorAll(
+          "[aria-modal='true'], [role=dialog][data-state=open], [role=alertdialog][data-state=open]",
+        ),
+      ].some(
+        (node) =>
+          visible(node) &&
+          (node.getAttribute("aria-modal") === "true" ||
+            getComputedStyle(document.body).pointerEvents === "none"),
+      );
+      const overlay =
+        "[aria-modal='true'], [role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-radix-popper-content-wrapper]";
       const seen = new Map<string, number>();
       return controls.map((node) => {
         const tag = node.tagName.toLowerCase();
@@ -1992,6 +2009,7 @@ async function listControls(
             (current !== "" && current !== "false") ||
             ["on", "active", "checked"].includes(attr("data-state")) ||
             checked,
+          behind: modal && !node.closest(overlay),
         };
       });
     },
@@ -2615,6 +2633,9 @@ for (const surface of INTERACTION_SURFACES) {
       // Deleting, resetting and signing out go after everything else.
       const finale: string[][] = [];
       const known = new Set<string>();
+      // Said once: a page left reachable behind a dialog stays that way for
+      // every step after.
+      let exposedOnce = false;
       const done = new Set<string>();
       // The controls already found in each menu or dialog, by its name.
       const overlaysSeen = new Map<string, Set<string>>();
@@ -2758,12 +2779,32 @@ for (const surface of INTERACTION_SURFACES) {
           // a moment while the page redraws.
           const seen = await look();
           await page.waitForTimeout(500);
-          const again = new Set((await look()).map((item) => item.key));
+          const later = await look();
+          const again = new Set(later.map((item) => item.key));
           enqueue(
             reached,
-            seen.filter((item) => again.has(item.key)),
+            seen.filter((item) => again.has(item.key) && !item.behind),
             false,
           );
+          // The page behind an open dialog is hidden from screen readers
+          // too; if it stays reachable after this step, that's a problem.
+          const exposed = later.filter((item) => item.behind && !known.has(item.key));
+          if (exposed.length && !exposedOnce) {
+            await page.waitForTimeout(2000);
+            const still = new Set(
+              (await look()).filter((item) => item.behind).map((item) => item.key),
+            );
+            const left = exposed.filter((item) => still.has(item.key));
+            exposedOnce = left.length > 0;
+            if (left.length)
+              findings.push({
+                check: "interaction",
+                detail: `${label}: the page behind the open dialog stays reachable by screen readers afterwards, like ${left
+                  .slice(0, 3)
+                  .map((item) => `${item.role} "${item.name}"`)
+                  .join(", ")}`,
+              });
+          }
         };
         let outcome = await exerciseControl(page, control, appear);
         // Inside a menu or dialog left open by the control before it, another
