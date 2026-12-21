@@ -1,7 +1,9 @@
 import type { Page, Route } from "@playwright/test";
+import { fromJSON } from "seroval";
 import { ACCOUNT_EMAIL_EVENTS } from "../../src/lib/account-email-preferences.mjs";
 import { TRUSTED_CONTACT_POLICY_VERSION } from "../../src/lib/trusted-contact-policy.mjs";
-import { owner } from "../e2e/actual-app-fixture";
+import { chatA, owner } from "../e2e/actual-app-fixture";
+import { reviewProject } from "../e2e/core-app-fixture";
 import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 
 // The review account's fake server, beyond what the shared fixture answers:
@@ -28,10 +30,24 @@ export async function answerAsReviewServer(page: Page) {
     group: { id: string; name: string; owner_id: string; created_at: string };
     invites: Record<string, unknown>[];
   } | null = null;
-  // Server functions send their input in an encoded form; the few fields
+  // Server functions send their input encoded by seroval; the few fields
   // answered back, like a branch's chat or a saved name, are read by name.
-  const field = (route: Route, name: string) =>
-    new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`).exec(route.request().postData() ?? "")?.[1] ?? null;
+  const field = (route: Route, name: string) => {
+    try {
+      const sent = fromJSON(JSON.parse(route.request().postData() ?? "")) as {
+        data?: Record<string, unknown>;
+      } | null;
+      const value = sent?.data?.[name];
+      return typeof value === "string" ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  // Project comments posted during the review, newest last, as the server
+  // keeps them; and the project's shared notes.
+  let comments: Record<string, unknown>[] = [];
+  let note = { project_id: reviewProject.id, content: "", revision: 0 };
+  let tasks = 0;
   let branches = 0;
   const branch = (route: Route) => {
     branches += 1;
@@ -135,6 +151,53 @@ export async function answerAsReviewServer(page: Page) {
       savedReply = null;
       return { ok: true };
     },
+    // Making a project brings the account to it; the review account's one
+    // project stands in for the new one.
+    createProject: () => ({ id: reviewProject.id }),
+    // Renaming, sharing and deleting a project succeed.
+    updateProject: () => ({ ok: true }),
+    deleteProject: () => ({ ok: true }),
+    inviteMember: () => ({ id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", auto_accepted: false }),
+    // The project's chat, and a new one in its place.
+    getProjectChat: () => ({
+      id: chatA,
+      project_id: reviewProject.id,
+      title: "Composer review chat",
+      updated_at: reviewProject.updated_at,
+      created_by: owner,
+      snapshot: {
+        messages: [
+          { role: "user", content: "Draft a release checklist." },
+          { role: "assistant", content: "Review the draft, check it, and record the result." },
+        ],
+      },
+    }),
+    createProjectChat: () => ({ id: chatA }),
+    // A task added to the project comes back as saved.
+    createTask: (route) => {
+      tasks += 1;
+      return {
+        id: `9a8b7c6d-5e4f-4a3b-8c2d-${String(tasks).padStart(12, "0")}`,
+        project_id: reviewProject.id,
+        title: field(route, "title") ?? "Review task",
+        status: "todo",
+        due_date: null,
+        position: tasks,
+        completed_at: null,
+        created_by: owner,
+        created_at: now(),
+        updated_at: now(),
+      };
+    },
+    // A Library item's new title is kept.
+    renameLibrarySavedItem: (route) => ({
+      id: field(route, "id"),
+      title: field(route, "title")?.trim(),
+      updated_at: now(),
+      content_generation: field(route, "generation"),
+    }),
+    // No connectors sent in for the directory, and no review queue.
+    listConnectorSubmissions: () => ({ own: [], queue: [], reviewer: false }),
   };
   await page.route("**/_serverFn/**", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
@@ -149,7 +212,57 @@ export async function answerAsReviewServer(page: Page) {
     savedReply = null;
     family = null;
     exportJob = null;
+    comments = [];
+    note = { project_id: reviewProject.id, content: "", revision: 0 };
   });
+  // Shared project notes and comments, as the database's collaboration
+  // function answers them; anything else it is asked goes on as before.
+  await page.route("**/rest/v1/rpc/collaboration_rpc", (route) => {
+    const { p_operation: operation, p_data: data } = (route.request().postDataJSON() ?? {}) as {
+      p_operation?: string;
+      p_data?: Record<string, unknown>;
+    };
+    const answers: Record<string, () => unknown> = {
+      note_get: () => note,
+      note_save: () => {
+        note = { ...note, content: String(data?.content ?? ""), revision: note.revision + 1 };
+        return note;
+      },
+      project_comments: () => comments,
+      project_comment: () => {
+        comments = [
+          ...comments.filter((comment) => comment.id !== data?.commentId),
+          {
+            id: data?.commentId,
+            project_id: reviewProject.id,
+            author_id: owner,
+            body: data?.body,
+            anchor: data?.anchor ?? null,
+            mentions: data?.mentions ?? [],
+            created_at: now(),
+            updated_at: now(),
+          },
+        ];
+        return comments;
+      },
+      project_comment_delete: () => {
+        comments = comments.filter((comment) => comment.id !== data?.commentId);
+        return comments;
+      },
+      presence: () => ({ peers: 0 }),
+      leave: () => null,
+    };
+    const answer = operation ? answers[operation] : undefined;
+    return answer ? route.fulfill({ json: answer() }) : route.fallback();
+  });
+  // Google's own sign-in page, reached from Connect; the review goes no
+  // further than showing it.
+  await page.route("https://accounts.google.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>Sign in with Google</title><h1>Sign in with Google</h1>",
+    }),
+  );
   const addresses: Record<string, (route: Route) => unknown | Promise<unknown>> = {
     // Nothing waits to sync between devices.
     "GET /api/work/sync": () => ({
@@ -211,6 +324,14 @@ export async function answerAsReviewServer(page: Page) {
     "POST /api/speech": () => ({ fulfill: { contentType: "audio/mpeg", body: silence } }),
     // The account isn't scheduled for deletion.
     "GET /api/account": () => ({ state: "active", scheduledAt: null, recoverUntil: null }),
+    // Connecting a Google account starts at Google's sign-in page.
+    "GET /api/google/auth": (route) => ({
+      url: `https://accounts.google.com/o/oauth2/v2/auth?client_id=review&scope=openid&state=${
+        new URL(route.request().url()).searchParams.get("connector") ?? "gmail"
+      }`,
+    }),
+    // Bank connections aren't set up on the review server.
+    "GET /api/finances/manage": () => ({ configured: false, connections: [] }),
     // No connected accounts, and none set up on the review server.
     "GET /api/integrations/accounts": () => ({ configuredProviders: [], accounts: [] }),
     // No trusted contacts, with the feature off as it is in the site's
