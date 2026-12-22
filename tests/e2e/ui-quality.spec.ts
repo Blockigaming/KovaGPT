@@ -360,6 +360,9 @@ test("mobile greeting and composer actions fit the viewport", async ({ page }) =
     "Add photos & files",
     "Add from Library",
     "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
     "Web search",
     "Work in a project",
     "Drawing",
@@ -725,8 +728,22 @@ test("a missing chart closing fence renders the chart and preserves prose; code 
   await expect(figure.locator(".recharts-bar-rectangle").first()).toBeVisible();
   await expect(figure.getByRole("button")).toHaveCount(0);
   await expect(figure.getByRole("combobox")).toHaveCount(0);
-  await expect(figure).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // Preserve the requested rounded box using the active theme's muted fill.
+  // Removing its border must not make the entire chart surface transparent.
+  const expectedSurface = await figure.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.hidden = true;
+    probe.style.backgroundColor = "var(--muted)";
+    element.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  expect(expectedSurface).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(figure).toHaveCSS("background-color", expectedSurface);
+  await expect(figure).toHaveCSS("border-radius", "16px");
   await expect(figure).toHaveCSS("border-top-width", "0px");
+  await expect(figure).toHaveCSS("box-shadow", "none");
   await expect(page.getByText("How to read it:", { exact: true })).toBeVisible();
   await expect(page.locator("code.language-kova-chart")).toHaveCount(0);
   const block = page.locator('.kova-response-output[data-output-kind="code"]').first();

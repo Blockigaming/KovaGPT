@@ -13,6 +13,58 @@ import {
 
 const VALID_ID = "123e4567-e89b-42d3-a456-426614174000";
 
+test("Library generation references survive ingress and invalid generations are rejected", () => {
+  const attachment = {
+    kind: "library_file",
+    libraryItemId: VALID_ID,
+    libraryContentGeneration: VALID_ID,
+    name: "inventory.csv",
+  };
+  const input = {
+    messages: [{ role: "user", content: "Analyze this file", attachments: [attachment] }],
+  };
+  assert.deepEqual(normalizeChatPayload(input).messages[0].attachments[0], attachment);
+  assert.throws(
+    () =>
+      normalizeChatPayload({
+        messages: [
+          {
+            ...input.messages[0],
+            attachments: [{ ...attachment, libraryContentGeneration: "arbitrary-version" }],
+          },
+        ],
+      }),
+    (error) => error.code === "invalid_library_content_generation",
+  );
+});
+
+test("Excalidraw JSON is accepted as bounded text while binary MIME types remain rejected", () => {
+  const message = {
+    role: "user",
+    content: "Describe this drawing",
+    attachments: [
+      {
+        kind: "text_file",
+        name: "drawing.excalidraw",
+        content: '{"type":"excalidraw","version":2,"elements":[]}',
+        fileType: "application/vnd.excalidraw+json",
+      },
+    ],
+  };
+  assert.equal(
+    normalizeChatPayload({ messages: [message] }).messages[0].attachments[0].fileType,
+    "application/vnd.excalidraw+json",
+  );
+  for (const fileType of ["application/pdf", "application/octet-stream", "image/svg+xml"])
+    assert.throws(
+      () =>
+        normalizeChatPayload({
+          messages: [{ ...message, attachments: [{ ...message.attachments[0], fileType }] }],
+        }),
+      (error) => error.code === "invalid_attachment_file_type",
+    );
+});
+
 test("Kova model requests keep only a valid family and effort, never an injected model", () => {
   const base = { messages: [{ role: "user", content: "Hello" }] };
   assert.deepEqual(

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Activity } from "@/lib/chat-store";
-import { MessageActivityList } from "./MessageActivityList";
+import { ActivityGroup } from "./ActivityGroup";
 import { t } from "@/lib/localization";
 
 /**
@@ -22,18 +22,17 @@ export function LiveThinking({
     return () => window.clearInterval(timer);
   }, []);
   const seconds = Math.max(0, Math.floor((now - start) / 1000));
-  const steps = activities?.length ?? 0;
+  const steps = activities?.filter((activity) => activity.tool !== "scheduled_task") ?? [];
   return (
-    <details className="kova-live-thinking">
-      <summary>
+    <div className="kova-live-thinking" aria-busy="true">
+      <div className="kova-live-thinking-heading" role="status">
         <span className="kova-live-thinking-dot" aria-hidden="true" />
         <span>{t("Thinking")}</span>
         <span className="kova-live-thinking-time" aria-hidden="true">
           {seconds}s
         </span>
-        {steps > 0 && <span className="kova-live-thinking-count">· {steps}</span>}
-      </summary>
-      {steps > 0 && <MessageActivityList activities={activities} />}
-    </details>
+      </div>
+      {steps.length > 0 && <ActivityGroup activities={steps} defaultOpen />}
+    </div>
   );
 }

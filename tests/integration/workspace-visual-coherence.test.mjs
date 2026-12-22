@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+const toggle = await readFile("src/components/DirectoryViewToggle.tsx", "utf8");
 const routes = {
   projects: await readFile("src/routes/projects.tsx", "utf8"),
   library: await readFile("src/routes/library.tsx", "utf8"),
   apps: await readFile("src/routes/apps.tsx", "utf8"),
-  images: await readFile("src/routes/images.tsx", "utf8"),
+  images: await readFile("src/components/ImageWorkspace.tsx", "utf8"),
 };
 const restoreFocus = await readFile("src/lib/dialog-return-focus.ts", "utf8");
 const destinationLoading = await readFile("src/components/DestinationLoading.tsx", "utf8");
@@ -43,12 +44,12 @@ test("Connections uses one page name and one truthful signed-out action", () => 
   assert.match(routes.apps, /min-h-11/);
   assert.match(
     routes.apps,
-    /import \{ ConnectionsLoadingDirectory \} from "@\/components\/DestinationLoading"/,
+    /import \{ ConnectionsLoading, ConnectionsLoadingDirectory \} from "@\/components\/DestinationLoading"/,
   );
   assert.match(routes.apps, /\{!isLoaded \? \(\s*<ConnectionsLoadingDirectory\s*\/>/);
   assert.match(
-    loadingComponent("ConnectionsLoadingDirectory"),
-    /role="status"\s+aria-label="Loading connections"/,
+    loadingComponent("ConnectionsLoading"),
+    /role="status" className="sr-only">\s*Loading connections…/,
   );
   assert.doesNotMatch(routes.apps, /aria-busy=\{!isLoaded \|\| undefined\}/);
 });
@@ -153,8 +154,8 @@ test("Images gives every repeated control a single contextual accessible name", 
 
 test("Projects exposes contextual repeated controls and state semantics", () => {
   assert.match(routes.projects, /aria-label=\{`Options for \$\{p\.name\}`\}/);
-  assert.match(routes.projects, /aria-pressed=\{view === "grid"\}/);
-  assert.match(routes.projects, /aria-pressed=\{view === "list"\}/);
+  assert.match(routes.projects, /<DirectoryViewToggle view=\{view\} onChange=\{setView\}/);
+  assert.match(toggle, /aria-pressed=\{view === value\}/);
   assert.match(routes.projects, /aria-expanded=\{showArchived\}/);
   assert.match(routes.projects, />\s*Clear search\s*</);
 });

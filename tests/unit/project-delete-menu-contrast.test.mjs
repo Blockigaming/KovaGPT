@@ -7,11 +7,12 @@ const item = source.match(
   /<DropdownMenuItem\s+onClick=\{\(\) => setDeletingProject\(p\)\}[\s\S]*?<\/DropdownMenuItem>/,
 )?.[0];
 
-test("project Delete and Retry deletion labels retain foreground contrast in normal and focused menu states", () => {
+test("project Delete label retains foreground contrast in normal and focused menu states", () => {
   assert.ok(item);
   assert.match(item, /className="text-foreground focus:text-foreground"/);
   assert.doesNotMatch(item, /className="text-destructive focus:text-destructive"/);
-  assert.match(item, /p\.deletion_requested_at \? "Retry deletion" : "Delete"/);
+  assert.match(item, /<Trash2[^>]*\/>\s*Delete/);
+  assert.doesNotMatch(item, /Retry deletion/);
 });
 
 test("destructive icon and owner/deletion guards remain on the same action", () => {

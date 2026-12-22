@@ -350,21 +350,42 @@ export async function refreshExpiringConnection(
   }
 }
 
-export async function getConnectedToolContext(ownerId: string): Promise<ConnectedToolContext> {
+export async function getConnectedToolContext(
+  ownerId: string,
+  options: { connectorIds?: readonly string[] } = {},
+): Promise<ConnectedToolContext> {
   await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
+  const requested = options.connectorIds ? new Set(options.connectorIds) : null;
+  if (requested?.has("hubspot")) requested.add("hubspot-contacts");
+  if (requested?.has("notion")) requested.add("notion-private");
+  if (requested?.has("ms-teams")) requested.add("ms-teams-messages");
+  const requestedProviders = requested
+    ? new Set(
+        Object.entries(CONNECTION_FLOWS)
+          .filter(([id]) => requested.has(id))
+          .map(([, flow]) => flow.provider),
+      )
+    : null;
   const configured = new Set<string>(configuredOAuthProviders().map((provider) => provider.id));
   for (const { id } of configuredKeyProviders()) configured.add(id);
-  const { data, error } = await db
-    .from("integration_linked_accounts")
-    .select(accountColumns)
-    .eq("owner_id", ownerId)
-    .is("workspace_id", null)
-    .is("deleted_at", null)
-    .eq("status", "connected")
-    .order("created_at")
-    .limit(100);
+  // Metadata discovery never refreshes a credential for an unrelated provider.
+  // GitHub-only requests also avoid the other provider account table entirely.
+  const { data, error } =
+    requestedProviders?.size === 0
+      ? { data: [], error: null }
+      : await db
+          .from("integration_linked_accounts")
+          .select(accountColumns)
+          .eq("owner_id", ownerId)
+          .is("workspace_id", null)
+          .is("deleted_at", null)
+          .eq("status", "connected")
+          .order("created_at")
+          .limit(100);
   if (error) throw new Error("connection_status_unavailable");
-  const accounts = (data ?? []) as BoundAccount[];
+  const accounts = ((data ?? []) as BoundAccount[]).filter(
+    (account) => !requestedProviders || requestedProviders.has(account.provider_id),
+  );
   let refreshes = 0;
   for (let index = 0; index < accounts.length; index += 1) {
     const account = accounts[index];
@@ -375,6 +396,7 @@ export async function getConnectedToolContext(ownerId: string): Promise<Connecte
     }
   }
   const tools: ToolDef[] = Object.entries(CONNECTION_FLOWS).flatMap(([id, flow]) => {
+    if (requested && !requested.has(id)) return [];
     const allowed = accounts.filter(
       (account) => configured.has(flow.provider) && canReadConnection(account, id),
     );
@@ -407,7 +429,10 @@ export async function getConnectedToolContext(ownerId: string): Promise<Connecte
     ];
   });
   // An unavailable GitHub binding must not hide other providers' usable tools.
-  const github = await githubChatTools.getContext(ownerId).catch(() => undefined);
+  const github =
+    !requested || requested.has("github")
+      ? await githubChatTools.getContext(ownerId).catch(() => undefined)
+      : undefined;
   return { accounts, tools: [...tools, ...(github?.tools ?? [])], github };
 }
 

@@ -286,8 +286,10 @@ export function project3d([x, y, z], yaw, pitch) {
 export function normaliser(values) {
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || 1;
-  return (value) => (value - min) / span - 0.5;
+  const magnitude = Math.max(Math.abs(min), Math.abs(max)) || 1;
+  const low = min / magnitude;
+  const span = max / magnitude - low;
+  return span ? (value) => (value / magnitude - low) / span - 0.5 : () => 0;
 }
 
 /** Deterministic jitter in [-0.5, 0.5] for strip plots (stable across renders). */

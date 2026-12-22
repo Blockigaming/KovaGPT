@@ -123,7 +123,12 @@
   text-align: left;
   font-size: 14px;
 }
-.kova-output-row:hover {
+@media (hover: hover) and (pointer: fine) {
+  .kova-output-row:hover {
+    background: var(--accent);
+  }
+}
+.kova-output-row:active {
   background: var(--accent);
 }
 .kova-output-row > svg {
@@ -216,8 +221,16 @@
 .kova-source-group > summary::-webkit-details-marker {
   display: none;
 }
-.kova-source-group > summary:hover,
-.kova-source-memory:hover {
+@media (hover: hover) and (pointer: fine) {
+  .kova-source-group > summary:hover,
+  .kova-source-memory:hover,
+  .kova-source-group a:hover {
+    background: var(--accent);
+  }
+}
+.kova-source-group > summary:active,
+.kova-source-memory:active,
+.kova-source-group a:active {
   background: var(--accent);
 }
 .kova-source-group > summary > span {
@@ -254,9 +267,6 @@
   border-radius: var(--kova-radius-compact);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-.kova-source-group a:hover {
-  background: var(--accent);
 }
 .kova-source-memory {
   display: block;
@@ -562,7 +572,13 @@
   min-width: 0;
 }
 .kova-mobile-conversation-tools .kova-conversation-actions {
-  gap: 2px;
+  gap: 0;
+}
+@media (width < 768px) {
+  .kova-topbar .kova-mobile-conversation-tools button > svg {
+    width: 22px;
+    height: 22px;
+  }
 }
 .kova-mobile-conversation-tools .kova-free-offer {
   margin-right: auto;
@@ -816,8 +832,12 @@
   text-align: left;
 }
 
-.kova-browser-source-row:hover,
-.kova-browser-source-row:focus-visible {
+@media (hover: hover) and (pointer: fine) {
+  .kova-browser-source-row:hover {
+    background: var(--accent);
+  }
+}
+.kova-browser-source-row:active {
   background: var(--accent);
 }
 
@@ -878,4 +898,41 @@
 
 .kova-browser-source-status[data-active="true"] {
   color: var(--kova-default-reading-accent);
+}
+
+/* Provider and search rows share one icon/text baseline. */
+.kova-conversation-outputs .kova-source-provider,
+.kova-conversation-outputs .kova-source-group > summary {
+  min-height: var(--kova-activity-row-height);
+  padding: 4px 6px;
+  gap: 12px;
+  font-size: 14px;
+}
+.kova-conversation-outputs .kova-source-provider > :is(img, svg) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.kova-conversation-outputs .kova-source-provider > span {
+  flex: 1;
+  min-width: 0;
+}
+.kova-source-group ol {
+  margin-inline-start: 14px;
+}
+.kova-source-group ol > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+}
+.kova-source-branch {
+  width: 16px;
+  height: 20px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+/* Expansion is not selection: the disclosure arrow communicates it.
+   Only the row being hovered (mouse) or pressed (touch) receives a fill. */
+.kova-conversation-outputs .kova-activity-section-toggle:active {
+  background: var(--accent);
 }
