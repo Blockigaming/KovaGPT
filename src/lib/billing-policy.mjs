@@ -59,9 +59,8 @@ export function validateMonthlyIntroPrice(price, plan, environment) {
   return price;
 }
 
-/** The operator provisions a reusable, unrestricted 50%-once Coupon separately. No mutation here. */
+/** One operator-configured Coupon with approved percent or amount terms. No mutation here. */
 export function validateMonthlyIntroCoupon(coupon, couponId, environment, options = {}) {
-  if (!couponId) return null;
   const now = options.now ?? Date.now();
   const price = options.price;
   const appliesTo = coupon?.applies_to?.products ?? [];
@@ -254,16 +253,18 @@ async function reconcilePlanSelection(options, priceId, couponId, returnUrl) {
   );
   if (pending == null) return;
   const claim = validateClaim(pending, { ...options, priceId: pending.priceId, returnUrl });
+  // An account whose introduction is already used holds a couponless claim.
+  const expectedCoupon = claim.introEligible ? couponId : null;
   if (!claim.sessionId) {
     // A concurrent or ambiguous POST must finish its original identity recovery.
-    if (claim.priceId !== priceId || claim.couponId !== couponId)
+    if (claim.priceId !== priceId || claim.couponId !== expectedCoupon)
       fail("billing_policy_checkout_reconciliation_pending");
     return;
   }
   let session = await retrieveVerifiedSession(options, claim, claim.sessionId);
   if (
     (claim.priceId !== priceId ||
-      claim.couponId !== couponId ||
+      claim.couponId !== expectedCoupon ||
       !["hosted", "hosted_page"].includes(session.ui_mode)) &&
     session.status === "open"
   ) {
@@ -316,9 +317,15 @@ export async function createMonthlyIntroCheckout(options) {
   }
   if (typeof couponId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/u.test(couponId))
     fail("billing_policy_coupon_not_configured");
-  validateMonthlyIntroCoupon(await stripe.coupons.retrieve(couponId), couponId, environment);
+  // Stripe omits product and currency restrictions unless they are expanded.
+  validateMonthlyIntroCoupon(
+    await stripe.coupons.retrieve(couponId, { expand: ["applies_to", "currency_options"] }),
+    couponId,
+    environment,
+    { now, price },
+  );
   const bound = { stripe, supabase, userId, environment, customerId };
-  await reconcilePlanSelection(bound, price.id, couponId ?? null, returnUrl);
+  await reconcilePlanSelection(bound, price.id, couponId, returnUrl);
   const claim = validateClaim(
     await rpc(supabase, "kova_policy_claim_checkout", {
       p_user: userId,
