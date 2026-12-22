@@ -183,8 +183,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Sí. Usa el botón de quitar en la vista previa del adjunto antes de enviar.",
     "How do I generate an image?": "¿Cómo genero una imagen?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Abre Imágenes, describe el tema, la composición y el estilo, elige los ajustes y genera. Necesitas iniciar sesión y tener cupo de imágenes.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "En el chat, elige Crear una imagen, describe el tema, la composición y el estilo, elige los ajustes y genera. Necesitas iniciar sesión y tener cupo de imágenes.",
     "How should I describe the image I want?": "¿Cómo describo la imagen que quiero?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Indica el tema, el entorno, la composición, la luz, la técnica y lo que no quieres. Las indicaciones claras funcionan mejor que muchos adjetivos vagos.",
@@ -733,8 +733,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Oui. Utilisez le bouton Retirer sur l'aperçu de la pièce jointe avant d'envoyer.",
     "How do I generate an image?": "Comment générer une image ?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Ouvrez Images, décrivez le sujet, la composition et le style, choisissez les réglages et générez. Vous devez être connecté et disposer d'un quota.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "Dans le chat, choisissez Créer une image, décrivez le sujet, la composition et le style, choisissez les réglages et générez. Vous devez être connecté et disposer d'un quota.",
     "How should I describe the image I want?": "Comment décrire l'image souhaitée ?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Précisez le sujet, le décor, la composition, l'éclairage, la technique et les exclusions. Des contraintes claires valent mieux qu'une liste d'adjectifs vagues.",
@@ -1290,8 +1290,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Ja. Nutze „Entfernen“ in der Anhangsvorschau vor dem Senden.",
     "How do I generate an image?": "Wie erstelle ich ein Bild?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Öffne Bilder, beschreibe Motiv, Aufbau und Stil, wähle Einstellungen und erstelle das Bild. Du musst angemeldet sein und Kontingent haben.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "Wähle im Chat „Bild erstellen“, beschreibe Motiv, Aufbau und Stil, wähle Einstellungen und erstelle das Bild. Du musst angemeldet sein und Kontingent haben.",
     "How should I describe the image I want?": "Wie beschreibe ich das gewünschte Bild?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Nenne Motiv, Umgebung, Aufbau, Licht, Technik und Ausschlüsse. Klare Vorgaben wirken besser als viele vage Adjektive.",
@@ -1839,8 +1839,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Sim. Use o botão de remover na prévia do anexo antes de enviar.",
     "How do I generate an image?": "Como gero uma imagem?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Abra Imagens, descreva o tema, a composição e o estilo, escolha as configurações e gere. É preciso estar conectado e ter cota.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "No chat, escolha Criar uma imagem, descreva o tema, a composição e o estilo, escolha as configurações e gere. É preciso estar conectado e ter cota.",
     "How should I describe the image I want?": "Como descrevo a imagem que quero?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Informe o tema, o cenário, a composição, a luz, a técnica e o que não quer. Restrições claras funcionam melhor que muitos adjetivos vagos.",
@@ -2384,8 +2384,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "はい。送信前に添付プレビューの削除ボタンを使います。",
     "How do I generate an image?": "画像を生成するには？",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "「画像」を開き、被写体・構図・スタイルを説明し、設定を選んで生成します。サインインと画像の利用枠が必要です。",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "チャットで「画像を作成」を選び、被写体・構図・スタイルを説明し、設定を選んで生成します。サインインと画像の利用枠が必要です。",
     "How should I describe the image I want?": "欲しい画像はどう説明すればいい？",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "被写体、場所、構図、照明、表現手法、入れたくないものを伝えます。曖昧な形容詞を並べるより明確な条件のほうが効果的です。",
@@ -2930,8 +2930,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "네. 보내기 전에 첨부 미리 보기의 제거 버튼을 사용하세요.",
     "How do I generate an image?": "이미지를 생성하려면?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "이미지를 열고 주제, 구도, 스타일을 설명한 뒤 설정을 골라 생성하세요. 로그인과 이미지 한도가 필요합니다.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "채팅에서 ‘이미지 만들기’를 선택하고 주제, 구도, 스타일을 설명한 뒤 설정을 골라 생성하세요. 로그인과 이미지 한도가 필요합니다.",
     "How should I describe the image I want?": "원하는 이미지를 어떻게 설명하나요?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "주제, 배경, 구도, 조명, 표현 방식, 제외할 요소를 적으세요. 막연한 형용사보다 명확한 조건이 더 잘 통합니다.",
@@ -3475,8 +3475,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "نعم. استخدم زر الإزالة في معاينة المرفق قبل الإرسال.",
     "How do I generate an image?": "كيف أنشئ صورة؟",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "افتح الصور وصف الموضوع والتكوين والأسلوب واختر الإعدادات ثم أنشئ الصورة. يلزم تسجيل الدخول ورصيد صور متاح.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "اختر «إنشاء صورة» في المحادثة وصف الموضوع والتكوين والأسلوب واختر الإعدادات ثم أنشئ الصورة. يلزم تسجيل الدخول ورصيد صور متاح.",
     "How should I describe the image I want?": "كيف أصف الصورة التي أريدها؟",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "اذكر الموضوع والمكان والتكوين والإضاءة والأسلوب والاستثناءات المهمة. القيود الواضحة أفضل عادةً من قائمة صفات مبهمة.",
