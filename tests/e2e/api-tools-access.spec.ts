@@ -41,9 +41,7 @@ test("attachment menu stays focused on attachments and image creation without in
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`legacy Images redirects and creation stays in chat in ${theme} mode`, async ({
-    page,
-  }) => {
+  test(`legacy Images redirects and creation stays in chat in ${theme} mode`, async ({ page }) => {
     await fixture(page, theme, true);
     const generationRequests: string[] = [];
     await page.route("**/api/generate-image", (route) => {
