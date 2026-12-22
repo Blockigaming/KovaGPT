@@ -124,7 +124,7 @@ test("tool activity covers multimodal and Canvas operations without secret metad
 });
 
 test("image lightbox delegates modal lifecycle and restores intentional focus", () => {
-  const images = read("src/routes/images.tsx");
+  const images = read("src/components/ImageWorkspace.tsx");
   for (const token of [
     "DialogContent",
     "DialogTitle",
@@ -164,7 +164,7 @@ test("image lightbox delegates modal lifecycle and restores intentional focus", 
 });
 
 test("image history stores image blobs outside localStorage and exposes persistence limits", () => {
-  const images = read("src/routes/images.tsx");
+  const images = read("src/components/ImageWorkspace.tsx");
   const history = read("src/lib/image-history.ts");
 
   assert.match(images, /persistImageHistoryItem\(userKey, item, HISTORY_LIMIT\)/);

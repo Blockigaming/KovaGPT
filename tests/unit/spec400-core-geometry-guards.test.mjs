@@ -98,7 +98,7 @@ test("library inspector keeps its viewport drawer and Connections uses a bounded
   assert.match(source, /spec400-library-inspector-actions/);
 });
 test("image surfaces use shared geometry and neutral progress rather than ornamental effects", () => {
-  const source = read("src/routes/images.tsx");
+  const source = read("src/components/ImageWorkspace.tsx");
   assert.match(
     source,
     /id="images-title"\s+className="kova-page-title text-\[30px\] leading-tight font-normal sm:text-\[36px\]"/,

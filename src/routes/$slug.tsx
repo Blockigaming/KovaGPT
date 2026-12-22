@@ -2,6 +2,7 @@ import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-route
 import { PublicPageView, PublicSite } from "@/components/public/PublicSite";
 import { ProductOverview } from "@/components/public/ProductOverview";
 import { AboutPage } from "@/components/public/AboutPage";
+import { KovasShowcase } from "@/components/public/KovasShowcase";
 import { ExplorePage } from "@/components/public/ExplorePage";
 import { isReservedPublicPath } from "@/lib/public-route-policy.mjs";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/$slug")({
     const aliases: Record<string, string> = {
       company: "/about",
       build: "/code-helper",
-      imagine: "/images",
+      imagine: "/",
     };
     if (aliases[params.slug]) throw redirect({ to: aliases[params.slug] as never, replace: true });
     const { findReviewPage } = await import("@/lib/review-page-content");
@@ -231,6 +232,7 @@ function Page() {
     );
   const item = data.item;
   if (item.slug === "about") return <AboutPage />;
+  if (item.slug === "gpts") return <KovasShowcase />;
   if (item.slug === "use-cases") return <ExplorePage />;
   if (item.slug === "overview") return <ProductOverview />;
   const actions = PAGE_ACTIONS.get(item.slug);

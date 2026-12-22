@@ -237,10 +237,14 @@ for (const theme of ["light", "dark"] as const) {
       .boundingBox();
     expect(Math.abs(tabsBox!.y - toolsBox!.y)).toBeLessThanOrEqual(4);
     await more.click();
-    await page.getByRole("menuitem", { name: "Search this project", exact: true }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Search this project", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Preview",
+      "Rename",
+      "Use in chat",
+      "Copy link",
+      "Share",
+      "Delete",
+    ]);
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
     if ((page.viewportSize()?.width ?? 0) >= 380) {

@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import { validateHostedGitHubLoginRedirect } from "../../src/lib/hosted-github-login-redirect.mjs";
 import * as kovaNative from "../../src/lib/kova-native.ts";
 import assert from "node:assert/strict";
@@ -56,6 +57,7 @@ function fixture({
       throw new Error("navigation_failed");
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
     "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     react: {
@@ -91,6 +93,7 @@ function fixture({
     "@/lib/oauth-session": {
       getOAuthRedirectUri: () => "https://kova.test/~oauth/callback",
       getEmailAuthRedirectUri: () => "https://kova.test/auth",
+      peekPostAuthRedirect: () => null,
       rememberPostAuthRedirect: () => events.push({ type: "remember" }),
     },
     "@/hooks/useAuthProviders": { useAuthProviders: () => providers },

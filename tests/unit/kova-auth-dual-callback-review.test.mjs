@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -42,6 +43,7 @@ function fixture(mode = "dual", probe = () => Response.json({ session: null })) 
     },
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@supabase/supabase-js": {
       createClient: (_url, _key, options) => {
         assert.equal(

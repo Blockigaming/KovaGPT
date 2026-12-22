@@ -97,12 +97,6 @@ export function SeoLanding({ h1, intro, benefits, prompts, ctas, details, faq }:
             Modes
           </Link>
           <Link
-            to="/images"
-            className="inline-flex min-h-11 items-center rounded-sm py-2.5 underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
-          >
-            Images
-          </Link>
-          <Link
             to="/pricing"
             className="inline-flex min-h-11 items-center rounded-sm py-2.5 underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           >

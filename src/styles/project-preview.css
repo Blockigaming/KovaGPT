@@ -1,0 +1,13 @@
+/* Project previews occupy only their workspace; the navigation stays available. */
+[data-project-preview-host]:has(> #library-attachment-preview-dock > [data-state="open"]) {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+[data-project-preview-host]:has(> #library-attachment-preview-dock > [data-state="open"])
+  > :not(#library-attachment-preview-dock) {
+  visibility: hidden;
+}
