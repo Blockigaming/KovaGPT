@@ -2632,6 +2632,21 @@ for (const surface of INTERACTION_SURFACES) {
         let trail: string[] = [];
         let used = 0;
         await freshPage(page, surface.path);
+        // A page still loading, like reset password checking its link, shows
+        // its controls only once it settles; a person waits for that, so the
+        // check waits until the page's text stays the same for a moment.
+        const text = () =>
+          page
+            .locator("body")
+            .innerText()
+            .catch(() => "");
+        for (let waited = 0, last = await text(), same = 0; waited < 20_000 && same < 3;) {
+          await page.waitForTimeout(500);
+          waited += 500;
+          const now = await text();
+          same = now === last ? same + 1 : 0;
+          last = now;
+        }
         const start = await signature(page, skipShell);
         const first = await pageState(page, "");
         // Still on this page: the same address, with any menu or dialog it
@@ -2846,6 +2861,10 @@ for (const surface of INTERACTION_SURFACES) {
             );
           if (control.kind !== "text") await appear();
         }
+        // A page whose every-control check found nothing to use proves
+        // nothing, so it says so.
+        if (!lines.length)
+          findings.push({ check: "coverage", detail: "no control was found to use on the page" });
         const left = queue.length + finale.length;
         if (left)
           findings.push({
